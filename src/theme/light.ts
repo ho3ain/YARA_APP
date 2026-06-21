@@ -42,14 +42,19 @@ export const lightTheme: AppTheme = {
       primary: colors.primary[500],
       primaryPressed: colors.primary[600],
       primarySoft: colors.primary[50],
+      primaryDark: colors.primary[700],
       disabled: colors.neutral[300],
     },
 
     status: {
       success: colors.success[500],
+      successSoft: colors.success[50],
       error: colors.error[500],
+      errorSoft: colors.error[50],
       warning: colors.warning[500],
+      warningSoft: colors.warning[50],
       info: colors.primary[500],
+      infoSoft: colors.primary[50],
 
       taken: colors.success[500],
       upcoming: colors.primary[500],

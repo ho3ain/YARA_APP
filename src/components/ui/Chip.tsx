@@ -1,45 +1,96 @@
-import { useAppTheme } from "@/src/hooks/useAppTheme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
+import type { StyleProp, ViewStyle } from "react-native";
 import { View } from "react-native";
+import { AppIcon, IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
-type Variant = "success" | "warning" | "error" | "info";
+export type ChipVariant = "success" | "warning" | "error" | "info" | "neutral";
+export type ChipSize = "sm" | "md";
 
-interface Props {
+type ChipProps = {
   label: string;
-  variant?: Variant;
-}
+  variant?: ChipVariant;
+  size?: ChipSize;
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
+};
 
-export function Chip({ label, variant = "info" }: Props) {
+export function Chip({
+  label,
+  variant = "info",
+  size = "md",
+  icon,
+  style,
+}: ChipProps) {
   const theme = useAppTheme();
 
-  const bgMap = {
-    success: theme.colors.status.successSoft,
-    warning: theme.colors.status.warningSoft,
-    error: theme.colors.status.errorSoft,
-    info: theme.colors.status.infoSoft,
+  const colorMap: Record<
+    ChipVariant,
+    { backgroundColor: string; color: string }
+  > = {
+    success: {
+      backgroundColor: theme.colors.status.successSoft,
+      color: theme.colors.status.success,
+    },
+    warning: {
+      backgroundColor: theme.colors.status.warningSoft,
+      color: theme.colors.status.warning,
+    },
+    error: {
+      backgroundColor: theme.colors.status.errorSoft,
+      color: theme.colors.status.error,
+    },
+    info: {
+      backgroundColor: theme.colors.status.infoSoft,
+      color: theme.colors.status.info,
+    },
+    neutral: {
+      backgroundColor: theme.colors.background.secondary,
+      color: theme.colors.text.secondary,
+    },
   };
 
-  const textMap = {
-    success: theme.colors.status.success,
-    warning: theme.colors.status.warning,
-    error: theme.colors.status.error,
-    info: theme.colors.status.info,
+  const sizeMap: Record<ChipSize, ViewStyle> = {
+    sm: {
+      paddingHorizontal: theme.spacing[8],
+      paddingVertical: theme.spacing[4],
+    },
+    md: {
+      paddingHorizontal: theme.spacing[12],
+      paddingVertical: theme.spacing[4],
+    },
   };
+
+  const selectedColors = colorMap[variant];
 
   return (
     <View
-      style={{
-        paddingHorizontal: theme.spacing.sm,
-        paddingVertical: 6,
-        borderRadius: theme.radius.full,
-        backgroundColor: bgMap[variant],
-      }}
+      style={[
+        {
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          alignItems: "center",
+          borderRadius: theme.radius.pill,
+          backgroundColor: selectedColors.backgroundColor,
+        },
+        sizeMap[size],
+        style,
+      ]}
     >
+      {icon ? (
+        <View style={{ marginRight: theme.spacing[4] }}>
+          <AppIcon
+            name={icon}
+            size={theme.icons.xs}
+            color={selectedColors.color}
+          />
+        </View>
+      ) : null}
+
       <AppText
-        variant="caption"
-        weight="medium"
-        style={{ color: textMap[variant] }}
+        variant={size === "sm" ? "captionSm" : "captionMd"}
+        style={{ color: selectedColors.color }}
       >
         {label}
       </AppText>

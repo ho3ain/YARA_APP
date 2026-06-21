@@ -1,11 +1,11 @@
 import {
-    colors,
-    layout,
-    motion,
-    radius,
-    shadows,
-    spacing,
-    typography,
+  colors,
+  layout,
+  motion,
+  radius,
+  shadows,
+  spacing,
+  typography,
 } from "@/src/constants";
 
 import { AppTheme } from "./types";
@@ -42,14 +42,19 @@ export const darkTheme: AppTheme = {
       primary: colors.primary[400],
       primaryPressed: colors.primary[500],
       primarySoft: colors.primary[900],
+      primaryDark: colors.primary[700],
       disabled: colors.neutral[700],
     },
 
     status: {
       success: colors.success[400],
+      successSoft: colors.success[900],
       error: colors.error[400],
+      errorSoft: colors.error[900],
       warning: colors.warning[400],
+      warningSoft: colors.warning[900],
       info: colors.primary[400],
+      infoSoft: colors.primary[900],
 
       taken: colors.success[400],
       upcoming: colors.primary[400],

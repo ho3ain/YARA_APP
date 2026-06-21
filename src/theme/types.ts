@@ -38,14 +38,19 @@ export type AppTheme = {
       primary: string;
       primaryPressed: string;
       primarySoft: string;
+      primaryDark: string;
       disabled: string;
     };
 
     status: {
       success: string;
+      successSoft: string;
       error: string;
+      errorSoft: string;
       warning: string;
+      warningSoft: string;
       info: string;
+      infoSoft: string;
 
       taken: string;
       upcoming: string;

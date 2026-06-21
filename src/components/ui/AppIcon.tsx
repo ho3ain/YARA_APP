@@ -1,25 +1,35 @@
-import { useAppTheme } from "@/src/hooks/useAppTheme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import * as Icons from "lucide-react-native";
 import React from "react";
+import type { ColorValue } from "react-native";
 
 export type IconName = keyof typeof Icons;
 
-interface Props {
+type AppIconProps = {
   name: IconName;
   size?: number;
-  color?: string;
+  color?: ColorValue;
   strokeWidth?: number;
-}
+};
 
-export function AppIcon({ name, size = 24, color, strokeWidth = 2 }: Props) {
+export function AppIcon({ name, size, color, strokeWidth }: AppIconProps) {
   const theme = useAppTheme();
-  const Icon = Icons[name] as any;
+
+  const Icon = Icons[name] as React.ComponentType<{
+    size?: number;
+    color?: ColorValue;
+    strokeWidth?: number;
+  }>;
+
+  if (!Icon) {
+    return null;
+  }
 
   return (
     <Icon
-      size={size}
-      strokeWidth={strokeWidth}
+      size={size ?? theme.icons.md}
       color={color ?? theme.colors.text.primary}
+      strokeWidth={strokeWidth ?? 2}
     />
   );
 }

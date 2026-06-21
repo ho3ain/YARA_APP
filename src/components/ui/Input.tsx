@@ -1,46 +1,158 @@
-import { useAppTheme } from "@/src/hooks/useAppTheme";
-import React from "react";
-import { TextInput, TextInputProps, View } from "react-native";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import React, { useState } from "react";
+import type {
+  StyleProp,
+  TextInputProps,
+  TextStyle,
+  ViewStyle,
+} from "react-native";
+import { TextInput, View } from "react-native";
+import { AppIcon, IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
-interface Props extends TextInputProps {
+type InputProps = TextInputProps & {
   label?: string;
   error?: string;
-}
+  hint?: string;
+  leftIcon?: IconName;
+  rightIcon?: IconName;
+  containerStyle?: StyleProp<ViewStyle>;
+  inputContainerStyle?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<TextStyle>;
+};
 
-export function Input({ label, error, style, ...props }: Props) {
+export function Input({
+  label,
+  error,
+  hint,
+  leftIcon,
+  rightIcon,
+  containerStyle,
+  inputContainerStyle,
+  inputStyle,
+  style,
+  editable = true,
+  multiline = false,
+  onFocus,
+  onBlur,
+  ...props
+}: InputProps) {
   const theme = useAppTheme();
+  const [focused, setFocused] = useState(false);
+
+  const isDisabled = editable === false;
+
+  const borderColor = error
+    ? theme.colors.border.error
+    : focused
+      ? theme.colors.border.focus
+      : theme.colors.border.primary;
 
   return (
-    <View style={{ marginBottom: theme.spacing.md }}>
-      {label && (
-        <AppText variant="bodySm" weight="medium" style={{ marginBottom: 6 }}>
+    <View style={[{ marginBottom: theme.spacing[16] }, containerStyle]}>
+      {label ? (
+        <AppText
+          variant="labelMd"
+          color={isDisabled ? "disabled" : "primary"}
+          style={{ marginBottom: theme.spacing[8] }}
+        >
           {label}
         </AppText>
-      )}
+      ) : null}
 
-      <TextInput
-        {...props}
+      <View
         style={[
           {
-            height: 52,
+            minHeight: multiline ? 96 : 52,
             borderRadius: theme.radius.md,
-            paddingHorizontal: theme.spacing.md,
+            paddingHorizontal: theme.spacing[16],
             borderWidth: 1,
-            borderColor: error
-              ? theme.colors.status.error
-              : theme.colors.border.primary,
-            backgroundColor: theme.colors.background.surface,
+            borderColor,
+            backgroundColor: isDisabled
+              ? theme.colors.background.disabled
+              : theme.colors.background.surface,
+            flexDirection: "row",
+            alignItems: multiline ? "flex-start" : "center",
           },
-          style,
+          inputContainerStyle,
         ]}
-      />
+      >
+        {leftIcon ? (
+          <View
+            style={{
+              marginRight: theme.spacing[8],
+              paddingTop: multiline ? 14 : 0,
+            }}
+          >
+            <AppIcon
+              name={leftIcon}
+              size={theme.icons.sm}
+              color={theme.colors.text.tertiary}
+            />
+          </View>
+        ) : null}
 
-      {error && (
-        <AppText variant="caption" color="error" style={{ marginTop: 4 }}>
+        <TextInput
+          {...props}
+          editable={editable}
+          multiline={multiline}
+          placeholderTextColor={theme.colors.text.tertiary}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            {
+              flex: 1,
+              minHeight: multiline ? 92 : 50,
+              paddingVertical: multiline ? theme.spacing[12] : 0,
+              color: theme.colors.text.primary,
+              fontFamily: theme.typography.fontFamily.persian,
+              textAlignVertical: multiline ? "top" : "center",
+              ...theme.typography.body.md,
+            },
+            style,
+            inputStyle,
+          ]}
+        />
+
+        {rightIcon ? (
+          <View
+            style={{
+              marginLeft: theme.spacing[8],
+              paddingTop: multiline ? 14 : 0,
+            }}
+          >
+            <AppIcon
+              name={rightIcon}
+              size={theme.icons.sm}
+              color={theme.colors.text.tertiary}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      {error ? (
+        <AppText
+          variant="captionMd"
+          color="error"
+          style={{ marginTop: theme.spacing[4] }}
+        >
           {error}
         </AppText>
-      )}
+      ) : hint ? (
+        <AppText
+          variant="captionMd"
+          color="tertiary"
+          style={{ marginTop: theme.spacing[4] }}
+        >
+          {hint}
+        </AppText>
+      ) : null}
     </View>
   );
 }

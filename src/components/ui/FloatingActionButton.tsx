@@ -1,43 +1,65 @@
-import { useAppTheme } from "@/src/hooks/useAppTheme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
-import { Pressable, StyleSheet } from "react-native";
+import type { PressableProps, StyleProp, ViewStyle } from "react-native";
+import { Pressable } from "react-native";
 import LinearGradient from "react-native-linear-gradient";
-import { AppIcon } from "./AppIcon";
+import { AppIcon, IconName } from "./AppIcon";
 
-interface Props {
-  onPress: () => void;
-}
+type FloatingActionButtonProps = Omit<PressableProps, "style" | "children"> & {
+  icon?: IconName;
+  size?: number;
+  bottom?: number;
+  right?: number;
+  style?: StyleProp<ViewStyle>;
+};
 
-export function FloatingActionButton({ onPress }: Props) {
+export function FloatingActionButton({
+  icon = "Plus",
+  size = 64,
+  bottom = 88,
+  right = 24,
+  style,
+  disabled,
+  ...props
+}: FloatingActionButtonProps) {
   const theme = useAppTheme();
+
   return (
-    <Pressable style={styles.container} onPress={onPress}>
+    <Pressable
+      {...props}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        {
+          position: "absolute",
+          bottom,
+          right,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          ...theme.shadows.md,
+        },
+        style,
+      ]}
+    >
       <LinearGradient
         colors={[theme.colors.action.primary, theme.colors.action.primaryDark]}
-        style={styles.gradient}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
       >
-        <AppIcon name="Plus" size={28} color="#fff" />
+        <AppIcon
+          name={icon}
+          size={theme.icons.lg}
+          color={theme.colors.text.inverse}
+        />
       </LinearGradient>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    bottom: 88, // بالای BottomNav
-    right: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  gradient: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-});

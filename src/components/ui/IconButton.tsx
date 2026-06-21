@@ -1,29 +1,96 @@
-import { useAppTheme } from "@/src/hooks/useAppTheme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
+import type { PressableProps, StyleProp, ViewStyle } from "react-native";
 import { Pressable } from "react-native";
 import { AppIcon, IconName } from "./AppIcon";
 
-interface Props {
-  icon: IconName;
-  onPress?: () => void;
-  size?: number;
-}
+export type IconButtonVariant = "ghost" | "soft" | "outline" | "solid";
 
-export function IconButton({ icon, onPress, size = 40 }: Props) {
+type IconButtonProps = Omit<PressableProps, "style" | "children"> & {
+  icon: IconName;
+  variant?: IconButtonVariant;
+  size?: number;
+  iconSize?: number;
+  color?: string;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function IconButton({
+  icon,
+  variant = "ghost",
+  size = 40,
+  iconSize,
+  color,
+  disabled = false,
+  style,
+  ...props
+}: IconButtonProps) {
   const theme = useAppTheme();
+
+  const getVariantStyle = () => {
+    switch (variant) {
+      case "soft":
+        return {
+          backgroundColor: theme.colors.action.primarySoft,
+          borderColor: "transparent",
+          iconColor: theme.colors.action.primary,
+        };
+
+      case "outline":
+        return {
+          backgroundColor: "transparent",
+          borderColor: theme.colors.border.primary,
+          iconColor: theme.colors.text.primary,
+        };
+
+      case "solid":
+        return {
+          backgroundColor: theme.colors.action.primary,
+          borderColor: theme.colors.action.primary,
+          iconColor: theme.colors.text.inverse,
+        };
+
+      case "ghost":
+      default:
+        return {
+          backgroundColor: "transparent",
+          borderColor: "transparent",
+          iconColor: theme.colors.text.primary,
+        };
+    }
+  };
+
+  const variantStyle = getVariantStyle();
 
   return (
     <Pressable
-      onPress={onPress}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: theme.radius.full,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
+      {...props}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        {
+          width: size,
+          height: size,
+          minWidth: theme.accessibility.touchTarget.minWidth,
+          minHeight: theme.accessibility.touchTarget.minHeight,
+          borderRadius: theme.radius.pill,
+          borderWidth: variant === "outline" ? 1 : 0,
+          justifyContent: "center",
+          alignItems: "center",
+          opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
+          backgroundColor: variantStyle.backgroundColor,
+          borderColor: variantStyle.borderColor,
+        },
+        style,
+      ]}
     >
-      <AppIcon name={icon} />
+      <AppIcon
+        name={icon}
+        size={iconSize ?? theme.icons.md}
+        color={color ?? variantStyle.iconColor}
+      />
     </Pressable>
   );
 }
