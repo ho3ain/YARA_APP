@@ -1,19 +1,14 @@
 import { spacing } from "./spacing";
 
 export const layout = {
-  mobileFrame: {
-    baseWidth: 390,
+  containerPadding: spacing[16],
+
+  screen: {
+    horizontalPadding: spacing[16],
   },
 
   safeArea: {
-    horizontalPadding: spacing[4],
-    topSpacing: spacing[6],
-    sectionGap: spacing[6],
-  },
-
-  screen: {
-    horizontalPadding: spacing[4],
-    backgroundColor: "neutral-50",
+    topSpacing: spacing[24],
   },
 
   zIndex: {

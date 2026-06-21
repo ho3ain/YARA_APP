@@ -1,17 +1,14 @@
 import {
-    accessibility,
-    borders,
-    colors,
-    iconSizes,
-    layout,
-    motion,
-    radius,
-    shadows,
-    spacing,
-    typography,
+  colors,
+  layout,
+  motion,
+  radius,
+  shadows,
+  spacing,
+  typography,
 } from "@/src/constants";
 
-import type { AppTheme } from "./types";
+import { AppTheme } from "./types";
 
 export const lightTheme: AppTheme = {
   isDark: false,
@@ -28,8 +25,8 @@ export const lightTheme: AppTheme = {
 
     text: {
       primary: colors.neutral[900],
-      secondary: colors.neutral[500],
-      tertiary: colors.neutral[400],
+      secondary: colors.neutral[600],
+      tertiary: colors.neutral[500],
       disabled: colors.neutral[300],
       inverse: colors.neutral[0],
     },
@@ -41,19 +38,24 @@ export const lightTheme: AppTheme = {
       error: colors.error[500],
     },
 
-    status: {
-      taken: colors.success[500],
-      upcoming: colors.primary[500],
-      missed: colors.error[500],
-      pending: colors.warning[500],
-      expiringSoon: colors.warning[400],
-    },
-
     action: {
       primary: colors.primary[500],
       primaryPressed: colors.primary[600],
       primarySoft: colors.primary[50],
       disabled: colors.neutral[300],
+    },
+
+    status: {
+      success: colors.success[500],
+      error: colors.error[500],
+      warning: colors.warning[500],
+      info: colors.primary[500],
+
+      taken: colors.success[500],
+      upcoming: colors.primary[500],
+      missed: colors.error[500],
+      pending: colors.warning[500],
+      expiringSoon: colors.warning[400],
     },
   },
 
@@ -61,9 +63,6 @@ export const lightTheme: AppTheme = {
   spacing,
   radius,
   shadows,
-  borders,
-  icons: iconSizes,
   layout,
   motion,
-  accessibility,
 };

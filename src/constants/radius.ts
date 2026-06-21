@@ -6,16 +6,7 @@ export const radius = {
   lg: 16,
   xl: 20,
   "2xl": 24,
-  full: 999,
-} as const;
-
-export const radiusUsage = {
-  input: radius.md,
-  button: 14,
-  card: radius.xl,
-  modal: radius["2xl"],
-  pill: radius.full,
+  pill: 999,
 } as const;
 
 export type Radius = typeof radius;
-export type RadiusUsage = typeof radiusUsage;

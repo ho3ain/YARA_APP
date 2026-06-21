@@ -1,35 +1,18 @@
-import type { accessibility } from "@/src/constants/accessibility";
-import type { borders } from "@/src/constants/borders";
-import type { colors } from "@/src/constants/colors";
-import type { iconSizes } from "@/src/constants/icons";
-import type { layout } from "@/src/constants/layout";
-import type { motion } from "@/src/constants/motion";
-import type { radius } from "@/src/constants/radius";
-import type { shadows } from "@/src/constants/shadows";
-import type { spacing } from "@/src/constants/spacing";
-import type { typography } from "@/src/constants/typography";
-import { ColorValue } from "react-native";
-
-export type ColorScale = typeof colors;
-export type TypographyScale = typeof typography;
-export type SpacingScale = typeof spacing;
-export type RadiusScale = typeof radius;
-export type ShadowScale = typeof shadows;
-export type BorderScale = typeof borders;
-export type IconSizeScale = typeof iconSizes;
-export type LayoutScale = typeof layout;
-export type MotionScale = typeof motion;
-export type AccessibilityScale = typeof accessibility;
+import { Colors } from "@/src/constants/colors";
+import { Layout } from "@/src/constants/layout";
+import { Motion } from "@/src/constants/motion";
+import { Radius } from "@/src/constants/radius";
+import { Shadows } from "@/src/constants/shadows";
+import { Spacing } from "@/src/constants/spacing";
+import { Typography } from "@/src/constants/typography";
 
 export type AppTheme = {
   isDark: boolean;
 
   colors: {
-    success: any;
-    raw: ColorScale;
+    raw: Colors;
 
     background: {
-      [x: string]: any;
       primary: string;
       secondary: string;
       surface: string;
@@ -51,33 +34,31 @@ export type AppTheme = {
       error: string;
     };
 
+    action: {
+      primary: string;
+      primaryPressed: string;
+      primarySoft: string;
+      disabled: string;
+    };
+
     status: {
-      [x: string]: any;
-      success: any;
-      error: ColorValue | undefined;
+      success: string;
+      error: string;
+      warning: string;
+      info: string;
+
       taken: string;
       upcoming: string;
       missed: string;
       pending: string;
       expiringSoon: string;
     };
-
-    action: {
-      primaryDark: string | number;
-      primary: string;
-      primaryPressed: string;
-      primarySoft: string;
-      disabled: string;
-    };
   };
 
-  typography: TypographyScale;
-  spacing: SpacingScale;
-  radius: RadiusScale;
-  shadows: ShadowScale;
-  borders: BorderScale;
-  icons: IconSizeScale;
-  layout: LayoutScale;
-  motion: MotionScale;
-  accessibility: AccessibilityScale;
+  typography: Typography;
+  spacing: Spacing;
+  radius: Radius;
+  shadows: Shadows;
+  layout: Layout;
+  motion: Motion;
 };
