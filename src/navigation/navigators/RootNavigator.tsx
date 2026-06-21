@@ -7,10 +7,12 @@ import type { RootStackParamList } from "../types";
 import { AuthNavigator } from "./AuthNavigator";
 import { MainTabNavigator } from "./MainTabNavigator";
 
+import { useAuthStore } from "@/src/app/state/authStore";
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
-  const isAuthenticated = true;
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
