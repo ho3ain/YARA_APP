@@ -1,34 +1,39 @@
 export const Routes = {
+  Root: {
+    Auth: "Root.Auth",
+    Main: "Root.Main",
+    Onboarding: "Root.Onboarding",
+  },
+
   Auth: {
     Login: "Auth.Login",
     Register: "Auth.Register",
-    Otp: "Auth.Otp",
-    CompleteProfile: "Auth.CompleteProfile",
-  },
-
-  Main: {
-    Tabs: "Main.Tabs",
+    ForgotPassword: "Auth.ForgotPassword",
   },
 
   Tabs: {
     Home: "Tabs.Home",
     Medications: "Tabs.Medications",
     Profile: "Tabs.Profile",
-    Settings: "Tabs.Settings",
   },
 
   Home: {
-    Root: "Home.Root",
+    Dashboard: "Home.Dashboard",
+    Notifications: "Home.Notifications",
   },
 
   Medications: {
     List: "Medications.List",
     Detail: "Medications.Detail",
-    Create: "Medications.Create",
+    Add: "Medications.Add",
+    Edit: "Medications.Edit",
   },
 
   Profile: {
-    Root: "Profile.Root",
-    Edit: "Profile.Edit",
+    ProfileHome: "Profile.Home",
+    Settings: "Profile.Settings",
+    Theme: "Profile.Theme",
   },
 } as const;
+
+export type RoutesType = typeof Routes;
