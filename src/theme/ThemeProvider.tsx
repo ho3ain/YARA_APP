@@ -1,43 +1,68 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { useColorScheme } from "react-native";
 
 import { darkTheme } from "./dark";
 import { lightTheme } from "./light";
 import type { AppTheme } from "./types";
 
-type ThemeMode = "light" | "dark" | "system";
+export type ThemeMode = "light" | "dark" | "system";
+export type ResolvedThemeMode = "light" | "dark";
 
 type ThemeContextType = {
   theme: AppTheme;
   mode: ThemeMode;
+  resolvedMode: ResolvedThemeMode;
+  isDark: boolean;
   setThemeMode: (mode: ThemeMode) => void;
+  toggleThemeMode: () => void;
 };
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-type Props = {
+type ThemeProviderProps = {
   children: React.ReactNode;
 };
 
-export function ThemeProvider({ children }: Props) {
+export function ThemeProvider({ children }: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-
   const [mode, setMode] = useState<ThemeMode>("system");
 
-  const resolvedMode =
+  const resolvedMode: ResolvedThemeMode =
     mode === "system" ? (systemScheme === "dark" ? "dark" : "light") : mode;
 
   const theme = useMemo(() => {
     return resolvedMode === "dark" ? darkTheme : lightTheme;
   }, [resolvedMode]);
 
-  const value = useMemo(
+  const setThemeMode = useCallback((nextMode: ThemeMode) => {
+    setMode(nextMode);
+  }, []);
+
+  const toggleThemeMode = useCallback(() => {
+    setMode((currentMode) => {
+      if (currentMode === "dark") return "light";
+      if (currentMode === "light") return "dark";
+
+      return systemScheme === "dark" ? "light" : "dark";
+    });
+  }, [systemScheme]);
+
+  const value = useMemo<ThemeContextType>(
     () => ({
       theme,
       mode,
-      setThemeMode: setMode,
+      resolvedMode,
+      isDark: resolvedMode === "dark",
+      setThemeMode,
+      toggleThemeMode,
     }),
-    [theme, mode],
+    [theme, mode, resolvedMode, setThemeMode, toggleThemeMode],
   );
 
   return (
@@ -46,11 +71,11 @@ export function ThemeProvider({ children }: Props) {
 }
 
 export function useThemeContext() {
-  const ctx = useContext(ThemeContext);
+  const context = useContext(ThemeContext);
 
-  if (!ctx) {
-    throw new Error("useTheme must be used within ThemeProvider");
+  if (!context) {
+    throw new Error("useThemeContext must be used within ThemeProvider");
   }
 
-  return ctx;
+  return context;
 }
