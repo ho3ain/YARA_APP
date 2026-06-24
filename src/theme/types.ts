@@ -1,4 +1,5 @@
 import { Colors } from "@/src/constants/colors";
+import { IconSizes } from "@/src/constants/icons";
 import { Layout } from "@/src/constants/layout";
 import { Motion } from "@/src/constants/motion";
 import { Radius } from "@/src/constants/radius";
@@ -64,6 +65,7 @@ export type AppTheme = {
   spacing: Spacing;
   radius: Radius;
   shadows: Shadows;
+  icons: IconSizes;
   layout: Layout;
   motion: Motion;
 };

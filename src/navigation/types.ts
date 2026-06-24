@@ -1,4 +1,5 @@
-import { NavigatorScreenParams } from "@react-navigation/native";
+import type { NavigatorScreenParams } from "@react-navigation/native";
+
 import { Routes } from "./routes";
 
 export type AuthStackParamList = {
@@ -7,23 +8,21 @@ export type AuthStackParamList = {
   [Routes.Auth.ForgotPassword]: undefined;
 };
 
-export type HomeStackParamList = {
-  [Routes.Home.Dashboard]: undefined;
-  [Routes.Home.Notifications]: undefined;
+export type TodayStackParamList = {
+  [Routes.Today.Home]: undefined;
 };
 
-export type MedicationStackParamList = {
-  [Routes.Medications.List]: undefined;
+export type ProgressStackParamList = {
+  [Routes.Progress.Home]: undefined;
+};
 
-  [Routes.Medications.Detail]: {
-    medicationId: string;
-  };
+export type SupportStackParamList = {
+  [Routes.Support.Home]: undefined;
+};
 
-  [Routes.Medications.Add]: undefined;
-
-  [Routes.Medications.Edit]: {
-    medicationId: string;
-  };
+export type TreatmentStackParamList = {
+  [Routes.Treatment.Home]: undefined;
+  [Routes.Treatment.Settings]: undefined;
 };
 
 export type ProfileStackParamList = {
@@ -33,9 +32,10 @@ export type ProfileStackParamList = {
 };
 
 export type MainTabParamList = {
-  [Routes.Tabs.Home]: NavigatorScreenParams<HomeStackParamList>;
-  [Routes.Tabs.Medications]: NavigatorScreenParams<MedicationStackParamList>;
-  [Routes.Tabs.Profile]: NavigatorScreenParams<ProfileStackParamList>;
+  [Routes.Tabs.Today]: NavigatorScreenParams<TodayStackParamList>;
+  [Routes.Tabs.Progress]: NavigatorScreenParams<ProgressStackParamList>;
+  [Routes.Tabs.Support]: NavigatorScreenParams<SupportStackParamList>;
+  [Routes.Tabs.Treatment]: NavigatorScreenParams<TreatmentStackParamList>;
 };
 
 export type RootStackParamList = {

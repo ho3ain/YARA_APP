@@ -1,8 +1,8 @@
-import React from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useAppTheme } from "../theme/useAppTheme";
 import { AppNavigator } from "./AppNavigator";
+import { SystemNavigationBarController } from "./SystemNavigationBarController";
 import { useAppBootstrap } from "./bootstrap/useAppBootstrap";
 
 export function AppBootstrap() {
@@ -11,18 +11,27 @@ export function AppBootstrap() {
 
   if (isBootstrapping) {
     return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: theme.colors.background.primary,
-        }}
-      >
-        <ActivityIndicator size="large" color={theme.colors.action.primary} />
-      </View>
+      <>
+        <SystemNavigationBarController />
+
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: theme.colors.background.primary,
+          }}
+        >
+          <ActivityIndicator color={theme.colors.action.primary} />
+        </View>
+      </>
     );
   }
 
-  return <AppNavigator />;
+  return (
+    <>
+      <SystemNavigationBarController />
+      <AppNavigator />
+    </>
+  );
 }

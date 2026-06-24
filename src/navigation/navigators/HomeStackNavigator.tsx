@@ -12,6 +12,8 @@ export function HomeStackNavigator() {
       <Stack.Screen name={Routes.Home.Dashboard} component={() => null} />
 
       <Stack.Screen name={Routes.Home.Notifications} component={() => null} />
+
+      <Stack.Screen name={Routes.Home.Dashboard} component={DevScreen} />
     </Stack.Navigator>
   );
 }

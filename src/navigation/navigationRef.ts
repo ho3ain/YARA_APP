@@ -1,18 +1,25 @@
 import {
-    createNavigationContainerRef,
-    StackActions,
+  createNavigationContainerRef,
+  StackActions,
 } from "@react-navigation/native";
+
 import type { RootStackParamList } from "./types";
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-export function navigate(name: any, params?: any) {
+export function navigate<T extends keyof RootStackParamList>(
+  name: T,
+  params?: RootStackParamList[T],
+) {
   if (navigationRef.isReady()) {
     navigationRef.navigate(name, params);
   }
 }
 
-export function push(name: any, params?: any) {
+export function push<T extends keyof RootStackParamList>(
+  name: T,
+  params?: RootStackParamList[T],
+) {
   if (navigationRef.isReady()) {
     navigationRef.dispatch(StackActions.push(name, params));
   }
@@ -24,7 +31,10 @@ export function goBack() {
   }
 }
 
-export function reset(name: any, params?: any) {
+export function reset<T extends keyof RootStackParamList>(
+  name: T,
+  params?: RootStackParamList[T],
+) {
   if (navigationRef.isReady()) {
     navigationRef.reset({
       index: 0,

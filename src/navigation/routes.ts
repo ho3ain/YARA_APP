@@ -5,28 +5,34 @@ export const Routes = {
     Onboarding: "Root.Onboarding",
   },
 
+  Tabs: {
+    Today: "Tabs.Today",
+    Progress: "Tabs.Progress",
+    Support: "Tabs.Support",
+    Treatment: "Tabs.Treatment",
+  },
+
   Auth: {
     Login: "Auth.Login",
     Register: "Auth.Register",
     ForgotPassword: "Auth.ForgotPassword",
   },
 
-  Tabs: {
-    Home: "Tabs.Home",
-    Medications: "Tabs.Medications",
-    Profile: "Tabs.Profile",
+  Today: {
+    Home: "Today.Home",
   },
 
-  Home: {
-    Dashboard: "Home.Dashboard",
-    Notifications: "Home.Notifications",
+  Progress: {
+    Home: "Progress.Home",
   },
 
-  Medications: {
-    List: "Medications.List",
-    Detail: "Medications.Detail",
-    Add: "Medications.Add",
-    Edit: "Medications.Edit",
+  Support: {
+    Home: "Support.Home",
+  },
+
+  Treatment: {
+    Home: "Treatment.Home",
+    Settings: "Treatment.Settings",
   },
 
   Profile: {

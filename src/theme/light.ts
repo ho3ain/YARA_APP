@@ -1,5 +1,6 @@
 import {
   colors,
+  icons,
   layout,
   motion,
   radius,
@@ -68,6 +69,7 @@ export const lightTheme: AppTheme = {
   spacing,
   radius,
   shadows,
+  icons,
   layout,
   motion,
 };

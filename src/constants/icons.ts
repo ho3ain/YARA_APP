@@ -1,8 +1,10 @@
-export const iconSizes = {
-  xs: 16,
-  sm: 20,
-  md: 24,
-  lg: 32,
+export const icons = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
+  xxl: 40,
 } as const;
 
 export const iconStyle = {
@@ -11,5 +13,5 @@ export const iconStyle = {
   shape: "rounded",
 } as const;
 
-export type IconSizes = typeof iconSizes;
+export type IconSizes = typeof icons;
 export type IconStyle = typeof iconStyle;
