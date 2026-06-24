@@ -1,15 +1,24 @@
-import { AppText } from "@/src/components/ui/AppText";
-import { Spacer } from "@/src/components/ui/Spacer";
-import { useAppTheme } from "@/src/theme/useAppTheme";
-import React, { useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useCallback, useState } from "react";
 import { ScrollView } from "react-native";
+
+import { Spacer } from "@/src/components/ui/Spacer";
+import { Routes } from "@/src/navigation/routes";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+
+import { TreatmentHeader } from "../components/TreatmentHeader";
 import { TreatmentSectionCard } from "../components/TreatmentSectionCard";
 import { treatmentMockData } from "../constants/treatmentMockData";
 import { treatmentSections } from "../constants/treatmentSections";
 import type {
-    TreatmentExpandedSectionsState,
-    TreatmentSectionId,
+  TreatmentExpandedSectionsState,
+  TreatmentSectionId,
 } from "../types/treatment.types";
+
+type TreatmentHomeNavigationProp =
+  NativeStackNavigationProp<TreatmentStackParamList>;
 
 const initialExpandedSections: TreatmentExpandedSectionsState = {
   medication: true,
@@ -20,46 +29,56 @@ const initialExpandedSections: TreatmentExpandedSectionsState = {
 
 export function TreatmentHomeScreen() {
   const theme = useAppTheme();
+  const navigation = useNavigation<TreatmentHomeNavigationProp>();
+
   const [expandedSections, setExpandedSections] =
     useState<TreatmentExpandedSectionsState>(initialExpandedSections);
 
-  const toggleSection = (sectionId: TreatmentSectionId) => {
-    setExpandedSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
-  };
+  const toggleSection = useCallback((sectionId: TreatmentSectionId) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [sectionId]: !prev[sectionId],
+    }));
+  }, []);
+
+  const goToSettings = useCallback(() => {
+    navigation.navigate(Routes.Treatment.Settings);
+  }, [navigation]);
+
+  const handlePressStart = useCallback((sectionId: TreatmentSectionId) => {
+    console.log("Start treatment section:", sectionId);
+  }, []);
+
+  const handlePressAdd = useCallback((sectionId: TreatmentSectionId) => {
+    console.log("Add treatment item:", sectionId);
+  }, []);
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.background.primary }}
+      style={{
+        flex: 1,
+        backgroundColor: theme.colors.background.primary,
+      }}
       contentContainerStyle={{
-        padding: theme.spacing[16],
+        paddingHorizontal: theme.spacing[16],
+        paddingTop: theme.spacing[16],
         paddingBottom: theme.spacing[48],
       }}
+      showsVerticalScrollIndicator={false}
     >
-      <AppText
-        variant="headingLg"
-        color="primary"
-        style={{ textAlign: "right" }}
-      >
-        برنامه درمان
-      </AppText>
-      <AppText
-        variant="bodyMd"
-        color="secondary"
-        style={{ textAlign: "right" }}
-      >
-        داروها، اندازه‌گیری‌ها، فعالیت‌ها و حال روحی خود را پیگیری کنید.
-      </AppText>
+      <TreatmentHeader onPressSettings={goToSettings} />
+
       <Spacer size={24} />
 
       {treatmentSections.map((section) => (
         <TreatmentSectionCard
           key={section.id}
           section={section}
-          items={treatmentMockData[section.id]}
+          items={treatmentMockData[section.id] ?? []}
           isExpanded={expandedSections[section.id]}
           onToggle={() => toggleSection(section.id)}
-          onPressStart={() => {}}
-          onPressAdd={() => {}}
+          onPressStart={() => handlePressStart(section.id)}
+          onPressAdd={() => handlePressAdd(section.id)}
         />
       ))}
     </ScrollView>

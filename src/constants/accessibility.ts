@@ -1,16 +1,11 @@
 export const accessibility = {
-  contrast: {
-    minimumTextRatio: 4.5,
-  },
-
-  touchTarget: {
-    minWidth: 44,
-    minHeight: 44,
-  },
-
-  typography: {
-    minBodyFontSize: 16,
-    minReadableFontSize: 13,
+  touchTarget: 44,
+  minReadableFontSize: 12,
+  hitSlop: {
+    top: 8,
+    right: 8,
+    bottom: 8,
+    left: 8,
   },
 } as const;
 

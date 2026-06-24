@@ -1,3 +1,4 @@
+import type { Accessibility } from "@/src/constants/accessibility";
 import { Colors } from "@/src/constants/colors";
 import { IconSizes } from "@/src/constants/icons";
 import { Layout } from "@/src/constants/layout";
@@ -8,6 +9,7 @@ import { Spacing } from "@/src/constants/spacing";
 import { Typography } from "@/src/constants/typography";
 
 export type AppTheme = {
+  accessibility: Accessibility;
   isDark: boolean;
 
   colors: {

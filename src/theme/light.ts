@@ -1,4 +1,5 @@
 import {
+  accessibility,
   colors,
   icons,
   layout,
@@ -72,4 +73,5 @@ export const lightTheme: AppTheme = {
   icons,
   layout,
   motion,
+  accessibility,
 };
