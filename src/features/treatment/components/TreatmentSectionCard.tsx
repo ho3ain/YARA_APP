@@ -1,3 +1,6 @@
+import React from "react";
+import { Pressable, View } from "react-native";
+
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -5,8 +8,7 @@ import { Card } from "@/src/components/ui/Card";
 import { Divider } from "@/src/components/ui/Divider";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import React from "react";
-import { Pressable, View } from "react-native";
+
 import type {
   TreatmentItem,
   TreatmentSectionViewModel,
@@ -39,7 +41,10 @@ export function TreatmentSectionCard({
     <Card
       variant="default"
       padding="none"
-      style={{ marginBottom: 16, overflow: "hidden" }}
+      style={{
+        marginBottom: 16,
+        overflow: "hidden",
+      }}
     >
       <Pressable
         onPress={onToggle}
@@ -76,6 +81,7 @@ export function TreatmentSectionCard({
           >
             {section.title}
           </AppText>
+
           <AppText
             variant="captionMd"
             color="secondary"
@@ -92,20 +98,29 @@ export function TreatmentSectionCard({
         />
       </Pressable>
 
-      {isExpanded && (
-        <View style={{ padding: theme.spacing[16], paddingTop: 0 }}>
+      {isExpanded ? (
+        <View
+          style={{
+            padding: theme.spacing[16],
+            paddingTop: 0,
+          }}
+        >
           <Divider spacing={8} />
+
           <Spacer size={8} />
+
           {items.length > 0 ? (
             <>
               {items.map((item) => (
                 <TreatmentItemCard
                   key={item.id}
                   item={item}
-                  onPress={() => onPressItem(item)} // پاس دادن اکشن کلیک
+                  onPress={() => onPressItem(item)}
                 />
               ))}
+
               <Spacer size={16} />
+
               <Button
                 title={section.addButtonLabel}
                 variant="secondary"
@@ -123,7 +138,7 @@ export function TreatmentSectionCard({
             />
           )}
         </View>
-      )}
+      ) : null}
     </Card>
   );
 }

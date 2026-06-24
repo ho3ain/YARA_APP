@@ -1,8 +1,10 @@
+import React from "react";
+import { TouchableOpacity, View } from "react-native";
+
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
 import { Spacer } from "@/src/components/ui/Spacer";
-import React from "react";
-import { TouchableOpacity, View } from "react-native";
+
 import type { TreatmentItem } from "../types/treatment.types";
 
 type TreatmentItemCardProps = {
@@ -15,7 +17,13 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card variant="default" padding="md" style={{ marginBottom: 8 }}>
+      <Card
+        variant="default"
+        padding="md"
+        style={{
+          marginBottom: 8,
+        }}
+      >
         <View
           style={{
             flexDirection: "row-reverse",
@@ -26,7 +34,10 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
           <AppText
             variant="labelLg"
             color="primary"
-            style={{ flex: 1, textAlign: "right" }}
+            style={{
+              flex: 1,
+              textAlign: "right",
+            }}
           >
             {item.title}
           </AppText>
@@ -35,7 +46,9 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
             <AppText
               variant="labelLg"
               color="primary"
-              style={{ marginLeft: 8 }}
+              style={{
+                marginLeft: 8,
+              }}
             >
               {valueText}
             </AppText>
@@ -45,10 +58,13 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
         {item.subtitle ? (
           <>
             <Spacer size={4} />
+
             <AppText
               variant="bodySm"
               color="secondary"
-              style={{ textAlign: "right" }}
+              style={{
+                textAlign: "right",
+              }}
             >
               {item.subtitle}
             </AppText>
@@ -58,10 +74,13 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
         {item.timeLabel ? (
           <>
             <Spacer size={8} />
+
             <AppText
               variant="captionMd"
               color="tertiary"
-              style={{ textAlign: "right" }}
+              style={{
+                textAlign: "right",
+              }}
             >
               {item.timeLabel}
             </AppText>

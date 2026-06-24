@@ -65,10 +65,10 @@ export function TreatmentStackNavigator() {
       />
 
       <Stack.Screen
-        name={Routes.Treatment.MedicationDetail}
+        name={Routes.Treatment.ItemDetail}
         component={MedicationDetailScreen}
         options={{
-          title: "جزئیات دارو",
+          title: "جزئیات",
         }}
       />
     </Stack.Navigator>

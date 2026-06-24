@@ -54,10 +54,10 @@ export function TreatmentHomeScreen() {
     console.log("Add treatment item:", sectionId);
   }, []);
 
-  // اکشن کلیک روی آیتم (مثلاً دارو یا تست) برای رفتن به صفحه جزئیات
   const handlePressItem = useCallback(
-    (item: TreatmentItem) => {
-      navigation.navigate(Routes.Treatment.MedicationDetail, {
+    (sectionId: TreatmentSectionId, item: TreatmentItem) => {
+      navigation.navigate(Routes.Treatment.ItemDetail, {
+        sectionId,
         itemId: item.id,
       });
     },
@@ -90,7 +90,7 @@ export function TreatmentHomeScreen() {
           onToggle={() => toggleSection(section.id)}
           onPressStart={() => handlePressStart(section.id)}
           onPressAdd={() => handlePressAdd(section.id)}
-          onPressItem={handlePressItem}
+          onPressItem={(item) => handlePressItem(section.id, item)}
         />
       ))}
     </ScrollView>

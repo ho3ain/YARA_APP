@@ -33,7 +33,7 @@ export const Routes = {
   Treatment: {
     Home: "Treatment.Home",
     Settings: "Treatment.Settings",
-    MedicationDetail: "Treatment.MedicationDetail", // اضافه شدن مسیر جزئیات دارو
+    ItemDetail: "Treatment.ItemDetail",
   },
 
   Profile: {

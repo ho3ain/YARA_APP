@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
+import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
 
 export type AuthStackParamList = {
@@ -22,7 +23,10 @@ export type SupportStackParamList = {
 export type TreatmentStackParamList = {
   [Routes.Treatment.Home]: undefined;
   [Routes.Treatment.Settings]: undefined;
-  [Routes.Treatment.MedicationDetail]: { itemId: string };
+  [Routes.Treatment.ItemDetail]: {
+    sectionId: TreatmentSectionId;
+    itemId: string;
+  };
 };
 
 export type ProfileStackParamList = {
