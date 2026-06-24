@@ -14,6 +14,7 @@ import { treatmentMockData } from "../constants/treatmentMockData";
 import { treatmentSections } from "../constants/treatmentSections";
 import type {
   TreatmentExpandedSectionsState,
+  TreatmentItem,
   TreatmentSectionId,
 } from "../types/treatment.types";
 
@@ -53,6 +54,16 @@ export function TreatmentHomeScreen() {
     console.log("Add treatment item:", sectionId);
   }, []);
 
+  // اکشن کلیک روی آیتم (مثلاً دارو یا تست) برای رفتن به صفحه جزئیات
+  const handlePressItem = useCallback(
+    (item: TreatmentItem) => {
+      navigation.navigate(Routes.Treatment.MedicationDetail, {
+        itemId: item.id,
+      });
+    },
+    [navigation],
+  );
+
   return (
     <ScrollView
       style={{
@@ -79,6 +90,7 @@ export function TreatmentHomeScreen() {
           onToggle={() => toggleSection(section.id)}
           onPressStart={() => handlePressStart(section.id)}
           onPressAdd={() => handlePressAdd(section.id)}
+          onPressItem={handlePressItem}
         />
       ))}
     </ScrollView>

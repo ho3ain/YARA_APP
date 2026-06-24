@@ -4,6 +4,7 @@ import React from "react";
 import { Pressable, StyleSheet } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { MedicationDetailScreen } from "../../features/treatment/screens/MedicationDetailScreen";
 import { TreatmentHomeScreen } from "../../features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "../../features/treatment/screens/TreatmentSettingsScreen";
 
@@ -60,6 +61,14 @@ export function TreatmentStackNavigator() {
         component={TreatmentSettingsScreen}
         options={{
           title: "تنظیمات درمان",
+        }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationDetail}
+        component={MedicationDetailScreen}
+        options={{
+          title: "جزئیات دارو",
         }}
       />
     </Stack.Navigator>

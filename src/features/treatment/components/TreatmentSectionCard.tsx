@@ -8,8 +8,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import { Pressable, View } from "react-native";
 import type {
-    TreatmentItem,
-    TreatmentSectionViewModel,
+  TreatmentItem,
+  TreatmentSectionViewModel,
 } from "../types/treatment.types";
 import { TreatmentEmptyState } from "./TreatmentEmptyState";
 import { TreatmentItemCard } from "./TreatmentItemCard";
@@ -21,6 +21,7 @@ type TreatmentSectionCardProps = {
   onToggle: () => void;
   onPressStart: () => void;
   onPressAdd: () => void;
+  onPressItem: (item: TreatmentItem) => void;
 };
 
 export function TreatmentSectionCard({
@@ -30,6 +31,7 @@ export function TreatmentSectionCard({
   onToggle,
   onPressStart,
   onPressAdd,
+  onPressItem,
 }: TreatmentSectionCardProps) {
   const theme = useAppTheme();
 
@@ -57,7 +59,6 @@ export function TreatmentSectionCard({
             borderRadius: theme.radius.md,
           }}
         >
-          {/* نام آیکن در Lucide باید PascalCase باشد */}
           <AppIcon
             name="Activity"
             size={20}
@@ -98,7 +99,11 @@ export function TreatmentSectionCard({
           {items.length > 0 ? (
             <>
               {items.map((item) => (
-                <TreatmentItemCard key={item.id} item={item} />
+                <TreatmentItemCard
+                  key={item.id}
+                  item={item}
+                  onPress={() => onPressItem(item)} // پاس دادن اکشن کلیک
+                />
               ))}
               <Spacer size={16} />
               <Button
