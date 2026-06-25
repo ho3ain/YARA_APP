@@ -27,6 +27,20 @@ export type TreatmentStackParamList = {
     sectionId: TreatmentSectionId;
     itemId: string;
   };
+  [Routes.Treatment.SelectMedication]: undefined;
+  [Routes.Treatment.MedicationForm]: {
+    medicationId?: string;
+    medicationName: string;
+    medicationType?:
+      | "pill"
+      | "capsule"
+      | "syrup"
+      | "injection"
+      | "drop"
+      | "cream"
+      | "other";
+    isCustom: boolean;
+  };
 };
 
 export type ProfileStackParamList = {

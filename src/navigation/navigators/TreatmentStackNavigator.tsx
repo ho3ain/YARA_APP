@@ -5,6 +5,8 @@ import { Pressable, StyleSheet } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { MedicationDetailScreen } from "../../features/treatment/screens/MedicationDetailScreen";
+import { MedicationFormScreen } from "../../features/treatment/screens/MedicationFormScreen";
+import { SelectMedicationScreen } from "../../features/treatment/screens/SelectMedicationScreen";
 import { TreatmentHomeScreen } from "../../features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "../../features/treatment/screens/TreatmentSettingsScreen";
 
@@ -69,6 +71,23 @@ export function TreatmentStackNavigator() {
         component={MedicationDetailScreen}
         options={{
           title: "جزئیات",
+        }}
+      />
+
+      {/* اسکرین انتخاب دارو - هدر را مخفی کردیم تا هدر انیمیشنی خودمان را بسازیم */}
+      <Stack.Screen
+        name={Routes.Treatment.SelectMedication}
+        component={SelectMedicationScreen}
+        options={{
+          headerShown: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationForm}
+        component={MedicationFormScreen}
+        options={{
+          headerShown: false,
         }}
       />
     </Stack.Navigator>

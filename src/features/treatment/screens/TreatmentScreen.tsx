@@ -50,9 +50,17 @@ export function TreatmentHomeScreen() {
     console.log("Start treatment section:", sectionId);
   }, []);
 
-  const handlePressAdd = useCallback((sectionId: TreatmentSectionId) => {
-    console.log("Add treatment item:", sectionId);
-  }, []);
+  // اصلاح شده: هدایت به صفحه انتخاب دارو در صورت انتخاب بخش medication
+  const handlePressAdd = useCallback(
+    (sectionId: TreatmentSectionId) => {
+      if (sectionId === "medication") {
+        navigation.navigate(Routes.Treatment.SelectMedication);
+      } else {
+        console.log("Add treatment item for:", sectionId);
+      }
+    },
+    [navigation],
+  );
 
   const handlePressItem = useCallback(
     (sectionId: TreatmentSectionId, item: TreatmentItem) => {
