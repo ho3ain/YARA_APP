@@ -90,7 +90,7 @@ export function SelectMedicationScreen() {
     (item: MedicationMasterItem) => {
       Keyboard.dismiss();
 
-      navigation.navigate(Routes.Treatment.MedicationForm, {
+      navigation.navigate(Routes.Treatment.MedicationRecipient, {
         medicationId: item.id,
         medicationName: item.name,
         medicationType: item.type,
@@ -105,7 +105,7 @@ export function SelectMedicationScreen() {
 
     Keyboard.dismiss();
 
-    navigation.navigate(Routes.Treatment.MedicationForm, {
+    navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationName: customName,
       medicationType: "other",
       isCustom: true,
@@ -175,7 +175,7 @@ export function SelectMedicationScreen() {
           >
             <Ionicons
               name="arrow-back"
-              size={24}
+              size={theme.icons.lg}
               color={theme.colors.text.primary}
             />
           </Pressable>
@@ -205,7 +205,7 @@ export function SelectMedicationScreen() {
             >
               <Ionicons
                 name="arrow-back"
-                size={24}
+                size={theme.icons.lg}
                 color={theme.colors.text.primary}
               />
             </Pressable>
@@ -237,7 +237,7 @@ export function SelectMedicationScreen() {
                 >
                   <Ionicons
                     name="search"
-                    size={20}
+                    size={theme.icons.md}
                     color={theme.colors.text.tertiary}
                   />
                 </Animated.View>
@@ -277,7 +277,7 @@ export function SelectMedicationScreen() {
             >
               <Ionicons
                 name="close"
-                size={28}
+                size={theme.icons.xl}
                 color={theme.colors.text.primary}
               />
             </Pressable>

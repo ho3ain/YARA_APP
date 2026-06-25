@@ -1,6 +1,17 @@
+import type { CareRecipient } from "@/src/features/treatment/components/CareRecipientSelector";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
+
+// تعریف تایپ دارو برای استفاده مجدد در پارامترها
+export type MedicationType =
+  | "pill"
+  | "capsule"
+  | "syrup"
+  | "injection"
+  | "drop"
+  | "cream"
+  | "other";
 
 export type AuthStackParamList = {
   [Routes.Auth.Login]: undefined;
@@ -28,17 +39,18 @@ export type TreatmentStackParamList = {
     itemId: string;
   };
   [Routes.Treatment.SelectMedication]: undefined;
-  [Routes.Treatment.MedicationForm]: {
+
+  [Routes.Treatment.MedicationRecipient]: {
     medicationId?: string;
     medicationName: string;
-    medicationType?:
-      | "pill"
-      | "capsule"
-      | "syrup"
-      | "injection"
-      | "drop"
-      | "cream"
-      | "other";
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    newRecipient?: CareRecipient;
+  };
+  [Routes.Treatment.AddCareRecipient]: {
+    medicationId?: string;
+    medicationName: string;
+    medicationType?: MedicationType;
     isCustom: boolean;
   };
 };

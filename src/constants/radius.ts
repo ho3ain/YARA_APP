@@ -7,6 +7,7 @@ export const radius = {
   xl: 20,
   "2xl": 24,
   pill: 999,
+  full: 999,
 } as const;
 
 export type Radius = typeof radius;

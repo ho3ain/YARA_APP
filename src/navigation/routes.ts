@@ -35,7 +35,8 @@ export const Routes = {
     Settings: "Treatment.Settings",
     ItemDetail: "Treatment.ItemDetail",
     SelectMedication: "Treatment.SelectMedication",
-    MedicationForm: "Treatment.MedicationForm",
+    MedicationRecipient: "Treatment.MedicationRecipient",
+    AddCareRecipient: "Treatment.AddCareRecipient",
   },
 
   Profile: {

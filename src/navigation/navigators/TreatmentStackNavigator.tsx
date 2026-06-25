@@ -3,9 +3,10 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
 import { Pressable, StyleSheet } from "react-native";
 
+import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { MedicationDetailScreen } from "../../features/treatment/screens/MedicationDetailScreen";
-import { MedicationFormScreen } from "../../features/treatment/screens/MedicationFormScreen";
+import { MedicationRecipientScreen } from "../../features/treatment/screens/MedicationRecipientScreen";
 import { SelectMedicationScreen } from "../../features/treatment/screens/SelectMedicationScreen";
 import { TreatmentHomeScreen } from "../../features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "../../features/treatment/screens/TreatmentSettingsScreen";
@@ -74,7 +75,7 @@ export function TreatmentStackNavigator() {
         }}
       />
 
-      {/* اسکرین انتخاب دارو - هدر را مخفی کردیم تا هدر انیمیشنی خودمان را بسازیم */}
+      {/* اسکرین انتخاب دارو */}
       <Stack.Screen
         name={Routes.Treatment.SelectMedication}
         component={SelectMedicationScreen}
@@ -83,13 +84,33 @@ export function TreatmentStackNavigator() {
         }}
       />
 
+      {/* اسکرین انتخاب گیرنده دارو */}
+      <Stack.Screen
+        name={Routes.Treatment.MedicationRecipient}
+        component={MedicationRecipientScreen}
+        options={{
+          headerShown: false, // چون هدر اختصاصی با دکمه برگشت طراحی کردیم
+        }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.AddCareRecipient}
+        component={AddCareRecipientScreen}
+        options={{
+          headerShown: false,
+        }}
+      />
+
+      {/* اسکرین فرم اصلی دارو (بعداً اضافه خواهد شد) */}
+      {/* 
       <Stack.Screen
         name={Routes.Treatment.MedicationForm}
         component={MedicationFormScreen}
         options={{
           headerShown: false,
         }}
-      />
+      /> 
+      */}
     </Stack.Navigator>
   );
 }
