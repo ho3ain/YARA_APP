@@ -108,6 +108,8 @@ export function MedicationRecipientScreen() {
       medicationName: route.params.medicationName,
       medicationType: route.params.medicationType,
       isCustom: route.params.isCustom,
+      medicationUnit: route.params.medicationUnit,
+      medicationUnitLabel: route.params.medicationUnitLabel,
     });
   };
 
@@ -116,7 +118,15 @@ export function MedicationRecipientScreen() {
       return;
     }
 
-    console.log("Selected recipient:", selectedRecipient.id);
+    console.log("Selected recipient:", {
+      recipientId: selectedRecipient.id,
+      medicationId: route.params.medicationId,
+      medicationName: route.params.medicationName,
+      medicationType: route.params.medicationType,
+      isCustom: route.params.isCustom,
+      medicationUnit: route.params.medicationUnit,
+      medicationUnitLabel: route.params.medicationUnitLabel,
+    });
 
     // TODO: navigate to next screen
   };

@@ -11,6 +11,7 @@ import { SelectMedicationScreen } from "../../features/treatment/screens/SelectM
 import { TreatmentHomeScreen } from "../../features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "../../features/treatment/screens/TreatmentSettingsScreen";
 
+import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
 import { Routes } from "../routes";
 import type { TreatmentStackParamList } from "../types";
 
@@ -99,6 +100,12 @@ export function TreatmentStackNavigator() {
         options={{
           headerShown: false,
         }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.SelectMedicationUnit}
+        component={SelectMedicationUnitScreen}
+        options={{ headerShown: false }}
       />
 
       {/* اسکرین فرم اصلی دارو (بعداً اضافه خواهد شد) */}

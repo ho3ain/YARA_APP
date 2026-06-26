@@ -45,11 +45,23 @@ export type TreatmentStackParamList = {
     medicationName: string;
     medicationType?: MedicationType;
     isCustom: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
     newRecipient?: CareRecipient;
   };
+
   [Routes.Treatment.AddCareRecipient]: {
     medicationId?: string;
     medicationName: string;
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+  };
+
+  [Routes.Treatment.SelectMedicationUnit]: {
+    medicationName: string;
+    medicationId?: string;
     medicationType?: MedicationType;
     isCustom: boolean;
   };

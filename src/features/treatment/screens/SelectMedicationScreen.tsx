@@ -105,8 +105,9 @@ export function SelectMedicationScreen() {
 
     Keyboard.dismiss();
 
-    navigation.navigate(Routes.Treatment.MedicationRecipient, {
+    navigation.navigate(Routes.Treatment.SelectMedicationUnit, {
       medicationName: customName,
+      medicationId: undefined,
       medicationType: "other",
       isCustom: true,
     });
@@ -458,3 +459,5 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
 });
+
+export default SelectMedicationScreen;
