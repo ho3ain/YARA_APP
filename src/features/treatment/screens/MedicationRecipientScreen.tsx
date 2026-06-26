@@ -118,17 +118,16 @@ export function MedicationRecipientScreen() {
       return;
     }
 
-    console.log("Selected recipient:", {
-      recipientId: selectedRecipient.id,
+    navigation.navigate(Routes.Treatment.MedicationReminderFrequency, {
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
       medicationType: route.params.medicationType,
       isCustom: route.params.isCustom,
       medicationUnit: route.params.medicationUnit,
       medicationUnitLabel: route.params.medicationUnitLabel,
+      recipientId: selectedRecipient.id,
+      recipientName: selectedRecipient.name,
     });
-
-    // TODO: navigate to next screen
   };
 
   return (

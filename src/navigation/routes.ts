@@ -38,6 +38,8 @@ export const Routes = {
     MedicationRecipient: "Treatment.MedicationRecipient",
     AddCareRecipient: "Treatment.AddCareRecipient",
     SelectMedicationUnit: "Treatment.SelectMedicationUnit",
+    MedicationReminderFrequency: "Treatment.MedicationReminderFrequency",
+    MedicationReminderDetails: "Treatment.MedicationReminderDetails",
   },
 
   Profile: {

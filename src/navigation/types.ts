@@ -1,6 +1,9 @@
 import type { CareRecipient } from "@/src/features/treatment/components/CareRecipientSelector";
+import { ReminderFrequencyValue } from "@/src/features/treatment/constants/reminderFrequencyOptions";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
+
+
 import { Routes } from "./routes";
 
 // تعریف تایپ دارو برای استفاده مجدد در پارامترها
@@ -64,6 +67,29 @@ export type TreatmentStackParamList = {
     medicationId?: string;
     medicationType?: MedicationType;
     isCustom: boolean;
+  };
+
+  [Routes.Treatment.MedicationReminderFrequency]: {
+    medicationId?: string;
+    medicationName: string;
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+    recipientId?: string;
+    recipientName?: string;
+  };
+
+  [Routes.Treatment.MedicationReminderDetails]: {
+    medicationId?: string;
+    medicationName: string;
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+    recipientId?: string;
+    recipientName?: string;
+    reminderFrequency: ReminderFrequencyValue;
   };
 };
 

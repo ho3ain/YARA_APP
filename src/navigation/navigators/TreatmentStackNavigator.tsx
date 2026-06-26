@@ -4,6 +4,7 @@ import React from "react";
 import { Pressable, StyleSheet } from "react-native";
 
 import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
+import MedicationReminderFrequencyScreen from "@/src/features/treatment/screens/MedicationReminderFrequencyScreen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { MedicationDetailScreen } from "../../features/treatment/screens/MedicationDetailScreen";
 import { MedicationRecipientScreen } from "../../features/treatment/screens/MedicationRecipientScreen";
@@ -105,6 +106,12 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name={Routes.Treatment.SelectMedicationUnit}
         component={SelectMedicationUnitScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationReminderFrequency}
+        component={MedicationReminderFrequencyScreen}
         options={{ headerShown: false }}
       />
 
