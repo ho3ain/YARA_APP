@@ -40,6 +40,9 @@ export const Routes = {
     SelectMedicationUnit: "Treatment.SelectMedicationUnit",
     MedicationReminderFrequency: "Treatment.MedicationReminderFrequency",
     MedicationReminderDetails: "Treatment.MedicationReminderDetails",
+    MedicationReminderAdvancedOptions:
+      "Treatment.MedicationReminderAdvancedOptions",
+    MedicationReminderReview: "Treatment.MedicationReminderReview",
   },
 
   Profile: {

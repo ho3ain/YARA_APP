@@ -1,18 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
-    NativeStackNavigationProp,
-    NativeStackScreenProps,
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
 import {
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    View,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
 } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -22,13 +22,13 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ReminderFrequencyOptionCard } from "../components/ReminderFrequencyOptionCard";
 import {
-    REMINDER_FREQUENCY_OPTIONS,
-    ReminderFrequencyValue,
+  REMINDER_FREQUENCY_OPTIONS,
+  ReminderFrequencyValue,
 } from "../constants/reminderFrequencyOptions";
 
 type MedicationReminderFrequencyRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
-  "MedicationReminderFrequency"
+  typeof Routes.Treatment.MedicationReminderFrequency
 >["route"];
 
 type MedicationReminderFrequencyNavigationProp = NativeStackNavigationProp<
@@ -77,7 +77,7 @@ export function MedicationReminderFrequencyScreen() {
       return;
     }
 
-    navigation.navigate(Routes.Treatment.MedicationReminderDetails, {
+    const baseParams = {
       medicationId,
       medicationName,
       medicationType,
@@ -86,8 +86,33 @@ export function MedicationReminderFrequencyScreen() {
       medicationUnitLabel,
       recipientId,
       recipientName,
-      reminderFrequency: selectedFrequency,
-    });
+    };
+
+    if (selectedFrequency === "on_demand") {
+      navigation.navigate(Routes.Treatment.MedicationReminderReview, {
+        ...baseParams,
+        reminderFrequency: selectedFrequency,
+      });
+      return;
+    }
+
+    if (
+      selectedFrequency === "once_daily" ||
+      selectedFrequency === "twice_daily"
+    ) {
+      navigation.navigate(Routes.Treatment.MedicationReminderDetails, {
+        ...baseParams,
+        reminderFrequency: selectedFrequency,
+      });
+      return;
+    }
+
+    if (selectedFrequency === "more_options") {
+      navigation.navigate(Routes.Treatment.MedicationReminderAdvancedOptions, {
+        ...baseParams,
+        reminderFrequency: selectedFrequency,
+      });
+    }
   };
 
   return (
@@ -153,7 +178,7 @@ export function MedicationReminderFrequencyScreen() {
           disabled={!selectedFrequency}
           style={({ pressed }) => [
             styles.continueButton,
-            pressed && styles.continueButtonPressed,
+            pressed && selectedFrequency && styles.continueButtonPressed,
             !selectedFrequency && styles.continueButtonDisabled,
           ]}
         >

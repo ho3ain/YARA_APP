@@ -4,15 +4,17 @@ import React from "react";
 import { Pressable, StyleSheet } from "react-native";
 
 import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
+import MedicationReminderAdvancedOptionsScreen from "@/src/features/treatment/screens/MedicationReminderAdvancedOptionsScreen";
+import MedicationReminderDetailsScreen from "@/src/features/treatment/screens/MedicationReminderDetailsScreen";
 import MedicationReminderFrequencyScreen from "@/src/features/treatment/screens/MedicationReminderFrequencyScreen";
+import MedicationReminderReviewScreen from "@/src/features/treatment/screens/MedicationReminderReviewScreen";
+import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { MedicationDetailScreen } from "../../features/treatment/screens/MedicationDetailScreen";
 import { MedicationRecipientScreen } from "../../features/treatment/screens/MedicationRecipientScreen";
 import { SelectMedicationScreen } from "../../features/treatment/screens/SelectMedicationScreen";
 import { TreatmentHomeScreen } from "../../features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "../../features/treatment/screens/TreatmentSettingsScreen";
-
-import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
 import { Routes } from "../routes";
 import type { TreatmentStackParamList } from "../types";
 
@@ -77,7 +79,6 @@ export function TreatmentStackNavigator() {
         }}
       />
 
-      {/* اسکرین انتخاب دارو */}
       <Stack.Screen
         name={Routes.Treatment.SelectMedication}
         component={SelectMedicationScreen}
@@ -86,12 +87,11 @@ export function TreatmentStackNavigator() {
         }}
       />
 
-      {/* اسکرین انتخاب گیرنده دارو */}
       <Stack.Screen
         name={Routes.Treatment.MedicationRecipient}
         component={MedicationRecipientScreen}
         options={{
-          headerShown: false, // چون هدر اختصاصی با دکمه برگشت طراحی کردیم
+          headerShown: false,
         }}
       />
 
@@ -115,16 +115,23 @@ export function TreatmentStackNavigator() {
         options={{ headerShown: false }}
       />
 
-      {/* اسکرین فرم اصلی دارو (بعداً اضافه خواهد شد) */}
-      {/* 
       <Stack.Screen
-        name={Routes.Treatment.MedicationForm}
-        component={MedicationFormScreen}
-        options={{
-          headerShown: false,
-        }}
-      /> 
-      */}
+        name={Routes.Treatment.MedicationReminderDetails}
+        component={MedicationReminderDetailsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationReminderAdvancedOptions}
+        component={MedicationReminderAdvancedOptionsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationReminderReview}
+        component={MedicationReminderReviewScreen}
+        options={{ headerShown: false }}
+      />
     </Stack.Navigator>
   );
 }

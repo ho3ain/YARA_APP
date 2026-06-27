@@ -8,12 +8,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";

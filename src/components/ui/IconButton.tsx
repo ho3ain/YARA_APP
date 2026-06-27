@@ -73,8 +73,8 @@ export function IconButton({
         {
           width: size,
           height: size,
-          minWidth: theme.accessibility.touchTarget.minWidth,
-          minHeight: theme.accessibility.touchTarget.minHeight,
+          minWidth: theme.accessibility.touchTarget,
+          minHeight: theme.accessibility.touchTarget,
           borderRadius: theme.radius.pill,
           borderWidth: variant === "outline" ? 1 : 0,
           justifyContent: "center",
