@@ -1,0 +1,80 @@
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { AppText } from "@/src/components/ui/AppText";
+import { Routes } from "@/src/navigation";
+import { TreatmentStackParamList } from "@/src/navigation/types";
+import { AppTheme } from "@/src/theme/types";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+
+import { ReminderPatternCard } from "../forms/ui/cards/ReminderPatternCard";
+import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
+import { useReminderDraftStore } from "../state/reminderDraftStore";
+import { ReminderPattern } from "../types/reminderDraft.types";
+
+type NavigationProp = NativeStackNavigationProp<
+  TreatmentStackParamList,
+  typeof Routes.Reminder.Pattern
+>;
+
+export function ReminderPatternScreen() {
+  const navigation = useNavigation<NavigationProp>();
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const { setPattern } = useReminderDraftStore();
+
+  const handleSelect = (pattern: ReminderPattern) => {
+    setPattern(pattern);
+    navigation.navigate(Routes.Reminder.Details);
+  };
+
+  return (
+    <ReminderScreenLayout onBack={() => navigation.goBack()}>
+      <View style={styles.header}>
+        <AppText variant="titleMd" weight="bold">
+          الگوی یادآوری
+        </AppText>
+        <AppText variant="bodyMd" color="secondary">
+          مشخص کنید این مورد چگونه یادآوری شود
+        </AppText>
+      </View>
+
+      <View style={styles.list}>
+        <ReminderPatternCard
+          title="روزی یکبار"
+          onPress={() => handleSelect("onceDaily")}
+        />
+        <ReminderPatternCard
+          title="روزی دوبار"
+          onPress={() => handleSelect("twiceDaily")}
+        />
+        <ReminderPatternCard
+          title="فاصله زمانی"
+          onPress={() => handleSelect("interval")}
+        />
+        <ReminderPatternCard
+          title="روزهای هفته"
+          onPress={() => handleSelect("weekly")}
+        />
+        <ReminderPatternCard
+          title="چرخه‌ای"
+          onPress={() => handleSelect("cyclic")}
+        />
+      </View>
+    </ReminderScreenLayout>
+  );
+}
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      gap: theme.spacing.xs,
+      marginBottom: theme.spacing.md,
+    },
+    list: {
+      gap: theme.spacing.sm,
+    },
+  });

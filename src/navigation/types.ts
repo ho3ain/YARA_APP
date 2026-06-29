@@ -1,5 +1,3 @@
-import type { CareRecipient } from "@/src/features/treatment/components/CareRecipientSelector";
-import { ReminderFrequencyValue } from "@/src/features/treatment/constants/reminderFrequencyOptions";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
@@ -12,32 +10,6 @@ export type MedicationType =
   | "drop"
   | "cream"
   | "other";
-
-export type MedicationReminderBaseParams = {
-  medicationId?: string;
-  medicationName: string;
-  medicationType?: MedicationType;
-  isCustom: boolean;
-  medicationUnit?: string;
-  medicationUnitLabel?: string;
-  recipientId?: string;
-  recipientName?: string;
-};
-
-export type ReminderDoseSchedule = {
-  time: string;
-  dose: number;
-};
-
-export type MedicationReminderDetailsFormData = {
-  startDate: string;
-  reminders: ReminderDoseSchedule[];
-};
-
-export type MedicationReminderReviewParams = MedicationReminderBaseParams & {
-  reminderFrequency: ReminderFrequencyValue;
-  reminderDetails?: MedicationReminderDetailsFormData;
-};
 
 export type AuthStackParamList = {
   [Routes.Auth.Login]: undefined;
@@ -59,11 +31,14 @@ export type SupportStackParamList = {
 
 export type TreatmentStackParamList = {
   [Routes.Treatment.Home]: undefined;
+
   [Routes.Treatment.Settings]: undefined;
+
   [Routes.Treatment.ItemDetail]: {
     sectionId: TreatmentSectionId;
     itemId: string;
   };
+
   [Routes.Treatment.SelectMedication]: undefined;
 
   [Routes.Treatment.MedicationRecipient]: {
@@ -73,7 +48,6 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
     medicationUnit?: string;
     medicationUnitLabel?: string;
-    newRecipient?: CareRecipient;
   };
 
   [Routes.Treatment.AddCareRecipient]: {
@@ -92,21 +66,19 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
   };
 
-  [Routes.Treatment.MedicationReminderFrequency]: MedicationReminderBaseParams;
-
-  [Routes.Treatment.MedicationReminderDetails]: MedicationReminderBaseParams & {
-    reminderFrequency: Extract<
-      ReminderFrequencyValue,
-      "once_daily" | "twice_daily"
-    >;
+  /**
+   * Reminder Flow Entry
+   * بعد از انتخاب medication و recipient
+   */
+  [Routes.Reminder.Pattern]: {
+    targetType: "medication";
   };
 
-  [Routes.Treatment
-    .MedicationReminderAdvancedOptions]: MedicationReminderBaseParams & {
-    reminderFrequency: Extract<ReminderFrequencyValue, "more_options">;
-  };
+  [Routes.Reminder.AdvancedPattern]: undefined;
 
-  [Routes.Treatment.MedicationReminderReview]: MedicationReminderReviewParams;
+  [Routes.Reminder.Details]: undefined;
+
+  [Routes.Reminder.Review]: undefined;
 };
 
 export type ProfileStackParamList = {

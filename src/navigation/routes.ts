@@ -34,15 +34,18 @@ export const Routes = {
     Home: "Treatment.Home",
     Settings: "Treatment.Settings",
     ItemDetail: "Treatment.ItemDetail",
+
     SelectMedication: "Treatment.SelectMedication",
     MedicationRecipient: "Treatment.MedicationRecipient",
     AddCareRecipient: "Treatment.AddCareRecipient",
     SelectMedicationUnit: "Treatment.SelectMedicationUnit",
-    MedicationReminderFrequency: "Treatment.MedicationReminderFrequency",
-    MedicationReminderDetails: "Treatment.MedicationReminderDetails",
-    MedicationReminderAdvancedOptions:
-      "Treatment.MedicationReminderAdvancedOptions",
-    MedicationReminderReview: "Treatment.MedicationReminderReview",
+  },
+
+  Reminder: {
+    Pattern: "Reminder.Pattern",
+    AdvancedPattern: "Reminder.AdvancedPattern",
+    Details: "Reminder.Details",
+    Review: "Reminder.Review",
   },
 
   Profile: {

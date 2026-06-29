@@ -1,24 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-type CreateCustomMedicationCardProps = {
+type Props = {
   searchQuery: string;
   onPress: () => void;
 };
 
-export function CreateCustomMedicationCard({
-  searchQuery,
-  onPress,
-}: CreateCustomMedicationCardProps) {
+export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
   const theme = useAppTheme();
-  const trimmedQuery = searchQuery.trim();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // اگر کوئری خالی باشد، کارت را نشان نمی‌دهیم تا فقط موقع سرچ ظاهر شود
-  if (!trimmedQuery) return null;
+  const label =
+    searchQuery.trim().length > 0
+      ? `افزودن «${searchQuery}» به عنوان داروی جدید`
+      : "افزودن داروی جدید";
 
   return (
     <Pressable
@@ -26,32 +25,29 @@ export function CreateCustomMedicationCard({
       style={({ pressed }) => [
         styles.container,
         {
-          backgroundColor: pressed
-            ? theme.colors.background.secondary
-            : theme.colors.background.primary,
-          borderColor: theme.colors.border.secondary,
+          backgroundColor: theme.colors.background.secondary,
+          opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
       <View
         style={[
-          styles.iconContainer,
+          styles.iconWrapper,
           {
-            // اصلاح شده: استفاده از رنگ تم شما به جای آرایه رنگی
-            backgroundColor: theme.colors.primary + "15", // اضافه کردن 15% شفافیت
+            backgroundColor: theme.colors.primary + "15",
           },
         ]}
       >
-        <Ionicons name="add" size={24} color={theme.colors.primary} />
+        <Ionicons name="add" size={22} color={theme.colors.primary} />
       </View>
 
       <View style={styles.textContainer}>
-        <AppText variant="bodyMd" weight="bold">
-          ساخت داروی جدید
+        <AppText variant="bodyMd" weight="medium" color="primary">
+          {label}
         </AppText>
 
-        <AppText variant="bodySm" color="tertiary" style={styles.description}>
-          «{trimmedQuery}» را به لیست درمان اضافه کنید
+        <AppText variant="bodySm" color="secondary">
+          نام دارو در لیست موجود نیست
         </AppText>
       </View>
 
@@ -64,32 +60,28 @@ export function CreateCustomMedicationCard({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    minHeight: 76,
-    flexDirection: "row-reverse", // هماهنگ با RTL
-    alignItems: "center",
-    marginHorizontal: 16,
-    marginTop: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderRadius: 16,
-  },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 12, // جابجایی مارجین برای RTL
-  },
-  textContainer: {
-    flex: 1,
-    alignItems: "flex-end", // تراز متن به راست
-  },
-  description: {
-    marginTop: 4,
-    lineHeight: 20,
-  },
-});
+const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      marginHorizontal: 16,
+      marginTop: 12,
+      borderRadius: theme.radius.md,
+    },
+
+    iconWrapper: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 12,
+    },
+
+    textContainer: {
+      flex: 1,
+      gap: 2,
+    },
+  });
