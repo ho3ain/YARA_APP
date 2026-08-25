@@ -11,10 +11,10 @@
  */
 
 import type {
-  MeResponse,
   OnboardingStatusRequest,
   OnboardingStatusResponse,
 } from "@/src/features/account/types/account.types";
+import type { MeResponse } from "@/src/features/auth/types/auth.types";
 import { apiClient } from "../client";
 
 const AUTH_PREFIX = "/auth";

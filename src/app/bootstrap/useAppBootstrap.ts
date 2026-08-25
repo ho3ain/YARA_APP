@@ -3,7 +3,7 @@ import * as Font from "expo-font";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "../state/authStore";
 import { useAccountStore } from "../state/accountStore";
-import { accountApi, patientApi } from "@/src/lib/api/endpoints";
+import { patientApi } from "@/src/lib/api/endpoints";
 import {
   bootstrapAuth,
   installAuthEventBridge,

@@ -25,7 +25,6 @@ export function RootNavigator() {
   const status = useAuthStore((s) => s.status);
   const onboardingCompleted = useAccountStore((s) => s.onboardingCompleted);
   const isOnboarding = useAccountStore((s) => s.isOnboarding);
-  const accountInfo = useAccountStore((s) => s.accountInfo);
 
   // Decide which screen to show
   let initialRoute: keyof RootStackParamList = Routes.Root.Auth;
