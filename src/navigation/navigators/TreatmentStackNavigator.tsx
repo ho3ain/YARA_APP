@@ -12,6 +12,7 @@ import { MedicationDetailScreen } from "@/src/features/treatment/screens/Medicat
 import { MedicationRecipientScreen } from "@/src/features/treatment/screens/MedicationRecipientScreen";
 import { SelectMedicationScreen } from "@/src/features/treatment/screens/SelectMedicationScreen";
 import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
+import { MedicationConditionScreen } from "@/src/features/treatment/screens/MedicationConditionScreen";
 import { TreatmentHomeScreen } from "@/src/features/treatment/screens/TreatmentScreen";
 import { TreatmentSettingsScreen } from "@/src/features/treatment/screens/TreatmentSettingsScreen";
 
@@ -105,6 +106,12 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name={Routes.Treatment.SelectMedicationUnit}
         component={SelectMedicationUnitScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationCondition}
+        component={MedicationConditionScreen}
         options={{ headerShown: false }}
       />
 

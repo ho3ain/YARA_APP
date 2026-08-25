@@ -118,13 +118,10 @@ export function MedicationRecipientScreen() {
       return;
     }
 
-    navigation.navigate(Routes.Treatment.MedicationReminderFrequency, {
+    navigation.navigate(Routes.Treatment.MedicationCondition, {
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
-      medicationType: route.params.medicationType,
-      isCustom: route.params.isCustom,
-      medicationUnit: route.params.medicationUnit,
-      medicationUnitLabel: route.params.medicationUnitLabel,
+      isCustom: route.params.medicationId === undefined, // Using undefined as isCustom indicator from SelectMedication
       recipientId: selectedRecipient.id,
       recipientName: selectedRecipient.name,
     });

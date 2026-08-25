@@ -66,12 +66,28 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
   };
 
+  [Routes.Treatment.MedicationCondition]: {
+    medicationId?: string;
+    medicationName: string;
+    isCustom: boolean;
+    recipientId: string;
+    recipientName: string;
+  };
+
   /**
    * Reminder Flow Entry
    * بعد از انتخاب medication و recipient
    */
   [Routes.Reminder.Pattern]: {
     targetType: "medication";
+    medicationId?: string;
+    medicationName?: string;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
+    conditionState?: 'CATALOG' | 'PREFER_NOT_TO_SAY' | 'OTHER';
+    conditionId?: string;
+    conditionCustom?: string;
   };
 
   [Routes.Reminder.AdvancedPattern]: undefined;

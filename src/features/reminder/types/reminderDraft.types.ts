@@ -25,9 +25,13 @@ export type ReminderRecipient = {
 export type MedicationDetails = {
   medicationId?: string;
   medicationName: string;
+  isCustom?: boolean;
   unit?: string;
   unitLabel?: string;
   dose?: number;
+  conditionState?: 'CATALOG' | 'PREFER_NOT_TO_SAY' | 'OTHER';
+  conditionId?: string;
+  conditionCustom?: string;
 };
 
 export type ReminderSchedule = {

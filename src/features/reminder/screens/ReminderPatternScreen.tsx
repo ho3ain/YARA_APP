@@ -1,6 +1,6 @@
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -19,12 +19,42 @@ type NavigationProp = NativeStackNavigationProp<
   typeof Routes.Reminder.Pattern
 >;
 
+type PatternRouteProp = RouteProp<
+  TreatmentStackParamList,
+  typeof Routes.Reminder.Pattern
+>;
+
 export function ReminderPatternScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<PatternRouteProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { setPattern } = useReminderDraftStore();
+  const { startDraft, setPattern, setMedicationDetails, setRecipient } = useReminderDraftStore();
+
+  useEffect(() => {
+    if (route.params?.targetType) {
+      startDraft(route.params.targetType);
+    }
+    
+    if (route.params?.recipientId) {
+      setRecipient({
+        id: route.params.recipientId,
+        name: route.params.recipientName || "نامشخص",
+      });
+    }
+
+    if (route.params?.medicationName) {
+      setMedicationDetails({
+        medicationId: route.params.medicationId,
+        medicationName: route.params.medicationName,
+        isCustom: route.params.isCustom,
+        conditionState: route.params.conditionState,
+        conditionId: route.params.conditionId,
+        conditionCustom: route.params.conditionCustom,
+      });
+    }
+  }, [route.params]);
 
   const handleSelect = (pattern: ReminderPattern) => {
     setPattern(pattern);

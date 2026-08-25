@@ -63,7 +63,7 @@ export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       padding: 16,
       marginHorizontal: 16,
@@ -77,11 +77,12 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 10,
       alignItems: "center",
       justifyContent: "center",
-      marginRight: 12,
+      marginLeft: 12,
     },
 
     textContainer: {
       flex: 1,
+      alignItems: "flex-end",
       gap: 2,
     },
   });

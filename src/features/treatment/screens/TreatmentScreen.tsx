@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useState } from "react";
-import { ScrollView } from "react-native";
+import React, { useCallback, useState, useMemo } from "react";
+import { ScrollView, ActivityIndicator, View } from "react-native";
 
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Routes } from "@/src/navigation/routes";
@@ -18,6 +18,9 @@ import type {
   TreatmentSectionId,
 } from "../types/treatment.types";
 
+import { usePatientMedications } from "../hooks/useMedications";
+import { useAccountStore } from "@/src/app/state/accountStore";
+
 type TreatmentHomeNavigationProp =
   NativeStackNavigationProp<TreatmentStackParamList>;
 
@@ -31,6 +34,22 @@ const initialExpandedSections: TreatmentExpandedSectionsState = {
 export function TreatmentHomeScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<TreatmentHomeNavigationProp>();
+
+  const activePerson = useAccountStore((s) => s.activePerson);
+  const { data: medicationsData, isLoading } = usePatientMedications(activePerson?.id);
+
+  const realMedicationItems: TreatmentItem[] = useMemo(() => {
+    if (!medicationsData) return [];
+    return medicationsData.map((pm) => ({
+      id: pm.patient_medication_id,
+      title: pm.custom_name || pm.medication?.name || "داروی نامشخص",
+      subtitle: pm.medication?.generic_name || undefined,
+      icon: "medical-outline",
+      iconColor: theme.colors.action.primary,
+      iconBackgroundColor: theme.colors.action.primary + "15", // 15 for some opacity
+      status: pm.is_active ? "active" : "paused",
+    }));
+  }, [medicationsData, theme]);
 
   const [expandedSections, setExpandedSections] =
     useState<TreatmentExpandedSectionsState>(initialExpandedSections);
@@ -89,18 +108,28 @@ export function TreatmentHomeScreen() {
 
       <Spacer size={24} />
 
-      {treatmentSections.map((section) => (
-        <TreatmentSectionCard
-          key={section.id}
-          section={section}
-          items={treatmentMockData[section.id] ?? []}
-          isExpanded={expandedSections[section.id]}
-          onToggle={() => toggleSection(section.id)}
-          onPressStart={() => handlePressStart(section.id)}
-          onPressAdd={() => handlePressAdd(section.id)}
-          onPressItem={(item) => handlePressItem(section.id, item)}
-        />
-      ))}
+      {isLoading ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 48 }}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+        </View>
+      ) : (
+        treatmentSections.map((section) => {
+          const items = section.id === "medication" ? realMedicationItems : (treatmentMockData[section.id] ?? []);
+          
+          return (
+            <TreatmentSectionCard
+              key={section.id}
+              section={section}
+              items={items}
+              isExpanded={expandedSections[section.id]}
+              onToggle={() => toggleSection(section.id)}
+              onPressStart={() => handlePressStart(section.id)}
+              onPressAdd={() => handlePressAdd(section.id)}
+              onPressItem={(item) => handlePressItem(section.id, item)}
+            />
+          );
+        })
+      )}
     </ScrollView>
   );
 }

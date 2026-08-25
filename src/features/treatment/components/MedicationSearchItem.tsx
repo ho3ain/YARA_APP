@@ -5,54 +5,14 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-import type { MedicationMasterItem } from "../constants/medicationMasterData";
+import type { CatalogMedication } from "@/src/lib/api/endpoints/medication";
 import { HighlightedText } from "./HighlightedText";
 
 type MedicationSearchItemProps = {
-  item: MedicationMasterItem;
+  item: CatalogMedication;
   searchQuery: string;
-  onPress: (item: MedicationMasterItem) => void;
+  onPress: (item: CatalogMedication) => void;
 };
-
-function getMedicationIconName(type: MedicationMasterItem["type"]) {
-  switch (type) {
-    case "pill":
-      return "ellipse-outline";
-    case "capsule":
-      return "medical-outline";
-    case "syrup":
-      return "flask-outline";
-    case "injection":
-      return "fitness-outline";
-    case "drop":
-      return "water-outline";
-    case "cream":
-      return "color-fill-outline";
-    case "other":
-    default:
-      return "medkit-outline";
-  }
-}
-
-function getMedicationTypeLabel(type: MedicationMasterItem["type"]) {
-  switch (type) {
-    case "pill":
-      return "قرص";
-    case "capsule":
-      return "کپسول";
-    case "syrup":
-      return "شربت";
-    case "injection":
-      return "تزریقی";
-    case "drop":
-      return "قطره";
-    case "cream":
-      return "کرم / پماد";
-    case "other":
-    default:
-      return "دارو";
-  }
-}
 
 export function MedicationSearchItem({
   item,
@@ -83,7 +43,7 @@ export function MedicationSearchItem({
         ]}
       >
         <Ionicons
-          name={getMedicationIconName(item.type)}
+          name="medical-outline"
           size={22}
           color={theme.colors.action.primary}
         />
@@ -103,9 +63,7 @@ export function MedicationSearchItem({
           style={styles.subtitle}
           numberOfLines={1}
         >
-          {item.genericName ||
-            item.category ||
-            getMedicationTypeLabel(item.type)}
+          {item.generic_name || item.brand_name || item.dosage_form || "دارو"}
         </AppText>
       </View>
 
@@ -143,3 +101,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
