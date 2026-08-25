@@ -1,7 +1,8 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import * as Icons from "lucide-react-native";
 import React from "react";
-import type { ColorValue } from "react-native";
+import type { ColorValue, Insets } from "react-native";
+import { Pressable } from "react-native";
 
 export type IconName = keyof typeof Icons;
 
@@ -10,12 +11,29 @@ type AppIconProps = {
   size?: number;
   color?: ColorValue;
   strokeWidth?: number;
+
+  /** When provided, icon becomes pressable. */
+  onPress?: () => void;
+
+  /** Hit slop for the pressable area. */
+  hitSlop?: number | Insets;
+
+  /** Disabled state (only applies if onPress is provided). */
+  disabled?: boolean;
 };
 
-export function AppIcon({ name, size, color, strokeWidth }: AppIconProps) {
+export function AppIcon({
+  name,
+  size,
+  color,
+  strokeWidth,
+  onPress,
+  hitSlop,
+  disabled,
+}: AppIconProps) {
   const theme = useAppTheme();
 
-  const Icon = Icons[name] as React.ComponentType<{
+  const Icon = (Icons as any)[name] as React.ComponentType<{
     size?: number;
     color?: ColorValue;
     strokeWidth?: number;
@@ -25,11 +43,30 @@ export function AppIcon({ name, size, color, strokeWidth }: AppIconProps) {
     return null;
   }
 
-  return (
+  const iconNode = (
     <Icon
       size={size ?? theme.icons.md}
       color={color ?? theme.colors.text.primary}
       strokeWidth={strokeWidth ?? 2}
     />
+  );
+
+  if (!onPress) {
+    return iconNode;
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={hitSlop}
+      style={({ pressed }) => [
+        {
+          opacity: pressed && !disabled ? 0.5 : 1,
+        },
+      ]}
+    >
+      {iconNode}
+    </Pressable>
   );
 }

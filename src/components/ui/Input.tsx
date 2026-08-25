@@ -16,6 +16,8 @@ type InputProps = TextInputProps & {
   hint?: string;
   leftIcon?: IconName;
   rightIcon?: IconName;
+  /** Called when the right icon is pressed. */
+  onRightIconPress?: () => void;
   containerStyle?: StyleProp<ViewStyle>;
   inputContainerStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
@@ -27,6 +29,7 @@ export function Input({
   hint,
   leftIcon,
   rightIcon,
+  onRightIconPress,
   containerStyle,
   inputContainerStyle,
   inputStyle,
@@ -131,6 +134,7 @@ export function Input({
               name={rightIcon}
               size={theme.icons.sm}
               color={theme.colors.text.tertiary}
+              onPress={onRightIconPress}
             />
           </View>
         ) : null}

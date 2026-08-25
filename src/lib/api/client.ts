@@ -1,0 +1,164 @@
+/**
+ * Axios client with interceptors for token + auto-refresh.
+ *
+ * Responsibilities:
+ * 1. Set base URL from config
+ * 2. Set default headers
+ * 3. Attach Authorization header from in-memory access token
+ * 4. On 401: try refresh, then retry original request
+ * 5. On refresh failure: clear session, redirect to Login
+ * 6. Convert axios errors to SalamatError / NetworkError
+ *
+ * See: api context/phase-4c/AUTHENTICATION.md §4 (Token Lifecycle)
+ */
+
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { env } from "@/src/config/env";
+import { refreshTokenStorage } from "@/src/lib/storage/secure";
+import { authApi } from "./endpoints/auth";
+import {
+  ApiErrorCode,
+  ErrorResponseBody,
+  NetworkError,
+  SalamatError,
+  TimeoutError,
+} from "./errors";
+
+/** Holds the in-memory access token. NEVER persisted. */
+let inMemoryAccessToken: string | null = null;
+
+export const accessTokenStore = {
+  get: () => inMemoryAccessToken,
+  set: (token: string | null) => {
+    inMemoryAccessToken = token;
+  },
+  clear: () => {
+    inMemoryAccessToken = null;
+  },
+};
+
+/** Hook called on auth lifecycle events (e.g. force-logout). */
+type AuthEventHandler = (event: "logout" | "refresh-failed") => void;
+let authEventHandler: AuthEventHandler | null = null;
+
+export function setAuthEventHandler(handler: AuthEventHandler | null) {
+  authEventHandler = handler;
+}
+
+/** Single-flight refresh — prevents concurrent refresh calls. */
+let refreshPromise: Promise<string | null> | null = null;
+
+async function performRefresh(): Promise<string | null> {
+  const stored = await refreshTokenStorage.get();
+  if (!stored) {
+    return null;
+  }
+  try {
+    const result = await authApi.refresh({ refresh_token: stored });
+    accessTokenStore.set(result.access_token);
+    if (result.refresh_token) {
+      await refreshTokenStorage.set(result.refresh_token);
+    }
+    return result.access_token;
+  } catch {
+    return null;
+  }
+}
+
+async function tryRefreshToken(): Promise<string | null> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+  refreshPromise = performRefresh().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+// eslint-disable-next-line import/no-named-as-default-member
+export const apiClient: AxiosInstance = axios.create({
+  baseURL: env.apiBaseUrl,
+  timeout: DEFAULT_TIMEOUT_MS,
+  headers: {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  },
+});
+
+// Request interceptor: attach Authorization header
+apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  const token = accessTokenStore.get();
+  if (token) {
+    config.headers.set("Authorization", `Bearer ${token}`);
+  }
+  return config;
+});
+
+// Response interceptor: auto-refresh on 401, error normalization
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as AxiosRequestConfig & {
+      _retry?: boolean;
+    };
+
+    // 1. Network / Timeout errors
+    if (!error.response) {
+      if (error.code === "ECONNABORTED") {
+        return Promise.reject(new TimeoutError(DEFAULT_TIMEOUT_MS));
+      }
+      return Promise.reject(
+        new NetworkError(
+          error.message || "Network error — please check your connection",
+          error,
+        ),
+      );
+    }
+
+    // 2. 401 → try refresh + retry
+    if (error.response.status === 401 && !originalRequest._retry) {
+      const newToken = await tryRefreshToken();
+      if (newToken) {
+        originalRequest._retry = true;
+        if (originalRequest.headers) {
+          (originalRequest.headers as Record<string, string>).Authorization = `Bearer ${newToken}`;
+        }
+        return apiClient.request(originalRequest);
+      }
+      // Refresh failed → force logout
+      accessTokenStore.clear();
+      await refreshTokenStorage.clear();
+      authEventHandler?.("refresh-failed");
+      return Promise.reject(
+        new SalamatError(
+          "UNAUTHORIZED",
+          "Session expired. Please log in again.",
+          401,
+        ),
+      );
+    }
+
+    // 3. Other errors → normalize to SalamatError
+    const body = error.response.data as Partial<ErrorResponseBody> | undefined;
+    const code = (body?.code ?? "UNKNOWN_ERROR") as ApiErrorCode;
+    const status = error.response.status;
+
+    return Promise.reject(
+      new SalamatError(
+        code,
+        body?.message ?? error.message ?? "Unknown error",
+        status,
+        body?.correlation_id,
+        body?.path,
+        body?.details,
+      ),
+    );
+  },
+);

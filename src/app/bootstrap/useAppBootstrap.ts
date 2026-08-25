@@ -1,34 +1,47 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Font from "expo-font";
 import { useEffect, useState } from "react";
-
 import { useAuthStore } from "../state/authStore";
-import { bootstrapAuth } from "./authBootstrap";
+import {
+  bootstrapAuth,
+  installAuthEventBridge,
+} from "./authBootstrap";
 import { loadFonts } from "./fonts";
 
 export function useAppBootstrap() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
 
-  const setAuthenticated = useAuthStore((s) => s.setAuthenticated);
-  const setHydrated = useAuthStore((s) => s.setHydrated);
+  const setSessionUser = useAuthStore((s) => s.setSessionUser);
+  const setUnauthenticated = useAuthStore((s) => s.setUnauthenticated);
 
   useEffect(() => {
     let isMounted = true;
+
+    // Install API client → store bridge
+    const uninstall = installAuthEventBridge();
 
     async function init() {
       try {
         await Promise.all([loadFonts(), Font.loadAsync(Ionicons.font)]);
 
-        const auth = await bootstrapAuth();
+        const user = await bootstrapAuth();
 
         if (!isMounted) {
           return;
         }
 
-        setAuthenticated(auth.isAuthenticated);
+        if (user) {
+          // Access token is already in axios store (set by bootstrapAuth)
+          setSessionUser(user);
+        } else {
+          setUnauthenticated();
+        }
+      } catch {
+        if (isMounted) {
+          setUnauthenticated();
+        }
       } finally {
         if (isMounted) {
-          setHydrated(true);
           setIsBootstrapping(false);
         }
       }
@@ -38,8 +51,9 @@ export function useAppBootstrap() {
 
     return () => {
       isMounted = false;
+      uninstall();
     };
-  }, [setAuthenticated, setHydrated]);
+  }, [setSessionUser, setUnauthenticated]);
 
   return {
     isBootstrapping,

@@ -1,0 +1,99 @@
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import React, { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Spacer } from "@/src/components/ui/Spacer";
+
+type ErrorBannerProps = {
+  /** Error message to display. If null/undefined, banner is not rendered. */
+  message?: string | null;
+
+  /** Optional detailed description (e.g. validation errors). */
+  detail?: string;
+
+  /** Optional callback when the close icon is pressed. */
+  onDismiss?: () => void;
+};
+
+export function ErrorBanner({ message, detail, onDismiss }: ErrorBannerProps) {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.colors.status.errorSoft,
+          borderColor: theme.colors.status.error,
+          padding: theme.spacing.md,
+          borderRadius: theme.radius.md,
+        },
+      ]}
+      accessibilityRole="alert"
+      accessibilityLabel={message}
+    >
+      <View style={styles.row}>
+        <AppIcon
+          name="AlertCircle"
+          size={theme.icons.md}
+          color={theme.colors.status.error}
+        />
+        <Spacer size={8} horizontal />
+        <View style={styles.content}>
+          <AppText
+            variant="labelMd"
+            color="error"
+            style={styles.title}
+          >
+            {message}
+          </AppText>
+          {detail ? (
+            <>
+              <Spacer size={4} />
+              <AppText variant="bodySm" color="error">
+                {detail}
+              </AppText>
+            </>
+          ) : null}
+        </View>
+        {onDismiss ? (
+          <>
+            <Spacer size={8} horizontal />
+            <AppIcon
+              name="X"
+              size={theme.icons.sm}
+              color={theme.colors.status.error}
+              onPress={onDismiss}
+              hitSlop={8}
+            />
+          </>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function createStyles(_theme: ReturnType<typeof useAppTheme>) {
+  return StyleSheet.create({
+    container: {
+      width: "100%",
+      borderWidth: 1,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+    },
+    content: {
+      flex: 1,
+    },
+    title: {
+      fontWeight: "600",
+    },
+  });
+}
