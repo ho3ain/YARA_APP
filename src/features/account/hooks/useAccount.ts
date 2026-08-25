@@ -1,0 +1,132 @@
+/**
+ * useAccount — React Query hooks for Account + Profile endpoints.
+ *
+ * Includes:
+ *   - useMe: GET /auth/me
+ *   - useOnboardingStatus: PATCH /auth/onboarding-status
+ *   - usePatientProfile: GET /patient/profile/me
+ *   - useCreatePatientProfile: POST /patient/profile/me
+ *   - useUpdatePatientProfile: PATCH /patient/profile/me
+ *   - useCaregiverProfile: GET /caregiver/profile/me
+ *   - useUpdateCaregiverProfile: PATCH /caregiver/profile/me
+ */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { accountApi, caregiverApi, patientApi } from "@/src/lib/api/endpoints";
+import type {
+  CreatePatientProfileRequest,
+  OnboardingStatusRequest,
+  UpdateCaregiverProfileRequest,
+  UpdatePatientProfileRequest,
+} from "../types/account.types";
+
+// ============== useMe ==============
+export function useMe(enabled = true) {
+  return useQuery({
+    queryKey: ["account", "me"],
+    queryFn: () => accountApi.me(),
+    enabled,
+    staleTime: 5 * 60 * 1000, // 5 min
+  });
+}
+
+// ============== Onboarding ==============
+export function useOnboardingStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: OnboardingStatusRequest) =>
+      accountApi.updateOnboardingStatus(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account", "me"] });
+    },
+  });
+}
+
+// ============== Patient Profile ==============
+export function usePatientProfile(enabled = true) {
+  return useQuery({
+    queryKey: ["account", "patient-profile", "me"],
+    queryFn: () => patientApi.me(),
+    enabled,
+    retry: (failureCount, error: any) => {
+      // Don't retry on 404
+      if (error?.status === 404) return false;
+      return failureCount < 2;
+    },
+  });
+}
+
+export function useCreatePatientProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreatePatientProfileRequest) =>
+      patientApi.create(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account", "patient-profile", "me"] });
+    },
+  });
+}
+
+export function useUpdatePatientProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdatePatientProfileRequest) =>
+      patientApi.update(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account", "patient-profile", "me"] });
+    },
+  });
+}
+
+// ============== Caregiver Profile ==============
+export function useCaregiverProfile(enabled = true) {
+  return useQuery({
+    queryKey: ["account", "caregiver-profile", "me"],
+    queryFn: () => caregiverApi.me(),
+    enabled,
+    retry: (failureCount, error: any) => {
+      if (error?.status === 404) return false;
+      return failureCount < 2;
+    },
+  });
+}
+
+export function useUpdateCaregiverProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateCaregiverProfileRequest) =>
+      caregiverApi.update(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account", "caregiver-profile", "me"] });
+    },
+  });
+}
+
+// ============== Account bootstrap orchestrator ==============
+/**
+ * useAccountBootstrap — Run on app start to load:
+ *   - /auth/me
+ *   - if role=patient and onboarding_completed=true → /patient/profile/me
+ *   - if role=caregiver and no caregiver profile exists → flag for onboarding
+ */
+export function useAccountBootstrap() {
+  const me = useMe();
+  const onboardingCompleted = me.data?.onboarding_completed ?? false;
+  const role = me.data?.role;
+
+  const shouldFetchPatient = role === "patient" && onboardingCompleted;
+  const shouldFetchCaregiver = role === "caregiver" && onboardingCompleted;
+
+  const patient = usePatientProfile(shouldFetchPatient);
+  const caregiver = useCaregiverProfile(shouldFetchCaregiver);
+
+  return {
+    me,
+    patient,
+    caregiver,
+    isLoading: me.isLoading,
+    isError: me.isError,
+    role,
+    onboardingCompleted,
+  };
+}

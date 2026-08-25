@@ -81,10 +81,35 @@ export type TreatmentStackParamList = {
   [Routes.Reminder.Review]: undefined;
 };
 
-export type ProfileStackParamList = {
-  [Routes.Profile.ProfileHome]: undefined;
-  [Routes.Profile.Settings]: undefined;
-  [Routes.Profile.Theme]: undefined;
+// ============== Account (Phase 2 v3) ==============
+export type AccountStackParamList = {
+  [Routes.Account.Onboarding]: undefined;
+  [Routes.Account.CreatePatient]: undefined;
+  [Routes.Account.EditPatient]: undefined;
+  [Routes.Account.CreateCaregiver]: undefined;
+  [Routes.Account.EditCaregiver]: undefined;
+  [Routes.Account.Home]: undefined;
+  [Routes.Account.Settings]: undefined;
+  [Routes.Account.Theme]: undefined;
+};
+
+// ============== CareNetwork / Connection (Phase 2 v3) ==============
+export type CareNetworkStackParamList = {
+  [Routes.CareNetwork.Home]: undefined;
+  [Routes.CareNetwork.Permissions]: undefined;
+  [Routes.CareNetwork.Code]: {
+    connectionRequestId: string;
+    code: string;
+    qrRef: string;
+    expiresAt: string;
+  };
+  [Routes.CareNetwork.EnterCode]: undefined;
+  [Routes.CareNetwork.ScanQR]: undefined;
+  [Routes.CareNetwork.Confirmation]: {
+    lookupResult: string;
+  };
+  [Routes.CareNetwork.Detail]: { connectionId: string };
+  [Routes.CareNetwork.EditPermissions]: { connectionId: string };
 };
 
 export type MainTabParamList = {

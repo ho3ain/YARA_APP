@@ -1,0 +1,106 @@
+/**
+ * CareNetworkHomeScreen — Phase 2 v3.
+ *
+ * List of Connections for the current user.
+ * For Patient role: list of Caregivers (outgoing).
+ * For Caregiver role: list of Patients (incoming).
+ */
+
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useMemo } from "react";
+import { ScrollView, StyleSheet } from "react-native";
+import { Header } from "@/src/components/layout/Header";
+import { Screen } from "@/src/components/layout/Screen";
+import { Spacer } from "@/src/components/ui/Spacer";
+import { Card } from "@/src/components/ui/Card";
+import { Button } from "@/src/components/ui/Button";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ConnectionListItem } from "../components/ConnectionListItem";
+import { useConnections } from "../hooks/useConnections";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { Routes } from "@/src/navigation";
+import type { CareNetworkStackParamList } from "@/src/navigation/types";
+
+type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Home">;
+
+export function CareNetworkHomeScreen() {
+  const navigation = useNavigation<Nav>();
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const accountInfo = useAccountStore((s) => s.accountInfo);
+
+  const { data, isLoading, isError, refetch } = useConnections();
+  const connections = useMemo(() => data?.items ?? [], [data]);
+
+  const isPatient = accountInfo?.role === "patient";
+
+  return (
+    <Screen scrollable>
+      <Header
+        title="شبکه مراقبت"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        {isLoading ? (
+          <LoadingState message="در حال بارگذاری..." />
+        ) : isError ? (
+          <ErrorState
+            message="خطا در بارگذاری ارتباط‌ها"
+            onRetry={refetch}
+          />
+        ) : connections.length === 0 ? (
+          <EmptyState
+            title="هنوز ارتباطی ندارید"
+            message={
+              isPatient
+                ? "برای شروع، یک مراقب اضافه کنید."
+                : "برای شروع، یک کد یا QR از بیمار دریافت کنید."
+            }
+          />
+        ) : (
+          <Card>
+            {connections.map((conn) => (
+              <ConnectionListItem
+                key={conn.id}
+                connection={conn}
+                onPress={() =>
+                  navigation.navigate(Routes.CareNetwork.Detail, {
+                    connectionId: conn.id,
+                  })
+                }
+              />
+            ))}
+          </Card>
+        )}
+
+        <Spacer size={24} />
+
+        <Button
+          title={isPatient ? "افزودن مراقب" : "اتصال به بیمار"}
+          onPress={() => {
+            if (isPatient) {
+              navigation.navigate(Routes.CareNetwork.Permissions);
+            } else {
+              navigation.navigate(Routes.CareNetwork.EnterCode);
+            }
+          }}
+          fullWidth
+          size="lg"
+          leftIcon="UserPlus"
+        />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing.lg,
+    },
+  });

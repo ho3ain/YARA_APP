@@ -1,0 +1,114 @@
+/**
+ * Connection API endpoints — Generic Connection System.
+ *
+ * Phase 2 v3 — Caregiver is the first use case.
+ *
+ * Endpoints:
+ *   - POST   /connection-requests
+ *   - GET    /connection-requests/{id}
+ *   - GET    /connection-requests/lookup?code=X|qr_ref=Y
+ *   - POST   /connection-requests/{id}/regenerate
+ *   - DELETE /connection-requests/{id}
+ *   - POST   /connection-requests/{id}/accept
+ *   - POST   /connection-requests/{id}/reject
+ *   - GET    /connections
+ *   - GET    /connections/{id}
+ *   - PATCH  /connections/{id}/permissions
+ *   - DELETE /connections/{id}
+ *
+ * See: about front/status/phase-02-pre-implementation-plan.md
+ */
+
+import type {
+  Connection,
+  ConnectionListResponse,
+  ConnectionRequestLookupResponse,
+  ConnectionRequestResponse,
+  CreateConnectionRequestBody,
+  UpdateConnectionPermissionsBody,
+} from "@/src/features/connection/types/connection.types";
+import { apiClient } from "../client";
+
+const CONNECTION_REQUEST_PREFIX = "/connection-requests";
+const CONNECTION_PREFIX = "/connections";
+
+export const connectionApi = {
+  // ============== ConnectionRequest ==============
+  /** POST /connection-requests */
+  createRequest: (payload: CreateConnectionRequestBody) =>
+    apiClient
+      .post<ConnectionRequestResponse>(
+        CONNECTION_REQUEST_PREFIX,
+        payload,
+      )
+      .then((r) => r.data),
+
+  /** GET /connection-requests/{id} */
+  getRequest: (id: string) =>
+    apiClient
+      .get<ConnectionRequestResponse>(`${CONNECTION_REQUEST_PREFIX}/${id}`)
+      .then((r) => r.data),
+
+  /** GET /connection-requests/lookup */
+  lookup: (params: { code?: string; qr_ref?: string }) =>
+    apiClient
+      .get<ConnectionRequestLookupResponse>(
+        `${CONNECTION_REQUEST_PREFIX}/lookup`,
+        { params },
+      )
+      .then((r) => r.data),
+
+  /** POST /connection-requests/{id}/regenerate */
+  regenerateRequest: (id: string) =>
+    apiClient
+      .post<ConnectionRequestResponse>(
+        `${CONNECTION_REQUEST_PREFIX}/${id}/regenerate`,
+      )
+      .then((r) => r.data),
+
+  /** DELETE /connection-requests/{id} */
+  revokeRequest: (id: string) =>
+    apiClient
+      .delete<{ message: string }>(`${CONNECTION_REQUEST_PREFIX}/${id}`)
+      .then((r) => r.data),
+
+  /** POST /connection-requests/{id}/accept */
+  acceptRequest: (id: string) =>
+    apiClient
+      .post<Connection>(`${CONNECTION_REQUEST_PREFIX}/${id}/accept`)
+      .then((r) => r.data),
+
+  /** POST /connection-requests/{id}/reject */
+  rejectRequest: (id: string) =>
+    apiClient
+      .post<{ message: string }>(
+        `${CONNECTION_REQUEST_PREFIX}/${id}/reject`,
+      )
+      .then((r) => r.data),
+
+  // ============== Connection ==============
+  /** GET /connections */
+  list: (params?: { type?: string; status?: string; page?: number; limit?: number }) =>
+    apiClient
+      .get<ConnectionListResponse>(CONNECTION_PREFIX, { params })
+      .then((r) => r.data),
+
+  /** GET /connections/{id} */
+  get: (id: string) =>
+    apiClient.get<Connection>(`${CONNECTION_PREFIX}/${id}`).then((r) => r.data),
+
+  /** PATCH /connections/{id}/permissions */
+  updatePermissions: (
+    id: string,
+    payload: UpdateConnectionPermissionsBody,
+  ) =>
+    apiClient
+      .patch<Connection>(`${CONNECTION_PREFIX}/${id}/permissions`, payload)
+      .then((r) => r.data),
+
+  /** DELETE /connections/{id} */
+  revoke: (id: string) =>
+    apiClient
+      .delete<{ message: string }>(`${CONNECTION_PREFIX}/${id}`)
+      .then((r) => r.data),
+};

@@ -48,10 +48,28 @@ export const Routes = {
     Review: "Reminder.Review",
   },
 
-  Profile: {
-    ProfileHome: "Profile.Home",
-    Settings: "Profile.Settings",
-    Theme: "Profile.Theme",
+  // Account — Phase 2 v3 (replaces old Profile.*)
+  Account: {
+    Onboarding: "Account.Onboarding",
+    CreatePatient: "Account.CreatePatient",
+    EditPatient: "Account.EditPatient",
+    CreateCaregiver: "Account.CreateCaregiver",
+    EditCaregiver: "Account.EditCaregiver",
+    Home: "Account.Home",
+    Settings: "Account.Settings",
+    Theme: "Account.Settings.Theme",
+  },
+
+  // Connection — Phase 2 v3 (Generic)
+  CareNetwork: {
+    Home: "CareNetwork.Home",
+    Permissions: "CareNetwork.Permissions",
+    Code: "CareNetwork.Code",
+    EnterCode: "CareNetwork.EnterCode",
+    ScanQR: "CareNetwork.ScanQR",
+    Confirmation: "CareNetwork.Confirmation",
+    Detail: "CareNetwork.Detail",
+    EditPermissions: "CareNetwork.EditPermissions",
   },
 } as const;
 

@@ -1,0 +1,242 @@
+/**
+ * ConnectionDetailScreen — Phase 2 v3.
+ *
+ * View a single connection's details + actions.
+ */
+
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Header } from "@/src/components/layout/Header";
+import { Screen } from "@/src/components/layout/Screen";
+import { Button } from "@/src/components/ui/Button";
+import { AppText } from "@/src/components/ui/AppText";
+import { Spacer } from "@/src/components/ui/Spacer";
+import { Card } from "@/src/components/ui/Card";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ConnectionTypeBadge } from "../components/ConnectionTypeBadge";
+import {
+  useConnection,
+  useRevokeConnection,
+} from "../hooks/useConnections";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { SalamatError } from "@/src/lib/api/errors";
+import { CONNECTION_PERMISSIONS, CONNECTION_STATUS_LABELS } from "../constants/connectionTypes";
+import { Routes } from "@/src/navigation";
+import type { CareNetworkStackParamList } from "@/src/navigation/types";
+
+type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Detail">;
+type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.Detail">;
+
+export function ConnectionDetailScreen() {
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteParams>();
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { connectionId } = route.params;
+
+  const { data: connection, isLoading, isError, refetch } = useConnection(connectionId);
+  const revoke = useRevokeConnection();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleRevoke = () => {
+    Alert.alert(
+      "لغو اتصال",
+      "این اتصال لغو می‌شود و دسترسی‌های مرتبط قطع خواهد شد. مطمئن هستید؟",
+      [
+        { text: "انصراف", style: "cancel" },
+        {
+          text: "لغو",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await revoke.mutateAsync(connectionId);
+              navigation.goBack();
+            } catch (err) {
+              setError(
+                err instanceof SalamatError ? err.message : "خطا در لغو اتصال",
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <Screen scrollable>
+        <Header
+          title="جزئیات اتصال"
+          showBack
+          onBackPress={() => navigation.goBack()}
+        />
+        <LoadingState />
+      </Screen>
+    );
+  }
+
+  if (isError || !connection) {
+    return (
+      <Screen scrollable>
+        <Header
+          title="جزئیات اتصال"
+          showBack
+          onBackPress={() => navigation.goBack()}
+        />
+        <ErrorStateOrButton onRetry={refetch} onBack={() => navigation.goBack()} />
+      </Screen>
+    );
+  }
+
+  const isRevoked = connection.status === "revoked";
+
+  return (
+    <Screen scrollable>
+      <Header
+        title="جزئیات اتصال"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        {error ? <ErrorBanner message={error} /> : null}
+
+        <Card>
+          <View style={styles.headerRow}>
+            <ConnectionTypeBadge
+              type={connection.connection_type}
+              size="md"
+            />
+            <View
+              style={[
+                styles.statusBadge,
+                isRevoked
+                  ? styles.statusRevoked
+                  : styles.statusActive,
+              ]}
+            >
+              <AppText
+                variant="captionSm"
+                color={isRevoked ? "error" : "success"}
+              >
+                {CONNECTION_STATUS_LABELS[connection.status]}
+              </AppText>
+            </View>
+          </View>
+
+          <Spacer size={16} />
+
+          <AppText variant="labelMd" color="tertiary">
+            تاریخ ایجاد
+          </AppText>
+          <AppText variant="bodyMd">
+            {new Date(connection.created_at).toLocaleString("fa-IR")}
+          </AppText>
+
+          {connection.revoked_at ? (
+            <>
+              <Spacer size={12} />
+              <AppText variant="labelMd" color="tertiary">
+                تاریخ لغو
+              </AppText>
+              <AppText variant="bodyMd" color="error">
+                {new Date(connection.revoked_at).toLocaleString("fa-IR")}
+              </AppText>
+            </>
+          ) : null}
+        </Card>
+
+        <Spacer size={16} />
+
+        <Card>
+          <AppText variant="labelMd" color="tertiary" style={{ marginBottom: 8 }}>
+            دسترسی‌ها
+          </AppText>
+          {connection.permissions.map((p) => {
+            const label =
+              CONNECTION_PERMISSIONS.find((cp) => cp.id === p)?.label || p;
+            return (
+              <View key={p} style={styles.permRow}>
+                <AppText variant="bodyMd">• {label}</AppText>
+              </View>
+            );
+          })}
+        </Card>
+
+        <Spacer size={24} />
+
+        {!isRevoked ? (
+          <>
+            <Button
+              title="ویرایش دسترسی‌ها"
+              onPress={() =>
+                navigation.navigate(Routes.CareNetwork.EditPermissions, {
+                  connectionId,
+                })
+              }
+              variant="outline"
+              fullWidth
+              leftIcon="Settings"
+            />
+            <Spacer size={12} />
+            <Button
+              title="لغو اتصال"
+              onPress={handleRevoke}
+              variant="destructive"
+              fullWidth
+              loading={revoke.isPending}
+            />
+          </>
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function ErrorStateOrButton({
+  onRetry,
+  onBack,
+}: {
+  onRetry: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
+      <AppText variant="bodyMd" color="error" align="center">
+        خطا در بارگذاری اطلاعات
+      </AppText>
+      <Spacer size={16} />
+      <Button title="تلاش مجدد" onPress={onRetry} fullWidth />
+      <Spacer size={8} />
+      <Button title="بازگشت" onPress={onBack} variant="outline" fullWidth />
+    </View>
+  );
+}
+
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing.lg,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    statusBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+    },
+    statusActive: {
+      backgroundColor: theme.colors.status.successSoft,
+    },
+    statusRevoked: {
+      backgroundColor: theme.colors.status.errorSoft,
+    },
+    permRow: {
+      paddingVertical: 4,
+    },
+  });

@@ -1,0 +1,120 @@
+/**
+ * EditConnectionPermissionsScreen — Phase 2 v3.
+ *
+ * Edit permissions of an existing connection.
+ */
+
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Header } from "@/src/components/layout/Header";
+import { Screen } from "@/src/components/layout/Screen";
+import { Button } from "@/src/components/ui/Button";
+import { Spacer } from "@/src/components/ui/Spacer";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { PermissionChecklist } from "../components/PermissionChecklist";
+import { useConnection, useUpdateConnectionPermissions } from "../hooks/useConnections";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { SalamatError } from "@/src/lib/api/errors";
+import type { ConnectionPermission } from "../constants/connectionTypes";
+import type { CareNetworkStackParamList } from "@/src/navigation/types";
+
+type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.EditPermissions">;
+type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.EditPermissions">;
+
+export function EditConnectionPermissionsScreen() {
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteParams>();
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { connectionId } = route.params;
+
+  const { data: connection, isLoading } = useConnection(connectionId);
+  const update = useUpdateConnectionPermissions();
+
+  const [permissions, setPermissions] = useState<ConnectionPermission[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (connection) {
+      setPermissions(connection.permissions);
+    }
+  }, [connection]);
+
+  const handleSave = async () => {
+    setError(null);
+    if (permissions.length === 0) {
+      setError("حداقل یک دسترسی باید انتخاب شود");
+      return;
+    }
+    try {
+      await update.mutateAsync({ id: connectionId, payload: { permissions } });
+      navigation.goBack();
+    } catch (err) {
+      setError(
+        err instanceof SalamatError ? err.message : "خطا در به‌روزرسانی",
+      );
+    }
+  };
+
+  if (isLoading || !connection) {
+    return (
+      <Screen scrollable>
+        <Header
+          title="ویرایش دسترسی‌ها"
+          showBack
+          onBackPress={() => navigation.goBack()}
+        />
+        <LoadingState />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scrollable>
+      <Header
+        title="ویرایش دسترسی‌ها"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        {error ? <ErrorBanner message={error} /> : null}
+
+        <View style={styles.list}>
+          <PermissionChecklist
+            selected={permissions}
+            onChange={setPermissions}
+            disabled={update.isPending}
+          />
+        </View>
+
+        <Spacer size={24} />
+
+        <Button
+          title={update.isPending ? "در حال ذخیره..." : "ذخیره"}
+          onPress={handleSave}
+          loading={update.isPending}
+          disabled={update.isPending}
+          fullWidth
+          size="lg"
+        />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing.lg,
+    },
+    list: {
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
+    },
+  });

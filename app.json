@@ -9,13 +9,19 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "این اپلیکیشن برای اسکن QR Code به دسترسی دوربین نیاز دارد."
+      }
     },
     "android": {
       "icon": "./assets/images/icon.png",
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.patienntapp"
+      "package": "com.anonymous.patienntapp",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "output": "static",
@@ -35,7 +41,13 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "این اپلیکیشن برای اسکن QR Code به دسترسی دوربین نیاز دارد."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

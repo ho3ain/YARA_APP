@@ -20,6 +20,7 @@ import { Routes } from "@/src/navigation";
 import { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import {
   CareRecipient,
   CareRecipientSelector,
@@ -35,28 +36,22 @@ type MedicationRecipientNavigationProp = NativeStackNavigationProp<
   "MedicationRecipient"
 >;
 
-const MOCK_CARE_RECIPIENTS: CareRecipient[] = [
-  {
-    id: "me",
-    name: "نام مستعار کاربر",
-    subtitle: "من",
-    initials: "م",
-    avatarColor: "#3B82F6",
-    isMe: true,
-  },
-  {
-    id: "dad",
-    name: "بابا",
-    initials: "ب",
-    avatarColor: "#10B981",
-  },
-  {
-    id: "mom",
-    name: "مامان",
-    initials: "م",
-    avatarColor: "#F97316",
-  },
-];
+function getInitialRecipients(
+  selfPatientName: string | null,
+): CareRecipient[] {
+  // V1: only Self is available.
+  // V1.1+: This will be replaced with useConnections() data.
+  return [
+    {
+      id: "me",
+      name: selfPatientName || "من",
+      subtitle: "من",
+      initials: selfPatientName?.charAt(0) || "م",
+      avatarColor: "#3B82F6",
+      isMe: true,
+    },
+  ];
+}
 
 export function MedicationRecipientScreen() {
   const theme = useAppTheme();
@@ -67,12 +62,17 @@ export function MedicationRecipientScreen() {
 
   const { medicationName, newRecipient } = route.params;
 
-  const [recipients, setRecipients] =
-    useState<CareRecipient[]>(MOCK_CARE_RECIPIENTS);
+  const selfPatient = useAccountStore((s) => s.selfPatient);
+  const activePerson = useAccountStore((s) => s.activePerson);
 
-  const [selectedRecipientId, setSelectedRecipientId] = useState(
-    MOCK_CARE_RECIPIENTS[0]?.id ?? "",
+  const [recipients, setRecipients] = useState<CareRecipient[]>(() =>
+    getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null),
   );
+
+  const [selectedRecipientId, setSelectedRecipientId] = useState(() => {
+    const initial = getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null);
+    return activePerson?.id || initial[0]?.id || "";
+  });
 
   useEffect(() => {
     if (!newRecipient) {

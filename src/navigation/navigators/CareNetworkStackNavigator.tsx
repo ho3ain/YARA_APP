@@ -1,0 +1,73 @@
+/**
+ * CareNetworkStackNavigator — Phase 2 v3.
+ *
+ * Generic Connection Stack (Caregiver = first use case).
+ * Contains:
+ *   - Home (list)
+ *   - Permissions (Patient creates request)
+ *   - Code (Patient shows 6-digit + QR)
+ *   - EnterCode (Caregiver enters code)
+ *   - ScanQR (Caregiver scans QR)
+ *   - Confirmation (identity check + accept/reject)
+ *   - Detail (view)
+ *   - EditPermissions (edit)
+ */
+
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import React from "react";
+import { Routes } from "../routes";
+import type { CareNetworkStackParamList } from "../types";
+import {
+  CareNetworkHomeScreen,
+  ConnectionCodeScreen,
+  ConnectionConfirmationScreen,
+  ConnectionDetailScreen,
+  ConnectionPermissionsScreen,
+  EditConnectionPermissionsScreen,
+  EnterConnectionCodeScreen,
+  ScanConnectionQRScreen,
+} from "@/src/features/connection/screens";
+
+const Stack = createNativeStackNavigator<CareNetworkStackParamList>();
+
+export function CareNetworkStackNavigator() {
+  return (
+    <Stack.Navigator
+      initialRouteName={Routes.CareNetwork.Home}
+      screenOptions={{ headerShown: false }}
+    >
+      <Stack.Screen
+        name={Routes.CareNetwork.Home}
+        component={CareNetworkHomeScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Permissions}
+        component={ConnectionPermissionsScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Code}
+        component={ConnectionCodeScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.EnterCode}
+        component={EnterConnectionCodeScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.ScanQR}
+        component={ScanConnectionQRScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Confirmation}
+        component={ConnectionConfirmationScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Detail}
+        component={ConnectionDetailScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.EditPermissions}
+        component={EditConnectionPermissionsScreen}
+      />
+    </Stack.Navigator>
+  );
+}
