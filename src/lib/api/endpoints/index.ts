@@ -6,3 +6,4 @@ export { authApi } from "./auth";
 export { medicationApi } from "./medication";
 export { reminderApi } from "./reminder";
 export { measurementApi } from "./measurement";
+export { activityApi } from "./activity";

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import {
     MedicationDetails,
     MeasurementDraftDetails,
+    ActivityDraftDetails,
     ReminderDraft,
     ReminderDraftMode,
     ReminderPatternType,
@@ -32,6 +33,8 @@ type ReminderDraftState = {
   setMedicationDetails: (details: MedicationDetails) => void;
 
   setMeasurementDetails: (details: MeasurementDraftDetails) => void;
+
+  setActivityDetails: (details: ActivityDraftDetails) => void;
 
   resetDraft: () => void;
 
@@ -106,6 +109,14 @@ export const useReminderDraftStore = create<ReminderDraftState>((set, get) => ({
       draft: {
         ...state.draft,
         measurementDetails: details,
+      },
+    })),
+
+  setActivityDetails: (details) =>
+    set((state) => ({
+      draft: {
+        ...state.draft,
+        activityDetails: details,
       },
     })),
 

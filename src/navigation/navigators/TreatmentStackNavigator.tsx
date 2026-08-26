@@ -23,6 +23,8 @@ import type { TreatmentStackParamList } from "../types";
 import { SelectMeasurementScreen } from "@/src/features/treatment/screens/SelectMeasurementScreen";
 import { MeasurementConfigurationScreen } from "@/src/features/treatment/screens/MeasurementConfigurationScreen";
 import { MeasurementRecipientScreen } from "@/src/features/treatment/screens/MeasurementRecipientScreen";
+import { SelectActivityScreen } from "@/src/features/treatment/screens/SelectActivityScreen";
+import { ActivityRecipientScreen } from "@/src/features/treatment/screens/ActivityRecipientScreen";
 
 const Stack = createNativeStackNavigator<TreatmentStackParamList>();
 
@@ -107,6 +109,16 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name="Treatment.MeasurementRecipient"
         component={MeasurementRecipientScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Treatment.SelectActivity"
+        component={SelectActivityScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Treatment.ActivityRecipient"
+        component={ActivityRecipientScreen}
         options={{ headerShown: false }}
       />
 

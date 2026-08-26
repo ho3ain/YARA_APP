@@ -15,6 +15,7 @@ import { useReminderDraftStore } from "../state/reminderDraftStore";
 import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/features/treatment/hooks/useMedications";
 import { useCreateReminder } from "@/src/features/today/hooks/useReminders";
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
+import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
 
 function generateIdempotencyKey() {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -37,6 +38,7 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createMedicationPlan } = useCreateMedicationPlan();
   const { mutateAsync: createReminder } = useCreateReminder();
   const { mutateAsync: createMeasurementPlan } = useCreateMeasurementPlan();
+  const { mutateAsync: createActivityPlan } = useCreateActivityPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -130,6 +132,28 @@ export function ReminderReviewScreen() {
         });
         
         // Note: NO createReminder call here. Backend creates it automatically for measurements!
+      } else if (finalDraft.targetType === "activity" && finalDraft.activityDetails) {
+        const activity = finalDraft.activityDetails;
+        
+        let freq = "daily";
+        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
+        if (finalDraft.pattern === "asNeeded") freq = "as_needed";
+
+        const planPayload = {
+          patient_id: finalDraft.recipient?.id,
+          template_id: activity.templateId,
+          frequency_type: freq as any,
+          frequency_config: {
+            reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+          }
+        };
+
+        await createActivityPlan({
+          payload: planPayload as any,
+          idempotencyKey: generateIdempotencyKey(),
+        });
+        
+        // Note: NO createReminder call here. Backend creates it automatically for activities!
       }
 
       navigation.navigate(Routes.Treatment.Home as never);

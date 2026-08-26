@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 export interface OfflineOperation {
   operationId: string;
   occurrenceId: string;
-  action: "COMPLETE" | "SKIP" | "UPDATE" | "LOG_MEASUREMENT";
+  action: "COMPLETE" | "SKIP" | "UPDATE" | "LOG_MEASUREMENT" | "LOG_ACTIVITY";
   payload: any;
   createdAt: number;
   retryCount: number;

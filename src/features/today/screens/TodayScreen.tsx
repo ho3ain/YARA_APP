@@ -55,6 +55,14 @@ export function TodayScreen() {
     const item = reminders.find(r => r.occurrence_id === id);
     if (item?.reminder?.entity_type === "measurement_plan") {
       navigation.navigate("Today.MeasurementEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
+    } else if (item?.reminder?.entity_type === "activity_plan") {
+      // Dynamic route based on metric_type
+      if (item.reminder.metadata?.metric_type === "completion") {
+         // Direct complete since no value needed
+         completeMutation.mutate({ id });
+      } else {
+         navigation.navigate("Today.ActivityEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+      }
     } else {
       completeMutation.mutate({ id });
     }

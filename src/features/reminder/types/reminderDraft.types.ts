@@ -48,6 +48,13 @@ export type MeasurementDraftDetails = {
   targetConfig?: Record<string, unknown>;
 };
 
+export type ActivityDraftDetails = {
+  templateId: string;
+  displayName: string;
+  metricType: string;
+  unitCode: string | null;
+};
+
 export type ReminderDraft = {
   targetType?: ReminderTargetType;
 
@@ -62,6 +69,8 @@ export type ReminderDraft = {
   medicationDetails?: MedicationDetails;
   
   measurementDetails?: MeasurementDraftDetails;
+
+  activityDetails?: ActivityDraftDetails;
 };
 
 export type ReminderDraftMode = "create" | "edit";
