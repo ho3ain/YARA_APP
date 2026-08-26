@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface OfflineOperation {
@@ -15,23 +15,39 @@ export interface OfflineOperation {
 
 interface OfflineQueueState {
   queue: OfflineOperation[];
-  addOperation: (op: Omit<OfflineOperation, 'operationId' | 'createdAt' | 'retryCount' | 'idempotencyKey'>) => void;
+  lastSyncTime: number | null;
+  setLastSyncTime: (time: number) => void;
+  addOperation: (op: Omit<OfflineOperation, 'operationId' | 'createdAt' | 'retryCount'>) => void;
   removeOperation: (operationId: string) => void;
   clearQueue: () => void;
   incrementRetry: (operationId: string) => void;
 }
 
+// Ensure the queue (which may contain notes with PII) is stored securely
+const secureStorage = {
+  getItem: async (name: string): Promise<string | null> => {
+    return (await SecureStore.getItemAsync(name)) || null;
+  },
+  setItem: async (name: string, value: string): Promise<void> => {
+    await SecureStore.setItemAsync(name, value);
+  },
+  removeItem: async (name: string): Promise<void> => {
+    await SecureStore.deleteItemAsync(name);
+  },
+};
+
 export const useOfflineQueue = create<OfflineQueueState>()(
   persist(
     (set) => ({
       queue: [],
+      lastSyncTime: null,
+      setLastSyncTime: (time: number) => set({ lastSyncTime: time }),
       addOperation: (op) => set((state) => ({
         queue: [...state.queue, {
           ...op,
           operationId: uuidv4(),
           createdAt: Date.now(),
-          retryCount: 0,
-          idempotencyKey: uuidv4()
+          retryCount: 0
         }]
       })),
       removeOperation: (operationId) => set((state) => ({
@@ -48,7 +64,7 @@ export const useOfflineQueue = create<OfflineQueueState>()(
     }),
     {
       name: 'salamat-offline-queue',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => secureStorage),
     }
   )
 );

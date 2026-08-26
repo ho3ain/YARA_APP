@@ -3,6 +3,8 @@ import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminde
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@/src/app/offline/mockNetInfo";
 
+import { v4 as uuidv4 } from "uuid";
+
 export const reminderKeys = {
   all: ["reminders"] as const,
   todays: () => [...reminderKeys.all, "today"] as const,
@@ -13,10 +15,22 @@ export const reminderKeys = {
   streak: (patientId?: string) => [...reminderKeys.streaks(), patientId] as const,
 };
 
+import { reconcileLocalNotifications } from "@/src/app/offline/localNotifications";
+
 export function useTodayReminders(patientId?: string, date?: string) {
   return useQuery({
     queryKey: reminderKeys.today(patientId, date),
-    queryFn: () => reminderApi.getToday(patientId, date),
+    queryFn: async () => {
+      const data = await reminderApi.getToday(patientId, date);
+      // Try to reconcile local notifications based on newly fetched data
+      // For a real production app, we would want to reconcile against all 7 future days as well
+      try {
+        await reconcileLocalNotifications(data);
+      } catch (e) {
+        console.log("Local notifications issue", e);
+      }
+      return data;
+    },
   });
 }
 
@@ -41,11 +55,12 @@ export function useCompleteOccurrence() {
 
   return useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "COMPLETE", payload: { reason } });
+        addOperation({ occurrenceId: id, action: "COMPLETE", payload: { reason }, idempotencyKey });
         return;
       }
-      return reminderApi.completeOccurrence(id, reason);
+      return reminderApi.completeOccurrence(id, reason, idempotencyKey);
     },
     onMutate: async ({ id }) => {
       // Optimistic update logic
@@ -82,11 +97,12 @@ export function useSkipOccurrence() {
 
   return useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "SKIP", payload: { reason } });
+        addOperation({ occurrenceId: id, action: "SKIP", payload: { reason }, idempotencyKey });
         return;
       }
-      return reminderApi.skipOccurrence(id, reason);
+      return reminderApi.skipOccurrence(id, reason, idempotencyKey);
     },
     onMutate: async ({ id }) => {
       // Optimistic update
@@ -129,11 +145,12 @@ export function useUpdateOccurrence() {
       id: string;
       payload: { override_time?: string; override_dose?: string; note?: string };
     }) => {
+      const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "UPDATE", payload });
+        addOperation({ occurrenceId: id, action: "UPDATE", payload, idempotencyKey });
         return;
       }
-      return reminderApi.updateOccurrence(id, payload);
+      return reminderApi.updateOccurrence(id, payload, idempotencyKey);
     },
     onMutate: async ({ id, payload }) => {
       await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });

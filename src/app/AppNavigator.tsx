@@ -2,12 +2,31 @@ import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  LinkingOptions,
 } from "@react-navigation/native";
 import React, { useMemo } from "react";
+import * as Linking from 'expo-linking';
 
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { RootNavigator } from "@/src/navigation/navigators/RootNavigator";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+
+const linking: LinkingOptions<any> = {
+  prefixes: [Linking.createURL('/'), 'salamat://'],
+  config: {
+    screens: {
+      "Root.Main": {
+        screens: {
+          "Tabs.Today": {
+            screens: {
+              "Today.ReminderDetail": "today/reminder/:occurrenceId",
+            }
+          }
+        }
+      }
+    }
+  }
+};
 
 export function AppNavigator() {
   const theme = useAppTheme();
@@ -34,7 +53,7 @@ export function AppNavigator() {
   }, [theme]);
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme} linking={linking}>
       <RootNavigator />
     </NavigationContainer>
   );

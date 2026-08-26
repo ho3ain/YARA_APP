@@ -51,22 +51,29 @@ export const reminderApi = {
       })
       .then((r) => r.data),
 
-  completeOccurrence: (id: string, reason?: string) =>
+  completeOccurrence: (id: string, reason?: string, idempotencyKey?: string) =>
     apiClient
-      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/complete`, { reason })
+      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/complete`, { reason }, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
       .then((r) => r.data),
 
-  skipOccurrence: (id: string, reason?: string) =>
+  skipOccurrence: (id: string, reason?: string, idempotencyKey?: string) =>
     apiClient
-      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/skip`, { reason })
+      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/skip`, { reason }, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
       .then((r) => r.data),
 
   updateOccurrence: (
     id: string,
-    payload: { override_time?: string; override_dose?: string; note?: string }
+    payload: { override_time?: string; override_dose?: string; note?: string },
+    idempotencyKey?: string
   ) =>
     apiClient
-      .patch<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}`, payload)
+      .patch<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}`, payload, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
       .then((r) => r.data),
 
   createReminder: (payload: any, idempotencyKey?: string) =>
