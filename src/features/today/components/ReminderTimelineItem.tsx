@@ -1,0 +1,120 @@
+import React from "react";
+import { View, StyleSheet, Pressable, ActivityIndicator } from "react-native";
+import { AppText } from "@/src/components/ui/AppText";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { Ionicons } from "@expo/vector-icons";
+import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+
+interface Props {
+  item: ReminderOccurrence;
+  onPress: () => void;
+  onComplete: () => void;
+  onSkip: () => void;
+  isLoadingAction?: boolean;
+  hideActions?: boolean;
+}
+
+export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions }: Props) {
+  const theme = useAppTheme();
+  
+  const time = new Date(item.due_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  const medicationName = item.reminder?.entity?.custom_name || item.reminder?.entity?.medication?.name || "یادآور دارو";
+  
+  // Try to parse schedule config for dose, though it's typically in the medication plan or metadata
+  const dose = item.override_dose || item.reminder?.schedule_config?.quantity_per_dose || "";
+
+  const isPending = item.status === "DUE" || item.status === "PENDING";
+  const isCompleted = item.status === "COMPLETED";
+  const isSkipped = item.status === "SKIPPED";
+  const isMissed = item.status === "MISSED";
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.container,
+        { backgroundColor: theme.colors.background.secondary, borderColor: theme.colors.border.secondary }
+      ]}
+    >
+      <View style={styles.timeLine}>
+        <AppText variant="bodyMd" weight="bold" color="primary">{time}</AppText>
+      </View>
+      
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <AppText variant="bodyMd" weight="bold" color={isMissed ? "error" : "primary"}>
+            {medicationName}
+          </AppText>
+          {item.note && <Ionicons name="document-text" size={16} color={theme.colors.text.tertiary} />}
+        </View>
+        
+        {!!dose && <AppText variant="captionMd" color="secondary">{dose}</AppText>}
+        
+        <View style={styles.statusRow}>
+          {isCompleted && <AppText variant="captionMd" style={{ color: theme.colors.status?.success || 'green' }}>انجام شد</AppText>}
+          {isSkipped && <AppText variant="captionMd" color="tertiary">رد شد</AppText>}
+          {isMissed && <AppText variant="captionMd" color="error">فراموش شد</AppText>}
+          
+          {isPending && !hideActions && (
+            <View style={styles.actions}>
+              {isLoadingAction ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              ) : (
+                <>
+                  <Pressable onPress={onSkip} style={[styles.actionBtn, { backgroundColor: theme.colors.background.primary }]}>
+                    <AppText variant="captionMd" color="secondary">رد کردن</AppText>
+                  </Pressable>
+                  <View style={{ width: 8 }} />
+                  <Pressable onPress={onComplete} style={[styles.actionBtn, { backgroundColor: theme.colors.action.primary }]}>
+                    <AppText variant="captionMd" color="inverse">مصرف کردم</AppText>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: 'row-reverse',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  timeLine: {
+    width: 60,
+    alignItems: 'center',
+    borderLeftWidth: 2,
+    borderLeftColor: 'rgba(0,0,0,0.05)',
+    paddingLeft: 12,
+  },
+  content: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  header: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  statusRow: {
+    marginTop: 12,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
+  actions: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
+  actionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  }
+});

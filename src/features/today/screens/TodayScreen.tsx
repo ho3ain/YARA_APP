@@ -1,55 +1,172 @@
-import { StyleSheet, View } from "react-native";
-
+import React, { useState, useMemo } from "react";
+import { StyleSheet, View, ScrollView, RefreshControl, ActivityIndicator, Pressable } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { Ionicons } from "@expo/vector-icons";
+
+import { TodayHeader } from "../components/TodayHeader";
+import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
+import { ReminderTimelineItem } from "../components/ReminderTimelineItem";
+
+import { 
+  useTodayReminders, 
+  useReminderStreak, 
+  useCompleteOccurrence, 
+  useSkipOccurrence 
+} from "../hooks/useReminders";
+import { Routes } from "@/src/navigation";
 
 export function TodayScreen() {
   const theme = useAppTheme();
+  const navigation = useNavigation<any>();
+
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [showCompleted, setShowCompleted] = useState(false);
+
+  const todayStart = new Date();
+  todayStart.setHours(0,0,0,0);
+  
+  const selectedStart = new Date(selectedDate);
+  selectedStart.setHours(0,0,0,0);
+
+  const isToday = selectedStart.getTime() === todayStart.getTime();
+  const isFuture = selectedStart.getTime() > todayStart.getTime();
+  const isPast = selectedStart.getTime() < todayStart.getTime();
+
+  const dateParam = selectedStart.toISOString().split('T')[0];
+
+  const { data: reminders = [], isLoading, isError, refetch, isRefetching } = useTodayReminders(undefined, dateParam);
+  const { data: streakData } = useReminderStreak();
+
+  const completeMutation = useCompleteOccurrence();
+  const skipMutation = useSkipOccurrence();
+
+  const handleComplete = (id: string) => completeMutation.mutate({ id });
+  const handleSkip = (id: string) => skipMutation.mutate({ id });
+
+  const pendingReminders = reminders.filter(r => r.status !== "COMPLETED");
+  const completedReminders = reminders.filter(r => r.status === "COMPLETED");
+
+  const renderEmptyState = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+        </View>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.center}>
+          <AppText color="error">خطا در دریافت اطلاعات</AppText>
+          <Pressable onPress={() => refetch()} style={{ marginTop: 12 }}>
+            <AppText color="primary">تلاش مجدد</AppText>
+          </Pressable>
+        </View>
+      );
+    }
+    if (reminders.length === 0) {
+      if (isFuture) {
+        return (
+          <View style={styles.center}>
+            <Ionicons name="calendar-outline" size={48} color={theme.colors.text.tertiary} />
+            <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>برای این روز یادآوری ثبت نشده است</AppText>
+            <Pressable 
+              style={[styles.ctaBtn, { backgroundColor: theme.colors.action.primary }]}
+              onPress={() => navigation.navigate(Routes.Treatment.Home)}
+            >
+              <AppText variant="bodyMd" color="inverse" weight="bold">رفتن به برنامه‌های درمان</AppText>
+            </Pressable>
+          </View>
+        );
+      }
+      if (isPast) {
+        return (
+          <View style={styles.center}>
+            <Ionicons name="time-outline" size={48} color={theme.colors.text.tertiary} />
+            <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>در این روز یادآوری ثبت نشده بود</AppText>
+          </View>
+        );
+      }
+      return (
+        <View style={styles.center}>
+          <Ionicons name="checkmark-circle-outline" size={48} color={theme.colors.text.tertiary} />
+          <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>برنامه‌ای برای امروز ندارید</AppText>
+        </View>
+      );
+    }
+    return null;
+  };
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.background.primary,
-          padding: theme.spacing.lg,
-        },
-      ]}
-    >
-      <View style={styles.content}>
-        <AppText variant="headingLg" color="primary" align="center">
-          امروز
-        </AppText>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+      <TodayHeader 
+        streak={streakData?.currentStreak || 0}
+        onPressCalendar={() => navigation.navigate("Today.Calendar")} // Will add route
+        onPressMessages={() => navigation.navigate("Today.Messages")} // Will add route
+      />
 
-        <AppText
-          variant="bodyMd"
-          color="secondary"
-          align="center"
-          style={{ marginTop: theme.spacing.sm }}
-        >
-          صفحه امروز
-        </AppText>
+      <PersianWeekCalendar 
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
+        onGoToToday={() => setSelectedDate(new Date())}
+      />
 
-        <AppText
-          variant="captionMd"
-          color="tertiary"
-          align="center"
-          style={{ marginTop: theme.spacing.xs }}
-        >
-          برنامه‌ها و مراقبت‌های امروز شما اینجا نمایش داده می‌شوند.
-        </AppText>
-      </View>
-    </View>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      >
+        {reminders.length === 0 || isLoading || isError ? (
+          renderEmptyState()
+        ) : (
+          <>
+            {completedReminders.length > 0 && (
+              <View style={styles.completedSection}>
+                <Pressable 
+                  style={styles.completedHeader} 
+                  onPress={() => setShowCompleted(!showCompleted)}
+                >
+                  <AppText variant="bodyMd" color="secondary">موارد انجام شده ({completedReminders.length})</AppText>
+                  <Ionicons name={showCompleted ? "chevron-up" : "chevron-down"} size={20} color={theme.colors.text.secondary} />
+                </Pressable>
+                
+                {showCompleted && completedReminders.map(r => (
+                  <ReminderTimelineItem
+                    key={r.occurrence_id}
+                    item={r}
+                    onPress={() => navigation.navigate("Today.ReminderDetail", { occurrenceId: r.occurrence_id })}
+                    onComplete={() => handleComplete(r.occurrence_id)}
+                    onSkip={() => handleSkip(r.occurrence_id)}
+                  />
+                ))}
+              </View>
+            )}
+
+            {pendingReminders.map(r => (
+              <ReminderTimelineItem
+                key={r.occurrence_id}
+                item={r}
+                onPress={() => navigation.navigate("Today.ReminderDetail", { occurrenceId: r.occurrence_id })}
+                onComplete={isPast ? () => {} : () => handleComplete(r.occurrence_id)}
+                onSkip={isPast ? () => {} : () => handleSkip(r.occurrence_id)}
+                isLoadingAction={completeMutation.isPending || skipMutation.isPending}
+                hideActions={isPast} // Custom prop to hide buttons on past days
+              />
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  container: { flex: 1 },
+  scrollContent: { padding: 16, flexGrow: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  ctaBtn: { marginTop: 24, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
+  completedSection: { marginBottom: 16 },
+  completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 8 }
 });

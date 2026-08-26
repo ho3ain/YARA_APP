@@ -1,0 +1,78 @@
+import { apiClient } from "../client";
+
+const REMINDER_PREFIX = "/reminders";
+
+export interface ReminderOccurrence {
+  occurrence_id: string;
+  reminder_id: string;
+  patient_id: string;
+  due_at: string;
+  status: "DUE" | "PENDING" | "PROCESSING" | "COMPLETED" | "SKIPPED" | "MISSED" | "CANCELLED";
+  override_time?: string | null;
+  override_dose?: string | null;
+  note?: string | null;
+  reminder?: any;
+}
+
+export interface ReminderPerformance {
+  date: string;
+  total: number;
+  completed: number;
+  skipped: number;
+  missed: number;
+  pending: number;
+  completionRate: number;
+}
+
+export interface ReminderStreak {
+  currentStreak: number;
+  longestStreak: number;
+}
+
+export const reminderApi = {
+  getToday: (patientId?: string, date?: string) =>
+    apiClient
+      .get<ReminderOccurrence[]>(`${REMINDER_PREFIX}/today`, {
+        params: { patient_id: patientId, date },
+      })
+      .then((r) => r.data),
+
+  getPerformance: (patientId?: string, from?: string, to?: string) =>
+    apiClient
+      .get<ReminderPerformance[]>(`${REMINDER_PREFIX}/performance`, {
+        params: { patient_id: patientId, from, to },
+      })
+      .then((r) => r.data),
+
+  getStreak: (patientId?: string) =>
+    apiClient
+      .get<ReminderStreak>(`${REMINDER_PREFIX}/streak`, {
+        params: { patient_id: patientId },
+      })
+      .then((r) => r.data),
+
+  completeOccurrence: (id: string, reason?: string) =>
+    apiClient
+      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/complete`, { reason })
+      .then((r) => r.data),
+
+  skipOccurrence: (id: string, reason?: string) =>
+    apiClient
+      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/skip`, { reason })
+      .then((r) => r.data),
+
+  updateOccurrence: (
+    id: string,
+    payload: { override_time?: string; override_dose?: string; note?: string }
+  ) =>
+    apiClient
+      .patch<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}`, payload)
+      .then((r) => r.data),
+
+  createReminder: (payload: any, idempotencyKey?: string) =>
+    apiClient
+      .post(`${REMINDER_PREFIX}`, payload, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
+};

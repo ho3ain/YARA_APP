@@ -13,6 +13,7 @@ import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
 
 import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/features/treatment/hooks/useMedications";
+import { useCreateReminder } from "@/src/features/today/hooks/useReminders";
 
 function generateIdempotencyKey() {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -33,6 +34,7 @@ export function ReminderReviewScreen() {
 
   const { mutateAsync: createPatientMedication } = useCreatePatientMedication();
   const { mutateAsync: createMedicationPlan } = useCreateMedicationPlan();
+  const { mutateAsync: createReminder } = useCreateReminder();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -77,6 +79,26 @@ export function ReminderReviewScreen() {
       await createMedicationPlan({
         patientId: finalDraft.recipient?.id,
         payload: planPayload as any,
+        idempotencyKey: generateIdempotencyKey(),
+      });
+
+      // 3. Create Reminder Core
+      let reminderType = "once_daily";
+      if (finalDraft.pattern === "twiceDaily") reminderType = "multiple_times_daily";
+      if (finalDraft.pattern === "asNeeded") reminderType = "as_needed";
+      
+      const reminderPayload = {
+        patient_id: finalDraft.recipient?.id,
+        entity_type: "medication",
+        entity_id: pmId,
+        schedule_config: {
+          type: reminderType,
+          times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+        }
+      };
+
+      await createReminder({
+        payload: reminderPayload,
         idempotencyKey: generateIdempotencyKey(),
       });
 

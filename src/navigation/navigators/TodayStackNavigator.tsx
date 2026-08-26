@@ -1,45 +1,22 @@
 // src/navigation/navigators/TodayStackNavigator.tsx
-import { AppText } from "@/src/components/ui/AppText";
-import { useAppTheme } from "@/src/theme/useAppTheme";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
-import { StyleSheet, View } from "react-native";
 import { Routes } from "../routes";
-import type { TodayStackParamList } from "../types";
 
-const Stack = createNativeStackNavigator<TodayStackParamList>();
+import { TodayScreen } from "@/src/features/today/screens/TodayScreen";
+import { CalendarPerformanceScreen } from "@/src/features/today/screens/CalendarPerformanceScreen";
+import { ReminderOccurrenceDetailScreen } from "@/src/features/today/screens/ReminderOccurrenceDetailScreen";
+import { MessagesScreen } from "@/src/features/today/screens/MessagesScreen";
 
-function TodayHome() {
-  const theme = useAppTheme();
-  return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: theme.colors.background.primary },
-      ]}
-    >
-      <AppText variant="headingLg">امروز</AppText>
-      <AppText variant="bodyMd" color="secondary" style={styles.subtitle}>
-        برنامه‌های مراقبتی امروز شما در اینجا نمایش داده می‌شود.
-      </AppText>
-    </View>
-  );
-}
+const Stack = createNativeStackNavigator<any>();
 
 export function TodayStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name={Routes.Today.Home} component={TodayHome} />
+      <Stack.Screen name={Routes.Today.Home} component={TodayScreen} />
+      <Stack.Screen name="Today.Calendar" component={CalendarPerformanceScreen} />
+      <Stack.Screen name="Today.ReminderDetail" component={ReminderOccurrenceDetailScreen} />
+      <Stack.Screen name="Today.Messages" component={MessagesScreen} />
     </Stack.Navigator>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  subtitle: { marginTop: 8, textAlign: "center" },
-});
