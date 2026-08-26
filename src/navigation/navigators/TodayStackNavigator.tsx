@@ -9,6 +9,7 @@ import { ReminderOccurrenceDetailScreen } from "@/src/features/today/screens/Rem
 import { MessagesScreen } from "@/src/features/today/screens/MessagesScreen";
 import { MeasurementEntryScreen } from "@/src/features/today/screens/MeasurementEntryScreen";
 import { ActivityEntryScreen } from "@/src/features/today/screens/ActivityEntryScreen";
+import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScreen";
 
 const Stack = createNativeStackNavigator<any>();
 
@@ -20,6 +21,7 @@ export function TodayStackNavigator() {
       <Stack.Screen name="Today.ReminderDetail" component={ReminderOccurrenceDetailScreen} />
       <Stack.Screen name="Today.MeasurementEntry" component={MeasurementEntryScreen} />
       <Stack.Screen name="Today.ActivityEntry" component={ActivityEntryScreen} />
+      <Stack.Screen name="Today.SymptomEntry" component={SymptomEntryScreen} />
       <Stack.Screen name="Today.Messages" component={MessagesScreen} />
     </Stack.Navigator>
   );

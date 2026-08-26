@@ -74,6 +74,12 @@ export function TreatmentHomeScreen() {
     (sectionId: TreatmentSectionId) => {
       if (sectionId === "medication") {
         navigation.navigate(Routes.Treatment.SelectMedication);
+      } else if (sectionId === "measurement") {
+        navigation.navigate("Treatment.SelectMeasurement");
+      } else if (sectionId === "activities") {
+        navigation.navigate("Treatment.SelectActivity");
+      } else if (sectionId === "mood") {
+        navigation.navigate("Treatment.SelectSymptom");
       } else {
         console.log("Add treatment item for:", sectionId);
       }

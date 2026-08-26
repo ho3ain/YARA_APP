@@ -95,12 +95,18 @@ export type TreatmentStackParamList = {
     activityDetails: any;
   };
 
+  "Treatment.SelectSymptom": undefined;
+
+  "Treatment.SymptomRecipient": {
+    symptomDetails: any;
+  };
+
   /**
    * Reminder Flow Entry
    * بعد از انتخاب medication و recipient
    */
   [Routes.Reminder.Pattern]: {
-    targetType: "medication" | "measurement" | "activity";
+    targetType: "medication" | "measurement" | "activity" | "mood";
     medicationId?: string;
     medicationName?: string;
     isCustom?: boolean;
@@ -111,6 +117,7 @@ export type TreatmentStackParamList = {
     conditionCustom?: string;
     measurementDetails?: any;
     activityDetails?: any;
+    symptomDetails?: any;
   };
 
   [Routes.Reminder.AdvancedPattern]: undefined;

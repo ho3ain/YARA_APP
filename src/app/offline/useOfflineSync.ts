@@ -5,6 +5,7 @@ import { useOfflineQueue } from './offlineQueue';
 import { reminderApi } from '@/src/lib/api/endpoints/reminder';
 import { measurementApi } from '@/src/lib/api/endpoints/measurement';
 import { activityApi } from '@/src/lib/api/endpoints/activity';
+import { symptomApi } from '@/src/lib/api/endpoints/symptom';
 import { useQueryClient } from '@tanstack/react-query';
 import { reminderKeys } from '@/src/features/today/hooks/useReminders';
 
@@ -35,6 +36,9 @@ export function useOfflineSync() {
         } else if (op.action === "LOG_ACTIVITY") {
           // Idempotency headers guarantee we can safely replay this entire block if partial failure occurs
           await activityApi.logActivity(op.payload.record, op.idempotencyKey);
+          await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+        } else if (op.action === "LOG_SYMPTOM") {
+          await symptomApi.logSymptom(op.payload.record, op.idempotencyKey);
           await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
         }
         

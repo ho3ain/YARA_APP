@@ -16,6 +16,7 @@ import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/featu
 import { useCreateReminder } from "@/src/features/today/hooks/useReminders";
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
 import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
+import { useCreateSymptomPlan } from "@/src/features/treatment/hooks/useSymptoms";
 
 function generateIdempotencyKey() {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -39,6 +40,7 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createReminder } = useCreateReminder();
   const { mutateAsync: createMeasurementPlan } = useCreateMeasurementPlan();
   const { mutateAsync: createActivityPlan } = useCreateActivityPlan();
+  const { mutateAsync: createSymptomPlan } = useCreateSymptomPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -154,6 +156,29 @@ export function ReminderReviewScreen() {
         });
         
         // Note: NO createReminder call here. Backend creates it automatically for activities!
+      } else if (finalDraft.targetType === "mood" && finalDraft.symptomDetails) {
+        const symptom = finalDraft.symptomDetails;
+
+        let freq = "DAILY";
+        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "DAILY";
+        if (finalDraft.pattern === "asNeeded") freq = "AS_NEEDED";
+
+        const planPayload = {
+          patient_id: finalDraft.recipient?.id,
+          frequency_type: freq as any,
+          symptoms: [symptom.symptomId],
+          start_date: new Date().toISOString().split('T')[0],
+          frequency_config: {
+            reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+          }
+        };
+
+        await createSymptomPlan({
+          payload: planPayload as any,
+          idempotencyKey: generateIdempotencyKey(),
+        });
+        
+        // Note: Backend automatically generates reminder
       }
 
       navigation.navigate(Routes.Treatment.Home as never);

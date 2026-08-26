@@ -55,6 +55,11 @@ export type ActivityDraftDetails = {
   unitCode: string | null;
 };
 
+export type SymptomDraftDetails = {
+  symptomId: string;
+  displayName: string;
+};
+
 export type ReminderDraft = {
   targetType?: ReminderTargetType;
 
@@ -71,6 +76,8 @@ export type ReminderDraft = {
   measurementDetails?: MeasurementDraftDetails;
 
   activityDetails?: ActivityDraftDetails;
+
+  symptomDetails?: SymptomDraftDetails;
 };
 
 export type ReminderDraftMode = "create" | "edit";

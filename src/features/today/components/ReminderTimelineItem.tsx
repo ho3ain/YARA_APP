@@ -20,10 +20,12 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   const time = new Date(item.due_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
   const isMeasurement = item.reminder?.entity_type === "measurement_plan";
   const isActivity = item.reminder?.entity_type === "activity_plan";
+  const isSymptom = item.reminder?.entity_type === "symptom_plan";
+  
   let title = item.reminder?.entity?.custom_name || item.reminder?.entity?.medication?.name || "یادآور";
   
-  if (isMeasurement || isActivity) {
-    title = item.reminder?.metadata?.title || (isMeasurement ? "ثبت اندازه‌گیری" : "ثبت فعالیت");
+  if (isMeasurement || isActivity || isSymptom) {
+    title = item.reminder?.metadata?.title || (isMeasurement ? "ثبت اندازه‌گیری" : isActivity ? "ثبت فعالیت" : "بررسی علائم");
   }
 
   // Try to parse schedule config for dose, though it's typically in the medication plan or metadata
@@ -72,7 +74,7 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
                   </Pressable>
                   <View style={{ width: 8 }} />
                   <Pressable onPress={onComplete} style={[styles.actionBtn, { backgroundColor: theme.colors.action.primary }]}>
-                    <AppText variant="captionMd" color="inverse">{isMeasurement ? "ورود مقدار" : (isActivity ? "ثبت فعالیت" : "مصرف کردم")}</AppText>
+                    <AppText variant="captionMd" color="inverse">{isMeasurement ? "ورود مقدار" : (isActivity ? "ثبت فعالیت" : isSymptom ? "ثبت علائم" : "مصرف کردم")}</AppText>
                   </Pressable>
                 </>
               )}

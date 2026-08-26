@@ -30,7 +30,7 @@ export function ReminderPatternScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { startDraft, setPattern, setMedicationDetails, setMeasurementDetails, setActivityDetails, setRecipient } = useReminderDraftStore();
+  const { startDraft, setPattern, setMedicationDetails, setMeasurementDetails, setActivityDetails, setSymptomDetails, setRecipient } = useReminderDraftStore();
 
   useEffect(() => {
     if (route.params?.targetType) {
@@ -57,6 +57,8 @@ export function ReminderPatternScreen() {
       setMeasurementDetails(route.params.measurementDetails);
     } else if (route.params?.targetType === "activity" && route.params?.activityDetails) {
       setActivityDetails(route.params.activityDetails);
+    } else if (route.params?.targetType === "mood" && route.params?.symptomDetails) {
+      setSymptomDetails(route.params.symptomDetails);
     }
   }, [route.params]);
 
