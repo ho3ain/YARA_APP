@@ -51,7 +51,14 @@ export function TodayScreen() {
   const completeMutation = useCompleteOccurrence();
   const skipMutation = useSkipOccurrence();
 
-  const handleComplete = (id: string) => completeMutation.mutate({ id });
+  const handleComplete = (id: string) => {
+    const item = reminders.find(r => r.occurrence_id === id);
+    if (item?.reminder?.entity_type === "measurement_plan") {
+      navigation.navigate("Today.MeasurementEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
+    } else {
+      completeMutation.mutate({ id });
+    }
+  };
   const handleSkip = (id: string) => skipMutation.mutate({ id });
 
   const pendingReminders = reminders.filter(r => r.status !== "COMPLETED");

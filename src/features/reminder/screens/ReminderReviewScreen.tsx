@@ -14,6 +14,7 @@ import { useReminderDraftStore } from "../state/reminderDraftStore";
 
 import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/features/treatment/hooks/useMedications";
 import { useCreateReminder } from "@/src/features/today/hooks/useReminders";
+import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
 
 function generateIdempotencyKey() {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -35,6 +36,7 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createPatientMedication } = useCreatePatientMedication();
   const { mutateAsync: createMedicationPlan } = useCreateMedicationPlan();
   const { mutateAsync: createReminder } = useCreateReminder();
+  const { mutateAsync: createMeasurementPlan } = useCreateMeasurementPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -45,67 +47,95 @@ export function ReminderReviewScreen() {
     }
 
     const finalDraft = finalizeDraft();
-    if (!finalDraft || !medication) return;
+    if (!finalDraft) return;
 
     setIsSubmitting(true);
     try {
-      // 1. Create PatientMedication
-      const medicationPayload = {
-        medication_id: medication.isCustom ? undefined : medication.medicationId,
-        custom_name: medication.isCustom ? medication.medicationName : undefined,
-        is_active: true,
-        condition_state: medication.conditionState,
-        condition_id: medication.conditionId,
-        condition_custom: medication.conditionCustom,
-      };
+      if (finalDraft.targetType === "medication" && finalDraft.medicationDetails) {
+        const medication = finalDraft.medicationDetails;
+        // 1. Create PatientMedication
+        const medicationPayload = {
+          medication_id: medication.isCustom ? undefined : medication.medicationId,
+          custom_name: medication.isCustom ? medication.medicationName : undefined,
+          is_active: true,
+          condition_state: medication.conditionState,
+          condition_id: medication.conditionId,
+          condition_custom: medication.conditionCustom,
+        };
 
-      const pmResponse = await createPatientMedication({
-        patientId: finalDraft.recipient?.id,
-        payload: medicationPayload,
-        idempotencyKey: generateIdempotencyKey(),
-      });
+        const pmResponse = await createPatientMedication({
+          patientId: finalDraft.recipient?.id,
+          payload: medicationPayload,
+          idempotencyKey: generateIdempotencyKey(),
+        });
 
-      const pmId = pmResponse.patient_medication_id;
+        const pmId = pmResponse.patient_medication_id;
 
-      // 2. Create MedicationPlan
-      const planPayload = {
-        patient_medication_id: pmId,
-        plan_type: finalDraft.pattern === "onceDaily" ? "DAILY" : 
-                   finalDraft.pattern === "twiceDaily" ? "DAILY" : 
-                   finalDraft.pattern === "asNeeded" ? "AS_NEEDED" : "DAILY", // Simplified mapping for now
-        time_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}`),
-      };
+        // 2. Create MedicationPlan
+        const planPayload = {
+          patient_medication_id: pmId,
+          plan_type: finalDraft.pattern === "onceDaily" ? "DAILY" : 
+                     finalDraft.pattern === "twiceDaily" ? "DAILY" : 
+                     finalDraft.pattern === "asNeeded" ? "AS_NEEDED" : "DAILY", // Simplified mapping for now
+          time_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}`),
+        };
 
-      await createMedicationPlan({
-        patientId: finalDraft.recipient?.id,
-        payload: planPayload as any,
-        idempotencyKey: generateIdempotencyKey(),
-      });
+        await createMedicationPlan({
+          patientId: finalDraft.recipient?.id,
+          payload: planPayload as any,
+          idempotencyKey: generateIdempotencyKey(),
+        });
 
-      // 3. Create Reminder Core
-      let reminderType = "once_daily";
-      if (finalDraft.pattern === "twiceDaily") reminderType = "multiple_times_daily";
-      if (finalDraft.pattern === "asNeeded") reminderType = "as_needed";
-      
-      const reminderPayload = {
-        patient_id: finalDraft.recipient?.id,
-        entity_type: "medication",
-        entity_id: pmId,
-        schedule_config: {
-          type: reminderType,
-          times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
-        }
-      };
+        // 3. Create Reminder Core
+        let reminderType = "once_daily";
+        if (finalDraft.pattern === "twiceDaily") reminderType = "multiple_times_daily";
+        if (finalDraft.pattern === "asNeeded") reminderType = "as_needed";
+        
+        const reminderPayload = {
+          patient_id: finalDraft.recipient?.id,
+          entity_type: "medication",
+          entity_id: pmId,
+          schedule_config: {
+            type: reminderType,
+            times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+          }
+        };
 
-      await createReminder({
-        payload: reminderPayload,
-        idempotencyKey: generateIdempotencyKey(),
-      });
+        await createReminder({
+          payload: reminderPayload,
+          idempotencyKey: generateIdempotencyKey(),
+        });
+
+      } else if (finalDraft.targetType === "measurement" && finalDraft.measurementDetails) {
+        const measurement = finalDraft.measurementDetails;
+        
+        // Maps Pattern to MeasurementFrequencyType
+        let freq = "daily";
+        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
+        if (finalDraft.pattern === "asNeeded") freq = "as_needed";
+
+        const planPayload = {
+          measurement_definition_id: measurement.definitionId,
+          selected_unit_code: measurement.unitCode,
+          frequency_type: freq,
+          times_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`),
+          target_config: measurement.targetConfig,
+          reminder_enabled: true,
+        };
+
+        await createMeasurementPlan({
+          patientId: finalDraft.recipient?.id,
+          payload: planPayload as any,
+          idempotencyKey: generateIdempotencyKey(),
+        });
+        
+        // Note: NO createReminder call here. Backend creates it automatically for measurements!
+      }
 
       navigation.navigate(Routes.Treatment.Home as never);
     } catch (error) {
-      console.error("Failed to create medication:", error);
-      Alert.alert("خطا", "ثبت دارو با مشکل مواجه شد. لطفاً دوباره تلاش کنید.");
+      console.error("Failed to create plan:", error);
+      Alert.alert("خطا", "ثبت با مشکل مواجه شد. لطفاً دوباره تلاش کنید.");
     } finally {
       setIsSubmitting(false);
     }

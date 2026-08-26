@@ -20,6 +20,10 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "../routes";
 import type { TreatmentStackParamList } from "../types";
 
+import { SelectMeasurementScreen } from "@/src/features/treatment/screens/SelectMeasurementScreen";
+import { MeasurementConfigurationScreen } from "@/src/features/treatment/screens/MeasurementConfigurationScreen";
+import { MeasurementRecipientScreen } from "@/src/features/treatment/screens/MeasurementRecipientScreen";
+
 const Stack = createNativeStackNavigator<TreatmentStackParamList>();
 
 export function TreatmentStackNavigator() {
@@ -88,6 +92,21 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name={Routes.Treatment.SelectMedication}
         component={SelectMedicationScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Treatment.SelectMeasurement"
+        component={SelectMeasurementScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Treatment.MeasurementConfiguration"
+        component={MeasurementConfigurationScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Treatment.MeasurementRecipient"
+        component={MeasurementRecipientScreen}
         options={{ headerShown: false }}
       />
 

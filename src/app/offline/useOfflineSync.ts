@@ -3,6 +3,7 @@ import { AppState, AppStateStatus } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useOfflineQueue } from './offlineQueue';
 import { reminderApi } from '@/src/lib/api/endpoints/reminder';
+import { measurementApi } from '@/src/lib/api/endpoints/measurement';
 import { useQueryClient } from '@tanstack/react-query';
 import { reminderKeys } from '@/src/features/today/hooks/useReminders';
 
@@ -27,6 +28,9 @@ export function useOfflineSync() {
           await reminderApi.skipOccurrence(op.occurrenceId, op.payload?.reason, op.idempotencyKey);
         } else if (op.action === "UPDATE") {
           await reminderApi.updateOccurrence(op.occurrenceId, op.payload, op.idempotencyKey);
+        } else if (op.action === "LOG_MEASUREMENT") {
+          await measurementApi.createRecord(op.payload.patientId, op.payload.record, op.idempotencyKey);
+          await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
         }
         
         removeOperation(op.operationId);

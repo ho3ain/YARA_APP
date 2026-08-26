@@ -40,6 +40,14 @@ export type ReminderSchedule = {
   daysOfWeek?: number[];
 };
 
+export type MeasurementDraftDetails = {
+  definitionId: string;
+  displayName: string;
+  valueType: string;
+  unitCode: string;
+  targetConfig?: Record<string, unknown>;
+};
+
 export type ReminderDraft = {
   targetType?: ReminderTargetType;
 
@@ -52,6 +60,8 @@ export type ReminderDraft = {
   startDate?: string;
 
   medicationDetails?: MedicationDetails;
+  
+  measurementDetails?: MeasurementDraftDetails;
 };
 
 export type ReminderDraftMode = "create" | "edit";

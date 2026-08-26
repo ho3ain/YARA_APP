@@ -18,8 +18,12 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   const theme = useAppTheme();
   
   const time = new Date(item.due_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-  const medicationName = item.reminder?.entity?.custom_name || item.reminder?.entity?.medication?.name || "یادآور دارو";
-  
+  const isMeasurement = item.reminder?.entity_type === "measurement_plan";
+  let title = item.reminder?.entity?.custom_name || item.reminder?.entity?.medication?.name || "یادآور";
+  if (isMeasurement) {
+    title = item.reminder?.metadata?.title || "ثبت اندازه‌گیری";
+  }
+
   // Try to parse schedule config for dose, though it's typically in the medication plan or metadata
   const dose = item.override_dose || item.reminder?.schedule_config?.quantity_per_dose || "";
 
@@ -43,12 +47,12 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
       <View style={styles.content}>
         <View style={styles.header}>
           <AppText variant="bodyMd" weight="bold" color={isMissed ? "error" : "primary"}>
-            {medicationName}
+            {title}
           </AppText>
           {item.note && <Ionicons name="document-text" size={16} color={theme.colors.text.tertiary} />}
         </View>
         
-        {!!dose && <AppText variant="captionMd" color="secondary">{dose}</AppText>}
+        {!!dose && !isMeasurement && <AppText variant="captionMd" color="secondary">{dose}</AppText>}
         
         <View style={styles.statusRow}>
           {isCompleted && <AppText variant="captionMd" style={{ color: theme.colors.status?.success || 'green' }}>انجام شد</AppText>}
@@ -66,7 +70,7 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
                   </Pressable>
                   <View style={{ width: 8 }} />
                   <Pressable onPress={onComplete} style={[styles.actionBtn, { backgroundColor: theme.colors.action.primary }]}>
-                    <AppText variant="captionMd" color="inverse">مصرف کردم</AppText>
+                    <AppText variant="captionMd" color="inverse">{isMeasurement ? "ورود مقدار" : "مصرف کردم"}</AppText>
                   </Pressable>
                 </>
               )}

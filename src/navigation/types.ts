@@ -74,12 +74,27 @@ export type TreatmentStackParamList = {
     recipientName: string;
   };
 
+  "Treatment.SelectMeasurement": undefined;
+
+  "Treatment.MeasurementConfiguration": {
+    definitionId: string;
+    displayName: string;
+    valueType: string;
+    defaultUnitCode: string;
+    allowedUnitCodes: string[];
+    supportsGoal: boolean;
+  };
+
+  "Treatment.MeasurementRecipient": {
+    measurementDetails: any;
+  };
+
   /**
    * Reminder Flow Entry
    * بعد از انتخاب medication و recipient
    */
   [Routes.Reminder.Pattern]: {
-    targetType: "medication";
+    targetType: "medication" | "measurement";
     medicationId?: string;
     medicationName?: string;
     isCustom?: boolean;
@@ -88,6 +103,7 @@ export type TreatmentStackParamList = {
     conditionState?: 'CATALOG' | 'PREFER_NOT_TO_SAY' | 'OTHER';
     conditionId?: string;
     conditionCustom?: string;
+    measurementDetails?: any;
   };
 
   [Routes.Reminder.AdvancedPattern]: undefined;
