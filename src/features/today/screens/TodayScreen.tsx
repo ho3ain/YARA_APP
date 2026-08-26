@@ -10,6 +10,10 @@ import { TodayHeader } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem } from "../components/ReminderTimelineItem";
 
+import { useNetInfo } from "@/src/app/offline/mockNetInfo";
+import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+
 import { 
   useTodayReminders, 
   useReminderStreak, 
@@ -21,6 +25,10 @@ import { Routes } from "@/src/navigation";
 export function TodayScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
+
+  useOfflineSync();
+  const { isConnected } = useNetInfo();
+  const { queue } = useOfflineQueue();
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCompleted, setShowCompleted] = useState(false);
@@ -108,6 +116,22 @@ export function TodayScreen() {
         onPressMessages={() => navigation.navigate("Today.Messages")} // Will add route
       />
 
+      {!isConnected && (
+        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.warning || '#F59E0B' }]}>
+          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
+            اتصال اینترنت برقرار نیست؛ اطلاعات ممکن است به‌روز نباشد.
+          </AppText>
+        </View>
+      )}
+
+      {isConnected && queue.length > 0 && (
+        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.info || '#3B82F6' }]}>
+          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
+            در حال همگام‌سازی... ({queue.length})
+          </AppText>
+        </View>
+      )}
+
       <PersianWeekCalendar 
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
@@ -168,5 +192,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ctaBtn: { marginTop: 24, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
   completedSection: { marginBottom: 16 },
-  completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 8 }
+  completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 8 },
+  offlineBanner: { paddingVertical: 8, paddingHorizontal: 16 }
 });

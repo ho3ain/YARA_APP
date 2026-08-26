@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { reminderApi } from "@/src/lib/api/endpoints/reminder";
+import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useNetInfo } from "@/src/app/offline/mockNetInfo";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
@@ -34,40 +36,132 @@ export function useReminderStreak(patientId?: string) {
 
 export function useCompleteOccurrence() {
   const queryClient = useQueryClient();
+  const { isConnected } = useNetInfo();
+  const { addOperation } = useOfflineQueue();
+
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
-      reminderApi.completeOccurrence(id, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
-      queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      if (!isConnected) {
+        addOperation({ occurrenceId: id, action: "COMPLETE", payload: { reason } });
+        return;
+      }
+      return reminderApi.completeOccurrence(id, reason);
+    },
+    onMutate: async ({ id }) => {
+      // Optimistic update logic
+      await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
+      const snapshot = queryClient.getQueriesData({ queryKey: reminderKeys.todays() });
+      queryClient.setQueriesData({ queryKey: reminderKeys.todays() }, (old: any) => {
+        if (!old) return old;
+        return old.map((occ: ReminderOccurrence) => 
+          occ.occurrence_id === id ? { ...occ, status: "COMPLETED" } : occ
+        );
+      });
+      return { snapshot };
+    },
+    onError: (err, variables, context: any) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([key, value]: any) => {
+          queryClient.setQueryData(key, value);
+        });
+      }
+    },
+    onSettled: () => {
+      if (isConnected) {
+        queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+      }
     },
   });
 }
 
 export function useSkipOccurrence() {
   const queryClient = useQueryClient();
+  const { isConnected } = useNetInfo();
+  const { addOperation } = useOfflineQueue();
+
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
-      reminderApi.skipOccurrence(id, reason),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
-      queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      if (!isConnected) {
+        addOperation({ occurrenceId: id, action: "SKIP", payload: { reason } });
+        return;
+      }
+      return reminderApi.skipOccurrence(id, reason);
+    },
+    onMutate: async ({ id }) => {
+      // Optimistic update
+      await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
+      const snapshot = queryClient.getQueriesData({ queryKey: reminderKeys.todays() });
+      queryClient.setQueriesData({ queryKey: reminderKeys.todays() }, (old: any) => {
+        if (!old) return old;
+        return old.map((occ: ReminderOccurrence) => 
+          occ.occurrence_id === id ? { ...occ, status: "SKIPPED" } : occ
+        );
+      });
+      return { snapshot };
+    },
+    onError: (err, variables, context: any) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([key, value]: any) => {
+          queryClient.setQueryData(key, value);
+        });
+      }
+    },
+    onSettled: () => {
+      if (isConnected) {
+        queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+      }
     },
   });
 }
 
 export function useUpdateOccurrence() {
   const queryClient = useQueryClient();
+  const { isConnected } = useNetInfo();
+  const { addOperation } = useOfflineQueue();
+
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       payload,
     }: {
       id: string;
       payload: { override_time?: string; override_dose?: string; note?: string };
-    }) => reminderApi.updateOccurrence(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+    }) => {
+      if (!isConnected) {
+        addOperation({ occurrenceId: id, action: "UPDATE", payload });
+        return;
+      }
+      return reminderApi.updateOccurrence(id, payload);
+    },
+    onMutate: async ({ id, payload }) => {
+      await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
+      const snapshot = queryClient.getQueriesData({ queryKey: reminderKeys.todays() });
+      queryClient.setQueriesData({ queryKey: reminderKeys.todays() }, (old: any) => {
+        if (!old) return old;
+        return old.map((occ: ReminderOccurrence) => 
+          occ.occurrence_id === id ? { 
+            ...occ, 
+            override_time: payload.override_time ?? occ.override_time,
+            override_dose: payload.override_dose ?? occ.override_dose,
+            note: payload.note ?? occ.note
+          } : occ
+        );
+      });
+      return { snapshot };
+    },
+    onError: (err, variables, context: any) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([key, value]: any) => {
+          queryClient.setQueryData(key, value);
+        });
+      }
+    },
+    onSettled: () => {
+      if (isConnected) {
+        queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+      }
     },
   });
 }
