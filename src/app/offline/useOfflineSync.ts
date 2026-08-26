@@ -33,6 +33,7 @@ export function useOfflineSync() {
           await measurementApi.createRecord(op.payload.patientId, op.payload.record, op.idempotencyKey);
           await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
         } else if (op.action === "LOG_ACTIVITY") {
+          // Idempotency headers guarantee we can safely replay this entire block if partial failure occurs
           await activityApi.logActivity(op.payload.record, op.idempotencyKey);
           await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
         }

@@ -18,7 +18,9 @@ export function ActivityEntryScreen() {
   const { mutateAsync: logActivity, isPending } = useLogActivity();
 
   const handleSave = async () => {
-    if (!value) return;
+    // If it's a completion task, we allow empty values and submit as null
+    const isCompletionOnly = metadata.metric_type === "completion";
+    if (!isCompletionOnly && !value) return;
 
     try {
       await logActivity({
@@ -26,8 +28,8 @@ export function ActivityEntryScreen() {
         record: {
           activity_plan_id: planId,
           patient_id: patientId,
-          value: Number(value),
-          unit: metadata.unit,
+          value: isCompletionOnly ? undefined : Number(value),
+          unit: isCompletionOnly ? undefined : metadata.unit,
         }
       });
       navigation.goBack();
@@ -36,7 +38,8 @@ export function ActivityEntryScreen() {
     }
   };
 
-  const isValid = !!value;
+  const isCompletionOnly = metadata?.metric_type === "completion";
+  const isValid = isCompletionOnly || !!value;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
@@ -44,22 +47,31 @@ export function ActivityEntryScreen() {
         <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="close" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">ثبت مقادیر {metadata?.title || "فعالیت"}</AppText>
+        <AppText variant="titleMd" weight="bold">ثبت {metadata?.title || "فعالیت"}</AppText>
         <View style={{ width: 32 }} />
       </View>
 
       <View style={styles.content}>
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>
-          مقدار {metadata?.unit ? `(${metadata.unit})` : ""}
-        </AppText>
-        <TextInput
-          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48 }]}
-          placeholder="مقدار را وارد کنید..."
-          placeholderTextColor={theme.colors.text.tertiary}
-          value={value}
-          onChangeText={setValue}
-          keyboardType="numeric"
-        />
+        {!isCompletionOnly ? (
+          <>
+            <AppText variant="bodyMd" weight="bold" style={styles.label}>
+              مقدار {metadata?.unit ? `(${metadata.unit})` : ""}
+            </AppText>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48 }]}
+              placeholder="مقدار را وارد کنید..."
+              placeholderTextColor={theme.colors.text.tertiary}
+              value={value}
+              onChangeText={setValue}
+              keyboardType="numeric"
+            />
+          </>
+        ) : (
+          <View style={{ alignItems: 'center', marginTop: 32 }}>
+            <Ionicons name="checkmark-circle" size={64} color={theme.colors.action.primary} />
+            <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>آیا این فعالیت را انجام داده‌اید؟</AppText>
+          </View>
+        )}
         
         <View style={{ flex: 1 }} />
 

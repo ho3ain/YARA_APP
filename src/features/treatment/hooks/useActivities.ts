@@ -60,6 +60,7 @@ export function useLogActivity() {
       
       // Strict Sync Machine: Fire Log -> then if OK -> Complete Occurrence
       await activityApi.logActivity(record, idempotencyKey);
+      await reminderApi.completeOccurrence(occurrenceId, undefined, idempotencyKey + "-complete");
     },
     onMutate: async ({ occurrenceId }) => {
       await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });

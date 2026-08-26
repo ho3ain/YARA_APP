@@ -34,7 +34,7 @@ export interface LogActivityDto {
 export const activityApi = {
   templates: (q?: string) =>
     apiClient
-      .get<ActivityTemplate[]>(`${ACTIVITY_PREFIX}/templates`, { params: { q } })
+      .get<ActivityTemplate[]>(`${ACTIVITY_PREFIX}/catalog`, { params: { q } })
       .then((r) => r.data),
 
   createPlan: (payload: CreateActivityPlanDto, idempotencyKey?: string) =>
