@@ -47,18 +47,19 @@ export function MessagesScreen() {
     // Execute Deep Link safely if present
     const deepLink = item.metadata?.deep_link;
     if (deepLink && typeof deepLink === 'string') {
-      // Security Validation: ONLY allow our internal verified scheme
+      // Security Validation: ONLY allow our internal verified scheme and strict UUID matching
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       if (deepLink.startsWith("salamat://")) {
         const urlParams = deepLink.replace("salamat://", "").split("/");
         
-        // Pattern matches: salamat://today/reminder/:occurrenceId
-        if (urlParams[0] === "today" && urlParams[1] === "reminder" && urlParams[2]) {
+        // Pattern matches: salamat://today/reminder/:occurrenceId (strictly enforcing valid UUID)
+        if (urlParams[0] === "today" && urlParams[1] === "reminder" && urlParams[2] && uuidRegex.test(urlParams[2])) {
            navigation.navigate("Today.ReminderDetail", { occurrenceId: urlParams[2] });
            return;
         }
       }
       
-      // We explicitly ignore external malicious HTTP/HTTPS bindings 
+      // We explicitly ignore external malicious HTTP/HTTPS bindings or malformed UUIDs
       console.warn("Invalid or unsupported deep link ignored: ", deepLink);
     }
   };
