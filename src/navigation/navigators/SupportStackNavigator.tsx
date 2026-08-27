@@ -9,32 +9,14 @@ import type { SupportStackParamList } from "../types";
 
 const Stack = createNativeStackNavigator<SupportStackParamList>();
 
-function SupportHome() {
-  const theme = useAppTheme();
+import { SupportScreen } from "@/src/features/support/screens/SupportScreen";
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.background.primary,
-        },
-      ]}
-    >
-      <AppText variant="headingLg" color="primary">
-        پشتیبانی
-      </AppText>
-      <AppText variant="bodyMd" color="secondary" style={styles.subtitle}>
-        صفحه پشتیبانی
-      </AppText>
-    </View>
-  );
-}
+const Stack = createNativeStackNavigator<SupportStackParamList>();
 
 export function SupportStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name={Routes.Support.Home} component={SupportHome} />
+      <Stack.Screen name={Routes.Support.Home} component={SupportScreen} />
     </Stack.Navigator>
   );
 }
