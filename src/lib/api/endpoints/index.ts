@@ -9,3 +9,4 @@ export { measurementApi } from "./measurement";
 export { activityApi } from "./activity";
 export { symptomApi } from "./symptom";
 export { progressApi } from "./progress";
+export { notificationApi } from "./notification";

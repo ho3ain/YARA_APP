@@ -3,6 +3,8 @@ import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
+import { useUnreadCount } from "../../notifications/hooks/useNotifications";
+import { useFocusEffect } from "@react-navigation/native";
 
 interface Props {
   streak: number;
@@ -12,11 +14,28 @@ interface Props {
 
 export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props) {
   const theme = useAppTheme();
+  
+  const { data: unreadCount = 0, refetch } = useUnreadCount();
+
+  // Refresh unread count strictly when the screen comes into focus.
+  // This explicitly prevents socket polling overhead, executing safe V1 contract logic.
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
 
   return (
     <View style={styles.container}>
       <Pressable onPress={onPressMessages} style={styles.iconBtn}>
         <Ionicons name="chatbubble-ellipses-outline" size={24} color={theme.colors.text.primary} />
+        {unreadCount > 0 && (
+          <View style={[styles.badge, { backgroundColor: theme.colors.status?.error || 'red' }]}>
+            <AppText variant="captionSm" color="inverse" weight="bold" style={{ fontSize: 10 }}>
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </AppText>
+          </View>
+        )}
       </Pressable>
 
       <View style={{ flex: 1 }} />
@@ -48,6 +67,19 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: 'white'
   },
   streakBox: {
     flexDirection: 'row-reverse',
