@@ -9,27 +9,14 @@ import type { ProgressStackParamList } from "../types";
 
 const Stack = createNativeStackNavigator<ProgressStackParamList>();
 
-function ProgressHome() {
-  const theme = useAppTheme();
-  return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: theme.colors.background.primary },
-      ]}
-    >
-      <AppText variant="headingLg">پیشرفت</AppText>
-      <AppText variant="bodyMd" color="secondary" style={styles.subtitle}>
-        گزارش‌های سلامتی و نمودارهای بهبودی شما.
-      </AppText>
-    </View>
-  );
-}
+import { ProgressScreen } from "@/src/features/progress/screens/ProgressScreen";
+
+const Stack = createNativeStackNavigator<ProgressStackParamList>();
 
 export function ProgressStackNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name={Routes.Progress.Home} component={ProgressHome} />
+      <Stack.Screen name={Routes.Progress.Home} component={ProgressScreen} />
     </Stack.Navigator>
   );
 }
