@@ -7,8 +7,6 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "../routes";
 import type { SupportStackParamList } from "../types";
 
-const Stack = createNativeStackNavigator<SupportStackParamList>();
-
 import { SupportScreen } from "@/src/features/support/screens/SupportScreen";
 
 const Stack = createNativeStackNavigator<SupportStackParamList>();

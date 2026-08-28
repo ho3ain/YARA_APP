@@ -7,8 +7,6 @@ import { StyleSheet, View } from "react-native";
 import { Routes } from "../routes";
 import type { ProgressStackParamList } from "../types";
 
-const Stack = createNativeStackNavigator<ProgressStackParamList>();
-
 import { ProgressScreen } from "@/src/features/progress/screens/ProgressScreen";
 
 const Stack = createNativeStackNavigator<ProgressStackParamList>();
