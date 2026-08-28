@@ -2,7 +2,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -12,84 +12,114 @@ import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { SalamatError } from "@/src/lib/api";
-import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
-import { isValidEmail } from "../constants/validation";
-import { useLogin } from "../hooks/useLogin";
-import { AuthFooterLink } from "../components/AuthFooterLink";
+import { useRequestOtp } from "../hooks/useRequestOtp";
+import { useVerifyOtp } from "../hooks/useVerifyOtp";
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth.Login">;
+
+// Simple Iranian phone validator
+const isValidPhone = (phone: string) => /^(\+98|0)?9\d{9}$/.test(phone);
+
+const normalizePhone = (phone: string) => {
+  let p = phone.trim();
+  if (p.startsWith("09")) {
+    p = "+98" + p.substring(1);
+  } else if (p.startsWith("9")) {
+    p = "+98" + p;
+  }
+  return p;
+};
 
 export function LoginScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<Nav>();
   const styles = makeStyles(theme);
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [emailError, setEmailError] = useState<string | undefined>();
-  const [passwordError, setPasswordError] = useState<string | undefined>();
+  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  
+  const [phoneError, setPhoneError] = useState<string | undefined>();
+  const [otpError, setOtpError] = useState<string | undefined>();
   const [topError, setTopError] = useState<string | null>(null);
 
   const setSession = useAuthStore((s) => s.setSession);
 
-  const login = useLogin({
+  const requestOtpMut = useRequestOtp({
+    onSuccess: () => {
+      setStep("otp");
+      setTopError(null);
+    },
+    onError: (err) => {
+      handleApiError(err);
+    }
+  });
+
+  const verifyOtpMut = useVerifyOtp({
     onSuccess: (data) => {
-      // Success → RootNavigator will pick up new auth state
       setSession(data.user, data.access_token);
     },
     onError: (err) => {
-      if (err instanceof SalamatError) {
-        if (err.isUnauthorized()) {
-          setTopError("ایمیل یا رمز عبور اشتباه است.");
-        } else if (err.isRateLimited()) {
-          setTopError("تعداد تلاش‌ها زیاد است. لطفاً چند دقیقه صبر کنید.");
-        } else if (err.isValidationError()) {
-          // Field-level errors
-          const v = err.validationErrors();
-          v.forEach(({ field, message }) => {
-            if (field.includes("email")) setEmailError(message);
-            else if (field.includes("password")) setPasswordError(message);
-            else setTopError(message);
-          });
-        } else {
-          setTopError(err.message);
-        }
-      } else if (err instanceof Error && err.name === "NetworkError") {
-        Toast.show({
-          type: "error",
-          text1: "خطای شبکه",
-          text2: "اتصال اینترنت خود را بررسی کنید.",
-        });
-      } else {
-        setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
-      }
-    },
+      handleApiError(err);
+    }
   });
 
-  const validate = useCallback((): boolean => {
-    let valid = true;
-    if (!isValidEmail(email)) {
-      setEmailError("ایمیل معتبر نیست.");
-      valid = false;
+  const handleApiError = (err: unknown) => {
+    if (err instanceof SalamatError) {
+      if (err.isUnauthorized()) {
+        setTopError("کد وارد شده نامعتبر یا منقضی است.");
+      } else if (err.isRateLimited()) {
+        setTopError("تعداد تلاش‌ها زیاد است. لطفاً چند دقیقه صبر کنید.");
+      } else if (err.isValidationError()) {
+        const v = err.validationErrors();
+        v.forEach(({ field, message }) => {
+          if (field.includes("phone")) setPhoneError(message);
+          else if (field.includes("code")) setOtpError(message);
+          else setTopError(message);
+        });
+      } else {
+        setTopError(err.message);
+      }
+    } else if (err instanceof Error && err.name === "NetworkError") {
+      Toast.show({
+        type: "error",
+        text1: "خطای شبکه",
+        text2: "اتصال اینترنت خود را بررسی کنید.",
+      });
     } else {
-      setEmailError(undefined);
+      setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
     }
-    if (password.length < 8) {
-      setPasswordError("رمز عبور باید حداقل ۸ کاراکتر باشد.");
-      valid = false;
-    } else {
-      setPasswordError(undefined);
-    }
-    return valid;
-  }, [email, password]);
+  };
 
-  const handleSubmit = useCallback(() => {
+  const handleRequestOtp = useCallback(() => {
     setTopError(null);
-    if (!validate()) return;
-    login.mutate({ email: email.trim(), password });
-  }, [email, password, validate, login]);
+    if (!isValidPhone(phone)) {
+      setPhoneError("شماره موبایل معتبر نیست.");
+      return;
+    }
+    setPhoneError(undefined);
+    requestOtpMut.mutate({ phone: normalizePhone(phone) });
+  }, [phone, requestOtpMut]);
+
+  const handleVerifyOtp = useCallback(() => {
+    setTopError(null);
+    if (otp.length !== 6) {
+      setOtpError("کد تأیید باید ۶ رقم باشد.");
+      return;
+    }
+    setOtpError(undefined);
+    verifyOtpMut.mutate({ phone: normalizePhone(phone), code: otp });
+  }, [otp, phone, verifyOtpMut]);
+
+  const handleDevSkip = useCallback(async () => {
+    const devPhone = "+989999999999";
+    requestOtpMut.mutate({ phone: devPhone }, {
+      onSuccess: () => {
+        verifyOtpMut.mutate({ phone: devPhone, code: "123456" });
+      }
+    });
+  }, [requestOtpMut, verifyOtpMut]);
 
   return (
     <Screen scrollable keyboardAvoiding>
@@ -99,7 +129,7 @@ export function LoginScreen() {
         </AppText>
         <Spacer size={8} />
         <AppText variant="bodyMd" color="secondary" align="center">
-          برای ادامه وارد حساب خود شوید.
+          {step === "phone" ? "برای ورود شماره موبایل خود را وارد کنید" : "کد تأیید ارسال‌شده را وارد کنید"}
         </AppText>
       </View>
 
@@ -115,82 +145,80 @@ export function LoginScreen() {
         </>
       ) : null}
 
-      <Input
-        label="ایمیل"
-        placeholder="example@email.com"
-        value={email}
-        onChangeText={(v) => {
-          setEmail(v);
-          if (emailError) setEmailError(undefined);
-        }}
-        error={emailError}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        editable={!login.isPending}
-      />
-
-      <Spacer size={16} />
-
-      <Input
-        label="رمز عبور"
-        placeholder="رمز عبور خود را وارد کنید"
-        value={password}
-        onChangeText={(v) => {
-          setPassword(v);
-          if (passwordError) setPasswordError(undefined);
-        }}
-        error={passwordError}
-        secureTextEntry={!showPassword}
-        autoCapitalize="none"
-        autoComplete="password"
-        textContentType="password"
-        editable={!login.isPending}
-        rightIcon={showPassword ? "EyeOff" : "Eye"}
-        onRightIconPress={() => setShowPassword((s) => !s)}
-      />
-
-      <Spacer size={8} />
-
-      <View style={styles.forgotRow}>
-        <Pressable
-          onPress={() => navigation.navigate(Routes.Auth.ForgotPassword)}
-          hitSlop={8}
-        >
-          {({ pressed }) => (
-            <AppText
-              variant="labelMd"
-              color="primary"
-              style={{
-                fontWeight: "600",
-                opacity: pressed ? 0.6 : 1,
-              }}
-            >
-              رمز عبور را فراموش کردم
-            </AppText>
+      {step === "phone" ? (
+        <>
+          <Input
+            label="شماره موبایل"
+            placeholder="09123456789"
+            value={phone}
+            onChangeText={(v) => {
+              setPhone(v);
+              if (phoneError) setPhoneError(undefined);
+            }}
+            error={phoneError}
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+            editable={!requestOtpMut.isPending}
+          />
+          <Spacer size={24} />
+          <Button
+            title="دریافت کد تأیید"
+            onPress={handleRequestOtp}
+            loading={requestOtpMut.isPending}
+            disabled={requestOtpMut.isPending}
+            fullWidth
+            size="lg"
+          />
+          {__DEV__ && (
+            <>
+              <Spacer size={16} />
+              <Button
+                title="Skip for Development"
+                onPress={handleDevSkip}
+                variant="outline"
+                loading={verifyOtpMut.isPending || requestOtpMut.isPending}
+                fullWidth
+                size="lg"
+              />
+            </>
           )}
-        </Pressable>
-      </View>
+        </>
+      ) : (
+        <>
+          <Input
+            label="کد تأیید"
+            placeholder="_ _ _ _ _ _"
+            value={otp}
+            onChangeText={(v) => {
+              setOtp(v);
+              if (otpError) setOtpError(undefined);
+            }}
+            error={otpError}
+            keyboardType="number-pad"
+            maxLength={6}
+            editable={!verifyOtpMut.isPending}
+            textAlign="center"
+          />
+          <Spacer size={24} />
+          <Button
+            title="تأیید و ورود"
+            onPress={handleVerifyOtp}
+            loading={verifyOtpMut.isPending}
+            disabled={verifyOtpMut.isPending}
+            fullWidth
+            size="lg"
+          />
+          <Spacer size={16} />
+          <Button
+            title="ویرایش شماره"
+            onPress={() => setStep("phone")}
+            variant="ghost"
+            fullWidth
+            size="md"
+          />
+        </>
+      )}
 
-      <Spacer size={24} />
-
-      <Button
-        title="ورود"
-        onPress={handleSubmit}
-        loading={login.isPending}
-        disabled={login.isPending}
-        fullWidth
-        size="lg"
-      />
-
-      <Spacer size={24} />
-
-      <AuthFooterLink
-        prompt="حساب ندارید؟"
-        actionLabel="ثبت‌نام کنید"
-        onPress={() => navigation.navigate(Routes.Auth.Register)}
-      />
     </Screen>
   );
 }
@@ -200,9 +228,6 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     header: {
       alignItems: "center",
       paddingTop: theme.spacing.xl,
-    },
-    forgotRow: {
-      alignItems: "flex-end",
     },
   });
 }

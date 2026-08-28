@@ -9,29 +9,51 @@
  */
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import React from "react";
+import React, { useEffect } from "react";
+import { AppState } from "react-native";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { usePinStore } from "@/src/app/state/pinStore";
 import { AuthLoadingScreen } from "@/src/features/auth/screens";
+import { PinScreen } from "@/src/features/auth/screens/PinScreen";
 import { OnboardingScreen } from "@/src/features/account/screens";
 import { Routes } from "../routes";
 import type { RootStackParamList } from "../types";
 import { AuthNavigator } from "./AuthNavigator";
 import { BottomTabsNavigator } from "./BottomTabsNavigator";
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList & { Pin: undefined }>();
 
 export function RootNavigator() {
   const status = useAuthStore((s) => s.status);
   const onboardingCompleted = useAccountStore((s) => s.onboardingCompleted);
   const isOnboarding = useAccountStore((s) => s.isOnboarding);
 
+  const { isPinEnabled, isUnlocked, checkPinStatus, lockApp } = usePinStore();
+
+  useEffect(() => {
+    checkPinStatus();
+
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "background" || nextAppState === "inactive") {
+        lockApp();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [checkPinStatus, lockApp]);
+
   // Decide which screen to show
-  let initialRoute: keyof RootStackParamList = Routes.Root.Auth;
+  let initialRoute: keyof RootStackParamList | "Pin" = Routes.Root.Auth;
+  
   if (status === "initializing") {
-    initialRoute = Routes.Root.Onboarding;
+    initialRoute = Routes.Root.Onboarding; // Using onboarding as loading route name here (legacy)
   } else if (status === "authenticated") {
-    if (!onboardingCompleted || isOnboarding) {
+    if (isPinEnabled && !isUnlocked) {
+      initialRoute = "Pin";
+    } else if (!onboardingCompleted || isOnboarding) {
       initialRoute = Routes.Root.Onboarding;
     } else {
       initialRoute = Routes.Root.Main;
@@ -40,7 +62,7 @@ export function RootNavigator() {
 
   return (
     <Stack.Navigator
-      initialRouteName={initialRoute}
+      initialRouteName={initialRoute as any}
       screenOptions={{
         headerShown: false,
       }}
@@ -49,6 +71,11 @@ export function RootNavigator() {
         <Stack.Screen
           name={Routes.Root.Onboarding}
           component={AuthLoadingScreen}
+        />
+      ) : status === "authenticated" && isPinEnabled && !isUnlocked ? (
+        <Stack.Screen
+          name="Pin"
+          component={PinScreen}
         />
       ) : status === "authenticated" && (!onboardingCompleted || isOnboarding) ? (
         <Stack.Screen

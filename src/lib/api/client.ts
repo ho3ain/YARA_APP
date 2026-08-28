@@ -20,7 +20,7 @@ import axios, {
 } from "axios";
 import { env } from "@/src/config/env";
 import { refreshTokenStorage } from "@/src/lib/storage/secure";
-import { authApi } from "./endpoints/auth";
+
 import {
   ApiErrorCode,
   ErrorResponseBody,
@@ -59,7 +59,19 @@ async function performRefresh(): Promise<string | null> {
     return null;
   }
   try {
-    const result = await authApi.refresh({ refresh_token: stored });
+    const response = await axios.post(
+      `${env.apiBaseUrl}/auth/refresh`,
+      { refresh_token: stored },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${stored}`,
+        },
+        timeout: 10000,
+      }
+    );
+    const result = response.data;
     accessTokenStore.set(result.access_token);
     if (result.refresh_token) {
       await refreshTokenStorage.set(result.refresh_token);
