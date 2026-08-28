@@ -5,9 +5,9 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { DateSelectionField } from "./DateSelectionField";
-import { DoseStepperField } from "./DoseStepperField";
-import { TimeSelectionField } from "./TimeSelectionField";
+import { DatePickerField as DateSelectionField } from "../forms/ui/fields/DatePickerField";
+import { NumberPickerField as DoseStepperField } from "../forms/ui/fields/NumberPickerField";
+import { TimePickerField as TimeSelectionField } from "../forms/ui/fields/TimePickerField";
 
 type ReminderScheduleSectionProps = {
   title?: string;

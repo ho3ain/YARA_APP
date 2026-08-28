@@ -10,7 +10,7 @@ import { TodayHeader } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem } from "../components/ReminderTimelineItem";
 
-import { useNetInfo } from "@/src/app/offline/mockNetInfo";
+import { useNetInfo } from "@react-native-community/netinfo";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 

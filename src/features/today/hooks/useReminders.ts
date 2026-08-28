@@ -1,9 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
-import { useNetInfo } from "@/src/app/offline/mockNetInfo";
+import { useNetInfo } from "@react-native-community/netinfo";
 
 import { v4 as uuidv4 } from "uuid";
+
+import { reconcileLocalNotifications } from "@/src/app/offline/localNotifications";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
@@ -14,8 +16,6 @@ export const reminderKeys = {
   streaks: () => [...reminderKeys.all, "streak"] as const,
   streak: (patientId?: string) => [...reminderKeys.streaks(), patientId] as const,
 };
-
-import { reconcileLocalNotifications } from "@/src/app/offline/localNotifications";
 
 export function useTodayReminders(patientId?: string, date?: string) {
   return useQuery({

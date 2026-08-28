@@ -3,11 +3,11 @@ import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { TimeValue } from "@/src/features/treatment/types/timePicker";
-import { formatReminderTime } from "@/src/features/treatment/utils/medicationReminderDetails";
+import { formatReminderTime } from "@/src/features/reminder/utils/medicationReminderDetails";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { DoseStepperField } from "./DoseStepperField";
-import { TimeSelectionField } from "./TimeSelectionField";
+import { NumberPickerField as DoseStepperField } from "../forms/ui/fields/NumberPickerField";
+import { TimePickerField as TimeSelectionField } from "../forms/ui/fields/TimePickerField";
 
 type ReminderDoseTimeSectionProps = {
   title: string;
