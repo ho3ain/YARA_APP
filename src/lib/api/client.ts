@@ -95,6 +95,7 @@ async function tryRefreshToken(): Promise<string | null> {
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 // eslint-disable-next-line import/no-named-as-default-member
+console.log("[API] baseURL =", env.apiBaseUrl);
 export const apiClient: AxiosInstance = axios.create({
   baseURL: env.apiBaseUrl,
   timeout: DEFAULT_TIMEOUT_MS,

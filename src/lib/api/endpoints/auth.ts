@@ -24,10 +24,12 @@ const AUTH_PREFIX = "/auth";
 
 export const authApi = {
   /** POST /auth/dev-login */
-  devLogin: () =>
-    apiClient
+  devLogin: () => {
+    console.log("[AUTH API] POST /auth/dev-login | URL =", apiClient.defaults.baseURL);
+    return apiClient
       .post<LoginResponse>(`${AUTH_PREFIX}/dev-login`)
-      .then((r) => r.data),
+      .then((r) => r.data);
+  },
 
   /** POST /auth/phone/request-otp */
   requestOtp: (payload: { phone: string }) =>

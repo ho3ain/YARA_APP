@@ -9,7 +9,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 const DEFAULT_DEV_API_URL = Platform.OS === "android"
-  ? "http://10.0.2.2:3000"
+  ? "http://169.254.0.21:3000"
   : "http://localhost:3000";
 const DEFAULT_STAGING_API_URL = "https://staging.salamat.example.com";
 
