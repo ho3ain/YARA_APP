@@ -23,6 +23,12 @@ import { apiClient } from "../client";
 const AUTH_PREFIX = "/auth";
 
 export const authApi = {
+  /** POST /auth/dev-login */
+  devLogin: () =>
+    apiClient
+      .post<LoginResponse>(`${AUTH_PREFIX}/dev-login`)
+      .then((r) => r.data),
+
   /** POST /auth/phone/request-otp */
   requestOtp: (payload: { phone: string }) =>
     apiClient

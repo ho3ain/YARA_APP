@@ -15,6 +15,7 @@ import { SalamatError } from "@/src/lib/api";
 import type { AuthStackParamList } from "@/src/navigation/types";
 import { useRequestOtp } from "../hooks/useRequestOtp";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
+import { useDevLogin } from "../hooks/useDevLogin";
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth.Login">;
 
@@ -112,14 +113,19 @@ export function LoginScreen() {
     verifyOtpMut.mutate({ phone: normalizePhone(phone), code: otp });
   }, [otp, phone, verifyOtpMut]);
 
-  const handleDevSkip = useCallback(async () => {
-    const devPhone = "+989999999999";
-    requestOtpMut.mutate({ phone: devPhone }, {
-      onSuccess: () => {
-        verifyOtpMut.mutate({ phone: devPhone, code: "123456" });
-      }
-    });
-  }, [requestOtpMut, verifyOtpMut]);
+  const devLoginMut = useDevLogin({
+    onSuccess: (data) => {
+      setSession(data.user, data.access_token);
+    },
+    onError: (err) => {
+      console.warn("DEV LOGIN FAILED:", err);
+      handleApiError(err);
+    }
+  });
+
+  const handleDevSkip = useCallback(() => {
+    devLoginMut.mutate();
+  }, [devLoginMut]);
 
   return (
     <Screen scrollable keyboardAvoiding>
@@ -176,7 +182,7 @@ export function LoginScreen() {
                 title="Skip for Development"
                 onPress={handleDevSkip}
                 variant="outline"
-                loading={verifyOtpMut.isPending || requestOtpMut.isPending}
+                loading={devLoginMut.isPending}
                 fullWidth
                 size="lg"
               />
