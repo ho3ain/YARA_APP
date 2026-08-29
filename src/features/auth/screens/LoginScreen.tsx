@@ -81,11 +81,11 @@ export function LoginScreen() {
       } else {
         setTopError(err.message);
       }
-    } else if (err instanceof Error && err.name === "NetworkError") {
+    } else if (err instanceof Error && (err.name === "NetworkError" || err.name === "TimeoutError")) {
       Toast.show({
         type: "error",
-        text1: "خطای شبکه",
-        text2: "اتصال اینترنت خود را بررسی کنید.",
+        text1: err.name === "TimeoutError" ? "خطای ارتباط" : "خطای شبکه",
+        text2: err.name === "TimeoutError" ? "ارتباط با سرور برقرار نشد (تایم‌اوت)." : "اتصال اینترنت خود را بررسی کنید یا مطمئن شوید سرور در حال اجراست.",
       });
     } else {
       setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");

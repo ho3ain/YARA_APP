@@ -6,9 +6,12 @@
  */
 
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 
-const DEFAULT_DEV_API_URL = "http://localhost:3000/api/v1";
-const DEFAULT_STAGING_API_URL = "https://staging.salamat.example.com/api/v1";
+const DEFAULT_DEV_API_URL = Platform.OS === "android"
+  ? "http://10.0.2.2:3000"
+  : "http://localhost:3000";
+const DEFAULT_STAGING_API_URL = "https://staging.salamat.example.com";
 
 /** Resolves the API base URL based on __DEV__ flag and EXPO_PUBLIC_API_BASE_URL. */
 function resolveApiBaseUrl(): string {
