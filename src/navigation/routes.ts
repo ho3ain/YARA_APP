@@ -7,6 +7,20 @@
  *  - A route is only valid if it is defined in the navigator's ParamList AND
  *    mounted as a <Stack.Screen> in the live navigation tree.
  *
+ *  ⚠️ PHASE RULE (read before adding any navigate() call):
+ *  Root.Loading / Root.Auth / Root.Pin / Root.Account / Root.CareNetwork /
+ *  Root.Main are PHASE ROUTES — each is mounted ONLY while its phase is
+ *  active (see RootNavigator). Navigating to a phase route that is not
+ *  mounted in the current phase is a runtime error
+ *  ("The action 'NAVIGATE' ... was not handled by any navigator").
+ *  Phase transitions (login success, onboarding completion, logout, PIN
+ *  lock/unlock) are STORE-DRIVEN: update the auth/account/pin store and
+ *  RootNavigator re-keys itself to the new phase. NEVER call
+ *  navigate(Routes.Root.Main) etc. from a screen — the phase switch renders
+ *  the correct navigator automatically.
+ *  (React Navigation: "If you're using conditional rendering, navigation
+ *   will happen automatically and you shouldn't navigate manually.")
+ *
  * Hierarchy (Phase 2 v3, post auth/account redesign):
  *
  *   RootNavigator

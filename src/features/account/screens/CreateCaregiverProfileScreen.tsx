@@ -29,7 +29,6 @@ import {
 } from "@/src/features/account/hooks";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
 import { SalamatError } from "@/src/lib/api/errors";
 
@@ -76,10 +75,15 @@ export function CreateCaregiverProfileScreen() {
     } catch {
       // Non-fatal
     }
+    //
+    // PHASE NAVIGATION IS STORE-DRIVEN — do NOT navigate manually here.
+    // `Root.Main` is not mounted while the onboarding phase is active, so a
+    // manual navigate(Routes.Root.Main) would be unhandled ("was not handled
+    // by any navigator"). Flipping the store flags below makes RootNavigator
+    // re-key to the "main" phase and mount Main automatically.
+    //
     setOnboardingCompleted(true);
     setIsOnboarding(false);
-    // Root re-evaluates the phase and mounts Main
-    navigation.getParent()?.navigate(Routes.Root.Main);
   };
 
   /** "بعدن ثبت میکنم" — pass this step now, complete the profile later. */
@@ -112,7 +116,8 @@ export function CreateCaregiverProfileScreen() {
         // Non-fatal
       }
       setIsOnboarding(false);
-      navigation.getParent()?.navigate(Routes.Root.Main);
+      // No manual navigation: the phase switch above (store-driven) makes
+      // RootNavigator mount Main automatically.
     } catch (err) {
       const message =
         err instanceof SalamatError ? err.message : "خطا در ایجاد پروفایل";
