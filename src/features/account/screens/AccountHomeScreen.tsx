@@ -21,6 +21,7 @@ import { useLogout } from "../hooks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
+import { navigationRef } from "@/src/navigation/navigationRef";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
 
@@ -89,7 +90,10 @@ export function AccountHomeScreen() {
             id: "care-network",
             icon: "UserPlus" as IconName,
             label: "شبکه مراقبت",
-            onPress: () => navigation.navigate(Routes.CareNetwork.Home),
+            onPress: () =>
+              navigationRef.navigate(Routes.Root.CareNetwork, {
+                screen: Routes.CareNetwork.Home,
+              }),
           },
         ]
       : []),
@@ -99,7 +103,10 @@ export function AccountHomeScreen() {
             id: "connect",
             icon: "UserPlus" as IconName,
             label: "اتصال به بیمار",
-            onPress: () => navigation.navigate(Routes.CareNetwork.Home),
+            onPress: () =>
+              navigationRef.navigate(Routes.Root.CareNetwork, {
+                screen: Routes.CareNetwork.Home,
+              }),
           },
         ]
       : []),

@@ -42,7 +42,7 @@ export function SelectMeasurementScreen() {
 
   const handleSelect = useCallback(
     (measurement: MeasurementDefinition) => {
-      navigation.navigate("Treatment.MeasurementConfiguration" as any, {
+      navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
         definitionId: measurement.id,
         displayName: measurement.display_name,
         valueType: measurement.value_type,

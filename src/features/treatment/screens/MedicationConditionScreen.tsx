@@ -100,7 +100,7 @@ export function MedicationConditionScreen() {
     if (!isContinueEnabled) return;
 
     // Navigate to Reminder Setup
-    navigation.navigate(Routes.Reminder.Pattern as any, {
+    navigation.navigate(Routes.Reminder.Pattern, {
       targetType: "medication",
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,

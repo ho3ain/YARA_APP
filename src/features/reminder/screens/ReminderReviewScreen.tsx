@@ -1,4 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View, ActivityIndicator, Alert } from "react-native";
 
@@ -23,7 +25,9 @@ function generateIdempotencyKey() {
 }
 
 export function ReminderReviewScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<
+    NativeStackNavigationProp<TreatmentStackParamList, "Reminder.Review">
+  >();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -181,7 +185,7 @@ export function ReminderReviewScreen() {
         // Note: Backend automatically generates reminder
       }
 
-      navigation.navigate(Routes.Treatment.Home as never);
+      navigation.navigate(Routes.Treatment.Home);
     } catch (error) {
       console.error("Failed to create plan:", error);
       Alert.alert("خطا", "ثبت با مشکل مواجه شد. لطفاً دوباره تلاش کنید.");

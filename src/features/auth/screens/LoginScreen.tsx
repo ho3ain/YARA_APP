@@ -12,7 +12,10 @@ import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { SalamatError } from "@/src/lib/api";
+import { refreshTokenStorage } from "@/src/lib/storage/secure";
+import { hydrateAccountFromUser } from "@/src/app/bootstrap/hydrateAccount";
 import type { AuthStackParamList } from "@/src/navigation/types";
+import type { LoginResponse } from "../types/auth.types";
 import { useRequestOtp } from "../hooks/useRequestOtp";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
 import { useDevLogin } from "../hooks/useDevLogin";
@@ -47,6 +50,24 @@ export function LoginScreen() {
 
   const setSession = useAuthStore((s) => s.setSession);
 
+  /**
+   * Single post-login success path for BOTH phone/OTP verify and dev-login:
+   *   1. Persist the refresh token (secure storage) → session survives restarts
+   *   2. Establish the in-memory session (access token + user)
+   *   3. Hydrate the account store (role, onboarding status, self patient)
+   *
+   * No manual navigation happens here: the store-driven state change makes
+   * RootNavigator switch to the Account (onboarding) or Main navigator itself.
+   */
+  const handleLoginSuccess = useCallback(
+    async (data: LoginResponse) => {
+      await refreshTokenStorage.set(data.refresh_token);
+      setSession(data.user, data.access_token);
+      await hydrateAccountFromUser(data.user);
+    },
+    [setSession],
+  );
+
   const requestOtpMut = useRequestOtp({
     onSuccess: () => {
       setStep("otp");
@@ -59,7 +80,7 @@ export function LoginScreen() {
 
   const verifyOtpMut = useVerifyOtp({
     onSuccess: (data) => {
-      setSession(data.user, data.access_token);
+      void handleLoginSuccess(data);
     },
     onError: (err) => {
       handleApiError(err);
@@ -115,7 +136,7 @@ export function LoginScreen() {
 
   const devLoginMut = useDevLogin({
     onSuccess: (data) => {
-      setSession(data.user, data.access_token);
+      void handleLoginSuccess(data);
     },
     onError: (err) => {
       console.warn("DEV LOGIN FAILED:", err);

@@ -1,4 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, View } from "react-native";
@@ -27,7 +29,7 @@ export function ActivityRecipientScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
 
   const { activityDetails, newRecipient } = route.params;
@@ -66,7 +68,7 @@ export function ActivityRecipientScreen() {
   const handleContinue = () => {
     if (!selectedRecipient) return;
 
-    navigation.navigate(Routes.Reminder.Pattern as any, {
+    navigation.navigate(Routes.Reminder.Pattern, {
       targetType: "activity",
       activityDetails: activityDetails,
       recipientId: selectedRecipient.id,

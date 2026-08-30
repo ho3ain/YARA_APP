@@ -2,6 +2,9 @@ import React, { useState, useMemo } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, ActivityIndicator, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TodayStackParamList } from "@/src/navigation/types";
+import { navigationRef } from "@/src/navigation/navigationRef";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,7 +27,7 @@ import { Routes } from "@/src/navigation";
 
 export function TodayScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Home">>();
 
   useOfflineSync();
   const { isConnected } = useNetInfo();
@@ -54,15 +57,15 @@ export function TodayScreen() {
   const handleComplete = (id: string) => {
     const item = reminders.find(r => r.occurrence_id === id);
     if (item?.reminder?.entity_type === "measurement_plan") {
-      navigation.navigate("Today.MeasurementEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
+      navigation.navigate(Routes.Today.MeasurementEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
     } else if (item?.reminder?.entity_type === "activity_plan") {
       if (item.reminder.metadata?.metric_type === "completion") {
          completeMutation.mutate({ id });
       } else {
-         navigation.navigate("Today.ActivityEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+         navigation.navigate(Routes.Today.ActivityEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
       }
     } else if (item?.reminder?.entity_type === "symptom_plan") {
-      navigation.navigate("Today.SymptomEntry", { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+      navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
     } else {
       completeMutation.mutate({ id });
     }
@@ -98,7 +101,7 @@ export function TodayScreen() {
             <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>برای این روز یادآوری ثبت نشده است</AppText>
             <Pressable 
               style={[styles.ctaBtn, { backgroundColor: theme.colors.action.primary }]}
-              onPress={() => navigation.navigate(Routes.Treatment.Home)}
+              onPress={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
             >
               <AppText variant="bodyMd" color="inverse" weight="bold">رفتن به برنامه‌های درمان</AppText>
             </Pressable>
@@ -127,8 +130,8 @@ export function TodayScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
       <TodayHeader 
         streak={streakData?.currentStreak || 0}
-        onPressCalendar={() => navigation.navigate("Today.Calendar")} // Will add route
-        onPressMessages={() => navigation.navigate("Today.Messages")} // Will add route
+        onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
+        onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
       />
 
       {!isConnected && (
@@ -175,7 +178,7 @@ export function TodayScreen() {
                   <ReminderTimelineItem
                     key={r.occurrence_id}
                     item={r}
-                    onPress={() => navigation.navigate("Today.ReminderDetail", { occurrenceId: r.occurrence_id })}
+                    onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
                     onComplete={() => handleComplete(r.occurrence_id)}
                     onSkip={() => handleSkip(r.occurrence_id)}
                   />
@@ -187,7 +190,7 @@ export function TodayScreen() {
               <ReminderTimelineItem
                 key={r.occurrence_id}
                 item={r}
-                onPress={() => navigation.navigate("Today.ReminderDetail", { occurrenceId: r.occurrence_id })}
+                onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
                 onComplete={isPast ? () => {} : () => handleComplete(r.occurrence_id)}
                 onSkip={isPast ? () => {} : () => handleSkip(r.occurrence_id)}
                 isLoadingAction={completeMutation.isPending || skipMutation.isPending}

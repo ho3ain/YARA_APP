@@ -1,3 +1,7 @@
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+import { Routes } from "@/src/navigation";
+
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState } from "react";
@@ -28,7 +32,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export function SelectActivityScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
 
   const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -38,7 +42,7 @@ export function SelectActivityScreen() {
 
   const handleSelect = useCallback(
     (template: ActivityTemplate) => {
-      navigation.navigate("Treatment.ActivityRecipient" as any, {
+      navigation.navigate(Routes.Treatment.ActivityRecipient, {
         activityDetails: {
           templateId: template.id,
           displayName: template.name,

@@ -1,3 +1,6 @@
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useEffect, useMemo, useState } from "react";
@@ -27,7 +30,7 @@ export function SymptomRecipientScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
 
   const { symptomDetails, newRecipient } = route.params;
@@ -66,7 +69,7 @@ export function SymptomRecipientScreen() {
   const handleContinue = () => {
     if (!selectedRecipient) return;
 
-    navigation.navigate(Routes.Reminder.Pattern as any, {
+    navigation.navigate(Routes.Reminder.Pattern, {
       targetType: "mood",
       symptomDetails: symptomDetails,
       recipientId: selectedRecipient.id,

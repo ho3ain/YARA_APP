@@ -1,3 +1,6 @@
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useState } from "react";
@@ -9,7 +12,7 @@ import { Routes } from "@/src/navigation";
 
 export function MeasurementConfigurationScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
   const {
     definitionId,
@@ -35,7 +38,7 @@ export function MeasurementConfigurationScreen() {
       }
     }
 
-    navigation.navigate("Treatment.MeasurementRecipient", {
+    navigation.navigate(Routes.Treatment.MeasurementRecipient, {
       measurementDetails: {
         definitionId,
         displayName,

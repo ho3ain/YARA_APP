@@ -19,6 +19,34 @@ export type AuthStackParamList = {
 
 export type TodayStackParamList = {
   [Routes.Today.Home]: undefined;
+
+  [Routes.Today.Calendar]: undefined;
+
+  [Routes.Today.ReminderDetail]: {
+    occurrenceId: string;
+  };
+
+  [Routes.Today.MeasurementEntry]: {
+    occurrenceId: string;
+    metadata: any;
+    patientId: string;
+  };
+
+  [Routes.Today.ActivityEntry]: {
+    occurrenceId: string;
+    metadata: any;
+    patientId: string;
+    planId: string;
+  };
+
+  [Routes.Today.SymptomEntry]: {
+    occurrenceId: string;
+    metadata: any;
+    patientId: string;
+    planId: string;
+  };
+
+  [Routes.Today.Messages]: undefined;
 };
 
 export type ProgressStackParamList = {
@@ -74,9 +102,9 @@ export type TreatmentStackParamList = {
     recipientName: string;
   };
 
-  "Treatment.SelectMeasurement": undefined;
+  [Routes.Treatment.SelectMeasurement]: undefined;
 
-  "Treatment.MeasurementConfiguration": {
+  [Routes.Treatment.MeasurementConfiguration]: {
     definitionId: string;
     displayName: string;
     valueType: string;
@@ -85,19 +113,19 @@ export type TreatmentStackParamList = {
     supportsGoal: boolean;
   };
 
-  "Treatment.MeasurementRecipient": {
+  [Routes.Treatment.MeasurementRecipient]: {
     measurementDetails: any;
   };
 
-  "Treatment.SelectActivity": undefined;
+  [Routes.Treatment.SelectActivity]: undefined;
 
-  "Treatment.ActivityRecipient": {
+  [Routes.Treatment.ActivityRecipient]: {
     activityDetails: any;
   };
 
-  "Treatment.SelectSymptom": undefined;
+  [Routes.Treatment.SelectSymptom]: undefined;
 
-  "Treatment.SymptomRecipient": {
+  [Routes.Treatment.SymptomRecipient]: {
     symptomDetails: any;
   };
 
@@ -119,8 +147,6 @@ export type TreatmentStackParamList = {
     activityDetails?: any;
     symptomDetails?: any;
   };
-
-  [Routes.Reminder.AdvancedPattern]: undefined;
 
   [Routes.Reminder.Details]: undefined;
 
@@ -166,7 +192,29 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
+  [Routes.Root.Loading]: undefined;
   [Routes.Root.Auth]: NavigatorScreenParams<AuthStackParamList>;
+  [Routes.Root.Pin]: undefined;
+  [Routes.Root.Account]: NavigatorScreenParams<AccountStackParamList>;
+  [Routes.Root.CareNetwork]: NavigatorScreenParams<CareNetworkStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
-  [Routes.Root.Onboarding]: undefined;
 };
+
+/**
+ * Global route contract: every route name that exists anywhere in the tree,
+ * flattened into one param list.
+ *
+ * Used to type the global `navigationRef` (and cross-navigator navigations):
+ * `navigate()` actions bubble up/down the navigator tree at runtime, so a
+ * typed caller may target any route name that exists in the tree — this
+ * composite type makes that contract explicit and typo-proof.
+ */
+export type GlobalRouteParamList = RootStackParamList &
+  MainTabParamList &
+  AuthStackParamList &
+  TodayStackParamList &
+  ProgressStackParamList &
+  SupportStackParamList &
+  TreatmentStackParamList &
+  AccountStackParamList &
+  CareNetworkStackParamList;

@@ -1,4 +1,3 @@
-import { useNavigation } from "@react-navigation/native";
 import React, { useMemo } from "react";
 import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,11 +8,11 @@ import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { FAQAccordion } from "../components/FAQAccordion";
 import { Routes } from "@/src/navigation/routes";
+import { navigationRef } from "@/src/navigation/navigationRef";
 import { ConnectionType } from "@/src/features/connection/types/connection.types";
 
 export function SupportScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation<any>();
   const { isConnected } = useNetInfo();
 
   // Specifically only request 'active' connections natively bypassing revoked/pending/expired statuses
@@ -26,8 +25,8 @@ export function SupportScreen() {
       Alert.alert("خطا", "این عملیات نیازمند اتصال به اینترنت است.");
       return;
     }
-    // Deep links correctly to CareNetwork flow bypassing custom redundant navigations
-    navigation.navigate("Tabs.CareNetwork" as any, { screen: Routes.CareNetwork.Permissions });
+    // Deep links correctly to the root-level CareNetwork flow.
+    navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.Permissions });
   };
 
   const handleEnterCode = () => {
@@ -35,7 +34,7 @@ export function SupportScreen() {
       Alert.alert("خطا", "این عملیات نیازمند اتصال به اینترنت است.");
       return;
     }
-    navigation.navigate("Tabs.CareNetwork" as any, { screen: Routes.CareNetwork.EnterCode });
+    navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.EnterCode });
   };
 
   const getRoleLabel = (type: string) => {
@@ -105,7 +104,7 @@ export function SupportScreen() {
                 <Pressable
                   key={conn.id}
                   style={styles.connectionItem}
-                  onPress={() => navigation.navigate("Tabs.CareNetwork" as any, { screen: Routes.CareNetwork.Detail, params: { connectionId: conn.id } })}
+                  onPress={() => navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.Detail, params: { connectionId: conn.id } })}
                 >
                   <View style={[styles.avatar, { backgroundColor: theme.colors.background.primary }]}>
                     <Ionicons name={conn.connection_type === "doctor" ? "medkit" : "person"} size={20} color={theme.colors.action.primary} />

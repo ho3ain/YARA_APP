@@ -75,11 +75,11 @@ export function TreatmentHomeScreen() {
       if (sectionId === "medication") {
         navigation.navigate(Routes.Treatment.SelectMedication);
       } else if (sectionId === "measurement") {
-        navigation.navigate("Treatment.SelectMeasurement");
+        navigation.navigate(Routes.Treatment.SelectMeasurement);
       } else if (sectionId === "activities") {
-        navigation.navigate("Treatment.SelectActivity");
+        navigation.navigate(Routes.Treatment.SelectActivity);
       } else if (sectionId === "mood") {
-        navigation.navigate("Treatment.SelectSymptom");
+        navigation.navigate(Routes.Treatment.SelectSymptom);
       } else {
         console.log("Add treatment item for:", sectionId);
       }

@@ -2,6 +2,9 @@ import React, { useMemo } from "react";
 import { View, StyleSheet, Pressable, FlatList, ActivityIndicator, Linking, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Routes } from "@/src/navigation/routes";
+import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,7 +15,7 @@ import { toJalaali } from "@/src/utils/jalaali";
 
 export function MessagesScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Messages">>();
   const { isConnected } = useNetInfo();
 
   const {
@@ -54,7 +57,7 @@ export function MessagesScreen() {
         
         // Pattern matches: salamat://today/reminder/:occurrenceId (strictly enforcing valid UUID)
         if (urlParams[0] === "today" && urlParams[1] === "reminder" && urlParams[2] && uuidRegex.test(urlParams[2])) {
-           navigation.navigate("Today.ReminderDetail", { occurrenceId: urlParams[2] });
+           navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: urlParams[2] });
            return;
         }
       }

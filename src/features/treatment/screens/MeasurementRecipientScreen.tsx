@@ -57,7 +57,7 @@ export function MeasurementRecipientScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
 
   const { measurementDetails, newRecipient } = route.params;
@@ -118,7 +118,7 @@ export function MeasurementRecipientScreen() {
       return;
     }
 
-    navigation.navigate(Routes.Reminder.Pattern as any, {
+    navigation.navigate(Routes.Reminder.Pattern, {
       targetType: "measurement",
       measurementDetails: measurementDetails,
       recipientId: selectedRecipient.id,
