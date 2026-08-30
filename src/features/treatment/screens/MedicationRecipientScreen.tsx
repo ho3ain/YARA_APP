@@ -21,6 +21,7 @@ import { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
 import {
   CareRecipient,
   CareRecipientSelector,
@@ -28,12 +29,12 @@ import {
 
 type MedicationRecipientRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
-  "MedicationRecipient"
+  typeof Routes.Treatment.MedicationRecipient
 >["route"];
 
 type MedicationRecipientNavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
-  "MedicationRecipient"
+  typeof Routes.Treatment.MedicationRecipient
 >;
 
 function getInitialRecipients(
@@ -113,18 +114,28 @@ export function MedicationRecipientScreen() {
     });
   };
 
+  const { startWizard, setRecipient } = useMedicationWizardStore();
+
   const handleContinue = () => {
     if (!selectedRecipient) {
       return;
     }
 
-    navigation.navigate(Routes.Treatment.MedicationCondition, {
+    // Enter the 7-step medication wizard. The draft store keeps everything
+    // (state survives back-nav and the caregiver round-trip by construction).
+    startWizard({
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
       isCustom: route.params.medicationId === undefined, // Using undefined as isCustom indicator from SelectMedication
-      recipientId: selectedRecipient.id,
-      recipientName: selectedRecipient.name,
+      unitLabel: route.params.medicationUnitLabel,
     });
+    setRecipient({
+      patientId: selectedRecipient.isMe ? undefined : selectedRecipient.id,
+      name: selectedRecipient.name,
+      isSelf: selectedRecipient.isMe ?? false,
+    });
+
+    navigation.navigate(Routes.Reminder.Frequency);
   };
 
   return (

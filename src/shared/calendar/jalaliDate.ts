@@ -124,6 +124,34 @@ function jalaliToGregorian(jy: number, jm: number, jd: number): GregorianDate {
   return { gy, gm, gd };
 }
 
+/**
+ * Convert a calendar picker value (jalali or gregorian) to an ISO
+ * YYYY-MM-DD string in GREGORIAN — the wire format used by the API.
+ */
+export function calendarDateToIsoDate(
+  value: CalendarDateValue,
+): string {
+  if (value.calendarType === "gregorian") {
+    return `${value.year}-${String(value.month).padStart(2, "0")}-${String(
+      value.day,
+    ).padStart(2, "0")}`;
+  }
+  const { gy, gm, gd } = jalaliToGregorian(value.year, value.month, value.day);
+  return `${gy}-${String(gm).padStart(2, "0")}-${String(gd).padStart(2, "0")}`;
+}
+
+/**
+ * Convert an ISO YYYY-MM-DD (gregorian) string to a calendar value the
+ * Jalali picker can display.
+ */
+export function isoDateToCalendarDate(
+  iso: string,
+): CalendarDateValue {
+  const [y, m, d] = iso.split("-").map(Number);
+  const { jy, jm, jd } = gregorianToJalali(y, m, d);
+  return { year: jy, month: jm, day: jd, calendarType: "jalali" };
+}
+
 export function getTodayJalaliDate(): CalendarDateValue {
   const today = new Date();
   const { jy, jm, jd } = gregorianToJalali(

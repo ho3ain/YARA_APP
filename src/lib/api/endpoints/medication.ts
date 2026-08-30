@@ -69,6 +69,13 @@ export interface MedicationPlanResponse {
   // ... other fields
 }
 
+/**
+ * ⚠️ The backend PatientContextQueryDto expects `patient_id` (snake_case).
+ * Sending `patientId` was silently ignored and the actor's own patient was
+ * used instead — which hides caregiver-managed bugs. Always use this key.
+ */
+type PatientContextParams = { patient_id?: string };
+
 export const medicationApi = {
   /**
    * Search Medication Catalog
@@ -97,14 +104,16 @@ export const medicationApi = {
    */
   listPatientMedications: (patientId?: string) =>
     apiClient
-      .get<{ data: PatientMedicationResponse[] }>(`${MEDICATION_PREFIX}/my`, {
-        params: { patientId },
+      .get<PatientMedicationResponse[]>(`${MEDICATION_PREFIX}/my`, {
+        params: { patient_id: patientId } as PatientContextParams,
       })
-      .then((r) => r.data.data),
+      .then((r) => r.data),
 
   /**
    * Create Patient Medication
    * POST /medication/my
+   *
+   * Response body: `{ medication: PatientMedicationResponse, interactionWarnings: [] }`
    */
   createPatientMedication: (
     patientId: string | undefined,
@@ -112,19 +121,23 @@ export const medicationApi = {
     idempotencyKey?: string
   ) =>
     apiClient
-      .post<{ data: PatientMedicationResponse }>(
+      .post<{ medication: PatientMedicationResponse }>(
         `${MEDICATION_PREFIX}/my`,
         payload,
         {
-          params: { patientId },
+          params: { patient_id: patientId } as PatientContextParams,
           headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
         }
       )
-      .then((r) => r.data.data),
+      .then((r) => r.data.medication),
 
   /**
    * Create Medication Plan
    * POST /medication/my/plans
+   *
+   * The backend creates the linked Reminder + 30-day occurrence horizon in
+   * the same operation (one source of truth) — the client must NOT also
+   * call /reminders for medication plans.
    */
   createMedicationPlan: (
     patientId: string | undefined,
@@ -132,13 +145,51 @@ export const medicationApi = {
     idempotencyKey?: string
   ) =>
     apiClient
-      .post<{ data: MedicationPlanResponse }>(
+      .post<MedicationPlanResponse>(
         `${MEDICATION_PREFIX}/my/plans`,
         payload,
         {
-          params: { patientId },
+          params: { patient_id: patientId } as PatientContextParams,
           headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
         }
       )
-      .then((r) => r.data.data),
+      .then((r) => r.data),
+
+  /**
+   * Preview the next scheduled doses (backend engine — the FE never
+   * computes occurrences).
+   * POST /medication/my/plans/schedule-preview -> 200
+   */
+  previewMedicationSchedule: (
+    patientId: string | undefined,
+    payload: import("@/src/features/reminder/engine/medicationPlanMapper").MedicationSchedulePreviewRequest
+  ) =>
+    apiClient
+      .post<
+        import("@/src/features/reminder/engine/medicationPlanMapper").SchedulePreviewResponse
+      >(`${MEDICATION_PREFIX}/my/plans/schedule-preview`, payload, {
+        params: { patient_id: patientId } as PatientContextParams,
+      })
+      .then((r) => r.data),
+
+  /**
+   * Create medication inventory (low-stock tracking).
+   * POST /medication/my/inventory
+   */
+  createMedicationInventory: (
+    patientId: string | undefined,
+    payload: {
+      patient_medication_id: string;
+      initial_count: number;
+      remaining_count: number;
+      refill_threshold: number;
+    },
+    idempotencyKey?: string
+  ) =>
+    apiClient
+      .post<{ data: unknown }>(`${MEDICATION_PREFIX}/my/inventory`, payload, {
+        params: { patient_id: patientId } as PatientContextParams,
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
 };

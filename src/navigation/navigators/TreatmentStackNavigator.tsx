@@ -6,6 +6,11 @@ import { Pressable, StyleSheet } from "react-native";
 import { ReminderDetailsScreen } from "@/src/features/reminder/screens/ReminderDetailsScreen";
 import { ReminderPatternScreen } from "@/src/features/reminder/screens/ReminderPatternScreen";
 import { ReminderReviewScreen } from "@/src/features/reminder/screens/ReminderReviewScreen";
+import { MedicationWizardFrequencyScreen } from "@/src/features/reminder/screens/medication/MedicationWizardFrequencyScreen";
+import { MedicationWizardAdvancedScreen } from "@/src/features/reminder/screens/medication/MedicationWizardAdvancedScreen";
+import { MedicationWizardDetailsScreen } from "@/src/features/reminder/screens/medication/MedicationWizardDetailsScreen";
+import { MedicationWizardInventoryScreen } from "@/src/features/reminder/screens/medication/MedicationWizardInventoryScreen";
+import { MedicationWizardReviewScreen } from "@/src/features/reminder/screens/medication/MedicationWizardReviewScreen";
 
 import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
 import { MedicationDetailScreen } from "@/src/features/treatment/screens/MedicationDetailScreen";
@@ -177,6 +182,40 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name={Routes.Reminder.Review}
         component={ReminderReviewScreen}
+        options={{ headerShown: false }}
+      />
+
+      {/* ========================= */}
+      {/* MEDICATION WIZARD (7 steps) */}
+      {/* ========================= */}
+
+      <Stack.Screen
+        name={Routes.Reminder.Frequency}
+        component={MedicationWizardFrequencyScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Reminder.Advanced}
+        component={MedicationWizardAdvancedScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Reminder.MedicationDetails}
+        component={MedicationWizardDetailsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Reminder.Inventory}
+        component={MedicationWizardInventoryScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name={Routes.Reminder.MedicationReview}
+        component={MedicationWizardReviewScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

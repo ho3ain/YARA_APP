@@ -28,6 +28,8 @@ import type {
   MedicalCondition,
   MedicationConditionState,
 } from "@/src/lib/api/endpoints/medication";
+import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import type { WizardConditionState } from "@/src/features/reminder/types/medicationWizard.types";
 
 type MedicationConditionRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
@@ -96,21 +98,20 @@ export function MedicationConditionScreen() {
     selectedState === "PREFER_NOT_TO_SAY" ||
     (selectedState === "OTHER" && customCondition.trim().length > 0);
 
+  const { setCondition, goToStep } = useMedicationWizardStore();
+
   const handleContinue = () => {
     if (!isContinueEnabled) return;
 
-    // Navigate to Reminder Setup
-    navigation.navigate(Routes.Reminder.Pattern, {
-      targetType: "medication",
-      medicationId: route.params.medicationId,
-      medicationName: route.params.medicationName,
-      isCustom: route.params.isCustom,
-      recipientId: route.params.recipientId,
-      recipientName: route.params.recipientName,
-      conditionState: selectedState,
+    // Wizard step 6 → step 7 (review). The condition is written into the
+    // wizard store; the review screen reads everything from the store.
+    setCondition({
+      state: selectedState as WizardConditionState,
       conditionId: selectedCondition?.condition_id,
-      conditionCustom: customCondition.trim(),
+      conditionCustom: customCondition.trim() || undefined,
     });
+    goToStep(7);
+    navigation.navigate(Routes.Reminder.MedicationReview);
   };
 
   return (

@@ -95,9 +95,17 @@ export const Routes = {
   },
 
   Reminder: {
+    // Shared (measurement / activity / mood) reminder flow
     Pattern: "Reminder.Pattern",
     Details: "Reminder.Details",
     Review: "Reminder.Review",
+
+    // Medication wizard (7 steps)
+    Frequency: "Reminder.Frequency",
+    Advanced: "Reminder.Advanced",
+    MedicationDetails: "Reminder.MedicationDetails",
+    Inventory: "Reminder.Inventory",
+    MedicationReview: "Reminder.MedicationReview",
   },
 
   // Account — Phase 2 v3 (replaces old Profile.*)

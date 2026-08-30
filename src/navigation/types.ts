@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
+import type { CareRecipient } from "../features/treatment/components/CareRecipientSelector";
 
 export type MedicationType =
   | "pill"
@@ -76,6 +77,8 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
     medicationUnit?: string;
     medicationUnitLabel?: string;
+    /** Set when returning from AddCareRecipient with a fresh recipient. */
+    newRecipient?: CareRecipient;
   };
 
   [Routes.Treatment.AddCareRecipient]: {
@@ -95,11 +98,13 @@ export type TreatmentStackParamList = {
   };
 
   [Routes.Treatment.MedicationCondition]: {
+    // Optional since the medication wizard: the wizard store (step 6) is
+    // the source of truth for the condition selection.
     medicationId?: string;
-    medicationName: string;
-    isCustom: boolean;
-    recipientId: string;
-    recipientName: string;
+    medicationName?: string;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
   };
 
   [Routes.Treatment.SelectMeasurement]: undefined;
@@ -151,6 +156,21 @@ export type TreatmentStackParamList = {
   [Routes.Reminder.Details]: undefined;
 
   [Routes.Reminder.Review]: undefined;
+
+  /**
+   * Medication wizard — the draft lives in `medicationWizardStore`, so the
+   * wizard routes carry no params (state survives back-nav / caregiver
+   * return by construction).
+   */
+  [Routes.Reminder.Frequency]: undefined;
+
+  [Routes.Reminder.Advanced]: undefined;
+
+  [Routes.Reminder.MedicationDetails]: undefined;
+
+  [Routes.Reminder.Inventory]: undefined;
+
+  [Routes.Reminder.MedicationReview]: undefined;
 };
 
 // ============== Account (Phase 2 v3) ==============

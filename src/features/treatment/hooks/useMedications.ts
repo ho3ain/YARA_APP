@@ -69,3 +69,39 @@ export function useCreateMedicationPlan() {
     }) => medicationApi.createMedicationPlan(patientId, payload, idempotencyKey),
   });
 }
+
+/**
+ * Next-doses preview for the medication wizard review step.
+ * The response is computed by the backend's canonical reminder engine —
+ * the frontend never calculates occurrences itself.
+ */
+export function usePreviewMedicationSchedule() {
+  return useMutation({
+    mutationFn: ({
+      patientId,
+      payload,
+    }: {
+      patientId?: string;
+      payload: Parameters<typeof medicationApi.previewMedicationSchedule>[1];
+    }) => medicationApi.previewMedicationSchedule(patientId, payload),
+  });
+}
+
+/**
+ * Low-stock inventory for a newly created patient medication
+ * (wizard step 5, "یادآوری کم شدن موجودی").
+ */
+export function useCreateMedicationInventory() {
+  return useMutation({
+    mutationFn: ({
+      patientId,
+      payload,
+      idempotencyKey,
+    }: {
+      patientId?: string;
+      payload: Parameters<typeof medicationApi.createMedicationInventory>[1];
+      idempotencyKey?: string;
+    }) =>
+      medicationApi.createMedicationInventory(patientId, payload, idempotencyKey),
+  });
+}
