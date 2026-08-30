@@ -2,17 +2,26 @@
  * CreateCaregiverProfileScreen — Phase 2 v3.
  *
  * Form to create the Caregiver profile after first login (caregiver role).
+ *
+ * ALL fields are optional — mirrors CreatePatientProfileScreen:
+ *   - "ذخیره و ادامه" saves the profile when a full name is provided,
+ *     otherwise it completes onboarding and moves on.
+ *   - "بعدن ثبت میکنم" skips the step entirely (no profile created).
+ *
+ * Fixed layout (no vertical scrolling); the hint collapses when the
+ * keyboard is visible.
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { Spacer } from "@/src/components/ui/Spacer";
+import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import {
   useUpdateCaregiverProfile,
@@ -43,17 +52,57 @@ export function CreateCaregiverProfileScreen() {
   const [lastName, setLastName] = useState("");
   const [relationship, setRelationship] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const show = () => setKeyboardVisible(true);
+    const hide = () => setKeyboardVisible(false);
+    const willShow = Keyboard.addListener("keyboardWillShow", show);
+    const willHide = Keyboard.addListener("keyboardWillHide", hide);
+    const didShow = Keyboard.addListener("keyboardDidShow", show);
+    const didHide = Keyboard.addListener("keyboardDidHide", hide);
+    return () => {
+      willShow.remove();
+      willHide.remove();
+      didShow.remove();
+      didHide.remove();
+    };
+  }, []);
+
+  /** Complete onboarding WITHOUT creating a profile and move to Main. */
+  const passToMainWithoutProfile = async () => {
+    try {
+      await updateOnboarding.mutateAsync({ step: 1, completed: true });
+    } catch {
+      // Non-fatal
+    }
+    setOnboardingCompleted(true);
+    setIsOnboarding(false);
+    // Root re-evaluates the phase and mounts Main
+    navigation.getParent()?.navigate(Routes.Root.Main);
+  };
+
+  /** "بعدن ثبت میکنم" — pass this step now, complete the profile later. */
+  const handleSkip = async () => {
+    await passToMainWithoutProfile();
+  };
 
   const handleSubmit = async () => {
     setError(null);
-    if (!firstName.trim() || !lastName.trim()) {
-      setError("نام و نام خانوادگی الزامی است");
+
+    const first = firstName.trim();
+    const last = lastName.trim();
+
+    // Without a full name there is no valid profile to save → skip path.
+    if (!first || !last) {
+      await passToMainWithoutProfile();
       return;
     }
+
     try {
       await updateProfile.mutateAsync({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
+        first_name: first,
+        last_name: last,
         relationship_to_patient: relationship.trim() || undefined,
       });
       setOnboardingCompleted(true);
@@ -74,61 +123,81 @@ export function CreateCaregiverProfileScreen() {
   const isLoading = updateProfile.isPending;
 
   return (
-    <Screen scrollable>
+    <Screen>
       <Header
         title="پروفایل مراقب"
         showBack
         onBackPress={() => navigation.goBack()}
       />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        {error ? <ErrorBanner message={error} /> : null}
 
+      {error ? <ErrorBanner message={error} /> : null}
+
+      {!keyboardVisible ? (
+        <>
+          <AppText variant="bodyMd" color="secondary">
+            همه‌ی موارد در این صفحه اختیاری است. می‌توانید بعداً از بخش
+            «حساب کاربری» پروفایل خود را کامل کنید.
+          </AppText>
+          <Spacer size={12} />
+        </>
+      ) : null}
+
+      <View style={styles.fields}>
         <Input
-          label="نام *"
+          label="نام"
           placeholder="نام"
           value={firstName}
           onChangeText={setFirstName}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="نام خانوادگی *"
+          label="نام خانوادگی"
           placeholder="نام خانوادگی"
           value={lastName}
           onChangeText={setLastName}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="نسبت (اختیاری)"
+          label="نسبت"
           placeholder="مثال: پسر، دختر، برادر"
           value={relationship}
           onChangeText={setRelationship}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
+      </View>
 
-        <Spacer size={32} />
-
-        <Button
-          title={isLoading ? "در حال ذخیره..." : "ذخیره و ادامه"}
-          onPress={handleSubmit}
-          loading={isLoading}
-          disabled={isLoading}
-          fullWidth
-          size="lg"
-        />
-      </ScrollView>
+      <Button
+        title={isLoading ? "در حال ذخیره..." : "ذخیره و ادامه"}
+        onPress={handleSubmit}
+        loading={isLoading}
+        disabled={isLoading}
+        fullWidth
+        size="lg"
+      />
+      <Spacer size={8} />
+      <Button
+        title="بعدن ثبت میکنم"
+        onPress={handleSkip}
+        disabled={isLoading}
+        fullWidth
+        variant="outline"
+        size="md"
+      />
+      <Spacer size={12} />
     </Screen>
   );
 }
 
 const makeStyles = (_theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: {
-      padding: 24,
-      paddingBottom: 64,
+    fields: {
+      flex: 1,
+      justifyContent: "flex-start",
+    },
+    fieldGap: {
+      marginBottom: 10,
     },
   });

@@ -110,6 +110,16 @@ export function RootNavigator() {
       ) : (
         <>
           <Stack.Screen name={Routes.Root.Main} component={BottomTabsNavigator} />
+          {/*
+            Account stack stays reachable from Main (person icon in the Today
+            header) so a profile that was skipped during onboarding
+            ("بعدن ثبت میکنم") can be completed later.
+          */}
+          <Stack.Screen
+            name={Routes.Root.Account}
+            component={AccountStackNavigator}
+            initialParams={{ screen: Routes.Account.Home, params: undefined }}
+          />
           <Stack.Screen
             name={Routes.Root.CareNetwork}
             component={CareNetworkStackNavigator}

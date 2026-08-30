@@ -2,12 +2,22 @@
  * CreatePatientProfileScreen — Phase 2 v3.
  *
  * Form to create the Self Patient profile after first login.
+ *
+ * ALL fields are optional:
+ *   - "ذخیره و ادامه" creates the profile when a full name is provided,
+ *     otherwise it completes onboarding and moves on (profile can be
+ *     completed later from Account → "تکمیل پروفایل").
+ *   - "بعدن ثبت میکنم" always skips: onboarding is marked completed and
+ *     the app goes straight to Main without creating a profile.
+ *
+ * The layout is fixed (no vertical scrolling) — when the keyboard shows,
+ * the hint text collapses to keep the form visible.
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -50,18 +60,62 @@ export function CreatePatientProfileScreen() {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [gender, setGender] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  // Collapse the hint while typing so the fixed layout never needs to scroll.
+  useEffect(() => {
+    const show = () => setKeyboardVisible(true);
+    const hide = () => setKeyboardVisible(false);
+    const willShow = Keyboard.addListener("keyboardWillShow", show);
+    const willHide = Keyboard.addListener("keyboardWillHide", hide);
+    const didShow = Keyboard.addListener("keyboardDidShow", show);
+    const didHide = Keyboard.addListener("keyboardDidHide", hide);
+    return () => {
+      willShow.remove();
+      willHide.remove();
+      didShow.remove();
+      didHide.remove();
+    };
+  }, []);
+
+  /**
+   * Complete onboarding WITHOUT creating a profile and move to Main.
+   * (PATCH onboarding-status is best-effort — the local store drives the flow.)
+   */
+  const passToMainWithoutProfile = async () => {
+    try {
+      await updateOnboarding.mutateAsync({ step: 1, completed: true });
+    } catch {
+      // Non-fatal
+    }
+    setOnboardingCompleted(true);
+    setIsOnboarding(false);
+    // Root re-evaluates the phase and mounts Main
+    navigation.getParent()?.navigate(Routes.Root.Main);
+  };
+
+  /** "بعدن ثبت میکنم" — pass this step now, complete the profile later. */
+  const handleSkip = async () => {
+    await passToMainWithoutProfile();
+  };
 
   const handleSubmit = async () => {
     setError(null);
-    if (!firstName.trim() || !lastName.trim()) {
-      setError("نام و نام خانوادگی الزامی است");
+
+    const first = firstName.trim();
+    const last = lastName.trim();
+
+    // The backend profile contract requires a full name. Without one there is
+    // no valid profile to create → behave exactly like the skip button.
+    if (!first || !last) {
+      await passToMainWithoutProfile();
       return;
     }
 
     try {
       const profile = await createProfile.mutateAsync({
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
+        first_name: first,
+        last_name: last,
         nickname: nickname.trim() || undefined,
         date_of_birth: dateOfBirth.trim() || undefined,
         gender: gender.trim() || undefined,
@@ -92,79 +146,93 @@ export function CreatePatientProfileScreen() {
   const isLoading = createProfile.isPending;
 
   return (
-    <Screen scrollable>
+    <Screen>
       <Header title="پروفایل شما" showBack onBackPress={() => navigation.goBack()} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        {error ? <ErrorBanner message={error} /> : null}
 
-        <AppText variant="bodyMd" color="secondary">
-          لطفاً اطلاعات زیر را وارد کنید. این اطلاعات برای ارائه خدمات بهتر استفاده می‌شود.
-        </AppText>
+      {error ? <ErrorBanner message={error} /> : null}
 
-        <Spacer size={24} />
+      {!keyboardVisible ? (
+        <>
+          <AppText variant="bodyMd" color="secondary">
+            همه‌ی موارد در این صفحه اختیاری است. می‌توانید بعداً از بخش
+            «حساب کاربری» پروفایل خود را کامل کنید.
+          </AppText>
+          <Spacer size={12} />
+        </>
+      ) : null}
 
+      <View style={styles.fields}>
         <Input
-          label="نام *"
+          label="نام"
           placeholder="نام"
           value={firstName}
           onChangeText={setFirstName}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="نام خانوادگی *"
+          label="نام خانوادگی"
           placeholder="نام خانوادگی"
           value={lastName}
           onChangeText={setLastName}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="نام مستعار (اختیاری)"
+          label="نام مستعار"
           placeholder="نام مستعار"
           value={nickname}
           onChangeText={setNickname}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="تاریخ تولد (اختیاری)"
+          label="تاریخ تولد"
           placeholder="YYYY-MM-DD"
           value={dateOfBirth}
           onChangeText={setDateOfBirth}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
-
         <Input
-          label="جنسیت (اختیاری)"
+          label="جنسیت"
           placeholder="مثال: مرد / زن / سایر"
           value={gender}
           onChangeText={setGender}
           editable={!isLoading}
+          containerStyle={styles.fieldGap}
         />
+      </View>
 
-        <Spacer size={32} />
-
-        <Button
-          title={isLoading ? "در حال ذخیره..." : "ذخیره و ادامه"}
-          onPress={handleSubmit}
-          loading={isLoading}
-          disabled={isLoading}
-          fullWidth
-          size="lg"
-        />
-      </ScrollView>
+      <Button
+        title={isLoading ? "در حال ذخیره..." : "ذخیره و ادامه"}
+        onPress={handleSubmit}
+        loading={isLoading}
+        disabled={isLoading}
+        fullWidth
+        size="lg"
+      />
+      <Spacer size={8} />
+      <Button
+        title="بعدن ثبت میکنم"
+        onPress={handleSkip}
+        disabled={isLoading}
+        fullWidth
+        variant="outline"
+        size="md"
+      />
+      <Spacer size={12} />
     </Screen>
   );
 }
 
-const makeStyles = (_theme: ReturnType<typeof useAppTheme>) =>
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: {
-      padding: 24,
-      paddingBottom: 64,
+    fields: {
+      flex: 1,
+      justifyContent: "flex-start",
+    },
+    fieldGap: {
+      marginBottom: 10,
     },
   });

@@ -68,6 +68,17 @@ export function AccountHomeScreen() {
           },
         ]
       : []),
+    // Patient skipped onboarding ("بعدن ثبت میکنم") → complete the profile now
+    ...(isPatient && !selfPatient
+      ? [
+          {
+            id: "complete-profile",
+            icon: "User" as IconName,
+            label: "تکمیل پروفایل",
+            onPress: () => navigation.navigate(Routes.Account.CreatePatient),
+          },
+        ]
+      : []),
     ...(accountInfo?.role === "caregiver"
       ? [
           {

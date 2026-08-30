@@ -10,9 +10,15 @@ interface Props {
   streak: number;
   onPressCalendar: () => void;
   onPressMessages: () => void;
+  onPressProfile?: () => void;
 }
 
-export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props) {
+export function TodayHeader({
+  streak,
+  onPressCalendar,
+  onPressMessages,
+  onPressProfile,
+}: Props) {
   const theme = useAppTheme();
   
   const { data: unreadCount = 0, refetch } = useUnreadCount();
@@ -27,6 +33,12 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
 
   return (
     <View style={styles.container}>
+      {onPressProfile ? (
+        <Pressable onPress={onPressProfile} style={styles.iconBtn} hitSlop={8}>
+          <Ionicons name="person-circle-outline" size={24} color={theme.colors.text.primary} />
+        </Pressable>
+      ) : null}
+
       <Pressable onPress={onPressMessages} style={styles.iconBtn}>
         <Ionicons name="chatbubble-ellipses-outline" size={24} color={theme.colors.text.primary} />
         {unreadCount > 0 && (
