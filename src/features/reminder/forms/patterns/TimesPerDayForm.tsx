@@ -15,21 +15,6 @@ export function TimesPerDayForm({
   }, [valid]);
 
   return (
-    <TimeListEditor
-      times={value.times}
-      onAdd={() =>
-        onChange({
-          ...value,
-          times: [...value.times, "08:00"],
-        })
-      }
-      onEdit={(index) => {}}
-      onRemove={(index) =>
-        onChange({
-          ...value,
-          times: value.times.filter((_, i) => i !== index),
-        })
-      }
-    />
+    <TimeListEditor times={value.times} onChange={(times) => onChange({ ...value, times })} />
   );
 }

@@ -66,6 +66,14 @@ export const Routes = {
 
   Progress: {
     Home: "Progress.Home",
+    /** Layout editing (hide/show cards). Bottom tab bar is hidden here. */
+    Customize: "Progress.Customize",
+    /** "Export as PDF" flow (person → email → month → send). */
+    ExportPdf: "Progress.ExportPdf",
+    /** "View online": issue/revoke a 6-digit code, or enter one. */
+    OnlineView: "Progress.OnlineView",
+    /** Read-only dashboard opened through a redeemed share code. */
+    GrantedView: "Progress.GrantedView",
   },
 
   Support: {

@@ -17,6 +17,7 @@ import {
   requiredTimeCount,
   validateStep4,
 } from "../../engine/medicationWizardValidation";
+import { toPersianDigits } from "@/src/utils/digits";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { DatePickerField } from "../../forms/ui/fields/DatePickerField";
 import { TimePickerField } from "../../forms/ui/fields/TimePickerField";
@@ -110,7 +111,7 @@ export function MedicationWizardDetailsScreen() {
             {Array.from({ length: required }).map((_, i) => (
               <TimePickerField
                 key={i}
-                label={`دوز ${i + 1}`}
+                label={`دوز ${toPersianDigits(i + 1)}`}
                 value={draft.times[i]}
                 onChange={(v) => setTimeAt(i, v)}
               />

@@ -1,262 +1,325 @@
-import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Dimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText } from '@/src/components/ui/AppText';
-import { useAppTheme } from '@/src/theme/useAppTheme';
-import { Ionicons } from '@expo/vector-icons';
-import { DateRange } from '@/src/lib/api/endpoints/progress';
-import { useMeasurementTrend, useAdherenceSummary, useSymptomTrend, useActivityStats } from '../hooks/useProgress';
-import { useNetInfo } from '@react-native-community/netinfo';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import { useAccountStore } from '@/src/app/state/accountStore';
-import { LineChart, BarChart } from 'react-native-chart-kit';
-import { connectionApi } from '@/src/lib/api/endpoints/connection';
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useCallback, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 
-const screenWidth = Dimensions.get("window").width;
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { useNetInfo } from "@react-native-community/netinfo";
+import {
+  progressErrorMessage,
+  type ProgressTimeRange,
+} from "@/src/lib/api/endpoints/progress";
+import { Routes } from "@/src/navigation";
+import type { ProgressStackParamList } from "@/src/navigation/types";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 
+import { useChartDirection } from "../hooks/useChartDirection";
+import {
+  usePatchProgressSection,
+  useProgressDashboard,
+  useProgressPersons,
+  useProgressSubject,
+  useSetProgressViewMode,
+} from "../hooks/useProgress";
+import { PersonPickerSheet } from "../components/PersonPickerSheet";
+import { PersonSelectorBar } from "../components/PersonSelectorBar";
+import { ProgressChartGrid } from "../components/charts/ProgressChartGrid";
+import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsSheet";
+import { ProgressListView } from "../components/list/ProgressListView";
+import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
+import { ProgressScreenHeader } from "../components/ProgressScreenHeader";
+import { ProgressTabs } from "../components/ProgressTabs";
+import { progressTabLabel } from "../components/progressTabLabels";
+import { useProgressStore } from "../state/progressStore";
+
+type Nav = NativeStackNavigationProp<ProgressStackParamList, "Progress.Home">;
+
+/**
+ * Progress — the health dashboard.
+ *
+ * One request per (person, tab) carries everything: day groups for the list,
+ * described charts for the card grid, the saved layout (hidden cards, per-card
+ * windows) and the months available for export. The screen owns no
+ * interpretation of its own — it renders the read model, mirrors the axis in RTL
+ * and pushes layout changes back through the same view-config API the PDF export
+ * reads, so the emailed report always matches this screen.
+ */
 export function ProgressScreen() {
   const theme = useAppTheme();
-  
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
-  
-  const from30 = new Date(today);
-  from30.setDate(today.getDate() - 30);
-  from30.setHours(0, 0, 0, 0);
-
-  const [dateRange, setDateRange] = useState<DateRange>({
-    from: from30.toISOString(),
-    to: today.toISOString()
-  });
-
+  const navigation = useNavigation<Nav>();
+  const direction = useChartDirection();
   const { isConnected } = useNetInfo();
-  const activePerson = useAccountStore(s => s.activePerson);
-  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
 
-  // In a real flow, we map all active medication plans. For MVP, we query a specific one or rely on the backend summarizing for the patient.
-  // Assuming useAdherenceSummary is modified to accept patientId and sum across all meds for the overview.
-  // For demonstration, we assume a known ID or fetch it from a list hook.
-  
-  const { data: symptomData, isLoading: loadingSymptoms, isError: errSymptoms } = useSymptomTrend(dateRange);
-  const { data: bpData, isLoading: loadingBp, isError: errBp } = useMeasurementTrend('systolic', dateRange); // systolic represents the BP trend array
-  const { data: actData, isLoading: loadingAct, isError: errAct } = useActivityStats('dummy-plan-id', dateRange); // Plan ID should be dynamic
+  const patientId = useProgressStore((state) => state.patientId);
+  const tab = useProgressStore((state) => state.tab);
+  const localMode = useProgressStore((state) => state.mode);
+  const setPatient = useProgressStore((state) => state.setPatient);
+  const setTab = useProgressStore((state) => state.setTab);
+  const setMode = useProgressStore((state) => state.setMode);
 
-  const handleExportPDF = async () => {
-    if (!isConnected) {
-      Alert.alert("توجه", "شما آفلاین هستید. گزارش بر اساس آخرین داده‌های ذخیره‌شده تولید می‌شود.");
-    }
-    
-    const htmlContent = `
-      <html dir="rtl" lang="fa">
-        <head>
-          <style>
-            body { font-family: Tahoma, Arial, sans-serif; padding: 20px; color: #333; }
-            h1 { color: #2563EB; text-align: center; }
-            .section { margin-bottom: 20px; padding: 15px; border: 1px solid #E5E7EB; border-radius: 8px; }
-            .date { text-align: left; font-size: 12px; color: #6B7280; }
-          </style>
-        </head>
-        <body>
-          <div class="date">تاریخ گزارش: ${new Date().toLocaleDateString('fa-IR')}</div>
-          <h1>گزارش پیشرفت سلامت</h1>
-          <p>بیمار: ${activePerson?.name || "نامشخص"}</p>
-          <div class="section">
-            <h2>روند علائم و حالات روحی</h2>
-            <p>تعداد ثبت‌ها: ${symptomData?.length || 0}</p>
-          </div>
-          <div class="section">
-            <h2>فشار خون</h2>
-            <p>تعداد ثبت‌ها: ${bpData?.length || 0}</p>
-          </div>
-          <div class="section">
-            <h2>فعالیت‌ها</h2>
-            <p>تعداد روزهای انجام شده: ${actData?.length || 0}</p>
-          </div>
-        </body>
-      </html>
-    `;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [openMenuSection, setOpenMenuSection] = useState<string | null>(null);
 
-    try {
-      const { uri } = await Print.printToFileAsync({ html: htmlContent });
-      await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
-    } catch (e) {
-      Alert.alert("خطا", "تولید PDF با مشکل مواجه شد.");
-    }
-  };
+  const persons = useProgressPersons();
+  const { person, patientId: resolvedPatientId } = useProgressSubject(
+    persons.data,
+    patientId,
+  );
 
-  const handleShareWithDoctor = async () => {
-    if (!isConnected) {
-      Alert.alert("خطا", "برای ایجاد کد اشتراک‌گذاری به اینترنت نیاز دارید.");
-      return;
-    }
-    
-    setIsGeneratingCode(true);
-    try {
-      // Uses the architecture defined in Phase 2, but specifying target_type doctor and permissions natively.
-      const res = await connectionApi.createRequest({
-        connection_type: "doctor" as any, // Mapped to DOCTOR enum on backend
-        target_type: "patient",
-        requested_permissions: ["view_measurements", "view_symptoms", "view_adherence"]
+  const dashboard = useProgressDashboard({ patientId: resolvedPatientId, tab });
+  const patchSection = usePatchProgressSection(resolvedPatientId);
+  const saveMode = useSetProgressViewMode(resolvedPatientId);
+
+  const permittedTabs = useMemo(
+    () => dashboard.data?.subject?.permitted_tabs ?? person?.permitted_tabs ?? [],
+    [dashboard.data?.subject?.permitted_tabs, person?.permitted_tabs],
+  );
+
+  const mode = localMode ?? dashboard.data?.view?.view_mode ?? "list";
+  const hiddenCount = dashboard.data?.view?.hidden_sections?.length ?? 0;
+
+  const handleModeChange = useCallback(
+    (next: "list" | "charts") => {
+      if (next === mode) return;
+      setMode(next);
+      saveMode.mutate(next, {
+        onError: (error) => {
+          setMode(mode);
+          Toast.show({
+            type: "error",
+            text1: "ذخیرهٔ نمایش ذخیره نشد",
+            text2: progressErrorMessage(error, "اتصال خود را بررسی کنید."),
+          });
+        },
       });
-      
-      Alert.alert(
-        "کد اشتراک‌گذاری پزشک",
-        `کد شما: ${res.code}\n\nاین کد را به پزشک خود بدهید. پزشک فقط دسترسی خواندن (Read-only) به نمودارهای شما خواهد داشت.`
-      );
-    } catch (error) {
-      console.error(error);
-      Alert.alert("خطا", "ایجاد کد با مشکل مواجه شد.");
-    } finally {
-      setIsGeneratingCode(false);
-    }
-  };
+    },
+    [mode, saveMode, setMode],
+  );
 
-  const chartConfig = {
-    backgroundGradientFrom: theme.colors.background.secondary,
-    backgroundGradientTo: theme.colors.background.secondary,
-    color: (opacity = 1) => `rgba(37, 99, 235, ${opacity})`,
-    strokeWidth: 2, // optional, default 3
-    barPercentage: 0.5,
-    useShadowColorFromDataset: false
-  };
+  const handleHideCard = useCallback(
+    (sectionId: string) => {
+      patchSection.mutate(
+        { sectionId, hidden: true },
+        {
+          onSuccess: () =>
+            Toast.show({
+              type: "info",
+              text1: "کارت پنهان شد",
+              text2: "از «شخصی‌سازی نمایش» می‌توانید دوباره نمایشش دهید.",
+            }),
+          onError: (error) =>
+            Toast.show({ type: "error", text1: "پنهان‌کردن ناموفق بود", text2: progressErrorMessage(error) }),
+        },
+      );
+    },
+    [patchSection],
+  );
+
+  const handleRangeChange = useCallback(
+    (sectionId: string, range: ProgressTimeRange, window?: { from: string; to: string }) => {
+      patchSection.mutate(
+        { sectionId, range, from: window?.from ?? null, to: window?.to ?? null },
+        {
+          onError: (error) =>
+            Toast.show({
+              type: "error",
+              text1: "تغییر بازهٔ زمانی ذخیره نشد",
+              text2: progressErrorMessage(error),
+            }),
+        },
+      );
+    },
+    [patchSection],
+  );
+
+  const content = useMemo(() => {
+    if (dashboard.isLoading && !dashboard.data) {
+      return (
+        <View style={styles.flex}>
+          <ProgressSkeletonList theme={theme} />
+        </View>
+      );
+    }
+
+    if (dashboard.error && !dashboard.data) {
+      return (
+        <ErrorState
+          message={
+            isConnected === false
+              ? "برای دیدن پیشرفت سلامت به اتصال اینترنت نیاز است."
+              : progressErrorMessage(dashboard.error, "دریافت اطلاعات پیشرفت ناموفق بود.")
+          }
+          onRetry={() => void dashboard.refetch()}
+          retryLabel="تلاش دوباره"
+        />
+      );
+    }
+
+    if (mode === "charts") {
+      return (
+        <ProgressChartGrid
+          cards={dashboard.cards}
+          tab={tab}
+          direction={direction}
+          hiddenCount={hiddenCount}
+          patchPending={patchSection.isPending}
+          onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
+          onRequestHide={handleHideCard}
+          onRequestRangeChange={handleRangeChange}
+          openMenuSection={openMenuSection}
+          setOpenMenuSection={setOpenMenuSection}
+          onRetry={() => void dashboard.refetch()}
+        />
+      );
+    }
+
+    const days = dashboard.data?.tabs?.[tab]?.days ?? [];
+    if (!days.length) {
+      return (
+        <EmptyState
+          title={`در ${progressTabLabel(tab)} داده‌ای ثبت نشده است`}
+          message="با انتخاب بازهٔ زمانی بلندتر در کارت‌ها، یا ثبت داده‌های تازه، اینجا پر می‌شود."
+          icon="Inbox"
+        />
+      );
+    }
+
+    return (
+      <ProgressListView days={days} totalEvents={dashboard.totalEvents} />
+    );
+  }, [
+    dashboard,
+    direction,
+    handleHideCard,
+    handleRangeChange,
+    hiddenCount,
+    isConnected,
+    mode,
+    navigation,
+    openMenuSection,
+    patchSection.isPending,
+    tab,
+    theme,
+  ]);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
-      <View style={styles.header}>
-        <AppText variant="headingMd" weight="bold">پیشرفت سلامت</AppText>
-        <View style={{ flexDirection: 'row' }}>
-          <Pressable onPress={handleExportPDF} style={styles.iconBtn}>
-            <Ionicons name="download-outline" size={24} color={theme.colors.primary} />
-          </Pressable>
-          <Pressable onPress={handleShareWithDoctor} style={styles.iconBtn} disabled={isGeneratingCode}>
-            {isGeneratingCode ? <ActivityIndicator size="small" color={theme.colors.primary} /> : <Ionicons name="share-social-outline" size={24} color={theme.colors.primary} />}
-          </Pressable>
-        </View>
-      </View>
+    <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
+      <ProgressScreenHeader
+        person={person}
+        range={dashboard.data?.range}
+        onOpenPersons={() => setPickerOpen(true)}
+        onExport={() => setExportSheetOpen(true)}
+        onViewOnline={() => navigation.navigate(Routes.Progress.OnlineView)}
+      />
 
-      {!isConnected && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.warning || '#F59E0B' }]}>
-          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
-            شما آفلاین هستید. آخرین داده‌های همگام‌سازی شده نمایش داده می‌شوند.
+      <ProgressTabs
+        active={tab}
+        permitted={permittedTabs}
+        counts={dashboard.data ? { [tab]: dashboard.totalEvents } : undefined}
+        onChange={setTab}
+      />
+
+      <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
+
+      {isConnected === false ? (
+        <View style={[styles.offline, { backgroundColor: theme.colors.status.warningSoft }]}>
+          <AppIcon name="WifiOff" size={theme.icons.sm} color={theme.colors.status.warning} />
+          <AppText variant="captionMd" color="secondary" style={{ flex: 1 }}>
+            بدون اینترنت؛ آخرین دادهٔ دریافتی نمایش داده می‌شود.
           </AppText>
         </View>
-      )}
+      ) : null}
 
-      <ScrollView contentContainerStyle={styles.content}>
-        
-        {/* Adherence Overview */}
-        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary }]}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="medical-outline" size={20} color={theme.colors.primary} />
-            <AppText variant="bodyLg" weight="bold" style={styles.cardTitle}>پایبندی به داروها</AppText>
-          </View>
-          <AppText variant="bodyMd" color="tertiary" align="center">داده‌های دارویی در این بازه یافت نشد.</AppText>
+      <View style={styles.flex}>{content}</View>
+
+      <View style={[styles.footer, { borderColor: theme.colors.border.primary }]}>
+        <Button
+          title="شخصی‌سازی نمایش"
+          variant="outline"
+          size="sm"
+          leftIcon="SlidersHorizontal"
+          fullWidth
+          onPress={() => navigation.navigate(Routes.Progress.Customize)}
+        />
+      </View>
+
+      <ProgressExportOptionsSheet
+        visible={exportSheetOpen}
+        onClose={() => setExportSheetOpen(false)}
+        onPickPdf={() => navigation.navigate(Routes.Progress.ExportPdf)}
+        onPickOnline={() => navigation.navigate(Routes.Progress.OnlineView)}
+      />
+
+      <PersonPickerSheet
+        visible={pickerOpen}
+        persons={persons.data}
+        selectedPatientId={resolvedPatientId}
+        isLoading={persons.isPending}
+        errorMessage={persons.error ? progressErrorMessage(persons.error, "دریافت لیست افراد ناموفق بود.") : null}
+        onRetry={() => void persons.refetch()}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(next) => {
+          setPatient(next.patient_id);
+          setPickerOpen(false);
+        }}
+      />
+    </View>
+  );
+}
+
+/** Placeholder rows with the real card rhythm, so loading does not shift layout. */
+function ProgressSkeletonList({ theme }: { theme: AppTheme }) {
+  const bar = {
+    height: 12,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background.secondary,
+  } as const;
+  return (
+    <View style={{ padding: theme.spacing.md, gap: theme.spacing.md }} accessibilityLabel="در حال بارگذاری">
+      {[0, 1, 2, 3].map((index) => (
+        <View
+          key={index}
+          style={{
+            padding: theme.spacing.md,
+            borderRadius: theme.radius.lg,
+            borderWidth: 1,
+            borderColor: theme.colors.border.secondary,
+            backgroundColor: theme.colors.background.surface,
+            gap: theme.spacing.sm,
+          }}
+        >
+          <View style={[bar, { width: "42%" }]} />
+          <View style={[bar, { width: "70%", opacity: 0.65 }]} />
+          <View style={[bar, { width: "28%", opacity: 0.45 }]} />
         </View>
-
-        {/* Measurements Overview (Compound Example: BP) */}
-        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary }]}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="analytics-outline" size={20} color={theme.colors.primary} />
-            <AppText variant="bodyLg" weight="bold" style={styles.cardTitle}>روند فشار خون</AppText>
-          </View>
-          {loadingBp ? (
-            <ActivityIndicator color={theme.colors.primary} />
-          ) : errBp ? (
-             <AppText color="error">خطا در دریافت اطلاعات</AppText>
-          ) : bpData?.length === 0 ? (
-            <AppText variant="bodyMd" color="tertiary" align="center">داده‌ای برای نمایش در این بازه زمانی وجود ندارد.</AppText>
-          ) : (
-            <View style={{ alignItems: 'center' }}>
-              <LineChart
-                data={{
-                  labels: bpData?.map(d => new Date(d.recorded_at).getDate().toString()) || [],
-                  datasets: [
-                    { data: bpData?.map(d => d.value) || [], color: () => 'red' }, // Systolic (mapped loosely for demo)
-                  ]
-                }}
-                width={screenWidth - 64} // from react-native
-                height={220}
-                yAxisSuffix=""
-                chartConfig={chartConfig}
-                bezier
-                style={{ marginVertical: 8, borderRadius: 16 }}
-              />
-            </View>
-          )}
-        </View>
-
-        {/* Symptoms Overview */}
-        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary }]}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="body-outline" size={20} color={theme.colors.primary} />
-            <AppText variant="bodyLg" weight="bold" style={styles.cardTitle}>روند حال روحی</AppText>
-          </View>
-          {loadingSymptoms ? (
-            <ActivityIndicator color={theme.colors.primary} />
-          ) : errSymptoms ? (
-             <AppText color="error">خطا در دریافت اطلاعات</AppText>
-          ) : symptomData?.length === 0 ? (
-            <AppText variant="bodyMd" color="tertiary" align="center">داده‌ای برای نمایش در این بازه زمانی وجود ندارد.</AppText>
-          ) : (
-            <View style={{ alignItems: 'center' }}>
-              <LineChart
-                data={{
-                  labels: symptomData?.map(d => new Date(d.logged_at).getDate().toString()) || [],
-                  datasets: [{ data: symptomData?.map(d => d.mood_score || 0) || [] }]
-                }}
-                width={screenWidth - 64}
-                height={220}
-                yAxisSuffix=""
-                chartConfig={chartConfig}
-                bezier
-                style={{ marginVertical: 8, borderRadius: 16 }}
-              />
-            </View>
-          )}
-        </View>
-
-        {/* Activity Overview */}
-        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary }]}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="walk-outline" size={20} color={theme.colors.primary} />
-            <AppText variant="bodyLg" weight="bold" style={styles.cardTitle}>فعالیت‌ها</AppText>
-          </View>
-          {loadingAct ? (
-            <ActivityIndicator color={theme.colors.primary} />
-          ) : errAct ? (
-             <AppText color="error">خطا در دریافت اطلاعات</AppText>
-          ) : actData?.length === 0 ? (
-            <AppText variant="bodyMd" color="tertiary" align="center">داده‌ای برای نمایش در این بازه زمانی وجود ندارد.</AppText>
-          ) : (
-            <View style={{ alignItems: 'center' }}>
-              <BarChart
-                data={{
-                  labels: actData?.map(d => new Date(d.date).getDate().toString()) || [],
-                  datasets: [{ data: actData?.map(d => d.completed) || [] }]
-                }}
-                width={screenWidth - 64}
-                height={220}
-                yAxisSuffix=""
-                chartConfig={chartConfig}
-                style={{ marginVertical: 8, borderRadius: 16 }}
-              />
-            </View>
-          )}
-        </View>
-
-      </ScrollView>
-    </SafeAreaView>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
-  iconBtn: { padding: 4, marginLeft: 16 },
-  offlineBanner: { paddingVertical: 8, paddingHorizontal: 16 },
-  content: { padding: 16 },
-  card: { padding: 16, borderRadius: 16, marginBottom: 16 },
-  cardHeader: { flexDirection: 'row-reverse', alignItems: 'center', marginBottom: 16 },
-  cardTitle: { marginRight: 8 }
+  screen: { flex: 1 },
+  flex: { flex: 1 },
+  offline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 12,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

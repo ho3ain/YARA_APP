@@ -1,88 +1,105 @@
-import React, { useEffect, useMemo, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View
-} from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
-import {
-  Meridiem,
+import type {
   TimePickerMode,
   TimePickerStep,
   TimeValue,
 } from "@/src/features/treatment/types/timePicker";
 import {
+  dayPartLabelFa,
+  formatTimeValue,
   normalizeHour,
   normalizeMinute,
   padTime,
-  sanitizeHourText,
-  sanitizeMinuteText,
+  parseHourText,
+  parseMinuteText,
+  sanitizeTimeText,
 } from "@/src/features/treatment/utils/timePicker";
-import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+import { toPersianDigits } from "@/src/utils/digits";
 
-type TimePickerHeaderProps = {
+type Props = {
   value: TimeValue;
   activeStep: TimePickerStep;
   mode: TimePickerMode;
   onPressHour: () => void;
   onPressMinute: () => void;
-  onSelectMeridiem: (meridiem: Meridiem) => void;
   onChangeHour: (hour: number) => void;
   onChangeMinute: (minute: number) => void;
+  disabled?: boolean;
 };
 
+/**
+ * The `HH:mm` readout, in 24-hour form with Persian digits.
+ *
+ * The two fields are the step switch (tap the minute to edit minutes) *and* the
+ * keyboard entry, so there is one visible source of truth. Typing is normalised
+ * on every change (not only on blur), which is what kept the old version out of
+ * sync with the clock: the clock showed 08 while the field still held "0".
+ */
 export function TimePickerHeader({
   value,
   activeStep,
   mode,
   onPressHour,
   onPressMinute,
-  onSelectMeridiem,
   onChangeHour,
   onChangeMinute,
-}: TimePickerHeaderProps) {
+  disabled,
+}: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [hourText, setHourText] = useState(padTime(value.hour));
   const [minuteText, setMinuteText] = useState(padTime(value.minute));
+  const minuteInput = useRef<TextInput>(null);
 
-  useEffect(() => {
-    setHourText(padTime(value.hour));
-  }, [value.hour]);
+  useEffect(() => setHourText(padTime(value.hour)), [value.hour]);
+  useEffect(() => setMinuteText(padTime(value.minute)), [value.minute]);
 
-  useEffect(() => {
-    setMinuteText(padTime(value.minute));
-  }, [value.minute]);
-
-  const renderHour = () => {
+  const renderField = (
+    which: "hour" | "minute",
+    text: string,
+    setText: (next: string) => void,
+    active: boolean,
+    onPress: () => void,
+  ) => {
     if (mode === "input") {
       return (
-        <View style={styles.timeBox}>
+        <View style={[styles.box, styles.boxActive]}>
           <TextInput
-            value={hourText}
-            onChangeText={(text) => {
-              const sanitized = sanitizeHourText(text);
-              setHourText(sanitized);
-
-              if (sanitized.length > 0) {
-                onChangeHour(normalizeHour(Number(sanitized)));
+            value={text}
+            onChangeText={(raw) => {
+              const digits = sanitizeTimeText(raw);
+              setText(digits);
+              if (digits.length === 0) return;
+              if (which === "hour") {
+                onChangeHour(parseHourText(digits));
+                // Two typed digits means the hour is done: move on, the way a
+                // keyboard user expects instead of hunting for the next field.
+                if (digits.length === 2) minuteInput.current?.focus();
+              } else {
+                onChangeMinute(parseMinuteText(digits));
               }
             }}
+            onFocus={() => (which === "hour" ? onPressHour() : onPressMinute())}
             onBlur={() => {
-              const nextHour = normalizeHour(Number(hourText || "12"));
-              setHourText(padTime(nextHour));
-              onChangeHour(nextHour);
+              if (which === "hour") setText(padTime(normalizeHour(parseHourText(text))));
+              else setText(padTime(normalizeMinute(parseMinuteText(text))));
             }}
             keyboardType="number-pad"
+            returnKeyType="done"
             maxLength={2}
+            selectTextOnFocus
+            rejectResponderTermination
             style={styles.input}
             textAlign="center"
-            autoFocus={false}
-            selectTextOnFocus
+            accessibilityLabel={which === "hour" ? "ساعت" : "دقیقه"}
+            editable={!disabled}
+            ref={which === "minute" ? minuteInput : undefined}
           />
         </View>
       );
@@ -90,69 +107,22 @@ export function TimePickerHeader({
 
     return (
       <Pressable
-        onPress={onPressHour}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${which === "hour" ? "ویرایش ساعت" : "ویرایش دقیقه"}: ${toPersianDigits(text)}`}
         style={({ pressed }) => [
-          styles.timeBox,
-          activeStep === "hour" && styles.timeBoxActive,
+          styles.box,
+          active && styles.boxActive,
           pressed && styles.pressed,
         ]}
       >
         <AppText
-          variant="headingLg"
-          color={activeStep === "hour" ? "inverse" : "primary"}
-          style={styles.timeText}
+          variant="headingMd"
+          color={active ? "inverse" : "primary"}
+          style={styles.boxText}
+          testID={`time-picker-${which}`}
         >
-          {padTime(value.hour)}
-        </AppText>
-      </Pressable>
-    );
-  };
-
-  const renderMinute = () => {
-    if (mode === "input") {
-      return (
-        <View style={styles.timeBox}>
-          <TextInput
-            value={minuteText}
-            onChangeText={(text) => {
-              const sanitized = sanitizeMinuteText(text);
-              setMinuteText(sanitized);
-
-              if (sanitized.length > 0) {
-                onChangeMinute(normalizeMinute(Number(sanitized)));
-              }
-            }}
-            onBlur={() => {
-              const nextMinute = normalizeMinute(Number(minuteText || "0"));
-              setMinuteText(padTime(nextMinute));
-              onChangeMinute(nextMinute);
-            }}
-            keyboardType="number-pad"
-            maxLength={2}
-            style={styles.input}
-            textAlign="center"
-            autoFocus={false}
-            selectTextOnFocus
-          />
-        </View>
-      );
-    }
-
-    return (
-      <Pressable
-        onPress={onPressMinute}
-        style={({ pressed }) => [
-          styles.timeBox,
-          activeStep === "minute" && styles.timeBoxActive,
-          pressed && styles.pressed,
-        ]}
-      >
-        <AppText
-          variant="headingLg"
-          color={activeStep === "minute" ? "inverse" : "primary"}
-          style={styles.timeText}
-        >
-          {padTime(value.minute)}
+          {toPersianDigits(text)}
         </AppText>
       </Pressable>
     );
@@ -160,69 +130,32 @@ export function TimePickerHeader({
 
   return (
     <View style={styles.container}>
-      <View style={styles.timeRow}>
-        {renderHour()}
+      <View style={styles.row}>
+        {renderField("hour", hourText, setHourText, activeStep === "hour", onPressHour)}
 
-        <AppText variant="headingLg" style={styles.colon}>
+        <AppText variant="headingMd" color="secondary" style={[styles.colon, styles.colonText]} accessibilityElementsHidden>
           :
         </AppText>
 
-        {renderMinute()}
-
-        <View style={styles.meridiemBox}>
-          <Pressable
-            onPress={() => onSelectMeridiem("AM")}
-            style={({ pressed }) => [
-              styles.meridiemHalf,
-              value.meridiem === "AM" && styles.meridiemHalfActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppText
-              variant="labelMd"
-              color={value.meridiem === "AM" ? "inverse" : "primary"}
-            >
-              AM
-            </AppText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => onSelectMeridiem("PM")}
-            style={({ pressed }) => [
-              styles.meridiemHalf,
-              value.meridiem === "PM" && styles.meridiemHalfActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppText
-              variant="labelMd"
-              color={value.meridiem === "PM" ? "inverse" : "primary"}
-            >
-              PM
-            </AppText>
-          </Pressable>
-        </View>
+        {renderField("minute", minuteText, setMinuteText, activeStep === "minute", onPressMinute)}
       </View>
+
+      <AppText variant="captionMd" color="tertiary" align="center" testID="time-picker-hint">
+        {`${toPersianDigits(formatTimeValue(value))} · ${dayPartLabelFa(value.hour)}`}
+      </AppText>
     </View>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    container: {
-      alignItems: "center",
-      marginBottom: theme.spacing.lg,
-    },
+    container: { alignItems: "center", marginBottom: theme.spacing.md, gap: theme.spacing.xs },
 
-    timeRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-    },
+    row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
 
-    timeBox: {
-      minWidth: 78,
-      minHeight: 72,
+    box: {
+      minWidth: 84,
+      minHeight: 64,
       paddingHorizontal: theme.spacing.md,
       borderRadius: theme.radius.xl,
       backgroundColor: theme.colors.background.surface,
@@ -232,52 +165,26 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
     },
 
-    timeBoxActive: {
+    boxActive: {
       backgroundColor: theme.colors.action.primary,
       borderColor: theme.colors.action.primary,
     },
 
-    timeText: {
-      textAlign: "center",
-    },
+    boxText: { textAlign: "center", fontSize: 32, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    colonText: { fontSize: 32 },
 
     input: {
-      minWidth: 48,
-      fontSize: 32,
+      minWidth: 52,
+      fontSize: 30,
       fontWeight: "700",
       color: theme.colors.text.primary,
       paddingVertical: 0,
       paddingHorizontal: 0,
       textAlign: "center",
+      fontVariant: ["tabular-nums"],
     },
 
-    colon: {
-      marginHorizontal: theme.spacing.sm,
-      color: theme.colors.text.primary,
-    },
+    colon: { marginHorizontal: theme.spacing.sm, marginBottom: 4 },
 
-    meridiemBox: {
-      marginLeft: theme.spacing.md,
-      borderRadius: theme.radius.lg,
-      overflow: "hidden",
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.surface,
-    },
-
-    meridiemHalf: {
-      minWidth: 62,
-      minHeight: 36,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: theme.spacing.sm,
-    },
-
-    meridiemHalfActive: {
-      backgroundColor: theme.colors.action.primary,
-    },
-
-    pressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
+    pressed: { opacity: theme.motion.pressed.opacity },
   });

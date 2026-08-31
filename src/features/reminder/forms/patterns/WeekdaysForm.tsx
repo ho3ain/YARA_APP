@@ -34,12 +34,11 @@ export function WeekdaysForm({
         />
       </ReminderFieldWrapper>
 
-      <ReminderFieldWrapper label="زمان">
-        <TimePickerField
-          value={value.time}
-          onPress={() => onChange({ ...value, time: "08:00" })}
-        />
-      </ReminderFieldWrapper>
+      <TimePickerField
+        label="زمان"
+        value={value.time}
+        onChange={(time) => onChange({ ...value, time })}
+      />
     </>
   );
 }

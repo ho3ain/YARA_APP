@@ -20,40 +20,18 @@ export function CyclicForm({
       <IntervalEditor
         label="روزهای مصرف"
         value={value.onDays}
-        onChange={(v) =>
-          onChange({
-            ...value,
-            onDays: v,
-          })
-        }
+        onChange={(onDays) => onChange({ ...value, onDays })}
       />
 
       <IntervalEditor
         label="روزهای توقف"
         value={value.offDays}
-        onChange={(v) =>
-          onChange({
-            ...value,
-            offDays: v,
-          })
-        }
+        onChange={(offDays) => onChange({ ...value, offDays })}
       />
 
       <TimeListEditor
         times={value.times}
-        onAdd={() =>
-          onChange({
-            ...value,
-            times: [...value.times, "08:00"],
-          })
-        }
-        onEdit={() => {}}
-        onRemove={(i) =>
-          onChange({
-            ...value,
-            times: value.times.filter((_, x) => x !== i),
-          })
-        }
+        onChange={(times) => onChange({ ...value, times })}
       />
     </>
   );

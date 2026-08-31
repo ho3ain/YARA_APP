@@ -52,6 +52,18 @@ export type TodayStackParamList = {
 
 export type ProgressStackParamList = {
   [Routes.Progress.Home]: undefined;
+
+  /** Optional subject override; defaults to the person selected on the dashboard. */
+  [Routes.Progress.Customize]: { patientId?: string } | undefined;
+
+  [Routes.Progress.ExportPdf]: { patientId?: string } | undefined;
+
+  [Routes.Progress.OnlineView]:
+    | { patientId?: string; openRedeem?: boolean }
+    | undefined;
+
+  /** Requires the code that was just redeemed — there is no session token. */
+  [Routes.Progress.GrantedView]: { code: string };
 };
 
 export type SupportStackParamList = {

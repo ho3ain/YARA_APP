@@ -1,10 +1,10 @@
 import React, { useEffect } from "react";
 import { OnceDailyPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
-import { ReminderFieldWrapper } from "../ui/fields/ReminderFieldWrapper";
 import { TimePickerField } from "../ui/fields/TimePickerField";
 import { isValidTime } from "../utils/validation.helpers";
 
+/** One dose a day: the time is written back exactly as the dialog produced it. */
 export function OnceDailyForm({
   value,
   onChange,
@@ -17,14 +17,12 @@ export function OnceDailyForm({
   }, [isValid]);
 
   return (
-    <ReminderFieldWrapper
+    <TimePickerField
       label="زمان مصرف"
-      error={!isValid ? "زمان را انتخاب کنید" : undefined}
-    >
-      <TimePickerField
-        value={value.time}
-        onPress={() => onChange({ ...value, time: "08:00" })}
-      />
-    </ReminderFieldWrapper>
+      value={value.time}
+      error={!isValid ? "زمان معتبری انتخاب کنید" : undefined}
+      hint="ساعتی که هر روز دارو مصرف می‌شود"
+      onChange={(time) => onChange({ ...value, time })}
+    />
   );
 }

@@ -185,9 +185,14 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
 
     expect(screen.getByText("تاریخ شروع")).toBeTruthy();
     expect(screen.getByText("ساعت هر دوز")).toBeTruthy();
-    expect(screen.getByText("دوز 1")).toBeTruthy();
-    expect(screen.getByText("دوز 2")).toBeTruthy();
-    expect(screen.queryByText("دوز 3")).toBeNull();
+    // Labels use the app-wide Persian digit convention (the field labels used
+    // to be latin "دوز 1" while every other number in the UI is «۱»).
+    expect(screen.getByText("دوز ۱")).toBeTruthy();
+    expect(screen.getByText("دوز ۲")).toBeTruthy();
+    expect(screen.queryByText("دوز ۳")).toBeNull();
+    // and the stored times are shown in the same digits
+    expect(screen.getByText("۰۹:۰۰")).toBeTruthy();
+    expect(screen.getByText("۲۱:۰۰")).toBeTruthy();
   });
 
   it("renders in both light and dark themes", () => {

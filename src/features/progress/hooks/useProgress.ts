@@ -1,63 +1,416 @@
-import { useQuery } from "@tanstack/react-query";
-import { progressApi, DateRange } from "@/src/lib/api/endpoints/progress";
-import { useAccountStore } from "@/src/app/state/accountStore";
+/**
+ * Data hooks for the Health Progress dashboard.
+ *
+ * One screen load = one `GET /progress/aggregate?patient_id&tab` (the backend
+ * already applies the saved layout, day grouping and Jalali windows). Chart
+ * cards whose saved override selects a *different* window are fetched as one
+ * extra request per distinct window, so a card really shows the range it claims
+ * instead of the app silently relabelling the default window.
+ *
+ * Nothing here computes a health metric: the app renders what the server says
+ * (see `salamat_backend/src/modules/progress/utils/progress.types.ts`).
+ */
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+
+import {
+  progressApi,
+  progressShareViewApi,
+  type AggregateQuery,
+  type ProgressAggregateResponse,
+  type ProgressChart,
+  type ProgressPerson,
+  type ProgressSectionSetting,
+  type ProgressTab,
+  type ProgressTimeRange,
+  type ProgressViewMode,
+  type ProgressViewSnapshot,
+  type UpdateViewConfigPayload,
+} from "@/src/lib/api/endpoints/progress";
+
+// ------------------------------------------------------------------- keys
 
 export const progressKeys = {
   all: ["progress"] as const,
-  adherenceSummary: (id: string) => [...progressKeys.all, "adherence-summary", id] as const,
-  adherenceTimeline: (id: string, range: DateRange) => [...progressKeys.all, "adherence-timeline", id, range] as const,
-  measurementTrend: (patientId: string | undefined, key: string, range: DateRange) => [...progressKeys.all, "measurement-trend", patientId, key, range] as const,
-  activityStats: (patientId: string | undefined, planId: string, range: DateRange) => [...progressKeys.all, "activity-stats", patientId, planId, range] as const,
-  symptomTrend: (patientId: string | undefined, range: DateRange) => [...progressKeys.all, "symptom-trend", patientId, range] as const,
+  persons: () => [...progressKeys.all, "persons"] as const,
+  aggregate: (
+    patientId: string | null,
+    tab: ProgressTab,
+    range?: ProgressTimeRange,
+  ) => [...progressKeys.all, "aggregate", patientId ?? "self", tab, range ?? "default"] as const,
+  viewConfig: (patientId: string | null) =>
+    [...progressKeys.all, "view-config", patientId ?? "self"] as const,
+  months: (patientId: string | null) =>
+    [...progressKeys.all, "months", patientId ?? "self"] as const,
+  shareCodes: (patientId: string | null) =>
+    [...progressKeys.all, "share-codes", patientId ?? "self"] as const,
+  shareGranted: (code: string) =>
+    [...progressKeys.all, "share-granted", code] as const,
+  shareAggregate: (code: string, tab: ProgressTab) =>
+    [...progressKeys.all, "share-aggregate", code, tab] as const,
 };
 
-export function useAdherenceSummary(patientMedicationId?: string) {
+// ------------------------------------------------------------------- persons
+
+export function useProgressPersons(enabled = true) {
   return useQuery({
-    queryKey: progressKeys.adherenceSummary(patientMedicationId!),
-    queryFn: () => progressApi.getAdherenceSummary(patientMedicationId!),
-    enabled: !!patientMedicationId,
-    staleTime: 5 * 60 * 1000,
+    queryKey: progressKeys.persons(),
+    queryFn: () => progressApi.persons(),
+    enabled,
+    staleTime: 60_000,
+    refetchOnReconnect: true,
   });
 }
 
-export function useAdherenceTimeline(patientMedicationId: string | undefined, range: DateRange) {
+/**
+ * The subject every Progress query is scoped to, guaranteed to be one the
+ * server actually listed for this account (an id from a stale store or a
+ * revoked caregiver link falls back to the actor's own profile).
+ */
+export function useProgressSubject(persons: ProgressPerson[] | undefined, selectedId: string | null) {
+  return useMemo(() => {
+    const list = persons ?? [];
+    const match = selectedId ? list.find((p) => p.patient_id === selectedId) : undefined;
+    const fallback = list.find((p) => p.is_self) ?? list[0];
+    const person = match ?? fallback ?? null;
+    return {
+      person,
+      /** `null` asks the server for the actor's own subject. */
+      patientId: person?.patient_id ?? null,
+      needsFallback: Boolean(selectedId) && !match,
+    };
+  }, [persons, selectedId]);
+}
+
+// ------------------------------------------------------------------- aggregate
+
+export type ProgressCardState = {
+  chart: ProgressChart;
+  sectionId: string;
+  /** The window this card is really showing. */
+  range: ProgressTimeRange | string;
+  /** Persisted override, so the menu can pre-select what is stored. */
+  setting?: ProgressSectionSetting;
+  pending: boolean;
+  failed: boolean;
+};
+
+export type ProgressDashboardResult = {
+  data: ProgressAggregateResponse | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+  error: unknown;
+  /** Cards of the active tab, each bound to its own persisted window. */
+  cards: ProgressCardState[];
+  /** `event_count` is the truth; `events` may be clipped by `limit`. */
+  totalEvents: number;
+  refetch: () => Promise<unknown>;
+};
+
+function rangesOfInterest(
+  response: ProgressAggregateResponse | undefined,
+  tab: ProgressTab,
+): Array<{ range: ProgressTimeRange; from?: string; to?: string }> {
+  if (!response) return [];
+  const screen = response.range.range as ProgressTimeRange;
+  const settings = response.view?.section_settings ?? {};
+  const wanted = new Map<string, { range: ProgressTimeRange; from?: string; to?: string }>();
+
+  for (const chart of response.tabs?.[tab]?.charts ?? []) {
+    const setting = settings[chart.section_id];
+    if (!setting) continue;
+    if (setting.range === screen) continue;
+    if (setting.range === "custom") {
+      if (!setting.from || !setting.to) continue;
+      wanted.set("custom", { range: "custom", from: setting.from, to: setting.to });
+      continue;
+    }
+    if (setting.range === "month") continue; // aggregate-level only on the backend
+    wanted.set(setting.range, { range: setting.range });
+  }
+
+  return [...wanted.values()];
+}
+
+export function useProgressDashboard(input: {
+  patientId: string | null;
+  tab: ProgressTab;
+  enabled?: boolean;
+}): ProgressDashboardResult {
+  const { patientId, tab, enabled = true } = input;
+  const queryClient = useQueryClient();
+
+  const base = useQuery({
+    queryKey: progressKeys.aggregate(patientId, tab),
+    queryFn: () =>
+      progressApi.aggregate({ patient_id: patientId ?? undefined, tab } satisfies AggregateQuery),
+    enabled,
+    staleTime: 20_000,
+    refetchOnReconnect: true,
+    placeholderData: keepPreviousData,
+  });
+
+  const extraRanges = useMemo(
+    () => rangesOfInterest(base.data, tab),
+    [base.data, tab],
+  );
+
+  const extras = useQueries({
+    queries: extraRanges.map((entry) => ({
+      queryKey: progressKeys.aggregate(patientId, tab, entry.range === "custom" ? "last_12_months" : entry.range),
+      queryFn: () =>
+        progressApi.aggregate({
+          patient_id: patientId ?? undefined,
+          tab,
+          range: entry.range,
+          from: entry.from,
+          to: entry.to,
+        }),
+      enabled: extraRanges.length > 0,
+      staleTime: 20_000,
+      refetchOnReconnect: true,
+    })),
+  });
+
+  const cards = useMemo<ProgressCardState[]>(() => {
+    const charts = base.data?.tabs?.[tab]?.charts ?? [];
+    if (!base.data) return [];
+    const screen = base.data.range.range as ProgressTimeRange;
+    const settings = base.data.view?.section_settings ?? {};
+
+    return charts.map((chart) => {
+      const setting = settings[chart.section_id];
+      const wantsRange = setting && setting.range !== screen ? setting.range : null;
+      if (!wantsRange) return { chart, sectionId: chart.section_id, range: screen, pending: false, failed: false };
+
+      const index = extraRanges.findIndex((entry) => entry.range === wantsRange);
+      const result = extras[index];
+      if (!result || result.isPending) {
+        return { chart, sectionId: chart.section_id, range: wantsRange, setting, pending: true, failed: false };
+      }
+      if (result.isError) {
+        return { chart, sectionId: chart.section_id, range: wantsRange, setting, pending: false, failed: true };
+      }
+      const swapped = result.data?.tabs?.[tab]?.charts?.find(
+        (candidate) => candidate.section_id === chart.section_id,
+      );
+      return {
+        chart: swapped ?? chart,
+        sectionId: chart.section_id,
+        range: wantsRange,
+        setting,
+        pending: false,
+        failed: false,
+      };
+    });
+  }, [base.data, extras, extraRanges, tab]);
+
+  const refetch = useCallback(async () => {
+    const results = await Promise.all([
+      base.refetch(),
+      ...extraRanges.map((_, index) => extras[index]?.refetch?.()),
+    ]);
+    queryClient.invalidateQueries({ queryKey: progressKeys.all });
+    return results;
+  }, [base, extraRanges.length, extras, queryClient]);
+
+  return {
+    data: base.data,
+    isLoading: base.isPending,
+    isFetching: base.isFetching,
+    error: base.error,
+    cards,
+    totalEvents: base.data?.tabs?.[tab]?.event_count ?? 0,
+    refetch,
+  };
+}
+
+/**
+ * Every readable tab's section descriptors + saved layout, in one call.
+ *
+ * `limit: 1` keeps the payload tiny: the Customize screen only needs the card
+ * descriptors (`view.sections`) and the saved layout, and the per-day event
+ * clipping is applied by the same service. No parallel "sections" endpoint is
+ * invented — the aggregate route is already the only door to this metadata.
+ */
+export function useProgressLayout(patientId: string | null, enabled = true) {
   return useQuery({
-    queryKey: progressKeys.adherenceTimeline(patientMedicationId!, range),
-    queryFn: () => progressApi.getAdherenceTimeline(patientMedicationId!, range),
-    enabled: !!patientMedicationId && !!range.from && !!range.to,
-    staleTime: 5 * 60 * 1000,
+    queryKey: [...progressKeys.all, "layout", patientId ?? "self"],
+    queryFn: () => progressApi.aggregate({ patient_id: patientId ?? undefined, limit: 1 }),
+    enabled,
+    staleTime: 10_000,
+    refetchOnReconnect: true,
   });
 }
 
-export function useMeasurementTrend(componentKey: string | undefined, range: DateRange) {
-  const activePerson = useAccountStore((s) => s.activePerson);
-  
+/** Same renderer, fed by a share code instead of the caller's own links. */
+export function useProgressShareDashboard(input: { code: string | null; tab: ProgressTab }) {
+  const { code, tab } = input;
   return useQuery({
-    queryKey: progressKeys.measurementTrend(activePerson?.id, componentKey!, range),
-    queryFn: () => progressApi.getMeasurementTrend(activePerson?.id, componentKey!, range),
-    enabled: !!componentKey && !!range.from && !!range.to,
-    staleTime: 5 * 60 * 1000,
+    queryKey: code ? progressKeys.shareAggregate(code, tab) : ["progress", "share-aggregate", "none"],
+    queryFn: () => progressShareViewApi.aggregate({ share_code: code ?? "", tab }),
+    enabled: Boolean(code),
+    refetchOnReconnect: true,
+    retry: 0,
+    // Same rule as the dashboard: a tab switch must not blank the report the
+    // reader is already looking at (without this, `isPending` swaps the whole
+    // chrome for a full-screen loader on every tap).
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useActivityStats(planId: string | undefined, range: DateRange) {
-  const activePerson = useAccountStore((s) => s.activePerson);
+// ------------------------------------------------------------------- layout
 
+export function useProgressViewConfig(patientId: string | null, enabled = true) {
   return useQuery({
-    queryKey: progressKeys.activityStats(activePerson?.id, planId!, range),
-    queryFn: () => progressApi.getActivityStats(activePerson?.id, planId!, range),
-    enabled: !!planId && !!range.from && !!range.to,
-    staleTime: 5 * 60 * 1000,
+    queryKey: progressKeys.viewConfig(patientId),
+    queryFn: () => progressApi.viewConfig(patientId ?? undefined),
+    enabled,
+    staleTime: 30_000,
   });
 }
 
-export function useSymptomTrend(range: DateRange) {
-  const activePerson = useAccountStore((s) => s.activePerson);
+export function useSaveProgressViewConfig(patientId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateViewConfigPayload) =>
+      progressApi.updateViewConfig({ ...payload, patient_id: patientId ?? undefined }),
+    onSuccess: (snapshot) => {
+      queryClient.setQueryData(progressKeys.viewConfig(patientId), snapshot);
+      // The layout is embedded in the dashboard read model (and in the card
+      // descriptors the customize list is built from), so both must re-read.
+      queryClient.invalidateQueries({ queryKey: [...progressKeys.all, "aggregate"] });
+      queryClient.invalidateQueries({ queryKey: [...progressKeys.all, "layout"] });
+    },
+  });
+}
 
+/** Three-dot menu on one card: hide it, or change the window it shows. */
+export function usePatchProgressSection(patientId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      sectionId,
+      hidden,
+      range,
+      from,
+      to,
+    }: {
+      sectionId: string;
+      hidden?: boolean;
+      range?: ProgressTimeRange;
+      from?: string | null;
+      to?: string | null;
+    }) =>
+      progressApi.patchSection(sectionId, {
+        patient_id: patientId ?? undefined,
+        hidden,
+        range,
+        from,
+        to,
+      }),
+    onSuccess: (snapshot) => {
+      queryClient.setQueryData<ProgressViewSnapshot>(
+        progressKeys.viewConfig(patientId),
+        snapshot,
+      );
+      queryClient.invalidateQueries({ queryKey: [...progressKeys.all, "aggregate"] });
+      queryClient.invalidateQueries({ queryKey: [...progressKeys.all, "layout"] });
+    },
+  });
+}
+
+/** List/Charts segmented control — persisted with the rest of the layout. */
+export function useSetProgressViewMode(patientId: string | null) {
+  const save = useSaveProgressViewConfig(patientId);
+  return useMutation({
+    mutationFn: (mode: ProgressViewMode) => save.mutateAsync({ view_mode: mode }),
+  });
+}
+
+// ------------------------------------------------------------------- months + export
+
+export function useProgressMonths(patientId: string | null, enabled = true) {
   return useQuery({
-    queryKey: progressKeys.symptomTrend(activePerson?.id, range),
-    queryFn: () => progressApi.getSymptomTrend(activePerson?.id, range),
-    enabled: !!range.from && !!range.to,
-    staleTime: 5 * 60 * 1000,
+    queryKey: progressKeys.months(patientId),
+    queryFn: () => progressApi.months(patientId ?? undefined),
+    enabled,
+    staleTime: 60_000,
+    refetchOnReconnect: true,
+  });
+}
+
+export function useExportProgressPdf(patientId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { month: string; email: string; tabs?: ProgressTab[] }) =>
+      progressApi.exportPdf({ ...payload, patient_id: patientId ?? undefined }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.months(patientId) });
+    },
+  });
+}
+
+// ------------------------------------------------------------------- share codes
+
+export function useCreateProgressShareCode(patientId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      scopes?: ProgressTab[];
+      expires_in_minutes?: number;
+      single_use?: boolean;
+      recipient_label?: string;
+    }) => progressApi.createShareCode({ ...payload, patient_id: patientId ?? undefined }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.shareCodes(patientId) });
+    },
+  });
+}
+
+export function useProgressShareCodes(patientId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: progressKeys.shareCodes(patientId),
+    queryFn: () => progressApi.listShareCodes(patientId ?? undefined),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
+export function useRevokeProgressShareCode(patientId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (codeId: string) => progressApi.revokeShareCode(codeId, patientId ?? undefined),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.shareCodes(patientId) });
+    },
+  });
+}
+
+export function useRedeemProgressShareCode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => progressApi.redeemShareCode(code),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: progressKeys.all });
+    },
+  });
+}
+
+/** Inspect a code without consuming it (expiry + limits for the banner). */
+export function useProgressShareGranted(code: string | null) {
+  return useQuery({
+    queryKey: code ? progressKeys.shareGranted(code) : ["progress", "share-granted", "none"],
+    queryFn: () => progressShareViewApi.granted(code ?? ""),
+    enabled: Boolean(code),
+    retry: 0,
+    staleTime: 10_000,
   });
 }

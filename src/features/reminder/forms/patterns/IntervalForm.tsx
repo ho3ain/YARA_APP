@@ -4,13 +4,14 @@ import { IntervalPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
 import { ReminderFieldWrapper } from "../ui/fields/ReminderFieldWrapper";
 import { TimePickerField } from "../ui/fields/TimePickerField";
+import { isValidTime } from "../utils/validation.helpers";
 
 export function IntervalForm({
   value,
   onChange,
   onValidationChange,
 }: PatternFormProps<IntervalPattern>) {
-  const valid = value.everyHours > 0 && !!value.startTime;
+  const valid = value.everyHours > 0 && isValidTime(value.startTime);
 
   useEffect(() => {
     onValidationChange?.(valid);
@@ -18,26 +19,15 @@ export function IntervalForm({
 
   return (
     <>
-      <ReminderFieldWrapper label="شروع از ساعت">
-        <TimePickerField
-          value={value.startTime}
-          onPress={() =>
-            onChange({
-              ...value,
-              startTime: "08:00",
-            })
-          }
-        />
-      </ReminderFieldWrapper>
+      <TimePickerField
+        label="شروع از ساعت"
+        value={value.startTime}
+        onChange={(startTime) => onChange({ ...value, startTime })}
+      />
 
       <IntervalEditor
         value={value.everyHours}
-        onChange={(n) =>
-          onChange({
-            ...value,
-            everyHours: n,
-          })
-        }
+        onChange={(everyHours) => onChange({ ...value, everyHours })}
       />
     </>
   );
