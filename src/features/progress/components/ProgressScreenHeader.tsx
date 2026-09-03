@@ -25,6 +25,12 @@ type Props = {
   onOpenPersons: () => void;
   onExport: () => void;
   onViewOnline: () => void;
+  /**
+   * Leave the dashboard the way it was opened — from the Profile hub. Passed
+   * only when there is somewhere to go back to, so the affordance never
+   * promises a pop that the navigator cannot perform.
+   */
+  onBack?: () => void;
 };
 
 /**
@@ -32,7 +38,7 @@ type Props = {
  * (export, share) as icon actions. The person chip floats under it because the
  * subject decides every number below — not a setting buried in a menu.
  */
-export function ProgressScreenHeader({ person, range, onOpenPersons, onExport, onViewOnline }: Props) {
+export function ProgressScreenHeader({ person, range, onOpenPersons, onExport, onViewOnline, onBack }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -46,7 +52,18 @@ export function ProgressScreenHeader({ person, range, onOpenPersons, onExport, o
 
   return (
     <View style={styles.container}>
+      {/* RTL row: the way out first (right), the report actions last (left). */}
       <View style={styles.titleRow}>
+        {onBack ? (
+          <IconButton
+            icon="X"
+            variant="soft"
+            onPress={onBack}
+            accessibilityLabel="بازگشت به پروفایل"
+            hitSlop={8}
+          />
+        ) : null}
+
         <View style={styles.titleBox}>
           <AppText variant="headingLg">پیشرفت سلامت</AppText>
           {windowLabel ? (
@@ -101,7 +118,7 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.xs,
       backgroundColor: theme.colors.background.primary,
     },
-    titleRow: { flexDirection: "row", alignItems: "flex-start", gap: theme.spacing.sm },
+    titleRow: { flexDirection: "row-reverse", alignItems: "flex-start", gap: theme.spacing.sm },
     titleBox: { flex: 1, gap: 2 },
     actions: { flexDirection: "row", gap: theme.spacing.xs, marginTop: -2 },
     tzRow: { flexDirection: "row", alignItems: "center", gap: 4, opacity: 0.9 },

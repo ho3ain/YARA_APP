@@ -3,6 +3,7 @@
  *
  * Includes:
  *   - useMe: GET /auth/me
+ *   - usePatientProfileWithCompletion: GET /patient/profile/me/with-completion
  *   - useOnboardingStatus: PATCH /auth/onboarding-status
  *   - usePatientProfile: GET /patient/profile/me
  *   - useCreatePatientProfile: POST /patient/profile/me
@@ -19,6 +20,17 @@ import type {
   UpdateCaregiverProfileRequest,
   UpdatePatientProfileRequest,
 } from "../types/account.types";
+
+/**
+ * One prefix, every profile read: `/me` (the store, the treatment flows) and
+ * `/me/with-completion` (the Profile hub) both live under it, so a profile save
+ * invalidates both in one line.
+ */
+export const patientProfileKeys = {
+  all: ["account", "patient-profile"] as const,
+  me: ["account", "patient-profile", "me"] as const,
+  withCompletion: ["account", "patient-profile", "me", "completion"] as const,
+};
 
 // ============== useMe ==============
 export function useMe(enabled = true) {
@@ -43,16 +55,32 @@ export function useOnboardingStatus() {
 }
 
 // ============== Patient Profile ==============
+function skipNotFound(failureCount: number, error: unknown) {
+  // 404 = this account has no profile record yet: a real answer, not a blip.
+  if ((error as { status?: number } | null)?.status === 404) return false;
+  return failureCount < 2;
+}
+
 export function usePatientProfile(enabled = true) {
   return useQuery({
-    queryKey: ["account", "patient-profile", "me"],
+    queryKey: patientProfileKeys.me,
     queryFn: () => patientApi.me(),
     enabled,
-    retry: (failureCount, error: any) => {
-      // Don't retry on 404
-      if (error?.status === 404) return false;
-      return failureCount < 2;
-    },
+    retry: skipNotFound,
+  });
+}
+
+/**
+ * The hub's "is the profile complete?" answer, straight from the backend's own
+ * `ProfileCompletionService` (the FE never re-implements its field weights).
+ */
+export function usePatientProfileWithCompletion(enabled = true) {
+  return useQuery({
+    queryKey: patientProfileKeys.withCompletion,
+    queryFn: () => patientApi.meWithCompletion(),
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: skipNotFound,
   });
 }
 
@@ -62,7 +90,7 @@ export function useCreatePatientProfile() {
     mutationFn: (payload: CreatePatientProfileRequest) =>
       patientApi.create(payload),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["account", "patient-profile", "me"] });
+      qc.invalidateQueries({ queryKey: patientProfileKeys.all });
     },
   });
 }
@@ -73,7 +101,7 @@ export function useUpdatePatientProfile() {
     mutationFn: (payload: UpdatePatientProfileRequest) =>
       patientApi.update(payload),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["account", "patient-profile", "me"] });
+      qc.invalidateQueries({ queryKey: patientProfileKeys.all });
     },
   });
 }

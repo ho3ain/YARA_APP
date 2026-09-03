@@ -28,6 +28,8 @@ export type OnboardingStatusResponse = {
 export type PatientProfile = {
   patient_id: string;
   user_id?: string;
+  /** Server timestamp of the record; rendered as a Jalali day, never computed. */
+  created_at?: string;
   first_name: string;
   last_name: string;
   date_of_birth?: string;
@@ -38,6 +40,20 @@ export type PatientProfile = {
   nickname?: string;
   avatar_color?: string;
   avatar_icon?: string;
+};
+
+/** Weighted completion score, computed by `ProfileCompletionService`. */
+export type ProfileCompletion = {
+  percentage: number;
+  /** Persian labels are the backend's; the app never keeps its own copy. */
+  missingFields: string[];
+  isComplete: boolean;
+};
+
+/** `GET /patient/profile/me/with-completion`. */
+export type PatientProfileWithCompletion = {
+  patient: PatientProfile;
+  profile_completion: ProfileCompletion;
 };
 
 export type CreatePatientProfileRequest = {

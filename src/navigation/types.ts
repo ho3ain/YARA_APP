@@ -186,15 +186,29 @@ export type TreatmentStackParamList = {
 };
 
 // ============== Account (Phase 2 v3) ==============
+/**
+ * The account / profile area. This navigator is mounted twice by design, never
+ * simultaneously: as `Root.Account` while the onboarding phase is active, and as
+ * the Profile bottom tab once onboarding is done (`Account.Home` is its initial
+ * route, so the tab opens on the hub).
+ */
 export type AccountStackParamList = {
   [Routes.Account.Onboarding]: undefined;
   [Routes.Account.CreatePatient]: undefined;
   [Routes.Account.EditPatient]: undefined;
   [Routes.Account.CreateCaregiver]: undefined;
   [Routes.Account.EditCaregiver]: undefined;
+  /** The Profile hub — identity, progress, settings, Pro. */
   [Routes.Account.Home]: undefined;
+  [Routes.Account.Details]: undefined;
   [Routes.Account.Settings]: undefined;
   [Routes.Account.Theme]: undefined;
+  /**
+   * Salamat Pro landing. Lives in this stack (rather than its own) because the
+   * hub is its only host — the same way `Reminder.*` screens live inside the
+   * treatment stack.
+   */
+  [Routes.Pro.Landing]: undefined;
 };
 
 // ============== CareNetwork / Connection (Phase 2 v3) ==============
@@ -218,9 +232,14 @@ export type CareNetworkStackParamList = {
 
 export type MainTabParamList = {
   [Routes.Tabs.Today]: NavigatorScreenParams<TodayStackParamList>;
-  [Routes.Tabs.Progress]: NavigatorScreenParams<ProgressStackParamList>;
   [Routes.Tabs.Support]: NavigatorScreenParams<SupportStackParamList>;
   [Routes.Tabs.Treatment]: NavigatorScreenParams<TreatmentStackParamList>;
+  /**
+   * The Profile tab hosts the account stack: the hub (`Account.Home`) plus the
+   * screens it opens — details, edit/create profile, settings, theme, Pro.
+   * Progress is reached from the hub through `Root.Progress`.
+   */
+  [Routes.Tabs.Profile]: NavigatorScreenParams<AccountStackParamList>;
 };
 
 export type RootStackParamList = {
@@ -229,6 +248,8 @@ export type RootStackParamList = {
   [Routes.Root.Pin]: undefined;
   [Routes.Root.Account]: NavigatorScreenParams<AccountStackParamList>;
   [Routes.Root.CareNetwork]: NavigatorScreenParams<CareNetworkStackParamList>;
+  /** Progress, opened from the Profile hub (it is no longer a bottom tab). */
+  [Routes.Root.Progress]: NavigatorScreenParams<ProgressStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 

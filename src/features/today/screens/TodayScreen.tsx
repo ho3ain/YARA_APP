@@ -132,7 +132,7 @@ export function TodayScreen() {
         streak={streakData?.currentStreak || 0}
         onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
         onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
-        onPressProfile={() => navigationRef.navigate(Routes.Root.Account, { screen: Routes.Account.Home })}
+        onPressProfile={() => navigationRef.navigate(Routes.Tabs.Profile, { screen: Routes.Account.Home })}
       />
 
       {!isConnected && (

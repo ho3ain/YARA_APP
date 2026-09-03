@@ -1,0 +1,113 @@
+/**
+ * The Pro landing page, as the Profile hub reaches it.
+ *
+ * The page must hold three things and nothing else: what Pro is, the account's
+ * real entitlement state, and the fact that this build sells nothing. The last
+ * one is the important assertion — the test fails the moment someone adds a
+ * price, a «پرداخت» button or a fake expiry to this screen.
+ */
+
+import React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+
+import { lightTheme } from "@/src/theme/light";
+
+import { ProLandingScreen } from "./ProLandingScreen";
+import { useProStore } from "../state/proStore";
+
+const mockGoBack = jest.fn();
+let mockTheme = lightTheme;
+
+jest.mock("@/src/theme/useAppTheme", () => ({
+  useAppTheme: () => mockTheme,
+}));
+
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({
+    navigate: jest.fn(),
+    goBack: () => mockGoBack(),
+    setOptions: jest.fn(),
+    getState: () => ({ index: 1 }),
+  }),
+}));
+
+describe("the Pro landing page", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockTheme = lightTheme;
+    useProStore.getState().clearEntitlement();
+  });
+
+  it("says what Pro is, and that nothing can be bought here", () => {
+    render(<ProLandingScreen />);
+
+    expect(screen.getByText("Salamat Pro")).toBeTruthy();
+    expect(screen.getByText(/لایهٔ افزودهٔ سالمبا/)).toBeTruthy();
+    expect(screen.getByText("خرید اشتراک در این نسخه فعال نیست")).toBeTruthy();
+    // One paragraph, both sentences: the second tells the reader this page is the
+    // place the purchase path will appear, so nothing is hidden in a settings menu.
+    expect(screen.getByText(/امکان خرید یا تمدید پرداختی وجود ندارد/)).toBeTruthy();
+  });
+
+  it("renders one action, and it is not a purchase", () => {
+    render(<ProLandingScreen />);
+
+    // The page's only `Button` is the way out. The header's back affordance and
+    // the status chip are not calls to buy anything.
+    expect(screen.getAllByText("بازگشت به پروفایل")).toHaveLength(1);
+    const rendered = JSON.stringify(screen.toJSON());
+    for (const forbidden of ["قیمت", "پرداخت کنید", "تهیه اشتراک", "تومان"]) {
+      expect(rendered).not.toContain(forbidden);
+    }
+
+    fireEvent.press(screen.getByText("بازگشت به پروفایل"));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the real state of the entitlement, not a made-up one", async () => {
+    render(<ProLandingScreen />);
+
+    // Unconfigured: the honest phrase, and no date fields to invent.
+    expect(screen.getByText("امکانات افزوده برای پیگیری منظم‌تر")).toBeTruthy();
+    expect(screen.queryByText("اعتبار تا")).toBeNull();
+
+    useProStore.getState().setEntitlement({
+      status: "active",
+      plan: "پایهٔ سالانه",
+      current_period_end: "2026-08-30",
+      renews_at: null,
+    });
+    await waitFor(() => expect(screen.getByText("اشتراک Pro فعال است")).toBeTruthy());
+
+    // A real plan changes what the page *says*: the "nothing to buy" notice is
+    // gone and the reported date appears.
+    expect(screen.queryByText("خرید اشتراک در این نسخه فعال نیست")).toBeNull();
+    expect(screen.getByText("اعتبار تا")).toBeTruthy();
+    // A field the provider did not report is not filled in with a placeholder.
+    expect(screen.queryByText("تمدید بعدی")).toBeNull();
+
+    // ...but it never invents an action for that plan: the page's one button is
+    // still the way out, and the hub's pitch is gone.
+    expect(screen.getByText("بازگشت به پروفایل")).toBeTruthy();
+    expect(screen.queryByText("مشاهده Salamat Pro")).toBeNull();
+  });
+
+  it("says the same sentence as the hub card", () => {
+    // One model, two surfaces: the copy on the page must be the sentence the
+    // Profile card shows, or the two drift apart the first time Pro changes. The
+    // card's CTA («تمدید اشتراک») belongs to the card, so the page keeps its own
+    // action instead of duplicating it.
+    useProStore.getState().setEntitlement({
+      status: "expired",
+      plan: "پایهٔ ماهانه",
+      current_period_end: "2026-07-01",
+      renews_at: null,
+    });
+    render(<ProLandingScreen />);
+
+    expect(screen.getByText("اشتراک Pro منقضی شده است")).toBeTruthy();
+    expect(screen.getByText("طرح پیشین: پایهٔ ماهانه")).toBeTruthy();
+    expect(screen.queryByText("تمدید اشتراک")).toBeNull();
+    expect(screen.getByText("بازگشت به پروفایل")).toBeTruthy();
+  });
+});

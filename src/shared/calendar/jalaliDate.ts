@@ -1,3 +1,5 @@
+import { toPersianDigits } from "@/src/utils/digits";
+
 import {
   JALALI_MONTHS,
   JALALI_WEEKDAY_FULL_LABELS,
@@ -258,6 +260,30 @@ export function formatJalaliDisplayDate(date?: CalendarDateValue): string {
   if (!date) return "";
   const monthLabel = getJalaliMonthLabel(date.month);
   return `${date.day} ${monthLabel} ${date.year}`;
+}
+
+/**
+ * A wire date (`YYYY-MM-DD`, or an ISO instant that starts with one) rendered as
+ * «۱۲ خرداد ۱۴۰۴» — Persian digits, because every number the user reads in this
+ * app is Persian. Unusable input returns `null` instead of a guessed date.
+ *
+ * No `Date` is constructed from a bare date string (that shifts the day on
+ * non-UTC devices); the key is converted as calendar arithmetic only.
+ */
+export function formatJalaliDayFa(isoDate: string | null | undefined): string | null {
+  if (typeof isoDate !== "string") return null;
+
+  const dayKey = isoDate.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return null;
+
+  const [year, month, day] = dayKey.split("-").map(Number);
+  if (![year, month, day].every((value) => Number.isFinite(value))) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const jalali = isoDateToCalendarDate(dayKey);
+  return `${toPersianDigits(jalali.day)} ${getJalaliMonthLabel(
+    jalali.month,
+  )} ${toPersianDigits(jalali.year)}`;
 }
 
 /*

@@ -19,7 +19,6 @@ import type { ProgressStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
-import { useHideTabBar } from "../hooks/useHideTabBar";
 import { FlowPersonPicker } from "../components/FlowPersonPicker";
 import { MonthPickerSheet } from "../components/MonthPickerSheet";
 import { ProgressFlowHeader } from "../components/ProgressFlowHeader";
@@ -51,7 +50,6 @@ export function ProgressExportPdfScreen() {
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  useHideTabBar();
 
   const persons = useProgressPersons();
   const storedPatientId = useProgressStore((state) => state.patientId);
