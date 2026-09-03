@@ -68,7 +68,7 @@ describe("the Pro landing page", () => {
     render(<ProLandingScreen />);
 
     // Unconfigured: the honest phrase, and no date fields to invent.
-    expect(screen.getByText("امکانات افزوده برای پیگیری منظم‌تر")).toBeTruthy();
+    expect(screen.getByText("برای پیگیری منظم‌ترِ درمان")).toBeTruthy();
     expect(screen.queryByText("اعتبار تا")).toBeNull();
 
     useProStore.getState().setEntitlement({
@@ -95,8 +95,8 @@ describe("the Pro landing page", () => {
   it("says the same sentence as the hub card", () => {
     // One model, two surfaces: the copy on the page must be the sentence the
     // Profile card shows, or the two drift apart the first time Pro changes. The
-    // card's CTA («تمدید اشتراک») belongs to the card, so the page keeps its own
-    // action instead of duplicating it.
+    // card's CTA («مشاهده وضعیت Pro») belongs to the card, so the page keeps its
+    // own single action — the way back.
     useProStore.getState().setEntitlement({
       status: "expired",
       plan: "پایهٔ ماهانه",
@@ -109,5 +109,33 @@ describe("the Pro landing page", () => {
     expect(screen.getByText("طرح پیشین: پایهٔ ماهانه")).toBeTruthy();
     expect(screen.queryByText("تمدید اشتراک")).toBeNull();
     expect(screen.getByText("بازگشت به پروفایل")).toBeTruthy();
+  });
+
+  it("frames the benefit list as design intent, not as an owned entitlement", () => {
+    render(<ProLandingScreen />);
+
+    // The lead line lives here, on the page with room for a sentence. It says
+    // what Pro is being built around — never that this account owns it.
+    expect(screen.getByText("Pro روی این سه محور طراحی می‌شود:")).toBeTruthy();
+    expect(screen.getByText("بینش بیشتر دربارهٔ روند درمان")).toBeTruthy();
+    // And the page still sells nothing: no price, no checkout verb.
+    for (const forbidden of ["قیمت", "تومان", "پرداخت کنید", "تهیه اشتراک"]) {
+      expect(JSON.stringify(screen.toJSON())).not.toContain(forbidden);
+    }
+  });
+
+  it("stops pitching once there is a plan to report", () => {
+    useProStore.getState().setEntitlement({
+      status: "active",
+      plan: "پایهٔ سالانه",
+      current_period_end: "2026-08-30",
+      renews_at: "2027-08-30",
+    });
+    render(<ProLandingScreen />);
+
+    expect(screen.getByText("اعتبار تا")).toBeTruthy();
+    // A paying account is not shown a pitch or a benefit list.
+    expect(screen.queryByText("Pro روی این سه محور طراحی می‌شود:")).toBeNull();
+    expect(screen.queryByText("بینش بیشتر دربارهٔ روند درمان")).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The Profile hub's "how is treatment going?" line.
+ * The Profile hub's "how is treatment going?" summary.
  *
  * Everything here is *read* from the Progress read model the backend already
  * builds (`GET /progress/aggregate`, the same call the dashboard and the
@@ -19,6 +19,7 @@ import {
 import type {
   ProgressAggregateResponse,
   ProgressChart,
+  ProgressFieldTone,
 } from "@/src/lib/api/endpoints/progress";
 import { toPersianDigits } from "@/src/utils/digits";
 
@@ -35,10 +36,21 @@ export type ProfileProgressSummary = {
   windowLabel: string;
   /** «۸۶ ٪» + the server's own label, when that card exists and is visible. */
   adherence: { label: string; value: string } | null;
+  /**
+   * The published adherence chart itself, handed to the app's own gauge
+   * (`progress/components/charts`). The hub draws a visual only when the backend
+   * describes a `progress` card — it never builds a percentage of its own.
+   */
+  adherenceChart: ProgressChart | null;
   /** Dose total for the window, straight from the daily-status summary. */
   doses: { label: string; value: string } | null;
   /** Most recent event the subject has, in their own timezone. */
-  lastEntry: { title: string; when: string } | null;
+  lastEntry: {
+    title: string;
+    when: string;
+    /** The event's own status, as the server labelled it («مصرف شد»). */
+    status: { label: string; tone: ProgressFieldTone } | null;
+  } | null;
   /** Entry counts per Jalali month + the honest comparison with the month before. */
   activity: {
     entries: number;
@@ -108,10 +120,18 @@ function describeDelta(
 }
 
 function lastEventOf(response: ProgressAggregateResponse) {
-  let best: { title: string; at: string; day_key: string; time: string } | null =
-    null;
+  type Best = {
+    title: string;
+    at: string;
+    day_key: string;
+    time: string;
+    status: { label: string; tone: ProgressFieldTone } | null;
+  };
+  let best: Best | null = null;
 
   for (const payload of Object.values(response.tabs ?? {})) {
+    // `days` and `events` come newest-first from the backend, so the first
+    // entry of the first non-empty tab is that tab's latest record.
     const event = payload?.days?.[0]?.events?.[0];
     if (!event) continue;
     if (!best || event.at > best.at) {
@@ -120,6 +140,9 @@ function lastEventOf(response: ProgressAggregateResponse) {
         at: event.at,
         day_key: event.day_key,
         time: event.time,
+        status: event.status
+          ? { label: event.status.label, tone: event.status.tone }
+          : null,
       };
     }
   }
@@ -153,6 +176,7 @@ export function buildProfileProgressSummary(
         }
       : null;
 
+
   const dosesChart = chartFor(response, DAILY_STATUS_SECTION_ID);
   const dosesValue = dosesChart?.summary?.value;
   const doses =
@@ -169,7 +193,11 @@ export function buildProfileProgressSummary(
     last && heading
       ? {
           title: last.title,
-          when: `${heading.relative ?? heading.date} · ${formatPersianClock(last.time)}`,
+          // The relative word when there is one («دیروز»), otherwise the day the
+          // dashboard would print for it — a numeric «۲۰/۲/۰۵» in a sentence about
+          // someone's medication is something to decode, not to read.
+          when: `${heading.relative ?? heading.accessible} · ${formatPersianClock(last.time)}`,
+          status: last.status,
         }
       : null;
 
@@ -191,6 +219,8 @@ export function buildProfileProgressSummary(
     hasData: eventCount > 0,
     windowLabel: progressRangeLabel(response.range?.range ?? ""),
     adherence,
+    adherenceChart:
+      adherenceChart && typeof adherenceValue === "number" ? adherenceChart : null,
     doses,
     lastEntry,
     activity,

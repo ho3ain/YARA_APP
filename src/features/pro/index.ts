@@ -1,4 +1,5 @@
-export { PRO_LANDING_COPY } from "./copy";
+export { PRO_BENEFITS, PRO_BENEFITS_LEAD, PRO_LANDING_COPY } from "./copy";
+export { ProBenefits } from "./components/ProBenefits";
 export { ProStatusBlock } from "./components/ProStatusBlock";
 export { useProEntitlement } from "./hooks/useProEntitlement";
 export { ProLandingScreen } from "./screens/ProLandingScreen";

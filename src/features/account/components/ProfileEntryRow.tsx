@@ -52,15 +52,18 @@ export function ProfileEntryRow({
       />
 
       <View style={styles.texts}>
+        {/* `align` is stated, not left to `auto`: the row is mirrored by hand and
+            the label's box is wider than its text in a stretched column. */}
         <AppText
           variant="bodyMd"
           color={destructive ? "error" : "primary"}
+          align="right"
           numberOfLines={1}
         >
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="captionMd" color="tertiary" numberOfLines={1}>
+          <AppText variant="captionMd" color="tertiary" align="right" numberOfLines={1}>
             {subtitle}
           </AppText>
         ) : null}

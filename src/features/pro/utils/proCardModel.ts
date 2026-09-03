@@ -1,6 +1,10 @@
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 
 import {
+  PRO_BENEFITS,
+  PRO_BENEFITS_LEAD,
+} from "../copy";
+import {
   PRO_CARD_TITLE,
   type ProCardRow,
   type ProCardViewModel,
@@ -16,6 +20,17 @@ import {
 export function formatProDay(value: string | null | undefined): string | null {
   return formatJalaliDayFa(value);
 }
+
+/** The pitch states have no status to show, so they show the product instead. */
+const PITCH_BENEFITS = [...PRO_BENEFITS];
+
+/**
+ * Both CTA labels stay verbs this build can honour: the landing page exists,
+ * nothing else does. "تمدید" or "خرید" would promise a payment flow that is not
+ * wired in, so the card never uses them.
+ */
+const PRO_STATUS_CTA = "مشاهده وضعیت Pro";
+const PRO_PITCH_CTA = "مشاهده Salamat Pro";
 
 function row(label: string, value: string | null | undefined): ProCardRow[] {
   const text = typeof value === "string" ? value.trim() : "";
@@ -40,12 +55,14 @@ export function buildProCardViewModel(
         headline: "اشتراک Pro فعال است",
         detail: null,
         badge: { label: "فعال", variant: "success" },
+        benefits: [],
+        benefitsLead: null,
         rows: [
           ...row("طرح", entitlement.plan),
           ...periodEnd,
           ...row("تمدید بعدی", formatProDay(entitlement.renews_at)),
         ],
-        ctaLabel: "مشاهده جزئیات اشتراک",
+        ctaLabel: PRO_STATUS_CTA,
       };
 
     case "pending":
@@ -54,8 +71,10 @@ export function buildProCardViewModel(
         headline: "اشتراک در حال تأیید است",
         detail: "به‌محض تأیید پرداخت، Pro فعال می‌شود.",
         badge: { label: "در حال تأیید", variant: "warning" },
+        benefits: [],
+        benefitsLead: null,
         rows: [...row("طرح", entitlement.plan), ...periodEnd],
-        ctaLabel: "مشاهده جزئیات اشتراک",
+        ctaLabel: PRO_STATUS_CTA,
       };
 
     case "grace":
@@ -64,8 +83,10 @@ export function buildProCardViewModel(
         headline: "Pro در مهلت نهایی فعال است",
         detail: "پس از پایان مهلت، برای ادامهٔ دسترسی به اشتراک نیاز است.",
         badge: { label: "مهلت", variant: "warning" },
+        benefits: [],
+        benefitsLead: null,
         rows: [...row("طرح", entitlement.plan), ...periodEnd],
-        ctaLabel: "تمدید اشتراک",
+        ctaLabel: PRO_STATUS_CTA,
       };
 
     case "expired":
@@ -74,8 +95,12 @@ export function buildProCardViewModel(
         headline: "اشتراک Pro منقضی شده است",
         detail: entitlement.plan ? `طرح پیشین: ${entitlement.plan}` : null,
         badge: { label: "منقضی", variant: "error" },
+        // No pitch here: this account knows what Pro was, so it gets its own
+        // period and the way back to the product page — nothing more.
+        benefits: [],
+        benefitsLead: null,
         rows: periodEnd,
-        ctaLabel: "تمدید اشتراک",
+        ctaLabel: PRO_PITCH_CTA,
       };
 
     case "cancelled":
@@ -84,8 +109,10 @@ export function buildProCardViewModel(
         headline: "اشتراک Pro لغو شده است",
         detail: "تا پایان دورهٔ پرداختی، دسترسی باقی می‌ماند.",
         badge: { label: "لغو شده", variant: "neutral" },
+        benefits: [],
+        benefitsLead: null,
         rows: [...row("طرح", entitlement.plan), ...periodEnd],
-        ctaLabel: "مشاهده جزئیات اشتراک",
+        ctaLabel: PRO_STATUS_CTA,
       };
 
     case "not_configured":
@@ -95,11 +122,15 @@ export function buildProCardViewModel(
       // a purchase that does not exist.
       return {
         title: PRO_CARD_TITLE,
-        headline: "امکانات افزوده برای پیگیری منظم‌تر",
+        headline: "برای پیگیری منظم‌ترِ درمان",
         detail: "در این نسخه از اپ، خرید اشتراک فعال نیست.",
-        badge: { label: "به‌زودی", variant: "neutral" },
+        // No badge here: the sentence above already says what a "به‌زودی" chip
+        // would, and two quiet signals about the same fact read as decoration.
+        badge: null,
         rows: [],
-        ctaLabel: "مشاهده Salamat Pro",
+        benefits: PITCH_BENEFITS,
+        benefitsLead: PRO_BENEFITS_LEAD,
+        ctaLabel: PRO_PITCH_CTA,
       };
   }
 }

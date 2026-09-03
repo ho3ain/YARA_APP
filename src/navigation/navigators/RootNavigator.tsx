@@ -109,7 +109,7 @@ export function RootNavigator() {
             Progress is mounted in both phases for one reason: the hub can be
             reached before onboarding is finished (a role with no profile form, or
             a profile that exists while the flag is still off), and a card that
-            offers «مشاهدهٔ وضعیت کامل درمان» must never navigate into a route that
+            offers «مشاهده وضعیت کامل درمان» must never navigate into a route that
             is not mounted — see the phase rule in `routes.ts`.
           */}
           <Stack.Screen

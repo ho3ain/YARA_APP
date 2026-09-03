@@ -21,6 +21,7 @@ import {
  */
 export type ProfileIdentity = {
   displayName: string;
+  /** Only a nickname that differs from the given name (see `distinctNickname`). */
   nickname: string | null;
   email: string;
   roleLabel: string;
@@ -64,6 +65,22 @@ function joinName(first?: string | null, last?: string | null): string {
   return `${first ?? ""} ${last ?? ""}`.trim();
 }
 
+/**
+ * A nickname is only worth a line of its own when it says something the name
+ * does not. Caregivers habitually store the given name again in `nickname`, and
+ * rendering «سارا» under «سارا محمدی» is a duplicate, not information.
+ */
+function distinctNickname(
+  nickname: string | null | undefined,
+  first: string | null | undefined,
+): string | null {
+  const value = nickname?.trim() ?? "";
+  if (!value) return null;
+  const given = (first ?? "").trim();
+  if (!given || value.localeCompare(given, "fa") === 0) return null;
+  return value;
+}
+
 export function useProfileIdentity(): {
   identity: ProfileIdentity;
   /** A caregiver name has not arrived yet — the hub keeps its layout steady. */
@@ -94,7 +111,9 @@ export function useProfileIdentity(): {
   const identity = useMemo<ProfileIdentity>(
     () => ({
       displayName,
-      nickname: isPatient ? selfPatient?.nickname?.trim() || null : null,
+      nickname: isPatient
+        ? distinctNickname(selfPatient?.nickname, selfPatient?.first_name)
+        : null,
       email,
       role,
       roleLabel: roleLabelFor(role),

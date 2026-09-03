@@ -12,6 +12,7 @@ import type { AccountStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
+import { ProBenefits } from "../components/ProBenefits";
 import { ProStatusBlock } from "../components/ProStatusBlock";
 import { PRO_LANDING_COPY } from "../copy";
 import { useProEntitlement } from "../hooks/useProEntitlement";
@@ -23,8 +24,10 @@ type Nav = NativeStackNavigationProp<AccountStackParamList, "Pro.Landing">;
  * What Salamat Pro is, and where this account stands.
  *
  * The page is deliberately small. There is no billing system behind Pro yet, so
- * the only honest content is (a) what Pro is for, (b) the real entitlement state
- * from `useProEntitlement`, and (c) the fact that nothing can be bought here.
+ * the only honest content is (a) what Pro is being built around, (b) the real
+ * entitlement state from `useProEntitlement`, and (c) the fact that nothing can be
+ * bought here. (a) is hidden as soon as there is a plan to report, and both (a)
+ * and (b) are the same blocks the hub card renders.
  * When the provider lands, this screen starts showing plan details and the
  * management actions on its own — the hub's card does not change.
  */
@@ -45,9 +48,18 @@ export function ProLandingScreen() {
       />
 
       <View style={styles.body}>
-        <AppText variant="bodyMd" color="secondary">
+        <AppText variant="bodyMd" color="secondary" align="right">
           {PRO_LANDING_COPY.intro}
         </AppText>
+
+        {model.benefits.length ? (
+          <Card style={styles.block}>
+            <AppText variant="labelSm" color="tertiary">
+              {PRO_LANDING_COPY.benefitsHeading}
+            </AppText>
+            <ProBenefits lead={PRO_LANDING_COPY.benefitsLead} items={model.benefits} />
+          </Card>
+        ) : null}
 
         <Card style={styles.block}>
           <AppText variant="labelSm" color="tertiary">

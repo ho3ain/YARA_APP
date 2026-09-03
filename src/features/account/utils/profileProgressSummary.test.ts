@@ -74,7 +74,56 @@ describe("profile progress summary", () => {
     expect(summary?.lastEntry).toEqual({
       title: "تهوع",
       when: expect.stringContaining("۲۰:۳۰"),
+      status: null,
     });
+  });
+
+  it("carries the event's own status, without renaming it", () => {
+    const summary = buildProfileProgressSummary(aggregateResponse());
+
+    // The fixture's newest event is «متفورمین ۵۰۰» with the backend's own label
+    // and tone — the hub colours from the tone and never writes its own verdict.
+    expect(summary?.lastEntry?.status).toEqual({ label: "مصرف شد", tone: "positive" });
+  });
+
+  it("hands the adherence card over as it was published", () => {
+    const response = aggregateResponse();
+    const summary = buildProfileProgressSummary(response);
+
+    // The gauge is drawn by the dashboard's own renderer from this object, so the
+    // summary must pass the *same* card through — title, unit and tone included.
+    const published = (Object.values(response.tabs ?? {}) as Array<{
+      charts?: { type: string }[];
+    }>)
+      .flatMap((payload) => payload?.charts ?? [])
+      .find((chart) => chart.type === "progress");
+
+    expect(summary?.adherenceChart).toBe(published);
+    expect(summary?.adherenceChart?.type).toBe("progress");
+  });
+
+  it("withholds the chart when there is no value to draw", () => {
+    const base = aggregateResponse();
+    const medications = base.tabs.medications!;
+    const published = medications.charts.find((chart) => chart.type === "progress")!;
+    const response = aggregateResponse({
+      tabs: {
+        ...base.tabs,
+        medications: {
+          ...medications,
+          event_count: 1,
+          charts: [
+            { ...published, summary: { ...published.summary, value: null }, empty: true },
+          ],
+        },
+      },
+    });
+    const summary = buildProfileProgressSummary(response);
+
+    // `adherence` (the text form) and `adherenceChart` (the drawable form) agree:
+    // either both exist or neither does, so the card cannot show a ring of 0٪.
+    expect(summary?.adherenceChart).toBeNull();
+    expect(summary?.adherence).toBeNull();
   });
 
   it("falls back to the first event when every tab shares one instant", () => {

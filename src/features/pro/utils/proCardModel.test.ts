@@ -26,10 +26,21 @@ function entitlement(overrides: Partial<ProEntitlement>): ProEntitlement {
 }
 
 describe("not_configured — what this build can actually report", () => {
+  it("keeps the pitch headline short enough for one line at 390dp", () => {
+    // The card is 390dp wide with 16px padding on each side and `headingSm` type,
+    // so a sentence past ~30 characters wraps and leaves an orphan. This is a copy
+    // budget with a layout reason, not a preference.
+    const model = buildProCardViewModel(EMPTY);
+    expect(model.headline).not.toMatch(/\s\S{1,2}$/i);
+    expect([...model.headline].length).toBeLessThanOrEqual(30);
+  });
+
   it("describes the product, not a price", () => {
     const model = buildProCardViewModel(EMPTY);
 
-    expect(model.badge).toEqual({ label: "به‌زودی", variant: "neutral" });
+    // No "به‌زودی" chip on top of the sentence that already says it: one signal,
+    // not two about the same fact.
+    expect(model.badge).toBeNull();
     expect(model.detail).toBe("در این نسخه از اپ، خرید اشتراک فعال نیست.");
     expect(model.ctaLabel).toBe("مشاهده Salamat Pro");
     // No invented fields: nothing to fill in, so nothing is shown.
@@ -65,12 +76,22 @@ describe("a real entitlement, once a provider exists", () => {
     ]);
   });
 
+  it("sends an account that pays to its status, not to a pitch", () => {
+    const model = buildProCardViewModel(
+      entitlement({ status: "active", plan: "پایهٔ سالانه" }),
+    );
+
+    // The one state where the value axes belong is the one with nothing to report.
+    expect(model.benefits).toEqual([]);
+    expect(model.benefitsLead).toBeNull();
+  });
+
   it("stops offering a purchase to an account that already pays", () => {
     const model = buildProCardViewModel(
       entitlement({ status: "active", plan: "پایهٔ سالانه" }),
     );
 
-    expect(model.ctaLabel).toBe("مشاهده جزئیات اشتراک");
+    expect(model.ctaLabel).toBe("مشاهده وضعیت Pro");
     expect(model.ctaLabel).not.toContain("خرید");
     expect(model.detail).toBeNull();
   });
@@ -95,7 +116,7 @@ describe("a real entitlement, once a provider exists", () => {
     });
     const cancelled = buildProCardViewModel(entitlement({ status: "cancelled" }));
     expect(cancelled.badge?.variant).toBe("neutral");
-    expect(cancelled.ctaLabel).toBe("مشاهده جزئیات اشتراک");
+    expect(cancelled.ctaLabel).toBe("مشاهده وضعیت Pro");
   });
 
   it("names the previous plan when a subscription expired", () => {

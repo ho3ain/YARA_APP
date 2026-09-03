@@ -1,11 +1,12 @@
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
-import { TextButton } from "@/src/components/ui/TextButton";
 import {
   PRO_CARD_TITLE,
+  ProBenefits,
   ProStatusBlock,
   buildProCardViewModel,
   useProEntitlement,
@@ -13,18 +14,27 @@ import {
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
+import { ProfileCardAction, ProfileCardFooter } from "./ProfileCardParts";
+
 type Props = {
   /** The landing page — the only Pro surface that exists in this build. */
   onOpen: () => void;
 };
 
 /**
- * Section D — Salamat Pro, driven by the entitlement slot.
+ * Section D — Salamat Pro.
  *
- * The card prints exactly what `buildProCardViewModel` derives from
- * `useProStore`, and nothing else: no invented price, no assumed plan, no
- * "Pro is active" for an account nobody has sold anything to. The landing page
- * renders the same block, so the two can never disagree.
+ * The card is set apart by the DS's own `outlined` variant — a hairline instead
+ * of a shadow, and nothing else. That difference survives both themes (the
+ * secondary background is identical to the surface in dark mode), and it says
+ * "about the product" rather than "about your account" without a gradient, a
+ * tint or a badge.
+ *
+ * The content is decided by the entitlement, not by a design: `not_configured`
+ * has no status to report, so it shows what Pro is being built around; an account
+ * with a real plan shows its status and its real dates, and no pitch at all. The
+ * landing page renders the same two blocks, so wiring a provider later only
+ * changes what `useProStore` is fed.
  */
 export function ProfileProCard({ onOpen }: Props) {
   const theme = useAppTheme();
@@ -33,24 +43,39 @@ export function ProfileProCard({ onOpen }: Props) {
   const { entitlement } = useProEntitlement();
   const model = useMemo(() => buildProCardViewModel(entitlement), [entitlement]);
 
-  // While Pro is unconfigured the card *is* the pitch, so it is named after the
-  // product; once there is a plan, the heading repeats it and the eyebrow does
-  // the naming instead.
-  const eyebrow =
-    entitlement.status === "not_configured" ? PRO_CARD_TITLE : "اشتراک";
-
   return (
-    <Card style={styles.card}>
-      <AppText variant="labelSm" color="tertiary">
-        {eyebrow}
-      </AppText>
+    <Card variant="outlined" style={styles.card}>
+      <View style={styles.headRow}>
+        <View style={styles.mark}>
+          <AppIcon
+            name="Sparkles"
+            size={theme.icons.sm}
+            color={theme.colors.action.primary}
+          />
+          <AppText variant="labelSm" color="secondary">
+            {PRO_CARD_TITLE}
+          </AppText>
+        </View>
+      </View>
 
       <ProStatusBlock model={model} />
 
-      {model.ctaLabel ? (
-        <View style={styles.action}>
-          <TextButton label={model.ctaLabel} onPress={onOpen} />
+      {/* No `benefitsLead` here on purpose: the card is a glance, the page below
+          it is where a sentence of framing belongs. */}
+      {model.benefits.length ? (
+        <View style={styles.benefits}>
+          <ProBenefits lead={null} items={model.benefits} />
         </View>
+      ) : null}
+
+      {model.ctaLabel ? (
+        <ProfileCardFooter>
+          <ProfileCardAction
+            label={model.ctaLabel}
+            emphasis="primary"
+            onPress={onOpen}
+          />
+        </ProfileCardFooter>
       ) : null}
     </Card>
   );
@@ -58,8 +83,19 @@ export function ProfileProCard({ onOpen }: Props) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    card: { gap: theme.spacing.sm },
-    // End-aligned (RTL): the Pro action stays softer than the sections above.
-    action: { flexDirection: "row-reverse", justifyContent: "flex-end" },
+    card: { gap: theme.spacing.md },
+    headRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: theme.spacing.sm,
+    },
+    mark: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    // Tight against the detail line: a list, not another paragraph.
+    benefits: { marginTop: -theme.spacing.xxs },
   });
 }

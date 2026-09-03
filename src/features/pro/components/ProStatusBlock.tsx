@@ -20,7 +20,7 @@ export function ProStatusBlock({ model }: { model: ProCardViewModel }) {
   return (
     <View style={styles.container}>
       <View style={styles.headRow}>
-        <AppText variant="headingSm" style={styles.headline}>
+        <AppText variant="headingSm" align="right" style={styles.headline}>
           {model.headline}
         </AppText>
         {model.badge ? (
@@ -33,7 +33,7 @@ export function ProStatusBlock({ model }: { model: ProCardViewModel }) {
       </View>
 
       {model.detail ? (
-        <AppText variant="bodySm" color="secondary">
+        <AppText variant="bodySm" color="secondary" align="right">
           {model.detail}
         </AppText>
       ) : null}

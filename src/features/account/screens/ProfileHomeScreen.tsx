@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
-import { Card } from "@/src/components/ui/Card";
+import { AppText } from "@/src/components/ui/AppText";
 import { navigationRef, Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -13,8 +13,9 @@ import type { AppTheme } from "@/src/theme/types";
 
 import { ProfileEntryRow } from "../components/ProfileEntryRow";
 import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
-import { ProfileProgressCard } from "../components/ProfileProgressCard";
+import { ProfileIdentitySkeleton } from "../components/ProfileSkeleton";
 import { ProfileProCard } from "../components/ProfileProCard";
+import { ProfileProgressCard } from "../components/ProfileProgressCard";
 import { useProfileIdentity } from "../hooks/useProfileIdentity";
 import { useProfileProgressSummary } from "../hooks/useProfileProgressSummary";
 
@@ -23,24 +24,29 @@ type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
 /**
  * ProfileHomeScreen — the account hub, and the root screen of the Profile tab.
  *
- * Four sections, ranked by what the account needs first:
- *   A who you are (identity, and the only way out of an unfinished profile)
- *   B how the treatment is going (a summary of Progress, never a second one)
- *   C how the app behaves (the door to the existing settings)
- *   D Salamat Pro (the entitlement, as it is reported)
+ * Four sections in one ranking: who you are (the strongest block, and the only
+ * way out of an unfinished profile), how the treatment is going (the app's own
+ * gauge, so the page says something before anything is tapped), how the app
+ * behaves (a single borderless row, deliberately below the two above) and
+ * Salamat Pro (a flat, outlined card — the one block that is about the product
+ * rather than about the account).
+ *
+ * The rhythm is what keeps it from reading as four cards in a column: two shadowed
+ * surface cards, a hairline-separated row, then an outlined card with more air
+ * above it. Same radius, same type scale, no new components.
  *
  * Everything below the title is a door to a screen that already exists:
  * `Account.Edit*` / `Account.Create*`, `Account.Settings`, `Account.Details`,
  * `Pro.Landing` and `Root.Progress`. The hub owns no flow of its own, and a
- * failure in any one section cannot take the others with it — each async block
- * is a separate query with its own state.
+ * failure in any one section cannot take the others with it — each async block is
+ * a separate query with its own state.
  */
 export function ProfileHomeScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
 
-  const { identity } = useProfileIdentity();
+  const { identity, isResolvingName } = useProfileIdentity();
   const progress = useProfileProgressSummary();
 
   // Progress is a root-level flow (`Root.Progress`), not a tab, so it is pushed
@@ -74,7 +80,8 @@ export function ProfileHomeScreen() {
   // profile form of its own.
   const openProfileForm = useCallback(
     (intent: "create" | "edit") => {
-      const who = intent === "create" ? identity.createTarget ?? identity.editTarget : identity.editTarget;
+      const who =
+        intent === "create" ? identity.createTarget ?? identity.editTarget : identity.editTarget;
       if (who === "patient") {
         navigation.navigate(
           intent === "create" && identity.createTarget
@@ -106,12 +113,16 @@ export function ProfileHomeScreen() {
       />
 
       <View style={styles.body}>
-        <ProfileIdentityCard
-          identity={identity}
-          onEdit={identity.editTarget ? () => openProfileForm("edit") : null}
-          onComplete={() => openProfileForm("create")}
-          onDetails={openDetails}
-        />
+        {isResolvingName ? (
+          <ProfileIdentitySkeleton />
+        ) : (
+          <ProfileIdentityCard
+            identity={identity}
+            onEdit={identity.editTarget ? () => openProfileForm("edit") : null}
+            onComplete={() => openProfileForm("create")}
+            onDetails={openDetails}
+          />
+        )}
 
         <ProfileProgressCard
           state={progress.state}
@@ -119,21 +130,33 @@ export function ProfileHomeScreen() {
           subjectName={progress.subjectName}
           errorCopy={progress.errorCopy}
           unavailableReason={progress.unavailableReason}
+          isRefreshing={progress.isRefreshing}
           onOpen={openProgress}
           onRetry={() => void progress.refetch()}
           onRecord={openToday}
         />
 
-        <Card padding="none">
+        {/* A row, not a card: settings is reachable, and it is not news. */}
+        <View style={styles.settings}>
+          <AppText
+            variant="labelSm"
+            color="tertiary"
+            align="right"
+            style={styles.settingsCaption}
+          >
+            برنامه
+          </AppText>
           <ProfileEntryRow
             icon="Settings"
             title="تنظیمات"
-            subtitle="تم برنامه"
+            subtitle="تم و ظاهر برنامه"
             onPress={openSettings}
           />
-        </Card>
+        </View>
 
-        <ProfileProCard onOpen={openPro} />
+        <View style={styles.proBlock}>
+          <ProfileProCard onOpen={openPro} />
+        </View>
       </View>
     </Screen>
   );
@@ -141,9 +164,28 @@ export function ProfileHomeScreen() {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    // 16 on every side: the same inset a `Card` puts around its content (its `md`
+    // padding is 16) and the same one `ProfileEntryRow` uses, so the borderless
+    // row lines up with the cards without a wrapper of its own.
     body: {
-      padding: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxxl,
       gap: theme.spacing.lg,
     },
+    // Bounded by hairlines instead of by a surface: the same disclosure affordance
+    // as the cards, one level quieter.
+    settings: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.secondary,
+      marginTop: theme.spacing.sm,
+    },
+    settingsCaption: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+    },
+    proBlock: { marginTop: theme.spacing.sm },
   });
 }

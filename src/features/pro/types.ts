@@ -49,6 +49,14 @@ export type ProCardViewModel = {
   /** Real fields only (plan / end of period / renewal) — never placeholders. */
   rows: ProCardRow[];
   /**
+   * The value axes Pro is designed on. Non-empty only in the pitch states
+   * (`not_configured`), where there is no status to report — an account with a
+   * real entitlement sees its own data instead of marketing.
+   */
+  benefits: string[];
+  /** Line introducing `benefits`; `null` renders nothing. */
+  benefitsLead: string | null;
+  /**
    * `null` means the card must not push the user into a purchase, which is the
    * whole point of the active state.
    */
