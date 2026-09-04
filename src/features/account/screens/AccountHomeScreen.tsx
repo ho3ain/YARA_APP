@@ -5,23 +5,23 @@
  * For Patient role, also shows a Care Network entry point.
  */
 
-import { useNavigation } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
-import { useAccountStore } from "@/src/app/state/accountStore";
-import { useAuthStore } from "@/src/app/state/authStore";
-import { useLogout } from "../hooks";
-import { useAppTheme } from "@/src/theme/useAppTheme";
+import { Spacer } from "@/src/components/ui/Spacer";
 import { Routes } from "@/src/navigation";
-import type { AccountStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
+import type { AccountStackParamList } from "@/src/navigation/types";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { useLogout } from "../hooks";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
 
@@ -206,6 +206,60 @@ export function AccountHomeScreen() {
           >
             خروج
           </AppText>
+          ```tsx
+          <Spacer size={24} />
+          <Card>
+            <View
+              style={styles.actionRow}
+              onTouchEnd={() => {
+                // این route باید با route واقعی صفحه اصلی اپ جایگزین شود.
+                navigationRef.navigate(Routes.Root.Home);
+              }}
+            >
+              <AppIcon
+                name="Home"
+                size={theme.icons.md}
+                color={theme.colors.text.primary}
+              />
+
+              <AppText
+                variant="bodyMd"
+                style={{ flex: 1, marginHorizontal: 12 }}
+                onPress={() => {
+                  navigationRef.navigate(Routes.Root.Home);
+                }}
+              >
+                رفتن به صفحه اصلی
+              </AppText>
+
+              <AppIcon
+                name="ChevronLeft"
+                size={theme.icons.sm}
+                color={theme.colors.text.tertiary}
+                onPress={() => {
+                  navigationRef.navigate(Routes.Root.Home);
+                }}
+              />
+            </View>
+          </Card>
+          <Spacer size={24} />
+          <View style={styles.actionRow} onTouchEnd={onLogoutPress}>
+            <AppIcon
+              name="X"
+              size={theme.icons.md}
+              color={theme.colors.status.error}
+            />
+
+            <AppText
+              variant="bodyMd"
+              color="error"
+              style={{ flex: 1, marginHorizontal: 12 }}
+              onPress={onLogoutPress}
+            >
+              خروج
+            </AppText>
+          </View>
+          ```
         </View>
       </ScrollView>
     </Screen>
