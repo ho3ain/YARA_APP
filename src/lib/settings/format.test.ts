@@ -1,0 +1,53 @@
+import { formatClockTime, formatHeight, formatWeight, selectRecordedAt } from "./format";
+
+/**
+ * Preferences that change what the app *shows*.
+ *
+ * The point of the clock-format and unit rows in Preferences is that a value the
+ * account stores reaches the pixels. These are the two directions that usually go
+ * wrong: `device` silently becoming 24-hour on every device, and a unit
+ * preference applied at write time so the raw reading can never be shown again.
+ */
+describe("formatClockTime", () => {
+  it("honours an explicit 12/24 choice", () => {
+    expect(formatClockTime("2026-09-05T21:07:00", { clockFormat: "24h" })).toEqual({
+      time: "21:07",
+      period: null,
+    });
+    expect(formatClockTime("2026-09-05T21:07:00", { clockFormat: "12h" })).toEqual({
+      time: "09:07",
+      period: "ظ.ظ",
+    });
+  });
+
+  it("follows the device only when told what the device is", () => {
+    expect(formatClockTime("2026-09-05T00:30:00", { clockFormat: "device", deviceIs24Hour: false }))
+      .toEqual({ time: "12:30", period: "ب.ظ" });
+    expect(formatClockTime("2026-09-05T00:30:00", { clockFormat: "device", deviceIs24Hour: true }))
+      .toEqual({ time: "00:30", period: null });
+  });
+
+  it("renders an invalid instant as a dash rather than Invalid Date", () => {
+    expect(formatClockTime("not-a-date", { clockFormat: "24h" })).toEqual({
+      time: "—",
+      period: null,
+    });
+  });
+});
+
+describe("unit preferences", () => {
+  it("converts for display and keeps the stored number untouched", () => {
+    expect(formatWeight(72.5, "kg")).toBe("72.5 کیلوگرم");
+    expect(formatWeight(72.5, "lb")).toBe("159.8 lb");
+    expect(formatHeight(175, "cm")).toBe("175 سانتی‌متر");
+    expect(formatHeight(175, "ft_in")).toBe("5'9\"");
+  });
+
+  it("keeps the stored-time policy decision in one place", () => {
+    const record = { scheduled_at: "2026-09-05T06:30:00Z", taken_at: "2026-09-05T07:12:00Z" };
+
+    expect(selectRecordedAt(record, "scheduled")).toBe("2026-09-05T06:30:00Z");
+    expect(selectRecordedAt(record, "actual")).toBe("2026-09-05T07:12:00Z");
+    expect(selectRecordedAt({ taken_at: "x" }, "scheduled")).toBe("x");
+  });
+});

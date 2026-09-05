@@ -19,15 +19,23 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
 
 import {
+  AppearanceScreen,
+  ConsentSettingsScreen,
+  DataExportScreen,
+  HealthConnectScreen,
+  NotificationSettingsScreen,
+  PreferencesScreen,
+  SecuritySettingsScreen,
+  SettingsHubScreen,
+} from "@/src/features/settings";
+import {
   AccountDetailsScreen,
-  AccountSettingsScreen,
   CreateCaregiverProfileScreen,
   CreatePatientProfileScreen,
   EditCaregiverProfileScreen,
   EditPatientProfileScreen,
   OnboardingScreen,
   ProfileHomeScreen,
-  ThemeSettingsScreen,
 } from "@/src/features/account/screens";
 import { ProLandingScreen } from "@/src/features/pro/screens/ProLandingScreen";
 
@@ -67,11 +75,21 @@ export function AccountStackNavigator() {
         name={Routes.Account.Details}
         component={AccountDetailsScreen}
       />
+      {/* Settings: one hub and the screens it owns. `Account.Settings` keeps its
+          old name so existing deep links and the profile hub's row still land
+          somewhere real. */}
+      <Stack.Screen name={Routes.Account.Settings} component={SettingsHubScreen} />
+      <Stack.Screen name={Routes.Settings.Hub} component={SettingsHubScreen} />
+      <Stack.Screen name={Routes.Settings.Appearance} component={AppearanceScreen} />
+      <Stack.Screen name={Routes.Settings.Preferences} component={PreferencesScreen} />
       <Stack.Screen
-        name={Routes.Account.Settings}
-        component={AccountSettingsScreen}
+        name={Routes.Settings.Notifications}
+        component={NotificationSettingsScreen}
       />
-      <Stack.Screen name={Routes.Account.Theme} component={ThemeSettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Security} component={SecuritySettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Consents} component={ConsentSettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Data} component={DataExportScreen} />
+      <Stack.Screen name={Routes.Settings.Health} component={HealthConnectScreen} />
       <Stack.Screen name={Routes.Pro.Landing} component={ProLandingScreen} />
     </Stack.Navigator>
   );

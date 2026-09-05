@@ -19,7 +19,7 @@ import { SelectMedicationScreen } from "@/src/features/treatment/screens/SelectM
 import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
 import { MedicationConditionScreen } from "@/src/features/treatment/screens/MedicationConditionScreen";
 import { TreatmentHomeScreen } from "@/src/features/treatment/screens/TreatmentScreen";
-import { TreatmentSettingsScreen } from "@/src/features/treatment/screens/TreatmentSettingsScreen";
+import { SettingsHubScreen } from "@/src/features/settings";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "../routes";
@@ -84,7 +84,7 @@ export function TreatmentStackNavigator() {
 
       <Stack.Screen
         name={Routes.Treatment.Settings}
-        component={TreatmentSettingsScreen}
+        component={SettingsHubScreen}
         options={{
           title: "تنظیمات درمان",
         }}

@@ -10,3 +10,4 @@ export { activityApi } from "./activity";
 export { symptomApi } from "./symptom";
 export { progressApi } from "./progress";
 export { notificationApi } from "./notification";
+export { settingsApi } from "./settings";

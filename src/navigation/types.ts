@@ -202,7 +202,14 @@ export type AccountStackParamList = {
   [Routes.Account.Home]: undefined;
   [Routes.Account.Details]: undefined;
   [Routes.Account.Settings]: undefined;
-  [Routes.Account.Theme]: undefined;
+  [Routes.Settings.Hub]: undefined;
+  [Routes.Settings.Appearance]: undefined;
+  [Routes.Settings.Preferences]: undefined;
+  [Routes.Settings.Notifications]: undefined;
+  [Routes.Settings.Security]: undefined;
+  [Routes.Settings.Consents]: undefined;
+  [Routes.Settings.Data]: undefined;
+  [Routes.Settings.Health]: undefined;
   /**
    * Salamat Pro landing. Lives in this stack (rather than its own) because the
    * hub is its only host — the same way `Reminder.*` screens live inside the

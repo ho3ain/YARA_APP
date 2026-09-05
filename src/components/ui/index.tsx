@@ -8,4 +8,5 @@ export * from "./FloatingActionButton";
 export * from "./IconButton";
 export * from "./Input";
 export * from "./Spacer";
+export * from "./SettingsControls";
 

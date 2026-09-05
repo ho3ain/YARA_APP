@@ -144,7 +144,23 @@ export const Routes = {
     /** Read-only account facts + the quiet exits (care network, logout). */
     Details: "Account.Details",
     Settings: "Account.Settings",
-    Theme: "Account.Settings.Theme",
+  },
+
+  /**
+   * Settings surfaces (SET-001..014). Mounted in `AccountStackNavigator` — the
+   * same stack the Profile tab is — because they are account screens, not a
+   * separate flow; `Treatment.Settings` also lands on the hub rather than on the
+   * placeholder that used to be there.
+   */
+  Settings: {
+    Hub: "Settings.Hub",
+    Appearance: "Settings.Appearance",
+    Preferences: "Settings.Preferences",
+    Notifications: "Settings.Notifications",
+    Security: "Settings.Security",
+    Consents: "Settings.Consents",
+    Data: "Settings.Data",
+    Health: "Settings.Health",
   },
 
   /**

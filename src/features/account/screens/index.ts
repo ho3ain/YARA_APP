@@ -5,5 +5,3 @@ export { CreateCaregiverProfileScreen } from "./CreateCaregiverProfileScreen";
 export { EditCaregiverProfileScreen } from "./EditCaregiverProfileScreen";
 export { ProfileHomeScreen } from "./ProfileHomeScreen";
 export { AccountDetailsScreen } from "./AccountDetailsScreen";
-export { AccountSettingsScreen } from "./AccountSettingsScreen";
-export { ThemeSettingsScreen } from "./ThemeSettingsScreen";
