@@ -1,0 +1,208 @@
+import {
+  buildReminderContent,
+  reconcileLocalNotifications,
+  scheduleLocalNotificationForOccurrence,
+} from "@/src/app/offline/localNotifications";
+import {
+  REMINDER_CHANNEL_ID,
+  syncReminderChannel,
+} from "./notificationChannel";
+
+import type { NotificationSettings } from "./types";
+
+/**
+ * Notification settings → native call, as far as a JS test can reach.
+ *
+ * What is verified here is the part the app owns and can get wrong: which
+ * channel object is handed to Android (importance, sound, lock-screen
+ * visibility), what text a reminder carries, whether a nudge is scheduled and
+ * when it is cancelled, and that a stale occurrence is not scheduled at all.
+ * Whether the OS then delivers the notification is not verifiable in this
+ * environment and is not claimed anywhere — the UI says "depends on the device".
+ */
+const mockChannelCalls: Array<{ id: string; config: Record<string, unknown> }> = [];
+const mockScheduled: Array<{ identifier: string; trigger: Record<string, unknown>; content: Record<string, unknown> }> = [];
+const mockCancelled: string[] = [];
+let mockAlreadyScheduled: Array<{ identifier: string }> = [];
+
+jest.mock("expo-notifications", () => ({
+  setNotificationHandler: jest.fn(),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  setBadgeCountAsync: jest.fn(async () => undefined),
+  getNotificationCategoriesAsync: jest.fn(async () => []),
+  setNotificationChannelAsync: jest.fn(async (id: string, config: Record<string, unknown>) => {
+    mockChannelCalls.push({ id, config });
+  }),
+  scheduleNotificationAsync: jest.fn(async (request: { identifier?: string; trigger?: Record<string, unknown>; content?: Record<string, unknown> }) => {
+    mockScheduled.push({
+      identifier: request.identifier ?? "",
+      trigger: request.trigger ?? {},
+      content: request.content ?? {},
+    });
+    return request.identifier ?? "id";
+  }),
+  cancelScheduledNotificationAsync: jest.fn(async (id: string) => {
+    mockCancelled.push(id);
+  }),
+  getAllScheduledNotificationsAsync: jest.fn(async () => mockAlreadyScheduled),
+  AndroidNotificationVisibility: { PUBLIC: 1, SECRET: -1000, PRIVATE: 0 },
+  SchedulableTriggerInputTypes: { DATE: "date", TIME_INTERVAL: "timeInterval" },
+  AndroidImportance: { MIN: 0, LOW: 1, DEFAULT: 3, HIGH: 4, MAX: 5 },
+  getPermissionsAsync: jest.fn(async () => ({ status: "granted", granted: true })),
+}));
+
+import { Platform } from "react-native";
+
+// The modules under test branch on `Platform.OS`, and the channel fields they
+// write are Android-only. Mutating the shared Platform object (rather than
+// mocking `react-native`) keeps the rest of the RN preset intact.
+Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+
+
+let mockState = {
+  notifications: {
+    reminder_style: "standard",
+    hide_medication_name: false,
+    repeat_interval_minutes: null,
+  },
+  local: { reminder_sound: "default" },
+} as never;
+
+jest.mock("@/src/app/state/settingsStore", () => ({
+  useSettingsStore: { getState: () => mockState },
+}));
+
+const occurrence = (overrides: Record<string, unknown> = {}) =>
+  ({
+    occurrence_id: "o1",
+    reminder_id: "r1",
+    patient_id: "p1",
+    due_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    status: "PENDING",
+    reminder: { entity: { custom_name: "لوزارتان ۵۰" } },
+    ...overrides,
+  }) as never;
+
+function settings(patch: Partial<NotificationSettings>): NotificationSettings {
+  return {
+    email_enabled: true,
+    push_enabled: true,
+    sms_enabled: false,
+    category_product_news: true,
+    category_health_tips: true,
+    category_rewards: true,
+    category_offers: true,
+    hide_medication_name: false,
+    reminder_style: "standard",
+    repeat_interval_minutes: null,
+    ...patch,
+  } as NotificationSettings;
+}
+
+beforeEach(() => {
+  mockChannelCalls.length = 0;
+  mockScheduled.length = 0;
+  mockCancelled.length = 0;
+  mockAlreadyScheduled = [];
+  mockState = {
+    notifications: settings({}),
+    local: { reminder_sound: "default" },
+  } as never;
+});
+
+describe("reminder channel", () => {
+  it("gives the channel the style and the privacy rule", async () => {
+    await syncReminderChannel(
+      settings({ reminder_style: "fullscreen", hide_medication_name: true }),
+      "default",
+    );
+    const channel = mockChannelCalls[0]!;
+    expect(channel.id).toBe(REMINDER_CHANNEL_ID);
+    expect(channel.config.importance).toBe(5); // MAX — heads-up and bypasses DND
+    expect(channel.config.lockscreenVisibility).toBe(-1000); // SECRET
+    expect(channel.config.sound).toBe("default");
+  });
+
+  it("silences the channel without faking a sound file", async () => {
+    await syncReminderChannel(settings({ reminder_style: "standard" }), "none");
+    const config = mockChannelCalls[0]!.config;
+    expect(config.sound).toBeNull();
+    expect(config.vibrationPattern).toEqual([]);
+    expect(config.enableVibrate).toBe(false);
+  });
+
+  it("keeps the reminder text visible on the lock screen when names are not hidden", async () => {
+    await syncReminderChannel(settings({ hide_medication_name: false }), "default");
+    expect(mockChannelCalls[0]!.config.lockscreenVisibility).toBe(1); // PUBLIC
+  });
+});
+
+describe("reminder content", () => {
+  it("names the medication unless the account hides it", () => {
+    expect(buildReminderContent(occurrence(), false).title).toContain("لوزارتان");
+    const hidden = buildReminderContent(occurrence(), true);
+    expect(JSON.stringify(hidden)).not.toContain("لوزارتان");
+    expect(hidden.title).toBe("یادآور");
+  });
+});
+
+describe("scheduling", () => {
+  it("sweeps a nudge whose reminder is no longer coming", async () => {
+    mockAlreadyScheduled = [{ identifier: "salamat-reminder-nudge-stale" }];
+    await reconcileLocalNotifications([]);
+    expect(mockCancelled).toContain("salamat-reminder-nudge-stale");
+  });
+
+  it("does not schedule an instant that has already passed", async () => {
+    await scheduleLocalNotificationForOccurrence(
+      occurrence({ due_at: new Date(Date.now() - 60_000).toISOString() }),
+    );
+    expect(mockScheduled).toHaveLength(0);
+  });
+
+  it("schedules the reminder on the reminder channel, with a deep link", async () => {
+    await scheduleLocalNotificationForOccurrence(occurrence());
+    expect(mockScheduled).toHaveLength(1);
+    const [first] = mockScheduled;
+    expect(first!.trigger.type).toBe("date");
+    expect(first!.trigger.channelId).toBe(REMINDER_CHANNEL_ID);
+    expect(first!.content.data).toMatchObject({ occurrence_id: "o1" });
+    expect(String((first!.content.data as Record<string, unknown>).deep_link)).toContain(
+      "salamat://today/reminder/o1",
+    );
+  });
+
+  it("adds a repeating nudge only when an interval is chosen", async () => {
+    mockState = {
+      notifications: settings({ repeat_interval_minutes: 15 }),
+      local: { reminder_sound: "default" },
+    } as never;
+    await scheduleLocalNotificationForOccurrence(occurrence());
+    expect(mockScheduled).toHaveLength(2);
+    const nudge = mockScheduled[1]!;
+    expect(nudge.trigger.type).toBe("timeInterval");
+    expect(nudge.trigger.repeats).toBe(true);
+    expect(Number(nudge.trigger.seconds)).toBeGreaterThanOrEqual(15 * 60);
+  });
+
+  it("cancels the nudge when the interval is turned off", async () => {
+    mockState = {
+      notifications: settings({ repeat_interval_minutes: null }),
+      local: { reminder_sound: "default" },
+    } as never;
+    await scheduleLocalNotificationForOccurrence(occurrence());
+    expect(mockCancelled).toContain("salamat-reminder-nudge-o1");
+  });
+});
+
+describe("reconciliation on app start", () => {
+  it("re-schedules what the OS no longer holds and drops stale rows", async () => {
+    // An identifier the OS still holds for a reminder that is no longer in the
+    // list — a plan deleted or completed elsewhere — must not keep firing.
+    mockAlreadyScheduled = [{ identifier: "salamat-reminder-nudge-gone" }];
+    await reconcileLocalNotifications([occurrence({ occurrence_id: "o2" })]);
+    expect(mockScheduled.some((item) => item.identifier.includes("o2"))).toBe(true);
+    expect(mockCancelled).toContain("salamat-reminder-nudge-gone");
+  });
+});

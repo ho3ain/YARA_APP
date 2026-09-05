@@ -44,8 +44,9 @@ Notifications.setNotificationHandler({
   },
 });
 
-const identifierFor = (occurrenceId: string) => `salamat-reminder-${occurrenceId}`;
-const nudgeIdentifierFor = (occurrenceId: string) => `salamat-reminder-nudge-${occurrenceId}`;
+const REMINDER_ID_PREFIX = "salamat-reminder-";
+const identifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}${occurrenceId}`;
+const nudgeIdentifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}nudge-${occurrenceId}`;
 
 /** Title/body for one occurrence, honouring the privacy setting. */
 export function buildReminderContent(occurrence: ReminderOccurrence, hideName: boolean) {
@@ -148,6 +149,7 @@ export async function cancelLocalNotificationForOccurrence(occurrenceId: string)
 export async function reconcileLocalNotifications(occurrences: ReminderOccurrence[]) {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const scheduledIds = new Set(scheduled.map((item) => item.identifier));
+  const kept = new Set<string>();
 
   for (const occurrence of occurrences) {
     const identifier = identifierFor(occurrence.occurrence_id);
@@ -164,8 +166,25 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
     }
 
     const triggerDate = new Date(occurrence.override_time || occurrence.due_at);
-    if (triggerDate.getTime() > Date.now() && !scheduledIds.has(identifier)) {
+    if (triggerDate.getTime() <= Date.now()) continue;
+
+    kept.add(identifier);
+    kept.add(nudge);
+
+    if (!scheduledIds.has(identifier)) {
       await scheduleLocalNotificationForOccurrence(occurrence);
+    }
+  }
+
+  // Anything the OS still holds for a reminder that is no longer pending has to
+  // go, even when the occurrence itself is absent from the response: a plan
+  // deleted overnight leaves a repeating nudge behind, and that is the one
+  // notification the user can neither explain nor stop.
+  for (const item of scheduled) {
+    if (item.identifier.startsWith(REMINDER_ID_PREFIX) && !kept.has(item.identifier)) {
+      await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
+        () => undefined,
+      );
     }
   }
 }

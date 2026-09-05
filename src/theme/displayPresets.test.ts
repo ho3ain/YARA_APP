@@ -6,12 +6,12 @@ import { lightTheme } from "./light";
  * every component already reads — not to a settings screen's local styles.
  * These assertions are what "applies everywhere" means concretely.
  */
-const BASE = {
-  yaraTheme: "default",
+const BASE: Parameters<typeof applyDisplayPresets>[1] = {
+  yaraTheme: "classic",
   reduceMotion: false,
   highContrast: false,
   largeTouchTargets: false,
-} as const;
+};
 
 function fontSize(theme: ReturnType<typeof applyDisplayPresets>) {
   const ramp = theme.typography as unknown as Record<

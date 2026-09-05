@@ -11,7 +11,7 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
@@ -24,6 +24,7 @@ import { AppearanceScreen } from "./screens/AppearanceScreen";
 import { NotificationSettingsScreen } from "./screens/NotificationSettingsScreen";
 import { SecuritySettingsScreen } from "./screens/SecuritySettingsScreen";
 import { ConsentSettingsScreen } from "./screens/ConsentSettingsScreen";
+import { PreferencesScreen } from "./screens/PreferencesScreen";
 
 const mockNavigate = jest.fn((..._args: unknown[]) => undefined);
 let mockTheme = lightTheme;
@@ -356,5 +357,66 @@ describe("ConsentSettingsScreen", () => {
         { purpose: "survey", granted: true, policy_version: "v1.1" },
       ]);
     });
+  });
+});
+
+describe("rows that follow the account preference", () => {
+  it("reflects the unit, catalog and language the account has", async () => {
+    const read = (settingsApi as unknown as { read: jest.Mock }).read;
+    read.mockResolvedValue({
+      timezone: null,
+      clock_format: "24h",
+      weight_unit: "kg",
+      height_unit: "cm",
+      recorded_time_policy: "scheduled",
+      show_continuous_trends: false,
+      country_code: "IR",
+      preferred_language: "fa",
+      updated_at: 1,
+    });
+
+    const metric = renderScreen(<PreferencesScreen />);
+    await waitFor(() => expect(screen.getByText("واحد وزن")).toBeTruthy());
+    expect(screen.getByText("کیلوگرم")).toBeTruthy();
+    expect(screen.getByText("سانتی‌متر")).toBeTruthy();
+    metric.unmount();
+
+    // The same screen with an imperial account: API → store → row. A settings
+    // row that keeps its old label after the account changes is the failure this
+    // pins, so both the row and the store have to agree.
+    read.mockResolvedValue({
+      timezone: null,
+      clock_format: "24h",
+      weight_unit: "lb",
+      height_unit: "ft_in",
+      recorded_time_policy: "actual",
+      show_continuous_trends: false,
+      country_code: "IR",
+      preferred_language: "en",
+      updated_at: 2,
+    });
+    useSettingsStore.setState((state) => ({
+      server: { ...state.server, weight_unit: "kg", height_unit: "cm" },
+    }));
+    renderScreen(<PreferencesScreen />);
+    await waitFor(() => expect(screen.getByText("پوند")).toBeTruthy());
+    expect(screen.getByText(/فوت/)).toBeTruthy();
+    expect(useSettingsStore.getState().server.height_unit).toBe("ft_in");
+    expect(screen.getByText("ایران")).toBeTruthy();
+  });
+
+  it("prints the version the build actually carries", async () => {
+    const appJson = require("../../../app.json") as {
+      expo: { version: string; name: string };
+    };
+    renderScreen(<ConsentSettingsScreen />);
+    await waitFor(() => expect(screen.getByText("حریم خصوصی و رضایت‌نامه‌ها")).toBeTruthy());
+
+    const digits = appJson.expo.version.replace(
+      /\d/g,
+      (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)],
+    );
+    expect(screen.getByText(`نسخه ${digits}`)).toBeTruthy();
+    expect(appJson.expo.version).toBe("1.211.12");
   });
 });

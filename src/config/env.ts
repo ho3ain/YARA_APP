@@ -6,6 +6,8 @@
  */
 
 import Constants from "expo-constants";
+
+import { APP_NAME, APP_VERSION } from "./version";
 import { Platform } from "react-native";
 
 const DEFAULT_DEV_API_URL = Platform.OS === "android"
@@ -31,7 +33,7 @@ function resolveApiBaseUrl(): string {
 
 export const env = {
   apiBaseUrl: resolveApiBaseUrl(),
-  appName: Constants.expoConfig?.name ?? "Salamat",
-  appVersion: Constants.expoConfig?.version ?? "1.0.0",
+  appName: APP_NAME,
+  appVersion: APP_VERSION,
   isDev: __DEV__,
 } as const;

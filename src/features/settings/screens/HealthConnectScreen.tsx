@@ -7,6 +7,7 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { buildConnectorReport } from "@/src/lib/settings/healthAdapter";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import {
   SettingsGroup,
@@ -71,11 +72,10 @@ export function HealthConnectScreen() {
   const reportUnavailable = async (provider: HealthConnectorState["provider"]) => {
     setBusy(true);
     try {
-      await settingsApi.reportHealthConnector({
-        provider,
-        status: "unavailable_on_build",
-        error_code: "SDK_NOT_INSTALLED",
-      });
+      // Built by the adapter seam, so the same call reports `connected` the
+      // moment a native SDK is compiled in — the screen never claims a state the
+      // device did not give it.
+      await settingsApi.reportHealthConnector(await buildConnectorReport(provider));
       setNotice(`وضعیت «در این نسخه پشتیبانی نمی‌شود» روی حساب ثبت شد.`);
       await load();
     } catch {

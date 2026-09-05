@@ -3,8 +3,11 @@ import {
   chartSummaryDisplay,
 } from "./progressChartModel";
 
-import type { ProgressChart } from "../types/progress.types";
 import type { MeasurementUnits } from "@/src/lib/settings/measurementUnits";
+
+// The read-model type is taken from the function under test, so this file does
+// not duplicate the API surface it has to satisfy.
+type ProgressChart = Parameters<typeof buildChartViewModel>[0];
 
 const METRIC: MeasurementUnits = { weight_unit: "kg", height_unit: "cm" };
 const IMPERIAL: MeasurementUnits = { weight_unit: "lb", height_unit: "ft_in" };
