@@ -1,4 +1,10 @@
-import { formatClockTime, formatHeight, formatWeight, selectRecordedAt } from "./format";
+import {
+  deviceIs24Hour,
+  formatClockTime,
+  formatHeight,
+  formatWeight,
+  selectRecordedAt,
+} from "./format";
 
 /**
  * Preferences that change what the app *shows*.
@@ -49,5 +55,18 @@ describe("unit preferences", () => {
     expect(selectRecordedAt(record, "scheduled")).toBe("2026-09-05T06:30:00Z");
     expect(selectRecordedAt(record, "actual")).toBe("2026-09-05T07:12:00Z");
     expect(selectRecordedAt({ taken_at: "x" }, "scheduled")).toBe("x");
+  });
+});
+
+describe("deviceIs24Hour", () => {
+  it("reads the locale default instead of assuming it", () => {
+    // The assertion is about the probe being a boolean derived from `Intl`, not
+    // about which one this environment prefers: both are valid answers, and a
+    // fixed `true` is exactly what this helper replaced.
+    expect(typeof deviceIs24Hour()).toBe("boolean");
+    const probe = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).formatToParts(
+      new Date(2026, 0, 1, 21, 0),
+    );
+    expect(deviceIs24Hour()).toBe(!probe.some((part) => part.type === "dayPeriod"));
   });
 });

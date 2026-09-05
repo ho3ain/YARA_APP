@@ -4,6 +4,8 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+import { deviceIs24Hour, formatClockTime, toPersianDigits } from "@/src/lib/settings/format";
+import { useSettingsStore } from "@/src/app/state/settingsStore";
 
 interface Props {
   item: ReminderOccurrence;
@@ -16,8 +18,17 @@ interface Props {
 
 export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions }: Props) {
   const theme = useAppTheme();
-  
-  const time = new Date(item.due_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  const clockFormat = useSettingsStore((state) => state.server.clock_format);
+
+  // The hour the row shows is the *account's* clock format, not the device
+  // locale's: a Tehran account opened on a Berlin-configured phone used to read
+  // the wrong meridiem for the same dose. `formatClockTime` returns the digits
+  // and the marker separately so the existing layout (and its RTL mirroring) is
+  // untouched.
+  const { time, period } = formatClockTime(item.due_at, {
+    clockFormat: clockFormat,
+    deviceIs24Hour: deviceIs24Hour(),
+  });
   const isMeasurement = item.reminder?.entity_type === "measurement_plan";
   const isActivity = item.reminder?.entity_type === "activity_plan";
   const isSymptom = item.reminder?.entity_type === "symptom_plan";
@@ -45,7 +56,7 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
       ]}
     >
       <View style={styles.timeLine}>
-        <AppText variant="bodyMd" weight="bold" color="primary">{time}</AppText>
+        <AppText variant="bodyMd" weight="bold" color="primary">{toPersianDigits(time)}{period ? ` ${period}` : ""}</AppText>
       </View>
       
       <View style={styles.content}>

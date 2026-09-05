@@ -34,6 +34,27 @@ export function formatClockTime(
   };
 }
 
+/**
+ * What the device itself wants for a clock.
+ *
+ * Deliberately probed through `Intl` rather than assumed: RN gives no JS-readable
+ * copy of Android's per-app "use 24-hour clock" switch, and hard-coding `true`
+ * would quietly override the account setting on every 12-hour device. This reads
+ * the locale default, which is the closest honest answer — and when the user
+ * picks 12h/24h in Preferences explicitly, that choice wins and this is not
+ * consulted at all.
+ */
+export function deviceIs24Hour(date: Date = new Date()): boolean {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).formatToParts(
+      new Date(date.getFullYear(), date.getMonth(), date.getDate(), 21, 0),
+    );
+    return !parts.some((part) => part.type === "dayPeriod");
+  } catch {
+    return true;
+  }
+}
+
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
 
 /**
