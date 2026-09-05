@@ -1,0 +1,153 @@
+import { useMemo } from "react";
+
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
+
+import {
+  useCaregiverProfile,
+  usePatientProfileWithCompletion,
+} from "./useAccount";
+
+/**
+ * Who the Profile hub is showing.
+ *
+ * Every field comes from a source the app already has: `authStore` (the signed-in
+ * account), `accountStore.selfPatient` (the patient record, hydrated at login) and
+ * the existing caregiver-profile query. The only request this adds is the
+ * backend's completion score — asked for *only* when a patient profile exists, and
+ * deliberately never recomputed here, because "complete" is defined by
+ * `ProfileCompletionService` in the API, not by the client.
+ */
+export type ProfileIdentity = {
+  displayName: string;
+  nickname: string | null;
+  email: string;
+  roleLabel: string;
+  /** The raw auth role — care of the routes that only some roles can reach. */
+  role: string | null;
+  /** A profile record exists, so it can be edited. */
+  editTarget: "patient" | "caregiver" | null;
+  /** No record yet → the hub offers «تکمیل پروفایل» into the existing flow. */
+  createTarget: "patient" | "caregiver" | null;
+  /**
+   * `null` while unknown (no record, or the score could not be read) — the hub
+   * shows no warning in that case rather than inventing one.
+   */
+  completion: { percentage: number; isComplete: boolean } | null;
+  avatar: {
+    display_name: string;
+    profile_picture_url: string | null;
+    avatar_color: string | null;
+    avatar_icon: string | null;
+    is_self: boolean;
+  };
+  /** «۱۲ خرداد ۱۴۰۴» from the record's `created_at`, or null. */
+  memberSince: string | null;
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  patient: "بیمار",
+  caregiver: "مراقب",
+  pharmacist: "داروساز",
+  doctor: "پزشک",
+  admin: "مدیر",
+  support: "پشتیبانی",
+};
+
+export function roleLabelFor(role: string | null | undefined): string {
+  if (!role) return "کاربر";
+  return ROLE_LABELS[role] ?? role;
+}
+
+function joinName(first?: string | null, last?: string | null): string {
+  return `${first ?? ""} ${last ?? ""}`.trim();
+}
+
+export function useProfileIdentity(): {
+  identity: ProfileIdentity;
+  /** A caregiver name has not arrived yet — the hub keeps its layout steady. */
+  isResolvingName: boolean;
+} {
+  const accountInfo = useAccountStore((state) => state.accountInfo);
+  const selfPatient = useAccountStore((state) => state.selfPatient);
+  const user = useAuthStore((state) => state.user);
+
+  const role = accountInfo?.role ?? user?.role ?? null;
+  const isPatient = role === "patient";
+  const isCaregiver = role === "caregiver";
+  const email = accountInfo?.email ?? user?.email ?? "";
+
+  const caregiver = useCaregiverProfile(isCaregiver);
+  const completion = usePatientProfileWithCompletion(
+    isPatient && Boolean(selfPatient),
+  );
+
+  const patientName = joinName(selfPatient?.first_name, selfPatient?.last_name);
+  const caregiverName = joinName(
+    caregiver.data?.first_name,
+    caregiver.data?.last_name,
+  );
+  const displayName =
+    (isPatient ? patientName : isCaregiver ? caregiverName : "") || email || "کاربر";
+
+  const identity = useMemo<ProfileIdentity>(
+    () => ({
+      displayName,
+      nickname: isPatient ? selfPatient?.nickname?.trim() || null : null,
+      email,
+      role,
+      roleLabel: roleLabelFor(role),
+      editTarget: isPatient
+        ? selfPatient
+          ? "patient"
+          : null
+        : isCaregiver && caregiver.data
+          ? "caregiver"
+          : null,
+      createTarget:
+        (isPatient || isCaregiver) && !(isPatient ? selfPatient : caregiver.data)
+          ? isPatient
+            ? "patient"
+            : "caregiver"
+          : null,
+      completion:
+        completion.data && !completion.isError
+          ? {
+              percentage: completion.data.profile_completion.percentage,
+              isComplete: completion.data.profile_completion.isComplete,
+            }
+          : null,
+      avatar: {
+        display_name: displayName,
+        profile_picture_url:
+          selfPatient?.profile_picture_url ??
+          caregiver.data?.profile_picture_url ??
+          null,
+        avatar_color: selfPatient?.avatar_color ?? null,
+        avatar_icon: selfPatient?.avatar_icon ?? null,
+        is_self: true,
+      },
+      // The profile record's own timestamp, or the account's if a role has no
+      // patient profile to read (the auth record carries `created_at` too).
+      memberSince: formatJalaliDayFa(selfPatient?.created_at ?? user?.created_at),
+    }),
+    [
+      caregiver.data,
+      completion.data,
+      completion.isError,
+      displayName,
+      email,
+      isCaregiver,
+      isPatient,
+      role,
+      selfPatient,
+      user?.created_at,
+    ],
+  );
+
+  return {
+    identity,
+    isResolvingName: isCaregiver && caregiver.isPending && !caregiver.data,
+  };
+}

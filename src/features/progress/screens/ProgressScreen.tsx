@@ -63,6 +63,15 @@ export function ProgressScreen() {
   const setTab = useProgressStore((state) => state.setTab);
   const setMode = useProgressStore((state) => state.setMode);
 
+  // Reached from the Profile hub, Progress is a full-screen flow, so the header
+  // owes the user a way out. The parent is the root stack: its index says whether
+  // something is underneath this flow (pushed from Profile) or not (Progress
+  // mounted as a root of its own) — and only then is a back control rendered.
+  const canReturnToCaller = (navigation.getParent()?.getState()?.index ?? 0) > 0;
+  const handleBack = useCallback(() => {
+    navigation.getParent()?.goBack();
+  }, [navigation]);
+
   const [pickerOpen, setPickerOpen] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
   const [openMenuSection, setOpenMenuSection] = useState<string | null>(null);
@@ -217,6 +226,7 @@ export function ProgressScreen() {
         onOpenPersons={() => setPickerOpen(true)}
         onExport={() => setExportSheetOpen(true)}
         onViewOnline={() => navigation.navigate(Routes.Progress.OnlineView)}
+        onBack={canReturnToCaller ? handleBack : undefined}
       />
 
       <ProgressTabs

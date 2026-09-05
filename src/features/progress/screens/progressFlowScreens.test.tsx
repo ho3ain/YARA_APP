@@ -319,9 +319,9 @@ describe("export as PDF", () => {
     expect(mockExportPdf).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the bottom tab bar for the flow", async () => {
+  it("never touches the tab bar — Progress is a flow, not a tab", async () => {
     await openExport();
-    expect(mockSetOptions).toHaveBeenCalledWith({ tabBarStyle: { display: "none", height: 0 } });
+    expect(mockSetOptions).not.toHaveBeenCalled();
   });
 });
 
@@ -451,9 +451,9 @@ describe("view online — issuing a code", () => {
     await waitFor(() => expect(mockRedeemShareCode).toHaveBeenCalledWith("480213"));
   });
 
-  it("hides the bottom tab bar here too", async () => {
+  it("leaves the tab bar alone here too", async () => {
     await openOnline();
-    expect(mockSetOptions).toHaveBeenCalledWith({ tabBarStyle: { display: "none", height: 0 } });
+    expect(mockSetOptions).not.toHaveBeenCalled();
   });
 });
 
@@ -472,7 +472,7 @@ describe("customize the view", () => {
     expect(screen.getByText("وضعیت روزانهٔ داروها")).toBeTruthy();
     expect(screen.getByLabelText("پنهان کردن درصد مصرف داروها")).toBeTruthy();
     expect(screen.getByLabelText("پنهان کردن وضعیت روزانهٔ داروها")).toBeTruthy();
-    expect(mockSetOptions).toHaveBeenCalledWith({ tabBarStyle: { display: "none", height: 0 } });
+    expect(mockSetOptions).not.toHaveBeenCalled();
   });
 
   it("does not offer a save until something actually changed", async () => {

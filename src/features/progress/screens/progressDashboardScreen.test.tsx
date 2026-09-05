@@ -37,6 +37,10 @@ const mockPatchSection = jest.fn();
 const mockToastShow = jest.fn();
 const mockNavigate = jest.fn();
 const mockSetOptions = jest.fn();
+const mockParentGoBack = jest.fn();
+// The index of Progress inside its parent navigator: `> 0` means the flow was
+// pushed over something (the Profile hub), so the dashboard owes a way out.
+const mockParentIndex = { current: 0 };
 const mockIsConnected = { current: true };
 
 let mockTheme = lightTheme;
@@ -60,7 +64,11 @@ jest.mock("@react-navigation/native", () => ({
     navigate: (...args: unknown[]) => mockNavigate(...args),
     setOptions: (...args: unknown[]) => mockSetOptions(...args),
     goBack: jest.fn(),
-    getParent: () => ({ setOptions: (...args: unknown[]) => mockSetOptions(...args) }),
+    getParent: () => ({
+      setOptions: (...args: unknown[]) => mockSetOptions(...args),
+      getState: () => ({ index: mockParentIndex.current }),
+      goBack: () => mockParentGoBack(),
+    }),
   }),
 }));
 
@@ -174,6 +182,25 @@ describe("header, tabs and chrome", () => {
     expect(new Set(roles.map((node) => node.props.accessibilityLabel))).toEqual(
       new Set(["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]),
     );
+  });
+
+  it("offers no way out when the dashboard is a root of the app", async () => {
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("پیشرفت سلامت")).toBeTruthy());
+    expect(screen.queryByLabelText("بازگشت به پروفایل")).toBeNull();
+  });
+
+  it("gives the flow a way back when it was opened from another screen", async () => {
+    // Pushed from the Profile hub → the root stack has something to pop.
+    mockParentIndex.current = 1;
+    try {
+      renderScreen();
+      await waitFor(() => expect(screen.getByText("پیشرفت سلامت")).toBeTruthy());
+      fireEvent.press(screen.getByLabelText("بازگشت به پروفایل"));
+      expect(mockParentGoBack).toHaveBeenCalledTimes(1);
+    } finally {
+      mockParentIndex.current = 0;
+    }
   });
 
   it("marks the active tab and re-reads when another one is tapped", async () => {

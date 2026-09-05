@@ -1,46 +1,56 @@
 import { Ionicons } from "@expo/vector-icons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import React from "react";
+import React, { useMemo } from "react";
+import type { ComponentType } from "react";
 import { Platform } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import { Routes } from "../routes";
 import type { MainTabParamList } from "../types";
+import {
+  MAIN_TAB_BAR_DIRECTION,
+  MAIN_TABS,
+  mainTabIcon,
+  type MainTabRoute,
+} from "../mainTabs";
 
-import { ProgressStackNavigator } from "./ProgressStackNavigator";
+import { AccountStackNavigator } from "./AccountStackNavigator";
 import { SupportStackNavigator } from "./SupportStackNavigator";
 import { TodayStackNavigator } from "./TodayStackNavigator";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-type TabIconName = React.ComponentProps<typeof Ionicons>["name"];
-
-function getTabIconName(
-  routeName: keyof MainTabParamList,
-  focused: boolean,
-): TabIconName {
-  switch (routeName) {
-    case Routes.Tabs.Today:
-      return focused ? "calendar" : "calendar-outline";
-
-    case Routes.Tabs.Progress:
-      return focused ? "bar-chart" : "bar-chart-outline";
-
-    case Routes.Tabs.Support:
-      return focused ? "heart" : "heart-outline";
-
-    case Routes.Tabs.Treatment:
-      return focused ? "medical" : "medical-outline";
-
-    default:
-      return focused ? "ellipse" : "ellipse-outline";
-  }
-}
+/**
+ * Every tab's screen, keyed by the route name `MAIN_TABS` declares.
+ *
+ * The order of the bar itself comes from `MAIN_TABS` (see
+ * `src/navigation/mainTabs.ts`) so the visual RTL order, the a11y order and the
+ * route names live in exactly one place.
+ */
+const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
+  [Routes.Tabs.Today]: TodayStackNavigator,
+  [Routes.Tabs.Support]: SupportStackNavigator,
+  [Routes.Tabs.Treatment]: TreatmentStackNavigator,
+  [Routes.Tabs.Profile]: AccountStackNavigator,
+};
 
 export function BottomTabsNavigator() {
   const theme = useAppTheme();
+
+  const tabBarStyle = useMemo(
+    () => ({
+      flexDirection: MAIN_TAB_BAR_DIRECTION,
+      height: Platform.OS === "ios" ? 88 : 64,
+      paddingBottom: Platform.OS === "ios" ? 28 : 10,
+      paddingTop: 8,
+      backgroundColor: theme.colors.background.surface,
+      borderTopColor: theme.colors.border.primary,
+      borderTopWidth: 1,
+    }),
+    [theme.colors.background.surface, theme.colors.border.primary],
+  );
 
   return (
     <Tab.Navigator
@@ -50,14 +60,7 @@ export function BottomTabsNavigator() {
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.colors.action.primary,
         tabBarInactiveTintColor: theme.colors.text.tertiary,
-        tabBarStyle: {
-          height: Platform.OS === "ios" ? 88 : 64,
-          paddingBottom: Platform.OS === "ios" ? 28 : 10,
-          paddingTop: 8,
-          backgroundColor: theme.colors.background.surface,
-          borderTopColor: theme.colors.border.primary,
-          borderTopWidth: 1,
-        },
+        tabBarStyle,
         tabBarLabelStyle: {
           fontFamily: theme.typography.fontFamily.persian,
           fontSize: 12,
@@ -65,36 +68,21 @@ export function BottomTabsNavigator() {
         },
         tabBarIcon: ({ focused, color, size }) => (
           <Ionicons
-            name={getTabIconName(route.name, focused)}
+            name={mainTabIcon(route.name, focused)}
             size={size}
             color={color}
           />
         ),
       })}
     >
-      <Tab.Screen
-        name={Routes.Tabs.Today}
-        component={TodayStackNavigator}
-        options={{ tabBarLabel: "امروز" }}
-      />
-
-      <Tab.Screen
-        name={Routes.Tabs.Progress}
-        component={ProgressStackNavigator}
-        options={{ tabBarLabel: "پیشرفت" }}
-      />
-
-      <Tab.Screen
-        name={Routes.Tabs.Support}
-        component={SupportStackNavigator}
-        options={{ tabBarLabel: "پشتیبانی" }}
-      />
-
-      <Tab.Screen
-        name={Routes.Tabs.Treatment}
-        component={TreatmentStackNavigator}
-        options={{ tabBarLabel: "درمان" }}
-      />
+      {MAIN_TABS.map((tab) => (
+        <Tab.Screen
+          key={tab.route}
+          name={tab.route}
+          component={TAB_COMPONENTS[tab.route]}
+          options={{ tabBarLabel: tab.label }}
+        />
+      ))}
     </Tab.Navigator>
   );
 }

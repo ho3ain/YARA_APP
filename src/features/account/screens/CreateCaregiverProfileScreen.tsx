@@ -141,7 +141,7 @@ export function CreateCaregiverProfileScreen() {
         <>
           <AppText variant="bodyMd" color="secondary">
             همه‌ی موارد در این صفحه اختیاری است. می‌توانید بعداً از بخش
-            «حساب کاربری» پروفایل خود را کامل کنید.
+            «پروفایل» پروفایل خود را کامل کنید.
           </AppText>
           <Spacer size={12} />
         </>

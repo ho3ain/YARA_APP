@@ -19,7 +19,6 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { toPersianDigits } from "@/src/utils/digits";
 
-import { useHideTabBar } from "../hooks/useHideTabBar";
 import { ProgressChartGrid } from "../components/charts/ProgressChartGrid";
 import { ProgressListView } from "../components/list/ProgressListView";
 import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
@@ -44,7 +43,6 @@ export function ProgressGrantedViewScreen() {
   const route = useRoute<Route>();
   const code = route.params?.code ?? "";
   const direction = useChartDirection();
-  useHideTabBar();
 
   const [tab, setTab] = useState<ProgressTab>("medications");
   const [mode, setMode] = useState<"list" | "charts">("list");

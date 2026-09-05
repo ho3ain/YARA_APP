@@ -9,8 +9,8 @@
  *
  *  ⚠️ PHASE RULE (read before adding any navigate() call):
  *  Root.Loading / Root.Auth / Root.Pin / Root.Account / Root.CareNetwork /
- *  Root.Main are PHASE ROUTES — each is mounted ONLY while its phase is
- *  active (see RootNavigator). Navigating to a phase route that is not
+ *  Root.Progress / Root.Main are PHASE ROUTES — each is mounted ONLY while its
+ *  phase is active (see RootNavigator). Navigating to a phase route that is not
  *  mounted in the current phase is a runtime error
  *  ("The action 'NAVIGATE' ... was not handled by any navigator").
  *  Phase transitions (login success, onboarding completion, logout, PIN
@@ -21,15 +21,22 @@
  *  (React Navigation: "If you're using conditional rendering, navigation
  *   will happen automatically and you shouldn't navigate manually.")
  *
- * Hierarchy (Phase 2 v3, post auth/account redesign):
+ * Hierarchy (Phase 2 v3 + Profile hub):
  *
  *   RootNavigator
  *    ├── Root.Loading      (session restore in progress)
  *    ├── Root.Auth         (AuthNavigator: Login / Register / ForgotPassword)
  *    ├── Root.Pin          (app PIN lock)
- *    ├── Root.Account      (AccountStackNavigator: Onboarding, Create*, Edit*, Home, Settings, Theme)
+ *    ├── Root.Account      (AccountStackNavigator: Onboarding, Create*, Edit*) —
+ *    │                      mounted while the onboarding phase is active. During
+ *    │                      "main" the same navigator IS the Profile tab, so it is
+ *    │                      deliberately not mounted twice.
  *    ├── Root.CareNetwork  (CareNetworkStackNavigator: connections)
- *    └── Root.Main         (BottomTabs: Today / Progress / Support / Treatment)
+ *    ├── Root.Progress     (ProgressStackNavigator: health dashboard + its flows)
+ *    │                      Opened from the Profile hub. Progress is no longer a
+ *    │                      bottom tab, so it behaves as a full-screen flow —
+ *    │                      exactly like Root.Account / Root.CareNetwork do.
+ *    └── Root.Main         (BottomTabs: Today / Support / Treatment / Profile)
  */
 export const Routes = {
   Root: {
@@ -38,14 +45,17 @@ export const Routes = {
     Pin: "Root.Pin",
     Account: "Root.Account",
     CareNetwork: "Root.CareNetwork",
+    Progress: "Root.Progress",
     Main: "Root.Main",
   },
 
+  // Visual order for a Persian reader is right → left: Today, Support,
+  // Treatment, Profile (see `mainTabs.ts` for the single source of truth).
   Tabs: {
     Today: "Tabs.Today",
-    Progress: "Tabs.Progress",
     Support: "Tabs.Support",
     Treatment: "Tabs.Treatment",
+    Profile: "Tabs.Profile",
   },
 
   Auth: {
@@ -64,9 +74,15 @@ export const Routes = {
     Messages: "Today.Messages",
   },
 
+  /**
+   * Health Progress — reached from the Profile hub (`Root.Progress`).
+   *
+   * The route names and the stack are unchanged from when Progress was a bottom
+   * tab; only its entry point moved.
+   */
   Progress: {
     Home: "Progress.Home",
-    /** Layout editing (hide/show cards). Bottom tab bar is hidden here. */
+    /** Layout editing (hide/show cards). */
     Customize: "Progress.Customize",
     /** "Export as PDF" flow (person → email → month → send). */
     ExportPdf: "Progress.ExportPdf",
@@ -117,6 +133,7 @@ export const Routes = {
   },
 
   // Account — Phase 2 v3 (replaces old Profile.*)
+  // `Account.Home` is the Profile hub and the root screen of the Profile tab.
   Account: {
     Onboarding: "Account.Onboarding",
     CreatePatient: "Account.CreatePatient",
@@ -124,8 +141,21 @@ export const Routes = {
     CreateCaregiver: "Account.CreateCaregiver",
     EditCaregiver: "Account.EditCaregiver",
     Home: "Account.Home",
+    /** Read-only account facts + the quiet exits (care network, logout). */
+    Details: "Account.Details",
     Settings: "Account.Settings",
     Theme: "Account.Settings.Theme",
+  },
+
+  /**
+   * Salamat Pro — the entitlement surface.
+   *
+   * Only the informational landing exists in this build: there is no
+   * subscription/billing backend (see `src/features/pro/state/proStore.ts`),
+   * so there is deliberately no purchase/paywall route to point at yet.
+   */
+  Pro: {
+    Landing: "Pro.Landing",
   },
 
   // Connection — Phase 2 v3 (Generic)

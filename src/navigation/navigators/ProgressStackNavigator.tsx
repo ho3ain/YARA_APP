@@ -11,13 +11,16 @@ import { ProgressOnlineViewScreen } from "@/src/features/progress/screens/Progre
 import { ProgressScreen } from "@/src/features/progress/screens/ProgressScreen";
 
 /**
- * Progress stack.
+ * Progress stack — the health dashboard and the flows around it.
  *
- * `Home` is the tab root; the three dedicated flows (customize / export /
- * online view) and the read-only granted view are pushed on top of it. Each of
- * them hides the bottom tab bar itself (`useHideTabBar`), which is how the
- * treatment detail screen already behaves — so the flow pages are full-screen
- * while the tab bar stays on the dashboard.
+ * `Home` is the dashboard root; customize / export / online view and the
+ * read-only granted view are pushed on top of it.
+ *
+ * The stack is mounted as `Root.Progress` (see `RootNavigator`): Progress used
+ * to be a bottom tab, and moving it into the root keeps every screen, route name
+ * and query in this feature exactly as they were, while the whole flow reads as
+ * the full-screen report it is — no tab bar to hide, because there is none above
+ * it. It is reached from the Profile hub.
  */
 const Stack = createNativeStackNavigator<ProgressStackParamList>();
 

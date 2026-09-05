@@ -38,7 +38,6 @@ import {
   useSaveProgressViewConfig,
   useSetProgressViewMode,
 } from "./useProgress";
-import { useHideTabBar } from "./useHideTabBar";
 import { useProgressStore } from "../state/progressStore";
 import { createProgressTestQueryClient } from "../testing/progressTestClient";
 import {
@@ -80,16 +79,6 @@ jest.mock("@/src/lib/api/endpoints/progress", () => ({
     granted: (code: string) => mockGranted(code),
     aggregate: (query: unknown) => mockShareAggregate(query),
   },
-}));
-
-const mockSetOptions = jest.fn();
-const mockGetParent: jest.Mock = jest.fn(() => ({ setOptions: mockSetOptions }));
-jest.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({
-    getParent: () => mockGetParent(),
-    navigate: jest.fn(),
-    setOptions: jest.fn(),
-  }),
 }));
 
 let queryClient = createProgressTestQueryClient();
@@ -520,20 +509,5 @@ describe("selection state", () => {
     expect(useProgressStore.getState().shareCode).toBe("480213");
     act(() => useProgressStore.getState().setShareCode(null));
     expect(useProgressStore.getState().shareCode).toBeNull();
-  });
-});
-
-describe("flow chrome", () => {
-  it("hides the parent tab bar for the flow and restores it on exit", () => {
-    const { unmount } = renderHook(() => useHideTabBar(), { wrapper });
-    expect(mockSetOptions).toHaveBeenCalledWith({ tabBarStyle: { display: "none", height: 0 } });
-    unmount();
-    expect(mockSetOptions).toHaveBeenLastCalledWith({ tabBarStyle: undefined });
-  });
-
-  it("does nothing when the screen is not inside a tab navigator", () => {
-    mockGetParent.mockReturnValueOnce(undefined);
-    renderHook(() => useHideTabBar(), { wrapper });
-    expect(mockSetOptions).not.toHaveBeenCalled();
   });
 });

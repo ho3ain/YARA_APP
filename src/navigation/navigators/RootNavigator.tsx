@@ -1,5 +1,5 @@
 /**
- * RootNavigator — Phase 2 v3 (post auth/account redesign).
+ * RootNavigator — Phase 2 v3 (post auth/account redesign) + Profile hub.
  *
  * Auth state machine:
  *   - initializing:                show AuthLoadingScreen
@@ -14,9 +14,11 @@
  *    ├── Root.Loading      → AuthLoadingScreen
  *    ├── Root.Auth         → AuthNavigator
  *    ├── Root.Pin          → PinScreen
- *    ├── Root.Account      → AccountStackNavigator (Onboarding / Create* / Edit* / Home / Settings / Theme)
- *    ├── Root.CareNetwork  → CareNetworkStackNavigator (reachable from Account.Home and Support tab)
- *    └── Root.Main         → BottomTabsNavigator
+ *    ├── Root.Account      → AccountStackNavigator (Onboarding / Create* / Edit* /
+ *    │                       Home = Profile hub / Details / Settings / Theme / Pro)
+ *    ├── Root.CareNetwork  → CareNetworkStackNavigator (reachable from the hub and Support)
+ *    ├── Root.Progress     → ProgressStackNavigator (full-screen flow from the hub)
+ *    └── Root.Main         → BottomTabsNavigator (Today / Support / Treatment / Profile)
  *
  * The navigator is re-keyed per phase: when the auth/account state changes,
  * a fresh navigator mounts with a clean state. This guarantees:
@@ -43,6 +45,7 @@ import { AccountStackNavigator } from "./AccountStackNavigator";
 import { AuthNavigator } from "./AuthNavigator";
 import { BottomTabsNavigator } from "./BottomTabsNavigator";
 import { CareNetworkStackNavigator } from "./CareNetworkStackNavigator";
+import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -102,6 +105,17 @@ export function RootNavigator() {
             component={AccountStackNavigator}
             initialParams={{ screen: Routes.Account.Onboarding, params: undefined }}
           />
+          {/*
+            Progress is mounted in both phases for one reason: the hub can be
+            reached before onboarding is finished (a role with no profile form, or
+            a profile that exists while the flag is still off), and a card that
+            offers «مشاهدهٔ وضعیت کامل درمان» must never navigate into a route that
+            is not mounted — see the phase rule in `routes.ts`.
+          */}
+          <Stack.Screen
+            name={Routes.Root.Progress}
+            component={ProgressStackNavigator}
+          />
           <Stack.Screen
             name={Routes.Root.CareNetwork}
             component={CareNetworkStackNavigator}
@@ -111,14 +125,19 @@ export function RootNavigator() {
         <>
           <Stack.Screen name={Routes.Root.Main} component={BottomTabsNavigator} />
           {/*
-            Account stack stays reachable from Main (person icon in the Today
-            header) so a profile that was skipped during onboarding
-            ("بعدن ثبت میکنم") can be completed later.
+            The account stack is NOT mounted here: during "main" it is the
+            Profile tab itself (see BottomTabsNavigator), so the hub, its edit
+            flows and the settings live inside the tab bar's tree — one
+            implementation, one route for each screen.
+          */}
+          {/*
+            Progress is a full-screen flow opened from the hub. It used to be a
+            bottom tab; keeping it outside the tab tree is what preserves its
+            "no chrome, focus on the report" feel without a second Progress.
           */}
           <Stack.Screen
-            name={Routes.Root.Account}
-            component={AccountStackNavigator}
-            initialParams={{ screen: Routes.Account.Home, params: undefined }}
+            name={Routes.Root.Progress}
+            component={ProgressStackNavigator}
           />
           <Stack.Screen
             name={Routes.Root.CareNetwork}

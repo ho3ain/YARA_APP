@@ -19,7 +19,6 @@ import type { ProgressStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
-import { useHideTabBar } from "../hooks/useHideTabBar";
 import { ProgressFlowHeader } from "../components/ProgressFlowHeader";
 import { RangePickerSheet } from "../components/RangePickerSheet";
 import { PROGRESS_TAB_LABELS_FA } from "../components/progressTabLabels";
@@ -73,7 +72,6 @@ export function ProgressCustomizeScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
-  useHideTabBar();
 
   const persons = useProgressPersons();
   const storedPatientId = useProgressStore((state) => state.patientId);

@@ -20,7 +20,6 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { toPersianDigits } from "@/src/utils/digits";
 
-import { useHideTabBar } from "../hooks/useHideTabBar";
 import { FlowPersonPicker } from "../components/FlowPersonPicker";
 import {
   useCreateProgressShareCode,
@@ -53,7 +52,6 @@ export function ProgressOnlineViewScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
-  useHideTabBar();
 
   const persons = useProgressPersons();
   const storedPatientId = useProgressStore((state) => state.patientId);
