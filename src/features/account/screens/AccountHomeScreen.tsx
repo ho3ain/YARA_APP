@@ -206,60 +206,6 @@ export function AccountHomeScreen() {
           >
             خروج
           </AppText>
-          ```tsx
-          <Spacer size={24} />
-          <Card>
-            <View
-              style={styles.actionRow}
-              onTouchEnd={() => {
-                // این route باید با route واقعی صفحه اصلی اپ جایگزین شود.
-                navigationRef.navigate(Routes.Root.Home);
-              }}
-            >
-              <AppIcon
-                name="Home"
-                size={theme.icons.md}
-                color={theme.colors.text.primary}
-              />
-
-              <AppText
-                variant="bodyMd"
-                style={{ flex: 1, marginHorizontal: 12 }}
-                onPress={() => {
-                  navigationRef.navigate(Routes.Root.Home);
-                }}
-              >
-                رفتن به صفحه اصلی
-              </AppText>
-
-              <AppIcon
-                name="ChevronLeft"
-                size={theme.icons.sm}
-                color={theme.colors.text.tertiary}
-                onPress={() => {
-                  navigationRef.navigate(Routes.Root.Home);
-                }}
-              />
-            </View>
-          </Card>
-          <Spacer size={24} />
-          <View style={styles.actionRow} onTouchEnd={onLogoutPress}>
-            <AppIcon
-              name="X"
-              size={theme.icons.md}
-              color={theme.colors.status.error}
-            />
-
-            <AppText
-              variant="bodyMd"
-              color="error"
-              style={{ flex: 1, marginHorizontal: 12 }}
-              onPress={onLogoutPress}
-            >
-              خروج
-            </AppText>
-          </View>
-          ```
         </View>
       </ScrollView>
     </Screen>
