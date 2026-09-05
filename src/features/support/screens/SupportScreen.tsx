@@ -17,7 +17,7 @@ import { ConnectionType } from "@/src/features/connection/types/connection.types
 
 function channelIcon(kind: SupportChannel["kind"]): keyof typeof Ionicons.glyphMap {
   if (kind === "email") return "mail-outline";
-  if (kind === "phone") return "call-outline";
+  if (kind === "phone" || kind === "emergency") return "call-outline";
   if (kind === "telegram") return "paper-plane-outline";
   if (kind === "whatsapp") return "logo-whatsapp";
   return "globe-outline";
@@ -172,7 +172,11 @@ export function SupportScreen() {
                    <Pressable
                      key={channel.kind}
                      accessibilityRole="button"
-                     accessibilityLabel={`تماس از طریق ${channel.label}`}
+                     accessibilityLabel={
+                       channel.kind === "emergency"
+                         ? channel.label
+                         : `تماس از طریق ${channel.label}`
+                     }
                      onPress={() => void openChannel(channel.target)}
                      style={[styles.channelRow, { backgroundColor: theme.colors.background.primary, borderColor: theme.colors.border?.secondary ?? '#E5E7EB' }]}
                    >

@@ -7,6 +7,7 @@
  */
 import {
   LEGAL_DOCUMENT_LABELS,
+  resolveEmergencyChannel,
   MEDICATION_DATABASES,
   resolveLegalDocumentUrl,
   resolveSupportChannels,
@@ -86,5 +87,35 @@ describe("medication databases", () => {
     expect(MEDICATION_DATABASES).toEqual([
       { code: "IR", label: "ایران", available: true },
     ]);
+  });
+});
+
+describe("emergency line", () => {
+  const original = process.env.EXPO_PUBLIC_EMERGENCY_NUMBER;
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.EXPO_PUBLIC_EMERGENCY_NUMBER;
+    else process.env.EXPO_PUBLIC_EMERGENCY_NUMBER = original;
+  });
+
+  it("does not exist without a configured number", () => {
+    delete process.env.EXPO_PUBLIC_EMERGENCY_NUMBER;
+    expect(resolveSupportChannels().some((c) => c.kind === "emergency")).toBe(false);
+    expect(resolveEmergencyChannel()).toBeNull();
+  });
+
+  it("is the first channel and dials exactly the configured number", () => {
+    process.env.EXPO_PUBLIC_EMERGENCY_NUMBER = "+98 21-88 000 000";
+    const channels = resolveSupportChannels();
+    expect(channels[0].kind).toBe("emergency");
+    expect(channels[0].label).toBe("تماس اضطراری");
+    expect(channels[0].target).toBe("tel:+982188000000");
+  });
+
+  it("rejects anything that cannot be dialled", () => {
+    for (const value of ["", "  ", "115 ext", "tel:115", "one-one-five", "11"]) {
+      process.env.EXPO_PUBLIC_EMERGENCY_NUMBER = value;
+      expect(resolveSupportChannels().some((c) => c.kind === "emergency")).toBe(false);
+    }
   });
 });

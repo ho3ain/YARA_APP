@@ -11,7 +11,14 @@ import { Platform } from "react-native";
  * cosmetic filler.
  */
 
-export type SupportChannelKind = "email" | "phone" | "telegram" | "whatsapp" | "web";
+export type SupportChannelKind =
+  | "email"
+  | "phone"
+  | "telegram"
+  | "whatsapp"
+  | "web"
+  /** Operator-provided crisis line. Never invented by the app. */
+  | "emergency";
 
 export type SupportChannel = {
   kind: SupportChannelKind;
@@ -38,6 +45,19 @@ function channelValue(key: string): string {
  */
 export function resolveSupportChannels(): SupportChannel[] {
   const channels: SupportChannel[] = [];
+  // First, if it exists at all: a crisis line outranks every other channel. The
+  // number is a deployment value because the right one depends on the country
+  // the operator is licensed in — a hardcoded 115/911 in a shipped binary is a
+  // guess with consequences, so an unconfigured build simply has no row.
+  const emergency = channelValue("EXPO_PUBLIC_EMERGENCY_NUMBER");
+  const dialable = emergency.replace(/[ ().-]/g, "");
+  if (/^[+]?[0-9]{3,}$/.test(dialable)) {
+    channels.push({
+      kind: "emergency",
+      label: "تماس اضطراری",
+      target: `tel:${emergency.replace(/[^0-9+]/g, "")}`,
+    });
+  }
   const email = channelValue("EXPO_PUBLIC_SUPPORT_EMAIL");
   if (EMAIL_PATTERN.test(email)) {
     channels.push({ kind: "email", label: "ایمیل", target: `mailto:${email}` });
@@ -91,6 +111,11 @@ export function resolveLegalDocumentUrl(key: LegalDocumentKey): string | null {
         : process.env.EXPO_PUBLIC_LEGAL_NOTICE_URL;
   const trimmed = (value ?? "").trim();
   return /^https?:\/\/\S+$/.test(trimmed) ? trimmed : null;
+}
+
+/** The crisis line alone, for builds that configure nothing else. */
+export function resolveEmergencyChannel(): SupportChannel | null {
+  return resolveSupportChannels().find((channel) => channel.kind === "emergency") ?? null;
 }
 
 export function hasAnySupportChannel(): boolean {
