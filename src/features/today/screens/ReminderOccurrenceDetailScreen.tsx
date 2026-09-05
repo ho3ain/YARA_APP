@@ -6,6 +6,13 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useTodayReminders, useUpdateOccurrence } from "../hooks/useReminders";
+import {
+  deviceIs24Hour,
+  formatClockTime,
+  selectRecordedAt,
+  toPersianDigits,
+} from "@/src/lib/settings/format";
+import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
 export function ReminderOccurrenceDetailScreen() {
@@ -19,8 +26,35 @@ export function ReminderOccurrenceDetailScreen() {
 
   const [note, setNote] = useState(occurrence?.note || occurrence?.action_reason || "");
   const [dose, setDose] = useState(occurrence?.override_dose || "");
-  // For time we would use a proper time picker, simplifying here with text for demonstration or standard UI
-  const [time, setTime] = useState(occurrence ? new Date(occurrence.due_at).toLocaleTimeString('fa-IR', {hour: '2-digit', minute:'2-digit'}) : "");
+  const clockFormat = useSettingsStore((state) => state.server.clock_format);
+  const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
+
+  // Which instant this row is about, per the account's «مبنای زمان ثبت».
+  const recordTime = occurrence
+    ? selectRecordedAt(
+        {
+          scheduled_at: occurrence.due_at,
+          taken_at: occurrence.override_time ?? undefined,
+        },
+        timePolicy,
+      ) ?? occurrence.due_at
+    : undefined;
+  // The field edits a 24-hour value because that is what the parser below
+  // accepts; what the user is *shown* as the readable form is their own clock
+  // format — previously this read `toLocaleTimeString('fa-IR')`, i.e. the device
+  // locale, which ignored the setting entirely.
+  const [time, setTime] = useState(() => {
+    if (!recordTime) return "";
+    const date = new Date(recordTime);
+    if (Number.isNaN(date.getTime())) return "";
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  });
+  const readableTime = recordTime
+    ? formatClockTime(recordTime, {
+        clockFormat,
+        deviceIs24Hour: deviceIs24Hour(),
+      })
+    : null;
 
   const updateMutation = useUpdateOccurrence();
 
@@ -41,7 +75,10 @@ export function ReminderOccurrenceDetailScreen() {
     let parsedTime = undefined;
     if (time.match(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/)) {
       const [h, m] = time.split(':');
-      const d = new Date(occurrence.due_at);
+      // Editing starts from the instant the row is actually about, so an
+      // "actual"-time account does not overwrite its own record time with a
+      // shifted version of the scheduled one.
+      const d = new Date(recordTime ?? occurrence.due_at);
       d.setHours(parseInt(h, 10), parseInt(m, 10), 0, 0);
       parsedTime = d.toISOString();
     } else if (time) {
@@ -91,6 +128,19 @@ export function ReminderOccurrenceDetailScreen() {
           onChangeText={setTime}
           keyboardType="numbers-and-punctuation"
         />
+        {readableTime ? (
+          <AppText
+            variant="captionMd"
+            color="tertiary"
+            align="center"
+            style={{ marginTop: -18, marginBottom: 12 }}
+          >
+            {`نمایش در برنامه: ${toPersianDigits(readableTime.time)}${readableTime.period ? ` ${readableTime.period}` : ""}`}
+            {timePolicy === "actual"
+              ? " · بر پایهٔ زمان ثبت"
+              : " · بر پایهٔ زمان برنامه‌ریزی"}
+          </AppText>
+        ) : null}
 
         <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار مصرف (Dose)</AppText>
         <TextInput

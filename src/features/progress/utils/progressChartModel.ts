@@ -11,6 +11,12 @@
  * identical, so a screenshot and a PDF agree on values, only the axis mirrors.
  */
 
+import {
+  convertToDisplayUnit,
+  measurementKindForUnit,
+  unitLabel,
+  type MeasurementUnits,
+} from "@/src/lib/settings/measurementUnits";
 import type {
   ProgressChart,
   ProgressChartAxis,
@@ -137,11 +143,53 @@ function buildTicks(categories: string[]): ChartAxisTick[] {
     .map((index) => ({ index, label: shortDayLabel(categories[index]) }));
 }
 
+/**
+ * Which unit the numbers are printed in.
+ *
+ * A chart is converted here, once, rather than at each label: converting the
+ * series but not the domain would draw a line in pounds against a kilogram axis.
+ * `display` is optional because a chart of `mmHg` or `°C` has nothing to convert,
+ * and an unknown unit is left exactly as stored — relabelling clinical data is
+ * worse than not converting it.
+ */
+export function measurementDisplayFor(
+  chart: ProgressChart,
+  units?: MeasurementUnits,
+): { convert: (value: number) => number; unit: string } | null {
+  if (!units) return null;
+  const kind = measurementKindForUnit(rawChartUnit(chart));
+  return kind
+    ? {
+        convert: (value: number) => convertToDisplayUnit(value, kind, units),
+        unit: unitLabel(units, kind),
+      }
+    : null;
+}
+
+/** The summary line beside a chart, in the same unit as the chart itself. */
+export function chartSummaryDisplay(
+  chart: ProgressChart,
+  units?: MeasurementUnits,
+): { value: number | null | undefined; unit: string | null } {
+  const display = measurementDisplayFor(chart, units);
+  const summary = chart.summary;
+  if (!display || typeof summary?.value !== "number") {
+    return { value: summary?.value, unit: summary?.unit ?? null };
+  }
+  return { value: display.convert(summary.value), unit: display.unit };
+}
+
+function rawChartUnit(chart: ProgressChart): string | null {
+  return chart.axis?.unit ?? chart.summary?.unit ?? null;
+}
+
 export function buildChartViewModel(
   chart: ProgressChart,
-  options: { direction?: ChartDirection } = {},
+  options: { direction?: ChartDirection; display?: MeasurementUnits } = {},
 ): ChartViewModel {
   const direction = options.direction ?? "ltr";
+  const display = measurementDisplayFor(chart, options.display);
+  const draw = (value: number) => (display ? display.convert(value) : value);
   const ordered = (keys: string[]) => (direction === "rtl" ? [...keys].reverse() : keys);
 
   const categories = ordered(collectCategories(chart.series));
@@ -154,7 +202,7 @@ export function buildChartViewModel(
       // Non-finite values are dropped to `null` so renderers draw a gap.
       if (index !== undefined) {
         values[index] = typeof point.value === "number" && Number.isFinite(point.value)
-          ? point.value
+          ? draw(point.value)
           : null;
       }
     }
@@ -175,14 +223,17 @@ export function buildChartViewModel(
     ? { drawMin: 0, drawMax: 100 }
     : niceDomain(
         chart.axis?.min !== null && chart.axis?.min !== undefined
-          ? Math.min(min, chart.axis?.min ?? min)
+          ? Math.min(min, draw(chart.axis.min))
           : min,
         chart.axis?.max !== null && chart.axis?.max !== undefined
-          ? Math.max(max, chart.axis?.max ?? max)
+          ? Math.max(max, draw(chart.axis.max))
           : max,
       );
 
-  const values = chart.values ?? [];
+  const values = (chart.values ?? []).map((item) => ({
+    ...item,
+    value: Number.isFinite(item.value) ? draw(item.value) : item.value,
+  }));
   const totals = values.reduce(
     (sum, item) => sum + (Number.isFinite(item.value) ? item.value : 0),
     0,
@@ -198,8 +249,20 @@ export function buildChartViewModel(
     yMax: max,
     drawMin,
     drawMax,
-    unit: chart.axis?.unit ?? chart.summary?.unit ?? null,
-    reference: chart.axis?.reference ?? null,
+    unit: display ? display.unit : rawChartUnit(chart),
+    // The reference band is geometry too: it has to move with the numbers it
+    // is compared against, otherwise a "target 70 kg" band sits at 70 lb.
+    reference: display
+      ? {
+          ...((chart.axis?.reference ?? { label: "", min: 0, max: 0 }) as {
+            label: string;
+            min: number;
+            max: number;
+          }),
+          min: display.convert(Number((chart.axis?.reference as { min?: number })?.min ?? 0)),
+          max: display.convert(Number((chart.axis?.reference as { max?: number })?.max ?? 0)),
+        }
+      : (chart.axis?.reference ?? null),
     values: values.map((item) => ({
       ...item,
       percent: totals > 0 ? Math.round((item.value / totals) * 100) : 0,

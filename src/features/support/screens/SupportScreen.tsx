@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -8,11 +8,32 @@ import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { FAQAccordion } from "../components/FAQAccordion";
 import { Routes } from "@/src/navigation/routes";
+import {
+  resolveSupportChannels,
+  type SupportChannel,
+} from "@/src/config/support.config";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { ConnectionType } from "@/src/features/connection/types/connection.types";
 
+function channelIcon(kind: SupportChannel["kind"]): keyof typeof Ionicons.glyphMap {
+  if (kind === "email") return "mail-outline";
+  if (kind === "phone") return "call-outline";
+  if (kind === "telegram") return "paper-plane-outline";
+  if (kind === "whatsapp") return "logo-whatsapp";
+  return "globe-outline";
+}
+
 export function SupportScreen() {
   const theme = useAppTheme();
+  const channels = useMemo(() => resolveSupportChannels(), []);
+
+  const openChannel = async (target: string) => {
+    try {
+      await Linking.openURL(target);
+    } catch {
+      Alert.alert("خطا", "این برنامه نتوانست آن آدرس را باز کند.");
+    }
+  };
   const { isConnected } = useNetInfo();
 
   // Specifically only request 'active' connections natively bypassing revoked/pending/expired statuses
@@ -129,16 +150,41 @@ export function SupportScreen() {
         {/* FAQ Section */}
         <FAQAccordion />
 
-        {/* Contact Support Static Fallback */}
-        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary, alignItems: 'center', paddingVertical: 24 }]}>
-           <Ionicons name="headset-outline" size={48} color={theme.colors.text.tertiary} />
-           <AppText variant="bodyLg" weight="bold" style={{ marginTop: 12 }}>نیاز به کمک بیشتری دارید؟</AppText>
-           <AppText variant="bodySm" color="secondary" align="center" style={{ marginTop: 8 }}>
-             در صورت بروز مشکل فنی می‌توانید با پشتیبانی سلامت تماس بگیرید.
-           </AppText>
-           <AppText variant="bodyMd" color="primary" weight="bold" style={{ marginTop: 16 }}>
-             support@salamat.app
-           </AppText>
+        {/* Channels exist only if this build was given them (support.config). */}
+        <View style={[styles.card, { backgroundColor: theme.colors.background.secondary, alignItems: 'stretch', paddingVertical: 20 }]}>
+           <View style={{ alignItems: 'center' }}>
+             <Ionicons name="headset-outline" size={48} color={theme.colors.text.tertiary} />
+             <AppText variant="bodyLg" weight="bold" style={{ marginTop: 12 }}>نیاز به کمک بیشتری دارید؟</AppText>
+           </View>
+           {channels.length === 0 ? (
+             <AppText variant="bodySm" color="secondary" align="center" style={{ marginTop: 8 }}>
+               در این نسخهٔ برنامه هیچ کانال تماس مستقیمی پیکربندی نشده است. برای
+               مشکلات فنی، پاسخ پرسش‌های بالا را ببینید؛ اگر مشکل حل نشد، از همین
+               دستگاه با تیم مراقبتی خود در ارتباط بمانید.
+             </AppText>
+           ) : (
+             <>
+               <AppText variant="bodySm" color="secondary" align="center" style={{ marginTop: 8 }}>
+                 یکی از راه‌های زیر را انتخاب کنید.
+               </AppText>
+               <View style={{ marginTop: 12, gap: 8 }}>
+                 {channels.map((channel) => (
+                   <Pressable
+                     key={channel.kind}
+                     accessibilityRole="button"
+                     accessibilityLabel={`تماس از طریق ${channel.label}`}
+                     onPress={() => void openChannel(channel.target)}
+                     style={[styles.channelRow, { backgroundColor: theme.colors.background.primary, borderColor: theme.colors.border?.secondary ?? '#E5E7EB' }]}
+                   >
+                     <Ionicons name={channelIcon(channel.kind)} size={20} color={theme.colors.text.secondary} />
+                     <AppText variant="bodyMd" color="primary" style={{ textAlign: "right" }}>
+                       {channel.label}
+                     </AppText>
+                   </Pressable>
+                 ))}
+               </View>
+             </>
+           )}
         </View>
 
       </ScrollView>
@@ -147,6 +193,16 @@ export function SupportScreen() {
 }
 
 const styles = StyleSheet.create({
+  channelRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   container: { flex: 1 },
   header: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
   offlineBanner: { paddingVertical: 8, paddingHorizontal: 16 },

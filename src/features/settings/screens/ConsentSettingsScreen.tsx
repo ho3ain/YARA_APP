@@ -1,6 +1,20 @@
+import {
+  LEGAL_DOCUMENT_LABELS,
+  resolveLegalDocumentUrl,
+  type LegalDocumentKey,
+} from "@/src/config/support.config";
+import { env } from "@/src/config/env";
+import { toPersianDigits } from "@/src/lib/settings/format";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+
+const LEGAL_DOCUMENT_KEYS = Object.keys(LEGAL_DOCUMENT_LABELS) as LegalDocumentKey[];
+
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Linking, ScrollView, StyleSheet, View,
+  Pressable,
+} from "react-native";
 
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
@@ -101,6 +115,33 @@ export function ConsentSettingsScreen() {
             در حال بارگذاری…
           </AppText>
         ) : null}
+
+        <SettingsGroup title="دربارهٔ برنامه و متون حقوقی">
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+            <AppIcon name="ShieldCheck" size={34} color={theme.colors.text.primary} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="labelLg" align="right">{env.appName}</AppText>
+              <AppText variant="captionMd" color="tertiary" align="right">
+                {`نسخه ${toPersianDigits(env.appVersion)}`}
+              </AppText>
+            </View>
+          </View>
+          {LEGAL_DOCUMENT_KEYS.map((key) => {
+            const url = resolveLegalDocumentUrl(key);
+            if (!url) return null;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="link"
+                accessibilityLabel={LEGAL_DOCUMENT_LABELS[key]}
+                onPress={() => void Linking.openURL(url).catch(() => undefined)}
+                style={{ paddingVertical: 14 }}
+              >
+                <AppText variant="bodyMd" align="right">{LEGAL_DOCUMENT_LABELS[key]}</AppText>
+              </Pressable>
+            );
+          })}
+        </SettingsGroup>
 
         <SettingsGroup
           title="رضایت‌های قابل انتخاب"

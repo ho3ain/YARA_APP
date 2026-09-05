@@ -2,6 +2,12 @@ import React from "react";
 import { TouchableOpacity, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
+import {
+  formatMeasurementValue,
+  measurementKindForUnit,
+} from "@/src/lib/settings/measurementUnits";
+import { useMeasurementUnits } from "@/src/lib/settings/useMeasurementUnits";
+import { toPersianDigits } from "@/src/lib/settings/format";
 import { Card } from "@/src/components/ui/Card";
 import { Spacer } from "@/src/components/ui/Spacer";
 
@@ -13,7 +19,17 @@ type TreatmentItemCardProps = {
 };
 
 export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
-  const valueText = item.unit ? `${item.value} ${item.unit}` : item.value;
+  const units = useMeasurementUnits();
+  // Weight and height follow the account's unit; anything else (mmHg, °C, a
+  // dose in mg) is printed exactly as it arrives, because for those the stored
+  // unit *is* the agreed one.
+  const numeric = Number(item.value);
+  const kind = Number.isFinite(numeric) ? measurementKindForUnit(item.unit) : null;
+  const valueText = kind
+    ? toPersianDigits(formatMeasurementValue(numeric, kind, units))
+    : item.unit
+      ? `${item.value} ${item.unit}`
+      : item.value;
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.7}>

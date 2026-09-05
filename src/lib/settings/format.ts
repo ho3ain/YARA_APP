@@ -1,3 +1,5 @@
+import { formatMeasurementValue } from "./measurementUnits";
+
 import type { ClockFormat, HeightUnit, WeightUnit } from "./types";
 
 /**
@@ -66,23 +68,13 @@ export function toPersianDigits(value: number | string): string {
   return String(value).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)]);
 }
 
-const KG_TO_LB = 2.2046226218;
-const CM_TO_IN = 0.3937007874;
-
 export function formatWeight(kg: number, unit: WeightUnit): string {
-  if (!Number.isFinite(kg)) return "—";
-  return unit === "lb"
-    ? `${(kg * KG_TO_LB).toFixed(1)} lb`
-    : `${kg.toFixed(1)} کیلوگرم`;
+  return formatMeasurementValue(kg, "weight", { weight_unit: unit, height_unit: "cm" });
 }
 
 export function formatHeight(cm: number, unit: HeightUnit): string {
   if (!Number.isFinite(cm) || cm <= 0) return "—";
-  if (unit === "cm") return `${Math.round(cm)} سانتی‌متر`;
-  const totalInches = cm * CM_TO_IN;
-  const feet = Math.floor(totalInches / 12);
-  const inches = Math.round(totalInches - feet * 12);
-  return `${feet}'${inches}"`;
+  return formatMeasurementValue(cm, "height", { weight_unit: "kg", height_unit: unit });
 }
 
 /** Which timestamp a record counts against — read from the account, not guessed. */

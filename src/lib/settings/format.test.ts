@@ -43,8 +43,11 @@ describe("formatClockTime", () => {
 
 describe("unit preferences", () => {
   it("converts for display and keeps the stored number untouched", () => {
+    // The words are Persian (the product language) and the digits stay Latin in
+    // this contract: screens that want Persian digits wrap the result in
+    // `toPersianDigits`, and export files keep the Latin form.
     expect(formatWeight(72.5, "kg")).toBe("72.5 کیلوگرم");
-    expect(formatWeight(72.5, "lb")).toBe("159.8 lb");
+    expect(formatWeight(72.5, "lb")).toBe("159.8 پوند");
     expect(formatHeight(175, "cm")).toBe("175 سانتی‌متر");
     expect(formatHeight(175, "ft_in")).toBe("5'9\"");
   });

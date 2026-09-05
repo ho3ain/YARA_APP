@@ -1,7 +1,7 @@
 {
   "name": "patiennt-app",
   "main": "index.js",
-  "version": "1.0.0",
+  "version": "1.211.12",
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",

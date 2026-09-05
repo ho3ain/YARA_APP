@@ -28,6 +28,16 @@ import {
 import { useProgressStore } from "../state/progressStore";
 import { ProgressScreen } from "./ProgressScreen";
 
+// The treatment/progress cards read the account's display units from the
+// settings store, whose persistence binding is a native module.
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn(async () => null),
+    setItem: jest.fn(async () => undefined),
+  },
+}));
+
 const mockPersons = jest.fn();
 const mockAggregate = jest.fn();
 const mockMonths = jest.fn();

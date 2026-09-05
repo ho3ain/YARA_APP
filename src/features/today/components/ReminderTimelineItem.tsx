@@ -4,7 +4,12 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
-import { deviceIs24Hour, formatClockTime, toPersianDigits } from "@/src/lib/settings/format";
+import {
+  deviceIs24Hour,
+  formatClockTime,
+  selectRecordedAt,
+  toPersianDigits,
+} from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 
 interface Props {
@@ -19,14 +24,30 @@ interface Props {
 export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions }: Props) {
   const theme = useAppTheme();
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
+  const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
+
+  // «مبنای زمان ثبت» (SET-006). A dose that was moved — snoozed, rescheduled,
+  // recorded late — has two timestamps. An account reading by the plan sees the
+  // scheduled hour; an account reading by what actually happened sees the record
+  // time. `selectRecordedAt` is the one place that decides, so the row, the
+  // detail sheet and the offline notifications cannot drift apart.
+  const recordTime =
+    selectRecordedAt(
+      {
+        scheduled_at: item.due_at,
+        taken_at: item.override_time ?? undefined,
+      },
+      timePolicy,
+    ) ?? item.due_at;
+  const shownTime = recordTime !== item.due_at;
 
   // The hour the row shows is the *account's* clock format, not the device
   // locale's: a Tehran account opened on a Berlin-configured phone used to read
   // the wrong meridiem for the same dose. `formatClockTime` returns the digits
   // and the marker separately so the existing layout (and its RTL mirroring) is
   // untouched.
-  const { time, period } = formatClockTime(item.due_at, {
-    clockFormat: clockFormat,
+  const { time, period } = formatClockTime(recordTime, {
+    clockFormat,
     deviceIs24Hour: deviceIs24Hour(),
   });
   const isMeasurement = item.reminder?.entity_type === "measurement_plan";
@@ -57,6 +78,11 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
     >
       <View style={styles.timeLine}>
         <AppText variant="bodyMd" weight="bold" color="primary">{toPersianDigits(time)}{period ? ` ${period}` : ""}</AppText>
+        {shownTime ? (
+          <AppText variant="captionSm" color="tertiary" align="right">
+            زمان ثبت
+          </AppText>
+        ) : null}
       </View>
       
       <View style={styles.content}>

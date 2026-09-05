@@ -13,10 +13,12 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import {
   buildChartViewModel,
+  chartSummaryDisplay,
   legendEntries,
   resolveChartRenderer,
   type ChartDirection,
 } from "../../utils/progressChartModel";
+import { useMeasurementUnits } from "@/src/lib/settings/useMeasurementUnits";
 import {
   buildWindowLabel,
   chartIsDrawable,
@@ -92,7 +94,14 @@ export function ProgressChartCard({
     [],
   );
 
-  const model = useMemo(() => buildChartViewModel(chart, { direction }), [chart, direction]);
+  const units = useMeasurementUnits();
+  // The unit the account chose is applied to the summary and the drawing at the
+  // same time, so the number under the title is the number the line is drawn in.
+  const model = useMemo(
+    () => buildChartViewModel(chart, { direction, display: units }),
+    [chart, direction, units],
+  );
+  const summary = useMemo(() => chartSummaryDisplay(chart, units), [chart, units]);
   const renderer = resolveChartRenderer(model);
   const drawable = chartIsDrawable(chart);
   const colors = seriesColors(theme, model.series.length);
@@ -120,7 +129,7 @@ export function ProgressChartCard({
             <ActivityIndicator size="small" color={theme.colors.action.primary} />
           ) : (
             <AppText variant="headingMd" style={{ color: summaryColor }} numberOfLines={1}>
-              {formatSummaryValue(chart.summary?.value, chart.summary?.unit)}
+              {formatSummaryValue(summary.value, summary.unit)}
             </AppText>
           )}
           <AppText variant="captionSm" color="tertiary" numberOfLines={1} align="right">
@@ -162,7 +171,7 @@ export function ProgressChartCard({
         {!drawable && !failed ? (
           <View style={styles.summaryOnly}>
             <AppText variant="bodyMd" style={{ color: summaryColor }}>
-              {formatSummaryValue(chart.summary?.value, chart.summary?.unit)}
+              {formatSummaryValue(summary.value, summary.unit)}
             </AppText>
             <AppText variant="captionMd" color="secondary">
               {chart.summary?.label ?? "بدون داده کافی برای رسم نمودار"}

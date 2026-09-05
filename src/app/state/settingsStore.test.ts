@@ -176,3 +176,115 @@ describe("settingsStore", () => {
     expect(useSettingsStore.getState().server.clock_format).toBe("device");
   });
 });
+
+describe("settings flow: change → server → cold start", () => {
+  // The rows the user can now reach in Preferences, tested the way the app uses
+  // them: the change is sent, echoed by the server, cached on the device, and
+  // read back after a restart.
+  const storage = jest.requireMock("@react-native-async-storage/async-storage") as {
+    default: { getItem: jest.Mock; setItem: jest.Mock };
+  };
+
+  function snapshotFromWrites(): { key: string; value: string } {
+    const writes = storage.default.setItem.mock.calls;
+    const last = writes[writes.length - 1];
+    expect(last).toBeTruthy();
+    return { key: String(last![0]), value: String(last![1]) };
+  }
+
+  it("sends a timezone, unit, language and catalog change to the server", async () => {
+    mockedApi.patch.mockImplementationOnce(async (patch: Record<string, unknown>) => ({
+      updated_at: "2026-09-05T10:00:00.000Z",
+      timezone: patch.timezone,
+      clock_format: "device",
+      weight_unit: patch.weight_unit,
+      height_unit: "cm",
+      recorded_time_policy: "scheduled",
+      show_continuous_trends: true,
+      country_code: patch.country_code,
+      preferred_language: patch.preferred_language,
+    }));
+
+    await act(async () => {
+      await useSettingsStore.getState().setServer({
+        timezone: "Europe/Berlin",
+        weight_unit: "lb",
+        country_code: "IR",
+        preferred_language: "en",
+      });
+    });
+
+    expect(mockedApi.patch).toHaveBeenCalledTimes(1);
+    const sent = mockedApi.patch.mock.calls[0]![0] as Record<string, unknown>;
+    expect(sent).toMatchObject({
+      timezone: "Europe/Berlin",
+      weight_unit: "lb",
+      country_code: "IR",
+      preferred_language: "en",
+    });
+    expect(useSettingsStore.getState().server.timezone).toBe("Europe/Berlin");
+  });
+
+  it("comes back from the cache after a cold start with the same choices", async () => {
+    mockedApi.patch.mockImplementationOnce(async (patch: Record<string, unknown>) => ({
+      updated_at: "2026-09-05T10:05:00.000Z",
+      timezone: null,
+      clock_format: "device",
+      weight_unit: patch.weight_unit,
+      height_unit: patch.height_unit,
+      recorded_time_policy: "actual",
+      show_continuous_trends: true,
+      country_code: "IR",
+      preferred_language: "fa",
+    }));
+
+    await act(async () => {
+      await useSettingsStore.getState().setServer({
+        weight_unit: "lb",
+        height_unit: "ft_in",
+        recorded_time_policy: "actual",
+      });
+    });
+
+    const saved = snapshotFromWrites();
+    storage.default.getItem.mockImplementationOnce(async (key: string) =>
+      key === saved.key ? saved.value : null,
+    );
+
+    // A cold start is a fresh store reading the same cache the app wrote.
+    useSettingsStore.setState({
+      hydrated: false,
+      server: {
+        ...useSettingsStore.getState().server,
+        weight_unit: "kg",
+        height_unit: "cm",
+        recorded_time_policy: "scheduled",
+      },
+    });
+    await act(async () => {
+      await useSettingsStore.getState().hydrate();
+    });
+
+    const server = useSettingsStore.getState().server;
+    expect(server.weight_unit).toBe("lb");
+    expect(server.height_unit).toBe("ft_in");
+    expect(server.recorded_time_policy).toBe("actual");
+  });
+
+  it("keeps a notification preference and its channel in step", async () => {
+    (settingsApi.updateNotificationPreferences as jest.Mock).mockImplementationOnce(
+      async (patch: Record<string, unknown>) => patch,
+    );
+
+    await act(async () => {
+      await useSettingsStore.getState().setNotifications({
+        hide_medication_name: true,
+      });
+    });
+
+    expect(settingsApi.updateNotificationPreferences).toHaveBeenCalledWith(
+      expect.objectContaining({ hide_medication_name: true }),
+    );
+    expect(useSettingsStore.getState().notifications.hide_medication_name).toBe(true);
+  });
+});

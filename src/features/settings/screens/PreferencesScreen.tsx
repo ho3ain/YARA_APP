@@ -6,6 +6,14 @@ import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import {
+  HEIGHT_UNIT_LABELS,
+  WEIGHT_UNIT_LABELS,
+} from "@/src/lib/settings/measurementUnits";
+import {
+  DEFAULT_MEDICATION_DATABASE,
+  MEDICATION_DATABASES,
+} from "@/src/config/support.config";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import {
   SettingsGroup,
@@ -37,13 +45,13 @@ const CLOCK: Choice<ClockFormat>[] = [
 ];
 
 const WEIGHT: Choice<WeightUnit>[] = [
-  { value: "kg", label: "کیلوگرم" },
-  { value: "lb", label: "پوند" },
+  { value: "kg", label: WEIGHT_UNIT_LABELS.kg },
+  { value: "lb", label: WEIGHT_UNIT_LABELS.lb },
 ];
 
 const HEIGHT: Choice<HeightUnit>[] = [
-  { value: "cm", label: "سانتی‌متر" },
-  { value: "ft_in", label: "فوت و اینچ" },
+  { value: "cm", label: HEIGHT_UNIT_LABELS.cm },
+  { value: "ft_in", label: HEIGHT_UNIT_LABELS.ft_in },
 ];
 
 const POLICY: Choice<RecordedTimePolicy>[] = [
@@ -160,6 +168,27 @@ export function PreferencesScreen() {
             onValueChange={(show_continuous_trends) =>
               void setServer({ show_continuous_trends })
             }
+            last
+          />
+        </SettingsGroup>
+
+        <SettingsGroup
+          title="پایگاه دادهٔ دارو"
+          footer={
+            <AppText variant="captionMd" color="tertiary" align="right">
+              فهرست داروها از پایگاه دارویی سرور خوانده می‌شود. در این نسخه تنها
+              پایگاه ایران وجود دارد، بنابراین گزینهٔ دیگری برای انتخاب نیست.
+            </AppText>
+          }
+        >
+          <SettingsSelectRow
+            label="کشور"
+            value={server.country_code ?? DEFAULT_MEDICATION_DATABASE}
+            options={MEDICATION_DATABASES.map((database) => ({
+              value: database.code,
+              label: database.label,
+            }))}
+            onChange={(country_code) => void setServer({ country_code })}
             last
           />
         </SettingsGroup>

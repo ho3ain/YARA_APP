@@ -76,6 +76,9 @@ export function ProfileProgressCard({
   const direction = useChartDirection();
 
   const chart = summary?.adherenceChart ?? null;
+  // No `display` conversion here: this card draws the adherence percentage, and
+  // a percent has no unit to translate. Keeping the settings store out of this
+  // component also keeps the profile screen free of a preference it cannot use.
   const model = useMemo(
     () => (chart ? buildChartViewModel(chart, { direction }) : null),
     [chart, direction],
