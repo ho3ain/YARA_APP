@@ -7,6 +7,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { useReminderPerformance } from "../hooks/useReminders";
 import { toJalaali } from "@/src/utils/jalaali";
+import { toPersianDigits } from "@/src/lib/settings/format";
 
 export function CalendarPerformanceScreen() {
   const theme = useAppTheme();
@@ -62,7 +63,7 @@ export function CalendarPerformanceScreen() {
         <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">عملکرد 30 روز گذشته</AppText>
+        <AppText variant="titleMd" weight="bold">عملکرد {toPersianDigits("30")} روز گذشته</AppText>
         <View style={{ width: 32 }} />
       </View>
 

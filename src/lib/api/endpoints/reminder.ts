@@ -9,6 +9,8 @@ export interface ReminderOccurrence {
   due_at: string;
   status: "DUE" | "PENDING" | "PROCESSING" | "COMPLETED" | "SKIPPED" | "MISSED" | "CANCELLED";
   override_time?: string | null;
+  /** When the patient recorded the dose — set by the server on completion. */
+  actioned_at?: string | null;
   override_dose?: string | null;
   note?: string | null;
   reminder?: any;

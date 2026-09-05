@@ -8,9 +8,11 @@ import type { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 /**
  * «مبنای زمان ثبت» (SET-006) in the row the user actually reads.
  *
- * A dose that was moved at 21:40 for a 09:00 plan is the case where the two
- * policies disagree, so the test pins both readings — and pins that an
- * untouched row is identical either way, which is what keeps the setting from
+ * Each row carries two instants: the plan as it now stands (`override_time`,
+ * else `due_at`) and the moment the patient recorded the dose (`actioned_at`,
+ * set by the server when the dose is completed). A late-recorded dose is where
+ * the two policies disagree, so both readings are pinned — and so is the fact
+ * that an untouched row is identical either way, which keeps the setting from
  * becoming a randomiser.
  */
 let mockSettings = {
@@ -66,25 +68,36 @@ describe("recorded time policy in the Today row", () => {
     expect(actual.queryByText("زمان ثبت")).toBeNull();
   });
 
-  it("keeps the planned hour for a scheduled account and marks nothing", () => {
-    const { queryByText } = renderRow(
-      occurrence({ override_time: "2026-09-05T10:05:00.000Z" }),
-    );
-    // The test runs with a UTC device clock; the point is the *pair* of hours.
-    expect(queryByText("۰۶:۳۰")).toBeTruthy();
-    expect(queryByText("۱۰:۰۵")).toBeNull();
-  });
-
-  it("shows the record time for an actual account, and says so", () => {
+  it("counts a moved dose at its new plan hour, with nothing to mark", () => {
+    // The test runs with a UTC device clock, so the hours below are the ISO
+    // hours read straight; the point is the pair of instants, not the zone.
     const moved = occurrence({ override_time: "2026-09-05T10:05:00.000Z" });
     const scheduled = renderRow(moved);
-    expect(scheduled.getByText("۰۶:۳۰")).toBeTruthy();
+    expect(scheduled.getByText("۱۰:۰۵")).toBeTruthy();
+    expect(scheduled.queryByText("۰۶:۳۰")).toBeNull();
+    expect(scheduled.queryByText("زمان ثبت")).toBeNull();
 
     mockSettings.recorded_time_policy = "actual";
-    const actual = renderRow(moved);
-    expect(actual.getByText("۱۰:۰۵")).toBeTruthy();
+    const stillPlan = renderRow(moved);
+    // Nothing has been recorded yet, so the plan is all the row has either way.
+    expect(stillPlan.getByText("۱۰:۰۵")).toBeTruthy();
+    expect(stillPlan.queryByText("زمان ثبت")).toBeNull();
+  });
+
+  it("shows the moment the dose was recorded, and says so", () => {
+    const late = occurrence({
+      override_time: "2026-09-05T10:05:00.000Z",
+      actioned_at: "2026-09-05T11:20:00.000Z",
+    });
+    const scheduled = renderRow(late);
+    expect(scheduled.getByText("۱۰:۰۵")).toBeTruthy();
+    expect(scheduled.queryByText("۱۱:۲۰")).toBeNull();
+
+    mockSettings.recorded_time_policy = "actual";
+    const actual = renderRow(late);
+    expect(actual.getByText("۱۱:۲۰")).toBeTruthy();
     expect(actual.getByText("زمان ثبت")).toBeTruthy();
-    expect(actual.queryByText("۰۶:۳۰")).toBeNull();
+    expect(actual.queryByText("۱۰:۰۵")).toBeNull();
   });
 
   it("follows the account clock format as well as the policy", () => {

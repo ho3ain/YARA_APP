@@ -120,7 +120,7 @@ export function EditPatientProfileScreen() {
 
         <Input
           label="تاریخ تولد"
-          placeholder="YYYY-MM-DD"
+          placeholder="سال-ماه-روز"
           value={dateOfBirth}
           onChangeText={setDateOfBirth}
           editable={!isLoading && !profileLoading}

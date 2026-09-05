@@ -106,7 +106,7 @@ export function HealthConnectScreen() {
               tone="neutral"
             />
             <SettingsStateRow
-              label="Apple Health (iOS)"
+              label="Apple Health (آیفون)"
               state="هرگز گزارش نشده"
               tone="neutral"
               last

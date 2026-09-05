@@ -26,20 +26,21 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
 
-  // «مبنای زمان ثبت» (SET-006). A dose that was moved — snoozed, rescheduled,
-  // recorded late — has two timestamps. An account reading by the plan sees the
-  // scheduled hour; an account reading by what actually happened sees the record
-  // time. `selectRecordedAt` is the one place that decides, so the row, the
-  // detail sheet and the offline notifications cannot drift apart.
+  // «مبنای زمان ثبت» (SET-006). A moved or late-recorded dose carries two
+  // instants: the plan as it now stands (`override_time`, else `due_at`) and the
+  // moment the patient recorded it (`actioned_at`, set by the server). A planned
+  // account sees the first, an actual account the second, and the caption says
+  // which. `selectRecordedAt` is the single place that decides, so the row, the
+  // detail sheet and the offline reminders cannot drift apart.
   const recordTime =
     selectRecordedAt(
       {
-        scheduled_at: item.due_at,
-        taken_at: item.override_time ?? undefined,
+        scheduled_at: item.override_time ?? item.due_at,
+        taken_at: item.actioned_at ?? undefined,
       },
       timePolicy,
     ) ?? item.due_at;
-  const shownTime = recordTime !== item.due_at;
+  const shownTime = recordTime !== (item.override_time ?? item.due_at);
 
   // The hour the row shows is the *account's* clock format, not the device
   // locale's: a Tehran account opened on a Berlin-configured phone used to read

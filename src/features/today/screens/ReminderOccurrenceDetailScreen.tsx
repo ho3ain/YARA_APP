@@ -29,23 +29,28 @@ export function ReminderOccurrenceDetailScreen() {
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
 
-  // Which instant this row is about, per the account's «مبنای زمان ثبت».
+  // Two different instants live in this sheet and they must not be confused.
+  // The field the patient edits is the plan (a moved dose defaults to where it
+  // was moved to), while the readable line underneath follows the account's
+  // «مبنای زمان ثبت»: a planned account sees that plan hour, an actual account
+  // sees the moment the dose was recorded (`actioned_at`, set by the server).
+  const planTime = occurrence?.override_time ?? occurrence?.due_at;
   const recordTime = occurrence
     ? selectRecordedAt(
         {
-          scheduled_at: occurrence.due_at,
-          taken_at: occurrence.override_time ?? undefined,
+          scheduled_at: planTime,
+          taken_at: occurrence.actioned_at ?? undefined,
         },
         timePolicy,
-      ) ?? occurrence.due_at
+      ) ?? planTime
     : undefined;
   // The field edits a 24-hour value because that is what the parser below
   // accepts; what the user is *shown* as the readable form is their own clock
   // format — previously this read `toLocaleTimeString('fa-IR')`, i.e. the device
   // locale, which ignored the setting entirely.
   const [time, setTime] = useState(() => {
-    if (!recordTime) return "";
-    const date = new Date(recordTime);
+    if (!planTime) return "";
+    const date = new Date(planTime);
     if (Number.isNaN(date.getTime())) return "";
     return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   });
@@ -142,10 +147,10 @@ export function ReminderOccurrenceDetailScreen() {
           </AppText>
         ) : null}
 
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار مصرف (Dose)</AppText>
+        <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار مصرف</AppText>
         <TextInput
           style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: 24 }]}
-          placeholder="مثلاً: 1 قرص"
+          placeholder="مثلاً: ۱ قرص"
           placeholderTextColor={theme.colors.text.tertiary}
           value={dose}
           onChangeText={setDose}

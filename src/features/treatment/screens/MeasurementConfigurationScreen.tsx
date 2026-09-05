@@ -86,7 +86,7 @@ export function MeasurementConfigurationScreen() {
               <View style={styles.compoundRow}>
                 <TextInput
                   style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, flex: 1 }]}
-                  placeholder="Min"
+                  placeholder="کمینه"
                   placeholderTextColor={theme.colors.text.tertiary}
                   value={targetMin}
                   onChangeText={setTargetMin}
@@ -95,7 +95,7 @@ export function MeasurementConfigurationScreen() {
                 <View style={{ width: 16 }} />
                 <TextInput
                   style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, flex: 1 }]}
-                  placeholder="Max"
+                  placeholder="بیشینه"
                   placeholderTextColor={theme.colors.text.tertiary}
                   value={targetMax}
                   onChangeText={setTargetMax}

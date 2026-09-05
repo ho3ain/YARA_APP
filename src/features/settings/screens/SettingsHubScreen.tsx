@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { ScrollView, Share, StyleSheet } from "react-native";
 
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
@@ -11,6 +11,7 @@ import { usePinStore } from "@/src/app/state/pinStore";
 import { SettingsGroup, SettingsRow } from "@/src/components/ui/SettingsControls";
 import { settingsApi, type ExportStatus } from "@/src/lib/api/endpoints/settings";
 import { toPersianDigits } from "@/src/lib/settings/format";
+import { referralShareMessage, resolveReferralLink } from "@/src/config/referral.config";
 import { Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
 
@@ -50,7 +51,18 @@ export function SettingsHubScreen() {
     }, [pull, refreshDeviceState]),
   );
 
+  // The referral row exists only if the deployment supplied a real link, so
+  // there is never a share button that shares nothing.
+  const referralLink = useMemo(() => resolveReferralLink(), []);
+
   const go = (screen: string) => navigation.navigate(screen as never);
+
+  const shareReferral = async () => {
+    if (!referralLink) return;
+    // The OS sheet decides what happens next; a dismissal is not a failure and
+    // a completion is not a promise kept, so nothing is reported either way.
+    await Share.share({ message: referralShareMessage(referralLink) }).catch(() => undefined);
+  };
 
   return (
     <Screen scrollable>
@@ -113,6 +125,17 @@ export function SettingsHubScreen() {
             last
           />
         </SettingsGroup>
+
+        {referralLink ? (
+          <SettingsGroup title="معرفی">
+            <SettingsRow
+              icon="Share"
+              label="معرفی YARA به یک دوست"
+              onPress={shareReferral}
+              last
+            />
+          </SettingsGroup>
+        ) : null}
       </ScrollView>
     </Screen>
   );

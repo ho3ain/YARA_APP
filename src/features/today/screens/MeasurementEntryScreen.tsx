@@ -67,7 +67,7 @@ export function MeasurementEntryScreen() {
       <View style={styles.content}>
         {isCompound ? (
           <>
-            <AppText variant="bodyMd" weight="bold" style={styles.label}>سیستولیک (Max)</AppText>
+            <AppText variant="bodyMd" weight="bold" style={styles.label}>سیستولیک (بالا)</AppText>
             <TextInput
               style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, marginBottom: 16 }]}
               placeholder="مثال: 120"
@@ -76,7 +76,7 @@ export function MeasurementEntryScreen() {
               onChangeText={setSystolic}
               keyboardType="numeric"
             />
-            <AppText variant="bodyMd" weight="bold" style={styles.label}>دیاستولیک (Min)</AppText>
+            <AppText variant="bodyMd" weight="bold" style={styles.label}>دیاستولیک (پایین)</AppText>
             <TextInput
               style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48 }]}
               placeholder="مثال: 80"
