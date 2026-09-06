@@ -2,63 +2,104 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useMemo } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
-import type { ContentActiveJourney } from "@/src/lib/api/endpoints/content";
+import {
+  contentUserMessage,
+  type ContentActiveJourney,
+  type ContentJourneyShelfRow,
+} from "@/src/lib/api/endpoints/content";
 import type { ContentStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { ContentStateView } from "../components/ContentStateViews";
-import { useActiveJourneys } from "../hooks/useContentQueries";
+import { useActiveJourneys, useJourneyShelf } from "../hooks/useContentQueries";
+import { useStartJourney } from "../hooks/useContentMutations";
 import { openJourney } from "../model/contentNavigation";
 
 type Props = NativeStackScreenProps<ContentStackParamList, "Content.Journeys">;
 
 /**
- * The journeys this reader is actually in.
+ * The reader's journeys, in the two states a journey can be in for them: started, or
+ * available to start.
  *
- * Only enrolments exist here, because that is what the backend offers a reader:
- * `GET /content/journeys/active`. There is no "browse all journeys" screen in this phase
- * for one concrete reason — no reader-facing journey *list* route exists, and inventing one
- * (or scraping the admin catalogue into the app) would be exactly the kind of endpoint the
- * mobile side has no business asking for. A journey becomes reachable in two real ways:
- * the backend puts it in a feed slot, or an article names it. Both land here.
+ * Both halves come from the backend and nothing else — «مسیرهای من» is
+ * `GET /content/journeys/active` (the reader's own enrolments) and «مسیرهای موجود» is
+ * `GET /content/journeys` (every published journey, with the reader's place in each).
+ * The second one is why this screen can honestly offer "start": before that route
+ * existed the app only ever saw journeys the reader was already in, so starting one
+ * from a device was impossible except by arriving through an article slot.
  *
- * The row content is the server's own: the enrolment status, how many steps are done, and
- * the step that is due today (`due_step`, computed from the anchor date and the day offsets
- * — not from a client-side clock the app would have to trust).
+ * No ordering, filtering or eligibility is applied here. The shelf is returned in the
+ * order the editorial side published, and which journeys exist at all is decided by
+ * publication status in the backend. Starting is one real mutation
+ * (`POST /content/journeys/:id/start`, idempotent server-side, one `Idempotency-Key`
+ * per press); a failure says so in Persian and leaves the button there to try again.
  */
 export function JourneysScreen({ navigation }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const journeys = useActiveJourneys();
+  const mine = useActiveJourneys();
+  const shelf = useJourneyShelf();
 
   const open = useCallback((journeyId: string) => openJourney(journeyId), []);
 
-  const state = journeys.isPending ? "loading" : journeys.isError ? "error" : journeys.journeys.length === 0 ? "empty" : "ready";
+  const loading = mine.isPending || shelf.isPending;
+  const failed = (mine.isError || shelf.isError) && mine.journeys.length === 0 && shelf.rows.length === 0;
+  const nothing = !loading && !failed && mine.journeys.length === 0 && shelf.available.length === 0 && shelf.started.length === 0;
+
+  const state = loading ? "loading" : failed ? "error" : nothing ? "empty" : "ready";
 
   return (
     <Screen scrollable={false} noTopInset>
-      <Header title="مسیرهای درمانی من" subtitle="مراحلی که برایشان ثبت‌نام کرده‌اید" showBack onBackPress={() => navigation.goBack()} />
+      <Header
+        title="مسیرهای درمانی"
+        subtitle="مراحلی که شروع کرده‌اید و مسیرهای آماده برای شما"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
 
       {state !== "ready" ? (
         <View style={styles.stateWrap}>
           <ContentStateView
             state={state}
-            error={journeys.error}
-            onRetry={() => void journeys.refetch()}
+            error={shelf.error ?? mine.error}
+            onRetry={() => {
+              void shelf.refetch();
+              void mine.refetch();
+            }}
             emptyTitle="مسیری در جریان نیست"
-            emptyMessage="وقتی مسیری برایتان فعال شود، اینجا با مراحل و مرحلهٔ امروز شما نمایش داده می‌شود."
+            emptyMessage="وقتی مسیری برایتان منتشر شود، اینجا با مراحل و مرحلهٔ امروز شما نمایش داده می‌شود."
           />
         </View>
       ) : (
         <FlatList
-          data={journeys.journeys}
-          keyExtractor={(row) => row.enrollment.id}
+          data={shelf.available}
+          keyExtractor={(row) => row.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => <JourneyRow item={item} onOpen={open} />}
+          ListHeaderComponent={
+            mine.journeys.length > 0 ? (
+              <View style={styles.mineBlock}>
+                <SectionHeading title="مسیرهای من" hint="پیشرفت شما از روی تاریخ ثبت‌شدهٔ سرور" />
+                {mine.journeys.map((item) => (
+                  <JourneyRow key={item.enrollment.id} item={item} onOpen={open} />
+                ))}
+              </View>
+            ) : null
+          }
+          ListFooterComponent={
+            shelf.started.length > 0 ? (
+              <View style={styles.footnote}>
+                <AppText variant="captionSm" color="tertiary" align="right">
+                  {`(${toPersianDigits(shelf.started.length)} مسیر دیگر برای شما تکمیل یا متوقف شده است.)`}
+                </AppText>
+              </View>
+            ) : null
+          }
+          renderItem={({ item }) => <ShelfRow row={item} onOpen={open} />}
         />
       )}
     </Screen>
@@ -71,6 +112,24 @@ const STATUS_LABELS: Record<ContentActiveJourney["enrollment"]["status"], string
   ABANDONED: "متوقف شده",
 };
 
+function SectionHeading({ title, hint }: { title: string; hint?: string }) {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return (
+    <View style={styles.sectionHead}>
+      <AppText variant="headingSm" color="primary" align="right">
+        {title}
+      </AppText>
+      {hint ? (
+        <AppText variant="captionSm" color="tertiary" align="right">
+          {hint}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+/** A journey the reader is in: the server's own progress numbers, opened into its detail. */
 function JourneyRow({ item, onOpen }: { item: ContentActiveJourney; onOpen: (journeyId: string) => void }) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -131,6 +190,66 @@ function JourneyRow({ item, onOpen }: { item: ContentActiveJourney; onOpen: (jou
   );
 }
 
+/**
+ * A published journey the reader has not started. The step count is the backend's, and
+ * "start" is a real enrolment: the row moves out of this list because the shelf is
+ * refetched after the mutation, not because the screen flipped a local flag.
+ */
+function ShelfRow({ row, onOpen }: { row: ContentJourneyShelfRow; onOpen: (journeyId: string) => void }) {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const start = useStartJourney(row.id);
+
+  return (
+    <Card padding="md" style={styles.card} testID={`shelf-row-${row.id}`}>
+      <AppText variant="headingSm" color="primary" align="right">
+        {row.name}
+      </AppText>
+
+      {row.description ? (
+        <AppText variant="bodySm" color="secondary" align="right" numberOfLines={3} style={styles.description}>
+          {row.description}
+        </AppText>
+      ) : null}
+
+      <AppText variant="labelMd" color="secondary" align="right">
+        {row.step_count > 0
+          ? `${toPersianDigits(row.step_count)} مرحله`
+          : "بدون مرحلهٔ منتشرشده"}
+      </AppText>
+
+      {start.isError ? (
+        <AppText variant="captionMd" color="error" align="right" style={styles.errorText}>
+          {contentUserMessage(start.error, "شروع مسیر انجام نشد. دوباره تلاش کنید.")}
+        </AppText>
+      ) : null}
+
+      <View style={styles.shelfActions}>
+        <Button
+          title="شروع مسیر"
+          variant="primary"
+          size="sm"
+          loading={start.isPending}
+          onPress={() => start.mutate()}
+          style={styles.startButton}
+          accessibilityLabel={`شروع مسیر ${row.name}`}
+        />
+        <AppText
+          variant="labelMd"
+          color="primary"
+          align="right"
+          onPress={() => onOpen(row.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`دیدن مراحل مسیر ${row.name}`}
+          style={styles.link}
+        >
+          دیدن مراحل
+        </AppText>
+      </View>
+    </Card>
+  );
+}
+
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     list: {
@@ -140,6 +259,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     stateWrap: {
       padding: theme.spacing[16],
+    },
+    mineBlock: {
+      gap: theme.spacing[12],
+    },
+    sectionHead: {
+      gap: theme.spacing[2],
+      paddingTop: theme.spacing[4],
     },
     card: {
       gap: theme.spacing[8],
@@ -168,6 +294,21 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     dueTitle: {
       textAlign: "right",
       lineHeight: 24,
+    },
+    shelfActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[12],
+    },
+    startButton: {
+      minWidth: 120,
+    },
+    errorText: {
+      textAlign: "right",
+      lineHeight: 20,
+    },
+    footnote: {
+      paddingTop: theme.spacing[4],
     },
     link: {
       textAlign: "right",

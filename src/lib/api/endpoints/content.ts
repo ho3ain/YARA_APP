@@ -389,6 +389,30 @@ export interface ContentJourneyStepRow {
   created_at: string;
 }
 
+/**
+ * One entry of `GET /content/journeys` — the reader's journey shelf.
+ *
+ * `step_count` is the backend's count of the journey's steps; the app never counts
+ * them itself, because the reader's list is one query and a per-journey count would
+ * be N+1. `enrollment` is null when this reader has not started the journey, which
+ * is the only state in which the app may offer "start".
+ */
+export interface ContentJourneyShelfRow {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  language: string;
+  step_count: number;
+  enrollment: {
+    id: string;
+    status: "ACTIVE" | "COMPLETED" | "ABANDONED";
+    anchor_date: string;
+    completed_steps: number;
+    completed_at: string | null;
+  } | null;
+}
+
 /** One entry of `GET /content/journeys/active`. */
 export interface ContentActiveJourney {
   enrollment: {
@@ -562,6 +586,16 @@ export const contentApi = {
   updateSettings: (patch: Partial<ContentSettings>) =>
     apiClient
       .post<ContentSettings>(`${CONTENT_PREFIX}/settings`, patch)
+      .then((r) => r.data),
+
+  /**
+   * Every published journey with this reader's place in it. `GET /content/journeys`
+   * is what makes starting a journey possible from the app at all: before it, the
+   * only reader-facing journey list was the reader's own enrolments.
+   */
+  journeyShelf: () =>
+    apiClient
+      .get<ContentJourneyShelfRow[]>(`${CONTENT_PREFIX}/journeys`)
       .then((r) => r.data),
 
   activeJourneys: () =>

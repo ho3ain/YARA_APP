@@ -161,6 +161,36 @@ export function useActiveJourneys() {
   };
 }
 
+/**
+ * The reader's journey shelf: everything published, plus the reader's own place in it.
+ *
+ * Kept as its own cache entry rather than merged into `useActiveJourneys`, because the
+ * two answer different questions — "what am I in?" and "what could I start?" — and the
+ * start mutation invalidates both. `enabled` follows the session, so an unauthenticated
+ * device never issues either request.
+ */
+export function useJourneyShelf() {
+  const userId = useContentActor();
+
+  const query = useQuery({
+    queryKey: contentKeys.journeyShelf(userId),
+    queryFn: () => contentApi.journeyShelf(),
+    enabled: Boolean(userId),
+  });
+
+  const rows = query.data ?? [];
+  return {
+    /** Published journeys this reader has not started yet, in the server's order. */
+    available: rows.filter((row) => row.enrollment === null),
+    started: rows.filter((row) => row.enrollment !== null),
+    rows,
+    refetch: query.refetch,
+    isPending: query.isPending,
+    isError: query.isError,
+    error: query.error,
+  };
+}
+
 /** One journey, as the reader may see it: steps, enrolment, today's step. */
 export function useContentJourney(journeyId: string | null) {
   const userId = useContentActor();

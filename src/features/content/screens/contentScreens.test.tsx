@@ -11,9 +11,11 @@ import type { ContentStackParamList } from "@/src/navigation/types";
 import { ArticleScreen } from "./ArticleScreen";
 import { ForYouScreen } from "./ForYouScreen";
 import { JourneyScreen } from "./JourneyScreen";
+import { JourneysScreen } from "./JourneysScreen";
+import { SalamatError } from "@/src/lib/api/errors";
 import { SavedScreen } from "./SavedScreen";
 import { createContentTestQueryClient } from "../testing/contentTestClient";
-import { articleView, CONTENT_TEST_USER, feedItem, feedPage, journeyView, savedRow } from "../testing/contentFixtures";
+import { articleView, CONTENT_TEST_USER, feedItem, feedPage, journeyShelfRow, activeJourneyRow, journeyView, savedRow } from "../testing/contentFixtures";
 
 /**
  * The content screens against the API layer, with only the transport stubbed.
@@ -84,6 +86,7 @@ jest.mock("@/src/lib/api/endpoints/content", () => {
       settings: jest.fn(),
       updateSettings: jest.fn(),
       activeJourneys: jest.fn(),
+      journeyShelf: jest.fn(),
       journey: jest.fn(),
       startJourney: jest.fn(),
       completeJourneyStep: jest.fn(),
@@ -139,6 +142,10 @@ const articleProps = (articleId = "a-1") => ({
   route: routeFor("Content.Article", { articleId }),
 });
 const savedProps = () => ({ navigation: navFor<"Content.Saved">(), route: routeFor("Content.Saved", undefined) });
+const journeysProps = () => ({
+  navigation: navFor<"Content.Journeys">(),
+  route: routeFor("Content.Journeys", undefined),
+});
 const journeyProps = () => ({
   navigation: navFor<"Content.Journey">(),
   route: routeFor("Content.Journey", { journeyId: "j-1" }),
@@ -455,3 +462,68 @@ describe("Journey", () => {
     expect(screen.getByText("شروع این مسیر")).toBeTruthy();
   });
 });
+
+describe("Journey shelf", () => {
+  it("shows published journeys the reader has not started, with the server's step count", async () => {
+    api.activeJourneys.mockResolvedValue([]);
+    api.journeyShelf.mockResolvedValue([
+      journeyShelfRow({ step_count: 4 }),
+      journeyShelfRow({ id: "j-2", slug: "second", name: "پایش قند", step_count: 2 }),
+    ]);
+    renderScreen(<JourneysScreen {...journeysProps()} />);
+
+    expect(await screen.findByText("پایش قند", WAIT)).toBeTruthy();
+    expect(screen.getByText("۴ مرحله")).toBeTruthy();
+    expect(screen.getByText("۲ مرحله")).toBeTruthy();
+  });
+
+  it("starts a journey through the real enrolment route and reloads the shelf", async () => {
+    api.activeJourneys.mockResolvedValue([]);
+    api.journeyShelf.mockResolvedValue([journeyShelfRow()]);
+    api.startJourney.mockResolvedValue({
+      enrollment: { id: "en-9", journey_id: "j-1", status: "ACTIVE", anchor_date: "2026-09-07" },
+      already_active: false,
+    });
+    renderScreen(<JourneysScreen {...journeysProps()} />);
+
+    fireEvent.press(await screen.findByText("شروع مسیر", WAIT));
+
+    await waitFor(() => expect(api.startJourney).toHaveBeenCalledWith("j-1", "test-idempotency-key"), WAIT);
+    await waitFor(() => expect(api.journeyShelf).toHaveBeenCalledTimes(2), WAIT);
+  });
+
+  it("keeps a started journey in “مسیرهای من” and never offers to start it twice", async () => {
+    api.activeJourneys.mockResolvedValue([activeJourneyRow()]);
+    api.journeyShelf.mockResolvedValue([
+      journeyShelfRow({
+        enrollment: {
+          id: "en-1",
+          status: "ACTIVE",
+          anchor_date: "2026-09-01",
+          completed_steps: 1,
+          completed_at: null,
+        },
+      }),
+    ]);
+    renderScreen(<JourneysScreen {...journeysProps()} />);
+
+    await waitFor(() => expect(screen.getByText("مسیرهای من")).toBeTruthy(), WAIT);
+    expect(screen.queryByText("شروع مسیر")).toBeNull();
+    // The server's own numbers, not a client-side count of taps.
+    expect(screen.getByText("۱ از ۲ مرحله انجام شده")).toBeTruthy();
+    expect(screen.getByText("فشار خون را ثبت کنید")).toBeTruthy();
+  });
+
+  it("reports a refused start in Persian and leaves the control usable", async () => {
+    api.activeJourneys.mockResolvedValue([]);
+    api.journeyShelf.mockResolvedValue([journeyShelfRow()]);
+    api.startJourney.mockRejectedValue(new SalamatError("CONFLICT", "JOURNEY_NOT_PUBLISHED", 409));
+    renderScreen(<JourneysScreen {...journeysProps()} />);
+
+    fireEvent.press(await screen.findByText("شروع مسیر", WAIT));
+
+    expect(await screen.findByText("شروع مسیر انجام نشد. دوباره تلاش کنید.", WAIT)).toBeTruthy();
+    expect(screen.getByText("شروع مسیر")).toBeTruthy();
+  });
+});
+

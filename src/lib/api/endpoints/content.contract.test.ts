@@ -157,6 +157,13 @@ describe("journeys", () => {
     expect(get).toHaveBeenNthCalledWith(2, "/content/journeys/j-1");
   });
 
+  it("reads the journey shelf from its own route, with no query string of its own", async () => {
+    // The shelf is the backend's list; the app sends no limit, no sort, no filter —
+    // there is nothing for a device to decide about which journeys exist.
+    await contentApi.journeyShelf();
+    expect(get).toHaveBeenCalledWith("/content/journeys");
+  });
+
   it("starts a journey with one POST and no body", async () => {
     await contentApi.startJourney("j-1", "k-1");
     expect(post).toHaveBeenCalledWith("/content/journeys/j-1/start", {}, {

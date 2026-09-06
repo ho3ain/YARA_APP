@@ -6,7 +6,8 @@ import type {
   ContentJourneyView,
   ContentResolvedSlot,
   ContentSavedRow,
-} from "@/src/lib/api/endpoints/content";
+  ContentJourneyShelfRow,
+  ContentActiveJourney,} from "@/src/lib/api/endpoints/content";
 
 /**
  * Payloads shaped exactly like the reader contract, so a component can never pass a test by
@@ -196,3 +197,57 @@ export const CONTENT_TEST_USER: AuthUser = {
   email: "reader@example.org",
   role: "patient",
 };
+
+/** One row of `GET /content/journeys` — the reader's journey shelf. */
+export function journeyShelfRow(
+  overrides: Partial<ContentJourneyShelfRow> = {}
+): ContentJourneyShelfRow {
+  return {
+    id: "j-1",
+    slug: "first-month",
+    name: "ماه اول درمان",
+    description: "چهار مرحلهٔ کوتاه برای هفته‌های اول پس از شروع درمان.",
+    language: "fa",
+    step_count: 4,
+    enrollment: null,
+    ...overrides,
+  };
+}
+
+/**
+ * One entry of `GET /content/journeys/active`. `due_step` is the backend's row shape
+ * (a foreign key to the article, not a joined object), which is exactly why the shelf
+ * and the enrolment list have separate types.
+ */
+export function activeJourneyRow(overrides: Partial<ContentActiveJourney> = {}): ContentActiveJourney {
+  return {
+    enrollment: {
+      id: "en-1",
+      journey_id: "j-1",
+      status: "ACTIVE",
+      anchor_date: "2026-09-01",
+      completed_at: null,
+    },
+    journey: {
+      id: "j-1",
+      slug: "first-month",
+      name: "ماه اول درمان",
+      description: "چهار مرحلهٔ کوتاه برای هفته‌های اول.",
+      language: "fa",
+      status: "PUBLISHED",
+    },
+    completed_steps: ["st-1"],
+    due_step: {
+      id: "st-2",
+      journey_id: "j-1",
+      day_offset: 3,
+      sort_order: 2,
+      title: "فشار خون را ثبت کنید",
+      kind: "HEALTH_RECORD",
+      article_id: null,
+      target: null,
+      created_at: "2026-09-01T00:00:00.000Z",
+    },
+    ...overrides,
+  };
+}

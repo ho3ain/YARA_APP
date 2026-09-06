@@ -26,6 +26,10 @@ export const contentKeys = {
 
   journeys: (userId: string | null) => [...contentKeys.all(userId), "journeys"] as const,
 
+  /** The published-journey shelf, kept apart from the reader’s own enrolments. */
+  journeyShelf: (userId: string | null) =>
+    [...contentKeys.all(userId), "journey-shelf"] as const,
+
   journey: (userId: string | null, journeyId: string) =>
     [...contentKeys.all(userId), "journey", journeyId] as const,
 
