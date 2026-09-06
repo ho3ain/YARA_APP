@@ -53,6 +53,22 @@ export function ProfileHomeScreen() {
   // over the whole shell; recording lives on the Today tab, which is switched to
   // rather than pushed. Both go through `navigationRef` because the target is
   // outside this stack — the same way the account page reaches Care Network.
+  const openSavedContent = useCallback(
+    () =>
+      navigationRef.navigate(Routes.Root.Content, {
+        screen: Routes.Content.Saved,
+      }),
+    [],
+  );
+
+  const openMyJourneys = useCallback(
+    () =>
+      navigationRef.navigate(Routes.Root.Content, {
+        screen: Routes.Content.Journeys,
+      }),
+    [],
+  );
+
   const openProgress = useCallback(
     () =>
       navigationRef.navigate(Routes.Root.Progress, {
@@ -151,6 +167,36 @@ export function ProfileHomeScreen() {
             title="تنظیمات"
             subtitle="تم و ظاهر برنامه"
             onPress={openSettings}
+          />
+        </View>
+
+        {/*
+          The two things a reader keeps, rather than the two things a reader reads: their own
+          saved articles and their own journey enrolments. Both are the server's lists
+          (`GET /content/saved`, `GET /content/journeys/active`) — the hub stores nothing, so
+          these rows are doors into freshly fetched data and there is no local bookmark state
+          to go out of date.
+        */}
+        <View style={styles.settings}>
+          <AppText
+            variant="labelSm"
+            color="tertiary"
+            align="right"
+            style={styles.settingsCaption}
+          >
+            من
+          </AppText>
+          <ProfileEntryRow
+            icon="Bookmark"
+            title="ذخیره‌شده‌ها"
+            subtitle="مقالاتی که نگه داشته‌اید"
+            onPress={openSavedContent}
+          />
+          <ProfileEntryRow
+            icon="Map"
+            title="مسیرهای درمانی من"
+            subtitle="مراحلی که برایتان فعال است"
+            onPress={openMyJourneys}
           />
         </View>
 

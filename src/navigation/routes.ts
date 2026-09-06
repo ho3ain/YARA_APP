@@ -46,6 +46,8 @@ export const Routes = {
     Account: "Root.Account",
     CareNetwork: "Root.CareNetwork",
     Progress: "Root.Progress",
+    /** Full-screen personalised-content flow (see the `Content` group below). */
+    Content: "Root.Content",
     Main: "Root.Main",
   },
 
@@ -94,6 +96,24 @@ export const Routes = {
 
   Support: {
     Home: "Support.Home",
+  },
+
+  /**
+   * Personalised content — `Root.Content`, opened from Today and from anywhere a
+   * slot points back into content. Not a bottom tab: content is a utility the reader
+   * reaches from their day, not a destination that competes with the four tabs, and
+   * the tab bar is fixed by product decision (امروز | پشتیبانی | درمان | پروفایل).
+   *
+   * Reached with `navigationRef.navigate(Routes.Root.Content, { screen, params })`,
+   * the way the Profile hub opens Progress, so the back stack returns to whatever
+   * screen opened it instead of dropping the reader on Today.
+   */
+  Content: {
+    ForYou: "Content.ForYou",
+    Article: "Content.Article",
+    Saved: "Content.Saved",
+    Journeys: "Content.Journeys",
+    Journey: "Content.Journey",
   },
 
   Treatment: {

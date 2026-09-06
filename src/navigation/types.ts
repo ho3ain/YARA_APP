@@ -50,6 +50,20 @@ export type TodayStackParamList = {
   [Routes.Today.Messages]: undefined;
 };
 
+export type ContentStackParamList = {
+  [Routes.Content.ForYou]: { focusArticleId?: string } | undefined;
+
+  /** A single article, read. The id is the backend's, never a slug guess. */
+  [Routes.Content.Article]: { articleId: string };
+
+  [Routes.Content.Saved]: undefined;
+
+  /** The reader's own journeys: active enrolments plus what is due today. */
+  [Routes.Content.Journeys]: undefined;
+
+  [Routes.Content.Journey]: { journeyId: string };
+};
+
 export type ProgressStackParamList = {
   [Routes.Progress.Home]: undefined;
 
@@ -257,6 +271,8 @@ export type RootStackParamList = {
   [Routes.Root.CareNetwork]: NavigatorScreenParams<CareNetworkStackParamList>;
   /** Progress, opened from the Profile hub (it is no longer a bottom tab). */
   [Routes.Root.Progress]: NavigatorScreenParams<ProgressStackParamList>;
+  /** Personalised content, opened from Today or from a slot inside an article. */
+  [Routes.Root.Content]: NavigatorScreenParams<ContentStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 
@@ -274,6 +290,7 @@ export type GlobalRouteParamList = RootStackParamList &
   AuthStackParamList &
   TodayStackParamList &
   ProgressStackParamList &
+  ContentStackParamList &
   SupportStackParamList &
   TreatmentStackParamList &
   AccountStackParamList &

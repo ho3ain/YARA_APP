@@ -18,6 +18,7 @@
  *    │                       Home = Profile hub / Details / Settings / Theme / Pro)
  *    ├── Root.CareNetwork  → CareNetworkStackNavigator (reachable from the hub and Support)
  *    ├── Root.Progress     → ProgressStackNavigator (full-screen flow from the hub)
+ *    ├── Root.Content      → ContentStackNavigator (For You / article / saved / journeys)
  *    └── Root.Main         → BottomTabsNavigator (Today / Support / Treatment / Profile)
  *
  * The navigator is re-keyed per phase: when the auth/account state changes,
@@ -45,6 +46,7 @@ import { AccountStackNavigator } from "./AccountStackNavigator";
 import { AuthNavigator } from "./AuthNavigator";
 import { BottomTabsNavigator } from "./BottomTabsNavigator";
 import { CareNetworkStackNavigator } from "./CareNetworkStackNavigator";
+import { ContentStackNavigator } from "./ContentStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -142,6 +144,16 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.CareNetwork}
             component={CareNetworkStackNavigator}
+          />
+          {/*
+            Content is a full-screen flow reached from Today's «برای شما» module and from
+            any slot inside an article. It is mounted only in the main phase on purpose:
+            during onboarding there is no Today to open it from, and a content feed needs a
+            session with health data behind it to answer with anything at all.
+          */}
+          <Stack.Screen
+            name={Routes.Root.Content}
+            component={ContentStackNavigator}
           />
         </>
       )}

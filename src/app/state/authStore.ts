@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { accessTokenStore } from "@/src/lib/api";
+import { clearSessionCache } from "@/src/app/queryClient";
 import type { AuthUser } from "@/src/features/auth/types/auth.types";
 
 /**
@@ -53,6 +54,11 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setUnauthenticated: () => {
     accessTokenStore.clear();
+    // The query cache holds personalised, health-shaped responses — a feed, a saved
+    // list, a journey enrolment. They belong to this session only, so the next
+    // account on this device must not be able to read them, not even for the frame
+    // between logout and the next fetch.
+    clearSessionCache();
     set({ status: "unauthenticated", user: null });
   },
 

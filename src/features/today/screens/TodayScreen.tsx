@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { TodayHeader } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem } from "../components/ReminderTimelineItem";
+import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
@@ -200,6 +201,14 @@ export function TodayScreen() {
             ))}
           </>
         )}
+
+        {/*
+          Personalised content, and only on today's own view: the feed endpoint has no date
+          parameter, so showing it under another day would imply the backend chose articles
+          for a date it was never asked about. It sits below the day's reminders, and it
+          disappears by itself when the backend has nothing — Today stays a utility first.
+        */}
+        {isToday ? <TodayContentSection /> : null}
       </ScrollView>
     </SafeAreaView>
   );
