@@ -2,13 +2,13 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
 
+import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -340,28 +340,22 @@ export function MedicationWizardAdvancedScreen() {
       )}
 
       {/* Numeric modal (interval value / multiple count / cyclic days) */}
-      <Modal
+      <Dialog
         visible={modal !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setModal(null)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setModal(null)}
-        >
-          <Pressable
-            style={styles.modalCard}
-            onPress={() => undefined}
-          >
-            <AppText variant="headingSm" style={styles.modalTitle}>
-              {modal === "interval" && "فاصله"}
-              {modal === "multipleTimes" && "تعداد بار در روز"}
-              {modal === "cyclic" &&
-                (draft.cyclic?.onDays === undefined
+        onClose={() => setModal(null)}
+        title={
+          modal === "interval"
+            ? "فاصله"
+            : modal === "multipleTimes"
+              ? "تعداد بار در روز"
+              : modal === "cyclic"
+                ? draft.cyclic?.onDays === undefined
                   ? "روزهای روشن"
-                  : "روزهای خاموش")}
-            </AppText>
+                  : "روزهای خاموش"
+                : undefined
+        }
+      >
+          <View style={styles.dialogBody}>
             <TextInput
               style={styles.modalInput}
               keyboardType="number-pad"
@@ -389,9 +383,8 @@ export function MedicationWizardAdvancedScreen() {
                 </AppText>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+          </View>
+      </Dialog>
     </ReminderScreenLayout>
   );
 }
@@ -475,7 +468,7 @@ const createStyles = (theme: AppTheme) =>
     cycleCell: {
       flex: 1,
       alignItems: "center",
-      gap: 4,
+      gap: theme.spacing.xs,
       paddingVertical: theme.spacing.sm,
       borderRadius: theme.radius.md,
       borderWidth: 1,
@@ -489,16 +482,8 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
       padding: theme.spacing.lg,
     },
-    modalCard: {
-      width: "100%",
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.lg,
+    dialogBody: {
       gap: theme.spacing.md,
-    },
-    modalTitle: {
-      color: theme.colors.text.primary,
-      textAlign: "center",
     },
     modalInput: {
       borderWidth: 1,
@@ -507,7 +492,7 @@ const createStyles = (theme: AppTheme) =>
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
       color: theme.colors.text.primary,
-      fontSize: 18,
+      fontSize: theme.typography.heading.sm.fontSize,
       textAlign: "center",
       backgroundColor: theme.colors.background.surface,
     },

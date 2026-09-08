@@ -52,6 +52,7 @@ type Nav = NativeStackNavigationProp<ProgressStackParamList, "Progress.Home">;
  */
 export function ProgressScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<Nav>();
   const direction = useChartDirection();
   const { isConnected } = useNetInfo();
@@ -314,22 +315,23 @@ function ProgressSkeletonList({ theme }: { theme: AppTheme }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  flex: { flex: 1 },
-  offline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    padding: 10,
-    borderRadius: 12,
-  },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    screen: { flex: 1 },
+    flex: { flex: 1 },
+    offline: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      marginHorizontal: theme.spacing.lg,
+      marginBottom: theme.spacing.sm,
+      padding: 10,
+      borderRadius: theme.radius.md,
+    },
+    footer: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: 10,
+      paddingBottom: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+  });

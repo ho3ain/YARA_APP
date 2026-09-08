@@ -1,5 +1,6 @@
 import {
   accessibility,
+  borders,
   colors,
   icons,
   layout,
@@ -22,6 +23,7 @@ export const darkTheme: AppTheme = {
       primary: colors.neutral[900],
       secondary: colors.neutral[800],
       surface: colors.neutral[800],
+      elevated: colors.neutral[700],
       disabled: colors.neutral[700],
     },
 
@@ -36,6 +38,7 @@ export const darkTheme: AppTheme = {
     border: {
       primary: colors.neutral[700],
       secondary: colors.neutral[800],
+      strong: colors.neutral[600],
       focus: colors.primary[400],
       error: colors.error[400],
     },
@@ -46,17 +49,22 @@ export const darkTheme: AppTheme = {
       primarySoft: colors.primary[900],
       primaryDark: colors.primary[700],
       disabled: colors.neutral[700],
+      primaryFaint: "rgba(125, 166, 255, 0.13)",
     },
 
     status: {
       success: colors.success[400],
       successSoft: colors.success[900],
+      successText: colors.success[300],
       error: colors.error[400],
       errorSoft: colors.error[900],
+      errorText: colors.error[300],
       warning: colors.warning[400],
       warningSoft: colors.warning[900],
+      warningText: colors.warning[300],
       info: colors.primary[400],
       infoSoft: colors.primary[900],
+      infoText: colors.primary[300],
 
       taken: colors.success[400],
       upcoming: colors.primary[400],
@@ -64,11 +72,26 @@ export const darkTheme: AppTheme = {
       pending: colors.warning[400],
       expiringSoon: colors.warning[300],
     },
+
+    overlay: {
+      backdrop: "rgba(0, 0, 0, 0.55)",
+    },
+
+    // Categorical chart scale — values moved verbatim from progressPalette.
+    dataViz: {
+      primary: "#7DA6FF",
+      accent: "#C4B5FD",
+      success: "#4ADE80",
+      warning: "#FCD34D",
+      danger: "#FCA5A5",
+      info: "#7DD3FC",
+    },
   },
 
   typography,
   spacing,
   radius,
+  borders,
   shadows,
   icons,
   layout,

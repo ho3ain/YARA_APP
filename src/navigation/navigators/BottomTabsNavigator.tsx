@@ -46,7 +46,7 @@ export function BottomTabsNavigator() {
       paddingBottom: Platform.OS === "ios" ? 28 : 10,
       paddingTop: 8,
       backgroundColor: theme.colors.background.surface,
-      borderTopColor: theme.colors.border.primary,
+      borderTopColor: theme.colors.border.secondary,
       borderTopWidth: 1,
     }),
     [theme.colors.background.surface, theme.colors.border.primary],
@@ -63,7 +63,7 @@ export function BottomTabsNavigator() {
         tabBarStyle,
         tabBarLabelStyle: {
           fontFamily: theme.typography.fontFamily.persian,
-          fontSize: 12,
+          fontSize: theme.typography.label.sm.fontSize,
           fontWeight: "600",
         },
         tabBarIcon: ({ focused, color, size }) => (

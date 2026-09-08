@@ -4,8 +4,19 @@ import { WeekdaysForm } from "./patterns/WeekdaysForm";
 import { ReminderPattern } from "./types/pattern.types";
 
 type Props = {
-  pattern: ReminderPattern;
-  onChange: (pattern: ReminderPattern) => void;
+  /**
+   * A fully-structured pattern opens its editing form. A bare pattern *name*
+   * (the string the reminder draft store persists) has no form state mapped
+   * yet, so — matching the previous behaviour — nothing is rendered until the
+   * draft→form mapping exists (tracked as a Phase 2 / feature item).
+   */
+  pattern?: ReminderPattern | string;
+  /**
+   * Only invoked for structured patterns (the only case that renders a form).
+   * Optional because a bare pattern *name* renders nothing, so a caller that
+   * only has the draft's pattern name has no edits to receive yet.
+   */
+  onChange?: (pattern: ReminderPattern) => void;
   onValidationChange?: (isValid: boolean) => void;
 };
 
@@ -14,6 +25,16 @@ export function PatternFormRenderer({
   onChange,
   onValidationChange,
 }: Props) {
+  // A string is a pattern *name* without form state; only structured patterns
+  // can drive the forms below.
+  if (typeof pattern === "string" || !pattern) {
+    return null;
+  }
+
+  if (!onChange) {
+    return null;
+  }
+
   switch (pattern.type) {
     case "onceDaily":
       return (

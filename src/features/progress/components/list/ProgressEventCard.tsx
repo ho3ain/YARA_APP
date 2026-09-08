@@ -153,10 +153,10 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     titleBox: { flex: 1, gap: 1 },
-    metaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    metaRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
     chip: {
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing.xxs,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
     },

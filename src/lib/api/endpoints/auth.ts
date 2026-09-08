@@ -25,7 +25,9 @@ const AUTH_PREFIX = "/auth";
 export const authApi = {
   /** POST /auth/dev-login */
   devLogin: () => {
-    console.log("[AUTH API] POST /auth/dev-login | URL =", apiClient.defaults.baseURL);
+    if (__DEV__) {
+      console.log("[AUTH API] POST /auth/dev-login | URL =", apiClient.defaults.baseURL);
+    }
     return apiClient
       .post<LoginResponse>(`${AUTH_PREFIX}/dev-login`)
       .then((r) => r.data);

@@ -1,8 +1,10 @@
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
+import { toPersianDigits } from "@/src/lib/settings/format";
 import { useUnreadCount } from "../../notifications/hooks/useNotifications";
 import { useFocusEffect } from "@react-navigation/native";
 
@@ -20,6 +22,7 @@ export function TodayHeader({
   onPressProfile,
 }: Props) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   
   const { data: unreadCount = 0, refetch } = useUnreadCount();
 
@@ -34,17 +37,17 @@ export function TodayHeader({
   return (
     <View style={styles.container}>
       {onPressProfile ? (
-        <Pressable onPress={onPressProfile} style={styles.iconBtn} hitSlop={8}>
-          <Ionicons name="person-circle-outline" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={onPressProfile} style={styles.iconBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel="پروفایل کاربر">
+          <AppIcon name="CircleUser" size={24} color={theme.colors.text.primary} />
         </Pressable>
       ) : null}
 
-      <Pressable onPress={onPressMessages} style={styles.iconBtn}>
-        <Ionicons name="chatbubble-ellipses-outline" size={24} color={theme.colors.text.primary} />
+      <Pressable onPress={onPressMessages} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={unreadCount > 0 ? `پیام‌ها، ${toPersianDigits(unreadCount)} پیام خوانده‌نشده` : "پیام‌ها"}>
+        <AppIcon name="MessageCircle" size={24} color={theme.colors.text.primary} />
         {unreadCount > 0 && (
-          <View style={[styles.badge, { backgroundColor: theme.colors.status?.error || 'red' }]}>
-            <AppText variant="captionSm" color="inverse" weight="bold" style={{ fontSize: 10 }}>
-              {unreadCount > 99 ? '99+' : unreadCount}
+          <View style={styles.badge}>
+            <AppText variant="captionSm" color="inverse" weight="bold" style={styles.badgeText}>
+              {unreadCount > 99 ? `${toPersianDigits(99)}+` : toPersianDigits(unreadCount)}
             </AppText>
           </View>
         )}
@@ -52,52 +55,62 @@ export function TodayHeader({
 
       <View style={{ flex: 1 }} />
 
-      <View style={[styles.streakBox, { backgroundColor: theme.colors.background.secondary }]}>
-        <AppText variant="bodyMd" weight="bold" color="primary">{streak}</AppText>
-        <AppText variant="bodyMd"> 🔥</AppText>
+      <View style={styles.streakBox}>
+        <AppIcon name="Flame" size={theme.icons.sm} color={theme.colors.action.primary} />
+        <AppText variant="metricMd" color="primary">
+          {toPersianDigits(streak)}
+        </AppText>
       </View>
 
       <View style={{ flex: 1 }} />
 
-      <Pressable onPress={onPressCalendar} style={styles.iconBtn}>
-        <Ionicons name="calendar-outline" size={24} color={theme.colors.text.primary} />
+      <Pressable onPress={onPressCalendar} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="تقویم">
+        <AppIcon name="Calendar" size={24} color={theme.colors.text.primary} />
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 1.5,
-    borderColor: 'white'
-  },
-  streakBox: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+    },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.xl,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badge: {
+      position: 'absolute',
+      top: -2,
+      right: -4,
+      minWidth: 18,
+      height: 18,
+      borderRadius: theme.radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.xs,
+      borderWidth: 1.5,
+      backgroundColor: theme.colors.status.error,
+      borderColor: theme.colors.raw.white,
+    },
+    badgeText: {
+      fontSize: theme.typography.caption.sm.fontSize,
+      lineHeight: theme.typography.caption.sm.lineHeight,
+    },
+    streakBox: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+  });

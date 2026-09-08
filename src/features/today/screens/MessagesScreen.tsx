@@ -1,20 +1,24 @@
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
-import { View, StyleSheet, Pressable, FlatList, ActivityIndicator, Linking, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, StyleSheet, Pressable, FlatList, Alert } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useNotifications, useMarkAsRead } from "../../notifications/hooks/useNotifications";
 import { NotificationEntity } from "@/src/lib/api/endpoints/notification";
-import { toJalaali } from "@/src/utils/jalaali";
+import { toJalaali } from "@/src/shared/calendar/jalaliDate";
 
 export function MessagesScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Messages">>();
   const { isConnected } = useNetInfo();
 
@@ -69,9 +73,9 @@ export function MessagesScreen() {
 
   const getIconForType = (type: string) => {
     switch (type) {
-      case "REMINDER": return "medical-outline";
-      case "ESCALATION": return "warning-outline";
-      default: return "notifications-outline";
+      case "REMINDER": return "Stethoscope";
+      case "ESCALATION": return "TriangleAlert";
+      default: return "Bell";
     }
   };
 
@@ -87,17 +91,17 @@ export function MessagesScreen() {
         onPress={() => handlePressNotification(item)}
       >
         <View style={styles.iconContainer}>
-          <Ionicons name={getIconForType(item.type)} size={24} color={isUnread ? theme.colors.primary : theme.colors.text.tertiary} />
-          {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.colors.primary }]} />}
+          <AppIcon name={getIconForType(item.type)} size={24} color={isUnread ? theme.colors.action.primary : theme.colors.text.tertiary} />
+          {isUnread && <View style={[styles.unreadDot, { backgroundColor: theme.colors.action.primary }]} />}
         </View>
         <View style={styles.contentContainer}>
           <AppText variant="bodyMd" weight="bold" color={isUnread ? "primary" : "secondary"}>
             {item.custom_subject || "یادآور سیستم"}
           </AppText>
-          <AppText variant="bodySm" color="secondary" style={{ marginTop: 4 }}>
+          <AppText variant="bodySm" color="secondary" style={{ marginTop: theme.spacing.xs }}>
             {item.custom_body || ""}
           </AppText>
-          <AppText variant="captionSm" color="tertiary" style={{ marginTop: 8 }}>
+          <AppText variant="captionSm" color="tertiary" style={{ marginTop: theme.spacing.sm }}>
             {formattedDate}
           </AppText>
         </View>
@@ -107,21 +111,21 @@ export function MessagesScreen() {
 
   const renderFooter = () => {
     if (!isFetchingNextPage) return null;
-    return <ActivityIndicator style={{ padding: 16 }} color={theme.colors.primary} />;
+    return <Spinner />;
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="بازگشت">
+          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">پیام‌ها</AppText>
+        <AppText variant="headingMd" weight="bold">پیام‌ها</AppText>
         <View style={{ width: 32 }} />
       </View>
 
       {!isConnected && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.warning || '#F59E0B' }]}>
+        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.warning }]}>
           <AppText variant="captionMd" color="inverse" align="center" weight="medium">
             شما آفلاین هستید. آخرین اطلاعات همگام‌سازی شده نمایش داده می‌شوند.
           </AppText>
@@ -129,14 +133,12 @@ export function MessagesScreen() {
       )}
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <LoadingState />
       ) : isError && !notifications.length ? (
         <View style={styles.center}>
-          <Ionicons name="cloud-offline-outline" size={48} color={theme.colors.text.tertiary} />
-          <AppText variant="bodyMd" color="error" style={{ marginTop: 16 }}>اتصال اینترنت برقرار نیست. لطفاً اتصال خود را بررسی کنید.</AppText>
-          <Pressable onPress={() => refetch()} style={{ marginTop: 16, padding: 8 }}>
+          <AppIcon name="WifiOff" size={48} color={theme.colors.text.tertiary} />
+          <AppText variant="bodyMd" color="error" style={{ marginTop: theme.spacing.lg }}>اتصال اینترنت برقرار نیست. لطفاً اتصال خود را بررسی کنید.</AppText>
+          <Pressable onPress={() => refetch()} style={{ marginTop: theme.spacing.lg, padding: theme.spacing.sm }}>
             <AppText color="primary" weight="bold">تلاش مجدد</AppText>
           </Pressable>
         </View>
@@ -145,7 +147,7 @@ export function MessagesScreen() {
           data={notifications}
           keyExtractor={(item) => item.notification_id}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: theme.spacing.xxl }}
           onEndReached={() => {
             if (hasNextPage) fetchNextPage();
           }}
@@ -155,49 +157,49 @@ export function MessagesScreen() {
           onRefresh={refetch}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Ionicons name="notifications-off-outline" size={48} color={theme.colors.text.tertiary} />
-              <AppText variant="bodyMd" color="secondary" style={{ marginTop: 16 }}>پیام جدیدی وجود ندارد.</AppText>
+              <AppIcon name="BellOff" size={48} color={theme.colors.text.tertiary} />
+              <AppText variant="bodyMd" color="secondary" style={{ marginTop: theme.spacing.lg }}>پیام جدیدی وجود ندارد.</AppText>
             </View>
           }
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)'
-  },
-  offlineBanner: { paddingVertical: 8, paddingHorizontal: 16 },
-  backBtn: { padding: 4 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  notifCard: {
-    flexDirection: 'row-reverse',
-    padding: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  iconContainer: {
-    width: 40,
-    alignItems: 'center',
-    paddingTop: 4,
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    position: 'absolute',
-    top: 4,
-    right: 4,
-  },
-  contentContainer: {
-    flex: 1,
-    paddingRight: 12,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(0,0,0,0.05)'
+    },
+    offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg },
+    backBtn: { padding: theme.spacing.xs },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    notifCard: {
+      flexDirection: 'row-reverse',
+      padding: theme.spacing.lg,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    iconContainer: {
+      width: 40,
+      alignItems: 'center',
+      paddingTop: theme.spacing.xs,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: theme.radius.xs,
+      position: 'absolute',
+      top: 4,
+      right: 4,
+    },
+    contentContainer: {
+      flex: 1,
+      paddingRight: theme.spacing.md,
+    }
+  });

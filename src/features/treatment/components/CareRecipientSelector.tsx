@@ -1,14 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
+import type { IconName } from "@/src/components/ui/AppIcon";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-export type CareRecipientAvatarIconName = React.ComponentProps<
-  typeof Ionicons
->["name"];
+export type CareRecipientAvatarIconName = IconName;
 
 export type CareRecipient = {
   id: string;
@@ -16,7 +15,7 @@ export type CareRecipient = {
   subtitle?: string;
   initials?: string;
   avatarColor: string;
-  avatarIconName?: React.ComponentProps<typeof Ionicons>["name"];
+  avatarIconName?: IconName;
   isMe?: boolean;
 };
 
@@ -60,7 +59,7 @@ export function CareRecipientSelector({
                   ]}
                 >
                   {recipient.avatarIconName ? (
-                    <Ionicons
+                    <AppIcon
                       name={recipient.avatarIconName}
                       size={22}
                       color={theme.colors.text.inverse}
@@ -117,7 +116,7 @@ export function CareRecipientSelector({
           pressed && styles.addButtonPressed,
         ]}
       >
-        <Ionicons name="add" size={18} color={theme.colors.action.primary} />
+        <AppIcon name="Plus" size={18} color={theme.colors.action.primary} />
         <AppText variant="bodyMd" weight="bold" style={styles.addButtonText}>
           افزودن فرد تحت مراقبت
         </AppText>
@@ -161,7 +160,7 @@ const createStyles = (theme: AppTheme) =>
     avatar: {
       width: 48,
       height: 48,
-      borderRadius: 24,
+      borderRadius: theme.radius["2xl"],
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,
@@ -185,7 +184,7 @@ const createStyles = (theme: AppTheme) =>
     subtitle: {
       color: theme.colors.text.tertiary,
       textAlign: "right",
-      marginTop: 2,
+      marginTop: theme.spacing.xxs,
     },
 
     radio: {

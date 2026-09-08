@@ -159,7 +159,7 @@ export function SecuritySettingsScreen() {
                 keyboardType="number-pad"
               />
             </View>
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: 8 }} align="right">
+            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.sm }} align="right">
               از «۱۲۳۴»، «۰۰۰۰» و ترتیب‌های صعودی/نزولی استفاده نکنید.
             </AppText>
             <View style={{ flexDirection: "row", gap: theme.spacing[12], marginTop: theme.spacing[16] }}>
@@ -210,7 +210,7 @@ export function SecuritySettingsScreen() {
             <AppText variant="headingSm" align="right">
               بازنشانی پین
             </AppText>
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: 4 }} align="right">
+            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xs }} align="right">
               پین بازیابی نمی‌شود — فقط حذف و جایگزین می‌شود. کد شش‌رقمی به ایمیل
               حساب ارسال می‌شود و یک‌بار مصرف است.
             </AppText>

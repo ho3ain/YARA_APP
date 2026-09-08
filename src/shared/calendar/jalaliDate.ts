@@ -127,6 +127,22 @@ function jalaliToGregorian(jy: number, jm: number, jd: number): GregorianDate {
 }
 
 /**
+ * Public Gregorian→Jalali conversion — the canonical converter API
+ * (Phase 2 consolidation of the former `src/utils/jalaali.ts`).
+ */
+export function toJalaali(gy: number, gm: number, gd: number): JalaliDate {
+  return gregorianToJalali(gy, gm, gd);
+}
+
+/**
+ * Public Jalali→Gregorian conversion — the canonical converter API
+ * (Phase 2 consolidation of the former `src/utils/jalaali.ts`).
+ */
+export function toGregorian(jy: number, jm: number, jd: number): GregorianDate {
+  return jalaliToGregorian(jy, jm, jd);
+}
+
+/**
  * Convert a calendar picker value (jalali or gregorian) to an ISO
  * YYYY-MM-DD string in GREGORIAN — the wire format used by the API.
  */

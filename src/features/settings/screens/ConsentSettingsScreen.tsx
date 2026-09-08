@@ -117,7 +117,7 @@ export function ConsentSettingsScreen() {
         ) : null}
 
         <SettingsGroup title="دربارهٔ برنامه و متون حقوقی">
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingVertical: 12 }}>
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}>
             <AppIcon name="ShieldCheck" size={34} color={theme.colors.text.primary} />
             <View style={{ flex: 1 }}>
               <AppText variant="labelLg" align="right">{env.appName}</AppText>

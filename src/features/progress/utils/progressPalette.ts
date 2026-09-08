@@ -13,26 +13,14 @@ import type { ProgressColorKey } from "@/src/lib/api/endpoints/progress";
 import type { AppTheme } from "@/src/theme/types";
 import type { ToneKey } from "./progressFormat";
 
-const LIGHT: Record<ProgressColorKey, string> = {
-  primary: "#2F6BFF",
-  accent: "#7C3AED",
-  success: "#16A34A",
-  warning: "#D97706",
-  danger: "#DC2626",
-  info: "#0EA5E9",
-};
-
-const DARK: Record<ProgressColorKey, string> = {
-  primary: "#7DA6FF",
-  accent: "#C4B5FD",
-  success: "#4ADE80",
-  warning: "#FCD34D",
-  danger: "#FCA5A5",
-  info: "#7DD3FC",
-};
-
+/**
+ * The categorical hex values live on the theme (`theme.colors.dataViz`,
+ * light/dark mapped) since the Phase 2 unification — this module is now the
+ * chart *domain mapping* (series order, tone→status routing) over theme-owned
+ * tokens, not a second color source.
+ */
 export function dataVizColor(theme: AppTheme, key: ProgressColorKey): string {
-  return (theme.isDark ? DARK : LIGHT)[key] ?? LIGHT.primary;
+  return theme.colors.dataViz[key] ?? theme.colors.dataViz.primary;
 }
 
 /** Series colors in a stable order, so two cards never reuse one hue. */

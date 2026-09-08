@@ -74,7 +74,7 @@ export function ContentFeedbackPanel({ articleId, canGiveFeedback }: ContentFeed
               style={({ pressed }) => [
                 styles.pill,
                 isSent ? styles.pillSelected : null,
-                pressed ? { opacity: 0.85 } : null,
+                pressed ? { opacity: theme.motion.pressed.opacity } : null,
                 anySent && !isSent ? { opacity: 0.5 } : null,
               ]}
             >

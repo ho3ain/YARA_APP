@@ -1,5 +1,6 @@
+import { Sheet } from "@/src/components/ui/Sheet";
 import React, { useMemo } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -51,13 +52,12 @@ export function ProgressExportOptionsSheet({ visible, onClose, onPickPdf, onPick
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button">
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-          <AppText variant="headingSm">خروجی گرفتن از پیشرفت</AppText>
-          <AppText variant="captionMd" color="secondary">
-            دو راه دارید؛ هر دو فقط برای افرادی است که به آن‌ها دسترسی دارید.
-          </AppText>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="خروجی گرفتن از پیشرفت"
+      description="دو راه دارید؛ هر دو فقط برای افرادی است که به آن‌ها دسترسی دارید."
+    >
 
           <View style={styles.options}>
             {options.map((option) => (
@@ -92,23 +92,13 @@ export function ProgressExportOptionsSheet({ visible, onClose, onPickPdf, onPick
               </Pressable>
             ))}
           </View>
-        </View>
-      </Pressable>
-    </Modal>
+    </Sheet>
   );
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" },
-    sheet: {
-      backgroundColor: theme.colors.background.surface,
-      borderTopStartRadius: theme.radius["2xl"],
-      borderTopEndRadius: theme.radius["2xl"],
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing["4xl"],
-      gap: theme.spacing.xs,
-    },
+
     options: { marginTop: theme.spacing.md, gap: theme.spacing.sm },
     option: {
       flexDirection: "row",
@@ -128,6 +118,6 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    optionText: { flex: 1, gap: 2 },
+    optionText: { flex: 1, gap: theme.spacing.xxs },
   });
 }

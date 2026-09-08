@@ -1,5 +1,6 @@
+import { Spinner } from "@/src/components/ui/Spinner";
 import React, { useMemo } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -98,7 +99,7 @@ export function ProfileProgressCard({
       </AppText>
       <View style={styles.headRight}>
         {isRefreshing ? (
-          <ActivityIndicator size="small" color={theme.colors.action.primary} />
+          <Spinner />
         ) : null}
         {summary?.windowLabel ? (
           <AppText variant="captionMd" color="tertiary" numberOfLines={1}>

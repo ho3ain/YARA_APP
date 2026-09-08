@@ -1,9 +1,10 @@
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React from "react";
 import { View, StyleSheet, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { toJalaali } from "@/src/utils/jalaali";
+import { toJalaali } from "@/src/shared/calendar/jalaliDate";
 
 const PERSIAN_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
@@ -16,6 +17,7 @@ interface Props {
 
 export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }: Props) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   
   const getStartOfWeek = (d: Date) => {
     const day = d.getDay();
@@ -54,14 +56,14 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
   return (
     <View style={styles.container}>
       <View style={styles.monthHeader}>
-        <Pressable onPress={handlePrevWeek} style={styles.navBtn}>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.text.secondary} />
+        <Pressable onPress={handlePrevWeek} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="هفته قبل">
+          <AppIcon name="ChevronRight" size={20} color={theme.colors.text.secondary} />
         </Pressable>
         <AppText variant="bodyMd" weight="bold">
           {MONTHS[currentJalali.jm - 1]} {currentJalali.jy}
         </AppText>
-        <Pressable onPress={handleNextWeek} style={styles.navBtn}>
-          <Ionicons name="chevron-back" size={20} color={theme.colors.text.secondary} />
+        <Pressable onPress={handleNextWeek} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="هفته بعد">
+          <AppIcon name="ChevronLeft" size={20} color={theme.colors.text.secondary} />
         </Pressable>
       </View>
 
@@ -77,7 +79,7 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
               onPress={() => onSelectDate(date)}
               style={[
                 styles.dayCol,
-                isSelected && { backgroundColor: theme.colors.action.primary, borderRadius: 12 }
+                isSelected && { backgroundColor: theme.colors.action.primary, borderRadius: theme.radius.md }
               ]}
             >
               <AppText
@@ -107,40 +109,41 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center'
-  },
-  monthHeader: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 12,
-  },
-  navBtn: {
-    padding: 8,
-  },
-  daysRow: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  dayCol: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    width: 40,
-  },
-  dayName: {
-    marginBottom: 4,
-  },
-  todayButton: {
-    marginTop: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.lg,
+      alignItems: 'center'
+    },
+    monthHeader: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      width: '100%',
+      marginBottom: theme.spacing.md,
+    },
+    navBtn: {
+      padding: theme.spacing.sm,
+    },
+    daysRow: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    dayCol: {
+      alignItems: 'center',
+      paddingVertical: theme.spacing.sm,
+      width: 40,
+    },
+    dayName: {
+      marginBottom: theme.spacing.xs,
+    },
+    todayButton: {
+      marginTop: theme.spacing.md,
+      paddingVertical: 6,
+      paddingHorizontal: theme.spacing.lg,
+      borderRadius: theme.radius.lg,
+      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+    }
+  });

@@ -124,7 +124,7 @@ export function AppearanceScreen() {
             <AppText variant="headingMd" align="right">
               یادآور دارو — ساعت ۰۹:۰۰
             </AppText>
-            <AppText variant="bodyMd" color="secondary" style={{ marginTop: 4 }} align="right">
+            <AppText variant="bodyMd" color="secondary" style={{ marginTop: theme.spacing.xs }} align="right">
               متن، آیکون و اندازهٔ لمس با همین تنظیمات تغییر می‌کند.
             </AppText>
             <View style={{ marginTop: theme.spacing[16] }}>

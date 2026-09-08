@@ -13,7 +13,7 @@ export function WeekdaySelector({ selected, onToggle }: Props) {
   const theme = useAppTheme();
 
   return (
-    <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+    <View style={{ flexDirection: "row-reverse", gap: theme.spacing.sm }}>
       {WEEKDAYS.map((d) => {
         const active = selected.includes(d.id);
         return (

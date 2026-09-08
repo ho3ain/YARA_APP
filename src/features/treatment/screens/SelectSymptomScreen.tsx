@@ -1,20 +1,20 @@
+import { SearchField } from "@/src/components/ui/SearchField";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { Screen } from "@/src/components/layout/Screen";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { Routes } from "@/src/navigation";
 
-import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -32,9 +32,8 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export function SelectSymptomScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
-
-  const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
@@ -53,53 +52,23 @@ export function SelectSymptomScreen() {
   );
 
   return (
-    <SafeAreaView
-      style={[
-        styles.container,
-        { backgroundColor: theme.colors.background.primary },
-      ]}
-      edges={["top"]}
-    >
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <View
-          style={[
-            styles.searchContainer,
-            {
-              backgroundColor: theme.colors.background.secondary,
-              borderColor: isFocused ? theme.colors.primary : theme.colors.border.secondary,
-              borderWidth: 1,
-            },
-          ]}
-        >
-          <Ionicons name="search-outline" size={20} color={isFocused ? theme.colors.primary : theme.colors.text.tertiary} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.colors.text.primary, fontFamily: theme.typography.fontFamily.persian }]}
-            placeholder="جستجوی علائم یا حال روحی..."
-            placeholderTextColor={theme.colors.text.tertiary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            autoFocus
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <Pressable onPress={() => setSearchQuery("")} style={styles.clearButton}>
-              <Ionicons name="close-circle" size={18} color={theme.colors.text.tertiary} />
-            </Pressable>
-          )}
-        </View>
-
-        <Pressable onPress={() => navigation.goBack()} style={styles.cancelButton}>
-          <AppText variant="bodyMd" color="primary">انصراف</AppText>
-        </Pressable>
+        <SearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="جستجوی علائم یا حال روحی..."
+          onCancel={navigation.goBack}
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+        />
       </View>
 
       <View style={styles.content}>
         {isLoading && (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <Spinner size="large"/>
           </View>
         )}
         {!isLoading && isError && (
@@ -138,18 +107,14 @@ export function SelectSymptomScreen() {
           />
         )}
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12 },
-  searchContainer: { flex: 1, flexDirection: "row-reverse", alignItems: "center", height: 48, borderRadius: 12, paddingHorizontal: 12 },
-  searchInput: { flex: 1, height: "100%", fontSize: 16, marginRight: 8, textAlign: "right" },
-  clearButton: { padding: 4 },
-  cancelButton: { marginRight: 16, padding: 8 },
-  content: { flex: 1 },
-  centerContainer: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 32 },
-  resultItem: { paddingVertical: 16, paddingHorizontal: 20, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-end" },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md },
+    content: { flex: 1 },
+    centerContainer: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: theme.spacing.xxxl },
+    resultItem: { paddingVertical: theme.spacing.lg, paddingHorizontal: theme.spacing.xl, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-end" },
+  });

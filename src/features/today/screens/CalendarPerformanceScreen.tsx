@@ -1,16 +1,19 @@
-import React, { useState } from "react";
-import { View, StyleSheet, ActivityIndicator, FlatList, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import type { AppTheme } from "@/src/theme/types";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import React from "react";
+import { View, StyleSheet, FlatList, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 import { useReminderPerformance } from "../hooks/useReminders";
-import { toJalaali } from "@/src/utils/jalaali";
+import { toJalaali } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/lib/settings/format";
 
 export function CalendarPerformanceScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation();
   
   const from = new Date();
@@ -58,25 +61,23 @@ export function CalendarPerformanceScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="بازگشت">
+          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">عملکرد {toPersianDigits("30")} روز گذشته</AppText>
+        <AppText variant="headingMd" weight="bold">عملکرد {toPersianDigits("30")} روز گذشته</AppText>
         <View style={{ width: 32 }} />
       </View>
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <LoadingState />
       ) : (
         <FlatList
           data={performanceData}
           keyExtractor={(item) => item.date}
           renderItem={renderItem}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: theme.spacing.lg }}
           ListEmptyComponent={
             <View style={styles.center}>
               <AppText color="secondary">اطلاعاتی یافت نشد</AppText>
@@ -84,33 +85,33 @@ export function CalendarPerformanceScreen() {
           }
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)'
-  },
-  backBtn: { padding: 4 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 64 },
-  card: {
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  statsRow: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    marginTop: 12,
-  },
-  stat: {
-    alignItems: 'center',
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(0,0,0,0.05)'
+    },
+    backBtn: { padding: theme.spacing.xs },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: theme.spacing["6xl"] },
+    card: {
+      padding: theme.spacing.lg,
+      borderRadius: theme.radius.md,
+      marginBottom: theme.spacing.md,
+    },
+    statsRow: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      marginTop: theme.spacing.md,
+    },
+    stat: {
+      alignItems: 'center',
+    }
+  });

@@ -1,14 +1,17 @@
+import type { AppTheme } from "@/src/theme/types";
+import { Button } from "@/src/components/ui/Button";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, StyleSheet, TextInput, Pressable } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 import { useLogMeasurement } from "@/src/features/treatment/hooks/useMeasurements";
 
 export function MeasurementEntryScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation();
   const route = useRoute<any>();
   const { occurrenceId, metadata, patientId } = route.params;
@@ -47,7 +50,9 @@ export function MeasurementEntryScreen() {
       });
       navigation.goBack();
     } catch (e) {
-      console.log("Failed to log measurement", e);
+      if (__DEV__) {
+        console.log("Failed to log measurement", e);
+      }
     }
   };
 
@@ -55,12 +60,12 @@ export function MeasurementEntryScreen() {
   const isValid = isCompound ? (systolic && diastolic) : singleValue;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="close" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="بستن">
+          <AppIcon name="X" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">ثبت مقادیر {metadata?.title || "اندازه‌گیری"}</AppText>
+        <AppText variant="headingMd" weight="bold">ثبت مقادیر {metadata?.title || "اندازه‌گیری"}</AppText>
         <View style={{ width: 32 }} />
       </View>
 
@@ -69,7 +74,7 @@ export function MeasurementEntryScreen() {
           <>
             <AppText variant="bodyMd" weight="bold" style={styles.label}>سیستولیک (بالا)</AppText>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, marginBottom: 16 }]}
+              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, marginBottom: theme.spacing.lg }]}
               placeholder="مثال: 120"
               placeholderTextColor={theme.colors.text.tertiary}
               value={systolic}
@@ -102,47 +107,44 @@ export function MeasurementEntryScreen() {
         
         <View style={{ flex: 1 }} />
 
-        <Pressable 
-          style={[styles.saveBtn, { backgroundColor: isValid ? theme.colors.action.primary : theme.colors.action.primaryDisabled }]} 
-          disabled={!isValid || isPending}
+        <Button
+          title="ثبت و تکمیل"
           onPress={handleSave}
-        >
-          {isPending ? (
-            <ActivityIndicator color={theme.colors.text.inverse} />
-          ) : (
-            <AppText variant="bodyMd" weight="bold" color="inverse">ثبت و تکمیل</AppText>
-          )}
-        </Pressable>
+          disabled={!isValid || isPending}
+          loading={isPending}
+          fullWidth
+          style={styles.saveBtn}
+        />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)'
-  },
-  iconBtn: { padding: 4 },
-  content: { padding: 16, flex: 1 },
-  label: { marginBottom: 8, textAlign: 'right' },
-  input: {
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 12,
-    padding: 12,
-    textAlign: 'right',
-  },
-  saveBtn: {
-    height: 56,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(0,0,0,0.05)'
+    },
+    iconBtn: { padding: theme.spacing.xs },
+    content: { padding: theme.spacing.lg, flex: 1 },
+    label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
+    input: {
+      borderWidth: 1,
+      borderColor: 'transparent',
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      textAlign: 'right',
+    },
+    saveBtn: {
+      height: 56,
+      borderRadius: theme.radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: theme.spacing.lg,
+    }
+  });

@@ -19,6 +19,14 @@ type HeaderProps = {
   rightLabel?: string;
   onRightPress?: () => void;
 
+  /**
+   * Slot: arbitrary element rendered in the leading position (replaces the
+   * default back chevron when provided). Phase 2 canonical slots.
+   */
+  leading?: React.ReactNode;
+  /** Slot: arbitrary element(s) rendered in the trailing position. */
+  trailing?: React.ReactNode;
+
   /** Optional center logo/title alignment. */
   align?: "center" | "left";
 
@@ -33,6 +41,8 @@ export function Header({
   rightIcon,
   rightLabel,
   onRightPress,
+  leading,
+  trailing,
   align = "left",
   style,
 }: HeaderProps) {
@@ -40,7 +50,7 @@ export function Header({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const hasTitle = !!title;
-  const hasRightSlot = !!(rightIcon || rightLabel);
+  const hasRightSlot = !!(rightIcon || rightLabel || trailing);
 
   return (
     <View
@@ -55,9 +65,11 @@ export function Header({
       ]}
     >
       <View style={styles.row}>
-        {/* Left: back button */}
+        {/* Left: back button (or a custom leading element) */}
         <View style={styles.sideSlot}>
-          {showBack ? (
+          {leading !== undefined ? (
+            leading
+          ) : showBack ? (
             <AppIcon
               name="ChevronLeft"
               size={theme.icons.lg}
@@ -120,6 +132,7 @@ export function Header({
               {rightLabel}
             </AppText>
           ) : null}
+          {trailing}
         </View>
       </View>
     </View>

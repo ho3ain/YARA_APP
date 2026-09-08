@@ -1,3 +1,4 @@
+import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -5,7 +6,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   ListRenderItemInfo,
-  Modal,
   Pressable,
   StyleSheet,
   View,
@@ -139,14 +139,8 @@ export const CalendarPickerModal: React.FC<Props> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-    >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+    <Dialog visible={visible} onClose={onCancel}>
+      <View style={styles.dialogBody}>
           <View style={styles.calendarContainer}>
             <MonthYearSelector
               year={visibleYear}
@@ -216,26 +210,15 @@ export const CalendarPickerModal: React.FC<Props> = ({
               <AppText style={styles.confirmText}>تأیید</AppText>
             </Pressable>
           </View>
-        </View>
       </View>
-    </Modal>
+    </Dialog>
   );
 };
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.3)",
-      justifyContent: "center",
-      padding: theme.spacing.lg,
-    },
-
-    container: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+    dialogBody: {
       padding: theme.spacing.sm,
-      overflow: "visible",
     },
 
     calendarContainer: {
@@ -255,7 +238,7 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       textAlign: "center",
       color: theme.colors.text.secondary,
-      fontSize: 12,
+      fontSize: theme.typography.label.sm.fontSize,
     },
 
     todayButton: {
@@ -322,17 +305,17 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "flex-end",
       gap: theme.spacing.lg,
       marginTop: theme.spacing.sm,
-      padding: 12,
+      padding: theme.spacing.md,
     },
 
     cancelText: {
       color: theme.colors.status.error,
-      marginHorizontal: 8,
+      marginHorizontal: theme.spacing.sm,
     },
 
     confirmText: {
       color: theme.colors.action.primary,
       fontWeight: "600",
-      marginHorizontal: 8,
+      marginHorizontal: theme.spacing.sm,
     },
   });

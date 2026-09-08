@@ -384,6 +384,7 @@ export function StackedBarRenderer({ model, width, height = 150 }: RendererProps
 /** Categorical data (activity types, symptom frequency) as a ranked list. */
 export function DistributionRenderer({ model, chart }: RendererProps) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const colors = seriesColors(theme, model.values.length);
   const max = Math.max(1, ...model.values.map((item) => item.value));
 
@@ -426,6 +427,7 @@ export function DistributionRenderer({ model, chart }: RendererProps) {
 /** Percentage card (adherence): a gauge plus the exact value. */
 export function GaugeRenderer({ model, width, chart }: RendererProps) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const percent = model.percent ?? 0;
   const size = Math.max(120, Math.min(width, 168));
   const radius = size / 2 - 12;
@@ -472,14 +474,15 @@ export function GaugeRenderer({ model, width, chart }: RendererProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  distribution: { gap: 10, paddingVertical: 4 },
-  distributionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  distributionLabel: { minWidth: 72, maxWidth: 128 },
-  distributionTrack: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden" },
-  distributionFill: { height: 10, borderRadius: 5 },
-  distributionValue: { minWidth: 52, textAlign: "center" },
-  distributionPercent: { minWidth: 34 },
-  gaugeWrapper: { alignItems: "center", justifyContent: "center", paddingVertical: 4 },
-  gaugeCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    distribution: { gap: 10, paddingVertical: theme.spacing.xs },
+    distributionRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    distributionLabel: { minWidth: 72, maxWidth: 128 },
+    distributionTrack: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden" },
+    distributionFill: { height: 10, borderRadius: 5 },
+    distributionValue: { minWidth: 52, textAlign: "center" },
+    distributionPercent: { minWidth: 34 },
+    gaugeWrapper: { alignItems: "center", justifyContent: "center", paddingVertical: theme.spacing.xs },
+    gaugeCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  });

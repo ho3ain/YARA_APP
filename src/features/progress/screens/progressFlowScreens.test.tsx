@@ -92,30 +92,6 @@ jest.mock("@/src/app/state/authStore", () => ({
   useAuthStore: (selector: (state: unknown) => unknown) => selector({ user: { email: "old@example.com" } }),
 }));
 
-// `@gorhom/bottom-sheet` needs Reanimated's native bindings, which do not exist
-// under Jest. This fake keeps the *present/dismiss* contract, so "the sheet only
-// exists once it was opened" stays a meaningful assertion.
-jest.mock("@gorhom/bottom-sheet", () => {
-  const inner = require("react");
-  const { View } = require("react-native");
-  const Sheet = inner.forwardRef((props: Record<string, unknown>, ref: unknown) => {
-    const [open, setOpen] = inner.useState(false);
-    inner.useImperativeHandle(ref as never, () => ({
-      present: () => setOpen(true),
-      dismiss: () => setOpen(false),
-    }));
-    if (!open) return null;
-    return inner.createElement(View, { testID: "bottom-sheet" }, props.children as never);
-  });
-  return {
-    __esModule: true,
-    BottomSheetModal: Sheet,
-    BottomSheetView: View,
-    BottomSheetBackdrop: () => null,
-    useBottomSheetModal: () => ({ dismiss: () => {}, present: () => {} }),
-  };
-});
-
 jest.mock("@/src/lib/api/endpoints/progress", () => {
   const actual = jest.requireActual("@/src/lib/api/endpoints/progress");
   return {
@@ -388,7 +364,7 @@ describe("view online — issuing a code", () => {
   it("will not offer a scope the subject's record does not allow", async () => {
     await openOnline();
     fireEvent.press(screen.getByLabelText("پیشرفت چه کسی؟: سارا محمدی. تغییر"));
-    fireEvent.press(screen.getByLabelText("نمایش پیشرفت مریم رضایی"));
+    fireEvent.press(screen.getByLabelText("انتخاب مریم رضایی"));
     await waitFor(() => expect(useProgressStore.getState().patientId).toBe(MOTHER.patient_id));
     // MOTHER may be read only for medications + measurements, so the grant that
     // is actually issued can never be wider than what the subject allows.

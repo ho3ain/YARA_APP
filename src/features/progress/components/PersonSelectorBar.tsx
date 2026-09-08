@@ -69,6 +69,6 @@ function makeStyles(theme: AppTheme) {
       maxWidth: 300,
     },
     chipPressed: { opacity: theme.motion.pressed.opacity },
-    text: { flex: 1, marginVertical: 2 },
+    text: { flex: 1, marginVertical: theme.spacing.xxs },
   });
 }

@@ -1,15 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { ReactNode, useMemo } from "react";
-import {
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    View,
-} from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -35,17 +28,12 @@ export function ReminderScreenLayout({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        backgroundColor={theme.colors.background.primary}
-        barStyle={theme.isDark ? "light-content" : "dark-content"}
-      />
-
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.header}>
         {onBack && (
-          <Pressable onPress={onBack} hitSlop={theme.accessibility.hitSlop}>
-            <Ionicons
-              name="chevron-back"
+          <Pressable onPress={onBack} hitSlop={theme.accessibility.hitSlop} accessibilityRole="button" accessibilityLabel="بازگشت">
+            <AppIcon
+              name="ChevronLeft"
               size={theme.icons.lg}
               color={theme.colors.text.primary}
             />
@@ -73,19 +61,12 @@ export function ReminderScreenLayout({
           />
         </View>
       ) : null}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-      paddingTop:
-        Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0,
-    },
-
     header: {
       height: 48,
       justifyContent: "center",
@@ -95,15 +76,11 @@ const createStyles = (theme: AppTheme) =>
     content: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
-      paddingBottom: 120,
+      paddingBottom: theme.spacing.xl,
       gap: theme.spacing.md,
     },
 
     footer: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
       paddingBottom:

@@ -14,7 +14,7 @@ export function ReminderErrorSummary({ message }: Props) {
 
   return (
     <View style={styles.container}>
-      <AppText variant="bodySm" color="danger">
+      <AppText variant="bodySm" color="error">
         {message}
       </AppText>
     </View>

@@ -1,4 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { colors } from "@/src/constants/colors";
+import type { AppTheme } from "@/src/theme/types";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import {
     useNavigation,
     useRoute,
@@ -7,14 +10,11 @@ import {
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
 import {
-    KeyboardAvoidingView,
-    Platform,
     Pressable,
     StyleSheet,
     TextInput,
     View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -37,18 +37,18 @@ type AddCareRecipientRouteProp = RouteProp<
 >;
 
 const avatarIcons: CareRecipientAvatarIconName[] = [
-  "person",
-  "woman",
-  "man",
-  "happy",
-  "heart",
-  "star",
-  "flower",
-  "leaf",
-  "paw",
-  "home",
-  "medkit",
-  "accessibility",
+  "User",
+  "PersonStanding",
+  "CircleUser",
+  "Smile",
+  "Heart",
+  "Star",
+  "Flower",
+  "Leaf",
+  "PawPrint",
+  "Home",
+  "Pill",
+  "Accessibility",
 ];
 
 function getInitials(name: string) {
@@ -66,23 +66,24 @@ function getInitials(name: string) {
 
 export function AddCareRecipientScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<AddCareRecipientNavigationProp>();
   const route = useRoute<AddCareRecipientRouteProp>();
 
   const avatarBackgroundColors = useMemo(
     () => [
       theme.colors.action.primary,
-      "#22C55E",
-      "#F97316",
-      "#8B5CF6",
-      "#EC4899",
+      colors.category.green,
+      colors.category.orange,
+      colors.category.violet,
+      colors.category.pink,
     ],
     [theme.colors.action.primary],
   );
 
   const [nickname, setNickname] = useState("");
   const [selectedIconName, setSelectedIconName] =
-    useState<CareRecipientAvatarIconName>("person");
+    useState<CareRecipientAvatarIconName>("User");
   const [selectedBackgroundColor, setSelectedBackgroundColor] = useState(
     avatarBackgroundColors[0],
   );
@@ -114,19 +115,7 @@ export function AddCareRecipientScreen() {
   };
 
   return (
-    <SafeAreaView
-      edges={["top", "bottom"]}
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.background.primary,
-        },
-      ]}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.keyboardContainer}
-      >
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
         <View
           style={[
             styles.header,
@@ -139,9 +128,11 @@ export function AddCareRecipientScreen() {
             onPress={() => navigation.goBack()}
             style={styles.headerIconButton}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="بستن"
           >
-            <Ionicons
-              name="close"
+            <AppIcon
+              name="X"
               size={theme.icons.xl}
               color={theme.colors.text.primary}
             />
@@ -227,7 +218,6 @@ export function AddCareRecipientScreen() {
             </AppText>
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
 
       <CareRecipientAvatarPickerSheet
         visible={isAvatarPickerVisible}
@@ -239,78 +229,76 @@ export function AddCareRecipientScreen() {
         onSelectBackgroundColor={setSelectedBackgroundColor}
         onClose={() => setIsAvatarPickerVisible(false)}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  keyboardContainer: {
-    flex: 1,
-  },
-  header: {
-    height: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerIconButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    flex: 1,
-    textAlign: "center",
-  },
-  headerPlaceholder: {
-    width: 44,
-    height: 44,
-  },
-  body: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 40,
-  },
-  description: {
-    maxWidth: 320,
-    lineHeight: 24,
-  },
-  inputContainer: {
-    width: "100%",
-    height: 52,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-  },
-  input: {
-    flex: 1,
-    padding: 0,
-    fontSize: 16,
-    textAlign: "right",
-  },
-  footer: {
-    paddingHorizontal: 24,
-    paddingBottom: 20,
-    paddingTop: 12,
-  },
-  saveButton: {
-    minHeight: 52,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  saveButtonPressed: {
-    opacity: 0.88,
-  },
-  saveButtonText: {
-    color: "#FFFFFF",
-    textAlign: "center",
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    header: {
+      height: 56,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    headerIconButton: {
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: {
+      flex: 1,
+      textAlign: "center",
+    },
+    headerPlaceholder: {
+      width: 44,
+      height: 44,
+    },
+    body: {
+      flex: 1,
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.xxl,
+      paddingTop: theme.spacing["4xl"],
+    },
+    description: {
+      maxWidth: 320,
+      lineHeight: 24,
+    },
+    inputContainer: {
+      width: "100%",
+      height: 52,
+      borderWidth: StyleSheet.hairlineWidth,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing.lg,
+    },
+    input: {
+      flex: 1,
+      padding: 0,
+      fontSize: theme.typography.body.md.fontSize,
+      textAlign: "right",
+    },
+    footer: {
+      paddingHorizontal: theme.spacing.xxl,
+      paddingBottom: theme.spacing.xl,
+      paddingTop: theme.spacing.md,
+    },
+    saveButton: {
+      minHeight: 52,
+      borderRadius: theme.radius.lg,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    saveButtonPressed: {
+      opacity: 0.88,
+    },
+    saveButtonText: {
+      color: theme.colors.text.inverse,
+      textAlign: "center",
+    },
+  });

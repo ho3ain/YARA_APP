@@ -1,7 +1,3 @@
-import type { ComponentProps } from "react";
-
-import type { Ionicons } from "@expo/vector-icons";
-
 export type TreatmentSectionId =
   | "medication"
   | "measurement"
@@ -36,7 +32,6 @@ export type TreatmentSectionViewModel = {
   emptyDescription: string;
   startButtonLabel: string;
   addButtonLabel: string;
-  iconName: ComponentProps<typeof Ionicons>["name"];
 };
 
 export type TreatmentSectionItemsMap = Record<

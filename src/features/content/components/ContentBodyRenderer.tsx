@@ -182,7 +182,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     marker: {
       color: theme.colors.text.secondary,
-      fontSize: 16,
+      fontSize: theme.typography.body.md.fontSize,
       lineHeight: 28,
       minWidth: 20,
       textAlign: "center",

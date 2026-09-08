@@ -225,8 +225,8 @@ function TreatmentDetailBox({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          paddingVertical: 12,
-          paddingHorizontal: 12,
+          paddingVertical: theme.spacing.md,
+          paddingHorizontal: theme.spacing.md,
           minHeight: 82,
         }}
       >
@@ -281,7 +281,7 @@ function TreatmentDetailBox({
               style={{
                 alignSelf: "flex-start",
                 paddingHorizontal: 9,
-                paddingVertical: 4,
+                paddingVertical: theme.spacing.xs,
                 borderRadius: theme.radius.md,
                 backgroundColor: theme.colors.background.secondary,
               }}
@@ -324,7 +324,7 @@ function TreatmentDetailBox({
                 width: "auto",
                 marginTop: 6,
                 marginHorizontal: 9,
-                paddingVertical: 4,
+                paddingVertical: theme.spacing.xs,
                 paddingHorizontal: 5,
                 borderRadius: 6,
                 backgroundColor: theme.colors.background.primary,
@@ -352,8 +352,8 @@ function TextButton({ title, color, onPress }: TextButtonProps) {
         alignItems: "center",
         justifyContent: "center",
         paddingVertical: 13,
-        marginTop: 12,
-        opacity: pressed ? 0.6 : 1,
+        marginTop: theme.spacing.md,
+        opacity: pressed ? theme.motion.pressed.opacity : 1,
       })}
     >
       <AppText
@@ -363,7 +363,7 @@ function TextButton({ title, color, onPress }: TextButtonProps) {
           color: color ?? theme.colors.action.primary,
           textAlign: "center",
           writingDirection: "rtl",
-          fontSize: 16,
+          fontSize: theme.typography.body.md.fontSize,
           fontWeight: "700",
         }}
       >
@@ -403,17 +403,9 @@ export function MedicationDetailScreen() {
   }, [navigation, detailConfig.screenTitle]);
 
   const handlePauseReminders = () => {
-    console.log("Pause reminders:", {
-      sectionId,
-      itemId,
-    });
   };
 
   const handleDeleteItem = () => {
-    console.log("Delete treatment item:", {
-      sectionId,
-      itemId,
-    });
   };
 
   return (
@@ -425,7 +417,10 @@ export function MedicationDetailScreen() {
       }}
       contentContainerStyle={{
         paddingHorizontal: theme.spacing[16],
-        paddingTop: theme.spacing[14] ?? 14,
+        // 14pt is intentionally kept as a literal: it predates the spacing
+        // scale (14 is not a spacing token) and the previous token lookup
+        // fell through to the same literal at runtime.
+        paddingTop: 14,
         paddingBottom: theme.spacing[32],
       }}
       showsVerticalScrollIndicator={false}
@@ -441,7 +436,7 @@ export function MedicationDetailScreen() {
         />
       ))}
 
-      <Spacer size={10} />
+      <Spacer size={12} />
 
       <TextButton
         title={detailConfig.pauseButtonTitle}
@@ -450,7 +445,7 @@ export function MedicationDetailScreen() {
 
       <TextButton
         title={detailConfig.deleteButtonTitle}
-        color={theme.colors.status?.error ?? "#E53935"}
+        color={theme.colors.status.error}
         onPress={handleDeleteItem}
       />
     </ScrollView>

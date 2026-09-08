@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
+import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
@@ -118,7 +119,7 @@ export function ProgressExportPdfScreen() {
   const selectedMonthLabel = selectedMonth?.label ?? "";
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
+    <Screen contentPadding={0}>
       <ProgressFlowHeader
         title="گزارش PDF پیشرفت"
         subtitle="گزارش یک ماه، با همان چیدمانی که می‌بینید."
@@ -267,7 +268,7 @@ export function ProgressExportPdfScreen() {
         }}
         onClose={() => setMonthPickerOpen(false)}
       />
-    </View>
+    </Screen>
   );
 }
 
@@ -322,7 +323,7 @@ function toFa(value: number | string): string {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    screen: { flex: 1 },
+
     flex: { flex: 1 },
     content: {
       padding: theme.spacing.lg,
@@ -333,7 +334,7 @@ function makeStyles(theme: AppTheme) {
     // Emails are latin addresses: keep them LTR inside an RTL layout so the
     // caret, the @ and the domain read the way the user typed them.
     inputLTR: { writingDirection: "ltr", textAlign: "left" },
-    monthMeta: { gap: 2 },
+    monthMeta: { gap: theme.spacing.xxs },
     notice: {
       flexDirection: "row",
       alignItems: "center",

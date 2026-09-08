@@ -428,7 +428,7 @@ function ActiveCodesCard({
       <AppText variant="labelLg">{`کدهای فعال (${toPersianDigits(active.length)})`}</AppText>
       {active.map((code) => (
         <View key={code.code_id} style={[styles.codeRow, { borderColor: theme.colors.border.secondary }]}>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: theme.spacing.xxs }}>
             <AppText variant="bodySm">{code.subject.display_name}</AppText>
             <AppText variant="captionSm" color="tertiary">
               {`${scopeLabel(code.scopes)} · ${code.single_use ? "یک‌بارمصرف" : "چندبارمصرف"} · اعتبار تا ${formatCountdownFa(code.expires_at)}`}
@@ -504,7 +504,7 @@ function makeStyles(theme: AppTheme) {
       paddingTop: theme.spacing.lg,
       paddingBottom: theme.spacing.sm,
     },
-    headerText: { flex: 1, gap: 2 },
+    headerText: { flex: 1, gap: theme.spacing.xxs },
     backButton: {
       width: 40,
       height: 40,
@@ -527,7 +527,7 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.md,
       paddingHorizontal: theme.spacing.md,
       fontFamily: theme.typography.fontFamily.persian,
-      fontSize: 15,
+      fontSize: theme.typography.body.md.fontSize,
     },
     code: {
       letterSpacing: 6,
@@ -537,7 +537,7 @@ function makeStyles(theme: AppTheme) {
       includeFontPadding: false,
     },
     limits: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm },
-    limit: { flexDirection: "row", alignItems: "center", gap: 4, minWidth: "46%", flex: 1 },
+    limit: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs, minWidth: "46%", flex: 1 },
     cardActions: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
     redeemRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.md },
     codeInput: {
@@ -546,7 +546,7 @@ function makeStyles(theme: AppTheme) {
       borderWidth: 1,
       borderRadius: theme.radius.md,
       paddingHorizontal: theme.spacing.md,
-      fontSize: 24,
+      fontSize: theme.typography.heading.lg.fontSize,
       letterSpacing: 6,
       textAlign: "center",
       fontFamily: theme.typography.fontFamily.english,

@@ -4,6 +4,8 @@ import React from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
+
+import { toastConfig } from "@/src/components/feedback/toastConfig";
 import { ThemeProvider } from "@/src/theme";
 
 
@@ -18,7 +20,7 @@ export function AppProviders({ children }: Props) {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             {children}
-            <Toast />
+            <Toast config={toastConfig} />
           </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

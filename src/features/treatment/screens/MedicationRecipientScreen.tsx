@@ -1,4 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
+import { colors } from "@/src/constants/colors";
+import { Button } from "@/src/components/ui/Button";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
   NativeStackNavigationProp,
@@ -9,11 +12,9 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";
@@ -48,7 +49,7 @@ function getInitialRecipients(
       name: selfPatientName || "من",
       subtitle: "من",
       initials: selfPatientName?.charAt(0) || "م",
-      avatarColor: "#3B82F6",
+      avatarColor: colors.category.blue,
       isMe: true,
     },
   ];
@@ -139,23 +140,21 @@ export function MedicationRecipientScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        backgroundColor={theme.colors.background.primary}
-        barStyle={theme.isDark ? "light-content" : "dark-content"}
-      />
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
 
       <View style={styles.header}>
         <Pressable
           onPress={() => navigation.goBack()}
           hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
           style={({ pressed }) => [
             styles.backButton,
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons
-            name="chevron-back"
+          <AppIcon
+            name="ChevronLeft"
             size={theme.icons.lg}
             color={theme.colors.text.primary}
           />
@@ -176,7 +175,7 @@ export function MedicationRecipientScreen() {
             {medicationName}
           </AppText>
 
-          <AppText variant="titleMd" weight="bold" style={styles.title}>
+          <AppText variant="headingMd" weight="bold" style={styles.title}>
             این دارو برای چه کسی است؟
           </AppText>
         </View>
@@ -190,36 +189,19 @@ export function MedicationRecipientScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable
+        <Button
+          title="ادامه"
           onPress={handleContinue}
           disabled={!selectedRecipient}
-          style={({ pressed }) => [
-            styles.continueButton,
-            pressed && styles.continueButtonPressed,
-            !selectedRecipient && styles.continueButtonDisabled,
-          ]}
-        >
-          <AppText
-            variant="bodyMd"
-            weight="bold"
-            style={styles.continueButtonText}
-          >
-            ادامه
-          </AppText>
-        </Pressable>
+          fullWidth
+        />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-      paddingTop:
-        Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0,
-    },
 
     header: {
       height: 56,
@@ -274,26 +256,6 @@ const createStyles = (theme: AppTheme) =>
       paddingTop: theme.spacing.md,
       paddingBottom:
         Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
-    },
-
-    continueButton: {
-      height: 56,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    continueButtonPressed: {
-      backgroundColor: theme.colors.action.primaryPressed,
-    },
-
-    continueButtonDisabled: {
-      opacity: 0.5,
-    },
-
-    continueButtonText: {
-      color: theme.colors.text.inverse,
     },
 
     pressed: {

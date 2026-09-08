@@ -247,7 +247,7 @@ describe("accept and cancel", () => {
   it("tapping the backdrop dismisses without writing a time", () => {
     const handlers = openPicker({ hour: 8, minute: 30 });
     press("ساعت ۱۳");
-    fireEvent.press(screen.getByLabelText("بستن بدون تغییر"));
+    fireEvent.press(screen.getByLabelText("بستن"));
     expect(handlers.onCancel).toHaveBeenCalledTimes(1);
     expect(handlers.onConfirm).not.toHaveBeenCalled();
   });

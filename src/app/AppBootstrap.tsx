@@ -1,4 +1,5 @@
-import { ActivityIndicator, View } from "react-native";
+import { Spinner } from "@/src/components/ui/Spinner";
+import { View } from "react-native";
 
 import { useAppTheme } from "../theme/useAppTheme";
 import { AppNavigator } from "./AppNavigator";
@@ -22,7 +23,7 @@ export function AppBootstrap() {
             backgroundColor: theme.colors.background.primary,
           }}
         >
-          <ActivityIndicator color={theme.colors.action.primary} />
+          <Spinner />
         </View>
       </>
     );

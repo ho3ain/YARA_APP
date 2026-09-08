@@ -1,17 +1,17 @@
-import { Ionicons } from "@expo/vector-icons";
+import { SearchField } from "@/src/components/ui/SearchField";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
-  Pressable,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -43,9 +43,8 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export function SelectMedicationScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<SelectMedicationNavigationProp>();
-
-  const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
@@ -57,6 +56,7 @@ export function SelectMedicationScreen() {
       navigation.navigate(Routes.Treatment.MedicationRecipient, {
         medicationId: medication.medication_id,
         medicationName: medication.name,
+        isCustom: false,
       });
     },
     [navigation]
@@ -67,84 +67,29 @@ export function SelectMedicationScreen() {
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: undefined, // undefined implies custom
       medicationName: searchQuery.trim(),
+      isCustom: true,
     });
   }, [navigation, searchQuery]);
 
   return (
-    <SafeAreaView
-      style={[
-        styles.container,
-        { backgroundColor: theme.colors.background.primary },
-      ]}
-      edges={["top"]}
-    >
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <View
-          style={[
-            styles.searchContainer,
-            {
-              backgroundColor: theme.colors.background.secondary,
-              borderColor: isFocused
-                ? theme.colors.primary
-                : theme.colors.border.secondary,
-              borderWidth: 1,
-            },
-          ]}
-        >
-          <Ionicons
-            name="search-outline"
-            size={20}
-            color={
-              isFocused ? theme.colors.primary : theme.colors.text.tertiary
-            }
-          />
-          <TextInput
-            style={[
-              styles.searchInput,
-              {
-                color: theme.colors.text.primary,
-                fontFamily: theme.typography.fontFamily.persian,
-              },
-            ]}
-            placeholder="نام دارو را جستجو کنید..."
-            placeholderTextColor={theme.colors.text.tertiary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            autoFocus
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => setSearchQuery("")}
-              style={styles.clearButton}
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={theme.colors.text.tertiary}
-              />
-            </Pressable>
-          )}
-        </View>
-
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.cancelButton}
-        >
-          <AppText variant="bodyMd" color="primary">
-            انصراف
-          </AppText>
-        </Pressable>
+        <SearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="نام دارو را جستجو کنید..."
+          onCancel={navigation.goBack}
+          autoFocus
+          autoCorrect={false}
+          returnKeyType="search"
+        />
       </View>
 
       {debouncedSearchQuery.length > 0 ? (
         <View style={styles.content}>
           {isLoading && (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <Spinner size="large"/>
             </View>
           )}
 
@@ -181,8 +126,8 @@ export function SelectMedicationScreen() {
         </View>
       ) : (
         <View style={styles.emptyContainer}>
-          <Ionicons
-            name="search-outline"
+          <AppIcon
+            name="Search"
             size={48}
             color={theme.colors.text.tertiary}
             style={styles.emptyIcon}
@@ -201,61 +146,54 @@ export function SelectMedicationScreen() {
           </AppText>
         </View>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  searchContainer: {
-    flex: 1,
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    height: 48,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-  },
-  searchInput: {
-    flex: 1,
-    height: "100%",
-    fontSize: 16,
-    marginRight: 8,
-    textAlign: "right",
-  },
-  clearButton: {
-    padding: 4,
-  },
-  cancelButton: {
-    marginRight: 16,
-    padding: 8,
-  },
-  content: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  listFooter: {
-    paddingBottom: 24,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 32,
-  },
-  emptyIcon: {
-    marginBottom: 16,
-    opacity: 0.5,
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+    },
+    searchContainer: {
+      flex: 1,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      height: 48,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+    },
+    searchInput: {
+      flex: 1,
+      height: "100%",
+      fontSize: theme.typography.body.md.fontSize,
+      marginRight: theme.spacing.sm,
+      textAlign: "right",
+    },
+
+
+    content: {
+      flex: 1,
+    },
+    centerContainer: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    listFooter: {
+      paddingBottom: theme.spacing.xxl,
+    },
+    emptyContainer: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing.xxxl,
+    },
+    emptyIcon: {
+      marginBottom: theme.spacing.lg,
+      opacity: 0.5,
+    },
+  });

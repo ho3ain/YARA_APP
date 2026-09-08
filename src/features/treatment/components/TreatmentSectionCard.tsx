@@ -1,14 +1,14 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import type { TreatmentItem, TreatmentSection } from "../types/treatment.types";
+import type { TreatmentItem, TreatmentSectionViewModel } from "../types/treatment.types";
 
 type Props = {
-  section: TreatmentSection;
+  section: TreatmentSectionViewModel;
   items: TreatmentItem[];
   isExpanded: boolean;
   onToggle: () => void;
@@ -33,15 +33,15 @@ export function TreatmentSectionCard({
   const sectionIcon = useMemo(() => {
     switch (section.id) {
       case "medication":
-        return "medkit-outline";
+        return "Pill";
       case "measurement":
-        return "analytics-outline";
+        return "BarChart3";
       case "activities":
-        return "fitness-outline";
+        return "Dumbbell";
       case "mood":
-        return "heart-outline";
+        return "Heart";
       default:
-        return "list-outline";
+        return "List";
     }
   }, [section.id]);
 
@@ -56,23 +56,29 @@ export function TreatmentSectionCard({
       ]}
     >
       {/* هدر بخش (قابل کلیک برای باز و بسته شدن) */}
-      <Pressable onPress={onToggle} style={styles.headerPressable}>
+      <Pressable
+        onPress={onToggle}
+        style={({ pressed }) => [
+          styles.headerPressable,
+          pressed && { opacity: theme.motion.pressed.opacity },
+        ]}
+      >
         <View style={styles.headerLeft}>
           <View
             style={[
               styles.iconWrapper,
-              { backgroundColor: theme.colors.primary + "10" },
+              { backgroundColor: theme.colors.action.primaryFaint },
             ]}
           >
-            <Ionicons
+            <AppIcon
               name={sectionIcon}
               size={20}
-              color={theme.colors.primary}
+              color={theme.colors.action.primary}
             />
           </View>
-          <Spacer size={10} horizontal />
+          <Spacer size={12} horizontal />
           <View>
-            <AppText variant="bodyLg" weight="semiBold" color="primary">
+            <AppText variant="bodyLg" weight="semibold" color="primary">
               {section.title}
             </AppText>
             {items.length > 0 && !isExpanded && (
@@ -83,8 +89,8 @@ export function TreatmentSectionCard({
           </View>
         </View>
 
-        <Ionicons
-          name={isExpanded ? "chevron-up" : "chevron-down"}
+        <AppIcon
+          name={isExpanded ? "ChevronUp" : "ChevronDown"}
           size={20}
           color={theme.colors.text.tertiary}
         />
@@ -118,7 +124,7 @@ export function TreatmentSectionCard({
                     styles.itemRow,
                     {
                       borderColor: theme.colors.border.secondary,
-                      opacity: pressed ? 0.7 : 1,
+                      opacity: pressed ? theme.motion.pressed.opacity : 1,
                     },
                   ]}
                 >
@@ -132,8 +138,8 @@ export function TreatmentSectionCard({
                       </AppText>
                     )}
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
+                  <AppIcon
+                    name="ChevronLeft"
                     size={16}
                     color={theme.colors.text.tertiary}
                   />
@@ -150,14 +156,14 @@ export function TreatmentSectionCard({
             style={({ pressed }) => [
               styles.addButton,
               {
-                borderColor: theme.colors.primary,
-                opacity: pressed ? 0.8 : 1,
+                borderColor: theme.colors.action.primary,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
               },
             ]}
           >
-            <Ionicons name="add" size={20} color={theme.colors.primary} />
-            <Spacer size={6} horizontal />
-            <AppText variant="bodyMd" weight="medium" color="brand">
+            <AppIcon name="Plus" size={20} color={theme.colors.action.primary} />
+            <Spacer size={8} horizontal />
+            <AppText variant="bodyMd" weight="medium" style={{ color: theme.colors.action.primary }}>
               افزودن جدید
             </AppText>
           </Pressable>
@@ -170,16 +176,17 @@ export function TreatmentSectionCard({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     cardContainer: {
-      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
-      marginBottom: 16,
-      overflow: "hidden",
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.xl,
+      ...theme.shadows.xs,
     },
     headerPressable: {
       flexDirection: "row-reverse", // جهت راست‌به‌چپ برای زبان فارسی
       alignItems: "center",
       justifyContent: "space-between",
-      padding: 16,
+      padding: theme.spacing.lg,
     },
     headerLeft: {
       flexDirection: "row-reverse",
@@ -193,16 +200,16 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       justifyContent: "center",
     },
     expandedContent: {
-      paddingHorizontal: 16,
-      paddingBottom: 16,
+      paddingHorizontal: theme.spacing.lg,
+      paddingBottom: theme.spacing.lg,
     },
     divider: {
       height: 1,
       width: "100%",
-      marginBottom: 12,
+      marginBottom: theme.spacing.md,
     },
     emptyContainer: {
-      paddingVertical: 20,
+      paddingVertical: theme.spacing.xl,
       alignItems: "center",
     },
     itemsList: {
@@ -212,19 +219,19 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 12,
-      paddingHorizontal: 8,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
     itemInfo: {
       alignItems: "flex-end", // راست‌چین کردن متون
-      gap: 2,
+      gap: theme.spacing.xxs,
     },
     addButton: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 12,
+      paddingVertical: theme.spacing.md,
       borderRadius: theme.radius.md,
       borderWidth: 1,
       borderStyle: "dashed",

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { Sheet } from "@/src/components/ui/Sheet";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -32,13 +33,12 @@ export function MonthPickerSheet({ visible, months, selected, onSelect, onClose 
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button">
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-          <AppText variant="headingSm">انتخاب ماه</AppText>
-          <AppText variant="captionMd" color="secondary">
-            فقط ماه‌هایی قابل انتخاب‌اند که دادهٔ ثبت‌شده دارند.
-          </AppText>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="انتخاب ماه"
+      description="فقط ماه‌هایی قابل انتخاب‌اند که دادهٔ ثبت‌شده دارند."
+    >
 
           {months.length === 0 ? (
             <EmptyState
@@ -100,9 +100,7 @@ export function MonthPickerSheet({ visible, months, selected, onSelect, onClose 
               ))}
             </ScrollView>
           )}
-        </View>
-      </Pressable>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -114,16 +112,7 @@ export function monthByTabLine(byTab: Record<string, number>): string {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" },
-    sheet: {
-      maxHeight: "82%",
-      backgroundColor: theme.colors.background.surface,
-      borderTopStartRadius: theme.radius["2xl"],
-      borderTopEndRadius: theme.radius["2xl"],
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing["4xl"],
-      gap: theme.spacing.sm,
-    },
+
     list: { marginTop: theme.spacing.xs },
     row: {
       flexDirection: "row",
@@ -139,7 +128,7 @@ function makeStyles(theme: AppTheme) {
     rowSelected: { borderColor: theme.colors.action.primary, backgroundColor: theme.colors.action.primarySoft },
     rowDisabled: { opacity: 0.45 },
     rowPressed: { opacity: theme.motion.pressed.opacity },
-    rowText: { flex: 1, gap: 2 },
+    rowText: { flex: 1, gap: theme.spacing.xxs },
     counts: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm },
   });
 }

@@ -170,8 +170,8 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.action.primary,
     },
 
-    boxText: { textAlign: "center", fontSize: 32, fontWeight: "700", fontVariant: ["tabular-nums"] },
-    colonText: { fontSize: 32 },
+    boxText: { textAlign: "center", fontSize: theme.typography.display.md.fontSize, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    colonText: { fontSize: theme.typography.display.md.fontSize },
 
     input: {
       minWidth: 52,
@@ -184,7 +184,7 @@ const createStyles = (theme: AppTheme) =>
       fontVariant: ["tabular-nums"],
     },
 
-    colon: { marginHorizontal: theme.spacing.sm, marginBottom: 4 },
+    colon: { marginHorizontal: theme.spacing.sm, marginBottom: theme.spacing.xs },
 
     pressed: { opacity: theme.motion.pressed.opacity },
   });

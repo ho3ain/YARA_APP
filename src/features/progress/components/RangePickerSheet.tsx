@@ -1,5 +1,6 @@
+import { Sheet } from "@/src/components/ui/Sheet";
 import React, { useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -64,12 +65,7 @@ export function RangePickerSheet({
 
   return (
     <>
-      <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button">
-          <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-            <AppText variant="labelLg" numberOfLines={1}>
-              {title}
-            </AppText>
+      <Sheet visible={visible} onClose={onClose} title={title}>
 
             {onHide && hideLabel ? (
               <Pressable
@@ -135,9 +131,7 @@ export function RangePickerSheet({
                 {`بازهٔ فعلی: ${toPersianDigits(customFrom)} تا ${toPersianDigits(customTo)}`}
               </AppText>
             ) : null}
-          </View>
-        </Pressable>
-      </Modal>
+      </Sheet>
 
       <CalendarPickerModal
         visible={picking !== null}
@@ -162,15 +156,7 @@ export function RangePickerSheet({
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" },
-    sheet: {
-      backgroundColor: theme.colors.background.surface,
-      borderTopStartRadius: theme.radius["2xl"],
-      borderTopEndRadius: theme.radius["2xl"],
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing["4xl"],
-      gap: theme.spacing.xs,
-    },
+
     sectionLabel: { marginTop: theme.spacing.sm, paddingHorizontal: theme.spacing.xs },
     row: {
       flexDirection: "row",

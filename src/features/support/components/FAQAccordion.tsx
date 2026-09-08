@@ -1,7 +1,8 @@
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, LayoutAnimation } from 'react-native';
 import { AppText } from '@/src/components/ui/AppText';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '@/src/theme/useAppTheme';
 
 interface FAQItem {
@@ -19,6 +20,7 @@ const FAQS: FAQItem[] = [
 
 export function FAQAccordion() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
   const toggleExpand = (index: number) => {
@@ -28,7 +30,7 @@ export function FAQAccordion() {
 
   return (
     <View style={styles.container}>
-      <AppText variant="titleMd" weight="bold" style={styles.title}>
+      <AppText variant="headingMd" weight="bold" style={styles.title}>
         سوالات متداول (FAQ)
       </AppText>
       
@@ -38,7 +40,7 @@ export function FAQAccordion() {
           <View key={index} style={[styles.itemContainer, { borderBottomColor: theme.colors.border.secondary }]}>
             <Pressable style={styles.header} onPress={() => toggleExpand(index)}>
               <AppText variant="bodyMd" weight="medium" style={{ flex: 1 }}>{faq.question}</AppText>
-              <Ionicons name={isExpanded ? "chevron-up" : "chevron-down"} size={20} color={theme.colors.text.secondary} />
+              <AppIcon name={isExpanded ? "ChevronUp" : "ChevronDown"} size={20} color={theme.colors.text.secondary} />
             </Pressable>
             {isExpanded && (
               <View style={styles.content}>
@@ -52,25 +54,26 @@ export function FAQAccordion() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    marginTop: 24,
-    marginBottom: 32,
-  },
-  title: {
-    marginBottom: 12,
-  },
-  itemContainer: {
-    borderBottomWidth: 1,
-  },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 16,
-  },
-  content: {
-    paddingBottom: 16,
-    paddingRight: 8,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      marginTop: theme.spacing.xxl,
+      marginBottom: theme.spacing.xxxl,
+    },
+    title: {
+      marginBottom: theme.spacing.md,
+    },
+    itemContainer: {
+      borderBottomWidth: 1,
+    },
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: theme.spacing.lg,
+    },
+    content: {
+      paddingBottom: theme.spacing.lg,
+      paddingRight: theme.spacing.sm,
+    }
+  });

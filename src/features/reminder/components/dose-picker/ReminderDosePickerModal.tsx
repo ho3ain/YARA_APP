@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 
+import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 
 import {
@@ -95,25 +95,12 @@ export function ReminderDosePickerModal({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-    >
+    <Dialog visible={visible} onClose={onCancel} title="دوز">
       <KeyboardAvoidingView
-        style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <Pressable style={styles.backdrop} onPress={onCancel} />
-
-        <View style={styles.modalCard}>
+        <View style={styles.dialogBody}>
           <View style={styles.content}>
-            <View style={styles.header}>
-              <AppText variant="titleSm" style={styles.title}>
-                دوز
-              </AppText>
-            </View>
 
             <DosePickerValueControl
               valueText={valueText}
@@ -140,7 +127,6 @@ export function ReminderDosePickerModal({
               }}
               onChangeText={handleChangeText}
               onBlur={normalizeInput}
-              compact
             />
           </View>
 
@@ -165,31 +151,14 @@ export function ReminderDosePickerModal({
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </Dialog>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.3)",
-      justifyContent: "center",
-      padding: theme.spacing.lg,
-    },
-
-    backdrop: {
-      ...StyleSheet.absoluteFillObject,
-    },
-
-    modalCard: {
-      width: "100%",
-      maxWidth: 300,
-      alignSelf: "center",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+    dialogBody: {
       padding: theme.spacing.sm,
-      overflow: "visible",
     },
 
     content: {
@@ -203,8 +172,8 @@ const createStyles = (theme: AppTheme) =>
 
     title: {
       color: theme.colors.text.primary,
-      fontSize: 24,
-      marginHorizontal: 12,
+      fontSize: theme.typography.heading.lg.fontSize,
+      marginHorizontal: theme.spacing.md,
     },
 
     footer: {
@@ -212,17 +181,17 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "flex-end",
       gap: theme.spacing.lg,
       marginTop: theme.spacing.sm,
-      padding: 12,
+      padding: theme.spacing.md,
     },
 
     confirmText: {
       color: theme.colors.action.primary,
       fontWeight: "600",
-      marginHorizontal: 8,
+      marginHorizontal: theme.spacing.sm,
     },
 
     cancelText: {
       color: theme.colors.status.error,
-      marginHorizontal: 8,
+      marginHorizontal: theme.spacing.sm,
     },
   });

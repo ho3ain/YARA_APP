@@ -1,14 +1,20 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import type { StyleProp, ViewProps, ViewStyle } from "react-native";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
-export type CardVariant = "default" | "outlined" | "elevated";
+export type CardVariant = "default" | "outlined" | "elevated" | "flat";
 export type CardPadding = "none" | "sm" | "md" | "lg";
 
 type CardProps = ViewProps & {
   variant?: CardVariant;
   padding?: CardPadding;
+  /** Pressable card: token press feedback + L2 elevation hint. */
+  interactive?: boolean;
+  onPress?: () => void;
+  disabled?: boolean;
+  /** Selection language: primary edge + soft wash (pair with a check slot). */
+  selected?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 };
@@ -16,6 +22,10 @@ type CardProps = ViewProps & {
 export function Card({
   variant = "default",
   padding = "md",
+  interactive = false,
+  onPress,
+  disabled = false,
+  selected = false,
   style,
   children,
   ...props
@@ -44,6 +54,17 @@ export function Card({
           ...theme.shadows.md,
         };
 
+      case "flat":
+        // The zero-elevation idiom used across lists/sections: a tinted
+        // secondary surface with a hairline border (no shadow).
+        return {
+          backgroundColor: theme.colors.background.secondary,
+          borderWidth: 1,
+          borderColor: theme.colors.border.secondary,
+          shadowOpacity: 0,
+          elevation: 0,
+        };
+
       case "default":
       default:
         return {
@@ -52,16 +73,53 @@ export function Card({
     }
   };
 
+  const baseStyle: ViewStyle = {
+    backgroundColor: theme.colors.background.surface,
+    borderRadius: theme.radius.xl,
+    padding: paddingMap[padding],
+  };
+
+  if (interactive && onPress) {
+    return (
+      <Pressable
+        {...(props as object)}
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityState={{ disabled, selected }}
+        style={({ pressed }) => [
+          baseStyle,
+          getVariantStyle(),
+          {
+            opacity: disabled
+              ? 0.5
+              : pressed
+                ? theme.motion.pressed.opacity
+                : 1,
+          },
+          selected && {
+            borderWidth: theme.borders.medium,
+            borderColor: theme.colors.action.primary,
+            backgroundColor: theme.colors.action.primaryFaint,
+          },
+          style,
+        ]}
+      >
+        {children}
+      </Pressable>
+    );
+  }
+
   return (
     <View
       {...props}
       style={[
-        {
-          backgroundColor: theme.colors.background.surface,
-          borderRadius: theme.radius.xl,
-          padding: paddingMap[padding],
-        },
+        baseStyle,
         getVariantStyle(),
+        selected && {
+          borderWidth: theme.borders.medium,
+          borderColor: theme.colors.action.primary,
+          backgroundColor: theme.colors.action.primaryFaint,
+        },
         style,
       ]}
     >

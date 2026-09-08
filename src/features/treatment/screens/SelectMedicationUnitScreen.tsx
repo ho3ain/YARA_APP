@@ -1,4 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
     NativeStackNavigationProp,
@@ -8,8 +9,6 @@ import React, { useMemo, useState } from "react";
 import {
     Platform,
     Pressable,
-    SafeAreaView,
-    StatusBar,
     StyleSheet,
     View,
 } from "react-native";
@@ -24,12 +23,12 @@ import { MedicationUnitOption } from "../constants/medicationUnits";
 
 type SelectMedicationUnitRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
-  "SelectMedicationUnit"
+  typeof Routes.Treatment.SelectMedicationUnit
 >["route"];
 
 type SelectMedicationUnitNavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
-  "SelectMedicationUnit"
+  typeof Routes.Treatment.SelectMedicationUnit
 >;
 
 function MotionGraphicPlaceholder() {
@@ -41,8 +40,8 @@ function MotionGraphicPlaceholder() {
       <View style={styles.circleOuter}>
         <View style={styles.circleMiddle}>
           <View style={styles.circleInner}>
-            <Ionicons
-              name="medkit-outline"
+            <AppIcon
+              name="Pill"
               size={theme.icons.xxl}
               color={theme.colors.action.primary}
             />
@@ -97,23 +96,21 @@ export function SelectMedicationUnitScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        backgroundColor={theme.colors.background.primary}
-        barStyle={theme.isDark ? "light-content" : "dark-content"}
-      />
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
 
       <View style={styles.header}>
         <Pressable
           onPress={() => navigation.goBack()}
           hitSlop={theme.accessibility.hitSlop}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
           style={({ pressed }) => [
             styles.backButton,
             pressed && styles.pressed,
           ]}
         >
-          <Ionicons
-            name="chevron-back"
+          <AppIcon
+            name="ChevronLeft"
             size={theme.icons.lg}
             color={theme.colors.text.primary}
           />
@@ -132,7 +129,7 @@ export function SelectMedicationUnitScreen() {
             {medicationName}
           </AppText>
 
-          <AppText variant="titleMd" weight="bold" style={styles.title}>
+          <AppText variant="headingMd" weight="bold" style={styles.title}>
             فرم این دارو چیست؟
           </AppText>
         </View>
@@ -146,8 +143,8 @@ export function SelectMedicationUnitScreen() {
         >
           <View style={styles.unitFieldContent}>
             <View style={styles.leftContent}>
-              <Ionicons
-                name="chevron-down"
+              <AppIcon
+                name="ChevronDown"
                 size={theme.icons.md}
                 color={theme.colors.text.tertiary}
               />
@@ -202,7 +199,7 @@ export function SelectMedicationUnitScreen() {
         onClose={handleClosePicker}
         onConfirm={handleConfirmUnit}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -210,12 +207,6 @@ export default SelectMedicationUnitScreen;
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-      paddingTop:
-        Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0,
-    },
 
     header: {
       height: theme.layout.header.height,

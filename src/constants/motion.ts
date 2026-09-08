@@ -9,10 +9,6 @@ export const motion = {
     slow: 350,
   },
 
-  easing: {
-    standard: "cubic-bezier(0.4, 0, 0.2, 1)",
-  },
-
   pressed: {
     opacity: 0.7,
     scale: 0.98,

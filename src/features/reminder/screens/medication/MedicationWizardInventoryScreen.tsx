@@ -190,7 +190,7 @@ const createStyles = (theme: AppTheme) =>
       borderWidth: 1,
       borderRadius: theme.radius.md,
       textAlign: "center",
-      fontSize: 16,
+      fontSize: theme.typography.body.md.fontSize,
       fontWeight: "700",
       paddingVertical: 0,
     },

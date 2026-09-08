@@ -1,5 +1,6 @@
+import { Spinner } from "@/src/components/ui/Spinner";
 import React, { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -126,7 +127,7 @@ export function ProgressChartCard({
 
         <View style={styles.actions}>
           {pending ? (
-            <ActivityIndicator size="small" color={theme.colors.action.primary} />
+            <Spinner />
           ) : (
             <AppText variant="headingMd" style={{ color: summaryColor }} numberOfLines={1}>
               {formatSummaryValue(summary.value, summary.unit)}
@@ -270,10 +271,10 @@ function makeStyles(theme: AppTheme) {
       padding: theme.spacing.md,
       paddingBottom: theme.spacing.sm,
     },
-    titleBox: { flex: 1, gap: 2 },
-    actions: { width: 116, alignItems: "flex-end", gap: 2 },
-    menuButton: { padding: 2, minHeight: 28, alignItems: "center", justifyContent: "center" },
-    menuPressed: { opacity: 0.5 },
+    titleBox: { flex: 1, gap: theme.spacing.xxs },
+    actions: { width: 116, alignItems: "flex-end", gap: theme.spacing.xxs },
+    menuButton: { padding: theme.spacing.xxs, minHeight: 28, alignItems: "center", justifyContent: "center" },
+    menuPressed: { opacity: theme.motion.pressed.opacity },
     body: { paddingHorizontal: theme.spacing.md, gap: theme.spacing.sm },
     plot: { minHeight: 120 },
     summaryOnly: {
@@ -296,7 +297,7 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.status.errorSoft,
     },
     legend: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md },
-    legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+    legendItem: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
     legendSwatch: { width: 10, height: 10, borderRadius: 3 },
     footer: {
       flexDirection: "row",
@@ -309,6 +310,6 @@ function makeStyles(theme: AppTheme) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
     },
-    footerRange: { flexDirection: "row", alignItems: "center", gap: 4 },
+    footerRange: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
   });
 }

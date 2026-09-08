@@ -91,25 +91,6 @@ jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => ({ isConnected: mockIsConnected.current, isInternetReachable: true }),
 }));
 
-// `@gorhom/bottom-sheet` needs Reanimated's native bindings, which do not exist
-// under Jest; the sheet is rendered as a plain container so the screen's wiring
-// (open → row → select) is exercised for real.
-jest.mock("@gorhom/bottom-sheet", () => {
-  const inner = require("react");
-  const { View } = require("react-native");
-  const Sheet = inner.forwardRef((props: Record<string, unknown>, ref: unknown) => {
-    inner.useImperativeHandle(ref as never, () => ({ present: () => {}, dismiss: () => {} }));
-    return inner.createElement(View, { testID: "bottom-sheet" }, props.children as never);
-  });
-  return {
-    __esModule: true,
-    BottomSheetModal: Sheet,
-    BottomSheetView: View,
-    BottomSheetBackdrop: () => null,
-    useBottomSheetModal: () => ({ dismiss: () => {}, present: () => {} }),
-  };
-});
-
 jest.mock("@/src/lib/api/endpoints/progress", () => {
   const actual = jest.requireActual("@/src/lib/api/endpoints/progress");
   return {
@@ -267,7 +248,7 @@ describe("header, tabs and chrome", () => {
     expect(screen.getByText("مریم رضایی")).toBeTruthy();
     expect(screen.getByText("زیرپوشش · Asia/Tehran")).toBeTruthy();
 
-    fireEvent.press(screen.getByLabelText("نمایش پیشرفت مریم رضایی"));
+    fireEvent.press(screen.getByLabelText("انتخاب مریم رضایی"));
     await waitFor(() =>
       expect(mockAggregate).toHaveBeenLastCalledWith({
         patient_id: MOTHER.patient_id,

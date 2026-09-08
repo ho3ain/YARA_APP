@@ -9,6 +9,7 @@ import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
 
 type Props = {
@@ -34,8 +35,8 @@ export function EmptyState({
       <View style={styles.iconBox}>
         <AppIcon
           name={icon}
-          size={48}
-          color={theme.colors.text.tertiary}
+          size={32}
+          color={theme.colors.action.primary}
         />
       </View>
       <Spacer size={16} />
@@ -58,13 +59,9 @@ export function EmptyState({
       {actionLabel && onAction ? (
         <>
           <Spacer size={16} />
-          <AppText
-            variant="labelMd"
-            color="primary"
-            onPress={onAction}
-          >
-            {actionLabel}
-          </AppText>
+          {/* Canonical CTA (Phase 2): a ghost Button instead of a bare text
+              pressable, so the action has a real touch target. */}
+          <Button title={actionLabel} variant="ghost" size="sm" onPress={onAction} />
         </>
       ) : null}
     </View>
@@ -76,15 +73,15 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     container: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 48,
-      paddingHorizontal: 24,
+      paddingVertical: theme.spacing["5xl"],
+      paddingHorizontal: theme.spacing.xxl,
     },
     iconBox: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
-      backgroundColor: theme.colors.background.secondary,
+      width: 72,
+      height: 72,
+      borderRadius: theme.radius.xl,
       alignItems: "center",
       justifyContent: "center",
+      backgroundColor: theme.colors.action.primaryFaint,
     },
   });

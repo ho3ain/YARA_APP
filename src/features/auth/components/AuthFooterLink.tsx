@@ -1,3 +1,4 @@
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
@@ -14,6 +15,7 @@ export function AuthFooterLink({
   actionLabel,
   onPress,
 }: AuthFooterLinkProps) {
+  const theme = useAppTheme();
   return (
     <View style={styles.row}>
       <AppText variant="bodyMd" color="secondary" align="center">
@@ -27,7 +29,7 @@ export function AuthFooterLink({
             color="primary"
             align="center"
             style={{
-              opacity: pressed ? 0.6 : 1,
+              opacity: pressed ? theme.motion.pressed.opacity : 1,
               fontWeight: "600",
             }}
           >

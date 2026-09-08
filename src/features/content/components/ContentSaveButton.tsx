@@ -60,7 +60,7 @@ export function ContentSaveButton({ articleId, saved, canSave, canUnsave, size =
       style={({ pressed }) => [
         styles.base,
         size === "header" ? styles.header : styles.inline,
-        pressed ? { opacity: 0.85 } : null,
+        pressed ? { opacity: theme.motion.pressed.opacity } : null,
         !enabled ? { opacity: 0.5 } : null,
       ]}
     >
@@ -100,7 +100,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     busy: {
       width: 8,
       height: 8,
-      borderRadius: 4,
+      borderRadius: theme.radius.xs,
       backgroundColor: theme.colors.action.primarySoft,
     },
   });

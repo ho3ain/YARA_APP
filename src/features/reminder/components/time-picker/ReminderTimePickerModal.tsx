@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 
+import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
@@ -115,19 +115,11 @@ export function ReminderTimePickerModal({
   }, [draft, onConfirm]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Dialog visible={visible} onClose={onCancel}>
       <KeyboardAvoidingView
-        style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <Pressable
-          style={styles.backdrop}
-          onPress={onCancel}
-          accessibilityRole="button"
-          accessibilityLabel="بستن بدون تغییر"
-        />
-
-        <View style={styles.card}>
+        <View style={styles.dialogBody}>
           <View style={styles.content}>
             <View style={styles.titleRow}>
               <AppText variant="headingMd" style={{ flex: 1 }} accessibilityRole="header">
@@ -179,7 +171,7 @@ export function ReminderTimePickerModal({
           />
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -200,23 +192,8 @@ function StepButton({ label, onPress }: { label: string; onPress: () => void }) 
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.32)",
-      justifyContent: "center",
-      padding: theme.spacing.lg,
-    },
-
-    backdrop: { ...StyleSheet.absoluteFillObject },
-
-    card: {
-      width: "100%",
-      maxWidth: 380,
-      alignSelf: "center",
+    dialogBody: {
       padding: theme.spacing.md,
-      borderRadius: theme.radius["2xl"],
-      backgroundColor: theme.colors.background.surface,
-      ...theme.shadows.lg,
     },
 
     content: { gap: theme.spacing.xs },

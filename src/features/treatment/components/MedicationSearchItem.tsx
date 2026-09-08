@@ -1,4 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -20,6 +21,7 @@ export function MedicationSearchItem({
   onPress,
 }: MedicationSearchItemProps) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
 
   return (
     <Pressable
@@ -42,8 +44,8 @@ export function MedicationSearchItem({
           },
         ]}
       >
-        <Ionicons
-          name="medical-outline"
+        <AppIcon
+          name="Stethoscope"
           size={22}
           color={theme.colors.action.primary}
         />
@@ -67,8 +69,8 @@ export function MedicationSearchItem({
         </AppText>
       </View>
 
-      <Ionicons
-        name="chevron-forward"
+      <AppIcon
+        name="ChevronLeft"
         size={20}
         color={theme.colors.text.tertiary}
       />
@@ -76,29 +78,30 @@ export function MedicationSearchItem({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    minHeight: 72,
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 12,
-  },
-  textContainer: {
-    flex: 1,
-    alignItems: "flex-end",
-  },
-  subtitle: {
-    marginTop: 4,
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      minHeight: 72,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.xl,
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    iconContainer: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: theme.spacing.md,
+    },
+    textContainer: {
+      flex: 1,
+      alignItems: "flex-end",
+    },
+    subtitle: {
+      marginTop: theme.spacing.xs,
+    },
+  });
 

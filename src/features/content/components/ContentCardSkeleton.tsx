@@ -8,9 +8,9 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
  *
  * `features/account/components/ProfileSkeleton.tsx` established this pattern for the app —
  * grey blocks at the real measurements, no shimmer animation and no fake text — so content
- * follows it instead of inventing a second idiom. There is no shared `Skeleton` component to
- * reuse (`components/feedback/Skeletion.tsx` is a zero-byte orphan in this repo), which is
- * exactly why the per-feature version is the convention here.
+ * follows it instead of inventing a second idiom. There is no shared `Skeleton` component
+ * (the zero-byte `components/feedback/Skeletion.tsx` orphan was removed in the Phase 1
+ * stabilization pass), which is exactly why the per-feature version is the convention here.
  *
  * It exists because a feed that pops into place makes a reader think the list changed; the
  * blocks say "the same three cards are arriving", and they are removed the moment real data

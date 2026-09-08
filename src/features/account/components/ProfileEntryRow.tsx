@@ -41,15 +41,22 @@ export function ProfileEntryRow({
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <AppIcon
-        name={icon}
-        size={theme.icons.md}
-        color={
-          destructive
-            ? theme.colors.status.error
-            : theme.colors.text.secondary
-        }
-      />
+      <View
+        style={[
+          styles.iconChip,
+          destructive && { backgroundColor: theme.colors.status.errorSoft },
+        ]}
+      >
+        <AppIcon
+          name={icon}
+          size={theme.icons.sm}
+          color={
+            destructive
+              ? theme.colors.status.error
+              : theme.colors.action.primary
+          }
+        />
+      </View>
 
       <View style={styles.texts}>
         {/* `align` is stated, not left to `auto`: the row is mirrored by hand and
@@ -87,6 +94,14 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       padding: theme.spacing.lg,
       gap: theme.spacing.md,
+    },
+    iconChip: {
+      width: 36,
+      height: 36,
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.action.primaryFaint,
     },
     pressed: { opacity: theme.motion.pressed.opacity },
     texts: { flex: 1, gap: theme.spacing.xxs },

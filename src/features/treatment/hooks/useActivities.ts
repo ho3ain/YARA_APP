@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { activityApi, CreateActivityPlanDto, LogActivityDto } from "@/src/lib/api/endpoints/activity";
+import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { reminderKeys } from "@/src/features/today/hooks/useReminders";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { v4 as uuidv4 } from "uuid";
-import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
 export const activityKeys = {
   all: ["activities"] as const,

@@ -1,12 +1,11 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import type { IconName } from "@/src/components/ui/AppIcon";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-export type CareRecipientAvatarIconName = React.ComponentProps<
-  typeof Ionicons
->["name"];
+export type CareRecipientAvatarIconName = IconName;
 
 type CareRecipientAvatarProps = {
   iconName: CareRecipientAvatarIconName;
@@ -41,12 +40,14 @@ export function CareRecipientAvatar({
         },
       ]}
     >
-      <Ionicons name={iconName} size={avatarIconSize} color="#FFFFFF" />
+      <AppIcon name={iconName} size={avatarIconSize} color={theme.colors.raw.white} />
 
       {editable && (
         <Pressable
           onPress={onEditPress}
           hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="ویرایش عکس پروفایل"
           style={[
             styles.editButton,
             {
@@ -58,7 +59,7 @@ export function CareRecipientAvatar({
             },
           ]}
         >
-          <Ionicons name="pencil" size={editIconSize} color="#FFFFFF" />
+          <AppIcon name="Pencil" size={editIconSize} color={theme.colors.raw.white} />
         </Pressable>
       )}
     </View>

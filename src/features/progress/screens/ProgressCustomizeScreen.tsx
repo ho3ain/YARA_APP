@@ -1,9 +1,11 @@
+import { Dialog } from "@/src/components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -213,16 +215,16 @@ export function ProgressCustomizeScreen() {
 
   if ((config.isPending || layout.isPending) && !draft) {
     return (
-      <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
+      <Screen contentPadding={0}>
         <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={handleClose} />
         <LoadingState message="در حال خواندن چیدمان ذخیره‌شده…" />
-      </View>
+      </Screen>
     );
   }
 
   if ((config.error || layout.error) && !draft) {
     return (
-      <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
+      <Screen contentPadding={0}>
         <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={() => navigation.goBack()} closeLabel="بازگشت" />
         <ErrorState
           message={progressErrorMessage(
@@ -235,12 +237,12 @@ export function ProgressCustomizeScreen() {
           }}
           retryLabel="تلاش دوباره"
         />
-      </View>
+      </Screen>
     );
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
+    <Screen contentPadding={0}>
       <ProgressFlowHeader
         title="شخصی‌سازی نمایش"
         subtitle="چیدمان همین‌جا ذخیره می‌شود و در گزارش PDF هم اعمال می‌گردد."
@@ -355,14 +357,15 @@ export function ProgressCustomizeScreen() {
         onClose={() => setRangeTarget(null)}
       />
 
-      <Modal visible={confirmDiscard} transparent animationType="fade" onRequestClose={() => setConfirmDiscard(false)}>
-        <View style={styles.confirmWrap}>
-          <View style={styles.confirmCard}>
-            <AppText variant="headingSm">خروج بدون ذخیره؟</AppText>
-            <AppText variant="bodySm" color="secondary">
-              تغییراتی که داده‌اید ذخیره نشده است و با خروج از این صفحه از بین می‌رود.
-            </AppText>
-            <View style={styles.confirmActions}>
+      <Dialog
+        visible={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        title="خروج بدون ذخیره؟"
+      >
+        <AppText variant="bodySm" color="secondary">
+          تغییراتی که داده‌اید ذخیره نشده است و با خروج از این صفحه از بین می‌رود.
+        </AppText>
+        <View style={styles.confirmActions}>
               <Button title="ماندن" variant="outline" size="sm" onPress={() => setConfirmDiscard(false)} />
               <Button
                 title="خروج"
@@ -374,10 +377,8 @@ export function ProgressCustomizeScreen() {
                 }}
               />
             </View>
-          </View>
-        </View>
-      </Modal>
-    </View>
+      </Dialog>
+    </Screen>
   );
 }
 
@@ -429,6 +430,7 @@ function MiniButton({
   disabled?: boolean;
 }) {
   const theme = useAppTheme();
+  const mini = createMiniStyles(theme);
   return (
     <Pressable
       onPress={onPress}
@@ -437,10 +439,10 @@ function MiniButton({
       accessibilityLabel={label}
       hitSlop={8}
       style={({ pressed }) => [
-        miniStyles.box,
+        mini.box,
         { borderColor: theme.colors.border.secondary },
-        pressed && miniStyles.pressed,
-        disabled && miniStyles.disabled,
+        pressed && mini.pressed,
+        disabled && mini.disabled,
       ]}
     >
       <AppIcon name={icon} size={14} color={disabled ? theme.colors.text.disabled : theme.colors.text.secondary} />
@@ -448,9 +450,10 @@ function MiniButton({
   );
 }
 
-const miniStyles = StyleSheet.create({
+const createMiniStyles = (theme: AppTheme) =>
+  StyleSheet.create({
   box: { width: 28, height: 24, borderRadius: 6, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: theme.motion.pressed.opacity },
   disabled: { opacity: 0.35 },
 });
 
@@ -460,7 +463,7 @@ function toFa(value: number): string {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    screen: { flex: 1 },
+
     content: { padding: theme.spacing.lg, paddingBottom: theme.spacing["6xl"], gap: theme.spacing.xl },
     group: { gap: theme.spacing.sm },
     row: {
@@ -475,8 +478,8 @@ function makeStyles(theme: AppTheme) {
     },
     rowHidden: { opacity: 0.55 },
     order: { gap: 3 },
-    rowText: { flex: 1, gap: 2 },
-    rangeButton: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
+    rowText: { flex: 1, gap: theme.spacing.xxs },
+    rangeButton: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs, alignSelf: "flex-start" },
     warning: {
       flexDirection: "row",
       alignItems: "center",
@@ -485,21 +488,7 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.status.warningSoft,
     },
-    confirmWrap: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: "rgba(0,0,0,0.4)",
-      padding: theme.spacing.xl,
-    },
-    confirmCard: {
-      width: "100%",
-      maxWidth: 360,
-      gap: theme.spacing.md,
-      padding: theme.spacing.lg,
-      borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.background.surface,
-    },
+
     confirmActions: { flexDirection: "row", gap: theme.spacing.md, justifyContent: "flex-end" },
   });
 }

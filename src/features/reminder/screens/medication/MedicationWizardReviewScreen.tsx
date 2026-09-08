@@ -1,7 +1,8 @@
+import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import {
@@ -228,7 +229,7 @@ export function MedicationWizardReviewScreen() {
             ]}
           >
             {submitting ? (
-              <ActivityIndicator color={theme.colors.text.inverse} />
+              <Spinner color={theme.colors.text.inverse}/>
             ) : (
               <AppText color="inverse">
                 ثبت برنامه دارویی
@@ -319,7 +320,7 @@ export function MedicationWizardReviewScreen() {
 
           {previewLoading && (
             <View style={styles.previewLoading}>
-              <ActivityIndicator color={theme.colors.action.primary} />
+              <Spinner />
             </View>
           )}
 
@@ -427,7 +428,7 @@ const createStyles = (theme: AppTheme) =>
     },
     doseText: {
       flex: 1,
-      gap: 2,
+      gap: theme.spacing.xxs,
     },
     footer: {
       gap: theme.spacing.sm,

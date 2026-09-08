@@ -1,7 +1,7 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import * as Icons from "lucide-react-native";
 import React from "react";
-import type { ColorValue, Insets } from "react-native";
+import type { ColorValue, Insets, StyleProp, TextStyle } from "react-native";
 import { Pressable } from "react-native";
 
 export type IconName = keyof typeof Icons;
@@ -11,6 +11,7 @@ type AppIconProps = {
   size?: number;
   color?: ColorValue;
   strokeWidth?: number;
+  style?: StyleProp<TextStyle>;
 
   /** When provided, icon becomes pressable. */
   onPress?: () => void;
@@ -27,6 +28,7 @@ export function AppIcon({
   size,
   color,
   strokeWidth,
+  style,
   onPress,
   hitSlop,
   disabled,
@@ -37,6 +39,7 @@ export function AppIcon({
     size?: number;
     color?: ColorValue;
     strokeWidth?: number;
+    style?: StyleProp<TextStyle>;
   }>;
 
   if (!Icon) {
@@ -48,6 +51,7 @@ export function AppIcon({
       size={size ?? theme.icons.md}
       color={color ?? theme.colors.text.primary}
       strokeWidth={strokeWidth ?? 2}
+      style={style}
     />
   );
 

@@ -151,7 +151,7 @@ function makeStyles(theme: AppTheme) {
     tabs: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs },
     tabPill: {
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing.xxs,
       borderRadius: theme.radius.pill,
     },
   });

@@ -42,6 +42,13 @@ export const typography = {
     md: { fontSize: 12, lineHeight: 18, fontWeight: fontWeights.regular },
     sm: { fontSize: 11, lineHeight: 16, fontWeight: fontWeights.regular },
   },
+
+  // Large health values (streaks, chart callouts, metric tiles). A product-level
+  // role, not decoration: numerals need tighter tracking than headings.
+  metric: {
+    lg: { fontSize: 28, lineHeight: 36, fontWeight: fontWeights.bold },
+    md: { fontSize: 22, lineHeight: 30, fontWeight: fontWeights.semibold },
+  },
 } as const;
 
 export type Typography = typeof typography;

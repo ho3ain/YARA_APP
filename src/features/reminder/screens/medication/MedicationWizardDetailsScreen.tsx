@@ -209,7 +209,7 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.sm,
     },
     doseLabel: {
-      gap: 2,
+      gap: theme.spacing.xxs,
     },
     doseControl: {
       flexDirection: "row",
@@ -229,7 +229,7 @@ const createStyles = (theme: AppTheme) =>
       borderWidth: 1,
       borderRadius: theme.radius.md,
       textAlign: "center",
-      fontSize: 18,
+      fontSize: theme.typography.heading.sm.fontSize,
       fontWeight: "700",
       paddingVertical: 0,
     },

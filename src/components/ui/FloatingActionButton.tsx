@@ -29,7 +29,7 @@ export function FloatingActionButton({
       {...props}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         {
           position: "absolute",
@@ -38,7 +38,7 @@ export function FloatingActionButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          opacity: disabled ? 0.5 : pressed ? theme.motion.pressed.opacity : 1,
           ...theme.shadows.md,
         },
         style,

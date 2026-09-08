@@ -133,7 +133,7 @@ export function Button({
           alignItems: "center",
           flexDirection: "row",
           alignSelf: fullWidth ? "stretch" : "auto",
-          opacity: isDisabled ? 0.5 : pressed ? 0.82 : 1,
+          opacity: isDisabled ? 0.5 : pressed ? theme.motion.pressed.opacity : 1,
           backgroundColor: variantStyle.backgroundColor,
           borderColor: variantStyle.borderColor,
         },

@@ -2,7 +2,6 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useMemo, useRef } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -48,7 +47,6 @@ type Props = NativeStackScreenProps<ContentStackParamList, "Content.ForYou">;
 export function ForYouScreen({ navigation }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const insets = useSafeAreaInsets();
   const feed = useContentFeed();
   const impressions = useContentImpressions();
   const hide = useHideContent();
@@ -111,16 +109,14 @@ export function ForYouScreen({ navigation }: Props) {
         : "ready";
 
   return (
-    <Screen scrollable={false} noTopInset>
+    <Screen scrollable={false}>
       <View style={styles.topPad}>
-        <View style={{ paddingTop: insets.top + theme.spacing[4] }}>
-          <Header
-            title="برای شما"
-            subtitle="محتوایی که بر اساس وضعیت سلامت شما انتخاب شده است"
-            showBack
-            onBackPress={() => navigation.goBack()}
-          />
-        </View>
+        <Header
+          title="برای شما"
+          subtitle="محتوایی که بر اساس وضعیت سلامت شما انتخاب شده است"
+          showBack
+          onBackPress={() => navigation.goBack()}
+        />
       </View>
 
       {state !== "ready" ? (

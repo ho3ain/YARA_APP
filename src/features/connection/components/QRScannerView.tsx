@@ -86,11 +86,11 @@ export function QRScannerView({ onScanned, onCancel }: Props) {
           variant="bodyMd"
           color="secondary"
           align="center"
-          style={{ marginTop: 12 }}
+          style={{ marginTop: theme.spacing.md }}
         >
           برای اسکن QR، لطفاً دسترسی دوربین را فعال کنید.
         </AppText>
-        <View style={{ marginTop: 24, width: "100%" }}>
+        <View style={{ marginTop: theme.spacing.xxl, width: "100%" }}>
           <Button
             title="درخواست دسترسی"
             onPress={requestPermission}
@@ -99,7 +99,7 @@ export function QRScannerView({ onScanned, onCancel }: Props) {
           />
         </View>
         {onCancel ? (
-          <View style={{ marginTop: 12, width: "100%" }}>
+          <View style={{ marginTop: theme.spacing.md, width: "100%" }}>
             <Button
               title="انصراف"
               onPress={onCancel}
@@ -166,7 +166,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      padding: 24,
+      padding: theme.spacing.xxl,
     },
     overlay: {
       flex: 1,
@@ -178,10 +178,10 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       height: 250,
       borderWidth: 2,
       borderColor: "#fff",
-      borderRadius: 12,
+      borderRadius: theme.radius.md,
     },
     hint: {
-      marginTop: 24,
+      marginTop: theme.spacing.xxl,
       color: "#fff",
     },
     errorBox: {
@@ -189,9 +189,9 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       top: 60,
       left: 24,
       right: 24,
-      padding: 12,
+      padding: theme.spacing.md,
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 8,
+      borderRadius: theme.radius.sm,
     },
     cancelBox: {
       position: "absolute",

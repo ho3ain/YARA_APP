@@ -149,10 +149,10 @@ export function EditPatientProfileScreen() {
   );
 }
 
-const makeStyles = (_theme: ReturnType<typeof useAppTheme>) =>
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     content: {
-      padding: 24,
-      paddingBottom: 64,
+      padding: theme.spacing.xxl,
+      paddingBottom: theme.spacing["6xl"],
     },
   });

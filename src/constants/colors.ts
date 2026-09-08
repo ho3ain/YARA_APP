@@ -68,6 +68,22 @@ export const colors = {
   transparent: "transparent",
   black: "#000000",
   white: "#FFFFFF",
+
+  /**
+   * Category/avatar colors (FOUNDATION tokens).
+   *
+   * The care-recipient avatar palette. These are categorical decoration hues —
+   * deliberately outside the status/action ramps so a person's color never
+   * reads as a health status. Owned here so screens stop carrying private
+   * palettes (Phase 2 unification; values unchanged).
+   */
+  category: {
+    blue: "#3B82F6",
+    green: "#22C55E",
+    orange: "#F97316",
+    violet: "#8B5CF6",
+    pink: "#EC4899",
+  },
 } as const;
 
 export type Colors = typeof colors;

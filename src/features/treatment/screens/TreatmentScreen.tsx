@@ -1,14 +1,16 @@
+import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useState, useMemo } from "react";
-import { ScrollView, ActivityIndicator, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-import { TreatmentHeader } from "../components/TreatmentHeader";
+import { Header } from "@/src/components/layout/Header";
+import { IconButton } from "@/src/components/ui/IconButton";
 import { TreatmentSectionCard } from "../components/TreatmentSectionCard";
 import { treatmentMockData } from "../constants/treatmentMockData";
 import { treatmentSections } from "../constants/treatmentSections";
@@ -42,14 +44,13 @@ export function TreatmentHomeScreen() {
     if (!medicationsData) return [];
     return medicationsData.map((pm) => ({
       id: pm.patient_medication_id,
+      sectionId: "medication" as const,
+      type: "medication" as const,
       title: pm.custom_name || pm.medication?.name || "داروی نامشخص",
       subtitle: pm.medication?.generic_name || undefined,
-      icon: "medical-outline",
-      iconColor: theme.colors.action.primary,
-      iconBackgroundColor: theme.colors.action.primary + "15", // 15 for some opacity
-      status: pm.is_active ? "active" : "paused",
+      createdAt: pm.created_at,
     }));
-  }, [medicationsData, theme]);
+  }, [medicationsData]);
 
   const [expandedSections, setExpandedSections] =
     useState<TreatmentExpandedSectionsState>(initialExpandedSections);
@@ -66,7 +67,6 @@ export function TreatmentHomeScreen() {
   }, [navigation]);
 
   const handlePressStart = useCallback((sectionId: TreatmentSectionId) => {
-    console.log("Start treatment section:", sectionId);
   }, []);
 
   // اصلاح شده: هدایت به صفحه انتخاب دارو در صورت انتخاب بخش medication
@@ -81,7 +81,6 @@ export function TreatmentHomeScreen() {
       } else if (sectionId === "mood") {
         navigation.navigate(Routes.Treatment.SelectSymptom);
       } else {
-        console.log("Add treatment item for:", sectionId);
       }
     },
     [navigation],
@@ -110,13 +109,23 @@ export function TreatmentHomeScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      <TreatmentHeader onPressSettings={goToSettings} />
+      <Header
+        title="برنامه درمان"
+        trailing={
+          <IconButton
+            icon="Settings"
+            size={24}
+            onPress={goToSettings}
+            color={theme.colors.text.primary}
+          />
+        }
+      />
 
       <Spacer size={24} />
 
       {isLoading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 48 }}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing["5xl"] }}>
+          <Spinner size="large"/>
         </View>
       ) : (
         treatmentSections.map((section) => {

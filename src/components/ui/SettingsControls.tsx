@@ -1,6 +1,6 @@
+import { Dialog } from "@/src/components/ui/Dialog";
 import React, { useState } from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
@@ -61,7 +61,7 @@ function RowShell({ children, onPress, disabled, last }: RowShellProps) {
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [style, pressed ? { opacity: 0.7 } : null]}
+      style={({ pressed }) => [style, pressed ? { opacity: theme.motion.pressed.opacity } : null]}
     >
       {children}
     </Pressable>
@@ -142,7 +142,7 @@ export function SettingsRow({
             {label}
           </AppText>
           {hint ? (
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: 2 }} align="right">
+            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xxs }} align="right">
               {hint}
             </AppText>
           ) : null}
@@ -161,7 +161,7 @@ export function SettingsRow({
                   backgroundColor: theme.colors.action.primarySoft,
                   borderRadius: theme.radius.sm,
                   paddingHorizontal: theme.spacing[8],
-                  paddingVertical: 2,
+                  paddingVertical: theme.spacing.xxs,
                   marginTop: value ? 2 : 0,
                 }}
               >
@@ -218,14 +218,14 @@ export function SettingsSwitchRow({
             {label}
           </AppText>
           {hint ? (
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: 2 }} align="right">
+            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xxs }} align="right">
               {hint}
             </AppText>
           ) : null}
           {disabled && disabledReason ? (
             <AppText
               variant="captionMd"
-              style={{ marginTop: 4, color: theme.colors.status.warning }}
+              style={{ marginTop: theme.spacing.xs, color: theme.colors.status.warning }}
               align="right"
             >
               {disabledReason}
@@ -286,34 +286,7 @@ export function SettingsSelectRow<T extends string | number>({
         last={last}
       />
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.45)",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: theme.spacing[24],
-          }}
-          onPress={() => setOpen(false)}
-        >
-          <Pressable
-            onPress={(event) => event.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 420,
-              backgroundColor: theme.colors.background.primary,
-              borderRadius: theme.radius.lg,
-              paddingVertical: theme.spacing[12],
-            }}
-          >
-            <AppText
-              variant="headingSm"
-              style={{ paddingHorizontal: theme.spacing[16], paddingBottom: theme.spacing[8] }}
-              align="right"
-            >
-              {label}
-            </AppText>
+      <Dialog visible={open} onClose={() => setOpen(false)} title={label}>
 
             {options.map((option, index) => {
               const active = option.value === value;
@@ -354,9 +327,7 @@ export function SettingsSelectRow<T extends string | number>({
                 </Pressable>
               );
             })}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </Dialog>
     </>
   );
 }
@@ -392,7 +363,7 @@ export function SettingsStateRow({
           <AppText variant="bodyMd" align="right">
             {label}
           </AppText>
-          <AppText variant="captionMd" style={{ marginTop: 2, color }} align="right">
+          <AppText variant="captionMd" style={{ marginTop: theme.spacing.xxs, color }} align="right">
             {state}
           </AppText>
         </View>

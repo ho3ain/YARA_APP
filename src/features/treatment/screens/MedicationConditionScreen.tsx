@@ -1,28 +1,28 @@
-import { Ionicons } from "@expo/vector-icons";
+import { SearchField } from "@/src/components/ui/SearchField";
+import { Spinner } from "@/src/components/ui/Spinner";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
   NativeStackNavigationProp,
   NativeStackScreenProps,
 } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   Platform,
   Pressable,
-  StatusBar,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { useAppTheme, AppTheme } from "@/src/theme/useAppTheme";
-import { Spacer } from "@/src/components/ui/Spacer";
+import type { AppTheme } from "@/src/theme/types";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useMedicalConditions } from "../hooks/useMedications";
 import type {
   MedicalCondition,
@@ -33,12 +33,12 @@ import type { WizardConditionState } from "@/src/features/reminder/types/medicat
 
 type MedicationConditionRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
-  "MedicationCondition"
+  typeof Routes.Treatment.MedicationCondition
 >["route"];
 
 type MedicationConditionNavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
-  "MedicationCondition"
+  typeof Routes.Treatment.MedicationCondition
 >;
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -56,8 +56,6 @@ export function MedicationConditionScreen() {
 
   const navigation = useNavigation<MedicationConditionNavigationProp>();
   const route = useRoute<MedicationConditionRouteProp>();
-
-  const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
@@ -115,20 +113,18 @@ export function MedicationConditionScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        backgroundColor={theme.colors.background.primary}
-        barStyle={theme.isDark ? "light-content" : "dark-content"}
-      />
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
 
       <View style={styles.header}>
         <Pressable
           onPress={() => navigation.goBack()}
           hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
           style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
         >
-          <Ionicons
-            name="chevron-back"
+          <AppIcon
+            name="ChevronLeft"
             size={theme.icons.lg}
             color={theme.colors.text.primary}
           />
@@ -136,70 +132,31 @@ export function MedicationConditionScreen() {
       </View>
 
       <View style={styles.titleSection}>
-        <AppText variant="titleMd" weight="bold" style={styles.title}>
+        <AppText variant="headingMd" weight="bold" style={styles.title}>
           این دارو را برای چه شرایطی مصرف می‌کنید؟
         </AppText>
       </View>
 
       <View style={styles.content}>
-        <View
-          style={[
-            styles.searchContainer,
-            {
-              backgroundColor: theme.colors.background.secondary,
-              borderColor: isFocused
-                ? theme.colors.primary
-                : theme.colors.border.secondary,
-              borderWidth: 1,
-            },
-          ]}
-        >
-          <Ionicons
-            name="search-outline"
-            size={20}
-            color={isFocused ? theme.colors.primary : theme.colors.text.tertiary}
-          />
-          <TextInput
-            style={[
-              styles.searchInput,
-              {
-                color: theme.colors.text.primary,
-                fontFamily: theme.typography.fontFamily.persian,
-              },
-            ]}
-            placeholder="جستجوی بیماری یا شرایط..."
-            placeholderTextColor={theme.colors.text.tertiary}
-            value={searchQuery}
-            onChangeText={(text) => {
-              setSearchQuery(text);
-              if (selectedState === "CATALOG") {
-                setSelectedState(null);
-                setSelectedCondition(null);
-              }
-            }}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            autoCorrect={false}
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => setSearchQuery("")}
-              style={styles.clearButton}
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={theme.colors.text.tertiary}
-              />
-            </Pressable>
-          )}
-        </View>
+        <SearchField
+          value={searchQuery}
+          onChangeText={(text) => {
+            setSearchQuery(text);
+            if (selectedState === "CATALOG") {
+              setSelectedState(null);
+              setSelectedCondition(null);
+            }
+          }}
+          placeholder="جستجوی بیماری یا شرایط..."
+          autoCorrect={false}
+          containerStyle={styles.searchField}
+        />
 
         {debouncedSearchQuery.length > 0 && selectedState !== "CATALOG" ? (
           <View style={styles.resultsContainer}>
             {isLoading && (
               <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
+                <Spinner size="large"/>
               </View>
             )}
 
@@ -262,7 +219,7 @@ export function MedicationConditionScreen() {
                   styles.radio,
                   { borderColor: theme.colors.border.primary },
                   selectedState === "PREFER_NOT_TO_SAY" && {
-                    borderColor: theme.colors.primary,
+                    borderColor: theme.colors.action.primary,
                     borderWidth: 6,
                   },
                 ]}
@@ -279,7 +236,7 @@ export function MedicationConditionScreen() {
                   styles.radio,
                   { borderColor: theme.colors.border.primary },
                   selectedState === "OTHER" && {
-                    borderColor: theme.colors.primary,
+                    borderColor: theme.colors.action.primary,
                     borderWidth: 6,
                   },
                 ]}
@@ -328,16 +285,12 @@ export function MedicationConditionScreen() {
           </AppText>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-    },
     header: {
       height: 56,
       justifyContent: "center",
@@ -363,40 +316,27 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       paddingHorizontal: theme.spacing.lg,
     },
-    searchContainer: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      height: 48,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      marginBottom: 16,
+    searchField: {
+      marginBottom: theme.spacing.lg,
     },
-    searchInput: {
-      flex: 1,
-      height: "100%",
-      fontSize: 16,
-      marginRight: 8,
-      textAlign: "right",
-    },
-    clearButton: {
-      padding: 4,
-    },
+
+
     resultsContainer: {
       flex: 1,
     },
     resultItem: {
-      paddingVertical: 12,
-      paddingHorizontal: 8,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       alignItems: "flex-end",
     },
     staticOptionsContainer: {
-      marginTop: 8,
+      marginTop: theme.spacing.sm,
     },
     optionRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingVertical: 16,
+      paddingVertical: theme.spacing.lg,
       borderBottomWidth: StyleSheet.hairlineWidth,
     },
     radio: {
@@ -404,24 +344,24 @@ const createStyles = (theme: AppTheme) =>
       height: 22,
       borderRadius: 11,
       borderWidth: 2,
-      marginLeft: 12,
+      marginLeft: theme.spacing.md,
     },
     customInput: {
-      marginTop: 12,
+      marginTop: theme.spacing.md,
       height: 48,
-      borderRadius: 8,
+      borderRadius: theme.radius.sm,
       borderWidth: 1,
-      paddingHorizontal: 12,
+      paddingHorizontal: theme.spacing.md,
       textAlign: "right",
     },
     centerContainer: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingTop: 32,
+      paddingTop: theme.spacing.xxxl,
     },
     emptyContainer: {
-      paddingTop: 32,
+      paddingTop: theme.spacing.xxxl,
     },
     footer: {
       paddingHorizontal: theme.spacing.lg,

@@ -94,7 +94,7 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
           variant="captionMd"
           color="error"
           align="center"
-          style={{ marginTop: 8 }}
+          style={{ marginTop: theme.spacing.sm }}
         >
           {error}
         </AppText>
@@ -109,7 +109,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: "row-reverse",
       justifyContent: "center",
       alignItems: "center",
-      gap: 8,
+      gap: theme.spacing.sm,
     },
     box: {
       width: 48,
@@ -118,7 +118,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border.primary,
       borderRadius: theme.radius.md,
       textAlign: "center",
-      fontSize: 24,
+      fontSize: theme.typography.heading.lg.fontSize,
       color: theme.colors.text.primary,
       backgroundColor: theme.colors.background.surface,
       fontFamily: theme.typography.fontFamily.persian,

@@ -140,7 +140,7 @@ const createStyles = (theme: AppTheme) =>
 
     input: {
       minWidth: 80,
-      fontSize: 32,
+      fontSize: theme.typography.display.md.fontSize,
       color: theme.colors.text.primary,
       paddingVertical: theme.spacing.xs,
     },

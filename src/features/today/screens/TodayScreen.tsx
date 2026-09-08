@@ -1,13 +1,17 @@
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useState } from "react";
-import { StyleSheet, View, ScrollView, RefreshControl, ActivityIndicator, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 
 import { TodayHeader } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
@@ -28,6 +32,7 @@ import { Routes } from "@/src/navigation";
 
 export function TodayScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Home">>();
 
   useOfflineSync();
@@ -80,55 +85,52 @@ export function TodayScreen() {
     if (isLoading) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Spinner size="large"/>
         </View>
       );
     }
     if (isError) {
       return (
-        <View style={styles.center}>
-          <AppText color="error">خطا در دریافت اطلاعات</AppText>
-          <Pressable onPress={() => refetch()} style={{ marginTop: 12 }}>
-            <AppText color="primary">تلاش مجدد</AppText>
-          </Pressable>
-        </View>
+        <ErrorState
+          message="خطا در دریافت اطلاعات"
+          onRetry={() => refetch()}
+          retryLabel="تلاش مجدد"
+        />
       );
     }
     if (reminders.length === 0) {
       if (isFuture) {
         return (
-          <View style={styles.center}>
-            <Ionicons name="calendar-outline" size={48} color={theme.colors.text.tertiary} />
-            <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>برای این روز یادآوری ثبت نشده است</AppText>
-            <Pressable 
-              style={[styles.ctaBtn, { backgroundColor: theme.colors.action.primary }]}
-              onPress={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
-            >
-              <AppText variant="bodyMd" color="inverse" weight="bold">رفتن به برنامه‌های درمان</AppText>
-            </Pressable>
-          </View>
+          <EmptyState
+            icon="Calendar"
+            title="برای این روز یادآوری ثبت نشده است"
+            message="از بخش درمان می‌توانید برنامه‌های خود را اضافه کنید."
+            actionLabel="رفتن به برنامه‌های درمان"
+            onAction={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
+          />
         );
       }
       if (isPast) {
         return (
-          <View style={styles.center}>
-            <Ionicons name="time-outline" size={48} color={theme.colors.text.tertiary} />
-            <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>در این روز یادآوری ثبت نشده بود</AppText>
-          </View>
+          <EmptyState
+            icon="Clock"
+            title="در این روز یادآوری ثبت نشده بود"
+          />
         );
       }
       return (
-        <View style={styles.center}>
-          <Ionicons name="checkmark-circle-outline" size={48} color={theme.colors.text.tertiary} />
-          <AppText variant="bodyLg" weight="medium" style={{ marginTop: 16 }}>برنامه‌ای برای امروز ندارید</AppText>
-        </View>
+        <EmptyState
+          icon="CircleCheck"
+          title="برنامه‌ای برای امروز ندارید"
+          message="همه‌چیز انجام شده است. روز خوبی داشته باشید."
+        />
       );
     }
     return null;
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+    <Screen contentPadding={0} edges={["top"]}>
       <TodayHeader 
         streak={streakData?.currentStreak || 0}
         onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
@@ -137,7 +139,7 @@ export function TodayScreen() {
       />
 
       {!isConnected && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.warning || '#F59E0B' }]}>
+        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.warning }]}>
           <AppText variant="captionMd" color="inverse" align="center" weight="medium">
             اتصال اینترنت برقرار نیست؛ اطلاعات ممکن است به‌روز نباشد.
           </AppText>
@@ -145,7 +147,7 @@ export function TodayScreen() {
       )}
 
       {isConnected && queue.length > 0 && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status?.info || '#3B82F6' }]}>
+        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.info }]}>
           <AppText variant="captionMd" color="inverse" align="center" weight="medium">
             در حال همگام‌سازی... ({queue.length})
           </AppText>
@@ -173,7 +175,7 @@ export function TodayScreen() {
                   onPress={() => setShowCompleted(!showCompleted)}
                 >
                   <AppText variant="bodyMd" color="secondary">موارد انجام شده ({completedReminders.length})</AppText>
-                  <Ionicons name={showCompleted ? "chevron-up" : "chevron-down"} size={20} color={theme.colors.text.secondary} />
+                  <AppIcon name={showCompleted ? "ChevronUp" : "ChevronDown"} size={20} color={theme.colors.text.secondary} />
                 </Pressable>
                 
                 {showCompleted && completedReminders.map(r => (
@@ -210,16 +212,16 @@ export function TodayScreen() {
         */}
         {isToday ? <TodayContentSection /> : null}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { padding: 16, flexGrow: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaBtn: { marginTop: 24, paddingVertical: 12, paddingHorizontal: 24, borderRadius: 12 },
-  completedSection: { marginBottom: 16 },
-  completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 8 },
-  offlineBanner: { paddingVertical: 8, paddingHorizontal: 16 }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    scrollContent: { padding: theme.spacing.lg, flexGrow: 1 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    ctaBtn: { marginTop: theme.spacing.xxl, paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.xxl, borderRadius: theme.radius.md },
+    completedSection: { marginBottom: theme.spacing.lg },
+    completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm },
+    offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg }
+  });

@@ -151,7 +151,7 @@ export function ConnectionDetailScreen() {
         <Spacer size={16} />
 
         <Card>
-          <AppText variant="labelMd" color="tertiary" style={{ marginBottom: 8 }}>
+          <AppText variant="labelMd" color="tertiary" style={{ marginBottom: theme.spacing.sm }}>
             دسترسی‌ها
           </AppText>
           {connection.permissions.map((p) => {
@@ -202,8 +202,9 @@ function ErrorStateOrButton({
   onRetry: () => void;
   onBack: () => void;
 }) {
+  const theme = useAppTheme();
   return (
-    <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
+    <View style={{ flex: 1, justifyContent: "center", padding: theme.spacing.xxl }}>
       <AppText variant="bodyMd" color="error" align="center">
         خطا در بارگذاری اطلاعات
       </AppText>
@@ -227,7 +228,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     statusBadge: {
       paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingVertical: theme.spacing.xs,
       borderRadius: theme.radius.full,
     },
     statusActive: {
@@ -237,6 +238,6 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.status.errorSoft,
     },
     permRow: {
-      paddingVertical: 4,
+      paddingVertical: theme.spacing.xs,
     },
   });

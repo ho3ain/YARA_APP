@@ -81,13 +81,13 @@ export function OnboardingScreen() {
   );
 }
 
-const makeStyles = (_theme: ReturnType<typeof useAppTheme>) =>
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     content: {
       flexGrow: 1,
       justifyContent: "center",
-      paddingHorizontal: 24,
-      paddingVertical: 32,
+      paddingHorizontal: theme.spacing.xxl,
+      paddingVertical: theme.spacing.xxxl,
     },
     iconContainer: {
       alignItems: "center",

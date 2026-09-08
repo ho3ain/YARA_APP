@@ -304,14 +304,14 @@ export function NotificationSettingsScreen() {
           <AppText variant="bodyMd" align="right">
             یک ازمون برای اطمینان از رسیدن اعلان‌ها
           </AppText>
-          <AppText variant="captionMd" color="tertiary" style={{ marginTop: 4 }} align="right">
+          <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xs }} align="right">
             این پیام واقعی است و از همان کانال و با همان تنظیمات صدا و سبک شما
             ارسال می‌شود.
           </AppText>
           {testResult ? (
             <AppText
               variant="captionMd"
-              style={{ marginTop: 8, color: theme.colors.status.info }}
+              style={{ marginTop: theme.spacing.sm, color: theme.colors.status.info }}
               align="right"
             >
               {testResult}

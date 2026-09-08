@@ -1,8 +1,11 @@
+import { Button } from "@/src/components/ui/Button";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React from "react";
-import { View, StyleSheet, Pressable, ActivityIndicator } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import {
   deviceIs24Hour,
@@ -23,6 +26,7 @@ interface Props {
 
 export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions }: Props) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
 
@@ -72,9 +76,14 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   return (
     <Pressable
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.container,
-        { backgroundColor: theme.colors.background.secondary, borderColor: theme.colors.border.secondary }
+        {
+          backgroundColor: theme.colors.background.surface,
+          borderColor: theme.colors.border.secondary,
+          ...theme.shadows.xs,
+          opacity: pressed ? theme.motion.pressed.opacity : 1,
+        },
       ]}
     >
       <View style={styles.timeLine}>
@@ -91,29 +100,45 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
           <AppText variant="bodyMd" weight="bold" color={isMissed ? "error" : "primary"}>
             {title}
           </AppText>
-          {item.note && <Ionicons name="document-text" size={16} color={theme.colors.text.tertiary} />}
+          {item.note && <AppIcon name="FileText" size={16} color={theme.colors.text.tertiary} />}
         </View>
         
         {!!dose && !isMeasurement && <AppText variant="captionMd" color="secondary">{dose}</AppText>}
         
         <View style={styles.statusRow}>
-          {isCompleted && <AppText variant="captionMd" style={{ color: theme.colors.status?.success || 'green' }}>انجام شد</AppText>}
-          {isSkipped && <AppText variant="captionMd" color="tertiary">رد شد</AppText>}
-          {isMissed && <AppText variant="captionMd" color="error">فراموش شد</AppText>}
-          
+          {isCompleted && (
+            <View style={styles.statusPill}>
+              <AppIcon name="CircleCheck" size={theme.icons.sm} color={theme.colors.status.success} />
+              <AppText variant="captionMd" color="success">انجام شد</AppText>
+            </View>
+          )}
+          {isSkipped && (
+            <View style={styles.statusPill}>
+              <AppIcon name="CircleSlash" size={theme.icons.sm} color={theme.colors.text.tertiary} />
+              <AppText variant="captionMd" color="tertiary">رد شد</AppText>
+            </View>
+          )}
+          {isMissed && (
+            <View style={styles.statusPill}>
+              <AppIcon name="TriangleAlert" size={theme.icons.sm} color={theme.colors.status.error} />
+              <AppText variant="captionMd" color="error">فراموش شد</AppText>
+            </View>
+          )}
+
           {isPending && !hideActions && (
             <View style={styles.actions}>
               {isLoadingAction ? (
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <Spinner />
               ) : (
                 <>
-                  <Pressable onPress={onSkip} style={[styles.actionBtn, { backgroundColor: theme.colors.background.primary }]}>
-                    <AppText variant="captionMd" color="secondary">رد کردن</AppText>
-                  </Pressable>
-                  <View style={{ width: 8 }} />
-                  <Pressable onPress={onComplete} style={[styles.actionBtn, { backgroundColor: theme.colors.action.primary }]}>
-                    <AppText variant="captionMd" color="inverse">{isMeasurement ? "ورود مقدار" : (isActivity ? "ثبت فعالیت" : isSymptom ? "ثبت علائم" : "مصرف کردم")}</AppText>
-                  </Pressable>
+                  <Button title="رد کردن" variant="outline" size="sm" onPress={onSkip} style={styles.actionBtn} />
+                  <Button
+                    title={isMeasurement ? "ورود مقدار" : isActivity ? "ثبت فعالیت" : isSymptom ? "ثبت علائم" : "مصرف کردم"}
+                    variant="primary"
+                    size="sm"
+                    onPress={onComplete}
+                    style={styles.actionBtn}
+                  />
                 </>
               )}
             </View>
@@ -124,43 +149,49 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row-reverse',
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 12,
-  },
-  timeLine: {
-    width: 60,
-    alignItems: 'center',
-    borderLeftWidth: 2,
-    borderLeftColor: 'rgba(0,0,0,0.05)',
-    paddingLeft: 12,
-  },
-  content: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  statusRow: {
-    marginTop: 12,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-  },
-  actions: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-  },
-  actionBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: 'row-reverse',
+      padding: theme.spacing.lg,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      marginBottom: theme.spacing.md,
+    },
+    timeLine: {
+      width: 64,
+      alignItems: 'center',
+      borderLeftWidth: 2,
+      borderLeftColor: theme.colors.border.secondary,
+      paddingLeft: theme.spacing.md,
+      gap: theme.spacing.xxs,
+    },
+    content: {
+      flex: 1,
+      paddingRight: theme.spacing.md,
+    },
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.xs,
+    },
+    statusRow: {
+      marginTop: theme.spacing.md,
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+    },
+    actions: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    actionBtn: {
+      minHeight: 36,
+    },
+    statusPill: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+  });

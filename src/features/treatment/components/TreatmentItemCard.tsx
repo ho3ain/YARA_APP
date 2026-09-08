@@ -1,5 +1,5 @@
 import React from "react";
-import { TouchableOpacity, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import {
@@ -9,6 +9,7 @@ import {
 import { useMeasurementUnits } from "@/src/lib/settings/useMeasurementUnits";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { Card } from "@/src/components/ui/Card";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Spacer } from "@/src/components/ui/Spacer";
 
 import type { TreatmentItem } from "../types/treatment.types";
@@ -19,6 +20,7 @@ type TreatmentItemCardProps = {
 };
 
 export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
+  const theme = useAppTheme();
   const units = useMeasurementUnits();
   // Weight and height follow the account's unit; anything else (mmHg, °C, a
   // dose in mg) is printed exactly as it arrives, because for those the stored
@@ -32,14 +34,15 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
       : item.value;
 
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card
-        variant="default"
-        padding="md"
-        style={{
-          marginBottom: 8,
-        }}
-      >
+    <Card
+      variant="default"
+      padding="md"
+      interactive
+      onPress={onPress}
+      style={{
+        marginBottom: theme.spacing.sm,
+      }}
+    >
         <View
           style={{
             flexDirection: "row-reverse",
@@ -63,7 +66,7 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
               variant="labelLg"
               color="primary"
               style={{
-                marginLeft: 8,
+                marginLeft: theme.spacing.sm,
               }}
             >
               {valueText}
@@ -102,7 +105,6 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
             </AppText>
           </>
         ) : null}
-      </Card>
-    </TouchableOpacity>
+    </Card>
   );
 }

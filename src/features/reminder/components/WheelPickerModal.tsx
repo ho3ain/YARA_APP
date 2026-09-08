@@ -1,8 +1,9 @@
+import { Sheet } from "@/src/components/ui/Sheet";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet } from "react-native";
 
 type Props = {
   visible: boolean;
@@ -16,10 +17,8 @@ export function WheelPickerModal({ visible, data, onSelect, onClose }: Props) {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <View style={styles.container}>
-          <FlatList
+    <Sheet visible={visible} onClose={onClose}>
+      <FlatList
             data={data}
             keyExtractor={(i) => i.toString()}
             renderItem={({ item }) => (
@@ -34,26 +33,13 @@ export function WheelPickerModal({ visible, data, onSelect, onClose }: Props) {
               </Pressable>
             )}
           />
-        </View>
-      </Pressable>
-    </Modal>
+    </Sheet>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: "flex-end",
-      backgroundColor: "rgba(0,0,0,0.35)",
-    },
 
-    container: {
-      height: 260,
-      backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: theme.radius.lg,
-      borderTopRightRadius: theme.radius.lg,
-    },
 
     item: {
       height: 50,

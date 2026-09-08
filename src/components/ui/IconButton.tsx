@@ -79,7 +79,7 @@ export function IconButton({
           borderWidth: variant === "outline" ? 1 : 0,
           justifyContent: "center",
           alignItems: "center",
-          opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
+          opacity: disabled ? 0.5 : pressed ? theme.motion.pressed.opacity : 1,
           backgroundColor: variantStyle.backgroundColor,
           borderColor: variantStyle.borderColor,
         },

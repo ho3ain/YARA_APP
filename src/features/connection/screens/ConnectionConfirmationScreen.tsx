@@ -136,7 +136,7 @@ export function ConnectionConfirmationScreen() {
           <AppText
             variant="captionMd"
             color="secondary"
-            style={{ flex: 1, marginLeft: 8 }}
+            style={{ flex: 1, marginLeft: theme.spacing.sm }}
           >
             تأیید شما به منزله اعطای دسترسی‌های انتخاب‌شده به این فرد است. این دسترسی‌ها
             در هر زمان قابل لغو هستند.
@@ -172,7 +172,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     content: {
       padding: theme.spacing.lg,
-      paddingBottom: 64,
+      paddingBottom: theme.spacing["6xl"],
     },
     avatarBox: {
       width: 80,
@@ -189,7 +189,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     warning: {
       flexDirection: "row",
       alignItems: "flex-start",
-      padding: 12,
+      padding: theme.spacing.md,
       backgroundColor: theme.colors.status.warningSoft,
       borderRadius: theme.radius.md,
     },

@@ -54,12 +54,12 @@ export function PermissionChecklist({ selected, onChange, disabled }: Props) {
               style={[styles.checkbox, isSelected && styles.checkboxSelected]}
             >
               {isSelected ? (
-                <AppIcon name="Check" size={16} color="#fff" />
+                <AppIcon name="Check" size={16} color={theme.colors.text.inverse} />
               ) : null}
             </View>
             <AppText
               variant="bodyMd"
-              style={{ flex: 1, marginLeft: 12 }}
+              style={{ flex: 1, marginLeft: theme.spacing.md }}
               color={isSelected ? "primary" : "primary"}
             >
               {p.label}

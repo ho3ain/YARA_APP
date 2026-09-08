@@ -13,6 +13,8 @@ export interface ReminderOccurrence {
   actioned_at?: string | null;
   override_dose?: string | null;
   note?: string | null;
+  /** Reason the patient recorded alongside a complete/skip action (detail sheet). */
+  action_reason?: string | null;
   reminder?: any;
 }
 

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -26,7 +26,7 @@ export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
         styles.container,
         {
           backgroundColor: theme.colors.background.secondary,
-          opacity: pressed ? 0.85 : 1,
+          opacity: pressed ? theme.motion.pressed.opacity : 1,
         },
       ]}
     >
@@ -34,11 +34,11 @@ export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
         style={[
           styles.iconWrapper,
           {
-            backgroundColor: theme.colors.primary + "15",
+            backgroundColor: theme.colors.action.primary + "15",
           },
         ]}
       >
-        <Ionicons name="add" size={22} color={theme.colors.primary} />
+        <AppIcon name="Plus" size={22} color={theme.colors.action.primary} />
       </View>
 
       <View style={styles.textContainer}>
@@ -51,8 +51,8 @@ export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
         </AppText>
       </View>
 
-      <Ionicons
-        name="chevron-forward"
+      <AppIcon
+        name="ChevronLeft"
         size={20}
         color={theme.colors.text.tertiary}
       />
@@ -65,9 +65,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     container: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      padding: 16,
-      marginHorizontal: 16,
-      marginTop: 12,
+      padding: theme.spacing.lg,
+      marginHorizontal: theme.spacing.lg,
+      marginTop: theme.spacing.md,
       borderRadius: theme.radius.md,
     },
 
@@ -77,12 +77,12 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 10,
       alignItems: "center",
       justifyContent: "center",
-      marginLeft: 12,
+      marginLeft: theme.spacing.md,
     },
 
     textContainer: {
       flex: 1,
       alignItems: "flex-end",
-      gap: 2,
+      gap: theme.spacing.xxs,
     },
   });

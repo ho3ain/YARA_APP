@@ -12,7 +12,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ReminderPatternCard } from "../forms/ui/cards/ReminderPatternCard";
 import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
-import { ReminderPattern } from "../types/reminderDraft.types";
+import { ReminderPatternType } from "../types/reminderDraft.types";
 
 type NavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
@@ -62,7 +62,7 @@ export function ReminderPatternScreen() {
     }
   }, [route.params]);
 
-  const handleSelect = (pattern: ReminderPattern) => {
+  const handleSelect = (pattern: ReminderPatternType) => {
     setPattern(pattern);
     navigation.navigate(Routes.Reminder.Details);
   };
@@ -70,7 +70,7 @@ export function ReminderPatternScreen() {
   return (
     <ReminderScreenLayout onBack={() => navigation.goBack()}>
       <View style={styles.header}>
-        <AppText variant="titleMd" weight="bold">
+        <AppText variant="headingMd" weight="bold">
           الگوی یادآوری
         </AppText>
         <AppText variant="bodyMd" color="secondary">

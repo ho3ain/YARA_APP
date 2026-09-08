@@ -1,5 +1,3 @@
-export { PersonSwitcher } from "./PersonSwitcher";
-export { PersonPickerSheet } from "./PersonPickerSheet";
 export { ProfileCardAction, ProfileCardFooter } from "./ProfileCardParts";
 export { ProfileEntryRow } from "./ProfileEntryRow";
 export { ProfileIdentityCard } from "./ProfileIdentityCard";

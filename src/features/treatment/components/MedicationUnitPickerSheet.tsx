@@ -1,7 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { Sheet } from "@/src/components/ui/Sheet";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -50,22 +51,30 @@ export function MedicationUnitPickerSheet({
   };
 
   return (
-    <Modal
+    <Sheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-
-          <AppText variant="labelLg" weight="bold" style={styles.title}>
-            انتخاب واحد دارو
+      onClose={onClose}
+      title="انتخاب واحد دارو"
+      footer={
+        <Pressable
+          onPress={handleConfirm}
+          disabled={!selectedOption}
+          style={({ pressed }) => [
+            styles.confirmButton,
+            pressed && styles.confirmButtonPressed,
+            !selectedOption && styles.confirmButtonDisabled,
+          ]}
+        >
+          <AppText
+            variant="bodyMd"
+            weight="bold"
+            style={styles.confirmButtonText}
+          >
+            تأیید
           </AppText>
-
+        </Pressable>
+      }
+    >
           <ScrollView
             style={styles.list}
             contentContainerStyle={styles.listContent}
@@ -97,8 +106,8 @@ export function MedicationUnitPickerSheet({
                     </AppText>
 
                     {isSelected ? (
-                      <Ionicons
-                        name="checkmark-circle"
+                      <AppIcon
+                        name="CircleCheck"
                         size={theme.icons.lg}
                         color={theme.colors.action.primary}
                       />
@@ -110,66 +119,12 @@ export function MedicationUnitPickerSheet({
               );
             })}
           </ScrollView>
-
-          <Pressable
-            onPress={handleConfirm}
-            disabled={!selectedOption}
-            style={({ pressed }) => [
-              styles.confirmButton,
-              pressed && styles.confirmButtonPressed,
-              !selectedOption && styles.confirmButtonDisabled,
-            ]}
-          >
-            <AppText
-              variant="bodyMd"
-              weight="bold"
-              style={styles.confirmButtonText}
-            >
-              تأیید
-            </AppText>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: "flex-end",
-      backgroundColor: "rgba(15, 23, 42, 0.28)",
-    },
-
-    backdrop: {
-      flex: 1,
-    },
-
-    sheet: {
-      backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: theme.radius["2xl"],
-      borderTopRightRadius: theme.radius["2xl"],
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.xl,
-      ...theme.shadows.lg,
-    },
-
-    handle: {
-      alignSelf: "center",
-      width: 48,
-      height: 5,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.border.primary,
-      marginBottom: theme.spacing.lg,
-    },
-
-    title: {
-      color: theme.colors.text.primary,
-      textAlign: "center",
-      marginBottom: theme.spacing.lg,
-    },
 
     list: {
       maxHeight: 360,

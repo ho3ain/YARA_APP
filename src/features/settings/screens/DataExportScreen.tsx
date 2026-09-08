@@ -246,7 +246,7 @@ export function DataExportScreen() {
                 }}
               />
               {!isAuthed ? (
-                <AppText variant="captionMd" color="tertiary" style={{ marginTop: 8 }} align="right">
+                <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.sm }} align="right">
                   برای حذف داده‌ها باید وارد حساب شوید.
                 </AppText>
               ) : null}

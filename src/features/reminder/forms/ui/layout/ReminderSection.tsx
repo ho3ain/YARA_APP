@@ -16,7 +16,7 @@ export function ReminderSection({ title, children }: Props) {
   return (
     <View style={styles.container}>
       {title && (
-        <AppText variant="titleSm" weight="medium">
+        <AppText variant="headingSm" weight="medium">
           {title}
         </AppText>
       )}

@@ -82,9 +82,11 @@ export function ReminderReviewScreen() {
         // 2. Create MedicationPlan
         const planPayload = {
           patient_medication_id: pmId,
-          plan_type: finalDraft.pattern === "onceDaily" ? "DAILY" : 
-                     finalDraft.pattern === "twiceDaily" ? "DAILY" : 
-                     finalDraft.pattern === "asNeeded" ? "AS_NEEDED" : "DAILY", // Simplified mapping for now
+          // Every pattern the draft can hold (onceDaily/twiceDaily/interval/
+          // weekly/cyclic/none) maps to a DAILY medication plan today; the
+          // AS_NEEDED branch was unreachable (no "asNeeded" pattern exists)
+          // and was removed in the Phase 1 stabilization pass.
+          plan_type: "DAILY",
           time_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}`),
         };
 
@@ -97,7 +99,6 @@ export function ReminderReviewScreen() {
         // 3. Create Reminder Core
         let reminderType = "once_daily";
         if (finalDraft.pattern === "twiceDaily") reminderType = "multiple_times_daily";
-        if (finalDraft.pattern === "asNeeded") reminderType = "as_needed";
         
         const reminderPayload = {
           patient_id: finalDraft.recipient?.id,
@@ -120,7 +121,6 @@ export function ReminderReviewScreen() {
         // Maps Pattern to MeasurementFrequencyType
         let freq = "daily";
         if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
-        if (finalDraft.pattern === "asNeeded") freq = "as_needed";
 
         const planPayload = {
           measurement_definition_id: measurement.definitionId,
@@ -143,7 +143,6 @@ export function ReminderReviewScreen() {
         
         let freq = "daily";
         if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
-        if (finalDraft.pattern === "asNeeded") freq = "as_needed";
 
         const planPayload = {
           patient_id: finalDraft.recipient?.id,
@@ -165,7 +164,6 @@ export function ReminderReviewScreen() {
 
         let freq = "DAILY";
         if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "DAILY";
-        if (finalDraft.pattern === "asNeeded") freq = "AS_NEEDED";
 
         const planPayload = {
           patient_id: finalDraft.recipient?.id,
@@ -287,12 +285,12 @@ const createStyles = (theme: AppTheme) =>
     card: {
       backgroundColor: theme.colors.background.secondary,
       padding: theme.spacing.md,
-      borderRadius: theme.borderRadius.md,
+      borderRadius: theme.radius.md,
       gap: theme.spacing.xs,
     },
 
     summary: {
-      fontSize: 16,
+      fontSize: theme.typography.body.md.fontSize,
       lineHeight: 24,
     },
 

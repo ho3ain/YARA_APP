@@ -11,8 +11,6 @@ export {
   ProfileHomeScreen,
 } from "./screens";
 export {
-  PersonPickerSheet,
-  PersonSwitcher,
   ProfileEntryRow,
   ProfileIdentityCard,
   ProfileProCard,

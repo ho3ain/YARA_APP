@@ -1,17 +1,19 @@
+import type { AppTheme } from "@/src/theme/types";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 
-import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useState } from "react";
-import { View, StyleSheet, Pressable, TextInput, ScrollView, Platform, StatusBar } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, StyleSheet, Pressable, TextInput, ScrollView, Platform } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";
 
 export function MeasurementConfigurationScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
   const {
@@ -50,15 +52,15 @@ export function MeasurementConfigurationScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background.primary }]}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="بازگشت">
+          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <AppText variant="titleMd" weight="bold" style={styles.title}>
+        <AppText variant="headingMd" weight="bold" style={styles.title}>
           پیکربندی {displayName}
         </AppText>
         
@@ -121,22 +123,23 @@ export function MeasurementConfigurationScreen() {
           <AppText variant="bodyMd" weight="bold" color="inverse">ادامه</AppText>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  header: { height: 56, justifyContent: "center", alignItems: "flex-start", paddingHorizontal: 16 },
-  backButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 132 },
-  title: { textAlign: "right", marginBottom: 32 },
-  label: { textAlign: "right", marginBottom: 12 },
-  unitsRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8, marginBottom: 32 },
-  unitChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1 },
-  targetSection: {},
-  input: { height: 48, borderRadius: 12, paddingHorizontal: 16, textAlign: "right" },
-  compoundRow: { flexDirection: "row-reverse" },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: Platform.OS === "ios" ? 32 : 24 },
-  continueButton: { height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+
+    header: { height: 56, justifyContent: "center", alignItems: "flex-start", paddingHorizontal: theme.spacing.lg },
+    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+    content: { paddingHorizontal: theme.spacing.xxl, paddingTop: theme.spacing.lg, paddingBottom: 132 },
+    title: { textAlign: "right", marginBottom: theme.spacing.xxxl },
+    label: { textAlign: "right", marginBottom: theme.spacing.md },
+    unitsRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.sm, marginBottom: theme.spacing.xxxl },
+    unitChip: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, borderRadius: theme.radius.lg, borderWidth: 1 },
+    targetSection: {},
+    input: { height: 48, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.lg, textAlign: "right" },
+    compoundRow: { flexDirection: "row-reverse" },
+    footer: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, paddingHorizontal: theme.spacing.xxl, paddingTop: theme.spacing.lg, paddingBottom: Platform.OS === "ios" ? 32 : 24 },
+    continueButton: { height: 56, borderRadius: theme.radius.lg, alignItems: "center", justifyContent: "center" },
+  });

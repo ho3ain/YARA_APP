@@ -11,8 +11,7 @@ import { Header } from "@/src/components/layout/Header";
 import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
-import { useAuthStore } from "@/src/app/state/authStore";
-import { SalamatError, authApi } from "@/src/lib/api";
+import { SalamatError } from "@/src/lib/api";
 import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
 import { useRegister } from "../hooks/useRegister";
@@ -32,8 +31,6 @@ export function RegisterScreen() {
   const navigation = useNavigation<Nav>();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
-  const setSession = useAuthStore((s) => s.setSession);
-
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -48,26 +45,15 @@ export function RegisterScreen() {
 
   const register = useRegister({
     onSuccess: async () => {
-      // Backend /register returns User only (no tokens).
-      // Auto-login by calling /auth/login.
-      try {
-        const loginResult = await authApi.login({
-          email: email.trim(),
-          password,
-        });
-        setSession(loginResult.user, loginResult.access_token);
-      } catch (loginErr) {
-        if (loginErr instanceof SalamatError) {
-          setTopError(
-            "ثبت‌نام انجام شد. لطفاً با حساب جدید وارد شوید.",
-          );
-        } else {
-          setTopError("ثبت‌نام انجام شد. لطفاً وارد شوید.");
-        }
-        setTimeout(() => {
-          navigation.navigate(Routes.Auth.Login);
-        }, 1500);
-      }
+      // Backend /register returns User only (no tokens), and the client has no
+      // password-login endpoint (`authApi.login` did not exist — the previous
+      // auto-login call here always threw and fell into the same catch below).
+      // The stabilization pass removed the doomed call: the user-visible
+      // outcome is identical (a notice, then the Login screen).
+      setTopError("ثبت‌نام انجام شد. لطفاً با حساب جدید وارد شوید.");
+      setTimeout(() => {
+        navigation.navigate(Routes.Auth.Login);
+      }, 1500);
     },
     onError: (err) => {
       if (err instanceof SalamatError) {
@@ -289,7 +275,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       paddingHorizontal: theme.spacing.sm,
     },
     ruleRow: {
-      paddingVertical: 2,
+      paddingVertical: theme.spacing.xxs,
     },
   });
 }

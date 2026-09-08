@@ -31,19 +31,19 @@ export function Chip({
   > = {
     success: {
       backgroundColor: theme.colors.status.successSoft,
-      color: theme.colors.status.success,
+      color: theme.colors.status.successText,
     },
     warning: {
       backgroundColor: theme.colors.status.warningSoft,
-      color: theme.colors.status.warning,
+      color: theme.colors.status.warningText,
     },
     error: {
       backgroundColor: theme.colors.status.errorSoft,
-      color: theme.colors.status.error,
+      color: theme.colors.status.errorText,
     },
     info: {
       backgroundColor: theme.colors.status.infoSoft,
-      color: theme.colors.status.info,
+      color: theme.colors.status.infoText,
     },
     neutral: {
       backgroundColor: theme.colors.background.secondary,

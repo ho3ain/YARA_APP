@@ -42,7 +42,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     container: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 48,
-      paddingHorizontal: 24,
+      paddingVertical: theme.spacing["5xl"],
+      paddingHorizontal: theme.spacing.xxl,
     },
   });

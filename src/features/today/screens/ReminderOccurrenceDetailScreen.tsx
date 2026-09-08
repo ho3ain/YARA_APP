@@ -1,10 +1,13 @@
-import React, { useState, useEffect } from "react";
-import { View, StyleSheet, TextInput, Pressable, ActivityIndicator, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { AppTheme } from "@/src/theme/types";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import React, { useState } from "react";
+import { View, StyleSheet, TextInput, Pressable, Alert } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Ionicons } from "@expo/vector-icons";
 import { useTodayReminders, useUpdateOccurrence } from "../hooks/useReminders";
 import {
   deviceIs24Hour,
@@ -13,10 +16,10 @@ import {
   toPersianDigits,
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
-import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
 export function ReminderOccurrenceDetailScreen() {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation();
   const route = useRoute<any>();
   const { occurrenceId } = route.params;
@@ -65,9 +68,9 @@ export function ReminderOccurrenceDetailScreen() {
 
   if (!occurrence) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]}>
-        <AppText align="center">در حال بارگذاری...</AppText>
-      </SafeAreaView>
+      <Screen contentPadding={0} edges={["top"]}>
+        <LoadingState />
+      </Screen>
     );
   }
 
@@ -108,15 +111,15 @@ export function ReminderOccurrenceDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background.primary }]} edges={['top']}>
+    <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="close" size={24} color={theme.colors.text.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="بستن">
+          <AppIcon name="X" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="titleMd" weight="bold">ویرایش یادآور</AppText>
+        <AppText variant="headingMd" weight="bold">ویرایش یادآور</AppText>
         <Pressable onPress={handleSave} disabled={updateMutation.isPending}>
           {updateMutation.isPending ? (
-            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Spinner />
           ) : (
             <AppText variant="bodyMd" weight="bold" color="primary">ذخیره</AppText>
           )}
@@ -126,7 +129,7 @@ export function ReminderOccurrenceDetailScreen() {
       <View style={styles.content}>
         <AppText variant="bodyMd" weight="bold" style={styles.label}>زمان مصرف</AppText>
         <TextInput
-          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: 24, textAlign: 'center' }]}
+          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: theme.spacing.xxl, textAlign: 'center' }]}
           placeholder="HH:mm"
           placeholderTextColor={theme.colors.text.tertiary}
           value={time}
@@ -138,7 +141,7 @@ export function ReminderOccurrenceDetailScreen() {
             variant="captionMd"
             color="tertiary"
             align="center"
-            style={{ marginTop: -18, marginBottom: 12 }}
+            style={{ marginTop: -18, marginBottom: theme.spacing.md }}
           >
             {`نمایش در برنامه: ${toPersianDigits(readableTime.time)}${readableTime.period ? ` ${readableTime.period}` : ""}`}
             {timePolicy === "actual"
@@ -149,7 +152,7 @@ export function ReminderOccurrenceDetailScreen() {
 
         <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار مصرف</AppText>
         <TextInput
-          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: 24 }]}
+          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: theme.spacing.xxl }]}
           placeholder="مثلاً: ۱ قرص"
           placeholderTextColor={theme.colors.text.tertiary}
           value={dose}
@@ -177,34 +180,34 @@ export function ReminderOccurrenceDetailScreen() {
           variant="captionSm" 
           color={note.length > 150 ? "error" : "tertiary"} 
           align="left"
-          style={{ marginTop: 4 }}
+          style={{ marginTop: theme.spacing.xs }}
         >
           {note.length} / 150
         </AppText>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)'
-  },
-  iconBtn: { padding: 4 },
-  content: { padding: 16 },
-  label: { marginBottom: 8, textAlign: 'right' },
-  input: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    textAlign: 'right',
-    fontFamily: 'IRANSansX', // or proper theme font
-    minHeight: 100,
-  }
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    header: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: 'rgba(0,0,0,0.05)'
+    },
+    iconBtn: { padding: theme.spacing.xs },
+    content: { padding: theme.spacing.lg },
+    label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
+    input: {
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      textAlign: 'right',
+      fontFamily: 'IRANSansX', // or proper theme font
+      minHeight: 100,
+    }
+  });

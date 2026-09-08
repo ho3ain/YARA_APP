@@ -36,6 +36,8 @@ export interface SymptomLogItemInput {
 export interface CreateSymptomLogDto {
   plan_id: string;
   profile_id?: string;
+  /** Sent by the symptom entry screen to disambiguate the care recipient. */
+  patient_id?: string;
   mood_score?: number;
   note?: string;
   items: SymptomLogItemInput[];

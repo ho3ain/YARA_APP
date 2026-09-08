@@ -71,15 +71,4 @@ export const shadows = {
   }),
 } as const;
 
-export const shadowUsage = {
-  input: shadows.xs,
-  segmentedControl: shadows.xs,
-  smallCard: shadows.sm,
-  medicationCard: shadows.md,
-  floatingCta: shadows.md,
-  modal: shadows.lg,
-  bottomSheet: shadows.lg,
-} as const;
-
 export type Shadows = typeof shadows;
-export type ShadowUsage = typeof shadowUsage;

@@ -196,7 +196,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     content: {
       padding: theme.spacing.lg,
-      paddingBottom: 64,
+      paddingBottom: theme.spacing["6xl"],
     },
     actions: {
       width: "100%",

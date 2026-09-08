@@ -27,7 +27,9 @@ export function useTodayReminders(patientId?: string, date?: string) {
       try {
         await reconcileLocalNotifications(data);
       } catch (e) {
-        console.log("Local notifications issue", e);
+        if (__DEV__) {
+          console.log("Local notifications issue", e);
+        }
       }
       return data;
     },

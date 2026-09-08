@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Sheet } from "@/src/components/ui/Sheet";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -49,20 +49,12 @@ export function ContentWhyThisSheet({ visible, onClose, whyThis }: ContentWhyThi
   const personalisationOn = whyThis?.personalization_enabled ?? false;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={styles.backdropTap} onPress={onClose} accessibilityLabel="بستن" />
-        <View style={styles.sheet} accessibilityViewIsModal role="presentation">
-          <View style={styles.handle} />
-          <View style={styles.headRow}>
-            <AppText variant="headingSm" color="primary" align="right" style={styles.title}>
-              چرا این محتوا را می‌بینید؟
-            </AppText>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="بستن">
-              <AppIcon name="X" size={20} color={theme.colors.text.secondary} />
-            </Pressable>
-          </View>
-
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="چرا این محتوا را می‌بینید؟"
+      footer={<Button title="بستن" variant="secondary" onPress={onClose} style={styles.close} />}
+    >
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollBody}>
             {labels.length > 0 ? (
               <>
@@ -90,48 +82,13 @@ export function ContentWhyThisSheet({ visible, onClose, whyThis }: ContentWhyThi
               </AppText>
             </View>
           </ScrollView>
-
-          <Button title="بستن" variant="secondary" onPress={onClose} style={styles.close} />
-        </View>
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: "flex-end",
-      backgroundColor: theme.isDark ? "rgba(0,0,0,0.66)" : "rgba(15,23,42,0.40)",
-    },
-    backdropTap: { ...StyleSheet.absoluteFillObject },
-    sheet: {
-      backgroundColor: theme.colors.background.surface,
-      borderTopStartRadius: theme.radius.xl,
-      borderTopEndRadius: theme.radius.xl,
-      paddingTop: theme.spacing[8],
-      paddingHorizontal: theme.spacing[20],
-      paddingBottom: theme.spacing[24],
-      maxHeight: "72%",
-    },
-    handle: {
-      width: 40,
-      height: 4,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.border.primary,
-      alignSelf: "center",
-      marginBottom: theme.spacing[12],
-    },
-    headRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    title: {
-      flex: 1,
-      textAlign: "right",
-    },
+
     scroll: {
       marginTop: theme.spacing[12],
     },

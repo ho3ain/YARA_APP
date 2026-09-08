@@ -64,7 +64,7 @@ export function ContentCard({
         onPress={() => onOpen(content.id)}
         accessibilityRole="button"
         accessibilityLabel={`باز کردن مقالهٔ ${content.title}`}
-        style={({ pressed }) => [styles.tap, pressed ? { opacity: 0.92 } : null]}
+        style={({ pressed }) => [styles.tap, pressed ? { opacity: theme.motion.pressed.opacity } : null]}
       >
         {content.cover_url ? (
           <View style={styles.cover}>

@@ -10,7 +10,6 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
       "برای شروع، داروهای مصرفی خود را همراه با زمان مصرف ثبت کنید.",
     startButtonLabel: "شروع ثبت دارو",
     addButtonLabel: "اضافه کردن دارو",
-    iconName: "medical-outline",
   },
   {
     id: "measurement",
@@ -21,7 +20,6 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
       "مواردی مثل فشار خون، قند خون، وزن یا سایر شاخص‌ها را اینجا اضافه کنید.",
     startButtonLabel: "شروع ثبت اندازه‌گیری",
     addButtonLabel: "اضافه کردن اندازه‌گیری",
-    iconName: "pulse-outline",
   },
   {
     id: "activities",
@@ -32,7 +30,6 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
       "فعالیت‌هایی مثل پیاده‌روی، ورزش، تمرین تنفسی یا عادت‌های روزانه را اضافه کنید.",
     startButtonLabel: "شروع ثبت فعالیت",
     addButtonLabel: "اضافه کردن فعالیت",
-    iconName: "walk-outline",
   },
   {
     id: "mood",
@@ -43,6 +40,5 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
       "علائم، احساسات یا تغییرات روزانه خود را ثبت کنید تا روند درمان بهتر پیگیری شود.",
     startButtonLabel: "شروع ثبت حال و علائم",
     addButtonLabel: "اضافه کردن مورد",
-    iconName: "happy-outline",
   },
 ];

@@ -32,7 +32,7 @@ export function CountdownTimer({ expiresAt }: Props) {
       <AppText
         variant="labelMd"
         color={expired ? "error" : expiring ? "warning" : "secondary"}
-        style={{ marginLeft: 8 }}
+        style={{ marginLeft: theme.spacing.sm }}
       >
         {expired ? "منقضی شده" : `اعتبار: ${formatCountdown(seconds)}`}
       </AppText>
@@ -46,7 +46,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 12,
+      paddingHorizontal: theme.spacing.md,
       paddingVertical: 6,
       backgroundColor: theme.colors.background.secondary,
       borderRadius: theme.radius.full,

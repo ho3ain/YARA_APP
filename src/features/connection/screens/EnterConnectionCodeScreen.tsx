@@ -14,7 +14,7 @@ import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
-import { CodeInput } from "../components/CodeInput";
+import { CodeInput } from "@/src/components/ui/CodeInput";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";

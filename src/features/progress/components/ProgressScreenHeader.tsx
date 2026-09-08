@@ -119,8 +119,8 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.primary,
     },
     titleRow: { flexDirection: "row-reverse", alignItems: "flex-start", gap: theme.spacing.sm },
-    titleBox: { flex: 1, gap: 2 },
+    titleBox: { flex: 1, gap: theme.spacing.xxs },
     actions: { flexDirection: "row", gap: theme.spacing.xs, marginTop: -2 },
-    tzRow: { flexDirection: "row", alignItems: "center", gap: 4, opacity: 0.9 },
+    tzRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs, opacity: 0.9 },
   });
 }

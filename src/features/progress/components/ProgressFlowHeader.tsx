@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -46,7 +45,7 @@ export function ProgressFlowHeader({
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.container}>
+    <View style={styles.container}>
       <View style={styles.row}>
         <View style={styles.side}>
           {onClose ? (
@@ -84,7 +83,7 @@ export function ProgressFlowHeader({
           )}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -1,6 +1,7 @@
+import { Spinner } from "@/src/components/ui/Spinner";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 
@@ -18,7 +19,7 @@ export function AuthLoadingScreen() {
         { backgroundColor: theme.colors.background.primary },
       ]}
     >
-      <ActivityIndicator size="large" color={theme.colors.action.primary} />
+      <Spinner size="large"/>
       <Spacer size={16} />
       <AppText variant="bodyMd" color="secondary" align="center">
         در حال بارگذاری...

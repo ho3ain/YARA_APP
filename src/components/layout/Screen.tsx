@@ -1,10 +1,13 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
+import type { Edge } from "react-native-safe-area-context";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   KeyboardAvoidingView,
   Platform,
+  RefreshControlProps,
   ScrollView,
+  StatusBar,
   StyleSheet,
   View,
 } from "react-native";
@@ -19,42 +22,70 @@ type ScreenProps = {
   /** When true, content avoids the keyboard. Default: true. */
   keyboardAvoiding?: boolean;
 
-  /** Hide the status bar inset. Default: false. */
+  /** Drop the top safe-area inset (full-bleed headers handle it themselves). */
   noTopInset?: boolean;
 
-  /** Custom style for the outer container. */
-  style?: StyleProp<ViewStyle>;
+  /** Override the safe-area edges. Default: top + left + right. */
+  edges?: readonly Edge[];
 
-  /** Padding for the content area. Default: theme.spacing.lg. */
+  /** Horizontal/vertical padding for the content. Default: `spacing.lg`. Pass 0 for full-bleed. */
   contentPadding?: number;
+
+  /** Extra styles for the ScrollView's content container (scrollable mode). */
+  contentContainerStyle?: StyleProp<ViewStyle>;
+
+  /** Pull-to-refresh control rendered by the caller (`<RefreshControl … />`). */
+  refreshControl?: React.ReactElement<RefreshControlProps>;
+
+  /**
+   * Persistent content below the scroll area (e.g. a wizard action bar).
+   * Rendered outside the scroll container so it never scrolls away.
+   */
+  footer?: React.ReactNode;
+
+  /** Status-bar styling for screens that own it. Default follows the theme. */
+  statusBarStyle?: "light-content" | "dark-content";
+
+  style?: StyleProp<ViewStyle>;
 };
 
+/**
+ * Screen — the canonical application screen shell (Phase 2).
+ *
+ * One component owns the concerns every screen shares: safe-area edges,
+ * status-bar contrast, keyboard avoidance and the scroll/container decision.
+ * Application screens must not hand-roll `SafeAreaView` stacks (enforced by
+ * guardrails); screens with genuinely different chrome (dashboards with
+ * sticky footers, wizard layouts) compose this component via its explicit
+ * capabilities (`footer`, `noTopInset`, `edges`, …) instead of bypassing it.
+ */
 export function Screen({
   children,
   scrollable = false,
   keyboardAvoiding = true,
   noTopInset = false,
-  style,
+  edges,
   contentPadding,
+  contentContainerStyle,
+  refreshControl,
+  footer,
+  statusBarStyle,
+  style,
 }: ScreenProps) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const padding = contentPadding ?? theme.spacing.lg;
-  const safeEdges: readonly ("top" | "bottom" | "left" | "right")[] = noTopInset
-    ? ["left", "right"]
-    : ["top", "left", "right"];
+  const safeEdges: readonly Edge[] = edges ?? (noTopInset ? ["left", "right"] : ["top", "left", "right"]);
+  const barStyle = statusBarStyle ?? (theme.isDark ? "light-content" : "dark-content");
 
   const Container = scrollable ? ScrollView : View;
   const containerProps = scrollable
     ? {
-        contentContainerStyle: [
-          styles.scrollContent,
-          { padding: padding },
-          style,
-        ],
+        contentContainerStyle: [styles.scrollContent, { padding: padding }, contentContainerStyle, style],
         showsVerticalScrollIndicator: false,
         keyboardShouldPersistTaps: "handled" as const,
+        refreshControl,
       }
     : { style: [styles.content, { padding }, style] };
 
@@ -63,12 +94,14 @@ export function Screen({
       edges={safeEdges}
       style={[styles.safeArea, { backgroundColor: theme.colors.background.primary }]}
     >
+      <StatusBar barStyle={barStyle} backgroundColor={theme.colors.background.primary} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         enabled={keyboardAvoiding}
       >
         <Container {...containerProps}>{children}</Container>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -87,6 +120,9 @@ function createStyles(_theme: ReturnType<typeof useAppTheme>) {
     },
     scrollContent: {
       flexGrow: 1,
+    },
+    footer: {
+      flexShrink: 0,
     },
   });
 }

@@ -32,6 +32,15 @@ export type MedicationDetails = {
   conditionState?: 'CATALOG' | 'PREFER_NOT_TO_SAY' | 'OTHER';
   conditionId?: string;
   conditionCustom?: string;
+  /**
+   * Optional catalog/stock facts the review screen renders when present.
+   * The current draft writers do not populate them yet — the fields exist so
+   * the review contract matches what it is allowed to display.
+   */
+  genericName?: string;
+  perReminderQuantity?: number;
+  currentStock?: number;
+  lowStockThreshold?: number;
 };
 
 export type ReminderSchedule = {

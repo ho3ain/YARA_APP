@@ -98,7 +98,7 @@ export function MedicationWizardFrequencyScreen() {
             style={({ pressed }) => [
               styles.card,
               draft.frequencyMode === option.mode && styles.cardSelected,
-              pressed && { opacity: 0.8 },
+              pressed && { opacity: theme.motion.pressed.opacity },
             ]}
           >
             <AppText variant="bodyLg" style={styles.cardTitle}>

@@ -180,8 +180,8 @@ function makeStyles(theme: AppTheme) {
       padding: theme.spacing.md,
       paddingBottom: theme.spacing.md,
     },
-    bannerText: { flex: 1, gap: 2 },
-    bannerSide: { alignItems: "flex-end", gap: 2 },
+    bannerText: { flex: 1, gap: theme.spacing.xxs },
+    bannerSide: { alignItems: "flex-end", gap: theme.spacing.xxs },
     refreshHint: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.xs },
     errorAction: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg },
   });

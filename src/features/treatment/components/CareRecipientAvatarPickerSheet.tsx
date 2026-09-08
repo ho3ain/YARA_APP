@@ -1,8 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useRef } from "react";
-import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import type { AppTheme } from "@/src/theme/types";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import React from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
+import { Sheet } from "@/src/components/ui/Sheet";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -34,40 +35,11 @@ export function CareRecipientAvatarPickerSheet({
   onClose,
 }: CareRecipientAvatarPickerSheetProps) {
   const theme = useAppTheme();
-  const translateY = useRef(new Animated.Value(360)).current;
-
-  useEffect(() => {
-    Animated.timing(translateY, {
-      toValue: visible ? 0 : 360,
-      duration: theme.motion.duration.normal,
-      useNativeDriver: true,
-    }).start();
-  }, [theme.motion.duration.normal, translateY, visible]);
+  const styles = createStyles(theme);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalRoot}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-
-        <Animated.View
-          style={[
-            styles.sheet,
-            {
-              transform: [{ translateY }],
-              backgroundColor: theme.colors.background.primary,
-              borderTopLeftRadius: theme.radius.xl,
-              borderTopRightRadius: theme.radius.xl,
-            },
-          ]}
-        >
-          <SafeAreaView edges={["bottom"]}>
-            <View style={styles.content}>
+    <Sheet visible={visible} onClose={onClose}>
+      <View style={styles.content}>
               <CareRecipientAvatar
                 iconName={selectedIconName}
                 backgroundColor={selectedBackgroundColor}
@@ -140,6 +112,9 @@ export function CareRecipientAvatarPickerSheet({
                     <Pressable
                       key={iconName}
                       onPress={() => onSelectIconName(iconName)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`آیکون ${iconName}`}
+                      accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.iconOption,
                         {
@@ -152,83 +127,71 @@ export function CareRecipientAvatarPickerSheet({
                         },
                       ]}
                     >
-                      <Ionicons
+                      <AppIcon
                         name={iconName}
                         size={theme.icons.lg}
                         color={
-                          isSelected ? "#FFFFFF" : theme.colors.text.secondary
+                          isSelected ? theme.colors.raw.white : theme.colors.text.secondary
                         }
                       />
                     </Pressable>
                   );
                 })}
               </View>
-            </View>
-          </SafeAreaView>
-        </Animated.View>
-      </View>
-    </Modal>
+    </View>
+    </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  modalRoot: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.28)",
-  },
-  sheet: {
-    overflow: "hidden",
-  },
-  content: {
-    alignItems: "center",
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 16,
-  },
-  description: {
-    maxWidth: 280,
-    lineHeight: 20,
-  },
-  colorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-  colorOptionOuter: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  colorOptionInner: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-  },
-  divider: {
-    width: "100%",
-    height: StyleSheet.hairlineWidth,
-  },
-  iconGrid: {
-    width: "100%",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 14,
-  },
-  iconOption: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+
+    content: {
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.xxl,
+      paddingTop: theme.spacing.xxl,
+      paddingBottom: theme.spacing.lg,
+    },
+    description: {
+      maxWidth: 280,
+      lineHeight: 20,
+    },
+    colorRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.md,
+    },
+    colorOptionOuter: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 2,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    colorOptionInner: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+    },
+    divider: {
+      width: "100%",
+      height: StyleSheet.hairlineWidth,
+    },
+    iconGrid: {
+      width: "100%",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 14,
+    },
+    iconOption: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      borderWidth: StyleSheet.hairlineWidth,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });

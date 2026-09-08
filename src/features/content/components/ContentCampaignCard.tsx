@@ -77,7 +77,7 @@ export function ContentCampaignCard({ campaign, onOpenArticle, onIntent, onDismi
         </Pressable>
       </View>
 
-      <Pressable onPress={open} accessibilityRole="button" style={({ pressed }) => [styles.body, pressed ? { opacity: 0.92 } : null]}>
+      <Pressable onPress={open} accessibilityRole="button" style={({ pressed }) => [styles.body, pressed ? { opacity: theme.motion.pressed.opacity } : null]}>
         <AppText variant="headingSm" color="primary" align="right">
           {campaign.content?.title ?? campaign.name}
         </AppText>

@@ -1,3 +1,5 @@
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -27,6 +29,8 @@ import { Routes } from "@/src/navigation";
  * not a per-install number.
  */
 export function PinScreen() {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
   const navigation = useNavigation();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +98,7 @@ export function PinScreen() {
         <Spacer size={24} />
 
         {locked ? (
-          <AppText variant="bodySm" color="secondary" align="center" style={{ marginBottom: 12 }}>
+          <AppText variant="bodySm" color="secondary" align="center" style={{ marginBottom: theme.spacing.md }}>
             {`${Math.ceil(cooldown / 1000)} ثانیه صبر کنید؛ شمارش تلاش‌ها روی حساب نگه داشته می‌شود.`}
           </AppText>
         ) : null}
@@ -106,7 +110,7 @@ export function PinScreen() {
           disabled={locked || secretMissing || pin.length < 4}
         />
 
-        <View style={{ marginTop: 16, width: "100%" }}>
+        <View style={{ marginTop: theme.spacing.lg, width: "100%" }}>
           <Button
             title="پین را فراموش کرده‌ام"
             variant="ghost"
@@ -119,10 +123,11 @@ export function PinScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: 16,
-  },
-});
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      justifyContent: "center",
+      padding: theme.spacing.lg,
+    },
+  });
