@@ -1,7 +1,15 @@
 /**
- * CodeInput — Phase 2 v3.
+ * CodeInput — Phase 2 v3 + Phase 6 canonical extensions.
  *
  * 6 separate digit input boxes (RTL-aware, auto-advance).
+ *
+ * Phase 6 additions (generic capability gaps, not auth-specific logic — the
+ * connection flow keeps working unchanged):
+ * - Persian/Arabic digits are normalized to Latin at the input boundary, so a
+ *   Persian-digit keystroke fills the box instead of being silently dropped;
+ * - every box carries accessibility state («رقم n از ۶») and the whole group
+ *   is reachable as one labelled unit;
+ * - optional `otpAutofill` wires the platform SMS-OTP autofill hints.
  */
 
 import React, { useRef, useState } from "react";
@@ -13,15 +21,32 @@ import {
 } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 
 type Props = {
   value: string;
   onChange: (v: string) => void;
   error?: string;
   disabled?: boolean;
+  /** Accessible name for the code group (e.g. «کد تأیید»). */
+  accessibilityLabel?: string;
+  /** Platform SMS-OTP autofill hints (oneTimeCode / sms-otp). */
+  otpAutofill?: boolean;
 };
 
-export function CodeInput({ value, onChange, error, disabled }: Props) {
+/** Normalize a keystroke/paste to Latin digits («۴۲» → "42"). */
+function toDigitChunk(text: string): string {
+  return toLatinDigits(text).replace(/\D/g, "");
+}
+
+export function CodeInput({
+  value,
+  onChange,
+  error,
+  disabled,
+  accessibilityLabel,
+  otpAutofill = false,
+}: Props) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
 
@@ -29,7 +54,9 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
 
   const setDigit = (idx: number, d: string) => {
-    if (d && !/^\d$/.test(d)) return;
+    const digit = d ? toDigitChunk(d) : d;
+    if (digit && !/^\d$/.test(digit)) return;
+    d = digit;
     const digits = value.padEnd(6, "").split("");
     while (digits.length < 6) digits.push("");
     digits[idx] = d;
@@ -46,7 +73,7 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
   };
 
   const handlePaste = (text: string) => {
-    const digits = text.replace(/\D/g, "").slice(0, 6);
+    const digits = toDigitChunk(text).slice(0, 6);
     if (digits.length === 6) {
       onChange(digits);
       refs.current[5]?.focus();
@@ -54,7 +81,13 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
   };
 
   return (
-    <View>
+    <View
+      accessibilityLabel={
+        accessibilityLabel
+          ? `${accessibilityLabel}، ${toPersianDigits(toLatinDigits(value).replace(/\D/g, "").length)} رقم از ۶ وارد شده`
+          : undefined
+      }
+    >
       <View style={styles.row}>
         {Array.from({ length: 6 }).map((_, idx) => {
           const isFocused = focusedIdx === idx;
@@ -73,6 +106,16 @@ export function CodeInput({ value, onChange, error, disabled }: Props) {
               ]}
               value={digit}
               keyboardType="number-pad"
+              autoComplete={otpAutofill ? "sms-otp" : "off"}
+              textContentType={otpAutofill ? "oneTimeCode" : undefined}
+              accessibilityLabel={
+                accessibilityLabel
+                  ? `${accessibilityLabel}، رقم ${toPersianDigits(idx + 1)} از ۶`
+                  : undefined
+              }
+              accessibilityState={{
+                disabled,
+              }}
               maxLength={1}
               onChangeText={(t) => setDigit(idx, t)}
               onKeyPress={(e) => handleKey(idx, e)}

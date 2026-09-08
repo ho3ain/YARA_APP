@@ -1,19 +1,34 @@
 import type { AppTheme } from "@/src/theme/types";
 import { Button } from "@/src/components/ui/Button";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
+import { Input } from "@/src/components/ui/Input";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useLogMeasurement } from "@/src/features/treatment/hooks/useMeasurements";
+import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
+import { toLatinDigits } from "@/src/utils/digits";
 
+/**
+ * Measurement logging from a Today reminder.
+ *
+ * Phase 7 (UX-018): a failed log used to die in a dev-only console.log — the
+ * button stopped spinning and nothing told the user what happened. Now the
+ * failure is a classified Persian banner with a retry action, every entered
+ * value stays on screen, and Persian-digit input is normalized before the
+ * number is built (the backend contract is Latin digits).
+ */
 export function MeasurementEntryScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation();
-  const route = useRoute<any>();
+  const route = useRoute<RouteProp<TodayStackParamList, "Today.MeasurementEntry">>();
   const { occurrenceId, metadata, patientId } = route.params;
 
   // Single
@@ -21,20 +36,40 @@ export function MeasurementEntryScreen() {
   // Compound
   const [systolic, setSystolic] = useState("");
   const [diastolic, setDiastolic] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const { mutateAsync: logMeasurement, isPending } = useLogMeasurement();
 
+  const isCompound = metadata?.value_type === "compound";
+  const isValid = isCompound ? (systolic && diastolic) : singleValue;
+
+  const parseNumber = (raw: string): number | null => {
+    const normalized = toLatinDigits(raw).trim();
+    if (!normalized || !/^\d+(\.\d+)?$/.test(normalized)) return null;
+    return Number(normalized);
+  };
+
   const handleSave = async () => {
-    let components = [];
-    if (metadata.value_type === "compound") {
-      if (!systolic || !diastolic) return;
+    setSaveError(null);
+    let components: { component_key: string; value: number }[] = [];
+    if (isCompound) {
+      const sys = parseNumber(systolic);
+      const dia = parseNumber(diastolic);
+      if (sys === null || dia === null) {
+        setSaveError("مقدار وارد شده معتبر نیست. فقط رقم وارد کنید.");
+        return;
+      }
       components = [
-        { component_key: "systolic", value: Number(systolic) },
-        { component_key: "diastolic", value: Number(diastolic) }
+        { component_key: "systolic", value: sys },
+        { component_key: "diastolic", value: dia },
       ];
     } else {
-      if (!singleValue) return;
-      components = [{ component_key: "value", value: Number(singleValue) }];
+      const value = parseNumber(singleValue);
+      if (value === null) {
+        setSaveError("مقدار وارد شده معتبر نیست. فقط رقم وارد کنید.");
+        return;
+      }
+      components = [{ component_key: "value", value }];
     }
 
     try {
@@ -48,72 +83,77 @@ export function MeasurementEntryScreen() {
           components,
         }
       });
+      // Offline path: the hook queues the record and resolves — returning to
+      // Today (queued banner + completed row) is the truthful feedback.
       navigation.goBack();
     } catch (e) {
-      if (__DEV__) {
-        console.log("Failed to log measurement", e);
-      }
+      // Visible, classified Persian — never silent, never raw (UX-018).
+      setSaveError(entryLogError(e));
     }
   };
-
-  const isCompound = metadata?.value_type === "compound";
-  const isValid = isCompound ? (systolic && diastolic) : singleValue;
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="بستن">
+        <AppText variant="headingMd" weight="bold" style={styles.headerTitle}>
+          ثبت مقادیر {metadata?.title || "اندازه‌گیری"}
+        </AppText>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={8} accessibilityRole="button" accessibilityLabel="بستن" style={styles.iconBtn}>
           <AppIcon name="X" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="headingMd" weight="bold">ثبت مقادیر {metadata?.title || "اندازه‌گیری"}</AppText>
-        <View style={{ width: 32 }} />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {saveError ? (
+          <View style={styles.errorWrap}>
+            <ErrorBanner
+              message={saveError}
+              actionLabel="تلاش دوباره"
+              onAction={handleSave}
+              onDismiss={() => setSaveError(null)}
+            />
+          </View>
+        ) : null}
+
         {isCompound ? (
           <>
-            <AppText variant="bodyMd" weight="bold" style={styles.label}>سیستولیک (بالا)</AppText>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, marginBottom: theme.spacing.lg }]}
+            <Input
+              label="سیستولیک (بالا)"
               placeholder="مثال: 120"
-              placeholderTextColor={theme.colors.text.tertiary}
               value={systolic}
               onChangeText={setSystolic}
               keyboardType="numeric"
+              editable={!isPending}
             />
-            <AppText variant="bodyMd" weight="bold" style={styles.label}>دیاستولیک (پایین)</AppText>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48 }]}
+            <View style={styles.gap} />
+            <Input
+              label="دیاستولیک (پایین)"
               placeholder="مثال: 80"
-              placeholderTextColor={theme.colors.text.tertiary}
               value={diastolic}
               onChangeText={setDiastolic}
               keyboardType="numeric"
+              editable={!isPending}
             />
           </>
         ) : (
-          <>
-            <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار {metadata?.unit_code ? `(${metadata.unit_code})` : ""}</AppText>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48 }]}
-              placeholder="مقدار را وارد کنید..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              value={singleValue}
-              onChangeText={setSingleValue}
-              keyboardType="numeric"
-            />
-          </>
+          <Input
+            label={`مقدار ${metadata?.unit_code ? `(${metadata.unit_code})` : ""}`}
+            placeholder="مقدار را وارد کنید..."
+            value={singleValue}
+            onChangeText={setSingleValue}
+            keyboardType="numeric"
+            editable={!isPending}
+          />
         )}
-        
-        <View style={{ flex: 1 }} />
+      </ScrollView>
 
+      <View style={styles.footer}>
         <Button
           title="ثبت و تکمیل"
           onPress={handleSave}
           disabled={!isValid || isPending}
           loading={isPending}
           fullWidth
-          style={styles.saveBtn}
         />
       </View>
     </Screen>
@@ -128,23 +168,17 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(0,0,0,0.05)'
+      borderBottomColor: theme.colors.border.secondary,
     },
+    headerTitle: { flex: 1, textAlign: 'right', marginRight: theme.spacing.sm },
     iconBtn: { padding: theme.spacing.xs },
-    content: { padding: theme.spacing.lg, flex: 1 },
-    label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
-    input: {
-      borderWidth: 1,
-      borderColor: 'transparent',
-      borderRadius: theme.radius.md,
-      padding: theme.spacing.md,
-      textAlign: 'right',
+    content: { padding: theme.spacing.lg, flexGrow: 1 },
+    errorWrap: { marginBottom: theme.spacing.lg },
+    gap: { height: theme.spacing.lg },
+    footer: {
+      padding: theme.spacing.lg,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.primary,
     },
-    saveBtn: {
-      height: 56,
-      borderRadius: theme.radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: theme.spacing.lg,
-    }
   });

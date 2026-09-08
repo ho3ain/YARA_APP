@@ -1,14 +1,21 @@
 import type { AppTheme } from "@/src/theme/types";
 import { Button } from "@/src/components/ui/Button";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, ScrollView, Alert } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
+import { Input } from "@/src/components/ui/Input";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useLogSymptom } from "@/src/features/treatment/hooks/useSymptoms";
+import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
+import { toPersianDigits } from "@/src/utils/digits";
 import Slider from "@react-native-community/slider";
+
+/** Contract-free note limit this screen has always enforced. */
+const NOTE_MAX_LENGTH = 2000;
 
 export function SymptomEntryScreen() {
   const theme = useAppTheme();
@@ -27,14 +34,19 @@ export function SymptomEntryScreen() {
   });
 
   const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const { mutateAsync: logSymptom, isPending } = useLogSymptom();
 
   const handleSave = async () => {
-    if (note.length > 2000) {
-      Alert.alert("خطا", "یادداشت نمی‌تواند بیشتر از 2000 کاراکتر باشد");
+    setSaveError(null);
+    if (note.length > NOTE_MAX_LENGTH) {
+      // Inline, field-adjacent — never a dialog-only response.
+      setNoteError(`یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد`);
       return;
     }
+    setNoteError(null);
 
     const items = Object.entries(severities).map(([symptom_id, severity]) => ({
       symptom_id,
@@ -53,9 +65,8 @@ export function SymptomEntryScreen() {
       });
       navigation.goBack();
     } catch (e) {
-      if (__DEV__) {
-        console.log("Failed to log symptoms", e);
-      }
+      // Visible, classified Persian — never silent, never raw (UX-018).
+      setSaveError(entryLogError(e));
     }
   };
 
@@ -72,6 +83,16 @@ export function SymptomEntryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        {saveError ? (
+          <View style={styles.errorWrap}>
+            <ErrorBanner
+              message={saveError}
+              actionLabel="تلاش دوباره"
+              onAction={handleSave}
+              onDismiss={() => setSaveError(null)}
+            />
+          </View>
+        ) : null}
         {hasSymptoms && metadata.symptoms.map((symptom: any) => (
           <View key={symptom.id} style={styles.symptomCard}>
             <View style={styles.symptomHeader}>
@@ -96,30 +117,22 @@ export function SymptomEntryScreen() {
           </View>
         ))}
 
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>یادداشت (اختیاری)</AppText>
-        <TextInput
-          style={[
-            styles.input, 
-            { 
-              backgroundColor: theme.colors.background.secondary,
-              color: theme.colors.text.primary,
-              borderColor: note.length > 2000 ? theme.colors.status?.error : theme.colors.border.secondary
-            }
-          ]}
-          multiline
-          textAlignVertical="top"
+        <Input
+          label="یادداشت (اختیاری)"
           placeholder="شرح حال یا توضیحات تکمیلی..."
-          placeholderTextColor={theme.colors.text.tertiary}
           value={note}
-          onChangeText={setNote}
+          onChangeText={(text) => setNote(text.slice(0, NOTE_MAX_LENGTH + 100))}
+          multiline
+          editable={!isPending}
+          error={noteError ?? undefined}
         />
-        <AppText 
-          variant="captionSm" 
-          color={note.length > 2000 ? "error" : "tertiary"} 
+        <AppText
+          variant="captionSm"
+          color={note.length > NOTE_MAX_LENGTH ? "error" : "tertiary"}
           align="left"
-          style={{ marginTop: theme.spacing.xs, marginBottom: theme.spacing.xxxl }}
+          style={styles.counter}
         >
-          {note.length} / 2000
+          {`${toPersianDigits(note.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
         </AppText>
       </ScrollView>
 
@@ -144,7 +157,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(0,0,0,0.05)'
+      borderBottomColor: theme.colors.border.secondary
     },
     iconBtn: { padding: theme.spacing.xs },
     content: { padding: theme.spacing.lg, paddingBottom: 100 },
@@ -162,20 +175,14 @@ const createStyles = (theme: AppTheme) =>
       marginTop: -8,
     },
     label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
-    input: {
-      borderWidth: 1,
-      borderRadius: theme.radius.md,
-      padding: theme.spacing.md,
-      textAlign: 'right',
-      minHeight: 120,
-      fontFamily: 'IRANSansX',
-    },
+    errorWrap: { marginBottom: theme.spacing.lg },
+    counter: { marginTop: theme.spacing.xs, marginBottom: theme.spacing.xxxl },
     footer: {
       position: 'absolute',
       bottom: 0, left: 0, right: 0,
       padding: theme.spacing.lg,
       borderTopWidth: 1,
-      borderTopColor: 'rgba(0,0,0,0.05)'
+      borderTopColor: theme.colors.border.secondary
     },
     saveBtn: {
       height: 56,

@@ -4,6 +4,8 @@
  * Password rules come from api context/phase-4c/AUTHENTICATION.md §3.1.
  */
 
+import { toPersianDigits } from "@/src/utils/digits";
+
 /** E.164-style phone: `+[country code][number]`, 8-15 digits total. */
 export const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
 export const PHONE_EXAMPLE = "+989123456789";
@@ -16,7 +18,7 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*\W).+$/;
 
 export const PASSWORD_RULES = [
-  { id: "length", label: `حداقل ${PASSWORD_MIN_LENGTH} کاراکتر` },
+  { id: "length", label: `حداقل ${toPersianDigits(PASSWORD_MIN_LENGTH)} کاراکتر` },
   { id: "upper", label: "حداقل یک حرف بزرگ انگلیسی" },
   { id: "lower", label: "حداقل یک حرف کوچک انگلیسی" },
   { id: "digit", label: "حداقل یک عدد" },

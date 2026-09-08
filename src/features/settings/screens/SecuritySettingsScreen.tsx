@@ -18,6 +18,7 @@ import {
   SettingsSwitchRow,
 } from "@/src/components/ui/SettingsControls";
 import { isStrongEnoughPin } from "@/src/lib/settings/pinCrypto";
+import { PinRecoveryCard } from "../components/PinRecoveryCard";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { describeDeviceLimitation } from "@/src/lib/settings/deviceState";
 
@@ -45,8 +46,6 @@ export function SecuritySettingsScreen() {
   const [confirmValue, setConfirmValue] = useState("");
   const [disableValue, setDisableValue] = useState("");
   const [mode, setMode] = useState<"idle" | "enroll" | "disable" | "recover">();
-  const [recoveryCode, setRecoveryCode] = useState("");
-  const [recoveryStage, setRecoveryStage] = useState<"request" | "verify" | "reset">("request");
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
@@ -206,80 +205,17 @@ export function SecuritySettingsScreen() {
         ) : null}
 
         {mode === "recover" ? (
-          <Card variant="default" padding="md" style={{ marginBottom: theme.spacing[24] }}>
-            <AppText variant="headingSm" align="right">
-              بازنشانی پین
-            </AppText>
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xs }} align="right">
-              پین بازیابی نمی‌شود — فقط حذف و جایگزین می‌شود. کد شش‌رقمی به ایمیل
-              حساب ارسال می‌شود و یک‌بار مصرف است.
-            </AppText>
-
-            {recoveryStage === "request" ? (
-              <Button
-                title="ارسال کد به ایمیل"
-                variant="primary"
-                style={{ marginTop: theme.spacing[12] }}
-                onPress={async () => {
-                  const result = await pin.startRecovery();
-                  if (!result) {
-                    setNotice("ارسال کد ممکن نشد (اتصال یا ایمیل حساب در دسترس نیست).");
-                    return;
-                  }
-                  setNotice(
-                    result.delivered
-                      ? `کد به ${result.masked_to} ارسال شد.`
-                      : `کد به ${result.masked_to} فرستاده شد اما تحویل داده نشد (سرویس ایمیل این محیط: ${result.transport}).`,
-                  );
-                  setRecoveryStage("verify");
-                }}
-              />
-            ) : null}
-
-            {recoveryStage === "verify" ? (
-              <View style={{ marginTop: theme.spacing[12], gap: theme.spacing[12] }}>
-                <Input
-                  label="کد ۶ رقمی"
-                  value={recoveryCode}
-                  onChangeText={(text) => setRecoveryCode(text.replace(/\D/g, "").slice(0, 6))}
-                  keyboardType="number-pad"
-                />
-                <Button
-                  title="تأیید کد"
-                  variant="primary"
-                  disabled={recoveryCode.length < 6}
-                  onPress={async () => {
-                    const ok = await pin.verifyRecovery(recoveryCode);
-                    setRecoveryCode("");
-                    if (ok) {
-                      setRecoveryStage("reset");
-                      setNotice("کد تأیید شد. با مرحلهٔ بعد پین فعلی حذف می‌شود.");
-                    } else {
-                      setNotice("کد معتبر نبود (یا منقضی شده بود).");
-                    }
-                  }}
-                />
-              </View>
-            ) : null}
-
-            {recoveryStage === "reset" ? (
-              <Button
-                title="حذف پین و انتخاب پین جدید"
-                variant="destructive"
-                style={{ marginTop: theme.spacing[12] }}
-                onPress={async () => {
-                  const ok = await pin.finishRecovery();
-                  setMode(ok ? "enroll" : "recover");
-                  setRecoveryStage("request");
-                  setNotice(
-                    ok
-                      ? "پین قبلی حذف شد. برای فعال ماندن قفل، پین جدید را وارد کنید."
-                      : "حذف پین انجام نشد؛ دوباره تلاش کنید.",
-                  );
-                }}
-              />
-            ) : null}
-          </Card>
+          /*
+            Phase 6: the recovery flow moved into `PinRecoveryCard` so the lock
+            gate (PinScreen) can offer the same flow — a person who forgot the
+            PIN cannot reach this screen. Behavior and copy are unchanged.
+          */
+          <PinRecoveryCard
+            onReset={(ok) => {
+              setMode(ok ? "enroll" : "recover");
+            }}
+            onCancel={() => setMode(undefined)}
+          />
         ) : null}
 
         {pin.isPinEnabled ? (
@@ -289,7 +225,6 @@ export function SecuritySettingsScreen() {
               variant="ghost"
               onPress={() => {
                 setMode(mode === "recover" ? undefined : "recover");
-                setRecoveryStage("request");
                 setNotice(null);
               }}
             />

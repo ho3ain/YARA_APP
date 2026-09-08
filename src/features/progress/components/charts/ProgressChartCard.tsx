@@ -28,6 +28,11 @@ import {
   toneToStatusKey,
 } from "../../utils/progressFormat";
 import { seriesColors, toneColor } from "../../utils/progressPalette";
+import {
+  buildChartInsight,
+  chartAccessibilitySummary,
+  missingDaysLabel,
+} from "../../utils/progressChartInsights";
 import { RangePickerSheet } from "../RangePickerSheet";
 import {
   AreaRenderer,
@@ -111,6 +116,20 @@ export function ProgressChartCard({
   const summaryColor = toneColor(theme, toneToStatusKey(chart.summary?.tone));
   const windowLabel = buildWindowLabel(chart);
 
+  // The ONE interpretation both the eye and the screen reader read (§19):
+  // missing days, record counts and the values' direction, restated from the
+  // same view-model the renderers draw — never a separate summary logic.
+  const insight = useMemo(() => buildChartInsight(model), [model]);
+  const missingNote = missingDaysLabel(insight);
+  const plotA11yLabel = useMemo(
+    () =>
+      chartAccessibilitySummary(model, insight, {
+        title: chart.title,
+        periodLabel: windowLabel || progressRangeLabel(range as ProgressTimeRange),
+      }),
+    [model, insight, chart.title, windowLabel, range],
+  );
+
   return (
     <Card padding="none" style={styles.card}>
       <View style={styles.header} onLayout={onLayout}>
@@ -181,7 +200,12 @@ export function ProgressChartCard({
         ) : null}
 
         {drawable && !failed && width > 0 ? (
-          <View style={styles.plot}>
+          <View
+            style={styles.plot}
+            accessible={true}
+            accessibilityRole="image"
+            accessibilityLabel={plotA11yLabel}
+          >
             {renderer === "line" ? (
               <LineRenderer model={model} chart={chart} width={width} direction={direction} />
             ) : null}
@@ -207,6 +231,19 @@ export function ProgressChartCard({
                 icon="ChartNoAxesCombined"
               />
             ) : null}
+          </View>
+        ) : null}
+
+        {drawable && !failed && missingNote ? (
+          <View style={styles.missingNote}>
+            <AppIcon
+              name="CircleDashed"
+              size={12}
+              color={theme.colors.text.tertiary}
+            />
+            <AppText variant="captionSm" color="tertiary">
+              {missingNote}
+            </AppText>
           </View>
         ) : null}
 
@@ -295,6 +332,11 @@ function makeStyles(theme: AppTheme) {
       borderWidth: 1,
       borderColor: theme.colors.status.error,
       backgroundColor: theme.colors.status.errorSoft,
+    },
+    missingNote: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.xs,
     },
     legend: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md },
     legendItem: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },

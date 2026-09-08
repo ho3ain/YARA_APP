@@ -15,16 +15,26 @@ import {
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 
+/**
+ * Truthful sync-state for one row, derived from the offline queue by the
+ * screen — never fabricated (TS-TODAY-STATE-001). `queued` = the action is
+ * accepted locally and waits for the network; `failed` = the queue already
+ * retried at least once without success.
+ */
+export type RowSyncState = "queued" | "failed";
+
 interface Props {
   item: ReminderOccurrence;
   onPress: () => void;
-  onComplete: () => void;
-  onSkip: () => void;
+  /** Omitted on read-only (past) days — the buttons are simply not rendered. */
+  onComplete?: () => void;
+  onSkip?: () => void;
   isLoadingAction?: boolean;
   hideActions?: boolean;
+  syncState?: RowSyncState;
 }
 
-export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions }: Props) {
+export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoadingAction, hideActions, syncState }: Props) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
@@ -125,7 +135,20 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
             </View>
           )}
 
-          {isPending && !hideActions && (
+          {syncState === "queued" && (
+            <View style={styles.statusPill}>
+              <AppIcon name="CloudUpload" size={theme.icons.sm} color={theme.colors.status.info} />
+              <AppText variant="captionMd" color="secondary">ثبت شد؛ در انتظار همگام‌سازی</AppText>
+            </View>
+          )}
+          {syncState === "failed" && (
+            <View style={styles.statusPill}>
+              <AppIcon name="CloudOff" size={theme.icons.sm} color={theme.colors.status.warning} />
+              <AppText variant="captionMd" color="secondary">همگام‌سازی نشد؛ دوباره تلاش می‌کنیم</AppText>
+            </View>
+          )}
+
+          {isPending && !hideActions && onComplete && onSkip && (
             <View style={styles.actions}>
               {isLoadingAction ? (
                 <Spinner />

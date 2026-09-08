@@ -3,6 +3,7 @@
  *
  * Auth state machine:
  *   - initializing:                show AuthLoadingScreen
+ *   - unauthenticated + intro unseen (device): show IntroScreen (Phase 8 first-run)
  *   - unauthenticated:             show AuthNavigator
  *   - authenticated + PIN locked:  show PinScreen
  *   - authenticated + onboarding not done: show AccountStackNavigator
@@ -12,6 +13,7 @@
  * Architecture:
  *   RootNavigator
  *    ├── Root.Loading      → AuthLoadingScreen
+ *    ├── Root.Intro        → IntroScreen (three screens, skippable; once per device)
  *    ├── Root.Auth         → AuthNavigator
  *    ├── Root.Pin          → PinScreen
  *    ├── Root.Account      → AccountStackNavigator (Onboarding / Create* / Edit* /
@@ -35,11 +37,14 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useEffect } from "react";
 import { AppState } from "react-native";
 
+import { resolveRootPhase } from "./rootPhase";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { usePinStore } from "@/src/app/state/pinStore";
 import { AuthLoadingScreen } from "@/src/features/auth/screens";
 import { PinScreen } from "@/src/features/auth/screens/PinScreen";
+import { IntroScreen } from "@/src/features/onboarding/screens/IntroScreen";
+import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import { Routes } from "../routes";
 import type { RootStackParamList } from "../types";
 import { AccountStackNavigator } from "./AccountStackNavigator";
@@ -51,12 +56,11 @@ import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-type RootPhase = "loading" | "auth" | "pin" | "onboarding" | "main";
-
 export function RootNavigator() {
   const status = useAuthStore((s) => s.status);
   const onboardingCompleted = useAccountStore((s) => s.onboardingCompleted);
   const isOnboarding = useAccountStore((s) => s.isOnboarding);
+  const introSeen = useIntroStore((s) => s.seen);
 
   const { isPinEnabled, isUnlocked, checkPinStatus, lockApp } = usePinStore();
 
@@ -75,16 +79,14 @@ export function RootNavigator() {
   }, [checkPinStatus, lockApp]);
 
   // Decide the current phase — drives which navigators are mounted.
-  const phase: RootPhase =
-    status === "initializing"
-      ? "loading"
-      : status !== "authenticated"
-        ? "auth"
-        : isPinEnabled && !isUnlocked
-          ? "pin"
-          : !onboardingCompleted || isOnboarding
-            ? "onboarding"
-            : "main";
+  const phase = resolveRootPhase({
+    authStatus: status,
+    introSeen,
+    isPinEnabled,
+    isUnlocked,
+    onboardingCompleted,
+    isOnboarding,
+  });
 
   return (
     <Stack.Navigator
@@ -96,6 +98,8 @@ export function RootNavigator() {
     >
       {phase === "loading" ? (
         <Stack.Screen name={Routes.Root.Loading} component={AuthLoadingScreen} />
+      ) : phase === "intro" ? (
+        <Stack.Screen name={Routes.Root.Intro} component={IntroScreen} />
       ) : phase === "auth" ? (
         <Stack.Screen name={Routes.Root.Auth} component={AuthNavigator} />
       ) : phase === "pin" ? (

@@ -4,7 +4,8 @@ import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
-import { View, StyleSheet, Pressable, FlatList, Alert } from "react-native";
+import { View, StyleSheet, Pressable, FlatList } from "react-native";
+import Toast from "react-native-toast-message";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
@@ -45,7 +46,11 @@ export function MessagesScreen() {
     
     if (isUnread) {
       if (!isConnected) {
-        Alert.alert("توجه", "برای این عملیات به اینترنت نیاز دارید.");
+        Toast.show({
+          type: "error",
+          text1: "به اینترنت نیاز دارید",
+          text2: "علامت‌گذاری به‌عنوان خوانده‌شده پس از اتصال انجام می‌شود.",
+        });
       } else {
         markAsReadMutation.mutate(item.notification_id);
       }

@@ -12,6 +12,11 @@ import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { SalamatError } from "@/src/lib/api";
+import {
+  authErrorToMessage,
+  authFieldErrors,
+  isConnectivityError,
+} from "../utils/authErrors";
 import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
 import { useRegister } from "../hooks/useRegister";
@@ -44,33 +49,39 @@ export function RegisterScreen() {
   const [topError, setTopError] = useState<string | null>(null);
 
   const register = useRegister({
-    onSuccess: async () => {
+    onSuccess: () => {
       // Backend /register returns User only (no tokens), and the client has no
       // password-login endpoint (`authApi.login` did not exist — the previous
       // auto-login call here always threw and fell into the same catch below).
-      // The stabilization pass removed the doomed call: the user-visible
-      // outcome is identical (a notice, then the Login screen).
-      setTopError("ثبت‌نام انجام شد. لطفاً با حساب جدید وارد شوید.");
-      setTimeout(() => {
-        navigation.navigate(Routes.Auth.Login);
-      }, 1500);
+      // The stabilization pass removed the doomed call. Success is now an
+      // explicit, truthful Toast (not error-styled), and the navigation to
+      // Login is deterministic — no timer race.
+      Toast.show({
+        type: "success",
+        text1: "ثبت‌نام انجام شد",
+        text2: "برای ورود، کد تأیید شماره موبایل خود را دریافت کنید.",
+      });
+      navigation.navigate(Routes.Auth.Login);
     },
     onError: (err) => {
       if (err instanceof SalamatError) {
         if (err.isConflict()) {
-          setTopError("این ایمیل قبلاً ثبت شده است.");
+          // The account key can be the email OR the phone — copy stays true
+          // for both instead of guessing which one collided.
+          setTopError("حسابی با این ایمیل یا شماره موبایل قبلاً ثبت شده است.");
         } else if (err.isValidationError()) {
-          const v = err.validationErrors();
-          v.forEach(({ field, message }) => {
-            if (field.includes("email")) setEmailError(message);
-            else if (field.includes("phone")) setPhoneError(message);
-            else if (field.includes("password")) setPasswordError(message);
-            else setTopError(message);
+          const { fields, rest } = authFieldErrors(err);
+          fields.forEach(({ field, message }) => {
+            if (field === "email") setEmailError(message);
+            else if (field === "phone") setPhoneError(message);
+            else if (field === "password") setPasswordError(message);
           });
+          if (rest) setTopError(rest);
         } else {
-          setTopError(err.message);
+          // Canonical Persian per API code — never the raw server message.
+          setTopError(authErrorToMessage(err) ?? "خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
         }
-      } else if (err instanceof Error && err.name === "NetworkError") {
+      } else if (isConnectivityError(err)) {
         Toast.show({
           type: "error",
           text1: "خطای شبکه",

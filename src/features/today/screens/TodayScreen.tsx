@@ -1,10 +1,11 @@
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -13,38 +14,58 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-import { TodayHeader } from "../components/TodayHeader";
+import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
-import { ReminderTimelineItem } from "../components/ReminderTimelineItem";
+import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 
-import { 
-  useTodayReminders, 
-  useReminderStreak, 
-  useCompleteOccurrence, 
-  useSkipOccurrence 
+import {
+  useTodayReminders,
+  useReminderStreak,
+  useCompleteOccurrence,
+  useSkipOccurrence,
+  type OccurrenceActionFailure,
 } from "../hooks/useReminders";
 import { Routes } from "@/src/navigation";
+import { toPersianDigits } from "@/src/lib/settings/format";
+
+/**
+ * Truthful streak states (UX-015): a real 0 from the server renders as ۰;
+ * loading and unavailable never render as a fabricated zero.
+ */
+function useStreakState(): StreakState {
+  const { data, isPending, isError } = useReminderStreak();
+  if (isPending) return { state: "loading" };
+  if (isError || data == null) return { state: "unavailable" };
+  return { state: "ready", value: data.currentStreak };
+}
 
 export function TodayScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Home">>();
 
-  useOfflineSync();
+  const { processQueue } = useOfflineSync();
   const { isConnected } = useNetInfo();
   const { queue } = useOfflineQueue();
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCompleted, setShowCompleted] = useState(false);
+  // UX-008: a failed optimistic action becomes a visible, recoverable state —
+  // never a silent rollback.
+  const [actionFailure, setActionFailure] = useState<OccurrenceActionFailure | null>(null);
+
+  const onActionError = useCallback((failure: OccurrenceActionFailure) => {
+    setActionFailure(failure);
+  }, []);
 
   const todayStart = new Date();
   todayStart.setHours(0,0,0,0);
-  
+
   const selectedStart = new Date(selectedDate);
   selectedStart.setHours(0,0,0,0);
 
@@ -55,12 +76,24 @@ export function TodayScreen() {
   const dateParam = selectedStart.toISOString().split('T')[0];
 
   const { data: reminders = [], isLoading, isError, refetch, isRefetching } = useTodayReminders(undefined, dateParam);
-  const { data: streakData } = useReminderStreak();
+  const streakState = useStreakState();
 
-  const completeMutation = useCompleteOccurrence();
-  const skipMutation = useSkipOccurrence();
+  const completeMutation = useCompleteOccurrence({ onActionError });
+  const skipMutation = useSkipOccurrence({ onActionError });
+
+  const retryAction = useCallback(() => {
+    if (!actionFailure) return;
+    const failed = actionFailure;
+    setActionFailure(null);
+    if (failed.action === "COMPLETE") {
+      completeMutation.mutate({ id: failed.occurrenceId });
+    } else {
+      skipMutation.mutate({ id: failed.occurrenceId });
+    }
+  }, [actionFailure, completeMutation, skipMutation]);
 
   const handleComplete = (id: string) => {
+    setActionFailure(null);
     const item = reminders.find(r => r.occurrence_id === id);
     if (item?.reminder?.entity_type === "measurement_plan") {
       navigation.navigate(Routes.Today.MeasurementEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
@@ -76,10 +109,33 @@ export function TodayScreen() {
       completeMutation.mutate({ id });
     }
   };
-  const handleSkip = (id: string) => skipMutation.mutate({ id });
+  const handleSkip = (id: string) => {
+    setActionFailure(null);
+    skipMutation.mutate({ id });
+  };
 
   const pendingReminders = reminders.filter(r => r.status !== "COMPLETED");
   const completedReminders = reminders.filter(r => r.status === "COMPLETED");
+  const allDoneToday = reminders.length > 0 && pendingReminders.length === 0;
+
+  /**
+   * Row sync state derived from the real queue (TS-TODAY-STATE-001): an
+   * occurrence waiting in the offline queue reads as «ثبت شد؛ در انتظار
+   * همگام‌سازی»; one the queue already retried without success reads as
+   * «همگام‌سازی نشد». Nothing is shown for rows the queue knows nothing about.
+   */
+  const syncStateFor = useCallback(
+    (occurrenceId: string): RowSyncState | undefined => {
+      const ops = queue.filter(op => op.occurrenceId === occurrenceId);
+      if (ops.length === 0) return undefined;
+      return ops.some(op => op.retryCount > 0) ? "failed" : "queued";
+    },
+    [queue],
+  );
+
+  // The queue keeps an op whose server answer stayed 5xx/network; the banner
+  // press runs the real sync engine — a recovery action, not decoration.
+  const failedSyncCount = queue.filter(op => op.retryCount > 0).length;
 
   const renderEmptyState = () => {
     if (isLoading) {
@@ -118,11 +174,13 @@ export function TodayScreen() {
           />
         );
       }
+      // UX-027: «nothing scheduled» must not claim «everything is done» —
+      // an empty day is simply an empty day.
       return (
         <EmptyState
-          icon="CircleCheck"
+          icon="Calendar"
           title="برنامه‌ای برای امروز ندارید"
-          message="همه‌چیز انجام شده است. روز خوبی داشته باشید."
+          message="روز خوبی داشته باشید."
         />
       );
     }
@@ -131,8 +189,8 @@ export function TodayScreen() {
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
-      <TodayHeader 
-        streak={streakData?.currentStreak || 0}
+      <TodayHeader
+        streak={streakState}
         onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
         onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
         onPressProfile={() => navigationRef.navigate(Routes.Tabs.Profile, { screen: Routes.Account.Home })}
@@ -146,7 +204,7 @@ export function TodayScreen() {
         </View>
       )}
 
-      {isConnected && queue.length > 0 && (
+      {isConnected && queue.length > 0 && failedSyncCount === 0 && (
         <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.info }]}>
           <AppText variant="captionMd" color="inverse" align="center" weight="medium">
             در حال همگام‌سازی... ({queue.length})
@@ -154,37 +212,79 @@ export function TodayScreen() {
         </View>
       )}
 
-      <PersianWeekCalendar 
+      {isConnected && failedSyncCount > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
+          onPress={() => void processQueue()}
+          style={[styles.offlineBanner, styles.failedSyncBanner, { backgroundColor: theme.colors.status.warningSoft }]}
+        >
+          <AppIcon name="RefreshCw" size={theme.icons.sm} color={theme.colors.status.warningText} />
+          <AppText variant="captionMd" color="secondary" weight="medium" style={styles.failedSyncText}>
+            {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ با اتصال پایدار دوباره تلاش می‌کنیم.`}
+          </AppText>
+        </Pressable>
+      )}
+
+      {actionFailure ? (
+        <View style={styles.failureWrap}>
+          <ErrorBanner
+            message={actionFailure.action === "COMPLETE"
+              ? "ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."
+              : "ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."}
+            actionLabel="تلاش دوباره"
+            onAction={retryAction}
+            onDismiss={() => setActionFailure(null)}
+          />
+        </View>
+      ) : null}
+
+      <PersianWeekCalendar
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         onGoToToday={() => setSelectedDate(new Date())}
       />
 
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
       >
+        {allDoneToday ? (
+          // UX-027: «all done» is its own honest state — the day HAD items and
+          // every one of them is completed. Restrained, never celebratory.
+          <View style={styles.allDoneBox}>
+            <AppIcon name="CircleCheck" size={theme.icons.lg} color={theme.colors.status.success} />
+            <AppText variant="bodyMd" weight="medium" color="primary">
+              همهٔ کارهای امروز انجام شد
+            </AppText>
+            <AppText variant="captionMd" color="secondary">
+              {`${toPersianDigits(completedReminders.length)} مورد انجام شد`}
+            </AppText>
+          </View>
+        ) : null}
+
         {reminders.length === 0 || isLoading || isError ? (
           renderEmptyState()
         ) : (
           <>
             {completedReminders.length > 0 && (
               <View style={styles.completedSection}>
-                <Pressable 
-                  style={styles.completedHeader} 
+                <Pressable
+                  style={styles.completedHeader}
+                  accessibilityRole="button"
+                  accessibilityLabel={showCompleted ? "بستن فهرست انجام‌شده‌ها" : "نمایش فهرست انجام‌شده‌ها"}
                   onPress={() => setShowCompleted(!showCompleted)}
                 >
-                  <AppText variant="bodyMd" color="secondary">موارد انجام شده ({completedReminders.length})</AppText>
+                  <AppText variant="bodyMd" color="secondary">موارد انجام شده ({toPersianDigits(completedReminders.length)})</AppText>
                   <AppIcon name={showCompleted ? "ChevronUp" : "ChevronDown"} size={20} color={theme.colors.text.secondary} />
                 </Pressable>
-                
+
                 {showCompleted && completedReminders.map(r => (
                   <ReminderTimelineItem
                     key={r.occurrence_id}
                     item={r}
                     onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
-                    onComplete={() => handleComplete(r.occurrence_id)}
-                    onSkip={() => handleSkip(r.occurrence_id)}
+                    syncState={syncStateFor(r.occurrence_id)}
                   />
                 ))}
               </View>
@@ -195,10 +295,15 @@ export function TodayScreen() {
                 key={r.occurrence_id}
                 item={r}
                 onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
-                onComplete={isPast ? () => {} : () => handleComplete(r.occurrence_id)}
-                onSkip={isPast ? () => {} : () => handleSkip(r.occurrence_id)}
+                syncState={syncStateFor(r.occurrence_id)}
+                {...(isPast
+                  ? {}
+                  : {
+                      onComplete: () => handleComplete(r.occurrence_id),
+                      onSkip: () => handleSkip(r.occurrence_id),
+                    })}
                 isLoadingAction={completeMutation.isPending || skipMutation.isPending}
-                hideActions={isPast} // Custom prop to hide buttons on past days
+                hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
               />
             ))}
           </>
@@ -220,8 +325,24 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     scrollContent: { padding: theme.spacing.lg, flexGrow: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    ctaBtn: { marginTop: theme.spacing.xxl, paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.xxl, borderRadius: theme.radius.md },
     completedSection: { marginBottom: theme.spacing.lg },
     completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm },
-    offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg }
+    offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg },
+    failureWrap: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm },
+    allDoneBox: {
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xl,
+      marginBottom: theme.spacing.lg,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
+    },
+    failedSyncBanner: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    failedSyncText: { flex: 1, textAlign: 'right' },
   });

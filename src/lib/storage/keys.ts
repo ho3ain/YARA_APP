@@ -25,6 +25,20 @@ export const STORAGE_KEYS = {
 
   /** Local lockout mirror (failure count + cooldown), so an offline app obeys it too. */
   PIN_LOCK_STATE: "salamat.app_pin_lock_state",
+
+  /**
+   * Device-scoped first-run flag: the three-screen intro was completed or
+   * skipped on this install. Not secret, not account-scoped — deliberately
+   * separate from the account-bound onboarding draft.
+   */
+  INTRO_SEEN: "salamat.intro_seen",
+
+  /**
+   * Account-scoped onboarding draft (optional personalization). Holds the
+   * in-progress profile fields plus the owning `user_id`, so a draft can
+   * never leak across accounts; discarded on load when the owner differs.
+   */
+  ONBOARDING_DRAFT: "salamat.onboarding_draft",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

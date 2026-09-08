@@ -1,5 +1,6 @@
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation } from "@react-navigation/native";
+import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -27,6 +28,7 @@ import {
 } from "../../engine/medicationWizardValidation";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
+import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
 
 type NavigationProp = NativeStackNavigationProp<
@@ -178,26 +180,20 @@ export function MedicationWizardReviewScreen() {
         );
       }
 
+      Toast.show({
+        type: "success",
+        text1: "برنامه دارویی ثبت شد",
+        text2: "به فهرست درمان شما اضافه شد.",
+      });
       resetWizard();
       navigation.reset({
         index: 0,
         routes: [{ name: Routes.Treatment.Home }],
       });
     } catch (err) {
-      // Network-class failure (axios error without a server response, or a
-      // plain network error) gets a friendly RTL message; anything else is
-      // reported with a generic failure + short detail.
-      const hasServerResponse =
-        typeof err === "object" &&
-        err !== null &&
-        "response" in (err as Record<string, unknown>);
-      setSubmitError(
-        hasServerResponse
-          ? `ثبت برنامه ناموفق بود: ${
-              err instanceof Error ? err.message : "خطای سرور"
-            }`
-          : "اتصال به سرور برقرار نیست — دوباره تلاش کنید",
-      );
+      // Classified, human copy only — raw backend messages never reach the
+      // user (network branch keeps the exact copy the wizard tests assert).
+      setSubmitError(planSubmitError(err));
     } finally {
       setSubmitting(false);
     }

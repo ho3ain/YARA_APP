@@ -10,9 +10,10 @@ import type { TreatmentItem, TreatmentSectionViewModel } from "../types/treatmen
 type Props = {
   section: TreatmentSectionViewModel;
   items: TreatmentItem[];
+  /** Optional honest note under the empty state (e.g. list view coming later). */
+  emptyNote?: string;
   isExpanded: boolean;
   onToggle: () => void;
-  onPressStart: () => void;
   onPressAdd: () => void;
   onPressItem: (item: TreatmentItem) => void;
 };
@@ -20,9 +21,9 @@ type Props = {
 export function TreatmentSectionCard({
   section,
   items,
+  emptyNote,
   isExpanded,
   onToggle,
-  onPressStart,
   onPressAdd,
   onPressItem,
 }: Props) {
@@ -107,11 +108,23 @@ export function TreatmentSectionCard({
           />
 
           {items.length === 0 ? (
-            // حالت خالی
+            // حالت خالی — صادقانه؛ از متن مصوب همان بخش استفاده می‌کنیم
             <View style={styles.emptyContainer}>
-              <AppText variant="bodyMd" color="tertiary" align="center">
-                هنوز هیچ موردی در این بخش ثبت نشده است.
+              <AppText variant="bodyMd" color="secondary" align="center">
+                {section.emptyTitle}
               </AppText>
+              <Spacer size={4} />
+              <AppText variant="bodySm" color="tertiary" align="center">
+                {section.emptyDescription}
+              </AppText>
+              {emptyNote ? (
+                <>
+                  <Spacer size={4} />
+                  <AppText variant="captionSm" color="tertiary" align="center">
+                    {emptyNote}
+                  </AppText>
+                </>
+              ) : null}
             </View>
           ) : (
             // لیست آیتم‌های ثبت شده

@@ -25,6 +25,7 @@
  *
  *   RootNavigator
  *    ├── Root.Loading      (session restore in progress)
+ *    ├── Root.Intro        (Phase 8: first-run intro — device-scoped, pre-auth)
  *    ├── Root.Auth         (AuthNavigator: Login / Register / ForgotPassword)
  *    ├── Root.Pin          (app PIN lock)
  *    ├── Root.Account      (AccountStackNavigator: Onboarding, Create*, Edit*) —
@@ -41,6 +42,8 @@
 export const Routes = {
   Root: {
     Loading: "Root.Loading",
+    /** First-run three-screen intro — only before the first session on a device. */
+    Intro: "Root.Intro",
     Auth: "Root.Auth",
     Pin: "Root.Pin",
     Account: "Root.Account",
@@ -156,6 +159,8 @@ export const Routes = {
   // `Account.Home` is the Profile hub and the root screen of the Profile tab.
   Account: {
     Onboarding: "Account.Onboarding",
+    /** Phase 8: the optional "connect to another account" question after personalization. */
+    ConnectOptional: "Account.ConnectOptional",
     CreatePatient: "Account.CreatePatient",
     EditPatient: "Account.EditPatient",
     CreateCaregiver: "Account.CreateCaregiver",

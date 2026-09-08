@@ -1,118 +1,187 @@
 /**
- * CreatePatientProfileScreen — Phase 2 v3.
+ * CreatePatientProfileScreen — Phase 8 «optional personalization».
  *
- * Form to create the Self Patient profile after first login.
+ * One screen serves two legitimate moments:
+ *   - the last optional step of onboarding (draft-persisted, §16), and
+ *   - later profile completion from the Profile hub (same screen, no draft).
  *
- * ALL fields are optional:
- *   - "ذخیره و ادامه" creates the profile when a full name is provided,
- *     otherwise it completes onboarding and moves on (profile can be
- *     completed later from Account → "تکمیل پروفایل").
- *   - "بعدن ثبت میکنم" always skips: onboarding is marked completed and
- *     the app goes straight to Main without creating a profile.
- *
- * The layout is fixed (no vertical scrolling) — when the keyboard shows,
- * the hint text collapses to keep the form visible.
+ * Product rules implemented here (all evidence-based):
+ *   - EVERYTHING is optional; nothing here can block reaching Today.
+ *   - No role question anywhere.
+ *   - Birth date uses the canonical Jalali `CalendarPickerModal`
+ *     (TS-ONB-FORM-001); the ISO wire conversion happens at this single
+ *     boundary via `shared/calendar` — never typed by the user.
+ *   - Gender is deliberately NOT asked: the real backend value set
+ *     (PD-11) could not be derived from the repository, so asking here
+ *     would mean inventing values. BLOCKED, documented in the report;
+ *     the Profile hub keeps the existing (legacy) field for now.
+ *   - The backend profile contract requires first_name + last_name.
+ *     Without them there is no valid profile to create, so:
+ *       «ذخیره و ادامه» with a full name  → creates the profile (real API)
+ *       data typed but no full name       → honest inline notice, NO API
+ *                                           call, nothing silently discarded
+ *                                           until the user chooses
+ *       «بعداً ثبت می‌کنم»                → completes onboarding without
+ *                                           any write and without any
+ *                                           "saved" claim (copy fixed from
+ *                                           «بعدن ثبت میکنم», UX-040)
+ *   - The draft survives process death while onboarding is active
+ *     (TS-ONB-STATE-001) and is cleared on completion, skip and logout.
+ *     A draft is NEVER shown as "saved" — only the API write is.
+ *   - Exactly one loading indicator: the primary button (TS-ONB-FB-001).
+ *   - Failure: classified Persian banner + retry; every value preserved;
+ *     never a raw `err.message` (§36).
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
-import { Keyboard, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { useAuthStore } from "@/src/app/state/authStore";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
+import { IconButton } from "@/src/components/ui/IconButton";
 import { Input } from "@/src/components/ui/Input";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import {
   useCreatePatientProfile,
-  useOnboardingStatus,
 } from "@/src/features/account/hooks";
-import { useAccountStore } from "@/src/app/state/accountStore";
+import {
+  clearOnboardingDraft,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from "@/src/features/onboarding/services/onboardingDraft";
+import { CalendarPickerModal } from "@/src/features/reminder/components/calendar";
+import type { CalendarDateValue } from "@/src/shared/calendar/calendar.types";
+import {
+  calendarDateToIsoDate,
+  formatJalaliDayFa,
+  isoDateToCalendarDate,
+} from "@/src/shared/calendar/jalaliDate";
+import { SalamatError } from "@/src/lib/api";
+import { isConnectivityError } from "@/src/features/auth/utils/authErrors";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
-import { SalamatError } from "@/src/lib/api/errors";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.CreatePatient">;
+
+/** Classified Persian failure copy — never the raw server message. */
+function profileErrorToMessage(err: unknown): string {
+  if (err instanceof SalamatError) {
+    if (err.isValidationError()) {
+      return "اطلاعات وارد شده معتبر نیست. لطفاً نام و نام خانوادگی را بررسی کنید.";
+    }
+    if (err.isUnauthorized()) {
+      return "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.";
+    }
+    return "ذخیره اطلاعات ناموفق بود — لطفاً دوباره تلاش کنید";
+  }
+  if (isConnectivityError(err)) {
+    return "اتصال به سرور برقرار نیست — دوباره تلاش کنید";
+  }
+  return "ذخیره اطلاعات ناموفق بود — لطفاً دوباره تلاش کنید";
+}
 
 export function CreatePatientProfileScreen() {
   const navigation = useNavigation<Nav>();
   const theme = useAppTheme();
   const styles = makeStyles(theme);
 
+  const user = useAuthStore((s) => s.user);
+  const isOnboarding = useAccountStore((s) => s.isOnboarding);
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
   const initializeActivePerson = useAccountStore(
     (s) => s.initializeActivePersonFromSelf,
   );
-  const setOnboardingCompleted = useAccountStore(
-    (s) => s.setOnboardingCompleted,
-  );
-  const setIsOnboarding = useAccountStore((s) => s.setIsOnboarding);
 
   const createProfile = useCreatePatientProfile();
-  const updateOnboarding = useOnboardingStatus();
-
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [nickname, setNickname] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState("");
+  const [dobIso, setDobIso] = useState<string | undefined>(undefined);
+  const [dobPickerOpen, setDobPickerOpen] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [needsNameNotice, setNeedsNameNotice] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
 
-  // Collapse the hint while typing so the fixed layout never needs to scroll.
+  // Draft restore: silent, account-scoped, onboarding-only.
   useEffect(() => {
-    const show = () => setKeyboardVisible(true);
-    const hide = () => setKeyboardVisible(false);
-    const willShow = Keyboard.addListener("keyboardWillShow", show);
-    const willHide = Keyboard.addListener("keyboardWillHide", hide);
-    const didShow = Keyboard.addListener("keyboardDidShow", show);
-    const didHide = Keyboard.addListener("keyboardDidHide", hide);
-    return () => {
-      willShow.remove();
-      willHide.remove();
-      didShow.remove();
-      didHide.remove();
-    };
-  }, []);
-
-  /**
-   * Complete onboarding WITHOUT creating a profile and move to Main.
-   * (PATCH onboarding-status is best-effort — the local store drives the flow.)
-   */
-  const passToMainWithoutProfile = async () => {
-    try {
-      await updateOnboarding.mutateAsync({ step: 1, completed: true });
-    } catch {
-      // Non-fatal
+    if (!isOnboarding || !user) {
+      setDraftReady(true);
+      return;
     }
-    //
-    // PHASE NAVIGATION IS STORE-DRIVEN — do NOT navigate manually here.
-    // `Root.Main` is not mounted while the onboarding phase is active, so a
-    // manual navigate(Routes.Root.Main) would be unhandled ("was not handled
-    // by any navigator"). Flipping the store flags below makes RootNavigator
-    // re-key to the "main" phase and mount Main automatically.
-    //
-    setOnboardingCompleted(true);
-    setIsOnboarding(false);
-  };
+    let cancelled = false;
+    loadOnboardingDraft(user.user_id).then((draft) => {
+      if (cancelled) return;
+      if (draft) {
+        setNickname(draft.nickname ?? "");
+        setFirstName(draft.first_name ?? "");
+        setLastName(draft.last_name ?? "");
+        setDobIso(draft.date_of_birth);
+      }
+      setDraftReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnboarding, user]);
 
-  /** "بعدن ثبت میکنم" — pass this step now, complete the profile later. */
-  const handleSkip = async () => {
-    await passToMainWithoutProfile();
-  };
+  // Draft save on every edit (onboarding only) — best-effort by design.
+  useEffect(() => {
+    if (!draftReady || !isOnboarding || !user) return;
+    void saveOnboardingDraft({
+      user_id: user.user_id,
+      nickname: nickname.trim() || undefined,
+      first_name: firstName.trim() || undefined,
+      last_name: lastName.trim() || undefined,
+      date_of_birth: dobIso,
+    });
+  }, [draftReady, isOnboarding, user, firstName, lastName, nickname, dobIso]);
+
+  const dobValue: CalendarDateValue | undefined = dobIso
+    ? isoDateToCalendarDate(dobIso)
+    : undefined;
+  // Persian-digit Jalali presentation — the canonical user-facing rendering.
+  const dobFa = formatJalaliDayFa(dobIso);
+
+  const hasAnyEntry =
+    firstName.trim() !== "" ||
+    lastName.trim() !== "" ||
+    nickname.trim() !== "" ||
+    dobIso !== undefined;
+
+  /** «بعداً ثبت می‌کنم» — no write, no "saved" claim, draft cleared. */
+  const handleSkip = useCallback(async () => {
+    await clearOnboardingDraft();
+    // Same phase rule as save: the connection question (still mounted inside
+    // the onboarding phase) owns the actual completion.
+    navigation.navigate(Routes.Account.ConnectOptional);
+  }, [navigation]);
 
   const handleSubmit = async () => {
     setError(null);
+    setNeedsNameNotice(false);
 
     const first = firstName.trim();
     const last = lastName.trim();
 
-    // The backend profile contract requires a full name. Without one there is
-    // no valid profile to create → behave exactly like the skip button.
+    // The backend profile contract requires a full name. Without one there
+    // is no valid profile to create — but silently discarding typed data
+    // (the old behavior) is a silent failure, so the user is told exactly
+    // why nothing was saved, and their input stays on screen.
     if (!first || !last) {
-      await passToMainWithoutProfile();
+      if (hasAnyEntry) {
+        setNeedsNameNotice(true);
+      } else {
+        await handleSkip();
+      }
       return;
     }
 
@@ -121,111 +190,173 @@ export function CreatePatientProfileScreen() {
         first_name: first,
         last_name: last,
         nickname: nickname.trim() || undefined,
-        date_of_birth: dateOfBirth.trim() || undefined,
-        gender: gender.trim() || undefined,
+        date_of_birth: dobIso,
         preferred_language: "fa",
         timezone: "Asia/Tehran",
       });
 
       setSelfPatient(profile);
       initializeActivePerson();
-      setOnboardingCompleted(true);
+      await clearOnboardingDraft();
 
-      try {
-        await updateOnboarding.mutateAsync({ step: 1, completed: true });
-      } catch {
-        // Non-fatal
+      if (isOnboarding) {
+        // Advance to the optional connection question. The phase switch is
+        // NOT triggered here on purpose: completing onboarding now would
+        // re-key RootNavigator to main and unmount this stack before the
+        // navigation could land. The connection question's own exits
+        // («فعلاً نه» / «ادامه») are the single completion point.
+        navigation.navigate(Routes.Account.ConnectOptional);
+      } else {
+        // Hub-driven completion: back to wherever the hub was opened from.
+        navigation.goBack();
       }
-
-      setIsOnboarding(false);
-      // No manual navigation: the phase switch above (store-driven) makes
-      // RootNavigator mount Main automatically.
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در ایجاد پروفایل";
-      setError(message);
+      setError(profileErrorToMessage(err));
     }
   };
 
   const isLoading = createProfile.isPending;
 
   return (
-    <Screen>
-      <Header title="پروفایل شما" showBack onBackPress={() => navigation.goBack()} />
+    <Screen scrollable keyboardAvoiding>
+      <Header
+        title="پروفایل شما"
+        showBack={isOnboarding}
+        onBackPress={() => navigation.goBack()}
+      />
 
-      {error ? <ErrorBanner message={error} /> : null}
-
-      {!keyboardVisible ? (
+      {error ? (
         <>
-          <AppText variant="bodyMd" color="secondary">
-            همه‌ی موارد در این صفحه اختیاری است. می‌توانید بعداً از بخش
-            «پروفایل» پروفایل خود را کامل کنید.
-          </AppText>
+          <ErrorBanner
+            message={error}
+            onDismiss={() => setError(null)}
+            actionLabel="تلاش دوباره"
+            onAction={handleSubmit}
+          />
           <Spacer size={12} />
         </>
       ) : null}
 
+      <AppText variant="bodyMd" color="secondary">
+        همه‌ی موارد این صفحه اختیاری است و می‌توانید بعداً از بخش «پروفایل» آن‌ها را کامل کنید.
+      </AppText>
+      <Spacer size={20} />
+
       <View style={styles.fields}>
         <Input
-          label="نام"
+          label="دوست دارید سلامت شما را با چه نامی صدا کند؟"
+          placeholder="مثلاً: مامان، اکبر، خانم دکتر…"
+          value={nickname}
+          onChangeText={(v) => {
+            setNickname(v);
+            if (needsNameNotice) setNeedsNameNotice(false);
+          }}
+          editable={!isLoading}
+          autoCapitalize="none"
+          containerStyle={styles.fieldGap}
+        />
+        <Input
+          label="نام (برای ذخیره در پروفایل)"
           placeholder="نام"
           value={firstName}
-          onChangeText={setFirstName}
+          onChangeText={(v) => {
+            setFirstName(v);
+            if (needsNameNotice) setNeedsNameNotice(false);
+          }}
           editable={!isLoading}
           containerStyle={styles.fieldGap}
         />
         <Input
-          label="نام خانوادگی"
+          label="نام خانوادگی (برای ذخیره در پروفایل)"
           placeholder="نام خانوادگی"
           value={lastName}
-          onChangeText={setLastName}
+          onChangeText={(v) => {
+            setLastName(v);
+            if (needsNameNotice) setNeedsNameNotice(false);
+          }}
           editable={!isLoading}
           containerStyle={styles.fieldGap}
         />
-        <Input
-          label="نام مستعار"
-          placeholder="نام مستعار"
-          value={nickname}
-          onChangeText={setNickname}
-          editable={!isLoading}
-          containerStyle={styles.fieldGap}
-        />
-        <Input
-          label="تاریخ تولد"
-          placeholder="سال-ماه-روز"
-          value={dateOfBirth}
-          onChangeText={setDateOfBirth}
-          editable={!isLoading}
-          containerStyle={styles.fieldGap}
-        />
-        <Input
-          label="جنسیت"
-          placeholder="مثال: مرد / زن / سایر"
-          value={gender}
-          onChangeText={setGender}
-          editable={!isLoading}
-          containerStyle={styles.fieldGap}
-        />
+
+        <View style={styles.fieldGap}>
+          <AppText variant="labelMd" color="primary">
+            تاریخ تولد
+          </AppText>
+          <Spacer size={4} />
+          <View style={styles.dateRow}>
+            <Pressable
+              onPress={() => setDobPickerOpen(true)}
+              disabled={isLoading}
+              accessibilityRole="button"
+              accessibilityLabel={
+                dobFa
+                  ? `تاریخ تولد: ${dobFa} — برای تغییر فعال کنید`
+                  : "انتخاب تاریخ تولد"
+              }
+              style={({ pressed }) => [
+                styles.dateField,
+                pressed && styles.dateFieldPressed,
+              ]}
+            >
+              <AppText variant="bodyMd" color={dobIso ? "primary" : "tertiary"}>
+                {dobFa ?? "انتخاب تاریخ"}
+              </AppText>
+            </Pressable>
+            {dobIso ? (
+              <IconButton
+                icon="X"
+                variant="ghost"
+                onPress={() => setDobIso(undefined)}
+                accessibilityRole="button"
+                accessibilityLabel="حذف تاریخ تولد"
+              />
+            ) : null}
+          </View>
+        </View>
       </View>
 
+      {needsNameNotice ? (
+        <>
+          <Spacer size={12} />
+          <AppText variant="bodySm" color="warning">
+            برای ذخیره در پروفایل، نام و نام خانوادگی لازم است. بدون آن‌ها فقط با «بعداً ثبت می‌کنم» خارج شوید.
+          </AppText>
+        </>
+      ) : null}
+
+      <Spacer size={24} />
       <Button
-        title={isLoading ? "در حال ذخیره..." : "ذخیره و ادامه"}
+        title={isLoading ? "در حال ذخیره…" : "ذخیره و ادامه"}
         onPress={handleSubmit}
         loading={isLoading}
-        disabled={isLoading}
+        disabled={isLoading || !draftReady}
         fullWidth
         size="lg"
       />
       <Spacer size={8} />
-      <Button
-        title="بعدن ثبت میکنم"
-        onPress={handleSkip}
-        disabled={isLoading}
-        fullWidth
-        variant="outline"
-        size="md"
-      />
+      {isOnboarding ? (
+        <Button
+          title="بعداً ثبت می‌کنم"
+          onPress={() => {
+            void handleSkip();
+          }}
+          disabled={isLoading}
+          fullWidth
+          variant="outline"
+          size="md"
+        />
+      ) : null}
       <Spacer size={12} />
+
+      <CalendarPickerModal
+        visible={dobPickerOpen}
+        value={dobValue}
+        onCancel={() => setDobPickerOpen(false)}
+        onConfirm={(date) => {
+          setDobIso(calendarDateToIsoDate(date));
+          setDobPickerOpen(false);
+        }}
+      />
     </Screen>
   );
 }
@@ -233,10 +364,26 @@ export function CreatePatientProfileScreen() {
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     fields: {
-      flex: 1,
-      justifyContent: "flex-start",
+      flexGrow: 1,
     },
     fieldGap: {
       marginBottom: 10,
+    },
+    dateRow: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    dateField: {
+      flex: 1,
+      minHeight: 52,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.primary,
+      backgroundColor: theme.colors.background.surface,
+      justifyContent: "center",
+    },
+    dateFieldPressed: {
+      borderColor: theme.colors.border.focus,
     },
   });

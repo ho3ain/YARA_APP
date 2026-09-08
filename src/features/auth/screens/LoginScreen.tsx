@@ -6,19 +6,28 @@ import { StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
+import { CodeInput } from "@/src/components/ui/CodeInput";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAuthStore } from "@/src/app/state/authStore";
+import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import { SalamatError } from "@/src/lib/api";
 import { refreshTokenStorage } from "@/src/lib/storage/secure";
 import { hydrateAccountFromUser } from "@/src/app/bootstrap/hydrateAccount";
+import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
 import type { LoginResponse } from "../types/auth.types";
 import { useRequestOtp } from "../hooks/useRequestOtp";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
 import { useDevLogin } from "../hooks/useDevLogin";
+import { AuthFooterLink } from "../components/AuthFooterLink";
+import {
+  authErrorToMessage,
+  authFieldErrors,
+  isConnectivityError,
+} from "../utils/authErrors";
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth.Login">;
 
@@ -35,6 +44,13 @@ const normalizePhone = (phone: string) => {
   return p;
 };
 
+/** Masked destination for the OTP step: keep the edges, hide the middle. */
+function maskPhone(phone: string): string {
+  const p = normalizePhone(phone);
+  if (p.length < 8) return p;
+  return `${p.slice(0, 6)}••••${p.slice(-4)}`;
+}
+
 export function LoginScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<Nav>();
@@ -43,10 +59,12 @@ export function LoginScreen() {
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
-  
+  const [otpComplete, setOtpComplete] = useState(false);
+
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [otpError, setOtpError] = useState<string | undefined>();
   const [topError, setTopError] = useState<string | null>(null);
+  const [resentNotice, setResentNotice] = useState<string | null>(null);
 
   const setSession = useAuthStore((s) => s.setSession);
 
@@ -63,15 +81,64 @@ export function LoginScreen() {
     async (data: LoginResponse) => {
       await refreshTokenStorage.set(data.refresh_token);
       setSession(data.user, data.access_token);
+      // This device has now authenticated — the first-run intro is done with
+      // forever (idempotent; matters for non-intro paths into this screen).
+      void useIntroStore.getState().markSeen();
       await hydrateAccountFromUser(data.user);
     },
     [setSession],
   );
 
+  const handleApiError = (err: unknown) => {
+    if (err instanceof SalamatError) {
+      // Server validation → per-field, when the field is one of ours.
+      const { fields, rest } = authFieldErrors(err);
+      for (const f of fields) {
+        if (f.field === "phone") setPhoneError(f.message);
+        else if (f.field === "code") setOtpError(f.message);
+      }
+      if (rest) {
+        setTopError(rest);
+        return;
+      }
+      if (fields.length > 0) return;
+
+      if (err.isUnauthorized()) {
+        setTopError("کد وارد شده نامعتبر یا منقضی است.");
+      } else if (err.isRateLimited()) {
+        setTopError("تعداد تلاش‌ها زیاد است. لطفاً چند دقیقه صبر کنید.");
+      } else {
+        // Canonical Persian per API code — never the raw server message.
+        setTopError(authErrorToMessage(err) ?? "خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
+      }
+    } else if (isConnectivityError(err)) {
+      // Offline copy stays in the canonical themed Toast (product reference).
+      const timeout = err instanceof Error && err.name === "TimeoutError";
+      Toast.show({
+        type: "error",
+        text1: timeout ? "خطای ارتباط" : "خطای شبکه",
+        text2: timeout
+          ? "ارتباط با سرور برقرار نشد (تایم‌اوت)."
+          : "اتصال اینترنت خود را بررسی کنید یا مطمئن شوید سرور در حال اجراست.",
+      });
+    } else {
+      setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
+    }
+  };
+
   const requestOtpMut = useRequestOtp({
     onSuccess: () => {
-      setStep("otp");
       setTopError(null);
+      if (step === "phone") {
+        // First send: move to the code step with a clean slate.
+        setStep("otp");
+        setOtp("");
+        setOtpComplete(false);
+        setResentNotice(null);
+      } else {
+        // Resend of the same code — confirm it, stay in place.
+        setResentNotice("کد تأیید دوباره ارسال شد.");
+      }
     },
     onError: (err) => {
       handleApiError(err);
@@ -87,35 +154,9 @@ export function LoginScreen() {
     }
   });
 
-  const handleApiError = (err: unknown) => {
-    if (err instanceof SalamatError) {
-      if (err.isUnauthorized()) {
-        setTopError("کد وارد شده نامعتبر یا منقضی است.");
-      } else if (err.isRateLimited()) {
-        setTopError("تعداد تلاش‌ها زیاد است. لطفاً چند دقیقه صبر کنید.");
-      } else if (err.isValidationError()) {
-        const v = err.validationErrors();
-        v.forEach(({ field, message }) => {
-          if (field.includes("phone")) setPhoneError(message);
-          else if (field.includes("code")) setOtpError(message);
-          else setTopError(message);
-        });
-      } else {
-        setTopError(err.message);
-      }
-    } else if (err instanceof Error && (err.name === "NetworkError" || err.name === "TimeoutError")) {
-      Toast.show({
-        type: "error",
-        text1: err.name === "TimeoutError" ? "خطای ارتباط" : "خطای شبکه",
-        text2: err.name === "TimeoutError" ? "ارتباط با سرور برقرار نشد (تایم‌اوت)." : "اتصال اینترنت خود را بررسی کنید یا مطمئن شوید سرور در حال اجراست.",
-      });
-    } else {
-      setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
-    }
-  };
-
   const handleRequestOtp = useCallback(() => {
     setTopError(null);
+    setResentNotice(null);
     if (!isValidPhone(phone)) {
       setPhoneError("شماره موبایل معتبر نیست.");
       return;
@@ -124,22 +165,34 @@ export function LoginScreen() {
     requestOtpMut.mutate({ phone: normalizePhone(phone) });
   }, [phone, requestOtpMut]);
 
+  /** Resend = the same request-otp contract; the backend owns pacing. */
+  const handleResendOtp = useCallback(() => {
+    setTopError(null);
+    setResentNotice(null);
+    if (!isValidPhone(phone)) {
+      setPhoneError("شماره موبایل معتبر نیست.");
+      return;
+    }
+    requestOtpMut.mutate({ phone: normalizePhone(phone) });
+  }, [phone, requestOtpMut]);
+
   const handleVerifyOtp = useCallback(() => {
     setTopError(null);
-    if (otp.length !== 6) {
-      setOtpError("کد تأیید باید ۶ رقم باشد.");
+    if (!otpComplete) {
+      setOtpError("کد تأیید ۶ رقمی را کامل وارد کنید.");
       return;
     }
     setOtpError(undefined);
     verifyOtpMut.mutate({ phone: normalizePhone(phone), code: otp });
-  }, [otp, phone, verifyOtpMut]);
+  }, [otp, otpComplete, phone, verifyOtpMut]);
 
   const devLoginMut = useDevLogin({
     onSuccess: (data) => {
       void handleLoginSuccess(data);
     },
     onError: (err) => {
-      console.warn("DEV LOGIN FAILED:", err);
+      // __DEV__-only flow; the log must still stay free of payload contents.
+      console.warn("DEV LOGIN FAILED");
       handleApiError(err);
     }
   });
@@ -147,6 +200,9 @@ export function LoginScreen() {
   const handleDevSkip = useCallback(() => {
     devLoginMut.mutate();
   }, [devLoginMut]);
+
+  const verifying = verifyOtpMut.isPending;
+  const requesting = requestOtpMut.isPending;
 
   return (
     <Screen scrollable keyboardAvoiding>
@@ -185,14 +241,14 @@ export function LoginScreen() {
             error={phoneError}
             keyboardType="phone-pad"
             autoCapitalize="none"
-            editable={!requestOtpMut.isPending}
+            editable={!requesting}
           />
           <Spacer size={24} />
           <Button
             title="دریافت کد تأیید"
             onPress={handleRequestOtp}
-            loading={requestOtpMut.isPending}
-            disabled={requestOtpMut.isPending}
+            loading={requesting}
+            disabled={requesting}
             fullWidth
             size="lg"
           />
@@ -209,36 +265,71 @@ export function LoginScreen() {
               />
             </>
           )}
+          <Spacer size={24} />
+          <AuthFooterLink
+            prompt="حساب ندارید؟"
+            actionLabel="ثبت‌نام"
+            onPress={() => navigation.navigate(Routes.Auth.Register)}
+          />
+          <Spacer size={12} />
+          <AuthFooterLink
+            prompt="رمز عبور خود را فراموش کرده‌اید؟"
+            actionLabel="بازیابی رمز عبور"
+            onPress={() => navigation.navigate(Routes.Auth.ForgotPassword)}
+          />
         </>
       ) : (
         <>
-          <Input
-            label="کد تأیید"
-            placeholder="_ _ _ _ _ _"
+          <AppText variant="bodySm" color="secondary" align="center">
+            {`کد تأیید به شماره ${maskPhone(phone)} ارسال شد.`}
+          </AppText>
+          <Spacer size={16} />
+          <CodeInput
             value={otp}
-            onChangeText={(v) => {
+            onChange={(v) => {
               setOtp(v);
+              setOtpComplete(/^\d{6}$/.test(v));
               if (otpError) setOtpError(undefined);
             }}
             error={otpError}
-            keyboardType="number-pad"
-            maxLength={6}
-            editable={!verifyOtpMut.isPending}
-            textAlign="center"
+            disabled={verifying}
+            accessibilityLabel="کد تأیید"
+            otpAutofill
           />
           <Spacer size={24} />
           <Button
             title="تأیید و ورود"
             onPress={handleVerifyOtp}
-            loading={verifyOtpMut.isPending}
-            disabled={verifyOtpMut.isPending}
+            loading={verifying}
+            disabled={verifying}
             fullWidth
             size="lg"
           />
           <Spacer size={16} />
           <Button
+            title={requesting ? "در حال ارسال…" : "ارسال مجدد کد"}
+            onPress={handleResendOtp}
+            variant="ghost"
+            fullWidth
+            size="md"
+            loading={requesting}
+            disabled={requesting || verifying}
+          />
+          {resentNotice ? (
+            <>
+              <Spacer size={8} />
+              <AppText variant="bodySm" color="success" align="center">
+                {resentNotice}
+              </AppText>
+            </>
+          ) : null}
+          <Spacer size={16} />
+          <Button
             title="ویرایش شماره"
-            onPress={() => setStep("phone")}
+            onPress={() => {
+              setStep("phone");
+              setResentNotice(null);
+            }}
             variant="ghost"
             fullWidth
             size="md"

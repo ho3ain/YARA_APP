@@ -1,6 +1,6 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -14,9 +14,17 @@ type ErrorBannerProps = {
 
   /** Optional callback when the close icon is pressed. */
   onDismiss?: () => void;
+
+  /**
+   * Optional recovery action (e.g. «تلاش دوباره»), rendered as an inline
+   * pressable label under the message. Added Phase 7: an error the user can
+   * act on must carry its action in the same surface.
+   */
+  actionLabel?: string;
+  onAction?: () => void;
 };
 
-export function ErrorBanner({ message, detail, onDismiss }: ErrorBannerProps) {
+export function ErrorBanner({ message, detail, onDismiss, actionLabel, onAction }: ErrorBannerProps) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -75,6 +83,19 @@ export function ErrorBanner({ message, detail, onDismiss }: ErrorBannerProps) {
           </>
         ) : null}
       </View>
+      {actionLabel && onAction ? (
+        <Pressable
+          onPress={onAction}
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          hitSlop={8}
+          style={({ pressed }) => ({ opacity: pressed ? theme.motion.pressed.opacity : 1, alignSelf: "flex-start", marginTop: theme.spacing.sm })}
+        >
+          <AppText variant="labelMd" color="error" style={{ fontWeight: "600" }}>
+            {actionLabel}
+          </AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

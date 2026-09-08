@@ -1,27 +1,63 @@
 import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
+import { Button } from "@/src/components/ui/Button";
+import { Input } from "@/src/components/ui/Input";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Pressable, Alert } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { RouteProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useTodayReminders, useUpdateOccurrence } from "../hooks/useReminders";
+import { ReminderTimePickerModal } from "@/src/features/reminder/components/time-picker/ReminderTimePickerModal";
+import type { TimeValue } from "@/src/features/treatment/types/timePicker";
+import { formatTimeValue } from "@/src/features/treatment/utils/timePicker";
+import { toPersianDigits } from "@/src/utils/digits";
 import {
   deviceIs24Hour,
   formatClockTime,
   selectRecordedAt,
-  toPersianDigits,
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 
+/** The note limit this screen has always enforced (no different contract limit exists). */
+const NOTE_MAX_LENGTH = 150;
+
+/** «HH:mm» from an occurrence instant, in 24h — the value the picker seeds from. */
+function toPickerSeed(instant?: string | null): TimeValue | null {
+  if (!instant) return null;
+  const date = new Date(instant);
+  if (Number.isNaN(date.getTime())) return null;
+  return { hour: date.getHours(), minute: date.getMinutes() };
+}
+
+/**
+ * Occurrence detail & edit.
+ *
+ * Phase 7 repair (UX-013/026): time entry was a free-text «HH:mm» input with
+ * `Alert.alert` validation, while the app already owns a canonical, tested
+ * clock picker. Now:
+ *  - time is a canonical read-only field that opens `ReminderTimePickerModal`
+ *    (the same dialog every reminder/medication field uses — one picker, not a
+ *    second one);
+ *  - dose and note use the canonical `Input` with inline, field-adjacent
+ *    validation and a Persian digit counter — `Alert.alert` is gone;
+ *  - save is the canonical `Button` (pending replaces the label, duplicate
+ *    submission impossible); a failed save keeps every entered value and shows
+ *    a classified Persian banner with an in-place retry.
+ */
 export function ReminderOccurrenceDetailScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const navigation = useNavigation();
-  const route = useRoute<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.ReminderDetail">>();
+  type DetailRoute = RouteProp<TodayStackParamList, "Today.ReminderDetail">;
+  const route = useRoute<DetailRoute>();
   const { occurrenceId } = route.params;
 
   const { data: reminders } = useTodayReminders(); // should probably fetch from cache
@@ -47,16 +83,17 @@ export function ReminderOccurrenceDetailScreen() {
         timePolicy,
       ) ?? planTime
     : undefined;
-  // The field edits a 24-hour value because that is what the parser below
-  // accepts; what the user is *shown* as the readable form is their own clock
-  // format — previously this read `toLocaleTimeString('fa-IR')`, i.e. the device
-  // locale, which ignored the setting entirely.
-  const [time, setTime] = useState(() => {
-    if (!planTime) return "";
-    const date = new Date(planTime);
-    if (Number.isNaN(date.getTime())) return "";
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  });
+
+  // The picker edits a TimeValue; what the user is *shown* as the readable
+  // form is their own clock format — previously this screen read the device
+  // locale instead of the account setting.
+  const [timeValue, setTimeValue] = useState<TimeValue | null>(() =>
+    toPickerSeed(recordTime ?? occurrence?.due_at),
+  );
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [timeError, setTimeError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const readableTime = recordTime
     ? formatClockTime(recordTime, {
         clockFormat,
@@ -75,24 +112,22 @@ export function ReminderOccurrenceDetailScreen() {
   }
 
   const handleSave = () => {
-    if (note.length > 150) {
-      Alert.alert("خطا", "طول یادداشت نمی‌تواند بیشتر از 150 کاراکتر باشد");
-      return;
-    }
+    setSaveError(null);
 
-    let parsedTime = undefined;
-    if (time.match(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/)) {
-      const [h, m] = time.split(':');
-      // Editing starts from the instant the row is actually about, so an
-      // "actual"-time account does not overwrite its own record time with a
-      // shifted version of the scheduled one.
-      const d = new Date(recordTime ?? occurrence.due_at);
-      d.setHours(parseInt(h, 10), parseInt(m, 10), 0, 0);
-      parsedTime = d.toISOString();
-    } else if (time) {
-      Alert.alert("خطا", "فرمت زمان نامعتبر است (ساعت:دقیقه)");
+    // Inline validation, adjacent to the field — never a console-only or
+    // dialog-only response.
+    if (!timeValue) {
+      setTimeError("زمان مصرف را انتخاب کنید.");
       return;
     }
+    setTimeError(null);
+
+    const [h, m] = formatTimeValue(timeValue).split(":").map(Number);
+    // Editing starts from the instant the row is actually about, so an
+    // "actual"-time account does not overwrite its own record time with a
+    // shifted version of the scheduled one.
+    const d = new Date(recordTime ?? occurrence.due_at);
+    d.setHours(h, m, 0, 0);
 
     updateMutation.mutate(
       {
@@ -100,13 +135,17 @@ export function ReminderOccurrenceDetailScreen() {
         payload: {
           note,
           override_dose: dose,
-          override_time: parsedTime
-        }
+          override_time: d.toISOString(),
+        },
       },
       {
         onSuccess: () => navigation.goBack(),
-        onError: () => Alert.alert("خطا", "ذخیره تغییرات با مشکل مواجه شد")
-      }
+        onError: () => {
+          // Every entered value stays on screen; the failure is classified,
+          // visible Persian — and the banner carries the retry action.
+          setSaveError("ذخیره تغییرات ناموفق بود. اتصال خود را بررسی کنید و دوباره تلاش کنید.");
+        },
+      },
     );
   };
 
@@ -117,32 +156,55 @@ export function ReminderOccurrenceDetailScreen() {
           <AppIcon name="X" size={24} color={theme.colors.text.primary} />
         </Pressable>
         <AppText variant="headingMd" weight="bold">ویرایش یادآور</AppText>
-        <Pressable onPress={handleSave} disabled={updateMutation.isPending}>
-          {updateMutation.isPending ? (
-            <Spinner />
-          ) : (
-            <AppText variant="bodyMd" weight="bold" color="primary">ذخیره</AppText>
-          )}
-        </Pressable>
+        <View style={styles.iconBtn} />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {saveError ? (
+          <View style={styles.saveErrorWrap}>
+            <ErrorBanner
+              message={saveError}
+              actionLabel="تلاش دوباره"
+              onAction={handleSave}
+              onDismiss={() => setSaveError(null)}
+            />
+          </View>
+        ) : null}
+
         <AppText variant="bodyMd" weight="bold" style={styles.label}>زمان مصرف</AppText>
-        <TextInput
-          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: theme.spacing.xxl, textAlign: 'center' }]}
-          placeholder="HH:mm"
-          placeholderTextColor={theme.colors.text.tertiary}
-          value={time}
-          onChangeText={setTime}
-          keyboardType="numbers-and-punctuation"
-        />
+        <Pressable
+          onPress={() => setPickerVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`زمان مصرف، ${timeValue ? formatTimeValue(timeValue) : "انتخاب نشده"}. برای تغییر فعال کنید.`}
+          style={({ pressed }) => [
+            styles.timeField,
+            pressed && { opacity: theme.motion.pressed.opacity },
+          ]}
+        >
+          <AppText variant="bodyLg" weight="medium" color="primary">
+            {timeValue
+              ? (() => {
+                  const shown = formatClockTime(
+                    (() => {
+                      const base = new Date(recordTime ?? occurrence.due_at);
+                      base.setHours(timeValue.hour, timeValue.minute, 0, 0);
+                      return base.toISOString();
+                    })(),
+                    { clockFormat, deviceIs24Hour: deviceIs24Hour() },
+                  );
+                  return `${toPersianDigits(shown.time)}${shown.period ? ` ${shown.period}` : ""}`;
+                })()
+              : "انتخاب زمان"}
+          </AppText>
+          <AppIcon name="Clock" size={theme.icons.md} color={theme.colors.text.secondary} />
+        </Pressable>
+        {timeError ? (
+          <AppText variant="captionMd" color="error" style={styles.fieldError}>
+            {timeError}
+          </AppText>
+        ) : null}
         {readableTime ? (
-          <AppText
-            variant="captionMd"
-            color="tertiary"
-            align="center"
-            style={{ marginTop: -18, marginBottom: theme.spacing.md }}
-          >
+          <AppText variant="captionMd" color="tertiary" style={styles.readableLine}>
             {`نمایش در برنامه: ${toPersianDigits(readableTime.time)}${readableTime.period ? ` ${readableTime.period}` : ""}`}
             {timePolicy === "actual"
               ? " · بر پایهٔ زمان ثبت"
@@ -150,41 +212,56 @@ export function ReminderOccurrenceDetailScreen() {
           </AppText>
         ) : null}
 
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>مقدار مصرف</AppText>
-        <TextInput
-          style={[styles.input, { backgroundColor: theme.colors.background.secondary, color: theme.colors.text.primary, height: 48, minHeight: 48, marginBottom: theme.spacing.xxl }]}
+        <Input
+          label="مقدار مصرف"
           placeholder="مثلاً: ۱ قرص"
-          placeholderTextColor={theme.colors.text.tertiary}
           value={dose}
           onChangeText={setDose}
+          editable={!updateMutation.isPending}
         />
 
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>یادداشت</AppText>
-        <TextInput
-          style={[
-            styles.input, 
-            { 
-              backgroundColor: theme.colors.background.secondary,
-              color: theme.colors.text.primary,
-              borderColor: note.length > 150 ? theme.colors.status?.error : theme.colors.border.secondary
-            }
-          ]}
-          multiline
-          textAlignVertical="top"
+        <View style={styles.noteGap} />
+
+        <Input
+          label="یادداشت"
           placeholder="یادداشت خود را بنویسید..."
-          placeholderTextColor={theme.colors.text.tertiary}
           value={note}
-          onChangeText={setNote}
+          onChangeText={(text) => setNote(text.slice(0, NOTE_MAX_LENGTH + 50))}
+          multiline
+          editable={!updateMutation.isPending}
+          error={note.length > NOTE_MAX_LENGTH ? `یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد` : undefined}
         />
-        <AppText 
-          variant="captionSm" 
-          color={note.length > 150 ? "error" : "tertiary"} 
+        <AppText
+          variant="captionSm"
+          color={note.length > NOTE_MAX_LENGTH ? "error" : "tertiary"}
           align="left"
-          style={{ marginTop: theme.spacing.xs }}
+          style={styles.counter}
         >
-          {note.length} / 150
+          {`${toPersianDigits(note.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
         </AppText>
-      </View>
+
+        <Button
+          title="ذخیره تغییرات"
+          onPress={handleSave}
+          loading={updateMutation.isPending}
+          disabled={updateMutation.isPending || note.length > NOTE_MAX_LENGTH}
+          fullWidth
+          size="lg"
+          style={styles.saveBtn}
+        />
+      </ScrollView>
+
+      <ReminderTimePickerModal
+        visible={pickerVisible}
+        value={timeValue}
+        title="زمان مصرف"
+        onCancel={() => setPickerVisible(false)}
+        onConfirm={(value) => {
+          setTimeValue(value);
+          setTimeError(null);
+          setPickerVisible(false);
+        }}
+      />
     </Screen>
   );
 }
@@ -197,17 +274,26 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(0,0,0,0.05)'
+      borderBottomColor: theme.colors.border.secondary,
     },
-    iconBtn: { padding: theme.spacing.xs },
-    content: { padding: theme.spacing.lg },
+    iconBtn: { padding: theme.spacing.xs, minWidth: 40, alignItems: 'center' },
+    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl },
+    saveErrorWrap: { marginBottom: theme.spacing.lg },
     label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
-    input: {
+    timeField: {
+      flexDirection: 'row-reverse',
+      justifyContent: 'space-between',
+      alignItems: 'center',
       borderWidth: 1,
+      borderColor: theme.colors.border.primary,
       borderRadius: theme.radius.md,
-      padding: theme.spacing.md,
-      textAlign: 'right',
-      fontFamily: 'IRANSansX', // or proper theme font
-      minHeight: 100,
-    }
+      backgroundColor: theme.colors.background.surface,
+      paddingHorizontal: theme.spacing.md,
+      height: 48,
+    },
+    fieldError: { marginTop: theme.spacing.xs, textAlign: 'right' },
+    readableLine: { marginTop: theme.spacing.sm, textAlign: 'right' },
+    noteGap: { height: theme.spacing.lg },
+    counter: { marginTop: theme.spacing.xs },
+    saveBtn: { marginTop: theme.spacing.xl },
   });

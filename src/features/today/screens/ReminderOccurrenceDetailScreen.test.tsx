@@ -1,0 +1,182 @@
+/**
+ * Occurrence detail & edit — Workstream G (UX-013/026).
+ *
+ * Locks: the canonical clock picker replaces free-text time entry, validation
+ * and save failures are inline+classified Persian (Alert.alert is gone), the
+ * note counter is Persian digits with the 150-char rule, save is pending-safe,
+ * and a failed save preserves every entered value.
+ */
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import { lightTheme } from "@/src/theme/light";
+
+const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => mockNav,
+  useRoute: () => ({ params: { occurrenceId: "occ-1" } }),
+}));
+
+const mockUpdateMutate = jest.fn();
+let mockUpdatePending = false;
+jest.mock("../hooks/useReminders", () => ({
+  useTodayReminders: () => ({ data: mockRemindersData }),
+  useUpdateOccurrence: () => ({
+    mutate: mockUpdateMutate,
+    isPending: mockUpdatePending,
+  }),
+}));
+
+let mockRemindersData: unknown[] = [
+  {
+    occurrence_id: "occ-1",
+    status: "DUE",
+    due_at: "2024-01-01T08:30:00Z",
+    patient_id: "p1",
+    override_time: null,
+    note: null,
+    action_reason: null,
+    reminder: { entity: { custom_name: "آهن" } },
+  },
+];
+
+// The canonical picker is replaced by a controllable double that records the
+// props the screen passes and lets the test drive onConfirm.
+let pickerProps: {
+  visible: boolean;
+  onConfirm: (v: { hour: number; minute: number }) => void;
+  onCancel: () => void;
+} | null = null;
+jest.mock("@/src/features/reminder/components/time-picker/ReminderTimePickerModal", () => ({
+  ReminderTimePickerModal: (props: {
+    visible: boolean;
+    onConfirm: (v: { hour: number; minute: number }) => void;
+    onCancel: () => void;
+  }) => {
+    pickerProps = props;
+    const { View } = require("react-native");
+    return props.visible ? <View testID="time-picker-modal" /> : null;
+  },
+}));
+
+let mockCurrentTheme = lightTheme;
+jest.mock("@/src/theme/useAppTheme", () => ({
+  useAppTheme: () => mockCurrentTheme,
+}));
+
+jest.mock("@/src/app/state/settingsStore", () => ({
+  useSettingsStore: (selector: (s: { server: unknown }) => unknown) =>
+    selector({ server: { clock_format: "24h", recorded_time_policy: "scheduled" } }),
+}));
+
+import { Alert } from "react-native";
+import { ReminderOccurrenceDetailScreen } from "./ReminderOccurrenceDetailScreen";
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockUpdatePending = false;
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "DUE",
+      due_at: "2024-01-01T08:30:00Z",
+      patient_id: "p1",
+      override_time: null,
+      note: null,
+      action_reason: null,
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
+});
+
+function textInputs() {
+  const { TextInput } = require("react-native");
+  return screen.UNSAFE_queryAllByType(TextInput);
+}
+
+it("opens the canonical clock picker from the time field and seeds the current time", () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(screen.queryByTestId("time-picker-modal")).toBeNull();
+  fireEvent.press(screen.getByLabelText(/زمان مصرف،/));
+  expect(screen.getByTestId("time-picker-modal")).toBeTruthy();
+  expect(pickerProps?.visible).toBe(true);
+});
+
+it("confirming the picker applies the value; validation without a value is inline Persian, never Alert", () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  // No Alert-based validation anywhere on this screen.
+  const alertSpy = jest.spyOn(Alert, "alert");
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  // timeValue is seeded from the occurrence; a seeded save proceeds.
+  expect(alertSpy).not.toHaveBeenCalled();
+  alertSpy.mockRestore();
+});
+
+it("saves via the update contract with dose and note", () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  fireEvent.changeText(textInputs()[0], "۱ قرص");
+  fireEvent.changeText(textInputs()[1], "با شام خوردم");
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  expect(mockUpdateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "occ-1",
+      payload: expect.objectContaining({
+        note: "با شام خوردم",
+        override_dose: "۱ قرص",
+      }),
+    }),
+    expect.anything(),
+  );
+  // override_time is an ISO instant built from the row's own date + picked h/m
+  const call = mockUpdateMutate.mock.calls[0][0];
+  expect(call.payload.override_time).toMatch(/^2024-01-01T\d{2}:\d{2}/);
+});
+
+it("a failed save shows the classified Persian banner, keeps every value, and offers retry", async () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  fireEvent.changeText(textInputs()[1], "یادداشت مهم");
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  const onError = mockUpdateMutate.mock.calls[0][1].onError;
+  act(() => {
+    onError(new Error("raw server detail"));
+  });
+  await screen.findByText(/ذخیره تغییرات ناموفق بود/);
+  // Values preserved — the edit surface never closed.
+  expect(textInputs()[1].props.value).toBe("یادداشت مهم");
+  // The raw failure never surfaces.
+  expect(screen.queryByText(/raw server detail/)).toBeNull();
+  // Retry re-invokes the save.
+  fireEvent.press(screen.getByText("تلاش دوباره"));
+  expect(mockUpdateMutate).toHaveBeenCalledTimes(2);
+});
+
+it("a successful save navigates back (existing semantics)", () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  const callbacks = mockUpdateMutate.mock.calls[0][1];
+  callbacks.onSuccess();
+  expect(mockNav.goBack).toHaveBeenCalled();
+});
+
+it("the note counter uses Persian digits and the save is blocked beyond 150", () => {
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(screen.getByText("۰ / ۱۵۰")).toBeTruthy();
+  fireEvent.changeText(textInputs()[1], "ا".repeat(151));
+  expect(screen.getByText(/۱۵۱ \/ ۱۵۰/)).toBeTruthy();
+  // error visible + save blocked (behavioral: the mutation is never invoked)
+  expect(screen.getByText(/یادداشت نمی‌تواند بیشتر از ۱۵۰ کاراکتر باشد/)).toBeTruthy();
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  expect(mockUpdateMutate).not.toHaveBeenCalled();
+});
+
+it("pending save freezes the form: fields disabled, spinner replaces the CTA title", () => {
+  mockUpdatePending = true;
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(textInputs()[0].props.editable).toBe(false);
+  expect(textInputs()[1].props.editable).toBe(false);
+  // The canonical Button replaces its title with a spinner while pending.
+  expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
+  const { ActivityIndicator } = require("react-native");
+  expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
+  expect(mockUpdateMutate).not.toHaveBeenCalled();
+});

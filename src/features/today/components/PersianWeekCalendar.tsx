@@ -5,8 +5,11 @@ import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toJalaali } from "@/src/shared/calendar/jalaliDate";
+import { toPersianDigits } from "@/src/lib/settings/format";
 
 const PERSIAN_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+/** Full day names for accessible labels (short letters are not self-explanatory to SR). */
+const PERSIAN_DAY_NAMES = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
 interface Props {
@@ -60,7 +63,7 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
           <AppIcon name="ChevronRight" size={20} color={theme.colors.text.secondary} />
         </Pressable>
         <AppText variant="bodyMd" weight="bold">
-          {MONTHS[currentJalali.jm - 1]} {currentJalali.jy}
+          {`${MONTHS[currentJalali.jm - 1]} ${toPersianDigits(currentJalali.jy)}`}
         </AppText>
         <Pressable onPress={handleNextWeek} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="هفته بعد">
           <AppIcon name="ChevronLeft" size={20} color={theme.colors.text.secondary} />
@@ -77,6 +80,9 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
             <Pressable
               key={i}
               onPress={() => onSelectDate(date)}
+              accessibilityRole="button"
+              accessibilityLabel={`انتخاب روز ${PERSIAN_DAY_NAMES[i]} ${toPersianDigits(jalali.jd)} ${MONTHS[jalali.jm - 1]}`}
+              accessibilityState={{ selected: isSelected }}
               style={[
                 styles.dayCol,
                 isSelected && { backgroundColor: theme.colors.action.primary, borderRadius: theme.radius.md }
@@ -94,7 +100,7 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
                 weight="bold"
                 color={isSelected ? "inverse" : isDateToday ? "primary" : "secondary"}
               >
-                {jalali.jd}
+                {toPersianDigits(jalali.jd)}
               </AppText>
             </Pressable>
           );
@@ -144,6 +150,6 @@ const createStyles = (theme: AppTheme) =>
       paddingVertical: 6,
       paddingHorizontal: theme.spacing.lg,
       borderRadius: theme.radius.lg,
-      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+      backgroundColor: theme.colors.action.primarySoft,
     }
   });

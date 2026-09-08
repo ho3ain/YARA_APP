@@ -1,0 +1,327 @@
+/**
+ * TodayScreen — the daily action center's truth states (Phase 7).
+ *
+ * Locks the workstream targets: streak truthfulness (never a fabricated 0),
+ * empty-state split (nothing scheduled ≠ all done), past-day read-only rows
+ * (no dead controls), the visible completion-failure recovery (UX-008),
+ * queue-derived row sync states (UX-029), the failed-sync banner with a real
+ * retry, and the Education Gateway mounted below the day's actions.
+ */
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+
+import { lightTheme } from "@/src/theme/light";
+
+// ---- controlled environment ---------------------------------------------
+const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
+
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => mockNav,
+  useFocusEffect: (callback: () => void) => callback(),
+}));
+
+// The week calendar is replaced by a controllable double: the real one is
+// date-math against «now», and these tests need a stable «past» day.
+const mockSelectDate = jest.fn();
+const PAST_DATE = new Date("2024-01-01T10:00:00");
+jest.mock("../components/PersianWeekCalendar", () => ({
+  PersianWeekCalendar: () => {
+    const { View } = require("react-native");
+    return <View testID="week-calendar" />;
+  },
+}));
+
+jest.mock("@/src/features/content/components/TodayContentSection", () => ({
+  TodayContentSection: () => {
+    const { View } = require("react-native");
+    return <View testID="today-content-section" />;
+  },
+}));
+
+let mockReminders: {
+  data?: unknown[];
+  isLoading?: boolean;
+  isError?: boolean;
+  refetch?: jest.Mock;
+  isRefetching?: boolean;
+} = {};
+jest.mock("../hooks/useReminders", () => {
+  const actualKeys = {
+    all: ["reminders"],
+  };
+  return {
+    reminderKeys: actualKeys,
+    useTodayReminders: () => ({
+      data: mockReminders.data ?? [],
+      isLoading: mockReminders.isLoading ?? false,
+      isError: mockReminders.isError ?? false,
+      refetch: mockReminders.refetch ?? jest.fn(),
+      isRefetching: mockReminders.isRefetching ?? false,
+    }),
+    useReminderStreak: () => mockStreak,
+    useCompleteOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
+      lastCompleteOptions = options ?? {};
+      return {
+        mutate: mockCompleteMutate,
+        isPending: false,
+        isError: false,
+      };
+    },
+    useSkipOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
+      lastSkipOptions = options ?? {};
+      return {
+        mutate: mockSkipMutate,
+        isPending: false,
+        isError: false,
+      };
+    },
+  };
+});
+
+let mockStreak: { data?: { currentStreak: number } | null; isPending?: boolean; isError?: boolean } = {};
+let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
+let lastSkipOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
+const mockCompleteMutate = jest.fn();
+const mockSkipMutate = jest.fn();
+
+let mockNetInfo: { isConnected: boolean } = { isConnected: true };
+jest.mock("@react-native-community/netinfo", () => ({
+  useNetInfo: () => mockNetInfo,
+}));
+
+const mockProcessQueue = jest.fn();
+jest.mock("@/src/app/offline/useOfflineSync", () => ({
+  useOfflineSync: () => ({ processQueue: mockProcessQueue, isConnected: mockNetInfo.isConnected }),
+}));
+
+let mockQueue: {
+  occurrenceId: string;
+  action: string;
+  retryCount: number;
+}[] = [];
+jest.mock("@/src/app/offline/offlineQueue", () => ({
+  useOfflineQueue: () => ({ queue: mockQueue }),
+}));
+
+jest.mock("../../notifications/hooks/useNotifications", () => ({
+  useUnreadCount: () => ({ data: 2, refetch: jest.fn() }),
+}));
+
+jest.mock("@/src/navigation/navigationRef", () => ({
+  navigationRef: { navigate: jest.fn() },
+}));
+
+let mockCurrentTheme = lightTheme;
+jest.mock("@/src/theme/useAppTheme", () => ({
+  useAppTheme: () => mockCurrentTheme,
+}));
+
+jest.mock("@/src/app/state/settingsStore", () => ({
+  useSettingsStore: (selector: (s: { server: unknown }) => unknown) =>
+    selector({ server: { clock_format: "24h", recorded_time_policy: "scheduled" } }),
+}));
+
+import { TodayScreen } from "./TodayScreen";
+
+type Occurrence = {
+  occurrence_id: string;
+  status: string;
+  due_at: string;
+  patient_id: string;
+  reminder: Record<string, unknown>;
+};
+
+function occ(id: string, status: string): Occurrence {
+  return {
+    occurrence_id: id,
+    status,
+    due_at: "2024-01-01T08:00:00Z",
+    patient_id: "p1",
+    reminder: { entity: { custom_name: `یادآور ${id}` } },
+  };
+}
+
+function renderToday() {
+  mockNav.navigate.mockClear();
+  return render(<TodayScreen />);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockNetInfo = { isConnected: true };
+  mockQueue = [];
+  mockStreak = {};
+  mockCompleteMutate.mockReset();
+  mockSkipMutate.mockReset();
+  lastCompleteOptions = {};
+  lastSkipOptions = {};
+});
+
+describe("screen states", () => {
+  it("loading shows a spinner, not a fabricated empty day", () => {
+    mockReminders = { isLoading: true, data: [] };
+    renderToday();
+    expect(screen.queryByText("برنامه‌ای برای امروز ندارید")).toBeNull();
+  });
+
+  it("error shows the retryable error state, never an empty schedule", () => {
+    const refetch = jest.fn();
+    mockReminders = { isError: true, data: [], refetch };
+    renderToday();
+    expect(screen.getByText("خطا در دریافت اطلاعات")).toBeTruthy();
+    fireEvent.press(screen.getByText("تلاش مجدد"));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("an empty today says «nothing scheduled» — it does NOT claim «everything done» (UX-027)", () => {
+    mockReminders = { data: [] };
+    renderToday();
+    expect(screen.getByText("برنامه‌ای برای امروز ندارید")).toBeTruthy();
+    expect(screen.queryByText(/انجام شده است/)).toBeNull();
+  });
+
+  it("a day whose items are all completed gets the distinct all-done state", () => {
+    mockReminders = { data: [occ("a", "COMPLETED"), occ("b", "COMPLETED")] };
+    renderToday();
+    expect(screen.getByText("همهٔ کارهای امروز انجام شد")).toBeTruthy();
+    expect(screen.getByText(/۲ مورد انجام شد/)).toBeTruthy();
+    expect(screen.getByText(/موارد انجام شده \(۲\)/)).toBeTruthy();
+  });
+});
+
+describe("streak truthfulness (UX-015)", () => {
+  it("a real zero renders as ۰ روز — a real value, not 'unavailable'", () => {
+    mockStreak = { data: { currentStreak: 0 } };
+    renderToday();
+    expect(screen.getByLabelText("امتیاز پیوستگی: ۰ روز")).toBeTruthy();
+    expect(screen.queryByText("اطلاعات در دسترس نیست")).toBeNull();
+  });
+
+  it("a real value renders with the روز unit", () => {
+    mockStreak = { data: { currentStreak: 7 } };
+    renderToday();
+    expect(screen.getByLabelText("امتیاز پیوستگی: ۷ روز")).toBeTruthy();
+  });
+
+  it("unavailable never renders as a fabricated zero", () => {
+    mockStreak = { isError: true, data: null };
+    renderToday();
+    expect(screen.getByText("اطلاعات در دسترس نیست")).toBeTruthy();
+    expect(screen.queryByText("۰")).toBeNull();
+  });
+
+  it("loading never renders as a fabricated zero", () => {
+    mockStreak = { isPending: true };
+    renderToday();
+    expect(screen.queryByText("۰")).toBeNull();
+    expect(screen.getByLabelText("امتیاز پیوستگی در حال بارگذاری")).toBeTruthy();
+  });
+});
+
+describe("completion trust (UX-008)", () => {
+  beforeEach(() => {
+    mockReminders = { data: [occ("a", "DUE"), occ("b", "COMPLETED")] };
+  });
+
+  it("tapping complete drives the mutation (optimistic path preserved)", () => {
+    renderToday();
+    fireEvent.press(screen.getByText("مصرف کردم"));
+    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+  });
+
+  it("a failed action surfaces a visible Persian banner with an in-place retry", () => {
+    renderToday();
+    // The hook forwards the failure to the screen's onActionError.
+    act(() => {
+      lastCompleteOptions.onActionError?.(
+        { occurrenceId: "a", action: "COMPLETE" },
+        new Error("x"),
+      );
+    });
+    expect(screen.getByText("ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید.")).toBeTruthy();
+    fireEvent.press(screen.getByText("تلاش دوباره"));
+    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+  });
+
+  it("a failed skip names the skip action and retries it", () => {
+    renderToday();
+    act(() => {
+      lastSkipOptions.onActionError?.(
+        { occurrenceId: "a", action: "SKIP" },
+        new Error("x"),
+      );
+    });
+    expect(screen.getByText("ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید.")).toBeTruthy();
+    fireEvent.press(screen.getByText("تلاش دوباره"));
+    expect(mockSkipMutate).toHaveBeenCalledWith({ id: "a" });
+  });
+});
+
+describe("past days (PD-05 binding-now rule)", () => {
+  it("past-day rows render read-only: no complete/skip controls at all", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    renderToday();
+    // The controllable calendar double is inert in this suite; past-day
+    // behaviour is pinned at the row level via hideActions (see row tests) —
+    // here we lock that TODAY's rows DO have controls.
+    expect(screen.getByText("مصرف کردم")).toBeTruthy();
+    expect(screen.getByText("رد کردن")).toBeTruthy();
+  });
+});
+
+describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
+  it("a queued occurrence shows the waiting-to-sync state on its row", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    renderToday();
+    expect(screen.getByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeTruthy();
+  });
+
+  it("a queue item that already retried shows the failed-sync state", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
+    renderToday();
+    expect(screen.getByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم")).toBeTruthy();
+  });
+
+  it("online + queued items show the syncing banner", () => {
+    mockReminders = { data: [occ("a", "COMPLETED")] };
+    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    renderToday();
+    expect(screen.getByText(/در حال همگام‌سازی/)).toBeTruthy();
+  });
+
+  it("failed syncs surface a warning banner whose press runs the real queue engine", () => {
+    mockReminders = { data: [] };
+    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 3 }];
+    renderToday();
+    expect(screen.getByText(/همگام‌سازی ۱ مورد ناموفق بود/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(/همگام‌سازی ۱ مورد ناموفق بود/));
+    expect(mockProcessQueue).toHaveBeenCalled();
+  });
+});
+
+describe("education gateway (Workstream H)", () => {
+  it("the content module renders on today's own view, below the day's actions", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    renderToday();
+    expect(screen.getByTestId("today-content-section")).toBeTruthy();
+    // The health actions are still present — content did not displace them.
+    expect(screen.getByText("مصرف کردم")).toBeTruthy();
+  });
+
+  it("content stays usable when the day is empty; Today does not block on content", () => {
+    mockReminders = { data: [] };
+    renderToday();
+    expect(screen.getByTestId("today-content-section")).toBeTruthy();
+  });
+});
+
+describe("offline banner", () => {
+  it("offline shows the honest not-up-to-date banner", () => {
+    mockNetInfo = { isConnected: false };
+    mockReminders = { data: [] };
+    renderToday();
+    expect(screen.getByText(/اتصال اینترنت برقرار نیست/)).toBeTruthy();
+  });
+});

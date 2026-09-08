@@ -208,6 +208,8 @@ export type TreatmentStackParamList = {
  */
 export type AccountStackParamList = {
   [Routes.Account.Onboarding]: undefined;
+  /** Phase 8: optional connection question — the last onboarding step. */
+  [Routes.Account.ConnectOptional]: undefined;
   [Routes.Account.CreatePatient]: undefined;
   [Routes.Account.EditPatient]: undefined;
   [Routes.Account.CreateCaregiver]: undefined;
@@ -265,6 +267,8 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   [Routes.Root.Loading]: undefined;
+  /** Phase 8 first-run intro (device-scoped). */
+  [Routes.Root.Intro]: undefined;
   [Routes.Root.Auth]: NavigatorScreenParams<AuthStackParamList>;
   [Routes.Root.Pin]: undefined;
   [Routes.Root.Account]: NavigatorScreenParams<AccountStackParamList>;

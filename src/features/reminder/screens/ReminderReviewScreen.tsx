@@ -2,10 +2,13 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, View, ActivityIndicator, Alert } from "react-native";
+import { StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 
 import { AppText } from "@/src/components/ui/AppText";
-import { Routes } from "@/src/navigation";
+
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
+import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors";import { Routes } from "@/src/navigation";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
@@ -31,7 +34,7 @@ export function ReminderReviewScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { draft, finalizeDraft } = useReminderDraftStore();
+  const { draft, finalizeDraft, resetDraft } = useReminderDraftStore();
 
   const summaryText = useMemo(() => buildReminderSummary(draft), [draft]);
 
@@ -47,12 +50,16 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createSymptomPlan } = useCreateSymptomPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleConfirm = async () => {
     if (!validation.valid) {
+      // Blocked submit must explain itself (never a silent dead button).
+      setSubmitError("برای ثبت، مراحل قبلی را کامل کنید.");
       console.warn("Reminder validation failed:", validation.errors);
       return;
     }
+    setSubmitError(null);
 
     const finalDraft = finalizeDraft();
     if (!finalDraft) return;
@@ -118,15 +125,25 @@ export function ReminderReviewScreen() {
       } else if (finalDraft.targetType === "measurement" && finalDraft.measurementDetails) {
         const measurement = finalDraft.measurementDetails;
         
-        // Maps Pattern to MeasurementFrequencyType
+        // Maps Pattern to the measurement contract (PD-08). onceDaily and
+        // twiceDaily both persist as a "daily" frequency with a times list.
+        // weekly maps to the contract's explicit weekday list (`week_days`);
+        // the frequency value follows the repo's established
+        // "specific_weekdays" vocabulary (typed string on this DTO —
+        // value flagged for backend confirmation in the report).
         let freq = "daily";
-        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
+        let weekDays: number[] | undefined;
+        if (finalDraft.pattern === "weekly") {
+          freq = "specific_weekdays";
+          weekDays = finalDraft.schedule?.daysOfWeek;
+        }
 
         const planPayload = {
           measurement_definition_id: measurement.definitionId,
           selected_unit_code: measurement.unitCode,
           frequency_type: freq,
           times_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`),
+          ...(weekDays ? { week_days: weekDays } : {}),
           target_config: measurement.targetConfig,
           reminder_enabled: true,
         };
@@ -183,10 +200,17 @@ export function ReminderReviewScreen() {
         // Note: Backend automatically generates reminder
       }
 
+      Toast.show({
+        type: "success",
+        text1: "برنامه ثبت شد",
+        text2: "به فهرست درمان شما اضافه شد.",
+      });
+      resetDraft();
       navigation.navigate(Routes.Treatment.Home);
     } catch (error) {
       console.error("Failed to create plan:", error);
-      Alert.alert("خطا", "ثبت با مشکل مواجه شد. لطفاً دوباره تلاش کنید.");
+      // Human, classified copy — keep the draft so the user can retry (F3/E3).
+      setSubmitError(planSubmitError(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -199,6 +223,12 @@ export function ReminderReviewScreen() {
       submitLabel={isSubmitting ? "در حال ثبت..." : "تایید و ثبت نهایی"}
       submitDisabled={!validation.valid || isSubmitting}
     >
+      {submitError ? (
+        <ErrorBanner
+          message={submitError}
+          onDismiss={() => setSubmitError(null)}
+        />
+      ) : null}
       <View style={styles.section}>
         <AppText variant="headingMd" weight="bold" style={styles.title}>
           مرور و تأیید یادآور

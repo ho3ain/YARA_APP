@@ -1,3 +1,5 @@
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -12,7 +14,6 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Header } from "@/src/components/layout/Header";
 import { IconButton } from "@/src/components/ui/IconButton";
 import { TreatmentSectionCard } from "../components/TreatmentSectionCard";
-import { treatmentMockData } from "../constants/treatmentMockData";
 import { treatmentSections } from "../constants/treatmentSections";
 import type {
   TreatmentExpandedSectionsState,
@@ -38,7 +39,8 @@ export function TreatmentHomeScreen() {
   const navigation = useNavigation<TreatmentHomeNavigationProp>();
 
   const activePerson = useAccountStore((s) => s.activePerson);
-  const { data: medicationsData, isLoading } = usePatientMedications(activePerson?.id);
+  const { data: medicationsData, isLoading, isError, refetch } =
+    usePatientMedications(activePerson?.id);
 
   const realMedicationItems: TreatmentItem[] = useMemo(() => {
     if (!medicationsData) return [];
@@ -66,10 +68,6 @@ export function TreatmentHomeScreen() {
     navigation.navigate(Routes.Treatment.Settings);
   }, [navigation]);
 
-  const handlePressStart = useCallback((sectionId: TreatmentSectionId) => {
-  }, []);
-
-  // اصلاح شده: هدایت به صفحه انتخاب دارو در صورت انتخاب بخش medication
   const handlePressAdd = useCallback(
     (sectionId: TreatmentSectionId) => {
       if (sectionId === "medication") {
@@ -116,6 +114,8 @@ export function TreatmentHomeScreen() {
             icon="Settings"
             size={24}
             onPress={goToSettings}
+            accessibilityRole="button"
+            accessibilityLabel="تنظیمات درمان"
             color={theme.colors.text.primary}
           />
         }
@@ -123,22 +123,36 @@ export function TreatmentHomeScreen() {
 
       <Spacer size={24} />
 
-      {isLoading ? (
+      {isError && !isLoading ? (
+        <ErrorState
+          message="خطا در دریافت برنامه درمان"
+          onRetry={() => void refetch()}
+          retryLabel="تلاش مجدد"
+        />
+      ) : isLoading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing["5xl"] }}>
           <Spinner size="large"/>
         </View>
       ) : (
         treatmentSections.map((section) => {
-          const items = section.id === "medication" ? realMedicationItems : (treatmentMockData[section.id] ?? []);
-          
+          // Truth rule (UX-003): only medication has a read model today — the
+          // other sections render their honest empty state (never mock data).
+          const items =
+            section.id === "medication" ? realMedicationItems : [];
+          const listComingSoon = section.id !== "medication";
+
           return (
             <TreatmentSectionCard
               key={section.id}
               section={section}
               items={items}
+              emptyNote={
+                listComingSoon
+                  ? "نمایش فهرست این بخش به‌زودی اضافه می‌شود."
+                  : undefined
+              }
               isExpanded={expandedSections[section.id]}
               onToggle={() => toggleSection(section.id)}
-              onPressStart={() => handlePressStart(section.id)}
               onPressAdd={() => handlePressAdd(section.id)}
               onPressItem={(item) => handlePressItem(section.id, item)}
             />

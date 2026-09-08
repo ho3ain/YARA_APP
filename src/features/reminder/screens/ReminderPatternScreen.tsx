@@ -13,6 +13,62 @@ import { ReminderPatternCard } from "../forms/ui/cards/ReminderPatternCard";
 import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
 import { ReminderPatternType } from "../types/reminderDraft.types";
+import type { ReminderDraft } from "../types/reminderDraft.types";
+
+/**
+ * PD-08 — pattern/target availability, decided by what the shared creation
+ * contracts can persist truthfully (see REMINDERS-IMPLEMENTATION-REPORT.md):
+ *
+ * - onceDaily / twiceDaily: a times list every domain payload accepts.
+ * - weekly ("روزهای مشخص هفته"): needs an explicit weekday-list field. Only
+ *   the measurement contract has one (`week_days`); the activity/symptom
+ *   frequency enums name a specific-weekdays option but expose no day-list
+ *   field (BACKEND CONTRACT REQUIRED) → unavailable for those targets.
+ * - interval / cyclic: no shared contract represents hourly intervals or
+ *   on/off cycles → unavailable everywhere (documented blocker).
+ */
+function isPatternAvailable(
+  pattern: ReminderPatternType,
+  targetType: ReminderDraft["targetType"],
+): boolean {
+  if (pattern === "onceDaily" || pattern === "twiceDaily") return true;
+  if (pattern === "weekly") return targetType === "measurement";
+  return false;
+}
+
+const PATTERN_UNAVAILABLE_REASONS: Partial<Record<ReminderPatternType, string>> = {
+  weekly: "ثبت روزهای هفته برای این بخش فعلاً در دسترس نیست",
+  interval: "الگوی فاصله زمانی فعلاً در دسترس نیست",
+  cyclic: "الگوی چرخه‌ای فعلاً در دسترس نیست",
+};
+
+const PATTERN_OPTIONS: ReminderPatternType[] = [
+  "onceDaily",
+  "twiceDaily",
+  "interval",
+  "weekly",
+  "cyclic",
+];
+
+const PATTERN_LABELS: Record<ReminderPatternType, string> = {
+  onceDaily: "روزی یکبار",
+  twiceDaily: "روزی دوبار",
+  interval: "فاصله زمانی",
+  weekly: "روزهای هفته",
+  cyclic: "چرخه‌ای",
+  none: "بدون الگو",
+};
+
+// Short human descriptions — the pattern cards previously carried titles only
+// (UX-038).
+const PATTERN_DESCRIPTIONS: Record<ReminderPatternType, string> = {
+  onceDaily: "هر روز در یک ساعت مشخص",
+  twiceDaily: "هر روز در دو ساعت مشخص",
+  interval: "هر چند ساعت یکبار",
+  weekly: "فقط در روزهای انتخابی هفته",
+  cyclic: "چند روز مصرف، چند روز استراحت",
+  none: "بدون زمان‌بندی",
+};
 
 type NavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
@@ -30,7 +86,7 @@ export function ReminderPatternScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { startDraft, setPattern, setMedicationDetails, setMeasurementDetails, setActivityDetails, setSymptomDetails, setRecipient } = useReminderDraftStore();
+  const { draft, startDraft, setPattern, setMedicationDetails, setMeasurementDetails, setActivityDetails, setSymptomDetails, setRecipient } = useReminderDraftStore();
 
   useEffect(() => {
     if (route.params?.targetType) {
@@ -62,6 +118,10 @@ export function ReminderPatternScreen() {
     }
   }, [route.params]);
 
+  // route.params is the entry truth for this flow instance; the effect above
+  // mirrors it into the draft store.
+  const targetType = route.params?.targetType ?? draft.targetType;
+
   const handleSelect = (pattern: ReminderPatternType) => {
     setPattern(pattern);
     navigation.navigate(Routes.Reminder.Details);
@@ -79,26 +139,23 @@ export function ReminderPatternScreen() {
       </View>
 
       <View style={styles.list}>
-        <ReminderPatternCard
-          title="روزی یکبار"
-          onPress={() => handleSelect("onceDaily")}
-        />
-        <ReminderPatternCard
-          title="روزی دوبار"
-          onPress={() => handleSelect("twiceDaily")}
-        />
-        <ReminderPatternCard
-          title="فاصله زمانی"
-          onPress={() => handleSelect("interval")}
-        />
-        <ReminderPatternCard
-          title="روزهای هفته"
-          onPress={() => handleSelect("weekly")}
-        />
-        <ReminderPatternCard
-          title="چرخه‌ای"
-          onPress={() => handleSelect("cyclic")}
-        />
+        {PATTERN_OPTIONS.map(option => {
+          const available = targetType
+            ? isPatternAvailable(option, targetType)
+            : true;
+          return (
+            <ReminderPatternCard
+              key={option}
+              title={PATTERN_LABELS[option]}
+              description={PATTERN_DESCRIPTIONS[option]}
+              onPress={() => handleSelect(option)}
+              disabled={!available}
+              disabledReason={
+                available ? undefined : PATTERN_UNAVAILABLE_REASONS[option]
+              }
+            />
+          );
+        })}
       </View>
     </ReminderScreenLayout>
   );

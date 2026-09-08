@@ -1,14 +1,14 @@
 import React from "react";
 import { OnceDailyForm } from "./patterns/OnceDailyForm";
+import { TwiceDailyForm } from "./patterns/TwiceDailyForm";
 import { WeekdaysForm } from "./patterns/WeekdaysForm";
 import { ReminderPattern } from "./types/pattern.types";
 
 type Props = {
   /**
    * A fully-structured pattern opens its editing form. A bare pattern *name*
-   * (the string the reminder draft store persists) has no form state mapped
-   * yet, so — matching the previous behaviour — nothing is rendered until the
-   * draft→form mapping exists (tracked as a Phase 2 / feature item).
+   * renders nothing — callers map the draft into a structured pattern via
+   * `utils/draftPatternMapping.ts` (PD-03) before rendering this component.
    */
   pattern?: ReminderPattern | string;
   /**
@@ -39,6 +39,15 @@ export function PatternFormRenderer({
     case "onceDaily":
       return (
         <OnceDailyForm
+          value={pattern}
+          onChange={onChange}
+          onValidationChange={onValidationChange}
+        />
+      );
+
+    case "twiceDaily":
+      return (
+        <TwiceDailyForm
           value={pattern}
           onChange={onChange}
           onValidationChange={onValidationChange}

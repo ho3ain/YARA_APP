@@ -5,6 +5,7 @@ import { useAuthStore } from "../state/authStore";
 import { useSettingsStore } from "../state/settingsStore";
 import { usePinStore } from "../state/pinStore";
 import { linkInstallPrincipalToAccount } from "@/src/lib/settings/installPrincipal";
+import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import {
   bootstrapAuth,
   installAuthEventBridge,
@@ -30,6 +31,9 @@ export function useAppBootstrap() {
       // hydrating after the fonts would paint the wrong theme for a frame (which
       // is also how a "dark mode" setting ends up feeling broken).
       void useSettingsStore.getState().hydrate();
+      // The intro flag must be resolved BEFORE the first phase decision:
+      // a returning device must never flash the intro on frame one.
+      await useIntroStore.getState().hydrate();
 
       try {
         await Promise.all([loadFonts(), Font.loadAsync(Ionicons.font)]);
@@ -42,6 +46,10 @@ export function useAppBootstrap() {
 
         if (user) {
           setSessionUser(user);
+          // A restored session proves this device has been used before —
+          // it must never be pulled back into the first-run intro, even
+          // if the flag was never written (e.g. an upgraded install).
+          void useIntroStore.getState().markSeen();
           // Hydrate account store (accountInfo, onboarding status, self patient)
           await hydrateAccountFromUser(user);
 

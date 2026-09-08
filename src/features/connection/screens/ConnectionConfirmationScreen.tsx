@@ -21,7 +21,7 @@ import { PermissionChecklist } from "../components/PermissionChecklist";
 import { ConnectionTypeBadge } from "../components/ConnectionTypeBadge";
 import { useAcceptConnection, useRejectConnection } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { SalamatError } from "@/src/lib/api/errors";
+import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { type ConnectionPermission } from "../constants/connectionTypes";
 import type { ConnectionRequestLookupResponse } from "../types/connection.types";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -63,9 +63,8 @@ export function ConnectionConfirmationScreen() {
       // Navigate to Account home (success)
       navigation.getParent()?.goBack();
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در پذیرش اتصال";
-      setError(message);
+      // Classified Persian copy — never the raw server message (Phase 8 §36).
+      setError(connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید."));
     }
   };
 
@@ -75,9 +74,7 @@ export function ConnectionConfirmationScreen() {
       await reject.mutateAsync(connection_request.id);
       navigation.goBack();
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در رد اتصال";
-      setError(message);
+      setError(connectionErrorToMessage(err, "خطا در رد اتصال. لطفاً دوباره تلاش کنید."));
     }
   };
 

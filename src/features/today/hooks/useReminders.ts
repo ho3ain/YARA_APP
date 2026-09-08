@@ -50,7 +50,22 @@ export function useReminderStreak(patientId?: string) {
   });
 }
 
-export function useCompleteOccurrence() {
+/** What the row/screen needs to describe a failed optimistic action (UX-008). */
+export type OccurrenceActionFailure = {
+  occurrenceId: string;
+  action: "COMPLETE" | "SKIP";
+};
+
+type OccurrenceActionOptions = {
+  /**
+   * Called AFTER the optimistic rollback. The optimistic architecture is kept
+   * exactly as it was; this only makes the failure *visible* so the screen can
+   * offer a recovery action instead of silently jumping the row back (UX-008).
+   */
+  onActionError?: (failure: OccurrenceActionFailure, error: unknown) => void;
+};
+
+export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
   const queryClient = useQueryClient();
   const { isConnected } = useNetInfo();
   const { addOperation } = useOfflineQueue();
@@ -82,6 +97,7 @@ export function useCompleteOccurrence() {
           queryClient.setQueryData(key, value);
         });
       }
+      options.onActionError?.({ occurrenceId: variables.id, action: "COMPLETE" }, err);
     },
     onSettled: () => {
       if (isConnected) {
@@ -92,7 +108,7 @@ export function useCompleteOccurrence() {
   });
 }
 
-export function useSkipOccurrence() {
+export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
   const queryClient = useQueryClient();
   const { isConnected } = useNetInfo();
   const { addOperation } = useOfflineQueue();
@@ -124,6 +140,7 @@ export function useSkipOccurrence() {
           queryClient.setQueryData(key, value);
         });
       }
+      options.onActionError?.({ occurrenceId: variables.id, action: "SKIP" }, err);
     },
     onSettled: () => {
       if (isConnected) {

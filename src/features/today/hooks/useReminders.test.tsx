@@ -1,0 +1,180 @@
+/**
+ * Today's optimistic completion engine (Workstream A / UX-008).
+ *
+ * The optimistic architecture — immediate UI, idempotency key, offline queue —
+ * is a product invariant. These tests lock its behaviour INCLUDING the Phase 7
+ * addition: a failed online mutation rolls back AND surfaces the failure to
+ * the caller (onActionError) so the screen can offer recovery instead of
+ * silently jumping the row back.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
+import React from "react";
+
+import { NetworkError } from "@/src/lib/api";
+
+// ---- controlled environment ---------------------------------------------
+jest.mock("@react-native-community/netinfo", () => ({
+  useNetInfo: () => mockNetInfo,
+}));
+
+const mockAddOperation = jest.fn();
+jest.mock("@/src/app/offline/offlineQueue", () => ({
+  useOfflineQueue: () => ({ addOperation: mockAddOperation }),
+}));
+
+jest.mock("@/src/app/offline/localNotifications", () => ({
+  reconcileLocalNotifications: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock("uuid", () => ({ v4: jest.fn(() => "test-idempotency-key") }));
+
+jest.mock("@/src/lib/api/endpoints/reminder", () => ({
+  reminderApi: {
+    getToday: jest.fn(),
+    completeOccurrence: jest.fn(),
+    skipOccurrence: jest.fn(),
+    updateOccurrence: jest.fn(),
+    getStreak: jest.fn(),
+    getPerformance: jest.fn(),
+  },
+}));
+
+import { reminderApi } from "@/src/lib/api/endpoints/reminder";
+import {
+  useCompleteOccurrence,
+  useSkipOccurrence,
+} from "./useReminders";
+
+let mockNetInfo: { isConnected: boolean } = { isConnected: true };
+
+function wrapper({ children }: { children: React.ReactNode }) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  // Seed the today cache so onMutate has data to optimistically update.
+  client.setQueryData(["reminders", "today", undefined, undefined], [
+    { occurrence_id: "occ-1", status: "DUE", reminder: {} },
+    { occurrence_id: "occ-2", status: "DUE", reminder: {} },
+  ]);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockNetInfo = { isConnected: true };
+});
+
+describe("complete", () => {
+  it("updates optimistically and persists with an idempotency key", async () => {
+    (reminderApi.completeOccurrence as jest.Mock).mockResolvedValue({});
+    const { result } = renderHook(() => useCompleteOccurrence(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-1" });
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(reminderApi.completeOccurrence).toHaveBeenCalledWith(
+      "occ-1",
+      undefined,
+      "test-idempotency-key",
+    );
+    expect(mockAddOperation).not.toHaveBeenCalled();
+  });
+
+  it("rolls back the optimistic update AND surfaces the failure (UX-008)", async () => {
+    (reminderApi.completeOccurrence as jest.Mock).mockRejectedValue(
+      new NetworkError("offline-ish"),
+    );
+    const onActionError = jest.fn();
+    const { result } = renderHook(() => useCompleteOccurrence({ onActionError }), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-1" });
+    });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+    expect(onActionError).toHaveBeenCalledWith(
+      { occurrenceId: "occ-1", action: "COMPLETE" },
+      expect.any(Error),
+    );
+  });
+
+  it("offline: queues the op with an idempotency key and skips the network", async () => {
+    mockNetInfo = { isConnected: false };
+    const { result } = renderHook(() => useCompleteOccurrence(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-1" });
+    });
+
+    await waitFor(() => {
+      expect(mockAddOperation).toHaveBeenCalledWith({
+        occurrenceId: "occ-1",
+        action: "COMPLETE",
+        payload: { reason: undefined },
+        idempotencyKey: "test-idempotency-key",
+      });
+    });
+    expect(reminderApi.completeOccurrence).not.toHaveBeenCalled();
+    expect(result.current.isError).toBe(false);
+  });
+});
+
+describe("skip", () => {
+  it("uses the dedicated skip endpoint with its own idempotency key", async () => {
+    (reminderApi.skipOccurrence as jest.Mock).mockResolvedValue({});
+    const { result } = renderHook(() => useSkipOccurrence(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-2" });
+    });
+
+    await waitFor(() => {
+      expect(reminderApi.skipOccurrence).toHaveBeenCalledWith(
+        "occ-2",
+        undefined,
+        "test-idempotency-key",
+      );
+    });
+    expect(reminderApi.completeOccurrence).not.toHaveBeenCalled();
+  });
+
+  it("surfaces skip failures to the caller after rollback (UX-008)", async () => {
+    (reminderApi.skipOccurrence as jest.Mock).mockRejectedValue(new Error("boom"));
+    const onActionError = jest.fn();
+    const { result } = renderHook(() => useSkipOccurrence({ onActionError }), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-2" });
+    });
+
+    await waitFor(() => {
+      expect(onActionError).toHaveBeenCalledWith(
+        { occurrenceId: "occ-2", action: "SKIP" },
+        expect.anything(),
+      );
+    });
+  });
+
+  it("offline skip queues instead of calling the network", async () => {
+    mockNetInfo = { isConnected: false };
+    const { result } = renderHook(() => useSkipOccurrence(), { wrapper });
+
+    await act(async () => {
+      result.current.mutate({ id: "occ-2" });
+    });
+
+    await waitFor(() => {
+      expect(mockAddOperation).toHaveBeenCalledWith(
+        expect.objectContaining({ occurrenceId: "occ-2", action: "SKIP" }),
+      );
+    });
+    expect(reminderApi.skipOccurrence).not.toHaveBeenCalled();
+  });
+});

@@ -3,17 +3,33 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import React from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
+import { Spinner } from "@/src/components/ui/Spinner";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { useUnreadCount } from "../../notifications/hooks/useNotifications";
 import { useFocusEffect } from "@react-navigation/native";
 
+/**
+ * The streak metric's truthful states (TS-TODAY-TRUTH-002 / UX-015).
+ *
+ * A streak is a motivational metric: rendering a fabricated «۰» while the
+ * value is loading or unavailable reads as "you broke your streak" — the exact
+ * false negative the truthfulness rules forbid. The header therefore receives
+ * the state itself, never a pre-coerced number.
+ */
+export type StreakState =
+  | { state: "loading" }
+  | { state: "ready"; value: number }
+  | { state: "unavailable" };
+
 interface Props {
-  streak: number;
+  streak: StreakState;
   onPressCalendar: () => void;
   onPressMessages: () => void;
   onPressProfile?: () => void;
 }
+
+const UNAVAILABLE_LABEL = "اطلاعات در دسترس نیست";
 
 export function TodayHeader({
   streak,
@@ -23,7 +39,7 @@ export function TodayHeader({
 }: Props) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  
+
   const { data: unreadCount = 0, refetch } = useUnreadCount();
 
   // Refresh unread count strictly when the screen comes into focus.
@@ -33,6 +49,13 @@ export function TodayHeader({
       refetch();
     }, [refetch])
   );
+
+  const streakA11y =
+    streak.state === "ready"
+      ? `امتیاز پیوستگی: ${toPersianDigits(streak.value)} روز`
+      : streak.state === "loading"
+        ? "امتیاز پیوستگی در حال بارگذاری"
+        : `امتیاز پیوستگی: ${UNAVAILABLE_LABEL}`;
 
   return (
     <View style={styles.container}>
@@ -55,11 +78,28 @@ export function TodayHeader({
 
       <View style={{ flex: 1 }} />
 
-      <View style={styles.streakBox}>
-        <AppIcon name="Flame" size={theme.icons.sm} color={theme.colors.action.primary} />
-        <AppText variant="metricMd" color="primary">
-          {toPersianDigits(streak)}
-        </AppText>
+      <View style={styles.streakBox} accessibilityLabel={streakA11y}>
+        <AppIcon
+          name="Flame"
+          size={theme.icons.sm}
+          color={streak.state === "unavailable" ? theme.colors.text.tertiary : theme.colors.action.primary}
+        />
+        {streak.state === "ready" ? (
+          <>
+            <AppText variant="metricMd" color="primary">
+              {toPersianDigits(streak.value)}
+            </AppText>
+            <AppText variant="captionMd" color="secondary">
+              روز
+            </AppText>
+          </>
+        ) : streak.state === "loading" ? (
+          <Spinner size="small" />
+        ) : (
+          <AppText variant="captionMd" color="tertiary">
+            {UNAVAILABLE_LABEL}
+          </AppText>
+        )}
       </View>
 
       <View style={{ flex: 1 }} />

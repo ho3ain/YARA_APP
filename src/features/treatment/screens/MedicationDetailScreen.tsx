@@ -1,215 +1,66 @@
-import type { RouteProp } from "@react-navigation/native";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from "@react-navigation/native-stack";
 import React, { useLayoutEffect } from "react";
-import { I18nManager, Pressable, ScrollView, View } from "react-native";
+import { I18nManager, ScrollView, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
-import { Spacer } from "@/src/components/ui/Spacer";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { TreatmentSectionId } from "../types/treatment.types";
+import { usePatientMedications } from "../hooks/useMedications";
 
-type TreatmentItemDetailRouteProp = RouteProp<
-  TreatmentStackParamList,
-  typeof Routes.Treatment.ItemDetail
->;
+/**
+ * Treatment item detail — TRUTHFUL rendering (PD-01/PD-02 resolution).
+ *
+ * Only medication has a read model (`GET /medication/my`), so this screen
+ * shows exactly the fields the backend actually returns: identity, active
+ * status, linked condition, and registration date. The previous version
+ * rendered one hardcoded story (a specific drug, a specific stock count, a
+ * specific schedule, active reminders) for every item of every section —
+ * fabricated clinical content. Those fabricated boxes are gone until real
+ * read endpoints exist, and so are the pause/delete buttons: the backend has
+ * no such endpoints yet, and a visible control that does nothing is a defect
+ * (Target-State §6.5 TS-TREATMENT-TRUTH-001/002, UX-001/UX-003/UX-032).
+ */
 
-type DetailBoxConfig = {
+type TreatmentItemDetailRouteProp =
+  NativeStackScreenProps<
+    TreatmentStackParamList,
+    typeof Routes.Treatment.ItemDetail
+  >["route"];
+
+const sectionIdOf = (params: {
+  sectionId: TreatmentSectionId;
+}): TreatmentSectionId => params.sectionId;
+
+const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
+  medication: "جزئیات دارو",
+  measurement: "جزئیات اندازه‌گیری",
+  activities: "جزئیات فعالیت",
+  mood: "جزئیات حال روحی",
+};
+
+type DetailBox = {
   icon: React.ComponentProps<typeof AppIcon>["name"];
   title: string;
   badgeText?: string;
   description?: string;
-  actionText?: string;
 };
 
-type TreatmentDetailConfig = {
-  screenTitle: string;
-  boxes: DetailBoxConfig[];
-  pauseButtonTitle: string;
-  deleteButtonTitle: string;
-};
-
-type TreatmentDetailBoxProps = DetailBoxConfig;
-
-type TextButtonProps = {
-  title: string;
-  color?: string;
-  onPress: () => void;
-};
-
-function getTreatmentDetailConfig(
-  sectionId: TreatmentStackParamList[typeof Routes.Treatment.ItemDetail]["sectionId"],
-): TreatmentDetailConfig {
-  switch (sectionId) {
-    case "medication":
-      return {
-        screenTitle: "جزئیات دارو",
-        boxes: [
-          {
-            icon: "Pill",
-            title: "استامینوفن",
-            badgeText: "اختصاص داده شده به من",
-            actionText: "افزودن توصیه مصرف",
-          },
-          {
-            icon: "Package",
-            title: "موجودی دارو",
-            badgeText: "۲۹ عدد قرص باقی‌مانده",
-          },
-          {
-            icon: "Clock",
-            title: "برنامه مصرف",
-            badgeText: "هر روز",
-            description: "ساعت ۸:۰۰ صبح",
-          },
-          {
-            icon: "Bell",
-            title: "یادآوری‌ها",
-            badgeText: "فعال",
-            description:
-              "قبل از زمان مصرف دارو، یادآوری برای شما ارسال می‌شود.",
-          },
-        ],
-        pauseButtonTitle: "توقف یادآوری‌ها",
-        deleteButtonTitle: "حذف دارو",
-      };
-
-    case "measurement":
-      return {
-        screenTitle: "جزئیات اندازه‌گیری",
-        boxes: [
-          {
-            icon: "Activity",
-            title: "فشار خون",
-            badgeText: "اختصاص داده شده به من",
-            actionText: "افزودن توضیح اندازه‌گیری",
-          },
-          {
-            icon: "BarChart3",
-            title: "آخرین مقدار ثبت‌شده",
-            badgeText: "۱۲ روی ۸",
-            description: "آخرین ثبت: امروز، ساعت ۹:۳۰",
-          },
-          {
-            icon: "Clock",
-            title: "برنامه اندازه‌گیری",
-            badgeText: "هر روز",
-            description: "ساعت ۹:۰۰ صبح",
-          },
-          {
-            icon: "Bell",
-            title: "یادآوری‌ها",
-            badgeText: "فعال",
-            description:
-              "قبل از زمان اندازه‌گیری، یادآوری برای شما ارسال می‌شود.",
-          },
-        ],
-        pauseButtonTitle: "توقف یادآوری‌ها",
-        deleteButtonTitle: "حذف اندازه‌گیری",
-      };
-
-    case "activities":
-      return {
-        screenTitle: "جزئیات فعالیت",
-        boxes: [
-          {
-            icon: "Footprints",
-            title: "پیاده‌روی",
-            badgeText: "اختصاص داده شده به من",
-            actionText: "افزودن توضیح فعالیت",
-          },
-          {
-            icon: "Target",
-            title: "هدف فعالیت",
-            badgeText: "۳۰ دقیقه",
-            description: "هدف روزانه برای این فعالیت",
-          },
-          {
-            icon: "Clock",
-            title: "برنامه انجام",
-            badgeText: "هر روز",
-            description: "ساعت ۱۸:۰۰",
-          },
-          {
-            icon: "Bell",
-            title: "یادآوری‌ها",
-            badgeText: "فعال",
-            description:
-              "قبل از زمان انجام فعالیت، یادآوری برای شما ارسال می‌شود.",
-          },
-        ],
-        pauseButtonTitle: "توقف یادآوری‌ها",
-        deleteButtonTitle: "حذف فعالیت",
-      };
-
-    case "mood":
-      return {
-        screenTitle: "جزئیات حال روحی",
-        boxes: [
-          {
-            icon: "Smile",
-            title: "ثبت حال روحی",
-            badgeText: "اختصاص داده شده به من",
-            actionText: "افزودن یادداشت",
-          },
-          {
-            icon: "HeartPulse",
-            title: "آخرین وضعیت",
-            badgeText: "آرام",
-            description: "آخرین ثبت: امروز، ساعت ۲۰:۰۰",
-          },
-          {
-            icon: "Clock",
-            title: "برنامه ثبت",
-            badgeText: "هر شب",
-            description: "ساعت ۲۰:۰۰",
-          },
-          {
-            icon: "Bell",
-            title: "یادآوری‌ها",
-            badgeText: "فعال",
-            description: "برای ثبت حال روحی، یادآوری ارسال می‌شود.",
-          },
-        ],
-        pauseButtonTitle: "توقف یادآوری‌ها",
-        deleteButtonTitle: "حذف ثبت حال روحی",
-      };
-
-    default:
-      return {
-        screenTitle: "جزئیات",
-        boxes: [
-          {
-            icon: "Activity",
-            title: "جزئیات آیتم",
-            badgeText: "اختصاص داده شده به من",
-          },
-          {
-            icon: "Clock",
-            title: "برنامه",
-            badgeText: "تنظیم نشده",
-          },
-          {
-            icon: "Bell",
-            title: "یادآوری‌ها",
-            badgeText: "غیرفعال",
-          },
-        ],
-        pauseButtonTitle: "توقف یادآوری‌ها",
-        deleteButtonTitle: "حذف آیتم",
-      };
-  }
-}
-
-function TreatmentDetailBox({
-  icon,
-  title,
-  badgeText,
-  description,
-  actionText,
-}: TreatmentDetailBoxProps) {
+function TreatmentDetailBox({ icon, title, badgeText, description }: DetailBox) {
   const theme = useAppTheme();
 
   return (
@@ -235,7 +86,6 @@ function TreatmentDetailBox({
             width: "15%",
             alignItems: "center",
             justifyContent: "center",
-            paddingLeft: 0,
           }}
         >
           <View
@@ -315,76 +165,48 @@ function TreatmentDetailBox({
               {description}
             </AppText>
           ) : null}
-
-          {actionText ? (
-            <AppText
-              variant="labelMd"
-              color="primary"
-              style={{
-                width: "auto",
-                marginTop: 6,
-                marginHorizontal: 9,
-                paddingVertical: theme.spacing.xs,
-                paddingHorizontal: 5,
-                borderRadius: 6,
-                backgroundColor: theme.colors.background.primary,
-                textAlign: "left",
-                writingDirection: "rtl",
-                color: theme.colors.action.primary,
-              }}
-            >
-              {actionText}
-            </AppText>
-          ) : null}
         </View>
       </View>
     </Card>
   );
 }
 
-function TextButton({ title, color, onPress }: TextButtonProps) {
-  const theme = useAppTheme();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 13,
-        marginTop: theme.spacing.md,
-        opacity: pressed ? theme.motion.pressed.opacity : 1,
-      })}
-    >
-      <AppText
-        variant="labelLg"
-        color="primary"
-        style={{
-          color: color ?? theme.colors.action.primary,
-          textAlign: "center",
-          writingDirection: "rtl",
-          fontSize: theme.typography.body.md.fontSize,
-          fontWeight: "700",
-        }}
-      >
-        {title}
-      </AppText>
-    </Pressable>
-  );
+/** Truthful condition label — only rendered when we actually have one. */
+function conditionBadge(
+  state: "CATALOG" | "PREFER_NOT_TO_SAY" | "OTHER",
+  conditionName: string | null | undefined,
+  conditionCustom: string | null | undefined,
+): string | null {
+  if (state === "CATALOG" && conditionName) return conditionName;
+  if (state === "OTHER" && conditionCustom) return conditionCustom;
+  if (state === "PREFER_NOT_TO_SAY") return "ترجیح داده نشده بیان شود";
+  return null;
 }
 
 export function MedicationDetailScreen() {
   const theme = useAppTheme();
   const route = useRoute<TreatmentItemDetailRouteProp>();
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
 
-  const { sectionId, itemId } = route.params;
+  const sectionId = sectionIdOf(route.params);
+  const itemId = route.params.itemId;
+  const activePerson = useAccountStore((s) => s.activePerson);
+  const {
+    data: medications,
+    isLoading,
+    isError,
+    refetch,
+  } = usePatientMedications(activePerson?.id);
 
-  const detailConfig = getTreatmentDetailConfig(sectionId);
+  const medication =
+    sectionId === "medication"
+      ? medications?.find((pm) => pm.patient_medication_id === itemId)
+      : undefined;
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: detailConfig.screenTitle,
+      title: DETAIL_TITLES[sectionId] ?? "جزئیات",
     });
 
     const parent = navigation.getParent();
@@ -400,20 +222,127 @@ export function MedicationDetailScreen() {
         tabBarStyle: undefined,
       });
     };
-  }, [navigation, detailConfig.screenTitle]);
+  }, [navigation, sectionId]);
 
-  const handlePauseReminders = () => {
-  };
+  // Sections without a read model never have list items anymore, so this
+  // route is medication-only in practice — but if it is ever reached for
+  // another section, say so honestly instead of rendering a generic story.
+  if (sectionId !== "medication") {
+    return (
+      <DetailShell theme={theme}>
+        <EmptyState
+          icon="Info"
+          title="جزئیات این بخش هنوز قابل نمایش نیست"
+          message="نمایش جزئیات این بخش پس از تکمیل زیرساخت آن اضافه می‌شود."
+        />
+      </DetailShell>
+    );
+  }
 
-  const handleDeleteItem = () => {
-  };
+  if (isLoading) {
+    return (
+      <DetailShell theme={theme}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            marginTop: theme.spacing["5xl"],
+          }}
+        >
+          <Spinner size="large" />
+        </View>
+      </DetailShell>
+    );
+  }
 
+  if (isError) {
+    return (
+      <DetailShell theme={theme}>
+        <ErrorState
+          message="خطا در دریافت اطلاعات دارو"
+          onRetry={() => void refetch()}
+          retryLabel="تلاش مجدد"
+        />
+      </DetailShell>
+    );
+  }
+
+  if (!medication) {
+    return (
+      <DetailShell theme={theme}>
+        <EmptyState
+          icon="Pill"
+          title="این دارو در فهرست شما پیدا نشد"
+          message="ممکن است این دارو حذف شده باشد. فهرست داروها را از صفحه درمان بررسی کنید."
+        />
+      </DetailShell>
+    );
+  }
+
+  const displayName =
+    medication.custom_name || medication.medication?.name || "داروی نامشخص";
+  const registeredDate = formatJalaliDayFa(medication.created_at);
+  const condition = conditionBadge(
+    medication.condition_state,
+    medication.condition?.name,
+    medication.condition_custom,
+  );
+
+  return (
+    <DetailShell theme={theme}>
+      <TreatmentDetailBox
+        icon="Pill"
+        title={displayName}
+        badgeText={medication.medication?.generic_name || undefined}
+        description={medication.medication ? undefined : "داروی دلخواه شما"}
+      />
+
+      <TreatmentDetailBox
+        icon={medication.is_active ? "CircleCheck" : "Info"}
+        title="وضعیت"
+        badgeText={medication.is_active ? "فعال" : "غیرفعال"}
+        description={
+          medication.is_active
+            ? "این دارو در برنامه درمان شما فعال است."
+            : "این دارو در فهرست شما غیرفعال است."
+        }
+      />
+
+      {condition ? (
+        <TreatmentDetailBox
+          icon="Info"
+          title="بیماری یا شرایط مرتبط"
+          badgeText={condition}
+        />
+      ) : null}
+
+      {registeredDate ? (
+        <TreatmentDetailBox
+          icon="Calendar"
+          title="تاریخ ثبت"
+          badgeText={registeredDate}
+        />
+      ) : null}
+    </DetailShell>
+  );
+}
+
+function DetailShell({
+  theme,
+  children,
+}: {
+  theme: AppTheme;
+  children: React.ReactNode;
+}) {
   return (
     <ScrollView
       style={{
         flex: 1,
         backgroundColor: theme.colors.background.primary,
-        direction: I18nManager.isRTL ? "rtl" : "rtl",
+        // This app is Persian-first by construction (hand-mirrored, no
+        // forceRTL); the explicit direction keeps bidi text stable here.
+        direction: "rtl",
       }}
       contentContainerStyle={{
         paddingHorizontal: theme.spacing[16],
@@ -425,29 +354,7 @@ export function MedicationDetailScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      {detailConfig.boxes.map((box, index) => (
-        <TreatmentDetailBox
-          key={`${box.title}-${index}`}
-          icon={box.icon}
-          title={box.title}
-          badgeText={box.badgeText}
-          description={box.description}
-          actionText={box.actionText}
-        />
-      ))}
-
-      <Spacer size={12} />
-
-      <TextButton
-        title={detailConfig.pauseButtonTitle}
-        onPress={handlePauseReminders}
-      />
-
-      <TextButton
-        title={detailConfig.deleteButtonTitle}
-        color={theme.colors.status.error}
-        onPress={handleDeleteItem}
-      />
+      {children}
     </ScrollView>
   );
 }

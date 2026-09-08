@@ -11,6 +11,10 @@ import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { SalamatError } from "@/src/lib/api";
+import {
+  authErrorToMessage,
+  authFieldErrors,
+} from "../utils/authErrors";
 import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
 import { useForgotPassword } from "../hooks/useForgotPassword";
@@ -38,13 +42,14 @@ export function ForgotPasswordScreen() {
     onError: (err) => {
       if (err instanceof SalamatError) {
         if (err.isValidationError()) {
-          const v = err.validationErrors();
-          v.forEach(({ field, message }) => {
-            if (field.includes("email")) setEmailError(message);
-            else setTopError(message);
+          const { fields, rest } = authFieldErrors(err);
+          fields.forEach(({ field, message }) => {
+            if (field === "email") setEmailError(message);
           });
+          if (rest) setTopError(rest);
         } else {
-          setTopError(err.message);
+          // Canonical Persian per API code — never the raw server message.
+          setTopError(authErrorToMessage(err) ?? "خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
         }
       } else {
         setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");

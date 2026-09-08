@@ -37,6 +37,7 @@ import {
   OnboardingScreen,
   ProfileHomeScreen,
 } from "@/src/features/account/screens";
+import { ConnectOptionalScreen } from "@/src/features/onboarding/screens/ConnectOptionalScreen";
 import { ProLandingScreen } from "@/src/features/pro/screens/ProLandingScreen";
 
 import { Routes } from "../routes";
@@ -53,6 +54,10 @@ export function AccountStackNavigator() {
       <Stack.Screen
         name={Routes.Account.Onboarding}
         component={OnboardingScreen}
+      />
+      <Stack.Screen
+        name={Routes.Account.ConnectOptional}
+        component={ConnectOptionalScreen}
       />
       <Stack.Screen
         name={Routes.Account.CreatePatient}

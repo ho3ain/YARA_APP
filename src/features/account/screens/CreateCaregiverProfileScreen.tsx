@@ -30,7 +30,7 @@ import {
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AccountStackParamList } from "@/src/navigation/types";
-import { SalamatError } from "@/src/lib/api/errors";
+import { isConnectivityError } from "@/src/features/auth/utils/authErrors";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.CreateCaregiver">;
 
@@ -119,9 +119,11 @@ export function CreateCaregiverProfileScreen() {
       // No manual navigation: the phase switch above (store-driven) makes
       // RootNavigator mount Main automatically.
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در ایجاد پروفایل";
-      setError(message);
+      setError(
+        isConnectivityError(err)
+          ? "اتصال به سرور برقرار نیست — دوباره تلاش کنید"
+          : "ذخیره اطلاعات ناموفق بود — لطفاً دوباره تلاش کنید",
+      );
     }
   };
 
@@ -184,7 +186,7 @@ export function CreateCaregiverProfileScreen() {
       />
       <Spacer size={8} />
       <Button
-        title="بعدن ثبت میکنم"
+        title="بعداً ثبت می‌کنم"
         onPress={handleSkip}
         disabled={isLoading}
         fullWidth
