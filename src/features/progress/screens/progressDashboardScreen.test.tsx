@@ -504,3 +504,15 @@ describe("export entry points", () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 });
+
+describe("data-source transparency (Health Hub)", () => {
+  it("names the user's own entries as the source — no sync claim, no connector claim", async () => {
+    await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
+    expect(
+      screen.getByText("منبع داده‌های این بخش، ثبت‌های خود شما در «سلامت» است."),
+    ).toBeTruthy();
+    // This build has no native health integration; the UI must never imply a
+    // live connection or a synchronization state that does not exist.
+    expect(screen.queryByText(/همگام‌سازی|متصل است|آخرین همگام/)).toBeNull();
+  });
+});

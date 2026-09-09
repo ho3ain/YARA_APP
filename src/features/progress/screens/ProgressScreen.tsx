@@ -259,6 +259,17 @@ export function ProgressScreen() {
           fullWidth
           onPress={() => navigation.navigate(Routes.Progress.Customize)}
         />
+        {/*
+          Data-source transparency (Health Hub §29): every number here comes
+          from the user's own entries in YARA — there is no external health
+          integration in this build (the connectors screen states that
+          honestly), so the source is named plainly and no sync state is
+          ever implied. The connectors themselves live in
+          Settings → «اتصال‌های سلامت».
+        */}
+        <AppText variant="captionSm" color="tertiary" align="center" style={styles.sourceNote}>
+          منبع داده‌های این بخش، ثبت‌های خود شما در «سلامت» است.
+        </AppText>
       </View>
 
       <ProgressExportOptionsSheet
@@ -333,5 +344,8 @@ const createStyles = (theme: AppTheme) =>
       paddingTop: 10,
       paddingBottom: 14,
       borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    sourceNote: {
+      marginTop: theme.spacing.xs,
     },
   });
