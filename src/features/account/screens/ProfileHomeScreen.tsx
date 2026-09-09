@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
@@ -46,7 +47,12 @@ export function ProfileHomeScreen() {
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
 
-  const { identity, isResolvingName } = useProfileIdentity();
+  const {
+    identity,
+    isResolvingName,
+    identityLoadFailed,
+    retryIdentityLoad,
+  } = useProfileIdentity();
   const progress = useProfileProgressSummary();
 
   // Progress is a root-level flow (`Root.Progress`), not a tab, so it is pushed
@@ -131,6 +137,15 @@ export function ProfileHomeScreen() {
       <View style={styles.body}>
         {isResolvingName ? (
           <ProfileIdentitySkeleton />
+        ) : identityLoadFailed ? (
+          // TS-ACCOUNT-STATE-001: an identity that could not be loaded is an
+          // explicit, recoverable state — never a silent email fallback and
+          // never a skeleton that never resolves.
+          <ErrorBanner
+            message="بارگذاری اطلاعات حساب ناموفق بود. دوباره تلاش کنید."
+            actionLabel="تلاش دوباره"
+            onAction={retryIdentityLoad}
+          />
         ) : (
           <ProfileIdentityCard
             identity={identity}

@@ -503,3 +503,47 @@ describe("settings and Pro", () => {
     expect(screen.getByText("اشتراک Pro فعال است")).toBeTruthy();
   });
 });
+
+describe("identity load failure (TS-ACCOUNT-STATE-001)", () => {
+  it(
+    "says the identity could not load and recovers on retry — never a silent email fallback",
+    async () => {
+      signIn(false);
+      // A non-404 failure: the name source query died, not "no profile".
+      mockCaregiverMe.mockRejectedValue(httpError(503, "upstream"));
+      renderHub();
+
+      // The hook retries a 5xx twice (1s + 2s) before surfacing the failure.
+      await screen.findByText("بارگذاری اطلاعات حساب ناموفق بود. دوباره تلاش کنید.", {}, { timeout: 8000 });
+      // The email must NOT stand in for the name while the load is broken.
+      expect(screen.queryByText("max@example.com")).toBeNull();
+
+      mockCaregiverMe.mockResolvedValue({
+        caregiver_id: "c-1",
+        user_id: "u-2",
+        first_name: "مریم",
+        last_name: "رضایی",
+        relationship_to_patient: "parent",
+      });
+      fireEvent.press(screen.getByText("تلاش دوباره"));
+      await waitFor(() => expect(screen.getByText("مریم رضایی")).toBeTruthy(), { timeout: 8000 });
+      // The banner is gone once identity is real.
+      expect(screen.queryByText(/بارگذاری اطلاعات حساب ناموفق بود/)).toBeNull();
+    },
+    20000,
+  );
+
+  it("a 404 is not an error: the no-record state keeps its تکمیل پروفایل surface", async () => {
+    signIn(false);
+    mockCaregiverMe.mockRejectedValue(httpError(404, "none"));
+    renderHub();
+
+    // Wait for the SETTLED state (the no-record card), not for the banner's
+    // absence — which is trivially true before the query resolves at all.
+    await waitFor(
+      () => expect(screen.getByText("تکمیل پروفایل")).toBeTruthy(),
+      { timeout: 8000 },
+    );
+    expect(screen.queryByText(/بارگذاری اطلاعات حساب ناموفق بود/)).toBeNull();
+  });
+});

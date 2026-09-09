@@ -83,10 +83,18 @@ export function AccountDetailsScreen() {
   }
 
   const onLogoutPress = useCallback(() => {
-    Alert.alert("خروج", "آیا مطمئن هستید که می‌خواهید خارج شوید؟", [
-      { text: "انصراف", style: "cancel" },
-      { text: "خروج", style: "destructive", onPress: handleLogout },
-    ]);
+    // The consequence, not a generic "are you sure": the session ends on this
+    // device, re-entry is the phone-OTP path (login has no password step), and
+    // the server-side records are untouched — permanent erasure is the separate,
+    // double-confirmed flow in «حساب و داده‌های من».
+    Alert.alert(
+      "خروج از حساب",
+      "با خروج، نشست شما در این دستگاه پایان می‌یابد. داده‌های ثبت‌شدهٔ شما در «سلامت» باقی می‌ماند و ورود دوباره با کد تأیید شماره موبایل انجام می‌شود.",
+      [
+        { text: "انصراف", style: "cancel" },
+        { text: "خروج", style: "destructive", onPress: handleLogout },
+      ],
+    );
   }, [handleLogout]);
 
   const openCareNetwork = useCallback(
@@ -95,6 +103,17 @@ export function AccountDetailsScreen() {
         screen: Routes.CareNetwork.Home,
       }),
     [],
+  );
+
+  // Same-stack doors into the canonical privacy/data surfaces (no duplicate
+  // screens — see the note above the card).
+  const openConsents = useCallback(
+    () => navigation.navigate(Routes.Settings.Consents),
+    [navigation],
+  );
+  const openDataControl = useCallback(
+    () => navigation.navigate(Routes.Settings.Data),
+    [navigation],
   );
 
   const canReachCareNetwork =
@@ -114,6 +133,34 @@ export function AccountDetailsScreen() {
           <FactTable caption="پروفایل سلامت" facts={healthFacts} />
         ) : null}
 
+        {/*
+          Privacy & data, as doors — not a second implementation: the canonical
+          surfaces (consents, data list/CSV export/permanent erasure) live in
+          the settings stack this screen is part of, so these rows only make
+          them discoverable from the account page without moving or copying
+          anything.
+        */}
+        <View style={styles.group}>
+          <AppText variant="labelSm" color="tertiary" align="right">
+            داده‌ها و حریم خصوصی
+          </AppText>
+          <Card padding="none" style={styles.table}>
+            <ProfileEntryRow
+              icon="ShieldCheck"
+              title="حریم خصوصی و رضایت‌نامه‌ها"
+              subtitle="مجوزهای استفاده از اطلاعات شما"
+              onPress={openConsents}
+            />
+            <View style={styles.hairline} />
+            <ProfileEntryRow
+              icon="Database"
+              title="حساب و داده‌های من"
+              subtitle="خروجی گرفتن از داده‌ها و حذف دائمی"
+              onPress={openDataControl}
+            />
+          </Card>
+        </View>
+
         <Card padding="none">
           {canReachCareNetwork ? (
             <>
@@ -130,7 +177,7 @@ export function AccountDetailsScreen() {
           <ProfileEntryRow
             icon="LogOut"
             title="خروج از حساب"
-            subtitle="برای ورود دوباره به رمز خود نیاز دارید"
+            subtitle="برای ورود دوباره، کد تأیید شماره موبایل لازم است"
             tone="destructive"
             onPress={onLogoutPress}
           />

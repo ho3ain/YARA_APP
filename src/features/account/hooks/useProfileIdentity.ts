@@ -85,6 +85,9 @@ export function useProfileIdentity(): {
   identity: ProfileIdentity;
   /** A caregiver name has not arrived yet — the hub keeps its layout steady. */
   isResolvingName: boolean;
+  /** The caregiver name query failed — the hub must surface recovery, not a fallback. */
+  identityLoadFailed: boolean;
+  retryIdentityLoad: () => void;
 } {
   const accountInfo = useAccountStore((state) => state.accountInfo);
   const selfPatient = useAccountStore((state) => state.selfPatient);
@@ -168,5 +171,22 @@ export function useProfileIdentity(): {
   return {
     identity,
     isResolvingName: isCaregiver && caregiver.isPending && !caregiver.data,
+    /**
+     * TS-ACCOUNT-STATE-001: when the caregiver name query fails, the hub must
+     * say so and offer recovery instead of silently rendering the email in the
+     * name's place. (Patient identity comes from the store hydrated at
+     * login/bootstrap — it has no failing fetch, and a missing patient record
+     * already has its own honest surface: «تکمیل پروفایل».)
+     */
+    identityLoadFailed:
+      isCaregiver &&
+      caregiver.isError &&
+      !caregiver.data &&
+      // A 404 is not a load failure: it means no caregiver record exists yet,
+      // and that state's honest surface is «تکمیل پروفایل», not an error.
+      (caregiver.error as { status?: number } | null)?.status !== 404,
+    retryIdentityLoad: () => {
+      void caregiver.refetch();
+    },
   };
 }

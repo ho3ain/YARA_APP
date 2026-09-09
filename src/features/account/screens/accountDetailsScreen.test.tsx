@@ -204,3 +204,37 @@ describe("the two exits", () => {
     }
   });
 });
+
+describe("privacy & data doors (Phase 10)", () => {
+  it("opens the canonical consents and data-control surfaces — no duplication", async () => {
+    signIn("patient");
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("حریم خصوصی و رضایت‌نامه‌ها")).toBeTruthy());
+    fireEvent.press(screen.getByText("حریم خصوصی و رضایت‌نامه‌ها"));
+    expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Settings.Consents);
+    fireEvent.press(screen.getByText("حساب و داده‌های من"));
+    expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Settings.Data);
+  });
+
+  it("states the logout consequence instead of a generic are-you-sure", async () => {
+    signIn("patient");
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      renderScreen();
+      await waitFor(() => expect(screen.getByText("خروج از حساب")).toBeTruthy());
+
+      fireEvent.press(screen.getByText("خروج از حساب"));
+      expect(alert).toHaveBeenCalledWith(
+        "خروج از حساب",
+        expect.stringContaining("کد تأیید شماره موبایل"),
+        expect.anything(),
+      );
+      const message = String(alert.mock.calls[0][1]);
+      // No generic question wording; the record-preservation truth is stated.
+      expect(message).not.toContain("مطمئن هستید");
+      expect(message).toContain("باقی می‌ماند");
+    } finally {
+      alert.mockRestore();
+    }
+  });
+});
