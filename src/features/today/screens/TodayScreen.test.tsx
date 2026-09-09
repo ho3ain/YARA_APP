@@ -58,6 +58,7 @@ jest.mock("../hooks/useReminders", () => {
       refetch: mockReminders.refetch ?? jest.fn(),
       isRefetching: mockReminders.isRefetching ?? false,
     }),
+    useNotificationWindowSync: () => ({ data: [] }),
     useReminderStreak: () => mockStreak,
     useCompleteOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
       lastCompleteOptions = options ?? {};

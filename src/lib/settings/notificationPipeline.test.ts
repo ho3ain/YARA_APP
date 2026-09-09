@@ -1,5 +1,6 @@
 import {
   buildReminderContent,
+  installNotificationTapRouting,
   reconcileLocalNotifications,
   scheduleLocalNotificationForOccurrence,
 } from "@/src/app/offline/localNotifications";
@@ -23,12 +24,22 @@ import type { NotificationSettings } from "./types";
 const mockChannelCalls: Array<{ id: string; config: Record<string, unknown> }> = [];
 const mockScheduled: Array<{ identifier: string; trigger: Record<string, unknown>; content: Record<string, unknown> }> = [];
 const mockCancelled: string[] = [];
-let mockAlreadyScheduled: Array<{ identifier: string }> = [];
+let mockAlreadyScheduled: {
+  identifier: string;
+  trigger?: Record<string, unknown>;
+}[] = [];
+
+const mockResponseListeners: ((response: unknown) => void)[] = [];
+let mockLastResponse: unknown = null;
 
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
-  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationResponseReceivedListener: jest.fn((listener: (response: unknown) => void) => {
+    mockResponseListeners.push(listener);
+    return { remove: jest.fn() };
+  }),
+  getLastNotificationResponseAsync: jest.fn(async () => mockLastResponse),
   setBadgeCountAsync: jest.fn(async () => undefined),
   getNotificationCategoriesAsync: jest.fn(async () => []),
   setNotificationChannelAsync: jest.fn(async (id: string, config: Record<string, unknown>) => {
@@ -101,6 +112,8 @@ function settings(patch: Partial<NotificationSettings>): NotificationSettings {
 }
 
 beforeEach(() => {
+  mockResponseListeners.length = 0;
+  mockLastResponse = null;
   mockChannelCalls.length = 0;
   mockScheduled.length = 0;
   mockCancelled.length = 0;
@@ -204,5 +217,89 @@ describe("reconciliation on app start", () => {
     await reconcileLocalNotifications([occurrence({ occurrence_id: "o2" })]);
     expect(mockScheduled.some((item) => item.identifier.includes("o2"))).toBe(true);
     expect(mockCancelled).toContain("salamat-reminder-nudge-gone");
+  });
+});
+
+describe("drift-correct reconciliation (Prompt 14)", () => {
+  it("re-arms a scheduled reminder whose time was edited — the OS must not fire the old time", async () => {
+    const due = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const stale = due.getTime() - 3 * 60 * 60 * 1000; // the OLD schedule, 3h earlier
+    mockAlreadyScheduled = [
+      { identifier: "salamat-reminder-o1", trigger: { type: "date", date: stale } },
+    ];
+    await reconcileLocalNotifications([occurrence({ due_at: due.toISOString() })]);
+
+    expect(mockCancelled).toContain("salamat-reminder-o1");
+    expect(mockScheduled.some((item) => item.identifier === "salamat-reminder-o1")).toBe(true);
+    const freshest = mockScheduled[mockScheduled.length - 1]!;
+    expect(new Date(freshest.trigger.date as string | number).getTime()).toBeGreaterThan(stale);
+  });
+
+  it("leaves an already-correct schedule untouched — re-running reconcile is idempotent", async () => {
+    const due = Date.now() + 2 * 60 * 60 * 1000;
+    mockAlreadyScheduled = [
+      { identifier: "salamat-reminder-o1", trigger: { type: "date", date: due } },
+    ];
+    await reconcileLocalNotifications([occurrence({ due_at: new Date(due).toISOString() })]);
+
+    expect(mockScheduled).toHaveLength(0);
+    expect(mockCancelled).toHaveLength(0);
+  });
+});
+
+describe("notification tap routing (Prompt 14)", () => {
+  const Linking = require("react-native").Linking;
+
+  it("routes a tapped notification through its deep link", () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    try {
+      installNotificationTapRouting();
+      expect(mockResponseListeners).toHaveLength(1);
+
+      mockResponseListeners[0]!({
+        notification: {
+          request: {
+            content: {
+              data: { deep_link: "salamat://today/reminder/o1", occurrence_id: "o1" },
+            },
+          },
+        },
+      });
+      expect(openURL).toHaveBeenCalledWith("salamat://today/reminder/o1");
+    } finally {
+      openURL.mockRestore();
+    }
+  });
+
+  it("the cold-start tap (the one that launched the app) is routed too", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    mockLastResponse = {
+      notification: {
+        request: {
+          content: { data: { occurrence_id: "o9" } },
+        },
+      },
+    };
+    try {
+      installNotificationTapRouting();
+      await Promise.resolve(); // flush the getLastNotificationResponseAsync chain
+      expect(openURL).toHaveBeenCalledWith("salamat://today/reminder/o9");
+    } finally {
+      openURL.mockRestore();
+    }
+  });
+
+  it("a payload without any routing context is not pretended to be routed", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    try {
+      installNotificationTapRouting();
+      mockResponseListeners[0]!({
+        notification: { request: { content: { data: { test: true } } } },
+      });
+      await Promise.resolve();
+      expect(openURL).not.toHaveBeenCalled();
+    } finally {
+      openURL.mockRestore();
+    }
   });
 });

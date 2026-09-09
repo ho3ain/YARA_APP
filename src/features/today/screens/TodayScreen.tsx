@@ -24,6 +24,7 @@ import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 
 import {
+  useNotificationWindowSync,
   useTodayReminders,
   useReminderStreak,
   useCompleteOccurrence,
@@ -76,6 +77,11 @@ export function TodayScreen() {
   const dateParam = selectedStart.toISOString().split('T')[0];
 
   const { data: reminders = [], isLoading, isError, refetch, isRefetching } = useTodayReminders(undefined, dateParam);
+  // The +7d scheduling window: tomorrow's reminders get their device-local
+  // notifications today, and foreground edges (permission flips, timezone
+  // moves) re-reconcile. Mounted here — Today is the authenticated surface
+  // whose data the notifications mirror.
+  useNotificationWindowSync(undefined);
   const streakState = useStreakState();
 
   const completeMutation = useCompleteOccurrence({ onActionError });

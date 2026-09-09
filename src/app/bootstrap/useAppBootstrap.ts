@@ -12,6 +12,7 @@ import {
 } from "./authBootstrap";
 import { hydrateAccountFromUser } from "./hydrateAccount";
 import { loadFonts } from "./fonts";
+import { installNotificationTapRouting } from "@/src/app/offline/localNotifications";
 
 export function useAppBootstrap() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -24,6 +25,9 @@ export function useAppBootstrap() {
 
     // Install API client → store bridge
     const uninstall = installAuthEventBridge();
+    // Tapping a reminder notification routes through the app's existing
+    // linking config (cold start + warm). No-op in tests/expo web.
+    const uninstallTapRouting = installNotificationTapRouting();
 
     async function init() {
       // Device-scoped settings are read *first*, on purpose: the theme mode and
@@ -82,6 +86,7 @@ export function useAppBootstrap() {
     return () => {
       isMounted = false;
       uninstall();
+      uninstallTapRouting();
     };
   }, [setSessionUser, setUnauthenticated]);
 

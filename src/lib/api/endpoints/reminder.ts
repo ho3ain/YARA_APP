@@ -41,6 +41,21 @@ export const reminderApi = {
       })
       .then((r) => r.data),
 
+  /**
+   * GET /reminders/history?from&to — the backend GENERATES the occurrences for
+   * the requested range and returns every status in it, so a now→+7d window is
+   * the contract-backed feed the local notification scheduler reconciles
+   * against (today alone would leave tomorrow's reminders unscheduled until
+   * tomorrow). The endpoint name is the backend's ("history"); the range it
+   * returns is not past-only.
+   */
+  getOccurrenceRange: (fromIso: string, toIso: string, patientId?: string) =>
+    apiClient
+      .get<ReminderOccurrence[]>(`${REMINDER_PREFIX}/history`, {
+        params: { patient_id: patientId, from: fromIso, to: toIso },
+      })
+      .then((r) => r.data),
+
   getPerformance: (patientId?: string, from?: string, to?: string) =>
     apiClient
       .get<ReminderPerformance[]>(`${REMINDER_PREFIX}/performance`, {

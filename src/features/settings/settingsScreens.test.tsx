@@ -229,6 +229,49 @@ describe("SettingsHubScreen", () => {
   });
 });
 
+describe("PD-10 — the health-connections entry tells the truth at the hub", () => {
+  it("this build has no native health SDK, so the row says so before the user opens it", async () => {
+    renderScreen(<SettingsHubScreen />);
+
+    await waitFor(() => expect(screen.getByText("دسترسی‌ها و اتصال‌ها")).toBeTruthy());
+    expect(screen.getByText("در این نسخه غیرفعال")).toBeTruthy();
+    // The row still routes to the honest state-reporting screen.
+    fireEvent.press(screen.getByText("اتصال‌های سلامت"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Settings.Health);
+  });
+
+  it("a build that does ship the health SDK drops the disabled badge", async () => {
+    // The hub re-probes the device on focus and overwrites whatever the store
+    // held, so a SDK-equipped build is simulated at the probe itself — the
+    // same place a real build's truth would come from.
+    const deviceState = require("@/src/lib/settings/deviceState");
+    const probe = jest
+      .spyOn(deviceState, "readDeviceSettings")
+      .mockResolvedValue({
+        notificationsGranted: true,
+        exactAlarmsAllowed: null,
+        batteryOptimisationIgnored: null,
+        healthConnectorAvailable: true,
+        biometricAvailable: false,
+      });
+    try {
+      renderScreen(<SettingsHubScreen />);
+
+      // Wait for the probe to be consumed, then for the badge to drop — the
+      // chain is async (focus effect → probe → store → render) and must not
+      // depend on a 1-second default being enough under load.
+      await waitFor(() => expect(probe).toHaveBeenCalled(), { timeout: 8000 });
+      await waitFor(
+        () => expect(screen.queryByText("در این نسخه غیرفعال")).toBeNull(),
+        { timeout: 8000 },
+      );
+      expect(screen.getByText("اتصال‌های سلامت")).toBeTruthy();
+    } finally {
+      probe.mockRestore();
+    }
+  });
+});
+
 describe("AppearanceScreen", () => {
   it("persists the chosen theme mode instead of keeping it in component state", async () => {
     renderScreen(<AppearanceScreen />);

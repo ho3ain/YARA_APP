@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { Platform, Linking, AppState } from "react-native";
 
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
@@ -146,9 +146,45 @@ export async function cancelLocalNotificationForOccurrence(occurrenceId: string)
   );
 }
 
+/**
+ * The trigger instant an occurrence is supposed to fire at, or null when it is
+ * unparseable/past. One definition, used by both the scheduler and the
+ * reconciliation drift check — never a second interpretation.
+ */
+function pendingTriggerDate(occurrence: ReminderOccurrence): Date | null {
+  const date = new Date(occurrence.override_time || occurrence.due_at);
+  if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return null;
+  return date;
+}
+
+/**
+ * The instant the OS currently holds for a scheduled reminder trigger, or null
+ * when the SDK hands us a shape we cannot read (interval nudges, etc.). Drift
+ * beyond DRIFT_TOLERANCE_MS means an edit moved the reminder and the OS still
+ * holds the old time — the stale fire the user cannot explain.
+ */
+function scheduledTriggerInstant(trigger: unknown): Date | null {
+  if (!trigger || typeof trigger !== "object") return null;
+  const raw = (trigger as { date?: unknown }).date;
+  const date =
+    raw instanceof Date
+      ? raw
+      : typeof raw === "number"
+        ? new Date(raw)
+        : typeof raw === "string"
+          ? new Date(raw)
+          : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return date;
+}
+
+/** Anything within a minute is the same plan; beyond that it is a drift. */
+const DRIFT_TOLERANCE_MS = 60_000;
+
 export async function reconcileLocalNotifications(occurrences: ReminderOccurrence[]) {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  const scheduledIds = new Set(scheduled.map((item) => item.identifier));
+  const scheduledByIdentifier = new Map(scheduled.map((item) => [item.identifier, item]));
+  const scheduledIds = new Set(scheduledByIdentifier.keys());
   const kept = new Set<string>();
 
   for (const occurrence of occurrences) {
@@ -165,13 +201,22 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
       continue;
     }
 
-    const triggerDate = new Date(occurrence.override_time || occurrence.due_at);
-    if (triggerDate.getTime() <= Date.now()) continue;
+    const triggerDate = pendingTriggerDate(occurrence);
+    if (!triggerDate) continue;
 
     kept.add(identifier);
     kept.add(nudge);
 
-    if (!scheduledIds.has(identifier)) {
+    // Idempotent AND drift-correct: an identifier the OS already holds is left
+    // alone ONLY while its fire instant still matches the occurrence. An
+    // edited/rescheduled reminder must not keep firing at its old time.
+    const heldInstant = scheduledTriggerInstant(scheduledByIdentifier.get(identifier)?.trigger);
+    const drifted =
+      !heldInstant ||
+      Math.abs(heldInstant.getTime() - triggerDate.getTime()) > DRIFT_TOLERANCE_MS;
+
+    if (drifted) {
+      await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
       await scheduleLocalNotificationForOccurrence(occurrence);
     }
   }
@@ -187,4 +232,71 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
       );
     }
   }
+}
+
+/**
+ * Notification tap → the deep link the payload carries.
+ *
+ * Both entry paths are installed: the listener covers taps while the app is
+ * alive/backgrounded, the last-response read covers the cold start (the tap
+ * that LAUNCHED the app arrives before any listener can exist). The payload's
+ * `deep_link` is the route of record; a payload without it but with an
+ * `occurrence_id` synthesizes the same route, and a payload with neither is
+ * ignored — a generic open must not be pretended to be a routed one.
+ *
+ * `Linking.openURL` rides the app's EXISTING linking configuration
+ * (`salamat://today/reminder/:occurrenceId`) — this module starts no second
+ * navigation mechanism, and a stale/failed link resolves to the app simply
+ * opening (never a crash, never a dead screen).
+ */
+export function installNotificationTapRouting(): () => void {
+  let lastHandledAt = 0;
+
+  const route = (data: unknown) => {
+    if (!data || typeof data !== "object") return;
+    const payload = data as { deep_link?: unknown; occurrence_id?: unknown };
+    const target =
+      typeof payload.deep_link === "string" && payload.deep_link
+        ? payload.deep_link
+        : typeof payload.occurrence_id === "string" && payload.occurrence_id
+          ? `salamat://today/reminder/${payload.occurrence_id}`
+          : null;
+    if (!target) return;
+    void Linking.openURL(target).catch(() => undefined);
+  };
+
+  const subscription = Notifications.addNotificationResponseReceivedListener(
+    (response: { notification?: { request?: { content?: { data?: unknown } } } }) => {
+      // One tap, one route: the listener and the cold-start read can observe
+      // the same response within the same instant on some SDK paths.
+      const now = Date.now();
+      if (now - lastHandledAt < 1_000) return;
+      lastHandledAt = now;
+      route(response?.notification?.request?.content?.data);
+    },
+  );
+
+  void (Notifications as { getLastNotificationResponseAsync?: () => Promise<{ notification?: { request?: { content?: { data?: unknown } } } | null }> })
+    .getLastNotificationResponseAsync?.()
+    .then((response) => {
+      if (!response) return;
+      route(response.notification?.request?.content?.data);
+    })
+    .catch(() => undefined);
+
+  return () => subscription.remove();
+}
+
+/**
+ * Reconciliation must also run when the app comes back to the foreground: the
+ * OS may have moved timezones, the user may have flipped the notification
+ * permission in system settings, and edits from other devices only land when
+ * the queries refetch. One AppState edge — `active` — drives all three through
+ * the same reconcile path; the mounted hook owns the cadence.
+ */
+export function onAppActive(handler: () => void): () => void {
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "active") handler();
+  });
+  return () => subscription.remove();
 }

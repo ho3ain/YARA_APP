@@ -1,15 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@react-native-community/netinfo";
 
 import { v4 as uuidv4 } from "uuid";
 
-import { reconcileLocalNotifications } from "@/src/app/offline/localNotifications";
+import {
+  onAppActive,
+  reconcileLocalNotifications,
+} from "@/src/app/offline/localNotifications";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
   todays: () => [...reminderKeys.all, "today"] as const,
+  window: (patientId?: string) => [...reminderKeys.all, "window", patientId] as const,
   today: (patientId?: string, date?: string) => [...reminderKeys.todays(), patientId, date] as const,
   performances: () => [...reminderKeys.all, "performance"] as const,
   performance: (patientId?: string, from?: string, to?: string) => [...reminderKeys.performances(), patientId, from, to] as const,
@@ -211,4 +216,57 @@ export function useCreateReminder() {
       queryClient.invalidateQueries({ queryKey: reminderKeys.all });
     },
   });
+}
+
+/** How far ahead the local scheduler reconciles (contract-backed, see getOccurrenceRange). */
+export const NOTIFICATION_WINDOW_DAYS = 7;
+
+/** Re-reconcile at most this often on foreground edges — one bounded refetch. */
+const WINDOW_STALE_MS = 60_000;
+
+/**
+ * The scheduling window behind the device-local notifications.
+ *
+ * Today alone would leave tomorrow's reminders unscheduled until tomorrow's
+ * Today screen loads, so this hook reconciles against a now→+7d range from
+ * GET /reminders/history (the backend generates future occurrences on demand)
+ * and re-runs it whenever the app turns active — which is also the moment a
+ * permission flipped in system settings or a timezone move becomes visible.
+ * Every path lands in the SAME reconcile: deterministic identifiers make the
+ * re-runs idempotent, and drifted triggers are re-armed (see
+ * reconcileLocalNotifications).
+ */
+export function useNotificationWindowSync(patientId?: string) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: reminderKeys.window(patientId),
+    queryFn: async () => {
+      const now = new Date();
+      const to = new Date(now.getTime() + NOTIFICATION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+      const data = await reminderApi.getOccurrenceRange(
+        now.toISOString(),
+        to.toISOString(),
+        patientId,
+      );
+      try {
+        await reconcileLocalNotifications(data);
+      } catch {
+        // Scheduling is best-effort on top of the domain state; the query
+        // still succeeds so the window cache stays warm.
+      }
+      return data;
+    },
+    staleTime: WINDOW_STALE_MS,
+    gcTime: 0,
+  });
+
+  useEffect(() => {
+    return onAppActive(() => {
+      void queryClient.invalidateQueries({ queryKey: reminderKeys.window(patientId) });
+      void queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+    });
+  }, [queryClient, patientId]);
+
+  return query;
 }
