@@ -47,6 +47,7 @@ import {
   resolveSupportChannels,
   type SupportChannel,
 } from "@/src/config/support.config";
+import { toPersianDigits } from "@/src/utils/digits";
 import { HELP_TOPICS, type HelpTopic } from "../model/helpTopics";
 import { searchHelpTopics } from "../model/searchHelp";
 import { HelpTopicsList } from "../components/HelpTopicsList";
@@ -69,11 +70,6 @@ type ConnectionScenario = {
   caption: string;
   actionLabel: string;
 };
-
-/** Latin digits → Persian for UI counts. */
-function toPersianDigits(value: number | string): string {
-  return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-}
 
 export function SupportScreen() {
   const theme = useAppTheme();

@@ -57,16 +57,17 @@ export function deviceIs24Hour(date: Date = new Date()): boolean {
   }
 }
 
-const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-
 /**
  * Settings copy is Persian, and Persian copy with Latin digits is what makes a
  * screen look half-translated. Every number a settings row renders goes through
  * here (counts, quotas, timeouts) so the digits match the words around them.
+ *
+ * TS-HYG-004: this was a second, subtly different implementation (no minus
+ * handling). The canonical helper in `src/utils/digits.ts` is a strict superset
+ * for the non-negative counts settings renders, so it is re-exported here and
+ * the duplicate is gone.
  */
-export function toPersianDigits(value: number | string): string {
-  return String(value).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)]);
-}
+export { toPersianDigits } from "@/src/utils/digits";
 
 export function formatWeight(kg: number, unit: WeightUnit): string {
   return formatMeasurementValue(kg, "weight", { weight_unit: unit, height_unit: "cm" });

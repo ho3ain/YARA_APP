@@ -7,7 +7,7 @@ import type {
   NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import React, { useLayoutEffect } from "react";
-import { I18nManager, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
