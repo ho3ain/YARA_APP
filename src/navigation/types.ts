@@ -81,7 +81,12 @@ export type ProgressStackParamList = {
 };
 
 export type SupportStackParamList = {
-  [Routes.Support.Home]: undefined;
+  /**
+   * `topicId` — contextual help entry: a screen can send the user here with a
+   * specific help topic pre-filtered instead of dumping them on the generic
+   * page. Grounded only in real topic ids (see support/model/helpTopics).
+   */
+  [Routes.Support.Home]: { topicId?: string } | undefined;
 };
 
 export type TreatmentStackParamList = {
