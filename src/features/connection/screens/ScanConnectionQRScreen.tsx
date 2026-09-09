@@ -1,16 +1,24 @@
 /**
- * ScanConnectionQRScreen — Phase 2 v3.
+ * ScanConnectionQRScreen — Phase 2 v3 (Prompt 11).
  *
  * Camera-based QR scanner for the connection's opaque qr_ref.
+ *
+ * No dead ends (TS-CARE-NAV-001 / UX-049): a failed lookup offers
+ * «اسکن دوباره» and the crossover to the manual code path; camera denial
+ * inside the scanner offers the same crossover (TS-CARE-STATE-001).
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Header } from "@/src/components/layout/Header";
+import { Button } from "@/src/components/ui/Button";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { QRScannerView } from "../components/QRScannerView";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
+import { isConnectivityError } from "@/src/features/auth/utils/authErrors";
 import { SalamatError } from "@/src/lib/api/errors";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -19,6 +27,8 @@ type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Sca
 
 export function ScanConnectionQRScreen() {
   const navigation = useNavigation<Nav>();
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
   const [scannedRef, setScannedRef] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,44 +43,87 @@ export function ScanConnectionQRScreen() {
         lookupResult: JSON.stringify(lookup.data),
       });
     } else if (lookup.isError && lookup.error && scannedRef) {
-      const err = lookup.error;
-      const message =
-        err instanceof SalamatError ? translateError(err.code) : "خطا در بررسی QR";
-      setError(message);
+      setError(translateLookupError(lookup.error));
+      // Reset so the camera is live again — «اسکن دوباره» is just re-framing.
       setScannedRef(null);
     }
   }, [lookup.isSuccess, lookup.isError, lookup.data, lookup.error, scannedRef, navigation]);
 
   return (
-    <>
+    <View style={styles.flex}>
       <Header
         title="اسکن QR"
         showBack
         onBackPress={() => navigation.goBack()}
       />
-      {error ? <ErrorBanner message={error} /> : null}
+      {error ? (
+        <ScrollView style={styles.errorArea} contentContainerStyle={styles.errorContent}>
+          <ErrorBanner message={error} />
+          <Button
+            title="اسکن دوباره"
+            onPress={() => {
+              setError(null);
+              setScannedRef(null);
+            }}
+            fullWidth
+            size="lg"
+          />
+          <Button
+            title="ورود با کد"
+            onPress={() => navigation.replace(Routes.CareNetwork.EnterCode)}
+            variant="outline"
+            fullWidth
+            size="lg"
+            leftIcon="Keyboard"
+          />
+        </ScrollView>
+      ) : null}
       <QRScannerView
         onScanned={(value) => {
           setError(null);
           setScannedRef(value);
         }}
         onCancel={() => navigation.goBack()}
+        onEnterCode={() => navigation.replace(Routes.CareNetwork.EnterCode)}
       />
-    </>
+    </View>
   );
 }
 
-function translateError(code: string): string {
-  switch (code) {
-    case "NOT_FOUND":
-      return "این QR معتبر نیست یا منقضی شده.";
-    case "GONE":
-      return "این درخواست منقضی شده است.";
-    case "FORBIDDEN":
-      return "شما نمی‌توانید به این درخواست متصل شوید.";
-    case "RATE_LIMITED":
-      return "تعداد تلاش‌ها زیاد است.";
-    default:
-      return "خطا در بررسی QR.";
+/**
+ * Persian copy per real API error code. The specific wording for the
+ * code-specific codes is preserved from Phase 2 (the audit calls this table
+ * exemplary — TS-CARE-PRESERVE-001); connectivity now gets its canonical line.
+ */
+export function translateLookupError(err: unknown): string {
+  if (isConnectivityError(err)) {
+    return "اتصال به سرور برقرار نیست — دوباره تلاش کنید";
   }
+  if (err instanceof SalamatError) {
+    switch (err.code) {
+      case "NOT_FOUND":
+        return "این QR معتبر نیست یا منقضی شده.";
+      case "FORBIDDEN":
+        return "شما نمی‌توانید به این درخواست متصل شوید.";
+      case "RATE_LIMITED":
+        return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
+      default:
+        return "خطا در بررسی QR.";
+    }
+  }
+  return "خطا در بررسی QR.";
 }
+
+const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    flex: {
+      flex: 1,
+    },
+    errorArea: {
+      maxHeight: 220,
+    },
+    errorContent: {
+      padding: theme.spacing.lg,
+      gap: theme.spacing.md,
+    },
+  });

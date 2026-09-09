@@ -22,8 +22,8 @@ import {
   useRevokeConnection,
 } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { SalamatError } from "@/src/lib/api/errors";
 import { CONNECTION_PERMISSIONS, CONNECTION_STATUS_LABELS } from "../constants/connectionTypes";
+import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
@@ -56,7 +56,7 @@ export function ConnectionDetailScreen() {
               navigation.goBack();
             } catch (err) {
               setError(
-                err instanceof SalamatError ? err.message : "خطا در لغو اتصال",
+                connectionErrorToMessage(err, "خطا در لغو اتصال. لطفاً دوباره تلاش کنید."),
               );
             }
           },

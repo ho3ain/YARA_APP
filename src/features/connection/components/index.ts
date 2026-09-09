@@ -6,3 +6,9 @@ export { QRScannerView } from "./QRScannerView";
 export { PermissionChecklist } from "./PermissionChecklist";
 export { ConnectionTypeBadge } from "./ConnectionTypeBadge";
 export { ConnectionListItem } from "./ConnectionListItem";
+export {
+  ConnectionVisual,
+  connectionStateLabel,
+  TYPE_VISUALS,
+  type ConnectionVisualState,
+} from "./ConnectionVisual";

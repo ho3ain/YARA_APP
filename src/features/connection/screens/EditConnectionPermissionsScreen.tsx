@@ -16,8 +16,8 @@ import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { PermissionChecklist } from "../components/PermissionChecklist";
 import { useConnection, useUpdateConnectionPermissions } from "../hooks/useConnections";
+import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { SalamatError } from "@/src/lib/api/errors";
 import type { ConnectionPermission } from "../constants/connectionTypes";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
@@ -54,7 +54,7 @@ export function EditConnectionPermissionsScreen() {
       navigation.goBack();
     } catch (err) {
       setError(
-        err instanceof SalamatError ? err.message : "خطا در به‌روزرسانی",
+        connectionErrorToMessage(err, "خطا در به‌روزرسانی دسترسی‌ها. لطفاً دوباره تلاش کنید."),
       );
     }
   };

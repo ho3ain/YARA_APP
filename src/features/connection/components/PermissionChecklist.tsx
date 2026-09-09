@@ -16,30 +16,68 @@ import {
 
 type Props = {
   selected: ConnectionPermission[];
+  /** Omit for the editing surfaces (creator / editor): all canonical
+   * permissions render as interactive checkboxes. */
   onChange: (next: ConnectionPermission[]) => void;
   disabled?: boolean;
+  /**
+   * Read-only review — the accept-time surface. Renders ONLY the requested
+   * permissions as static rows: the accept endpoint takes no body, so the
+   * acceptor cannot trim accesses at confirmation time, and pretending
+   * otherwise (editable checkboxes whose state is never sent) would be a
+   * silent lie about what approval grants.
+   */
+  readOnly?: boolean;
 };
 
-export function PermissionChecklist({ selected, onChange, disabled }: Props) {
+export function PermissionChecklist({
+  selected,
+  onChange,
+  disabled,
+  readOnly = false,
+}: Props) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
 
+  const rows = readOnly
+    ? CONNECTION_PERMISSIONS.filter((p) => selected.includes(p.id))
+    : CONNECTION_PERMISSIONS;
+
   const toggle = useCallback(
     (id: ConnectionPermission) => {
-      if (disabled) return;
+      if (disabled || readOnly) return;
       if (selected.includes(id)) {
         onChange(selected.filter((p) => p !== id));
       } else {
         onChange([...selected, id]);
       }
     },
-    [selected, onChange, disabled],
+    [selected, onChange, disabled, readOnly],
   );
 
   return (
     <View>
-      {CONNECTION_PERMISSIONS.map((p, idx) => {
+      {rows.map((p, idx) => {
         const isSelected = selected.includes(p.id);
+        if (readOnly) {
+          return (
+            <View
+              key={p.id}
+              style={[styles.row, idx > 0 && styles.borderTop]}
+              accessibilityRole="text"
+            >
+              <View style={[styles.checkbox, styles.checkboxSelected]}>
+                <AppIcon name="Check" size={16} color={theme.colors.text.inverse} />
+              </View>
+              <AppText
+                variant="bodyMd"
+                style={{ flex: 1, marginLeft: theme.spacing.md }}
+              >
+                {p.label}
+              </AppText>
+            </View>
+          );
+        }
         return (
           <Pressable
             key={p.id}
@@ -49,6 +87,9 @@ export function PermissionChecklist({ selected, onChange, disabled }: Props) {
               isSelected && styles.rowSelected,
             ]}
             onPress={() => toggle(p.id)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isSelected, disabled: !!disabled }}
+            accessibilityLabel={p.label}
           >
             <View
               style={[styles.checkbox, isSelected && styles.checkboxSelected]}

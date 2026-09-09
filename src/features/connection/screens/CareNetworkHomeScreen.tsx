@@ -80,6 +80,8 @@ export function CareNetworkHomeScreen() {
 
         <Spacer size={24} />
 
+        {/* V1 exposes caregiver creation; the accept side is generic — a
+            patient can receive a doctor's/pharmacy's request code too. */}
         <Button
           title={isPatient ? "افزودن مراقب" : "اتصال به بیمار"}
           onPress={() => {
@@ -93,6 +95,20 @@ export function CareNetworkHomeScreen() {
           size="lg"
           leftIcon="UserPlus"
         />
+        {isPatient ? (
+          <>
+            <Spacer size={12} />
+            <Button
+              title="ورود با کد"
+              onPress={() => navigation.navigate(Routes.CareNetwork.EnterCode)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="Keyboard"
+              accessibilityHint="پذیرش درخواست اتصال دریافتی با کد ۶ رقمی"
+            />
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );

@@ -10,6 +10,7 @@ import { connectionApi } from "@/src/lib/api/endpoints";
 import type {
   Connection,
   ConnectionListResponse,
+  ConnectionRequestResponse,
   CreateConnectionRequestBody,
   UpdateConnectionPermissionsBody,
 } from "../types/connection.types";
@@ -27,11 +28,28 @@ export function useCreateConnectionRequest() {
   });
 }
 
-export function useConnectionRequest(id: string | undefined) {
+export function useConnectionRequest(
+  id: string | undefined,
+  /**
+   * Poll cadence while the request is pending — real server state, not fake
+   * progress. Pass a function of the status to stop polling once settled.
+   */
+  refetchInterval?:
+    | number
+    | false
+    | ((status: ConnectionRequestResponse["status"] | undefined) => number | false),
+) {
   return useQuery({
     queryKey: ["connection-request", id],
     queryFn: () => connectionApi.getRequest(id!),
     enabled: !!id,
+    refetchInterval:
+      typeof refetchInterval === "function"
+        ? (query) =>
+            refetchInterval(
+              (query.state.data as ConnectionRequestResponse | undefined)?.status,
+            )
+        : refetchInterval,
   });
 }
 

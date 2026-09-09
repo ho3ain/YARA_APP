@@ -1,20 +1,33 @@
 /**
  * QRScannerView — Phase 2 v3.
  *
- * Camera-based QR scanner.
- * Uses expo-camera with onBarcodeScanned.
+ * Camera-based QR scanner (expo-camera) with the full, non-dead-end permission
+ * path (TS-CARE-STATE-001 / UX-048):
+ *
+ *   undetermined → human pre-permission explanation → explicit request
+ *   denied       → retry request · «ورود با کد» crossover · open Settings
+ *   granted      → camera + scan frame
+ *
+ * The camera is requested ONCE per mount: re-prompting in an effect loop after
+ * an OS denial is both useless (the OS resolves instantly) and hostile.
  */
 
 import { CameraView, useCameraPermissions } from "expo-camera";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
+import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type Props = {
   onScanned: (value: string) => void;
   onCancel?: () => void;
+  /**
+   * Crossover to the manual code path — the scanner must never dead-end when
+   * the camera is unavailable, denied, or failing (Invariant 1–3).
+   */
+  onEnterCode?: () => void;
 };
 
 /**
@@ -38,17 +51,19 @@ function parseQrPayload(raw: string): string | null {
   return trimmed;
 }
 
-export function QRScannerView({ onScanned, onCancel }: Props) {
+export function QRScannerView({ onScanned, onCancel, onEnterCode }: Props) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState<string | null>(null);
   const scannedRef = useRef(false);
+  const askedRef = useRef(false);
 
   useEffect(() => {
-    if (!permission) return;
+    if (!permission || askedRef.current) return;
+    askedRef.current = true;
     if (!permission.granted) {
-      requestPermission();
+      void requestPermission();
     }
   }, [permission, requestPermission]);
 
@@ -72,43 +87,111 @@ export function QRScannerView({ onScanned, onCancel }: Props) {
     return (
       <View style={styles.center}>
         <AppText variant="bodyMd">در حال بارگذاری دوربین...</AppText>
+        {onEnterCode ? (
+          <View style={{ marginTop: theme.spacing.xxl, width: "100%" }}>
+            <Button
+              title="ورود با کد"
+              onPress={onEnterCode}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="Keyboard"
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
 
   if (!permission.granted) {
+    const denied = !permission.canAskAgain;
     return (
       <View style={styles.center}>
-        <AppText variant="headingMd" align="center">
-          نیاز به دسترسی دوربین
-        </AppText>
-        <AppText
-          variant="bodyMd"
-          color="secondary"
-          align="center"
-          style={{ marginTop: theme.spacing.md }}
-        >
-          برای اسکن QR، لطفاً دسترسی دوربین را فعال کنید.
-        </AppText>
+        {denied ? (
+          <>
+            <AppText variant="headingMd" align="center">
+              دسترسی دوربین فعال نیست
+            </AppText>
+            <AppText
+              variant="bodyMd"
+              color="secondary"
+              align="center"
+              style={{ marginTop: theme.spacing.md }}
+            >
+              برای اسکن QR، دسترسی دوربین لازم است. می‌توانید کد اتصال را به‌صورت
+              دستی هم وارد کنید.
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="headingMd" align="center">
+              اسکن کد اتصال
+            </AppText>
+            <AppText
+              variant="bodyMd"
+              color="secondary"
+              align="center"
+              style={{ marginTop: theme.spacing.md }}
+            >
+              برای اسکن کد اتصال، YARA به دوربین نیاز دارد.
+            </AppText>
+          </>
+        )}
         <View style={{ marginTop: theme.spacing.xxl, width: "100%" }}>
-          <Button
-            title="درخواست دسترسی"
-            onPress={requestPermission}
-            fullWidth
-            size="lg"
-          />
-        </View>
-        {onCancel ? (
-          <View style={{ marginTop: theme.spacing.md, width: "100%" }}>
+          {!denied ? (
+            <>
+              <Button
+                title="اجازه دسترسی"
+                onPress={() => void requestPermission()}
+                fullWidth
+                size="lg"
+              />
+              <Spacer size={12} />
+            </>
+          ) : null}
+          {onEnterCode ? (
+            <>
+              <Button
+                title="ورود با کد"
+                onPress={onEnterCode}
+                variant={denied ? "primary" : "outline"}
+                fullWidth
+                size="lg"
+                leftIcon="Keyboard"
+              />
+              <Spacer size={12} />
+            </>
+          ) : null}
+          {denied ? (
+            <>
+              <Button
+                title="رفتن به تنظیمات"
+                onPress={() => void Linking.openSettings()}
+                variant="outline"
+                fullWidth
+                size="lg"
+              />
+              <Spacer size={12} />
+              <Button
+                title="تلاش دوباره"
+                onPress={() => void requestPermission()}
+                variant="ghost"
+                fullWidth
+                size="lg"
+              />
+              <Spacer size={12} />
+            </>
+          ) : null}
+          {onCancel ? (
             <Button
               title="انصراف"
               onPress={onCancel}
-              variant="outline"
+              variant="ghost"
               fullWidth
               size="lg"
             />
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
     );
   }
@@ -141,62 +224,51 @@ export function QRScannerView({ onScanned, onCancel }: Props) {
           </AppText>
         </View>
       ) : null}
-      {onCancel ? (
-        <View style={styles.cancelBox}>
-          <Button
-            title="انصراف"
-            onPress={onCancel}
-            variant="outline"
-            fullWidth
-            size="md"
-          />
-        </View>
-      ) : null}
     </View>
   );
 }
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    cameraContainer: {
-      flex: 1,
-      backgroundColor: "#000",
-    },
     center: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
       padding: theme.spacing.xxl,
     },
-    overlay: {
+    cameraContainer: {
       flex: 1,
+      backgroundColor: theme.colors.background.primary,
+    },
+    overlay: {
+      ...StyleSheet.absoluteFillObject,
       alignItems: "center",
       justifyContent: "center",
     },
     frame: {
-      width: 250,
-      height: 250,
+      width: 240,
+      height: 240,
+      borderRadius: theme.radius.lg,
       borderWidth: 2,
-      borderColor: "#fff",
-      borderRadius: theme.radius.md,
+      borderColor: theme.colors.text.inverse,
     },
     hint: {
-      marginTop: theme.spacing.xxl,
-      color: "#fff",
+      marginTop: theme.spacing.lg,
+      backgroundColor: "rgba(0,0,0,0.55)",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.radius.full,
+      overflow: "hidden",
     },
     errorBox: {
       position: "absolute",
-      top: 60,
-      left: 24,
-      right: 24,
+      bottom: theme.spacing.xxl,
+      left: theme.spacing.lg,
+      right: theme.spacing.lg,
       padding: theme.spacing.md,
+      borderRadius: theme.radius.md,
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.sm,
-    },
-    cancelBox: {
-      position: "absolute",
-      bottom: 32,
-      left: 24,
-      right: 24,
+      borderWidth: 1,
+      borderColor: theme.colors.status.error,
     },
   });

@@ -16,6 +16,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { PermissionChecklist } from "../components/PermissionChecklist";
 import { useCreateConnectionRequest } from "../hooks/useConnections";
+import { connectionErrorToMessage } from "../utils/connectionErrors";
 import {
   DEFAULT_CONNECTION_PERMISSIONS,
   type ConnectionPermission,
@@ -56,9 +57,9 @@ export function ConnectionPermissionsScreen() {
         qrRef: result.qr_ref,
         expiresAt: result.expires_at,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err?.message || "خطا در ایجاد درخواست اتصال. لطفاً دوباره تلاش کنید.",
+        connectionErrorToMessage(err, "خطا در ایجاد درخواست اتصال. لطفاً دوباره تلاش کنید."),
       );
     }
   };

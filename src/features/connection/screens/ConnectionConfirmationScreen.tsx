@@ -1,8 +1,15 @@
 /**
- * ConnectionConfirmationScreen — Phase 2 v3.
+ * ConnectionConfirmationScreen — Phase 2 v3 (Prompt 11).
  *
- * Identity confirmation before accepting a connection.
- * Shows requester identity + requested permissions + Confirm/Reject.
+ * Identity + access review before accepting a connection request.
+ *
+ * TRUTHFULNESS (Prompt 11, "Connection ≠ authorization"):
+ * The accept endpoint (POST /connection-requests/{id}/accept) takes no body —
+ * the acceptor cannot trim the requested accesses at accept time. The review
+ * below is therefore a READ-ONLY review of exactly what will be granted;
+ * the previous editable checklist was a silent lie (its state was never sent).
+ * Post-connection management exists on the connection itself
+ * (PATCH /connections/{id}/permissions — requester side).
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -12,17 +19,19 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { PermissionChecklist } from "../components/PermissionChecklist";
-import { ConnectionTypeBadge } from "../components/ConnectionTypeBadge";
+import {
+  ConnectionVisual,
+  connectionStateLabel,
+} from "../components/ConnectionVisual";
+import { CONNECTION_TYPE_LABELS } from "../constants/connectionTypes";
 import { useAcceptConnection, useRejectConnection } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
-import { type ConnectionPermission } from "../constants/connectionTypes";
 import type { ConnectionRequestLookupResponse } from "../types/connection.types";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
@@ -48,20 +57,17 @@ export function ConnectionConfirmationScreen() {
   const accept = useAcceptConnection();
   const reject = useRejectConnection();
   const [error, setError] = useState<string | null>(null);
-  const [acceptedPermissions, setAcceptedPermissions] = useState<ConnectionPermission[]>(
-    connection_request.requested_permissions,
-  );
+  const [acceptedId, setAcceptedId] = useState<string | null>(null);
+
+  const typeLabel =
+    CONNECTION_TYPE_LABELS[connection_request.connection_type] ??
+    connection_request.connection_type;
 
   const handleAccept = async () => {
     setError(null);
-    if (acceptedPermissions.length === 0) {
-      setError("حداقل یک دسترسی باید پذیرفته شود");
-      return;
-    }
     try {
       await accept.mutateAsync(connection_request.id);
-      // Navigate to Account home (success)
-      navigation.getParent()?.goBack();
+      setAcceptedId(connection_request.id);
     } catch (err) {
       // Classified Persian copy — never the raw server message (Phase 8 §36).
       setError(connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید."));
@@ -78,6 +84,41 @@ export function ConnectionConfirmationScreen() {
     }
   };
 
+  // Accepted → calm, truthful success, then the real destination: the
+  // connection list this stack is rooted at.
+  if (acceptedId) {
+    return (
+      <Screen scrollable>
+        <Header
+          title="درخواست اتصال"
+          showBack={false}
+        />
+        <ScrollView contentContainerStyle={styles.content}>
+          <ConnectionVisual
+            type={connection_request.connection_type}
+            state="connected"
+          />
+          <Spacer size={20} />
+          <AppText variant="headingMd" align="center">
+            اتصال انجام شد
+          </AppText>
+          <Spacer size={8} />
+          <AppText variant="bodyMd" color="secondary" align="center">
+            اکنون به {requester_identity.display_name} متصل هستید و دسترسی‌های
+            تأییدشده فعال است.
+          </AppText>
+          <Spacer size={32} />
+          <Button
+            title="مشاهده ارتباط‌ها"
+            onPress={() => navigation.popToTop()}
+            fullWidth
+            size="lg"
+          />
+        </ScrollView>
+      </Screen>
+    );
+  }
+
   return (
     <Screen scrollable>
       <Header
@@ -89,54 +130,43 @@ export function ConnectionConfirmationScreen() {
         {error ? <ErrorBanner message={error} /> : null}
 
         <Card>
-          <View style={styles.avatarBox}>
-            <AppIcon
-              name="User"
-              size={48}
-              color={theme.colors.text.primary}
-            />
-          </View>
+          <ConnectionVisual
+            type={connection_request.connection_type}
+            size="md"
+          />
           <Spacer size={12} />
           <AppText variant="headingMd" align="center">
             {requester_identity.display_name}
           </AppText>
           <Spacer size={8} />
-          <View style={styles.badgeRow}>
-            <ConnectionTypeBadge
-              type={connection_request.connection_type}
-              size="md"
-            />
-          </View>
+          <AppText variant="bodyMd" color="secondary" align="center">
+            {typeLabel} می‌خواهد به اطلاعات شما دسترسی داشته باشد.
+          </AppText>
         </Card>
 
         <Spacer size={24} />
 
-        <AppText variant="headingSm">دسترسی‌های درخواستی</AppText>
+        <AppText variant="headingSm">دسترسی‌های درخواست‌شده</AppText>
         <Spacer size={12} />
 
         <Card>
           <PermissionChecklist
-            selected={acceptedPermissions}
-            onChange={setAcceptedPermissions}
-            disabled={accept.isPending}
+            selected={connection_request.requested_permissions}
+            onChange={() => undefined}
+            readOnly
           />
         </Card>
 
         <Spacer size={16} />
 
         <View style={styles.warning}>
-          <AppIcon
-            name="AlertCircle"
-            size={18}
-            color={theme.colors.status.warning}
-          />
           <AppText
             variant="captionMd"
             color="secondary"
-            style={{ flex: 1, marginLeft: theme.spacing.sm }}
+            style={{ flex: 1 }}
           >
-            تأیید شما به منزله اعطای دسترسی‌های انتخاب‌شده به این فرد است. این دسترسی‌ها
-            در هر زمان قابل لغو هستند.
+            با تأیید، دقیقاً این دسترسی‌ها به {requester_identity.display_name}{" "}
+            اعطا می‌شود. اتصال و دسترسی‌ها را هر زمان می‌توانید لغو کنید.
           </AppText>
         </View>
 
@@ -149,10 +179,11 @@ export function ConnectionConfirmationScreen() {
           disabled={accept.isPending || reject.isPending}
           fullWidth
           size="lg"
+          accessibilityHint={`دسترسی‌های فهرست‌شده به ${requester_identity.display_name} اعطا می‌شود`}
         />
         <Spacer size={12} />
         <Button
-          title="رد کردن"
+          title={reject.isPending ? "در حال رد کردن..." : "رد کردن"}
           onPress={handleReject}
           variant="outline"
           fullWidth
@@ -160,6 +191,22 @@ export function ConnectionConfirmationScreen() {
           loading={reject.isPending}
           disabled={accept.isPending || reject.isPending}
         />
+        {connection_request.status !== "pending" ? (
+          <>
+            <Spacer size={16} />
+            <AppText variant="captionMd" color="secondary" align="center">
+              وضعیت این درخواست: {connectionStateLabel(
+                connection_request.status === "accepted"
+                  ? "accepted"
+                  : connection_request.status === "rejected"
+                    ? "rejected"
+                    : connection_request.status === "expired"
+                      ? "expired"
+                      : "revoked",
+              ) ?? connection_request.status}
+            </AppText>
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -170,18 +217,6 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     content: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["6xl"],
-    },
-    avatarBox: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
-      backgroundColor: theme.colors.background.secondary,
-      alignItems: "center",
-      justifyContent: "center",
-      alignSelf: "center",
-    },
-    badgeRow: {
-      alignItems: "center",
     },
     warning: {
       flexDirection: "row",

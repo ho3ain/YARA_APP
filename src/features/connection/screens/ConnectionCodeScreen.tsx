@@ -1,14 +1,26 @@
 /**
- * ConnectionCodeScreen — Phase 2 v3.
+ * ConnectionCodeScreen — Phase 2 v3 (Prompt 11).
  *
- * Display 6-digit code + QR + countdown + actions.
+ * The creator's side of a pending connection request: the 6-digit code + QR
+ * (two transports of the same intent), a live countdown, and — new — the REAL
+ * request lifecycle, polled from GET /connection-requests/{id}:
+ *
+ *   pending  → «در انتظار پذیرش طرف مقابل» + share/regenerate/cancel
+ *   accepted → «اتصال انجام شد» (calm, truthful; never called success before)
+ *   rejected / revoked → honest status + way back
+ *   expired  → countdown shows it; «بازسازی کد» is the next action
+ *
+ * Honesty fixes over Phase 2: the fake «کد کپی شد» toast is gone (no clipboard
+ * capability exists in this build — sharing goes through the real OS share
+ * sheet), and every mutation failure renders the classified Persian copy,
+ * never a raw server message.
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
-import Toast from "react-native-toast-message";
+import { useQueryClient } from "@tanstack/react-query";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -19,21 +31,31 @@ import { CodeDisplay } from "../components/CodeDisplay";
 import { QRCodeView } from "../components/QRCodeView";
 import { CountdownTimer } from "../components/CountdownTimer";
 import {
+  ConnectionVisual,
+  connectionStateLabel,
+} from "../components/ConnectionVisual";
+import {
+  useConnectionRequest,
   useRegenerateConnectionRequest,
   useRevokeConnectionRequest,
 } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Code">;
 type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.Code">;
 
+/** Poll cadence for the pending-request status — real server state, no fake progress. */
+const REQUEST_STATUS_POLL_MS = 5000;
+
 export function ConnectionCodeScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteParams>();
   const theme = useAppTheme();
   const styles = makeStyles(theme);
+  const queryClient = useQueryClient();
 
   const { connectionRequestId, code, qrRef, expiresAt } = route.params;
 
@@ -41,22 +63,22 @@ export function ConnectionCodeScreen() {
   const revoke = useRevokeConnectionRequest();
   const [error, setError] = useState<string | null>(null);
 
-  const handleCopy = async () => {
-    try {
-      // Use a simple Toast notification — clipboard may not be available
-      Toast.show({
-        type: "success",
-        text1: "کد کپی شد",
-        text2: "کد اتصال کپی شد. لطفاً آن را به اشتراک بگذارید.",
-      });
-      // Try to copy via Share sheet instead
-      await Share.share({
-        message: `کد اتصال: ${code}`,
-      });
-    } catch {
-      Alert.alert("خطا", "کپی انجام نشد.");
+  // The request's live status is the connection process's real progress:
+  // pending → accepted/rejected/expired/revoked, straight from the server.
+  // Polling stops the moment the request settles.
+  const requestQuery = useConnectionRequest(connectionRequestId, (status) =>
+    status === undefined || status === "pending" ? REQUEST_STATUS_POLL_MS : false,
+  );
+  const requestStatus = requestQuery.data?.status;
+  const listInvalidated = useRef(false);
+
+  useEffect(() => {
+    if (requestStatus === "pending") return;
+    if (!listInvalidated.current) {
+      listInvalidated.current = true;
+      void queryClient.invalidateQueries({ queryKey: ["connection"] });
     }
-  };
+  }, [requestStatus, queryClient]);
 
   const handleShare = async () => {
     try {
@@ -64,11 +86,11 @@ export function ConnectionCodeScreen() {
         message: `کد اتصال به سلامت: ${code}\n\nاین کد فقط ۱۰ دقیقه معتبر است.`,
       });
     } catch {
-      // User cancelled
+      // User cancelled — nothing to report.
     }
   };
 
-  const handleRegenerate = async () => {
+  const handleRegenerate = () => {
     Alert.alert(
       "بازسازی کد",
       "کد فعلی لغو و کد جدید تولید می‌شود. ادامه می‌دهید؟",
@@ -77,46 +99,119 @@ export function ConnectionCodeScreen() {
         {
           text: "بازسازی",
           style: "destructive",
-          onPress: async () => {
-            try {
-              const newReq = await regenerate.mutateAsync(connectionRequestId);
-              navigation.replace(Routes.CareNetwork.Code, {
-                connectionRequestId: newReq.id,
-                code: newReq.code,
-                qrRef: newReq.qr_ref,
-                expiresAt: newReq.expires_at,
+          onPress: () => {
+            setError(null);
+            regenerate
+              .mutateAsync(connectionRequestId)
+              .then((newReq) => {
+                listInvalidated.current = false;
+                navigation.replace(Routes.CareNetwork.Code, {
+                  connectionRequestId: newReq.id,
+                  code: newReq.code,
+                  qrRef: newReq.qr_ref,
+                  expiresAt: newReq.expires_at,
+                });
+              })
+              .catch((err: unknown) => {
+                setError(
+                  connectionErrorToMessage(err, "خطا در بازسازی کد. لطفاً دوباره تلاش کنید."),
+                );
               });
-            } catch (err: any) {
-              setError(err?.message || "خطا در بازسازی کد");
-            }
           },
         },
       ],
     );
   };
 
-  const handleCancel = async () => {
+  const handleCancel = () => {
     Alert.alert(
       "لغو درخواست",
-      "این درخواست اتصال لغو می‌شود. مطمئن هستید؟",
+      "این درخواست اتصال لغو می‌شود و طرف مقابل نمی‌تواند با این کد متصل شود.",
       [
         { text: "انصراف", style: "cancel" },
         {
-          text: "لغو",
+          text: "لغو درخواست",
           style: "destructive",
-          onPress: async () => {
-            try {
-              await revoke.mutateAsync(connectionRequestId);
-              navigation.goBack();
-            } catch (err: any) {
-              setError(err?.message || "خطا در لغو درخواست");
-            }
+          onPress: () => {
+            setError(null);
+            revoke
+              .mutateAsync(connectionRequestId)
+              .then(() => {
+                navigation.popToTop();
+              })
+              .catch((err: unknown) => {
+                setError(
+                  connectionErrorToMessage(err, "خطا در لغو درخواست. لطفاً دوباره تلاش کنید."),
+                );
+              });
           },
         },
       ],
     );
   };
 
+  // ============== Terminal request states (real, from the server) ==============
+  if (requestStatus === "accepted") {
+    return (
+      <Screen scrollable>
+        <Header
+          title="کد اتصال"
+          showBack={false}
+        />
+        <ScrollView contentContainerStyle={styles.content}>
+          <ConnectionVisual type="caregiver" state="accepted" />
+          <Spacer size={20} />
+          <AppText variant="headingMd" align="center">
+            اتصال انجام شد
+          </AppText>
+          <Spacer size={8} />
+          <AppText variant="bodyMd" color="secondary" align="center">
+            درخواست شما پذیرفته شد و اتصال فعال است.
+          </AppText>
+          <Spacer size={32} />
+          <Button
+            title="مشاهده ارتباط‌ها"
+            onPress={() => navigation.popToTop()}
+            fullWidth
+            size="lg"
+          />
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  if (requestStatus === "rejected" || requestStatus === "revoked") {
+    const label =
+      requestStatus === "rejected" ? "این درخواست رد شده است." : "این درخواست لغو شده است.";
+    return (
+      <Screen scrollable>
+        <Header
+          title="کد اتصال"
+          showBack={false}
+        />
+        <ScrollView contentContainerStyle={styles.content}>
+          <ConnectionVisual type="caregiver" state={requestStatus} />
+          <Spacer size={20} />
+          <AppText variant="headingMd" align="center">
+            {label}
+          </AppText>
+          <Spacer size={8} />
+          <AppText variant="bodyMd" color="secondary" align="center">
+            می‌توانید درخواست اتصال جدیدی بسازید.
+          </AppText>
+          <Spacer size={32} />
+          <Button
+            title="بازگشت به ارتباط‌ها"
+            onPress={() => navigation.popToTop()}
+            fullWidth
+            size="lg"
+          />
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  // ============== pending (or status not yet fetched) ==============
   return (
     <Screen scrollable>
       <Header
@@ -131,7 +226,13 @@ export function ConnectionCodeScreen() {
           این کد یا QR را فقط در اختیار فرد مورد نظر قرار دهید.
         </AppText>
 
-        <Spacer size={24} />
+        <Spacer size={16} />
+
+        <AppText variant="bodyMd" align="center" color="secondary">
+          {connectionStateLabel("pending")}
+        </AppText>
+
+        <Spacer size={16} />
 
         <CountdownTimer expiresAt={expiresAt} />
 
@@ -143,19 +244,10 @@ export function ConnectionCodeScreen() {
         <Spacer size={12} />
         <CodeDisplay code={code} size="lg" />
 
-        <Spacer size={16} />
-
-        <Button
-          title="کپی کد"
-          onPress={handleCopy}
-          variant="outline"
-          fullWidth
-        />
-
         <Spacer size={32} />
 
         <AppText variant="labelMd" align="center" color="tertiary">
-          یا QR Code را اسکن کنید
+          یا اسکن این QR
         </AppText>
         <Spacer size={12} />
         <QRCodeView value={qrRef} size={220} />
@@ -164,15 +256,16 @@ export function ConnectionCodeScreen() {
 
         <View style={styles.actions}>
           <Button
-            title="اشتراک‌گذاری"
+            title="اشتراک‌گذاری کد"
             onPress={handleShare}
             variant="secondary"
             leftIcon="Share"
             fullWidth
+            accessibilityHint="کد از طریق اشتراک‌گذاری دستگاه ارسال می‌شود"
           />
           <Spacer size={12} />
           <Button
-            title="بازسازی"
+            title="بازسازی کد"
             onPress={handleRegenerate}
             variant="outline"
             fullWidth

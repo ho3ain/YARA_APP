@@ -1,7 +1,14 @@
 /**
- * EnterConnectionCodeScreen — Phase 2 v3.
+ * EnterConnectionCodeScreen — Phase 2 v3 (Prompt 11).
  *
- * Caregiver enters 6-digit code OR chooses to scan QR.
+ * Manual 6-digit code entry — one of the transports of the single connection
+ * flow. The lookup response identifies WHO is requesting and with which
+ * relationship type, so this screen stays role-neutral: a caregiver pairing
+ * with a patient and a patient receiving a doctor's/pharmacy's request both
+ * land here and learn the counterpart on the confirmation screen.
+ *
+ * No dead ends: failure keeps the typed code, says what happened in Persian,
+ * and the QR path is one tap away.
  */
 
 import { useNavigation } from "@react-navigation/native";
@@ -18,6 +25,7 @@ import { CodeInput } from "@/src/components/ui/CodeInput";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";
+import { isConnectivityError } from "@/src/features/auth/utils/authErrors";
 import { SalamatError } from "@/src/lib/api/errors";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
@@ -32,10 +40,10 @@ export function EnterConnectionCodeScreen() {
   const [enabled, setEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const lookup = useConnectionRequestLookup(
-    { code },
-    enabled,
-  );
+  // Stable identity: the lookup key derives from this object, so a re-render
+  // must not look like a new request.
+  const params = React.useMemo(() => ({ code }), [code]);
+  const lookup = useConnectionRequestLookup(params, enabled);
 
   React.useEffect(() => {
     if (lookup.isSuccess && lookup.data) {
@@ -44,12 +52,7 @@ export function EnterConnectionCodeScreen() {
         lookupResult: JSON.stringify(lookup.data),
       });
     } else if (lookup.isError && lookup.error) {
-      const err = lookup.error;
-      const message =
-        err instanceof SalamatError
-          ? translateError(err.code)
-          : "خطا در بررسی کد";
-      setError(message);
+      setError(translateLookupError(lookup.error));
       setEnabled(false);
     }
   }, [lookup.isSuccess, lookup.isError, lookup.data, lookup.error, navigation]);
@@ -66,7 +69,7 @@ export function EnterConnectionCodeScreen() {
   return (
     <Screen scrollable>
       <Header
-        title="اتصال به بیمار"
+        title="ورود کد اتصال"
         showBack
         onBackPress={() => navigation.goBack()}
       />
@@ -74,12 +77,13 @@ export function EnterConnectionCodeScreen() {
         {error ? <ErrorBanner message={error} /> : null}
 
         <AppText variant="bodyMd" color="secondary" align="center">
-          کد ۶ رقمی که از بیمار دریافت کرده‌اید را وارد کنید.
+          کد ۶ رقمی که دریافت کرده‌اید را وارد کنید.
         </AppText>
 
         <Spacer size={32} />
 
         <CodeInput
+          accessibilityLabel="کد اتصال"
           value={code}
           onChange={(v) => {
             setCode(v);
@@ -92,7 +96,7 @@ export function EnterConnectionCodeScreen() {
         <Spacer size={24} />
 
         <Button
-          title="بررسی کد"
+          title={lookup.isFetching ? "در حال بررسی کد..." : "بررسی کد"}
           onPress={handleLookup}
           loading={lookup.isFetching}
           disabled={code.length !== 6 || lookup.isFetching}
@@ -114,19 +118,28 @@ export function EnterConnectionCodeScreen() {
   );
 }
 
-function translateError(code: string): string {
-  switch (code) {
-    case "NOT_FOUND":
-      return "کد نامعتبر است. لطفاً دوباره بررسی کنید.";
-    case "GONE":
-      return "این کد منقضی شده است.";
-    case "FORBIDDEN":
-      return "شما نمی‌توانید به این درخواست متصل شوید.";
-    case "RATE_LIMITED":
-      return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
-    default:
-      return "خطا در بررسی کد. لطفاً دوباره تلاش کنید.";
+/**
+ * Persian copy per real API error code — the code-specific wording is the
+ * Phase-2 table the audit calls exemplary (TS-CARE-PRESERVE-001); connectivity
+ * gets the canonical line instead of a generic fallback.
+ */
+export function translateLookupError(err: unknown): string {
+  if (isConnectivityError(err)) {
+    return "اتصال به سرور برقرار نیست — دوباره تلاش کنید";
   }
+  if (err instanceof SalamatError) {
+    switch (err.code) {
+      case "NOT_FOUND":
+        return "کد نامعتبر است. لطفاً دوباره بررسی کنید.";
+      case "FORBIDDEN":
+        return "شما نمی‌توانید به این درخواست متصل شوید.";
+      case "RATE_LIMITED":
+        return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
+      default:
+        return "خطا در بررسی کد. لطفاً دوباره تلاش کنید.";
+    }
+  }
+  return "خطا در بررسی کد. لطفاً دوباره تلاش کنید.";
 }
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
