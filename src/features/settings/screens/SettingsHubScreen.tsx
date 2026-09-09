@@ -36,6 +36,7 @@ export function SettingsHubScreen() {
   const sync = useSettingsStore((state) => state.sync);
   const pull = useSettingsStore((state) => state.pull);
   const refreshDeviceState = useSettingsStore((state) => state.refreshDeviceState);
+  const device = useSettingsStore((state) => state.device);
   const pinEnabled = usePinStore((state) => state.isPinEnabled);
 
   const [exportStatus, setExportStatus] = useState<ExportStatus | null>(null);
@@ -88,7 +89,7 @@ export function SettingsHubScreen() {
 
         <SettingsGroup title="یادآوری">
           <SettingsRow
-            icon="Moon"
+            icon="Bell"
             label="اعلان‌ها و یادآور‌ها"
             hint="کانال‌ها، دسته‌بندی‌ها، سبک و تکرار یادآور"
             onPress={() => go(Routes.Settings.Notifications)}
@@ -98,29 +99,38 @@ export function SettingsHubScreen() {
 
         <SettingsGroup title="حساب و امنیت">
           <SettingsRow
-            icon="Check"
+            icon="LockKeyhole"
             label="امنیت و ورود"
             hint="قفل برنامه، تلاش‌های ناموفق و بازیابی پین"
             badge={pinEnabled ? "فعال" : "خاموش"}
             onPress={() => go(Routes.Settings.Security)}
           />
           <SettingsRow
-            icon="ChevronLeft"
+            icon="Database"
             label="حساب و داده‌های من"
             hint="خروجی CSV، فهرست داده‌ها و حذف دائمی"
             badge={exportStatus ? `${toPersianDigits(exportStatus.remaining)} خروجی` : undefined}
             onPress={() => go(Routes.Settings.Data)}
+            last
           />
+        </SettingsGroup>
+
+        {/* PD-10 (TS-SET-PD-010): the health-connections entry says what the
+            build can actually do BEFORE the user opens it — this build has no
+            native health SDK, so the row carries the honest «غیرفعال» badge
+            instead of implying a sync that does not exist. */}
+        <SettingsGroup title="دسترسی‌ها و اتصال‌ها">
           <SettingsRow
-            icon="Settings"
+            icon="ShieldCheck"
             label="حریم خصوصی و رضایت‌نامه‌ها"
             hint="چه اجازه‌ای، به چه متنی، از چه تاریخی"
             onPress={() => go(Routes.Settings.Consents)}
           />
           <SettingsRow
-            icon="Sun"
+            icon="HeartPulse"
             label="اتصال‌های سلامت"
             hint="Health Connect / Apple Health"
+            badge={device.healthConnectorAvailable ? undefined : "در این نسخه غیرفعال"}
             onPress={() => go(Routes.Settings.Health)}
             last
           />
