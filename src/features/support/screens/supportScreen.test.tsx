@@ -22,6 +22,7 @@ import { SupportScreen } from "./SupportScreen";
 import type { Connection, ConnectionListResponse } from "@/src/features/connection/types/connection.types";
 
 const mockList = jest.fn();
+const mockFaqList = jest.fn();
 const mockOpenURL = jest.fn();
 const mockRefNavigate = jest.fn();
 let mockIsConnected = { current: true };
@@ -47,6 +48,20 @@ jest.mock("@react-native-community/netinfo", () => ({
 
 jest.mock("react-native/Libraries/Linking/Linking", () => ({
   openURL: (...args: unknown[]) => mockOpenURL(...args),
+}));
+
+jest.mock("@/src/lib/api/endpoints/content", () => ({
+  contentApi: {
+    listArticles: (params?: { q?: string; page?: number; limit?: number }) =>
+      mockFaqList(params),
+  },
+}));
+
+// The FAQ hook keys its cache on the session user (authStore, the same source
+// useContentQueries uses) — never on the profile-identity store.
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: (selector: (state: { user: { user_id: string } | null }) => unknown) =>
+    selector({ user: { user_id: "u-1" } }),
 }));
 
 jest.mock("@/src/lib/api/endpoints", () => ({
@@ -87,6 +102,25 @@ function listResponse(items: Connection[]): ConnectionListResponse {
   return { items, page: 1, limit: 20, total: items.length, total_pages: 1 };
 }
 
+function faqArticle(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "a-1",
+    slug: "reset-password",
+    title: "چطور رمزم را بازیابی کنم؟",
+    summary: "از صفحهٔ ورود، «رمز را فراموش کرده‌ام» را انتخاب کنید.",
+    cover_url: null,
+    language: "fa",
+    reading_minutes: 2,
+    published_at: "2026-08-01T00:00:00Z",
+    topic: { id: "t-1", name: "حساب کاربری", slug: "account" },
+    ...overrides,
+  };
+}
+
+function faqPage(items: ReturnType<typeof faqArticle>[]) {
+  return { items, page: 1, limit: 20, total: items.length, has_more: false };
+}
+
 function renderScreen() {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 }, mutations: { retry: false, gcTime: 0 } },
@@ -112,6 +146,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockIsConnected = { current: true };
   mockList.mockResolvedValue(listResponse([]));
+  mockFaqList.mockResolvedValue(faqPage([faqArticle()]));
   signIn("patient");
   jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   mockOpenURL.mockResolvedValue(undefined);
@@ -220,44 +255,81 @@ describe("SupportScreen — connection gateway", () => {
   });
 });
 
-describe("SupportScreen — search & help", () => {
-  it("search finds a topic by a normalized Persian query and opens its answer", async () => {
+describe("SupportScreen — search & help (OPS-050: server-backed FAQ)", () => {
+  it("search asks the REAL endpoint with the DTO's exact `q` and renders its answers", async () => {
+    mockFaqList.mockImplementation((params?: { q?: string }) =>
+      params?.q
+        ? Promise.resolve(
+            faqPage([
+              faqArticle({
+                id: "a-9",
+                title: "بازیابی رمز عبور",
+                summary: "از صفحهٔ ورود شروع کنید.",
+              }),
+            ]),
+          )
+        : Promise.resolve(faqPage([faqArticle()])),
+    );
     renderScreen();
-    const input = screen.getByLabelText("جستجو در راهنما");
-    // Arabic yeh/kaf + mixed forms — normalization must fold this onto the
-    // topic's question.
-    fireEvent.changeText(input, "دارو اضافه كنم");
+    fireEvent.changeText(screen.getByLabelText("جستجو در راهنما"), "رمز");
 
+    await waitFor(() =>
+      expect(mockFaqList).toHaveBeenCalledWith({ q: "رمز", page: 1, limit: 20 }),
+    );
     await waitFor(() => expect(screen.getByText("۱ نتیجه")).toBeTruthy());
-    expect(screen.getByText("چطور یک دارو اضافه کنم؟")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("چطور یک دارو اضافه کنم؟"));
-    expect(screen.getByText(/در تب «درمان»/)).toBeTruthy();
+    fireEvent.press(screen.getByText("بازیابی رمز عبور"));
+    expect(screen.getByText("از صفحهٔ ورود شروع کنید.")).toBeTruthy();
+    // no local corpus scan happened: every render path goes through the API
+    expect(mockFaqList).toHaveBeenCalledTimes(2); // initial browse + debounced search
   });
 
-  it("a help topic's action routes to the real destination", async () => {
+  it("keeps the loading state honest while the request is in flight", async () => {
+    mockFaqList.mockReturnValue(new Promise(() => {}));
     renderScreen();
 
-    fireEvent.press(screen.getByText("اطلاعات من کجاست و چطور می‌توانم آن‌ها را ببینم یا حذف کنم؟"));
-    const action = await screen.findByText("مشاهدهٔ داده‌های من");
-    fireEvent.press(action);
-    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Settings.Data);
+    expect(screen.queryByText("موضوعات پرکاربرد")).toBeNull();
   });
 
-  it("no results is never a dead end", async () => {
+  it("renders «FAQ در دسترس نیست» on failure — never empty, and retry re-asks", async () => {
+    mockFaqList.mockRejectedValueOnce(new Error("network down"));
+    renderScreen();
+
+    expect(await screen.findByText("FAQ در دسترس نیست")).toBeTruthy();
+    expect(screen.queryByText("موضوعات پرکاربرد")).toBeNull();
+
+    mockFaqList.mockResolvedValue(faqPage([faqArticle()]));
+    fireEvent.press(screen.getByText("تلاش مجدد"));
+    await waitFor(() => expect(screen.getByText("موضوعات پرکاربرد")).toBeTruthy());
+  });
+
+  it("no results is never a dead end — and is clearly EMPTY, not failed", async () => {
+    mockFaqList.mockResolvedValue(faqPage([]));
     renderScreen();
     fireEvent.changeText(screen.getByLabelText("جستجو در راهنما"), "ناسا");
 
+    await waitFor(() =>
+      expect(mockFaqList).toHaveBeenLastCalledWith({ q: "ناسا", page: 1, limit: 20 }),
+    );
     await waitFor(() => expect(screen.getByText("نتیجه‌ای پیدا نکردیم")).toBeTruthy());
-    expect(screen.getByText(/عبارت دیگری را امتحان کنید/)).toBeTruthy();
   });
 
-  it("cancel returns to browsing", async () => {
+  it("browse shows the server's list; the old bundled corpus and topic actions are gone", async () => {
     renderScreen();
-    const input = screen.getByLabelText("جستجو در راهنما");
-    fireEvent.changeText(input, "استریک");
-    await waitFor(() => expect(screen.getByText("۱ نتیجه")).toBeTruthy());
 
+    await waitFor(() => expect(screen.getByText("موضوعات پرکاربرد")).toBeTruthy());
+    expect(screen.getByText("چطور رمزم را بازیابی کنم؟")).toBeTruthy();
+    // no fabricated per-topic destinations — the FAQ contract carries none
+    expect(screen.queryByText("مشاهدهٔ داده‌های من")).toBeNull();
+  });
+
+  it("cancel returns to browsing the server list", async () => {
+    renderScreen();
+    await waitFor(() => expect(screen.getByText("موضوعات پرکاربرد")).toBeTruthy());
+
+    fireEvent.changeText(screen.getByLabelText("جستجو در راهنما"), "استریک");
+    await waitFor(() =>
+      expect(mockFaqList).toHaveBeenLastCalledWith({ q: "استریک", page: 1, limit: 20 }),
+    );
     fireEvent.press(screen.getByText("انصراف"));
     await waitFor(() => expect(screen.getByText("موضوعات پرکاربرد")).toBeTruthy());
   });

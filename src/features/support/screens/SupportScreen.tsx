@@ -29,8 +29,7 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { SearchField } from "@/src/components/ui/SearchField";
-import { useRoute, type RouteProp } from "@react-navigation/native";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -42,14 +41,16 @@ import type { ConnectionType } from "@/src/features/connection/constants/connect
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
-import type { SupportStackParamList } from "@/src/navigation/types";
 import {
   resolveSupportChannels,
   type SupportChannel,
 } from "@/src/config/support.config";
 import { toPersianDigits } from "@/src/utils/digits";
-import { HELP_TOPICS, type HelpTopic } from "../model/helpTopics";
-import { searchHelpTopics } from "../model/searchHelp";
+import {
+  faqEntriesFromPage,
+  faqEmptyMessage,
+} from "../model/faq";
+import { useFaqArticles } from "../hooks/useFaqArticles";
 import { HelpTopicsList } from "../components/HelpTopicsList";
 
 const CHANNEL_ICONS: Record<SupportChannel["kind"], IconName> = {
@@ -79,13 +80,8 @@ export function SupportScreen() {
   const accountInfo = useAccountStore((s) => s.accountInfo);
   const isPatient = accountInfo?.role === "patient";
 
-  // Contextual entry: another screen can land here with a specific topic
-  // (Support.Home { topicId }) — that topic opens pre-expanded.
-  const route = useRoute<RouteProp<SupportStackParamList, "Support.Home">>();
   const [query, setQuery] = useState("");
-  const [openTopicId, setOpenTopicId] = useState<string | null>(
-    route.params?.topicId ?? null,
-  );
+  const [openTopicId, setOpenTopicId] = useState<string | null>(null);
   const [channelError, setChannelError] = useState<SupportChannel | null>(null);
 
   // ONE query for the whole group — grouped client-side per type (no
@@ -137,39 +133,15 @@ export function SupportScreen() {
     ];
   }, [isPatient]);
 
-  const results = useMemo(() => searchHelpTopics(query), [query]);
+  // OPS-050 — the FAQ corpus lives on the CONTENT platform; search is a real
+  // server query (`q`), not a local array scan. A failed request is rendered
+  // as «FAQ در دسترس نیست» + retry — never as fabricated local content.
+  const faq = useFaqArticles(query);
   const isSearching = query.trim().length > 0;
-
-  const handleTopicAction = useCallback((topic: HelpTopic) => {
-    const action = topic.action;
-    if (!action) return;
-    switch (action.kind) {
-      case "treatment-tab":
-        navigationRef.navigate(Routes.Tabs.Treatment, {
-          screen: Routes.Treatment.Home,
-        });
-        break;
-      case "care-network-create":
-        navigationRef.navigate(Routes.Root.CareNetwork, {
-          screen: Routes.CareNetwork.Permissions,
-        });
-        break;
-      case "care-network-enter-code":
-        navigationRef.navigate(Routes.Root.CareNetwork, {
-          screen: Routes.CareNetwork.EnterCode,
-        });
-        break;
-      case "settings-data":
-        navigationRef.navigate(Routes.Settings.Data);
-        break;
-      case "settings-consents":
-        navigationRef.navigate(Routes.Settings.Consents);
-        break;
-      case "settings-security":
-        navigationRef.navigate(Routes.Settings.Security);
-        break;
-    }
-  }, []);
+  const faqEntries = useMemo(
+    () => (faq.data ? faqEntriesFromPage(faq.data) : []),
+    [faq.data],
+  );
 
   const openChannel = async (channel: SupportChannel) => {
     setChannelError(null);
@@ -196,7 +168,7 @@ export function SupportScreen() {
       {!isConnected ? (
         <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.warning }]}>
           <AppText variant="captionMd" color="inverse" align="center" weight="medium">
-            آفلاین هستید؛ جستجو و راهنما کار می‌کنند، ایجاد اتصال نیاز به اینترنت دارد.
+            آفلاین هستید؛ ایجاد اتصال و جست‌وجوی راهنما به اینترنت نیاز دارد.
           </AppText>
         </View>
       ) : null}
@@ -216,12 +188,26 @@ export function SupportScreen() {
 
         {isSearching ? (
           <View style={[styles.card, styles.sectionCard]}>
-            {results.length > 0 ? (
+            {faq.isError ? (
+              <ErrorState
+                message="FAQ در دسترس نیست"
+                onRetry={() => void faq.refetch()}
+                retryLabel="تلاش مجدد"
+              />
+            ) : faq.isLoading && faqEntries.length === 0 ? (
+              <View style={styles.groupLoading}>
+                <Spinner />
+              </View>
+            ) : faqEntries.length > 0 ? (
               <>
                 <AppText variant="labelMd" color="tertiary" style={styles.groupTitle}>
-                  {toPersianDigits(results.length)} نتیجه
+                  {toPersianDigits(faq.data?.total ?? faqEntries.length)} نتیجه
                 </AppText>
-                <HelpTopicsList topics={results.map((r) => r.topic)} />
+                <HelpTopicsList
+                  topics={faqEntries}
+                  expandedId={openTopicId}
+                  onToggle={setOpenTopicId}
+                />
               </>
             ) : (
               <View style={styles.noResults}>
@@ -231,7 +217,7 @@ export function SupportScreen() {
                   color={theme.colors.text.tertiary}
                 />
                 <AppText variant="bodyLg" weight="medium" style={styles.noResultsTitle}>
-                  نتیجه‌ای پیدا نکردیم
+                  {faqEmptyMessage("no-query-results", isSearching)}
                 </AppText>
                 <AppText variant="bodySm" color="secondary" align="center">
                   عبارت دیگری را امتحان کنید، موضوعات پرکاربرد را ببینید، یا از
@@ -332,21 +318,40 @@ export function SupportScreen() {
           )}
         </View>
 
-        {/* ── Help — real corpus, real actions ── */}
+        {/* ── Help — real published content (OPS-050), never a bundled corpus ── */}
         <AppText variant="headingSm" style={styles.groupTitle}>
           راهنما
         </AppText>
-        <View style={[styles.card, styles.sectionCard]}>
-          <AppText variant="labelMd" color="tertiary" style={styles.groupTitle}>
-            موضوعات پرکاربرد
-          </AppText>
-          <HelpTopicsList
-            topics={isSearching ? [] : HELP_TOPICS}
-            expandedId={openTopicId}
-            onToggle={setOpenTopicId}
-            onTopicAction={handleTopicAction}
-          />
-        </View>
+        {!isSearching ? (
+          <View style={[styles.card, styles.sectionCard]}>
+            {faq.isError ? (
+              <ErrorState
+                message="FAQ در دسترس نیست"
+                onRetry={() => void faq.refetch()}
+                retryLabel="تلاش مجدد"
+              />
+            ) : faq.isLoading && faqEntries.length === 0 ? (
+              <View style={styles.groupLoading}>
+                <Spinner />
+              </View>
+            ) : faqEntries.length > 0 ? (
+              <>
+                <AppText variant="labelMd" color="tertiary" style={styles.groupTitle}>
+                  موضوعات پرکاربرد
+                </AppText>
+                <HelpTopicsList
+                  topics={faqEntries}
+                  expandedId={openTopicId}
+                  onToggle={setOpenTopicId}
+                />
+              </>
+            ) : (
+              <AppText variant="bodySm" color="secondary">
+                هنوز پرسشی ثبت نشده است
+              </AppText>
+            )}
+          </View>
+        ) : null}
 
         {/* ── Direct support — only real channels, actionable fallback ── */}
         <AppText variant="headingSm" style={styles.groupTitle}>

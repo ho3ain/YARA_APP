@@ -82,11 +82,11 @@ export type ProgressStackParamList = {
 
 export type SupportStackParamList = {
   /**
-   * `topicId` — contextual help entry: a screen can send the user here with a
-   * specific help topic pre-filtered instead of dumping them on the generic
-   * page. Grounded only in real topic ids (see support/model/helpTopics).
+   * No params (OPS-050): contextual `topicId` entry pointed at the deleted
+   * bundled help corpus; the FAQ source is now the CONTENT platform and no
+   * screen ever navigated here with a topic id.
    */
-  [Routes.Support.Home]: { topicId?: string } | undefined;
+  [Routes.Support.Home]: undefined;
 };
 
 export type TreatmentStackParamList = {

@@ -130,6 +130,28 @@ export interface ContentFeedCard {
   tags: string[];
 }
 
+/** One row of `GET /content/articles` (published-content browse). */
+export type ContentArticleListItem = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  cover_url: string | null;
+  language: string;
+  reading_minutes: number | null;
+  published_at: string | null;
+  topic: { id: string; name: string; slug: string } | null;
+};
+
+/** The browse envelope — `has_more` is the only pagination signal. */
+export type ContentArticleBrowsePage = {
+  items: ContentArticleListItem[];
+  page: number;
+  limit: number;
+  total: number;
+  has_more: boolean;
+};
+
 /** One ranked item of `GET /content/for-me`. */
 export interface ContentFeedItem {
   content: ContentFeedCard;
@@ -517,6 +539,23 @@ export const contentApi = {
   article: (articleId: string) =>
     apiClient
       .get<ContentArticleView>(`${CONTENT_PREFIX}/articles/${articleId}`)
+      .then((r) => r.data),
+
+  /**
+   * OPS-050 — the published-content browse (the ONE FAQ source; the old
+   * bundled help corpus is gone). The title-search parameter is `q` —
+   * verified against the backend ListArticlesDto (whitelist strips anything
+   * else). Published articles only; the backend decides ordering.
+   */
+  listArticles: (params?: {
+    q?: string;
+    topic_id?: string;
+    language?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient
+      .get<ContentArticleBrowsePage>(`${CONTENT_PREFIX}/articles`, { params })
       .then((r) => r.data),
 
   /** `POST …/impression` takes no body: the article in the path is the payload. */

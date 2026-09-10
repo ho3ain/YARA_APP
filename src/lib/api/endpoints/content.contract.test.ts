@@ -17,6 +17,7 @@
  */
 
 import { NetworkError, SalamatError, TimeoutError } from "@/src/lib/api/errors";
+import { faqEntriesFromPage } from "@/src/features/support/model/faq";
 import {
   contentApi,
   contentDebugMessage,
@@ -55,6 +56,72 @@ describe("the feed", () => {
     await contentApi.feed();
     const options = get.mock.calls[0]?.[1] as { params?: Record<string, unknown> };
     expect(options?.params ?? {}).toEqual({});
+  });
+});
+
+describe("the published-content browse (OPS-050 FAQ)", () => {
+  it("asks GET /content/articles with the DTO's exact `q` name and pagination", async () => {
+    await contentApi.listArticles({ q: "رمز", page: 1, limit: 20 });
+    expect(get).toHaveBeenCalledWith("/content/articles", {
+      params: { q: "رمز", page: 1, limit: 20 },
+    });
+  });
+
+  it("browses with no params beyond pagination when there is no query", async () => {
+    await contentApi.listArticles({ page: 1, limit: 20 });
+    const options = get.mock.calls[0]?.[1] as { params?: Record<string, unknown> };
+    // No topic/language filter is invented when the caller did not ask for one.
+    expect(options?.params).toEqual({ page: 1, limit: 20 });
+  });
+
+  it("does not send a `status` filter — the endpoint serves PUBLISHED only", async () => {
+    // The backend whitelist on ListArticlesDto is [q, topic_id, language, page, limit];
+    // a `status` key would be stripped server-side and must never be sent.
+    await contentApi.listArticles({ q: "رمز", page: 1, limit: 20 });
+    const options = get.mock.calls[0]?.[1] as { params?: Record<string, unknown> };
+    expect(Object.keys(options?.params ?? {})).not.toContain("status");
+  });
+
+  it("maps a real page: title→question, summary→answer, topic name only when present", async () => {
+    const entries = faqEntriesFromPage({
+      items: [
+        {
+          id: "a-1",
+          slug: "reset-password",
+          title: "بازیابی رمز عبور",
+          summary: "از صفحهٔ ورود شروع کنید.",
+          cover_url: null,
+          language: "fa",
+          reading_minutes: 2,
+          published_at: "2026-08-01T00:00:00Z",
+          topic: { id: "t-1", name: "حساب کاربری", slug: "account" },
+        },
+        {
+          id: "a-2",
+          slug: "code",
+          title: "کد اتصال",
+          summary: null,
+          cover_url: null,
+          language: "fa",
+          reading_minutes: null,
+          published_at: null,
+          topic: null,
+        },
+      ],
+      page: 1,
+      limit: 20,
+      total: 2,
+      has_more: false,
+    });
+    expect(entries).toEqual([
+      {
+        id: "a-1",
+        question: "بازیابی رمز عبور",
+        answer: "از صفحهٔ ورود شروع کنید.",
+        topicName: "حساب کاربری",
+      },
+      { id: "a-2", question: "کد اتصال", answer: "", topicName: null },
+    ]);
   });
 });
 

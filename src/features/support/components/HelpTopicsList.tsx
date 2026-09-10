@@ -1,11 +1,11 @@
 /**
- * HelpTopicsList — the help browsing/answer surface.
+ * HelpTopicsList — the help browsing/answer surface (OPS-050).
  *
- * Replaces the old FAQAccordion: same expand/collapse idea, but with real
- * accessibility (role=button, expanded state, Persian labels — the old rows
- * had none), truthful content from the help corpus (the old list documented a
- * control that does not exist), and optional real actions under each answer
- * (Help → Answer → Action — only destinations that actually exist).
+ * Presentational ONLY: entries come from the CONTENT platform
+ * (`GET /content/articles` — the ONE FAQ source; the app bundles no corpus).
+ * Same expand/collapse idea with real accessibility (role=button, expanded
+ * state, Persian labels). No topic actions: the backend FAQ contract carries
+ * no destinations, so none are fabricated.
  */
 
 import type { AppTheme } from "@/src/theme/types";
@@ -15,22 +15,20 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import type { HelpTopic } from "../model/helpTopics";
+import type { FaqEntry } from "../model/faq";
 
 type Props = {
-  topics: HelpTopic[];
+  topics: FaqEntry[];
   /** Controlled expansion (contextual help); uncontrolled when omitted. */
   expandedId?: string | null;
   /** Required to react to taps when `expandedId` is controlled. */
   onToggle?: (id: string | null) => void;
-  onTopicAction?: (topic: HelpTopic) => void;
 };
 
 export function HelpTopicsList({
   topics,
   expandedId,
   onToggle,
-  onTopicAction,
 }: Props) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -80,25 +78,19 @@ export function HelpTopicsList({
             </Pressable>
             {isExpanded ? (
               <View style={styles.answer}>
-                <AppText variant="bodySm" color="secondary">
-                  {topic.answer}
-                </AppText>
-                {topic.action ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={topic.action.label}
-                    onPress={() => onTopicAction?.(topic)}
-                    style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-                  >
-                    <AppText variant="labelMd" color="primary" weight="medium">
-                      {topic.action.label}
-                    </AppText>
-                    <AppIcon
-                      name="ChevronLeft"
-                      size={16}
-                      color={theme.colors.action.primary}
-                    />
-                  </Pressable>
+                {topic.answer ? (
+                  <AppText variant="bodySm" color="secondary">
+                    {topic.answer}
+                  </AppText>
+                ) : (
+                  <AppText variant="bodySm" color="secondary">
+                    برای این پرسش هنوز متن راهنمایی ثبت نشده است.
+                  </AppText>
+                )}
+                {topic.topicName ? (
+                  <AppText variant="captionMd" color="tertiary" style={styles.topicTag}>
+                    موضوع: {topic.topicName}
+                  </AppText>
                 ) : null}
               </View>
             ) : null}
@@ -140,12 +132,7 @@ const createStyles = (theme: AppTheme) =>
       paddingBottom: theme.spacing.md,
       gap: theme.spacing.sm,
     },
-    action: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.sm,
-      alignSelf: "flex-start",
+    topicTag: {
+      marginTop: theme.spacing.xs,
     },
   });
