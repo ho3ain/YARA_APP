@@ -99,6 +99,9 @@ export const Routes = {
 
   Support: {
     Home: "Support.Home",
+    Tickets: "Support.Tickets",
+    TicketDetail: "Support.TicketDetail",
+    CreateTicket: "Support.CreateTicket",
   },
 
   /**

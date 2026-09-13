@@ -64,6 +64,14 @@ jest.mock("@/src/app/state/authStore", () => ({
     selector({ user: { user_id: "u-1" } }),
 }));
 
+// OPS-063 — the tickets gateway hook runs a REAL query in this screen; the
+// network-layer tests belong to the tickets suite, so here it is pinned to a
+// neutral read (no assertion of this file is weakened — it only keeps the
+// gateway's React Query tree offline).
+jest.mock("@/src/features/support/hooks/useSupportTickets", () => ({
+  useMyTickets: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }),
+}));
+
 jest.mock("@/src/lib/api/endpoints", () => ({
   connectionApi: {
     list: (params?: { type?: string; status?: string }) => mockList(params),

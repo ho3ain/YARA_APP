@@ -30,7 +30,7 @@ import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { SearchField } from "@/src/components/ui/SearchField";
 import React, { useMemo, useState } from "react";
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useConnections } from "@/src/features/connection/hooks/useConnections";
@@ -52,6 +52,8 @@ import {
 } from "../model/faq";
 import { useFaqArticles } from "../hooks/useFaqArticles";
 import { HelpTopicsList } from "../components/HelpTopicsList";
+import { useMyTickets } from "../hooks/useSupportTickets";
+import { Card } from "@/src/components/ui/Card";
 
 const CHANNEL_ICONS: Record<SupportChannel["kind"], IconName> = {
   email: "Mail",
@@ -97,6 +99,12 @@ export function SupportScreen() {
     }
     return counts;
   }, [connectionData]);
+
+  // OPS-063 — the REAL count behind «تیکت‌های من» (own tickets only; the
+  // count is contract-derived, never a placeholder). Failed/absent reads
+  // degrade to the neutral caption, never a fabricated number.
+  const { data: myTickets } = useMyTickets();
+  const ticketsCount: number | null = myTickets ? myTickets.items.length : null;
 
   const scenarios: ConnectionScenario[] = useMemo(() => {
     if (!isPatient) {
@@ -353,6 +361,42 @@ export function SupportScreen() {
           </View>
         ) : null}
 
+        {/* ── OPS-063 — real support tickets gateway («تیکت‌های من») ── */}
+        <AppText variant="headingSm" style={styles.groupTitle}>
+          تیکت‌های پشتیبانی
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="تیکت‌های من"
+          onPress={() => navigationRef.navigate(Routes.Support.Tickets, undefined)}
+          testID="support-tickets-gateway"
+        >
+          <Card style={[styles.card, styles.sectionCard]}>
+            <View style={styles.ticketsRow}>
+              <View style={styles.ticketsText}>
+                <AppText variant="bodyMd" weight="semibold">
+                  تیکت‌های من
+                </AppText>
+                <AppText variant="bodySm" color="secondary">
+                  {ticketsCount === null
+                    ? "گزارش‌های ثبت‌شده و پاسخ پشتیبانی"
+                    : `شما ${toPersianDigits(ticketsCount)} تیکت ثبت کرده‌اید`}
+                </AppText>
+              </View>
+              <Button
+                title="گزارش مشکل"
+                size="sm"
+                leftIcon="Flag"
+                disabled={!isConnected}
+                onPress={() =>
+                  navigationRef.navigate(Routes.Support.CreateTicket, {})
+                }
+                testID="support-create-ticket-cta"
+              />
+            </View>
+          </Card>
+        </Pressable>
+
         {/* ── Direct support — only real channels, actionable fallback ── */}
         <AppText variant="headingSm" style={styles.groupTitle}>
           پشتیبانی مستقیم
@@ -414,6 +458,16 @@ export function SupportScreen() {
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
+    ticketsRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: theme.spacing.sm,
+    },
+    ticketsText: {
+      flexShrink: 1,
+      gap: theme.spacing.xxs,
+    },
     header: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.lg,

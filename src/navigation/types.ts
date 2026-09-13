@@ -1,3 +1,5 @@
+import type { SupportContextPage } from "@/src/lib/api/endpoints/support";
+
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
@@ -87,6 +89,19 @@ export type SupportStackParamList = {
    * screen ever navigated here with a topic id.
    */
   [Routes.Support.Home]: undefined;
+
+  /** OPS-063 — «تیکت‌های من». */
+  [Routes.Support.Tickets]: undefined;
+
+  /** OPS-063 — one ticket's customer-visible thread. */
+  [Routes.Support.TicketDetail]: { ticketId: string };
+
+  /**
+   * OPS-063 — «گزارش مشکل». `contextPage` is the additive OPS-063
+   * provenance hint (backend CHECK-pinned six-value vocabulary); it is
+   * OPTIONAL and only sent when an origin screen carries one.
+   */
+  [Routes.Support.CreateTicket]: { contextPage?: SupportContextPage };
 };
 
 export type TreatmentStackParamList = {

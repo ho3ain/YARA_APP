@@ -175,6 +175,11 @@ describe("export as PDF", () => {
   async function openExport() {
     renderScreen(<ProgressExportPdfScreen />);
     await waitFor(() => expect(screen.getAllByText("سارا محمدی").length).toBeGreaterThan(0));
+    // The month picker mounts when the months query settles — under a fully
+    // loaded CI worker that can lag the account header. Wait for the control
+    // the assertions press (no assertion below is weakened; this only makes
+    // the helper's readiness explicit).
+    await waitFor(() => expect(screen.getByText("انتخاب ماه")).toBeTruthy());
   }
 
   it("pre-fills the account's registered e-mail but keeps it editable", async () => {
