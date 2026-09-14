@@ -46,6 +46,36 @@ const API_CODE_MESSAGES: Record<string, string> = {
 };
 
 /**
+ * OPS-101 — the backend now puts STABLE CODES (e.g. AUTH.PASSWORD_MIN_LENGTH)
+ * into `details.validation_errors[].message` instead of Persian text. The
+ * patient app translates them here, at this single boundary; screens keep
+ * rendering the mapped Persian copy unchanged. Unknown code-shaped strings
+ * never reach the UI raw — they fall back to the unexpected-error copy.
+ * Non-code strings (defensive: older backends / plain text) pass through.
+ */
+const VALIDATION_CODE_MESSAGES: Record<string, string> = {
+  "AUTH.PHONE_REQUIRED": "شماره موبایل را وارد کنید.",
+  "AUTH.PHONE_E164_FORMAT": "شماره موبایل معتبر نیست.",
+  "AUTH.PASSWORD_REQUIRED": "رمز عبور را وارد کنید.",
+  "AUTH.PASSWORD_MIN_LENGTH": "رمز عبور باید حداقل ۸ کاراکتر باشد.",
+  "AUTH.PASSWORD_UPPERCASE_REQUIRED":
+    "رمز عبور باید حداقل یک حرف بزرگ لاتین داشته باشد.",
+  "AUTH.PASSWORD_LOWERCASE_REQUIRED":
+    "رمز عبور باید حداقل یک حرف کوچک لاتین داشته باشد.",
+  "AUTH.PASSWORD_DIGIT_REQUIRED": "رمز عبور باید حداقل یک رقم داشته باشد.",
+  "AUTH.PASSWORD_SPECIAL_REQUIRED":
+    "رمز عبور باید حداقل یک نویسهٔ ویژه داشته باشد.",
+  "AUTH.VERIFY_TOKEN_REQUIRED": "کد تأیید را وارد کنید.",
+};
+
+/** Translate one validation message; code-shaped but unknown → generic copy. */
+export function translateValidationMessage(message: string): string {
+  if (VALIDATION_CODE_MESSAGES[message]) return VALIDATION_CODE_MESSAGES[message];
+  if (/^[A-Z]+\.[A-Z0-9_]+$/.test(message)) return AUTH_UNEXPECTED_ERROR;
+  return message;
+}
+
+/**
  * Map a caught failure to Persian copy for a top-level banner.
  * Returns `null` for network/timeout — those render through the canonical
  * themed Toast in the screens (offline copy must not sit in a dismissible
@@ -98,11 +128,12 @@ export function authFieldErrors(err: unknown): {
   let rest: string | null = null;
 
   for (const { field: backendField, message } of err.validationErrors()) {
+    const display = translateValidationMessage(message);
     const match = FIELD_KEYS.find(({ key }) => backendField.includes(key));
     if (match) {
-      fields.push({ field: match.field, message });
+      fields.push({ field: match.field, message: display });
     } else if (rest === null) {
-      rest = message;
+      rest = display;
     }
   }
 

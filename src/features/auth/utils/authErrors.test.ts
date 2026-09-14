@@ -91,6 +91,29 @@ describe("authFieldErrors", () => {
     expect(rest).toBe("کد امنیتی نامعتبر است");
   });
 
+  it("translates OPS-101 stable codes into Persian field copy", () => {
+    const err = new SalamatError("VALIDATION_ERROR", "invalid", 422, undefined, undefined, {
+      validation_errors: [
+        { field: "password", message: "AUTH.PASSWORD_MIN_LENGTH" },
+        { field: "phone", message: "AUTH.PHONE_E164_FORMAT" },
+      ],
+    });
+    const { fields, rest } = authFieldErrors(err);
+    expect(fields).toEqual([
+      { field: "password", message: "رمز عبور باید حداقل ۸ کاراکتر باشد." },
+      { field: "phone", message: "شماره موبایل معتبر نیست." },
+    ]);
+    expect(rest).toBeNull();
+  });
+
+  it("never renders an unknown code-shaped message raw", () => {
+    const err = new SalamatError("VALIDATION_ERROR", "invalid", 422, undefined, undefined, {
+      validation_errors: [{ field: "password", message: "AUTH.SOMETHING_NEW" }],
+    });
+    const { fields } = authFieldErrors(err);
+    expect(fields[0].message).toBe(AUTH_UNEXPECTED_ERROR);
+  });
+
   it("returns empty for non-validation failures", () => {
     expect(authFieldErrors(new SalamatError("CONFLICT", "x", 409))).toEqual({
       fields: [],
