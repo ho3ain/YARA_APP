@@ -8,8 +8,6 @@
  */
 
 import type {
-  ForgotPasswordRequest,
-  LoginRequest,
   LoginResponse,
   LogoutResponse,
   MeResponse,
@@ -55,12 +53,6 @@ export const authApi = {
   refresh: (payload: RefreshRequest) =>
     apiClient
       .post<RefreshResponse>(`${AUTH_PREFIX}/refresh`, payload)
-      .then((r) => r.data),
-
-  /** POST /auth/forgot-password */
-  forgotPassword: (payload: ForgotPasswordRequest) =>
-    apiClient
-      .post<{ message: string }>(`${AUTH_PREFIX}/forgot-password`, payload)
       .then((r) => r.data),
 
   /** GET /auth/me */

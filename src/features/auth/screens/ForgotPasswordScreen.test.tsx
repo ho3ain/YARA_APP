@@ -1,19 +1,31 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lightTheme } from "@/src/theme/light";
-import { SalamatError } from "@/src/lib/api";
 import { ForgotPasswordScreen } from "./ForgotPasswordScreen";
 import { authApi } from "@/src/lib/api/endpoints/auth";
 
 /**
- * ForgotPasswordScreen — J-04 (recovery, reachable from Login as of Phase 6).
+ * ForgotPasswordScreen — RV-B021 (P1).
  *
- * The privacy-preserving contract matters most: the success view must NOT
- * confirm whether the email exists («اگر … ثبت شده باشد»), and failures map to
- * canonical Persian — never the raw server message.
+ * WHY THESE TESTS REPLACED THE PREVIOUS ONES
+ * ------------------------------------------
+ * The previous suite mocked `authApi.forgotPassword` to RESOLVE and then
+ * asserted the «لینک بازیابی ارسال شد» success view. That pinned a contract
+ * which cannot hold in production: the backend has no such route.
+ *
+ *   POST /auth/forgot-password -> 404
+ *     {"code":"NOT_FOUND","message":"Cannot POST /auth/forgot-password"}
+ *
+ * It is also absent from the live OpenAPI document (272 paths / 334 operations),
+ * and there is no password-reset token, reset route or recovery-link email
+ * anywhere in the backend. So every real tap of «ارسال لینک بازیابی» produced
+ * «خطای غیرمنتظره. لطفاً دوباره تلاش کنید.» — a dead end the mock hid.
+ *
+ * These tests pin the corrected semantics instead: the capability is named as
+ * unavailable, the user is routed to the login path that really works (OTP:
+ * POST /auth/phone/request-otp + /auth/phone/verify-otp, both live), and no
+ * request is made to a route that does not exist.
  */
-
 
 const mockNav = {
   navigate: jest.fn(),
@@ -32,7 +44,6 @@ jest.mock("@/src/lib/api/endpoints/auth", () => ({
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),
     refresh: jest.fn(),
-    forgotPassword: jest.fn(),
     me: jest.fn(),
     logout: jest.fn(),
   },
@@ -43,68 +54,57 @@ jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockCurrentTheme,
 }));
 
-
-function renderForgot() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <ForgotPasswordScreen />
-    </QueryClientProvider>,
-  );
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-it("rejects an invalid email locally without an API call", () => {
-  renderForgot();
-  fireEvent.changeText(screen.getByPlaceholderText("example@email.com"), "nope");
-  fireEvent.press(screen.getByText("ارسال لینک بازیابی"));
-  expect(screen.getByText("ایمیل معتبر نیست.")).toBeTruthy();
-  expect(authApi.forgotPassword).not.toHaveBeenCalled();
-});
+// No QueryClientProvider on purpose: the screen must not depend on react-query
+// at all now. If it ever re-acquires a mutation, this render throws.
+function renderScreen() {
+  return render(<ForgotPasswordScreen />);
+}
 
-it("shows the privacy-preserving success view with the submitted email", async () => {
-  (authApi.forgotPassword as jest.Mock).mockResolvedValue({ message: "ok" });
-  renderForgot();
-  fireEvent.changeText(screen.getByPlaceholderText("example@email.com"), "user@example.com");
-  fireEvent.press(screen.getByText("ارسال لینک بازیابی"));
+it("states plainly that email recovery is not available in this version", () => {
+  renderScreen();
+  expect(screen.getByText("ارسال لینک بازیابی فعال نیست")).toBeTruthy();
   expect(
-    await screen.findByText(/اگر ایمیل user@example.com در سیستم ما ثبت شده باشد/),
+    screen.getByText(
+      /در این نسخه امکان ارسال لینک بازیابی رمز عبور از طریق ایمیل وجود ندارد/,
+    ),
   ).toBeTruthy();
-  expect(screen.getByText("لینک بازیابی ارسال شد")).toBeTruthy();
 });
 
-it("the success view never confirms account existence", async () => {
-  (authApi.forgotPassword as jest.Mock).mockResolvedValue({ message: "ok" });
-  renderForgot();
-  fireEvent.changeText(screen.getByPlaceholderText("example@email.com"), "ghost@example.com");
-  fireEvent.press(screen.getByText("ارسال لینک بازیابی"));
-  await screen.findByText(/ثبت شده باشد/);
-  expect(screen.queryByText("حساب شما یافت شد")).toBeNull();
+it("never promises that a recovery link was sent", () => {
+  renderScreen();
+  expect(screen.queryByText("لینک بازیابی ارسال شد")).toBeNull();
+  expect(screen.queryByText(/ارسال خواهد شد/)).toBeNull();
+  expect(screen.queryByText(/لینک بازیابی به آن ارسال/)).toBeNull();
 });
 
-it("maps a server failure to canonical Persian — never the raw message", async () => {
-  (authApi.forgotPassword as jest.Mock).mockRejectedValue(
-    new SalamatError("RATE_LIMITED", "smtp queue full", 429),
-  );
-  renderForgot();
-  fireEvent.changeText(screen.getByPlaceholderText("example@email.com"), "user@example.com");
-  fireEvent.press(screen.getByText("ارسال لینک بازیابی"));
+it("offers the login path that actually works, and navigates to it", () => {
+  renderScreen();
   expect(
-    await screen.findByText("تعداد تلاش‌های شما زیاد است. لطفاً چند دقیقه دیگر تلاش کنید."),
+    screen.getByText(
+      /با کد یک‌بار مصرفی که به شمارهٔ موبایل ثبت‌شدهٔ شما ارسال می‌شود وارد شوید/,
+    ),
   ).toBeTruthy();
-  expect(screen.queryByText(/smtp/)).toBeNull();
-});
 
-it("returns to Login from the success view", async () => {
-  (authApi.forgotPassword as jest.Mock).mockResolvedValue({ message: "ok" });
-  renderForgot();
-  fireEvent.changeText(screen.getByPlaceholderText("example@email.com"), "user@example.com");
-  fireEvent.press(screen.getByText("ارسال لینک بازیابی"));
-  fireEvent.press(await screen.findByText("بازگشت به صفحه ورود"));
+  fireEvent.press(screen.getByText("ورود با کد یک‌بار مصرف"));
   expect(mockNav.navigate).toHaveBeenCalledWith("Auth.Login");
+});
+
+it("collects no email and renders no recovery form", () => {
+  renderScreen();
+  expect(screen.queryByPlaceholderText("example@email.com")).toBeNull();
+  expect(screen.queryByText("ارسال لینک بازیابی")).toBeNull();
+});
+
+it("calls no auth endpoint — least of all one the backend does not serve", () => {
+  renderScreen();
+  fireEvent.press(screen.getByText("ورود با کد یک‌بار مصرف"));
+
+  expect(authApi).not.toHaveProperty("forgotPassword");
+  for (const fn of Object.values(authApi)) {
+    expect(fn).not.toHaveBeenCalled();
+  }
 });

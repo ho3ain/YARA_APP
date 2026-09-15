@@ -274,7 +274,7 @@ export function LoginScreen() {
           <Spacer size={12} />
           <AuthFooterLink
             prompt="رمز عبور خود را فراموش کرده‌اید؟"
-            actionLabel="بازیابی رمز عبور"
+            actionLabel="ورود بدون رمز عبور"
             onPress={() => navigation.navigate(Routes.Auth.ForgotPassword)}
           />
         </>

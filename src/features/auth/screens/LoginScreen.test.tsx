@@ -61,7 +61,6 @@ jest.mock("@/src/lib/api/endpoints/auth", () => ({
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),
     refresh: jest.fn(),
-    forgotPassword: jest.fn(),
     me: jest.fn(),
     logout: jest.fn(),
   },
@@ -131,7 +130,10 @@ describe("phone step", () => {
     renderLogin();
     fireEvent.press(screen.getByText("ثبت‌نام"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Auth.Register");
-    fireEvent.press(screen.getByText("بازیابی رمز عبور"));
+    // RV-B021: the label now describes what that screen actually offers. It no
+    // longer promises password recovery (the backend serves no such route); it
+    // routes to OTP login, which is the recovery path that really works.
+    fireEvent.press(screen.getByText("ورود بدون رمز عبور"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Auth.ForgotPassword");
   });
 

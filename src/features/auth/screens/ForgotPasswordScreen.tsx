@@ -1,154 +1,103 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useState } from "react";
+import React from "react";
 import { StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Header } from "@/src/components/layout/Header";
-import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
-import { SalamatError } from "@/src/lib/api";
-import {
-  authErrorToMessage,
-  authFieldErrors,
-} from "../utils/authErrors";
 import { Routes } from "@/src/navigation/routes";
 import type { AuthStackParamList } from "@/src/navigation/types";
-import { useForgotPassword } from "../hooks/useForgotPassword";
-import { isValidEmail } from "../constants/validation";
 
 type Nav = NativeStackNavigationProp<
   AuthStackParamList,
   "Auth.ForgotPassword"
 >;
 
+/**
+ * FORGOT-PASSWORD (RV-B021, P1) — truthful "capability not available" screen.
+ *
+ * WHAT THIS SCREEN USED TO DO
+ * ---------------------------
+ * It collected an email address, called `POST /auth/forgot-password` and, on
+ * success, showed «لینک بازیابی ارسال شد» ("recovery link sent"). The backend
+ * has never exposed that route:
+ *
+ *   POST /auth/forgot-password -> 404 {"code":"NOT_FOUND",
+ *                                      "message":"Cannot POST /auth/forgot-password"}
+ *
+ * and it is absent from the live OpenAPI document (272 paths / 334 operations,
+ * none matching). There is no password-reset token, no reset endpoint and no
+ * recovery-link email anywhere in the backend, so the request could only ever
+ * fail: the user pressed «ارسال لینک بازیابی» and received «خطای غیرمنتظره.
+ * لطفاً دوباره تلاش کنید.» forever. The screen's unit tests mocked
+ * `authApi.forgotPassword` to RESOLVE, which is why this dead end stayed green.
+ *
+ * WHY THIS IS THE FIX (and not a new endpoint)
+ * --------------------------------------------
+ * Building an email recovery flow would mean adding a product feature — token
+ * issuance, storage, expiry, a reset route and a real delivery provider — which
+ * is outside a release-verification scope and would risk a provider that claims
+ * delivery it cannot prove. The verification brief instead requires a runtime
+ * fake to be "removed, replaced with real behavior, or made explicitly and
+ * truthfully unavailable".
+ *
+ * The real, working way back into an account already exists: login in this app
+ * is OTP-based (`POST /auth/phone/request-otp` + `/auth/phone/verify-otp`, both
+ * live routes, both used by LoginScreen), so a forgotten password does not lock
+ * anyone out. This screen now says exactly that and routes the user there.
+ *
+ * The route and the screen are KEPT — no navigation entry point is removed and
+ * the link on LoginScreen still resolves. Nothing here is silently hidden: the
+ * unavailable capability is named as unavailable.
+ */
 export function ForgotPasswordScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<Nav>();
   const styles = makeStyles(theme);
 
-  const [email, setEmail] = useState("");
-  const [emailError, setEmailError] = useState<string | undefined>();
-  const [topError, setTopError] = useState<string | null>(null);
-  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
-
-  const forgot = useForgotPassword({
-    onSuccess: () => {
-      setSubmittedEmail(email);
-    },
-    onError: (err) => {
-      if (err instanceof SalamatError) {
-        if (err.isValidationError()) {
-          const { fields, rest } = authFieldErrors(err);
-          fields.forEach(({ field, message }) => {
-            if (field === "email") setEmailError(message);
-          });
-          if (rest) setTopError(rest);
-        } else {
-          // Canonical Persian per API code — never the raw server message.
-          setTopError(authErrorToMessage(err) ?? "خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
-        }
-      } else {
-        setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
-      }
-    },
-  });
-
-  const handleSubmit = useCallback(() => {
-    setTopError(null);
-    if (!isValidEmail(email)) {
-      setEmailError("ایمیل معتبر نیست.");
-      return;
-    }
-    setEmailError(undefined);
-    forgot.mutate({ email: email.trim() });
-  }, [email, forgot]);
-
-  if (submittedEmail) {
-    return (
-      <Screen>
-        <Header
-          title="بازیابی رمز عبور"
-          showBack
-          onBackPress={() => navigation.navigate(Routes.Auth.Login)}
-        />
-        <View style={styles.successContainer}>
-          <AppText variant="displayMd" color="primary" align="center">
-            ✓
-          </AppText>
-          <Spacer size={16} />
-          <AppText variant="headingMd" color="primary" align="center">
-            لینک بازیابی ارسال شد
-          </AppText>
-          <Spacer size={12} />
-          <AppText variant="bodyMd" color="secondary" align="center">
-            اگر ایمیل {submittedEmail} در سیستم ما ثبت شده باشد، لینک بازیابی به آن ارسال خواهد شد.
-          </AppText>
-          <Spacer size={24} />
-          <Button
-            title="بازگشت به صفحه ورود"
-            onPress={() => navigation.navigate(Routes.Auth.Login)}
-            variant="outline"
-            fullWidth
-          />
-        </View>
-      </Screen>
-    );
-  }
-
   return (
-    <Screen keyboardAvoiding>
+    <Screen>
       <Header
         title="بازیابی رمز عبور"
         showBack
-        onBackPress={() => navigation.goBack()}
+        onBackPress={() => navigation.navigate(Routes.Auth.Login)}
       />
       <View style={styles.content}>
+        <AppText variant="headingMd" color="primary">
+          ارسال لینک بازیابی فعال نیست
+        </AppText>
+
+        <Spacer size={12} />
+
         <AppText variant="bodyMd" color="secondary">
-          ایمیل خود را وارد کنید. اگر حسابی با این ایمیل وجود داشته باشد، لینک بازیابی برای شما ارسال خواهد شد.
+          در این نسخه امکان ارسال لینک بازیابی رمز عبور از طریق ایمیل وجود ندارد.
         </AppText>
 
         <Spacer size={24} />
 
-        {topError ? (
-          <>
-            <ErrorBanner
-              message={topError}
-              onDismiss={() => setTopError(null)}
-            />
-            <Spacer size={16} />
-          </>
-        ) : null}
-
-        <Input
-          label="ایمیل"
-          placeholder="example@email.com"
-          value={email}
-          onChangeText={(v) => {
-            setEmail(v);
-            if (emailError) setEmailError(undefined);
-          }}
-          error={emailError}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          textContentType="emailAddress"
-          editable={!forgot.isPending}
-        />
+        <AppText variant="bodyMd" color="primary">
+          برای ورود به حساب خود نیازی به رمز عبور ندارید: با کد یک‌بار مصرفی که
+          به شمارهٔ موبایل ثبت‌شدهٔ شما ارسال می‌شود وارد شوید.
+        </AppText>
 
         <Spacer size={24} />
 
         <Button
-          title="ارسال لینک بازیابی"
-          onPress={handleSubmit}
-          loading={forgot.isPending}
-          disabled={forgot.isPending}
+          title="ورود با کد یک‌بار مصرف"
+          onPress={() => navigation.navigate(Routes.Auth.Login)}
           fullWidth
           size="lg"
         />
+
+        <Spacer size={16} />
+
+        <AppText variant="bodySm" color="secondary" align="center">
+          اگر به شمارهٔ موبایل ثبت‌شدهٔ خود دسترسی ندارید، از طریق پشتیبانی
+          درخواست کمک کنید.
+        </AppText>
       </View>
     </Screen>
   );
@@ -159,12 +108,6 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     content: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
-    },
-    successContainer: {
-      flex: 1,
-      paddingHorizontal: theme.spacing.lg,
-      alignItems: "center",
-      justifyContent: "center",
     },
   });
 }

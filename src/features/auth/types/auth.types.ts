@@ -54,10 +54,6 @@ export type RefreshResponse = {
   user?: AuthUser;
 };
 
-export type ForgotPasswordRequest = {
-  email: string;
-};
-
 export type LogoutResponse = {
   message: string;
 };

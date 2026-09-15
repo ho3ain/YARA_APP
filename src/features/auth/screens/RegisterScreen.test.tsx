@@ -43,7 +43,6 @@ jest.mock("@/src/lib/api/endpoints/auth", () => ({
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),
     refresh: jest.fn(),
-    forgotPassword: jest.fn(),
     me: jest.fn(),
     logout: jest.fn(),
   },
