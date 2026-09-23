@@ -45,7 +45,11 @@
         {
           "cameraPermission": "این اپلیکیشن برای اسکن QR Code به دسترسی دوربین نیاز دارد."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-image",
+      "expo-secure-store",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
