@@ -9,6 +9,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "doctor": "node scripts/doctor.js",
     "lint:ui": "node scripts/ui-audit-guardrails.js --report",
     "test": "jest"
   },
