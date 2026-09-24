@@ -4,6 +4,7 @@
   "version": "1.211.12",
   "scripts": {
     "start": "expo start",
+    "postinstall": "node scripts/patch-expo-gradle-repositories.js",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
