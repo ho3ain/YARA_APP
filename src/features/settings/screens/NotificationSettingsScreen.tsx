@@ -23,6 +23,7 @@ import {
   sendTestNotification,
   syncReminderChannel,
 } from "@/src/lib/settings/notificationChannel";
+import { loadNotificationsModule } from "@/src/lib/settings/notificationsRuntime";
 import { describeDeviceLimitation } from "@/src/lib/settings/deviceState";
 import type {
   BroadcastCategory,
@@ -137,7 +138,10 @@ export function NotificationSettingsScreen() {
                 variant="secondary"
                 onPress={async () => {
                   if (permission.canAsk) {
-                    const { requestPermissionsAsync } = await import("expo-notifications");
+                    // Only reachable in a Development Build (in Expo Go the
+                    // gate makes `canAsk` false), so the shared lazy loader is
+                    // safe here.
+                    const { requestPermissionsAsync } = loadNotificationsModule();
                     await requestPermissionsAsync({
                       ios: { allowAlert: true, allowBadge: true, allowSound: true },
                     });

@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-import { areLocalNotificationsActive } from "./notificationsRuntime";
+import { areLocalNotificationsActive, loadNotificationsModule } from "./notificationsRuntime";
 
 /** Loaded lazily so importing the settings store never pulls a native module. */
 type NotificationsModule = {
@@ -9,10 +9,13 @@ type NotificationsModule = {
 
 async function loadNotifications(): Promise<NotificationsModule | null> {
   try {
-    return (await import("expo-notifications")) as unknown as NotificationsModule;
+    // The shared lazy loader: in Expo Go the gate is closed and this never
+    // evaluates the module; in a Development Build it loads (and caches) it.
+    return loadNotificationsModule() as unknown as NotificationsModule;
   } catch {
-    // Web, and any environment where the native module is absent: "unknown" is
-    // the honest answer, and the UI must render that instead of a guess.
+    // Gate-closed runtimes and any environment where the native module is
+    // absent: "unknown" is the honest answer, and the UI must render that
+    // instead of a guess.
     return null;
   }
 }

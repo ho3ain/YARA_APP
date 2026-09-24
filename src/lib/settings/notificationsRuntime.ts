@@ -78,3 +78,53 @@ export function areLocalNotificationsActive(): boolean {
   }
   return true;
 }
+
+/**
+ * The ONLY place in the app that loads `expo-notifications`.
+ *
+ * WHY THIS EXISTS — root cause of the Expo Go startup crash (2026-09-24):
+ *   The `expo-notifications` main entry re-exports
+ *   `DevicePushTokenAutoRegistration.fx`, and that module calls
+ *   `addPushTokenListener(...)` AT MODULE SCOPE ("a global scope device push
+ *   token subscription, never cleared"). On Android inside Expo Go (SDK 53+),
+ *   `addPushTokenListener` calls `warnOfExpoGoPushUsage`, which THROWS:
+ *
+ *     "expo-notifications: Android Push notifications (remote notifications)
+ *      functionality provided by expo-notifications was removed from Expo Go
+ *      with the release of SDK 53. Use a development build instead of Expo Go."
+ *
+ *   So merely IMPORTING `expo-notifications` at startup crashes Expo Go
+ *   before the first frame — before any gate inside a function can run.
+ *   That is why guarding the call sites alone was not enough: the crash
+ *   happens during evaluation of the import itself.
+ *
+ *   A function-scoped `require` is only EVALUATED when this function first
+ *   runs. In Expo Go the gate is closed, so every call site returns before
+ *   reaching this line and the module — with its push-token auto-registration
+ *   side effect — is never evaluated at all. In a Development Build the gate
+ *   is open and the module loads exactly as it used to.
+ *
+ * NO file in the app may statically import `expo-notifications` again. The
+ * regression test `notificationsRuntime.expoGo.test.ts` fails with the exact
+ * user-facing crash if one does.
+ */
+let notificationsModule: typeof import("expo-notifications") | null = null;
+
+export function loadNotificationsModule(): typeof import("expo-notifications") {
+  if (notificationsModule) return notificationsModule;
+
+  if (!areLocalNotificationsActive()) {
+    // Defense in depth: a gate-closed runtime must never evaluate the module,
+    // whatever call site reaches here in the future.
+    throw new Error(
+      "expo-notifications must not be loaded in this runtime (Expo Go); " +
+        "see docs/TEMP_DISABLED_NOTIFICATIONS.md for the re-enable steps.",
+    );
+  }
+
+  // Lazy CommonJS require: Metro bundles the module but defers its evaluation
+  // to the first call of this function.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  notificationsModule = require("expo-notifications") as typeof import("expo-notifications");
+  return notificationsModule;
+}

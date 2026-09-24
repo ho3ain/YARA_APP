@@ -1,7 +1,10 @@
-import * as Notifications from "expo-notifications";
+// NOTE: `expo-notifications` is NOT imported statically here — see
+// notificationsRuntime.ts (its module-scope push-token auto-registration
+// throws in Expo Go). The module is loaded lazily via
+// `loadNotificationsModule()`.
 import { Platform } from "react-native";
 
-import { areLocalNotificationsActive } from "./notificationsRuntime";
+import { areLocalNotificationsActive, loadNotificationsModule } from "./notificationsRuntime";
 import type { NotificationSettings, ReminderStyle } from "./types";
 
 /**
@@ -23,7 +26,10 @@ import type { NotificationSettings, ReminderStyle } from "./types";
  */
 export const REMINDER_CHANNEL_ID = "salamat-reminders";
 
-const importanceFor = (style: ReminderStyle): Notifications.AndroidImportance => {
+// Only called from `syncReminderChannel`, behind the runtime gate, so the
+// module load here is always allowed (and already cached by then).
+const importanceFor = (style: ReminderStyle) => {
+  const Notifications = loadNotificationsModule();
   switch (style) {
     case "large":
     case "fullscreen":
@@ -44,6 +50,7 @@ export async function syncReminderChannel(
 
   if (Platform.OS !== "android") return;
 
+  const Notifications = loadNotificationsModule();
   await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
     name: "یادآوری‌های درمان",
     description: "زمان مصرف دارو، اندازه‌گیری و فعالیت‌های برنامه‌ریزی‌شده",
@@ -78,7 +85,7 @@ export async function readNotificationPermission(): Promise<{
 
   if (Platform.OS === "web") return { granted: false, canAsk: false, readable: false };
   try {
-    const status = await Notifications.getPermissionsAsync();
+    const status = await loadNotificationsModule().getPermissionsAsync();
     return {
       granted: status.granted === true,
       canAsk: status.canAskAgain !== false,
@@ -97,6 +104,7 @@ export async function sendTestNotification(
   // unsupported platform does; the screen shows its standard message.
   if (!areLocalNotificationsActive()) return { ok: false, reason: "not_supported" };
 
+  const Notifications = loadNotificationsModule();
   const permission = await readNotificationPermission();
   if (!permission.readable) return { ok: false, reason: "not_supported" };
   if (!permission.granted) return { ok: false, reason: "no_permission" };

@@ -1,10 +1,18 @@
-import * as Notifications from "expo-notifications";
+// NOTE: `expo-notifications` is NOT imported statically here. Its main entry
+// evaluates `DevicePushTokenAutoRegistration.fx`, whose module-scope
+// `addPushTokenListener(...)` call THROWS in Expo Go (Android, SDK 53+).
+// The module is loaded lazily via `loadNotificationsModule()` (see
+// src/lib/settings/notificationsRuntime.ts) — never in Expo Go, always in a
+// Development Build. See docs/TEMP_DISABLED_NOTIFICATIONS.md.
 import { Platform, Linking, AppState } from "react-native";
 
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { REMINDER_CHANNEL_ID, syncReminderChannel } from "@/src/lib/settings/notificationChannel";
-import { areLocalNotificationsActive } from "@/src/lib/settings/notificationsRuntime";
+import {
+  areLocalNotificationsActive,
+  loadNotificationsModule,
+} from "@/src/lib/settings/notificationsRuntime";
 
 /**
  * Local (offline-capable) reminder notifications.
@@ -35,6 +43,7 @@ import { areLocalNotificationsActive } from "@/src/lib/settings/notificationsRun
 // re-enable via src/lib/settings/notificationsRuntime.ts (see
 // docs/TEMP_DISABLED_NOTIFICATIONS.md).
 if (areLocalNotificationsActive()) {
+  const Notifications = loadNotificationsModule();
   Notifications.setNotificationHandler({
     handleNotification: async () => {
       const state = useSettingsStore.getState();
@@ -78,6 +87,7 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
   // runtime gate is closed. Early no-op; the full logic below is untouched.
   if (!areLocalNotificationsActive()) return;
 
+  const Notifications = loadNotificationsModule();
   const settings = useSettingsStore.getState();
   const dateStr = occurrence.override_time || occurrence.due_at;
   const triggerDate = new Date(dateStr);
@@ -121,6 +131,9 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
  * while the occurrence is still pending, and `reconcile` below is what removes it.
  */
 async function syncRepeatingNudge(occurrence: ReminderOccurrence, firstDue: Date) {
+  // Only ever reached from a gated call site (the module is already loaded by
+  // then, so this is a cheap registry lookup).
+  const Notifications = loadNotificationsModule();
   const interval = useSettingsStore.getState().notifications.repeat_interval_minutes;
   const identifier = nudgeIdentifierFor(occurrence.occurrence_id);
 
@@ -154,6 +167,7 @@ export async function cancelLocalNotificationForOccurrence(occurrenceId: string)
   // gate is closed, so there is nothing to cancel.
   if (!areLocalNotificationsActive()) return;
 
+  const Notifications = loadNotificationsModule();
   await Notifications.cancelScheduledNotificationAsync(identifierFor(occurrenceId)).catch(
     () => undefined,
   );
@@ -202,6 +216,7 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
   // schedule to reconcile against; the query data still flows to the UI.
   if (!areLocalNotificationsActive()) return;
 
+  const Notifications = loadNotificationsModule();
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const scheduledByIdentifier = new Map(scheduled.map((item) => [item.identifier, item]));
   const scheduledIds = new Set(scheduledByIdentifier.keys());
@@ -275,6 +290,7 @@ export function installNotificationTapRouting(): () => void {
   // its exact contract: a no-op uninstaller is returned.
   if (!areLocalNotificationsActive()) return () => undefined;
 
+  const Notifications = loadNotificationsModule();
   let lastHandledAt = 0;
 
   const route = (data: unknown) => {
