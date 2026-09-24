@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
+import { areLocalNotificationsActive } from "./notificationsRuntime";
 import type { NotificationSettings, ReminderStyle } from "./types";
 
 /**
@@ -37,6 +38,10 @@ export async function syncReminderChannel(
   settings: NotificationSettings,
   reminderSound: string,
 ): Promise<void> {
+  // TEMPORARILY DISABLED (Expo Go) — no channel is created while the runtime
+  // gate is closed; nothing else in the app depends on the channel existing.
+  if (!areLocalNotificationsActive()) return;
+
   if (Platform.OS !== "android") return;
 
   await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
@@ -66,6 +71,11 @@ export async function readNotificationPermission(): Promise<{
   canAsk: boolean;
   readable: boolean;
 }> {
+  // TEMPORARILY DISABLED (Expo Go) — report "not readable" instead of probing
+  // a module the runtime is bypassing; the settings screen already renders
+  // that state honestly (no fake toggle, no crash).
+  if (!areLocalNotificationsActive()) return { granted: false, canAsk: false, readable: false };
+
   if (Platform.OS === "web") return { granted: false, canAsk: false, readable: false };
   try {
     const status = await Notifications.getPermissionsAsync();
@@ -82,6 +92,11 @@ export async function readNotificationPermission(): Promise<{
 export async function sendTestNotification(
   settings: NotificationSettings,
 ): Promise<{ ok: boolean; reason?: "no_permission" | "not_supported" }> {
+  // TEMPORARILY DISABLED (Expo Go) — a test notification would travel through
+  // the bypassed runtime, so answer "not supported" exactly like an
+  // unsupported platform does; the screen shows its standard message.
+  if (!areLocalNotificationsActive()) return { ok: false, reason: "not_supported" };
+
   const permission = await readNotificationPermission();
   if (!permission.readable) return { ok: false, reason: "not_supported" };
   if (!permission.granted) return { ok: false, reason: "no_permission" };

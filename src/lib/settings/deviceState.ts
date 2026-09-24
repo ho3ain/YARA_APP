@@ -1,5 +1,7 @@
 import { Platform } from "react-native";
 
+import { areLocalNotificationsActive } from "./notificationsRuntime";
+
 /** Loaded lazily so importing the settings store never pulls a native module. */
 type NotificationsModule = {
   getPermissionsAsync(): Promise<{ granted?: boolean; status?: string; canAskAgain?: boolean }>;
@@ -36,6 +38,10 @@ import type { DeviceSettings } from "./types";
  */
 async function probeNotificationPermission(): Promise<boolean | null> {
   if (Platform.OS === "web") return null;
+
+  // TEMPORARILY DISABLED (Expo Go) — `null` is the honest "cannot be read on
+  // this build" answer; the settings screen renders exactly that state.
+  if (!areLocalNotificationsActive()) return null;
 
   const Notifications = await loadNotifications();
   if (!Notifications) return null;

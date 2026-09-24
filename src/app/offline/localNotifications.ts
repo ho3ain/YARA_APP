@@ -4,6 +4,7 @@ import { Platform, Linking, AppState } from "react-native";
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { REMINDER_CHANNEL_ID, syncReminderChannel } from "@/src/lib/settings/notificationChannel";
+import { areLocalNotificationsActive } from "@/src/lib/settings/notificationsRuntime";
 
 /**
  * Local (offline-capable) reminder notifications.
@@ -28,21 +29,28 @@ import { REMINDER_CHANNEL_ID, syncReminderChannel } from "@/src/lib/settings/not
  *     as soon as the occurrence leaves PENDING/DUE, so a taken dose stops the
  *     nagging rather than leaving a timer that keeps going.
  */
-Notifications.setNotificationHandler({
-  handleNotification: async () => {
-    const state = useSettingsStore.getState();
-    return {
-      shouldShowBanner: true,
-      shouldShowList: true,
-      // The sound choice is a device fact (which file the OS may play), so it
-      // lives with the other local settings, not in the account row.
-      shouldPlaySound: state.local.reminder_sound !== "none",
-      // A loud style is the one case where the badge earns its keep: the user
-      // asked for the intrusive presentation, so the icon count goes with it.
-      shouldSetBadge: state.notifications.reminder_style !== "standard",
-    };
-  },
-});
+// TEMPORARILY DISABLED (Expo Go) — the presentation handler only matters while
+// local scheduling is active. With the runtime gate closed nothing is ever
+// scheduled, so the registration is skipped too. Same code, just not reached;
+// re-enable via src/lib/settings/notificationsRuntime.ts (see
+// docs/TEMP_DISABLED_NOTIFICATIONS.md).
+if (areLocalNotificationsActive()) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => {
+      const state = useSettingsStore.getState();
+      return {
+        shouldShowBanner: true,
+        shouldShowList: true,
+        // The sound choice is a device fact (which file the OS may play), so it
+        // lives with the other local settings, not in the account row.
+        shouldPlaySound: state.local.reminder_sound !== "none",
+        // A loud style is the one case where the badge earns its keep: the user
+        // asked for the intrusive presentation, so the icon count goes with it.
+        shouldSetBadge: state.notifications.reminder_style !== "standard",
+      };
+    },
+  });
+}
 
 const REMINDER_ID_PREFIX = "salamat-reminder-";
 const identifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}${occurrenceId}`;
@@ -66,6 +74,10 @@ export function buildReminderContent(occurrence: ReminderOccurrence, hideName: b
 }
 
 export async function scheduleLocalNotificationForOccurrence(occurrence: ReminderOccurrence) {
+  // TEMPORARILY DISABLED (Expo Go) — no local reminder is scheduled while the
+  // runtime gate is closed. Early no-op; the full logic below is untouched.
+  if (!areLocalNotificationsActive()) return;
+
   const settings = useSettingsStore.getState();
   const dateStr = occurrence.override_time || occurrence.due_at;
   const triggerDate = new Date(dateStr);
@@ -138,6 +150,10 @@ async function syncRepeatingNudge(occurrence: ReminderOccurrence, firstDue: Date
 }
 
 export async function cancelLocalNotificationForOccurrence(occurrenceId: string) {
+  // TEMPORARILY DISABLED (Expo Go) — nothing is scheduled while the runtime
+  // gate is closed, so there is nothing to cancel.
+  if (!areLocalNotificationsActive()) return;
+
   await Notifications.cancelScheduledNotificationAsync(identifierFor(occurrenceId)).catch(
     () => undefined,
   );
@@ -182,6 +198,10 @@ function scheduledTriggerInstant(trigger: unknown): Date | null {
 const DRIFT_TOLERANCE_MS = 60_000;
 
 export async function reconcileLocalNotifications(occurrences: ReminderOccurrence[]) {
+  // TEMPORARILY DISABLED (Expo Go) — with scheduling bypassed there is no OS
+  // schedule to reconcile against; the query data still flows to the UI.
+  if (!areLocalNotificationsActive()) return;
+
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const scheduledByIdentifier = new Map(scheduled.map((item) => [item.identifier, item]));
   const scheduledIds = new Set(scheduledByIdentifier.keys());
@@ -250,6 +270,11 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
  * opening (never a crash, never a dead screen).
  */
 export function installNotificationTapRouting(): () => void {
+  // TEMPORARILY DISABLED (Expo Go) — no local notification can fire while the
+  // runtime gate is closed, so there is nothing to route. The bootstrap keeps
+  // its exact contract: a no-op uninstaller is returned.
+  if (!areLocalNotificationsActive()) return () => undefined;
+
   let lastHandledAt = 0;
 
   const route = (data: unknown) => {
