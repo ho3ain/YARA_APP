@@ -50,6 +50,26 @@ const ALLOW_PATHS = {
     /^src\/constants\//, // family registry + resolver
     /^src\/theme\//, // theme.typography.fontFamily tokens
   ],
+  // P2-16 — only the semantic layer touches the platform haptics API.
+  "raw-haptics": [
+    /^src\/lib\/haptics\//,
+  ],
+  // P2-12 — raw motion numbers live in the token file and the motion
+  // infrastructure; consumers use semantic tokens (motion.duration("fast")).
+  "raw-motion": [
+    /^src\/constants\/motion\.ts$/,
+    /^src\/lib\/motion\//,
+    /^src\/components\/motion\//,
+    /^src\/components\/ui\/Sheet\.tsx$/, // gesture thresholds live in tokens; spring/timing configs here
+    /^src\/components\/feedback\/skeleton\.tsx$/, // loading pulse loop (PHASE-2-EXCEPTIONS)
+  ],
+  // P2-11 — Reanimated is owned by the motion primitives + the canonical
+  // Sheet; features consume AnimatedView/AnimatedPressable/useMotion instead.
+  "raw-reanimated": [
+    /^src\/lib\/motion\//,
+    /^src\/components\/motion\//,
+    /^src\/components\/ui\/Sheet\.tsx$/,
+  ],
 };
 
 const RULES = [
@@ -113,6 +133,21 @@ const RULES = [
     id: "pressed-opacity",
     hint: "Pressed feedback uses theme.motion.pressed.opacity — not ad-hoc opacity literals.",
     test: (line) => /[pP]ressed["']?\s*[:&][^)]*opacity:\s*0\.\d+/.test(line) || /opacity:\s*0\.\d+[^)]*\/\/\s*pressed/.test(line),
+  },
+  {
+    id: "raw-haptics",
+    hint: "Use the semantic layer (@/src/lib/haptics — haptics.selection()/toggle()/error()/…) — never expo-haptics directly (P2 §45).",
+    test: /from ["']expo-haptics["']|Haptics\.(impact|notification|selection)Async/,
+  },
+  {
+    id: "raw-motion",
+    hint: "Motion numbers are tokens — use motion.duration(\"fast\"), useMotion().spring(\"gentle\"), motion.gesture.* (P2 §44). Infrastructure is allowlisted.",
+    test: (line) => /\b(duration|damping|stiffness|mass):\s*\d/.test(line),
+  },
+  {
+    id: "raw-reanimated",
+    hint: "Reanimated is motion infrastructure — features use AnimatedView/AnimatedPressable/useMotion (P2 §6). Import it only in lib/motion, components/motion, or ui/Sheet.",
+    test: /from ["']react-native-reanimated["']/,
   },
 ];
 

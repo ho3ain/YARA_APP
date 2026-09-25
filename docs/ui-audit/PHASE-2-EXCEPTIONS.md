@@ -13,13 +13,13 @@ Inline code markers (`ui-audit:allow(<rule>)`) reference the rule ids of
 - **Enforcement:** `@expo/vector-icons` banned in `features/app/lib/screens` (ESLint) and
   allowlisted for `navigation/**` + `app/bootstrap/**` (lint:ui).
 
-## E2 — gorhom swipe-dismiss loss
+## E2 — gorhom swipe-dismiss loss → REINSTATED on the canonical Sheet (P2-15)
 - **Where:** the two former `@gorhom/bottom-sheet` person pickers (progress dashboard, account),
   now the canonical `PersonPicker` over `Sheet`.
-- **Why:** one overlay system without a Reanimated dependency. `Sheet` is deliberately NOT
-  drag-dismissable; dismissal is explicit (backdrop tap, Android back, buttons).
-- **Delta:** users can no longer swipe a person picker away. Accepted and documented; the sheet
-  remains one tap to close.
+- **Why:** one overlay system. P2 reinstated drag-to-dismiss ON the canonical `Sheet`
+  (Reanimated + gesture-handler, reduced-motion aware), so the lost capability is back for all
+  seven consumers without library dependency. Dismissal is still unambiguous: drag / ✕ button /
+  backdrop / Android back (P2 §31).
 
 ## E3 — WhatsApp glyph → `MessageCircle`
 - **Where:** `SupportScreen.channelIcon`.
@@ -119,3 +119,26 @@ Inline code markers (`ui-audit:allow(<rule>)`) reference the rule ids of
 ## E18 — progressFixtures hexes
 - **Where:** `src/features/progress/testing/progressFixtures.ts`.
 - **Why:** server-shaped test fixtures (avatar_color values); data, not UI styling. Path-allowlisted.
+
+## E15 — raw motion numbers in infrastructure (P2 §44)
+- **Where:** `src/constants/motion.ts` (the token source itself), `src/lib/motion/*`,
+  `src/components/motion/*`, `src/components/ui/Sheet.tsx` (spring/timing configs and the
+  `motion.gesture.*` thresholds it consumes), `src/components/feedback/skeleton.tsx`
+  (the 700 ms loading pulse loop — a loading-category animation owned by the feedback system).
+- **Why:** §44 — infrastructure MAY hold raw values; consumers must not.
+- **Enforcement:** `raw-motion` rule + path allowlist (lint:ui).
+
+## E16 — Reanimated imports outside components/motion
+- **Where:** `src/lib/motion/*` (easing/transitions factories), `src/components/motion/*`
+  (the primitives), `src/components/ui/Sheet.tsx` (canonical sheet owns its drag physics).
+- **Why:** §6 ownership — features consume `AnimatedView`/`AnimatedPressable`/`useMotion`, never
+  the engine directly. The allowlist is the whole of the sanctioned motion infrastructure.
+- **Enforcement:** `raw-reanimated` rule + path allowlist (lint:ui).
+
+## E17 — jest-side worklets resolver + lucide CJS mapping
+- **Where:** `jest.config.js` (`resolver: react-native-worklets/jest/resolver.js`,
+  `lucide-react-native$` → its CJS build), `jest.setup.js` (`setUpTests`).
+- **Why:** Reanimated 4 requires the worklets transform under jest; jest-expo's export-condition
+  resolution picked lucide's ESM build (unparseable by babel-jest) — the CJS build is identical
+  and revives the 44 suites dead since the icon migration.
+- **Delta:** none at runtime; jest-only resolution steering.

@@ -14,11 +14,18 @@ const preset = require("jest-expo/jest-preset");
 
 module.exports = {
   ...preset,
+  resolver: require.resolve("react-native-worklets/jest/resolver.js"),
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   testPathIgnorePatterns: ["/node_modules/", "/dist/"],
   moduleNameMapper: {
     ...(preset.moduleNameMapper || {}),
     "assets/fonts/.+\\.(ttf|otf)$": "<rootDir>/jest.fontStub.js",
+    // P2 root-cause fix for the long-standing lucide baseline: jest-expo
+    // resolves the package's "react-native" export condition to the ESM
+    // .mjs build, which babel-jest cannot parse (44 broken suites since the
+    // icon migration). The package ships an identical CJS build — map to it.
+    "lucide-react-native$":
+      "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
   },
   transformIgnorePatterns: [
     "node_modules/(?!lucide-react-native|((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg)",

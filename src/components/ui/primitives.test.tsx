@@ -103,16 +103,18 @@ describe("Sheet", () => {
     expect(queryByText("محتوا")).toBeNull();
   });
 
-  it("renders title and content while open and closes from the backdrop", () => {
+  it("renders title and content while open and closes from the close button", () => {
     const onClose = jest.fn();
-    const { getByText, getByLabelText } = render(
+    const { getByText, getByTestId } = render(
       <Sheet visible onClose={onClose} title="خروجی" description="توضیح">
         <Text>گزینه‌ها</Text>
       </Sheet>,
     );
     expect(getByText("گزینه‌ها")).toBeTruthy();
     expect(getByText("خروجی")).toBeTruthy();
-    fireEvent.press(getByLabelText("بستن"));
+    // P2: the sheet has an explicit close button (accessible drag alternative)
+    // plus the backdrop — both close; disambiguate via testID.
+    fireEvent.press(getByTestId("sheet-close"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

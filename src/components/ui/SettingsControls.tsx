@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { haptics } from "@/src/lib/haptics";
 import type { AppTheme } from "@/src/theme/types";
 
 import { AppIcon, type IconName } from "./AppIcon";
@@ -238,7 +239,12 @@ export function SettingsSwitchRow({
           accessibilityLabel={label}
           value={value}
           disabled={disabled}
-          onValueChange={onValueChange}
+          onValueChange={(next) => {
+            // P2-16 — selection-class tactile feedback at the control
+            // boundary (P2 §39). The layer enforces hapticsEnabled + safety.
+            haptics.toggle();
+            onValueChange(next);
+          }}
           trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primary }}
           thumbColor={theme.colors.background.surface}
         />

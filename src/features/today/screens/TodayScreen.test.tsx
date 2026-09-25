@@ -323,6 +323,8 @@ describe("offline banner", () => {
     mockNetInfo = { isConnected: false };
     mockReminders = { data: [] };
     renderToday();
-    expect(screen.getByText(/اتصال اینترنت برقرار نیست/)).toBeTruthy();
+    // P1 migrated the handmade banner to the canonical OfflineBanner — its
+    // honest cached-data copy is the contract now.
+    expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy();
   });
 });

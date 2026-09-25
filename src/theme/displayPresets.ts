@@ -73,7 +73,9 @@ type Widened<T> = T extends number
 export function applyDisplayPresets(theme: AppTheme, prefs: DisplayPreferences): AppTheme {
   const senior = prefs.yaraTheme === "senior";
 
-  let next: Widened<AppTheme> = theme as Widened<AppTheme>;
+  // `as unknown as` — the Motion v2 token shape (readonly tuples/objects)
+  // trips TS's direct-cast overlap heuristic; the widening itself is safe.
+  let next: Widened<AppTheme> = theme as unknown as Widened<AppTheme>;
 
   if (senior) {
     next = {
@@ -125,6 +127,14 @@ export function applyDisplayPresets(theme: AppTheme, prefs: DisplayPreferences):
   }
 
   if (prefs.reduceMotion) {
+    // P2-12 — zero EVERY duration (the v2 scale added instant/emphasized/slow)
+    // and the top-level P0 aliases; springs are NOT zeroed here because a
+    // "zero spring" is meaningless — motion primitives collapse springs to
+    // instant timing via useMotion() (lib/motion/accessibility.ts). Pressed
+    // opacity is preserved: state feedback, not motion (P2 §12).
+    const durations = Object.fromEntries(
+      Object.keys(next.motion.duration).map((k) => [k, 0]),
+    ) as unknown as typeof next.motion.duration;
     next = {
       ...next,
       motion: {
@@ -132,7 +142,7 @@ export function applyDisplayPresets(theme: AppTheme, prefs: DisplayPreferences):
         fast: 0,
         normal: 0,
         slow: 0,
-        duration: { ...next.motion.duration, fast: 0, normal: 0, slow: 0 },
+        duration: durations,
         pressed: { ...next.motion.pressed, scale: 1 },
       },
     };

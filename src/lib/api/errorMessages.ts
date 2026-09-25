@@ -15,6 +15,8 @@
 export type ApiErrorLike = {
   code?: string;
   message?: string;
+  /** SalamatError carries the HTTP status directly on the error. */
+  status?: number;
   response?: { status?: number };
   isAxiosError?: boolean;
 };
@@ -27,7 +29,7 @@ export function describeApiError(
 
   const err = error as ApiErrorLike;
   const code = err.code ?? "";
-  const status = err.response?.status;
+  const status = err.status ?? err.response?.status;
 
   // Network layer first: offline / unreachable is the most actionable class.
   if (

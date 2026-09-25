@@ -169,13 +169,13 @@ it("the note counter uses Persian digits and the save is blocked beyond 150", ()
   expect(mockUpdateMutate).not.toHaveBeenCalled();
 });
 
-it("pending save freezes the form: fields disabled, spinner replaces the CTA title", () => {
+it("pending save freezes the form: fields disabled, CTA busy+disabled with its title mounted", () => {
   mockUpdatePending = true;
   render(<ReminderOccurrenceDetailScreen />);
   expect(textInputs()[0].props.editable).toBe(false);
   expect(textInputs()[1].props.editable).toBe(false);
-  // The canonical Button replaces its title with a spinner while pending.
-  expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
+  // The canonical Button (P1-6) keeps its title mounted while pending.
+  expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
   const { ActivityIndicator } = require("react-native");
   expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
   expect(mockUpdateMutate).not.toHaveBeenCalled();

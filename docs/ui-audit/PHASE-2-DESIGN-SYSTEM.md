@@ -139,10 +139,76 @@ jalaali-js port before deletion). Calendar picker pieces (`CalendarPickerModal` 
   canonical components; chevrons are static per E4. Charts flip via `useChartDirection`.
 - Press feedback: single token (§3 motion); reduce-motion preset zeroes scale.
 
-## §15. Governance
+## §15. Motion (P2-11/12) — one interaction language
+
+- **Engine:** Reanimated 4 (UI thread) — the ONLY animation engine. `babel.config.js` carries the
+  mandatory `react-native-worklets/plugin`; jest runs it through the worklets resolver.
+- **Tokens:** `src/constants/motion.ts` v2 — durations `instant/fast/normal/emphasized/slow`
+  (0/150/250/400/600), bezier easings (`standard/decelerate/accelerate`), springs
+  (`gentle/responsive/snappy`, all critically damped ζ≈1 — no bounce in a health product),
+  gesture thresholds (`motion.gesture.*`). P0 aliases (`fast/normal/slow` top-level) mirror v2.
+- **Ownership:** tokens → `lib/motion` (easing/accessibility/transitions) → `components/motion`
+  (AnimatedView/AnimatedPressable) → features. Screens never hardcode a duration/damping/stiffness.
+- **Reduced motion (§12):** first-class. `applyDisplayPresets` zeroes every duration and suppresses
+  `pressed.scale`; `useMotion()` collapses springs to instant timing; opacity feedback is preserved
+  (state clarity, not decoration); direct manipulation (sheet drag) still follows the finger.
+- **Categories (§13):** feedback · transition · navigation · gesture · loading · emphasis ·
+  celebration. If you cannot classify it, do not build it.
+- **DO:** animate state changes the user caused; fade surfaces in place; keep tabs instant.
+- **DON'T:** animate medical values, error messages, every list item; bounce; parallax; infinite
+  loops without a purpose; a second animation engine.
+
+## §16. Gestures (P2-14)
+
+- Philosophy: platform-familiar, purposeful, reversible, never gesture-only (§26), never
+  destructive-by-accident (§25). No pinch/rotation/multi-touch — no product requirement.
+- Conflict rules (§22): vertical lists always stay scrollable; a sheet pan activates only after
+  `motion.gesture.sheetPanActivation` vertical px and fails on `sheetPanHorizontalFail` horizontal px;
+  scrollable sheets pan only from the handle/header zone.
+- Worklets (§7): shared-value math on the UI thread; exactly one `runOnJS` semantic handoff on
+  completion (e.g. drag-dismiss). No API calls/store writes/navigation inside worklets.
+- **DO:** drag-to-dismiss on the canonical Sheet; keep an explicit close button for every drag.
+- **DON'T:** hijack scroll; scatter anonymous gesture callbacks; gesture-only essential actions.
+
+## §17. Bottom Sheet (P2-15)
+
+- Canonical: `ui/Sheet` (THE YaraBottomSheet). All overlays slide from the bottom through it;
+  `Dialog` for centered decisions, `Toast` for transient, `Alert` for system.
+- Entrance/exit: Reanimated slide+fade on `motion.duration("emphasized")`; reduced motion → instant.
+- Semantics: content-height default, `maxHeight: "medium" | "expanded"` ceiling (§30); backdrop =
+  `theme.colors.overlay.backdrop` (never raw rgba, §32); close = drag / ✕ button / backdrop /
+  Android back (§31); `accessibilityViewIsModal` + explicit close as the drag's a11y alternative
+  (§35/§26); keyboard: iOS padding, `keyboardShouldPersistTaps="handled"` (§33).
+- **DO:** one Sheet per screen; content-height first; add a ceiling only when content overflows.
+- **DON'T:** arbitrary snap points per screen; nested sheets; competing vertical gestures.
+
+## §18. Haptics (P2-16)
+
+- Semantic events ONLY (`src/lib/haptics`): `selection · toggle · sheetSnap · success · error`.
+  No `press` (every tap must not buzz, §38), no `warning` (no product surface needs it yet).
+- Intensity: selection/toggle/sheetSnap = subtle; success/error = short but stronger (§38).
+- Gated by the user's `hapticsEnabled` setting + OS settings; fire-and-forget — never throws,
+  never blocks visuals (§57). Haptics are NEVER the only feedback (§40), and are independent of
+  reduced motion (§41).
+- Consumers today: PIN failure (error), settings switches (toggle), ticket creation success
+  (success), sheet drag-dismiss (sheetSnap). Feature-level `expo-haptics` imports are banned.
+- **DO:** one haptic per meaningful state change.
+- **DON'T:** vibrate on render/focus/scroll/frame; compensate for excessive animation with buzz.
+
+## §19. Screen transitions (P2-13)
+
+- Taxonomy: push / pop / modal / sheet / replace / tabSwitch. Native-stack platform defaults are
+  the standard for push/pop (coherent, RTL-correct — no global override without evidence).
+- Tab switches: instant (native) — content access is never delayed (§17).
+- Root phase switches (auth/pin/onboarding/main): intentional hard cuts via re-keying.
+- **DO:** let the platform speak; one direction language per hierarchy.
+- **DON'T:** custom per-screen transitions; random fades; animating headers.
+
+## §20. Governance
 - **Enforcement:** scoped ESLint `no-restricted-imports` + `npm run lint:ui`
-  (`scripts/ui-audit-guardrails.js`, 9 rules: ionicons / gorhom / safearea / SafeAreaView /
-  ActivityIndicator / hex / on-scale fontSize / spacing / radius / pressed-opacity).
+  (`scripts/ui-audit-guardrails.js`, 12 rules: ionicons / gorhom / safearea / SafeAreaView /
+  ActivityIndicator / hex / on-scale fontSize / spacing / radius / pressed-opacity /
+  raw-haptics / raw-motion / raw-reanimated).
 - **Exceptions:** only via `PHASE-2-EXCEPTIONS.md` + path allowlist or inline
   `ui-audit:allow(<rule>)` marker. An undocumented violation breaks CI.
 - **Adding a component:** does a canonical one exist (this doc)? If not, add to `components/ui`

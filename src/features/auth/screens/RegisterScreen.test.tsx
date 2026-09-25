@@ -188,7 +188,7 @@ describe("submission", () => {
     expect(screen.queryByText(/ECONNREFUSED/)).toBeNull();
   });
 
-  it("keeps the pending state honest: fields frozen, spinner instead of title", async () => {
+  it("keeps the pending state honest: title stays mounted, busy+disabled, no duplicate submit", async () => {
     let resolveRegister!: (v: unknown) => void;
     (authApi.registerPatient as jest.Mock).mockImplementation(
       () => new Promise((resolve) => { resolveRegister = resolve; }),
@@ -198,9 +198,12 @@ describe("submission", () => {
     const before = screen.getAllByText("ثبت‌نام").length;
     pressRegisterCta();
     await waitFor(() => {
-      // The CTA title is replaced by a spinner while pending (header stays).
-      expect(screen.getAllByText("ثبت‌نام").length).toBe(before - 1);
+      // P1-6 Button: the title STAYS mounted while pending (stable
+      // dimensions) and the CTA announces busy+disabled.
+      expect(screen.getAllByText("ثبت‌نام").length).toBe(before);
     });
+    fireEvent.press(screen.getAllByText("ثبت‌نام")[0]);
+    expect(authApi.registerPatient).toHaveBeenCalledTimes(1); // duplicate blocked
     resolveRegister({ user_id: "u" });
   });
 });

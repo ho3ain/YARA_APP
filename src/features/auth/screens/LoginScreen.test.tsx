@@ -108,16 +108,27 @@ describe("phone step", () => {
     fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "09123456789");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
 
-    // While pending the canonical Button swaps its title for a spinner and
-    // announces busy+disabled — a second activation cannot reach the API.
+    // While pending the canonical Button (P1-6) keeps its title mounted (no
+    // width jump), announces busy+disabled, and a second activation cannot
+    // reach the API — the handler is unbound while busy.
     await waitFor(() => {
       expect(authApi.requestOtp).toHaveBeenCalledTimes(1);
     });
-    // The canonical Button REPLACES its title with a spinner while pending:
-    // there is no second activation to press, and the mutation is in flight
-    // exactly once.
-    expect(screen.queryByText("دریافت کد تأیید")).toBeNull();
+    expect(screen.getByText("دریافت کد تأیید")).toBeTruthy();
     expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
+    // Climb from the label to the Pressable carrying accessibilityState
+    // (the button.states.test pattern — the Text node itself has none).
+    let node: { props: { accessibilityState?: unknown }; parent?: unknown } | undefined =
+      screen.getByText("دریافت کد تأیید");
+    let a11yState: Record<string, unknown> | undefined;
+    while (node) {
+      if (node.props.accessibilityState) {
+        a11yState = node.props.accessibilityState as Record<string, unknown>;
+        break;
+      }
+      node = node.parent as typeof node;
+    }
+    expect(a11yState).toEqual(expect.objectContaining({ busy: true, disabled: true }));
     expect(authApi.requestOtp).toHaveBeenCalledTimes(1);
 
     resolveOtp({ message: "sent" });

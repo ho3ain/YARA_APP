@@ -155,7 +155,7 @@ describe("CreateTicketScreen (OPS-063)", () => {
     expect(screen.getByText("آفلاین هستید؛ ارسال گزارش به اینترنت نیاز دارد.")).toBeTruthy();
   });
 
-  it("6. a failed create surfaces the server's real error, retriable by resubmit", async () => {
+  it("6. a failed create surfaces a classified Persian error — never the raw server string (P1-9 §11 / P2), retriable by resubmit", async () => {
     mockCreateMutation.mockImplementation(() => ({
       mutate: mockCreateMutate,
       isPending: false,
@@ -169,6 +169,9 @@ describe("CreateTicketScreen (OPS-063)", () => {
     }));
     renderScreen();
     expect(screen.getByText("ثبت گزارش ناموفق بود")).toBeTruthy();
-    expect(screen.getByText("SUPPORT_ACTIVE_CASE_EXISTS")).toBeTruthy();
+    // describeApiError maps 4xx to the classified 4xx copy — the raw
+    // backend code/message must NOT leak into the UI.
+    expect(screen.getByText("درخواست انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.")).toBeTruthy();
+    expect(screen.queryByText("SUPPORT_ACTIVE_CASE_EXISTS")).toBeNull();
   });
 });

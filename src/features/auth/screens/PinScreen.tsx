@@ -10,9 +10,9 @@ import { Card } from "@/src/components/ui/Card";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { usePinStore } from "@/src/app/state/pinStore";
-import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { PinRecoveryCard } from "@/src/features/settings/components/PinRecoveryCard";
 import { isStrongEnoughPin } from "@/src/lib/settings/pinCrypto";
+import { haptics } from "@/src/lib/haptics";
 import { toLatinDigits } from "@/src/utils/digits";
 
 /**
@@ -54,7 +54,6 @@ export function PinScreen() {
   const attemptsLeft = usePinStore((state) => state.serverState?.attempts_left ?? null);
   const secretMissing = usePinStore((state) => state.secretMissing);
   const remainingCooldownMs = usePinStore((state) => state.remainingCooldownMs);
-  const haptics = useSettingsStore((state) => state.local.hapticsEnabled);
 
   useEffect(() => {
     const timer = setInterval(() => setCooldown(remainingCooldownMs()), 500);
@@ -70,10 +69,9 @@ export function PinScreen() {
       return;
     }
     setError("رمز وارد شده اشتباه است");
-    if (haptics) {
-      const Haptics = await import("expo-haptics").catch(() => null);
-      void Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType.Error);
-    }
+    // P2-16 — semantic haptic; the layer owns the platform call, the
+    // hapticsEnabled setting and failure safety.
+    haptics.error();
   };
 
   const handleEnroll = async () => {
