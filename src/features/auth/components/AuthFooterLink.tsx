@@ -1,5 +1,6 @@
-import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { fontWeights } from "@/src/constants/typography";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -30,7 +31,7 @@ export function AuthFooterLink({
             align="center"
             style={{
               opacity: pressed ? theme.motion.pressed.opacity : 1,
-              fontWeight: "600",
+              fontWeight: fontWeights.semibold,
             }}
           >
             {actionLabel}

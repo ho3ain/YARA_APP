@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
+import { fontWeights } from "@/src/constants/typography";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
@@ -191,7 +192,8 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       textAlign: "center",
       fontSize: theme.typography.body.md.fontSize,
-      fontWeight: "700",
+      fontFamily: theme.typography.fontFamily.persian,
+      fontWeight: fontWeights.semibold,
       paddingVertical: 0,
     },
   });

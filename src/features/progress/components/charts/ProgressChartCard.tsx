@@ -340,7 +340,7 @@ function makeStyles(theme: AppTheme) {
     },
     legend: { flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.md },
     legendItem: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
-    legendSwatch: { width: 10, height: 10, borderRadius: 3 },
+    legendSwatch: { width: 10, height: 10, borderRadius: theme.radius.xs },
     footer: {
       flexDirection: "row",
       alignItems: "center",

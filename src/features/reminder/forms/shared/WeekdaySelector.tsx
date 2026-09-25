@@ -23,7 +23,7 @@ export function WeekdaySelector({ selected, onToggle }: Props) {
             style={{
               width: 36,
               height: 36,
-              borderRadius: 18,
+              borderRadius: theme.radius.pill, // perfect circle (was raw 18)
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: active

@@ -213,7 +213,7 @@ const createStyles = (theme: AppTheme) =>
     content: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
-      paddingBottom: 132,
+      paddingBottom: theme.layout.footerClearance,
     },
 
     titleSection: {

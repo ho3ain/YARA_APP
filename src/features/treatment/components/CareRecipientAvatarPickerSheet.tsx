@@ -165,7 +165,7 @@ const createStyles = (theme: AppTheme) =>
     colorOptionOuter: {
       width: 38,
       height: 38,
-      borderRadius: 19,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 19)
       borderWidth: 2,
       alignItems: "center",
       justifyContent: "center",
@@ -173,7 +173,7 @@ const createStyles = (theme: AppTheme) =>
     colorOptionInner: {
       width: 28,
       height: 28,
-      borderRadius: 14,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 14)
     },
     divider: {
       width: "100%",
@@ -189,7 +189,7 @@ const createStyles = (theme: AppTheme) =>
     iconOption: {
       width: 56,
       height: 56,
-      borderRadius: 28,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 28 = width/2)
       borderWidth: StyleSheet.hairlineWidth,
       alignItems: "center",
       justifyContent: "center",

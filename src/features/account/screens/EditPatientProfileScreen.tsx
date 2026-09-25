@@ -20,8 +20,8 @@ import {
 } from "@/src/features/account/hooks";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { SalamatError } from "@/src/lib/api/errors";
 import type { AccountStackParamList } from "@/src/navigation/types";
+import { describeApiError } from "@/src/lib/api/errorMessages";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.EditPatient">;
 
@@ -73,8 +73,7 @@ export function EditPatientProfileScreen() {
       initializeActivePerson();
       navigation.goBack();
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در به‌روزرسانی پروفایل";
+      const message = describeApiError(err, "خطا در به‌روزرسانی پروفایل");
       setError(message);
     }
   };

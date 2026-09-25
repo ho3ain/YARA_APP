@@ -33,10 +33,25 @@
           "image": "./assets/images/icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#F7F8FB",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#0B1018"
           }
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Estedad-Regular.ttf",
+            "./assets/fonts/Estedad-Medium.ttf",
+            "./assets/fonts/Estedad-SemiBold.ttf",
+            "./assets/fonts/Estedad-Bold.ttf",
+            "./assets/fonts/Inter-Regular.otf",
+            "./assets/fonts/Inter-Medium.otf",
+            "./assets/fonts/Inter-SemiBold.otf",
+            "./assets/fonts/Inter-Bold.otf"
+          ]
         }
       ],
       "@react-native-community/datetimepicker",

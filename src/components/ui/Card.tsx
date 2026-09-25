@@ -67,8 +67,13 @@ export function Card({
 
       case "default":
       default:
+        // §15 — the default card separates from the page by surface
+        // contrast FIRST, a subtle hairline SECOND, and only a very soft
+        // shadow on top. No heavy elevation.
         return {
-          ...theme.shadows.sm,
+          borderWidth: theme.borders.thin,
+          borderColor: theme.colors.border.secondary,
+          ...theme.shadows.xs,
         };
     }
   };
@@ -85,6 +90,10 @@ export function Card({
         {...(props as object)}
         onPress={onPress}
         disabled={disabled}
+        // P1-6 §5: an actionable card IS a button to the platform; a static
+        // card must never pretend to be one (the non-interactive branch
+        // renders a plain View with no button role).
+        accessibilityRole="button"
         accessibilityState={{ disabled, selected }}
         style={({ pressed }) => [
           baseStyle,

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
+import { fontWeights } from "@/src/constants/typography";
 import type {
   ClockPoint,
   TimePickerStep,
@@ -280,7 +281,7 @@ const createStyles = (theme: AppTheme) =>
       top: CENTER - 5,
       width: 10,
       height: 10,
-      borderRadius: 5,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 5 = width/2)
       backgroundColor: theme.colors.action.primary,
     },
 
@@ -300,5 +301,8 @@ const createStyles = (theme: AppTheme) =>
 
     pointSelected: { backgroundColor: theme.colors.action.primary },
     pointPressed: { opacity: theme.motion.pressed.opacity },
-    pointText: { textAlign: "center", fontWeight: "600" },
+    pointText: {
+      textAlign: "center",
+      fontWeight: fontWeights.semibold,
+    },
   });

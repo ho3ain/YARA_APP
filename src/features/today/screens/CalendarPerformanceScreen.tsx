@@ -97,7 +97,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(0,0,0,0.05)'
+      borderBottomColor: theme.colors.border.secondary
     },
     backBtn: { padding: theme.spacing.xs },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: theme.spacing["6xl"] },

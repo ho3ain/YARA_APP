@@ -96,7 +96,14 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 // eslint-disable-next-line import/no-named-as-default-member
 if (__DEV__) {
-  console.log("[API] baseURL =", env.apiBaseUrl);
+  // "which URL did the app actually use" must always be answerable from the
+  // device (Expo Go dev menu → logs, or `adb logcat`). The source tag says
+  // whether that URL came from EXPO_PUBLIC_API_BASE_URL or from a fallback —
+  // a fallback means .env was missing/stale when Metro started (restart with
+  // `npx expo start --go -c`).
+  console.log(
+    `[API] baseURL = ${env.apiBaseUrl} (source: ${env.apiBaseUrlSource})`,
+  );
 }
 export const apiClient: AxiosInstance = axios.create({
   baseURL: env.apiBaseUrl,
@@ -107,22 +114,64 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
+/**
+ * Dev-only: the FINAL url of a request — the exact address axios will hit,
+ * computed with the client's own `getUri` (baseURL merge + params, same code
+ * path as the real request). Never includes headers/tokens.
+ */
+function describeRequest(config: AxiosRequestConfig): string {
+  const method = (config.method ?? "get").toUpperCase();
+  try {
+    return `${method} ${apiClient.getUri({
+      url: config.url,
+      method: config.method,
+      params: config.params,
+      paramsSerializer: config.paramsSerializer,
+      baseURL: config.baseURL ?? apiClient.defaults.baseURL,
+    })}`;
+  } catch {
+    return `${method} ${config.url} (baseURL=${config.baseURL ?? "none"})`;
+  }
+}
+
 // Request interceptor: attach Authorization header
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = accessTokenStore.get();
   if (token) {
     config.headers.set("Authorization", `Bearer ${token}`);
   }
+  // Log immediately before the real HTTP call so "did the request even start,
+  // and at which URL" is visible on the device. Dev-only, no secrets.
+  if (__DEV__) {
+    console.log(`[API] → ${describeRequest(config)}`);
+  }
   return config;
 });
 
 // Response interceptor: auto-refresh on 401, error normalization
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (__DEV__) {
+      console.log(
+        `[API] ← ${response.status} ${describeRequest(response.config)}`,
+      );
+    }
+    return response;
+  },
   async (error: AxiosError) => {
     const originalRequest = error.config as AxiosRequestConfig & {
       _retry?: boolean;
     };
+
+    if (__DEV__) {
+      console.log(
+        `[API] ← ${
+          error.response ? `HTTP ${error.response.status}` : "NETWORK_ERROR"
+        } ${originalRequest ? describeRequest(originalRequest) : "?"} — ${
+          error.code ?? error.message
+        }`,
+      );
+    }
 
     // 1. Network / Timeout errors
     if (!error.response) {

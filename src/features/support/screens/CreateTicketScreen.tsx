@@ -36,6 +36,7 @@ import {
   useCreateTicketMutation,
   useSupportCategories,
 } from "../hooks/useSupportTickets";
+import { describeApiError } from "@/src/lib/api/errorMessages";
 
 const SUBJECT_MAX = 200; // contract: subject 1–200
 const MESSAGE_MAX = 5000; // contract: initial_message ≤ 5000
@@ -211,9 +212,7 @@ export function CreateTicketScreen({
         <ErrorBanner
           message="ثبت گزارش ناموفق بود"
           detail={
-            create.error instanceof SalamatError
-              ? create.error.message
-              : undefined
+            describeApiError(create.error, undefined)
           }
           actionLabel="بستن"
           onAction={() => create.reset()}

@@ -84,7 +84,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     iconBox: {
       width: 80,
       height: 80,
-      borderRadius: 40,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 40 = width/2)
       alignItems: "center",
       justifyContent: "center",
     },

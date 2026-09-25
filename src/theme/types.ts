@@ -92,9 +92,9 @@ export type AppTheme = {
      *
      * Charts need a *categorical* scale — several series that stay
      * distinguishable per appearance — which the action/status ramps cannot
-     * express. Values were moved verbatim from the former feature-local
-     * `progressPalette` so chart colors are theme-owned like every other
-     * color (Phase 2). Tones in cards/badges still come from `status.*`.
+     * express. Under Color System v2 the series are the spec families
+     * (brand violet / lime / success / warning / error / info); tones in
+     * cards/badges still come from `status.*`.
      */
     dataViz: {
       primary: string;
@@ -103,6 +103,46 @@ export type AppTheme = {
       warning: string;
       danger: string;
       info: string;
+    };
+
+    /**
+     * §5 — Signature accent (lime), semantic-mapped per the Color System v2
+     * spec. `primary` is the signature #D6FA65; `subtle`/`soft` are the pale
+     * washes in light and the deep in-ramp washes in dark (a pale lime wash
+     * would glare on #0B1018).
+     */
+    accent: {
+      primary: string;
+      subtle: string;
+      soft: string;
+      strong: string;
+      dark: string;
+    };
+
+    /** §9 — Health / Wellness (teal), mode-mapped. */
+    health: {
+      primary: string;
+      strong: string;
+      muted: string;
+      surface: string;
+    };
+
+    /**
+     * §10 — Warm / Human palette. Decorative accents (educational content,
+     * caregiver moments, illustrations). Mode-independent: all four values
+     * are mid/light tones that read on both appearances and are never used
+     * as a primary or as text.
+     */
+    warm: {
+      yellow: string;
+      gold: string;
+      sand: string;
+      beige: string;
+    };
+
+    /** §11 — Special / emotional accent. Decorative fills/illustrations only. */
+    special: {
+      plum: string;
     };
   };
 

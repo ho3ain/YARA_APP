@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import { Routes } from "../routes";
+import { resolveFontFamily } from "@/src/constants/fonts";
 import type { MainTabParamList } from "../types";
 import {
   MAIN_TAB_BAR_DIRECTION,
@@ -62,9 +63,14 @@ export function BottomTabsNavigator() {
         tabBarInactiveTintColor: theme.colors.text.tertiary,
         tabBarStyle,
         tabBarLabelStyle: {
-          fontFamily: theme.typography.fontFamily.persian,
+          // P0 §37: tab labels = Label token weight (500), real per-weight
+          // family via the central resolver.
+          fontFamily: resolveFontFamily(
+            "persian",
+            theme.typography.label.sm.fontWeight,
+          ),
           fontSize: theme.typography.label.sm.fontSize,
-          fontWeight: "600",
+          fontWeight: theme.typography.label.sm.fontWeight,
         },
         tabBarIcon: ({ focused, color, size }) => (
           <Ionicons

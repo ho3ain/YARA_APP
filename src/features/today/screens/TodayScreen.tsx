@@ -1,4 +1,5 @@
 import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Spinner } from "@/src/components/ui/Spinner";
@@ -202,13 +203,7 @@ export function TodayScreen() {
         onPressProfile={() => navigationRef.navigate(Routes.Tabs.Profile, { screen: Routes.Account.Home })}
       />
 
-      {!isConnected && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.warning }]}>
-          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
-            اتصال اینترنت برقرار نیست؛ اطلاعات ممکن است به‌روز نباشد.
-          </AppText>
-        </View>
-      )}
+      <OfflineBanner visible={!isConnected} queuedCount={isConnected ? undefined : queue.length} />
 
       {isConnected && queue.length > 0 && failedSyncCount === 0 && (
         <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.info }]}>

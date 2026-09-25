@@ -42,6 +42,14 @@ const ALLOW_PATHS = {
     /^src\/features\/connection\/components\/QRScannerView\.tsx$/, // camera overlay (PHASE-2-EXCEPTIONS)
     /^src\/features\/progress\/testing\//, // server-shaped fixture data, not UI styling
   ],
+  "font-weight": [
+    /^src\/constants\//, // typography token definitions
+    /^src\/theme\//, // theme carries the tokens
+  ],
+  "font-family": [
+    /^src\/constants\//, // family registry + resolver
+    /^src\/theme\//, // theme.typography.fontFamily tokens
+  ],
 };
 
 const RULES = [

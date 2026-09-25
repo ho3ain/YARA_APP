@@ -34,6 +34,7 @@ import {
   useTicketMessages,
   useTicketReplyMutation,
 } from "../hooks/useSupportTickets";
+import { describeApiError } from "@/src/lib/api/errorMessages";
 
 function MessageBubble({ message }: { message: SupportTicketMessage }) {
   const theme = useAppTheme();
@@ -193,9 +194,7 @@ export function TicketDetailScreen({
           <ErrorState
             message="ارسال پاسخ ناموفق بود"
             detail={
-              reply.error instanceof SalamatError
-                ? reply.error.message
-                : undefined
+              describeApiError(reply.error, undefined)
             }
             onRetry={send}
           />

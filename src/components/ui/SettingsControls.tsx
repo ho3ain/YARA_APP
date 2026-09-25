@@ -400,7 +400,7 @@ export function SettingsNote({
         marginBottom: theme.spacing[16],
       }}
     >
-      <AppText variant="captionMd" style={{ color: ink, lineHeight: 20 }} align="right">
+      <AppText variant="captionMd" style={{ color: ink, lineHeight: theme.typography.caption.md.lineHeight }} align="right">
         {children}
       </AppText>
     </View>

@@ -1,6 +1,7 @@
 import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
@@ -129,13 +130,7 @@ export function MessagesScreen() {
         <View style={{ width: 32 }} />
       </View>
 
-      {!isConnected && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.warning }]}>
-          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
-            شما آفلاین هستید. آخرین اطلاعات همگام‌سازی شده نمایش داده می‌شوند.
-          </AppText>
-        </View>
-      )}
+      <OfflineBanner visible={!isConnected} />
 
       {isLoading ? (
         <LoadingState />
@@ -180,7 +175,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
-      borderBottomColor: 'rgba(0,0,0,0.05)'
+      borderBottomColor: theme.colors.border.secondary
     },
     offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg },
     backBtn: { padding: theme.spacing.xs },

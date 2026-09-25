@@ -40,7 +40,15 @@ export function useAppBootstrap() {
       await useIntroStore.getState().hydrate();
 
       try {
-        await Promise.all([loadFonts(), Font.loadAsync(Ionicons.font)]);
+        const [customFontsLoaded] = await Promise.all([
+          loadFonts(),
+          Font.loadAsync(Ionicons.font),
+        ]);
+        // P0 §21: a font failure must never block the app — loadFonts()
+        // already flipped the resolver to system fonts; this only surfaces it.
+        if (!customFontsLoaded && __DEV__) {
+          console.warn("[bootstrap] continuing boot with system fonts");
+        }
 
         const user = await bootstrapAuth();
 

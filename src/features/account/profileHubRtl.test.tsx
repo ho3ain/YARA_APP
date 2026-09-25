@@ -346,7 +346,13 @@ describe("both themes keep every signal visible", () => {
     for (const style of fills) {
       expect(style.backgroundColor).not.toBe(theme.colors.background.surface);
     }
-    expect(theme.colors.background.secondary).not.toBe(theme.colors.background.primary);
+    // Color System v2 §6: in LIGHT mode surface.secondary shares the page
+    // background (#F7F8FB) — tinted blocks separate from the page via
+    // hairline borders, not a different fill. The invariant that matters in
+    // BOTH modes is that tinted fills are distinguishable from the CARD
+    // surface (#FFFFFF light / #101722 dark), so progress tracks and ghosts
+    // never disappear into a card.
+    expect(theme.colors.background.secondary).not.toBe(theme.colors.background.surface);
   };
 
   it("in light theme", () => visibleInBothThemes(lightTheme));

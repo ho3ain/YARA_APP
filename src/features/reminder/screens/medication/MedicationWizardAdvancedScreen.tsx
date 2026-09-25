@@ -477,7 +477,7 @@ const createStyles = (theme: AppTheme) =>
     },
     modalBackdrop: {
       flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
+      backgroundColor: theme.colors.overlay.backdrop,
       alignItems: "center",
       justifyContent: "center",
       padding: theme.spacing.lg,

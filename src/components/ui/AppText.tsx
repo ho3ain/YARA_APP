@@ -1,4 +1,8 @@
 import { fontWeights } from "@/src/constants/typography";
+import {
+  resolveFontFamily,
+  type FontFamilySlot,
+} from "@/src/constants/fonts";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import type { StyleProp, TextProps, TextStyle } from "react-native";
@@ -8,22 +12,23 @@ import { Text } from "react-native";
 export type AppTextWeight = keyof typeof fontWeights;
 
 export type AppTextVariant =
-  | "displayLg"
-  | "displayMd"
-  | "headingXl"
-  | "headingLg"
-  | "headingMd"
-  | "headingSm"
-  | "bodyLg"
-  | "bodyMd"
-  | "bodySm"
-  | "labelLg"
-  | "labelMd"
-  | "labelSm"
-  | "captionMd"
-  | "captionSm"
-  | "metricLg"
-  | "metricMd";
+  | "displayLg" // Display XL  40/52 · 600
+  | "displayMd" // Display     32/42 · 600
+  | "headingXl" // H1          28/38 · 600
+  | "headingLg" // H2          24/34 · 600
+  | "headingMd" // H3          20/30 · 600
+  | "headingSm" // H4          18/28 · 600
+  | "bodyLg" // Body XL      18/28 · 400
+  | "bodyMd" // Body         16/26 · 400
+  | "bodySm" // Body Small   14/22 · 400
+  | "labelLg" // Label        14/22 · 500
+  | "labelMd" // Label Small  13/20 · 500
+  | "labelSm" // Label/Caption Strong (12/18 · 500)
+  | "captionMd" // Caption     12/18 · 400
+  | "captionSm" // (11/16 · 400)
+  | "metricXl" // Metric XL   32/42 · 600
+  | "metricLg" // Metric      28/38 · 600
+  | "metricMd"; // Metric Small 22/32 · 600
 
 export type AppTextColor =
   | "primary"
@@ -46,6 +51,18 @@ type AppTextProps = TextProps & {
    */
   weight?: AppTextWeight;
   align?: TextStyle["textAlign"];
+  /**
+   * Script family. Default `persian` (Estedad — it also carries the app's
+   * Latin fallback glyphs). Use `english` (Inter) for explicitly Latin
+   * technical contexts; `system` skips the custom families entirely.
+   * (P0 §27/§28: explicit semantics over per-render script detection.)
+   */
+  family?: FontFamilySlot | "system";
+  /**
+   * `tabular` keeps digit columns steady for rapidly changing values —
+   * health metrics, timers, charts (P0 §29). Default proportional.
+   */
+  numeric?: "tabular" | "proportional";
   style?: StyleProp<TextStyle>;
   children?: React.ReactNode;
 };
@@ -55,6 +72,8 @@ export function AppText({
   color = "primary",
   weight,
   align,
+  family,
+  numeric,
   style,
   children,
   ...props
@@ -81,6 +100,7 @@ export function AppText({
     captionMd: theme.typography.caption.md,
     captionSm: theme.typography.caption.sm,
 
+    metricXl: theme.typography.metric.xl,
     metricLg: theme.typography.metric.lg,
     metricMd: theme.typography.metric.md,
   };
@@ -99,8 +119,20 @@ export function AppText({
     info: theme.colors.status.infoText,
   };
 
-  // Weights are mode-independent token values ("400"…"700"), read from the
-  // constants module rather than the (mode-mutable) theme typography ramp.
+  const variantStyle = variantStyleMap[variant];
+
+  // Explicit weight prop wins; otherwise the variant's own token weight
+  // decides which registered weight family is used (Estedad-SemiBold…).
+  const effectiveWeight =
+    weight ??
+    (typeof variantStyle.fontWeight === "string"
+      ? variantStyle.fontWeight
+      : undefined);
+
+  const resolvedFamily = resolveFontFamily(family ?? "persian", effectiveWeight);
+
+  // Explicit weight prop still overrides the variant weight in the style —
+  // both paths read token values, never raw literals.
   const weightStyle: TextStyle | null = weight
     ? { fontWeight: fontWeights[weight] }
     : null;
@@ -109,12 +141,13 @@ export function AppText({
     <Text
       {...props}
       style={[
-        variantStyleMap[variant],
+        variantStyle,
         weightStyle,
         {
           color: colorMap[color],
           textAlign: align,
-          fontFamily: theme.typography.fontFamily.persian,
+          fontFamily: resolvedFamily,
+          fontVariant: numeric === "tabular" ? ["tabular-nums"] : undefined,
         },
         style,
       ]}

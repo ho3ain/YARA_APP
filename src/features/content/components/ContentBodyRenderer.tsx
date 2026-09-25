@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { fontWeights } from "@/src/constants/typography";
 import type { ContentBlock, ContentInline } from "../model/contentBody";
 import { isSafeExternalContentHref } from "../model/contentBody";
 
@@ -164,7 +165,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     quoteText: {
       textAlign: "right",
-      lineHeight: 26,
+      lineHeight: theme.typography.body.md.lineHeight,
       color: theme.colors.text.secondary,
     },
     list: {
@@ -188,9 +189,10 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       textAlign: "center",
     },
     bold: {
-      // The design system's own emphasis weight, applied as a literal so a theme
+      // Genuine strong emphasis (P0 §24) — the ONE bold in body content,
+      // sourced from the weight token, applied as a literal value so a theme
       // change in the typography scale cannot silently thin article emphasis.
-      fontWeight: "700",
+      fontWeight: fontWeights.bold,
     },
     italic: {
       fontStyle: "italic",

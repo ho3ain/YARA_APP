@@ -342,7 +342,7 @@ const createStyles = (theme: AppTheme) =>
     radio: {
       width: 22,
       height: 22,
-      borderRadius: 11,
+      borderRadius: theme.radius.md,
       borderWidth: 2,
       marginLeft: theme.spacing.md,
     },

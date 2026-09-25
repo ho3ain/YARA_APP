@@ -8,6 +8,7 @@ import { ReminderPatternScreen } from "@/src/features/reminder/screens/ReminderP
 import { ReminderReviewScreen } from "@/src/features/reminder/screens/ReminderReviewScreen";
 import { MedicationWizardFrequencyScreen } from "@/src/features/reminder/screens/medication/MedicationWizardFrequencyScreen";
 import { MedicationWizardAdvancedScreen } from "@/src/features/reminder/screens/medication/MedicationWizardAdvancedScreen";
+import { resolveFontFamily } from "@/src/constants/fonts";
 import { MedicationWizardDetailsScreen } from "@/src/features/reminder/screens/medication/MedicationWizardDetailsScreen";
 import { MedicationWizardInventoryScreen } from "@/src/features/reminder/screens/medication/MedicationWizardInventoryScreen";
 import { MedicationWizardReviewScreen } from "@/src/features/reminder/screens/medication/MedicationWizardReviewScreen";
@@ -48,9 +49,16 @@ export function TreatmentStackNavigator() {
         },
         headerTitleStyle: {
           color: theme.colors.text.primary,
-          fontFamily: theme.typography.fontFamily.persian,
-          fontSize: 17,
-          fontWeight: "700",
+          // Native-header exception (E5, P0 §33): React Navigation owns this
+          // surface, so the style is numeric — but every value is sourced
+          // from the H4 typography token (heading.sm 18/28 · 600). The
+          // per-weight family resolver keeps the real font here too.
+          fontFamily: resolveFontFamily(
+            "persian",
+            theme.typography.heading.sm.fontWeight,
+          ),
+          fontSize: theme.typography.heading.sm.fontSize,
+          fontWeight: theme.typography.heading.sm.fontWeight,
         },
         contentStyle: {
           backgroundColor: theme.colors.background.primary,

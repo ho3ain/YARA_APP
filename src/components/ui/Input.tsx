@@ -14,6 +14,18 @@ type InputProps = TextInputProps & {
   label?: string;
   error?: string;
   hint?: string;
+  /**
+   * Success state (P1-6 §4): a check glyph + semantic success border. Purely
+   * presentational — the caller owns when a field counts as valid.
+   */
+  success?: boolean;
+  /**
+   * Read-only (P1-6 §4): the value is display-only but the field is NOT
+   * disabled — it keeps the enabled surface so it doesn't read as "off".
+   * Implemented as a non-editable, non-focusable input (RN has no native
+   * readOnly); announced normally, without the disabled state.
+   */
+  readOnly?: boolean;
   leftIcon?: IconName;
   rightIcon?: IconName;
   /** Called when the right icon is pressed. */
@@ -27,6 +39,8 @@ export function Input({
   label,
   error,
   hint,
+  success = false,
+  readOnly = false,
   leftIcon,
   rightIcon,
   onRightIconPress,
@@ -43,19 +57,24 @@ export function Input({
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
 
-  const isDisabled = editable === false;
+  const isDisabled = editable === false && !readOnly;
 
+  // State priority (P1-6 §4): error > focused > success > default.
   const borderColor = error
     ? theme.colors.border.error
     : focused
       ? theme.colors.border.focus
-      : theme.colors.border.primary;
+      : success
+        ? theme.colors.status.success
+        : theme.colors.border.primary;
+
+  const showSuccessCheck = success && !error && !multiline;
 
   return (
     <View style={[{ marginBottom: theme.spacing[16] }, containerStyle]}>
       {label ? (
         <AppText
-          variant="labelMd"
+          variant="labelLg"
           color={isDisabled ? "disabled" : "primary"}
           style={{ marginBottom: theme.spacing[8] }}
         >
@@ -97,9 +116,20 @@ export function Input({
 
         <TextInput
           {...props}
-          editable={editable}
+          editable={editable && !readOnly}
+          // A read-only field must not open the keyboard or show a caret,
+          // but it also must not grey out like a disabled one.
+          pointerEvents={readOnly ? "none" : "auto"}
           multiline={multiline}
           placeholderTextColor={theme.colors.text.tertiary}
+          accessibilityLabel={props.accessibilityLabel ?? label}
+          accessibilityState={{
+            disabled: isDisabled || undefined,
+            // RN maps this to the platform "invalid/readonly" semantics where
+            // supported; the error text below is role=alert for TalkBack.
+            ...(error ? { checked: undefined } : {}),
+          }}
+          aria-invalid={error ? true : undefined}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -123,6 +153,16 @@ export function Input({
           ]}
         />
 
+        {showSuccessCheck ? (
+          <View style={{ marginLeft: theme.spacing[8] }}>
+            <AppIcon
+              name="CircleCheck"
+              size={theme.icons.sm}
+              color={theme.colors.status.success}
+            />
+          </View>
+        ) : null}
+
         {rightIcon ? (
           <View
             style={{
@@ -142,8 +182,9 @@ export function Input({
 
       {error ? (
         <AppText
-          variant="captionMd"
+          variant="labelMd"
           color="error"
+          accessibilityRole="alert"
           style={{ marginTop: theme.spacing[4] }}
         >
           {error}

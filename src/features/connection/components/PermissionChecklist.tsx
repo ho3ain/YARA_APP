@@ -129,7 +129,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     checkbox: {
       width: 24,
       height: 24,
-      borderRadius: 6,
+      borderRadius: theme.radius.sm,
       borderWidth: 2,
       borderColor: theme.colors.border.primary,
       alignItems: "center",

@@ -452,7 +452,7 @@ function MiniButton({
 
 const createMiniStyles = (theme: AppTheme) =>
   StyleSheet.create({
-  box: { width: 28, height: 24, borderRadius: 6, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  box: { width: 28, height: 24, borderRadius: theme.radius.sm, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: theme.motion.pressed.opacity },
   disabled: { opacity: 0.35 },
 });
