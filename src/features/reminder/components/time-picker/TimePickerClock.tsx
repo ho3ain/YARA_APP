@@ -187,7 +187,7 @@ export function TimePickerClock({
             styles.hand,
             {
               width: handLength,
-              marginLeft: -handLength / 2,
+              marginStart: -handLength / 2,
               transform: [{ rotate: `${handDegrees}deg` }, { translateX: handLength / 2 }],
             },
           ]}
@@ -264,7 +264,7 @@ const createStyles = (theme: AppTheme) =>
     },
 
     // Rotated about its own center — which is the face center thanks to
-    // `marginLeft: -width/2` — and then pushed out along its own axis.
+    // `marginStart: -width/2` — and then pushed out along its own axis.
     hand: {
       position: "absolute",
       left: CENTER,
@@ -287,7 +287,7 @@ const createStyles = (theme: AppTheme) =>
 
     pointWrap: {
       position: "absolute",
-      marginLeft: -LABEL_SIZE / 2,
+      marginStart: -LABEL_SIZE / 2,
       marginTop: -LABEL_SIZE / 2,
     },
 

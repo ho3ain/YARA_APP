@@ -102,7 +102,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     reasonRow: {
       borderRightWidth: 2,
       borderRightColor: theme.colors.action.primarySoft,
-      paddingRight: theme.spacing[12],
+      paddingEnd: theme.spacing[12],
     },
     reasonText: {
       textAlign: "right",

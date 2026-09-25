@@ -120,7 +120,7 @@ function TreatmentDetailBox({ icon, title, badgeText, description }: DetailBox) 
               width: "100%",
               textAlign: "left",
               writingDirection: "rtl",
-              paddingRight: 9,
+              paddingEnd: 9,
             }}
           >
             {title}

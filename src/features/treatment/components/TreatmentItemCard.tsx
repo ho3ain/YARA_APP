@@ -66,7 +66,7 @@ export function TreatmentItemCard({ item, onPress }: TreatmentItemCardProps) {
               variant="labelLg"
               color="primary"
               style={{
-                marginLeft: theme.spacing.sm,
+                marginStart: theme.spacing.sm,
               }}
             >
               {valueText}

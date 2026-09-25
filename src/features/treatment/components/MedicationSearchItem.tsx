@@ -94,7 +94,7 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
-      marginLeft: theme.spacing.md,
+      marginStart: theme.spacing.md,
     },
     textContainer: {
       flex: 1,

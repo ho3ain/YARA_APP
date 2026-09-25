@@ -190,7 +190,7 @@ export function Button({
           changes. The indicator/check is centered on top. */}
       <View style={{ flexDirection: "row", alignItems: "center", opacity: contentOpacity }}>
         {leftIcon ? (
-          <View style={{ marginRight: theme.spacing[8] }}>
+          <View style={{ marginEnd: theme.spacing[8] }}>
             <AppIcon
               name={leftIcon}
               size={iconSizeMap[size]}
@@ -212,7 +212,7 @@ export function Button({
         </AppText>
 
         {rightIcon ? (
-          <View style={{ marginLeft: theme.spacing[8] }}>
+          <View style={{ marginStart: theme.spacing[8] }}>
             <AppIcon
               name={rightIcon}
               size={iconSizeMap[size]}

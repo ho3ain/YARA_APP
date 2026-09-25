@@ -6,7 +6,7 @@ import {
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import type { StyleProp, TextProps, TextStyle } from "react-native";
-import { Text } from "react-native";
+import { Text, useWindowDimensions } from "react-native";
 
 /** Weight names supported by the design tokens (see `constants/typography`). */
 export type AppTextWeight = keyof typeof fontWeights;
@@ -79,6 +79,13 @@ export function AppText({
   ...props
 }: AppTextProps) {
   const theme = useAppTheme();
+  // P4-24 — Dynamic Type: RN already scales `fontSize` with the OS text size
+  // (allowFontScaling defaults to true), but the tokens' absolute lineHeight
+  // did not follow — at 150–200% Persian text collided with its own line
+  // boxes. The token lineHeight therefore scales with the SAME fontScale
+  // (uncapped — §4.2: no arbitrary global caps); a caller-supplied explicit
+  // lineHeight in `style` still wins (style array order below).
+  const { fontScale } = useWindowDimensions();
 
   const variantStyleMap: Record<AppTextVariant, TextStyle> = {
     displayLg: theme.typography.display.lg,
@@ -131,6 +138,15 @@ export function AppText({
 
   const resolvedFamily = resolveFontFamily(family ?? "persian", effectiveWeight);
 
+  const scaledLineHeight =
+    typeof variantStyle.lineHeight === "number" && fontScale > 1
+      ? Math.round(variantStyle.lineHeight * fontScale)
+      : undefined;
+  const dynamicTypeStyle: TextStyle | null =
+    scaledLineHeight !== undefined
+      ? { lineHeight: scaledLineHeight }
+      : null;
+
   // Explicit weight prop still overrides the variant weight in the style —
   // both paths read token values, never raw literals.
   const weightStyle: TextStyle | null = weight
@@ -143,6 +159,7 @@ export function AppText({
       style={[
         variantStyle,
         weightStyle,
+        dynamicTypeStyle,
         {
           color: colorMap[color],
           textAlign: align,

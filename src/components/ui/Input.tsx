@@ -102,7 +102,7 @@ export function Input({
         {leftIcon ? (
           <View
             style={{
-              marginRight: theme.spacing[8],
+              marginEnd: theme.spacing[8],
               paddingTop: multiline ? 14 : 0,
             }}
           >
@@ -154,7 +154,7 @@ export function Input({
         />
 
         {showSuccessCheck ? (
-          <View style={{ marginLeft: theme.spacing[8] }}>
+          <View style={{ marginStart: theme.spacing[8] }}>
             <AppIcon
               name="CircleCheck"
               size={theme.icons.sm}
@@ -166,7 +166,7 @@ export function Input({
         {rightIcon ? (
           <View
             style={{
-              marginLeft: theme.spacing[8],
+              marginStart: theme.spacing[8],
               paddingTop: multiline ? 14 : 0,
             }}
           >

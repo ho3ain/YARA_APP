@@ -344,7 +344,7 @@ const createStyles = (theme: AppTheme) =>
       height: 22,
       borderRadius: theme.radius.md,
       borderWidth: 2,
-      marginLeft: theme.spacing.md,
+      marginStart: theme.spacing.md,
     },
     customInput: {
       marginTop: theme.spacing.md,

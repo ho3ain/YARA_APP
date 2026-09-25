@@ -200,6 +200,6 @@ const createStyles = (theme: AppTheme) =>
     },
     contentContainer: {
       flex: 1,
-      paddingRight: theme.spacing.md,
+      paddingEnd: theme.spacing.md,
     }
   });

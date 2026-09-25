@@ -70,6 +70,10 @@ const ALLOW_PATHS = {
     /^src\/components\/motion\//,
     /^src\/components\/ui\/Sheet\.tsx$/,
   ],
+  // P4-25 — IconButton is icon-only by construction; every instance must
+  // announce itself (accessibilityLabel). No file is exempt from the rule;
+  // the allowlist slot exists for documentation symmetry.
+  "icon-button-label": [],
 };
 
 const RULES = [
@@ -164,6 +168,48 @@ function rel(p) {
 }
 
 const violations = [];
+
+/**
+ * P4-25 — icon-button-label (block-level pass; the line rules cannot see a
+ * whole JSX element). Every <IconButton …/> element must carry an explicit
+ * accessibilityLabel, or an inline ui-audit:allow(icon-button-label).
+ */
+function auditIconButtonLabels(rel, content) {
+  if (SKIP_SEGMENTS.some((seg) => rel.includes(seg))) return;
+  let m;
+  const re = /<IconButton\b/g;
+  while ((m = re.exec(content)) !== null) {
+    // Walk to the real element end tracking quotes/brackets — props contain
+    // "=>", so a naive "first >" regex closes early on the fat arrow.
+    const pairs = { "(": ")", "{": "}", "[": "]" };
+    const stack = [];
+    let quote = null;
+    let end = content.length;
+    for (let i = m.index; i < content.length; i += 1) {
+      const ch = content[i];
+      if (quote) {
+        if (ch === "\\") i += 1;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        quote = ch;
+        continue;
+      }
+      if (pairs[ch]) stack.push(pairs[ch]);
+      else if (stack.length && ch === stack[stack.length - 1]) stack.pop();
+      else if (!stack.length && (ch === ">" || (ch === "/" && content[i + 1] === ">"))) {
+        end = ch === "/" ? i + 2 : i + 1;
+        break;
+      }
+    }
+    const block = content.slice(m.index, end);
+    if (block.includes("ui-audit:allow(icon-button-label)")) continue;
+    if (block.includes("accessibilityLabel")) continue;
+    const line = content.slice(0, m.index).split("\n").length;
+    violations.push({ file: rel, line, rule: "icon-button-label", text: block.split("\n")[0].trim() });
+  }
+}
 let scanned = 0;
 
 for (const dir of SCAN_DIRS) {
@@ -173,7 +219,9 @@ for (const dir of SCAN_DIRS) {
     const r = rel(file);
     if (SKIP_SEGMENTS.some((seg) => r.includes(seg))) continue;
     scanned += 1;
-    const lines = fs.readFileSync(file, "utf8").split("\n");
+    const fileContent = fs.readFileSync(file, "utf8");
+    auditIconButtonLabels(r, fileContent);
+    const lines = fileContent.split("\n");
     lines.forEach((line, i) => {
       const trimmed = line.trim();
       if (trimmed.startsWith("*") || trimmed.startsWith("//")) return; // comments (doc references don't count)

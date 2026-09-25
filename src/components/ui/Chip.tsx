@@ -79,7 +79,7 @@ export function Chip({
       ]}
     >
       {icon ? (
-        <View style={{ marginRight: theme.spacing[4] }}>
+        <View style={{ marginEnd: theme.spacing[4] }}>
           <AppIcon
             name={icon}
             size={theme.icons.xs}

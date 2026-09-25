@@ -38,7 +38,10 @@ export const lightTheme: AppTheme = {
     text: {
       primary: colors.neutral[900], // ink #101722
       secondary: colors.neutral[600], // #687180
-      tertiary: colors.neutral[500], // #89919D
+      // P4-26 — was neutral[500] (#89919D, 3.18:1 — fails AA on captions);
+      // one ramp step up reaches 4.93:1 on surfaces / 4.64:1 on the app
+      // background. Dark theme unchanged (its tertiary already passes).
+      tertiary: colors.neutral[600], // #687180
       disabled: colors.neutral[400], // #AEB5BF
       inverse: colors.neutral[0],
     },

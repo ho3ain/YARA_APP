@@ -234,6 +234,13 @@ export function Sheet({
       : maxHeight === "expanded"
         ? screenHeight * 0.85
         : undefined;
+  // P4-28 — a full-width phone sheet is absurd on a tablet: cap at the
+  // semantic measure and center (no-op on phones).
+  const sheetWidthStyle = {
+    width: "100%" as const,
+    maxWidth: theme.layout.sheetMaxWidth,
+    alignSelf: "center" as const,
+  };
 
   // Any ceiling (or explicit scrollable) means the body may overflow → the
   // body scrolls and whole-sheet drag is disabled (P2 §34).
@@ -296,6 +303,7 @@ export function Sheet({
             <View
               style={[
                 styles.sheet,
+                sheetWidthStyle,
                 maxSheetHeight ? { maxHeight: maxSheetHeight } : null,
                 style,
               ]}

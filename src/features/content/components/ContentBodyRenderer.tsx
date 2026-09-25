@@ -160,7 +160,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     quote: {
       borderRightWidth: 3,
       borderRightColor: theme.colors.border.primary,
-      paddingRight: theme.spacing[12],
+      paddingEnd: theme.spacing[12],
       paddingVertical: theme.spacing[4],
     },
     quoteText: {

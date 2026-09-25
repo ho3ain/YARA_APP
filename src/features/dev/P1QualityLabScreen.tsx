@@ -82,8 +82,8 @@ export function P1QualityLabScreen() {
             <Button title="حذف/غیرفعال" variant="destructive" disabled onPress={() => undefined} />
             <View style={{ flexDirection: "row-reverse", gap: theme.spacing.md, alignItems: "center" }}>
               <TextButton label="دکمهٔ متنی" onPress={() => undefined} />
-              <IconButton icon="Pencil" variant="soft" onPress={() => undefined} />
-              <IconButton icon="Trash2" variant="outline" disabled onPress={() => undefined} />
+              <IconButton icon="Pencil" variant="soft" accessibilityLabel="ویرایش" onPress={() => undefined} />
+              <IconButton icon="Trash2" variant="outline" disabled accessibilityLabel="حذف" onPress={() => undefined} />
               <Chip label="نوع ۱" variant="info" />
               <Chip label="خطا" variant="error" />
             </View>

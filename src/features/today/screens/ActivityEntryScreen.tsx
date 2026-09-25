@@ -99,7 +99,7 @@ export function ActivityEntryScreen() {
             placeholder="مقدار را وارد کنید..."
             value={value}
             onChangeText={setValue}
-            keyboardType="numeric"
+            keyboardType="numeric" returnKeyType="done"
             editable={!isPending}
           />
         ) : (
@@ -133,7 +133,7 @@ const createStyles = (theme: AppTheme) =>
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
     },
-    headerTitle: { flex: 1, textAlign: 'right', marginRight: theme.spacing.sm },
+    headerTitle: { flex: 1, textAlign: 'right', marginEnd: theme.spacing.sm },
     iconBtn: { padding: theme.spacing.xs },
     content: { padding: theme.spacing.lg, flexGrow: 1 },
     errorWrap: { marginBottom: theme.spacing.lg },

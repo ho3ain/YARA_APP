@@ -71,7 +71,7 @@ export function PermissionChecklist({
               </View>
               <AppText
                 variant="bodyMd"
-                style={{ flex: 1, marginLeft: theme.spacing.md }}
+                style={{ flex: 1, marginStart: theme.spacing.md }}
               >
                 {p.label}
               </AppText>
@@ -100,7 +100,7 @@ export function PermissionChecklist({
             </View>
             <AppText
               variant="bodyMd"
-              style={{ flex: 1, marginLeft: theme.spacing.md }}
+              style={{ flex: 1, marginStart: theme.spacing.md }}
               color={isSelected ? "primary" : "primary"}
             >
               {p.label}

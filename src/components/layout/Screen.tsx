@@ -76,18 +76,26 @@ export function Screen({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const padding = contentPadding ?? theme.spacing.lg;
+  // P4-28 — readable measure on tablets (no-op on phones: the container is
+  // narrower than the cap, so it simply fills). Pure CSS centering — no JS
+  // window measurement, no re-renders on rotation.
+  const responsiveStyle = {
+    width: "100%" as const,
+    maxWidth: theme.layout.contentMaxWidth,
+    alignSelf: "center" as const,
+  };
   const safeEdges: readonly Edge[] = edges ?? (noTopInset ? ["left", "right"] : ["top", "left", "right"]);
   const barStyle = statusBarStyle ?? (theme.isDark ? "light-content" : "dark-content");
 
   const Container = scrollable ? ScrollView : View;
   const containerProps = scrollable
     ? {
-        contentContainerStyle: [styles.scrollContent, { padding: padding }, contentContainerStyle, style],
+        contentContainerStyle: [styles.scrollContent, { padding: padding }, responsiveStyle, contentContainerStyle, style],
         showsVerticalScrollIndicator: false,
         keyboardShouldPersistTaps: "handled" as const,
         refreshControl,
       }
-    : { style: [styles.content, { padding }, style] };
+    : { style: [styles.content, { padding }, responsiveStyle, style] };
 
   return (
     <SafeAreaView
@@ -101,7 +109,9 @@ export function Screen({
         enabled={keyboardAvoiding}
       >
         <Container {...containerProps}>{children}</Container>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? (
+          <View style={[styles.footer, responsiveStyle]}>{footer}</View>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

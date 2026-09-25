@@ -19,6 +19,15 @@ export const layout = {
     height: 56,
   },
 
+  /**
+   * P4-28 — tablet/responsive semantics. Phones fill their width; from
+   * tablet widths up, content centers at a readable measure instead of
+   * stretching edge-to-edge. Consumed by the canonical Screen shell and the
+   * canonical Sheet (never scattered per-screen).
+   */
+  contentMaxWidth: 480,
+  sheetMaxWidth: 640,
+
   tabBar: {
     height: 64,
   },

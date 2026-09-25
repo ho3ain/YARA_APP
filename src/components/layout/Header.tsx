@@ -1,7 +1,7 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { StyleSheet, View } from "react-native";
+import { I18nManager, StyleSheet, View } from "react-native";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -71,11 +71,16 @@ export function Header({
             leading
           ) : showBack ? (
             <AppIcon
-              name="ChevronLeft"
+              // P4-27 — the back affordance mirrors with layout direction
+              // (I18nManager-aware; app never force-flips, so this is a
+              // no-op in the current LTR build and correct under RTL).
+              name={I18nManager.isRTL ? "ChevronRight" : "ChevronLeft"}
               size={theme.icons.lg}
               color={theme.colors.text.primary}
               onPress={onBackPress}
               hitSlop={12}
+              // P4-25 — icon-only control announces its action.
+              accessibilityLabel="بازگشت"
             />
           ) : null}
         </View>

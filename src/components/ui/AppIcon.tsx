@@ -21,6 +21,13 @@ type AppIconProps = {
 
   /** Disabled state (only applies if onPress is provided). */
   disabled?: boolean;
+
+  /**
+   * P4-25/§11 — an icon-only control MUST announce itself. Required for the
+   * pressable form (role=button is set automatically); decorative icons
+   * (no onPress) stay silent to screen readers.
+   */
+  accessibilityLabel?: string;
 };
 
 export function AppIcon({
@@ -32,6 +39,7 @@ export function AppIcon({
   onPress,
   hitSlop,
   disabled,
+  accessibilityLabel,
 }: AppIconProps) {
   const theme = useAppTheme();
 
@@ -64,9 +72,18 @@ export function AppIcon({
       onPress={onPress}
       disabled={disabled}
       hitSlop={hitSlop}
+      accessibilityRole="button"
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         {
           opacity: pressed && !disabled ? 0.5 : 1,
+          // P4 §11 — icon-only controls keep the semantic touch target
+          // without enlarging the glyph (centered hit area).
+          minWidth: theme.accessibility.touchTarget,
+          minHeight: theme.accessibility.touchTarget,
+          alignItems: "center",
+          justifyContent: "center",
         },
       ]}
     >

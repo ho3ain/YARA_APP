@@ -125,7 +125,7 @@ export function MeasurementEntryScreen() {
               placeholder="مثال: 120"
               value={systolic}
               onChangeText={setSystolic}
-              keyboardType="numeric"
+              keyboardType="numeric" returnKeyType="done"
               editable={!isPending}
             />
             <View style={styles.gap} />
@@ -134,7 +134,7 @@ export function MeasurementEntryScreen() {
               placeholder="مثال: 80"
               value={diastolic}
               onChangeText={setDiastolic}
-              keyboardType="numeric"
+              keyboardType="numeric" returnKeyType="done"
               editable={!isPending}
             />
           </>
@@ -144,7 +144,7 @@ export function MeasurementEntryScreen() {
             placeholder="مقدار را وارد کنید..."
             value={singleValue}
             onChangeText={setSingleValue}
-            keyboardType="numeric"
+            keyboardType="numeric" returnKeyType="done"
             editable={!isPending}
           />
         )}
@@ -173,7 +173,7 @@ const createStyles = (theme: AppTheme) =>
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
     },
-    headerTitle: { flex: 1, textAlign: 'right', marginRight: theme.spacing.sm },
+    headerTitle: { flex: 1, textAlign: 'right', marginEnd: theme.spacing.sm },
     iconBtn: { padding: theme.spacing.xs },
     content: { padding: theme.spacing.lg, flexGrow: 1 },
     errorWrap: { marginBottom: theme.spacing.lg },

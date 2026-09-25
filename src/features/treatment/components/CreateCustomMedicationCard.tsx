@@ -77,7 +77,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: theme.radius.sm,
       alignItems: "center",
       justifyContent: "center",
-      marginLeft: theme.spacing.md,
+      marginStart: theme.spacing.md,
     },
 
     textContainer: {

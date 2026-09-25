@@ -186,12 +186,12 @@ const createStyles = (theme: AppTheme) =>
       alignItems: 'center',
       borderLeftWidth: 2,
       borderLeftColor: theme.colors.border.secondary,
-      paddingLeft: theme.spacing.md,
+      paddingStart: theme.spacing.md,
       gap: theme.spacing.xxs,
     },
     content: {
       flex: 1,
-      paddingRight: theme.spacing.md,
+      paddingEnd: theme.spacing.md,
     },
     header: {
       flexDirection: 'row-reverse',

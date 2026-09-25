@@ -32,7 +32,7 @@ export function CountdownTimer({ expiresAt }: Props) {
       <AppText
         variant="labelMd"
         color={expired ? "error" : expiring ? "warning" : "secondary"}
-        style={{ marginLeft: theme.spacing.sm }}
+        style={{ marginStart: theme.spacing.sm }}
       >
         {expired ? "منقضی شده" : `اعتبار: ${formatCountdown(seconds)}`}
       </AppText>

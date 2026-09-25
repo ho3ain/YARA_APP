@@ -170,7 +170,7 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       height: "100%",
       fontSize: theme.typography.body.md.fontSize,
-      marginRight: theme.spacing.sm,
+      marginEnd: theme.spacing.sm,
       textAlign: "right",
     },
 
