@@ -196,7 +196,7 @@ export function ProgressScreen() {
         <EmptyState
           title={`در ${progressTabLabel(tab)} داده‌ای ثبت نشده است`}
           message="با انتخاب بازهٔ زمانی بلندتر در کارت‌ها، یا ثبت داده‌های تازه، اینجا پر می‌شود."
-          icon="Inbox"
+          illustration="noData"
         />
       );
     }

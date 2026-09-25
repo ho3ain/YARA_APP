@@ -124,7 +124,7 @@ export function TicketsScreen() {
 
       {data && data.items.length === 0 ? (
         <EmptyState
-          icon="Inbox"
+          illustration="support"
           title="هنوز تیکتی ندارید"
           message="اگر مشکلی در برنامه دیدید، با «گزارش مشکل جدید» برای ما بفرستید؛ پاسخ پشتیبانی همین‌جا نمایش داده می‌شود."
         />

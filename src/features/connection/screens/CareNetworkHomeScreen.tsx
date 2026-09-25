@@ -55,6 +55,7 @@ export function CareNetworkHomeScreen() {
           />
         ) : connections.length === 0 ? (
           <EmptyState
+            illustration="connect"
             title="هنوز ارتباطی ندارید"
             message={
               isPatient

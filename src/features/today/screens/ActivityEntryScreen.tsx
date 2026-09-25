@@ -11,6 +11,7 @@ import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { Input } from "@/src/components/ui/Input";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { haptics } from "@/src/lib/haptics";
 import { useLogActivity } from "@/src/features/treatment/hooks/useActivities";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
 import { toLatinDigits } from "@/src/utils/digits";
@@ -60,6 +61,8 @@ export function ActivityEntryScreen() {
           unit: isCompletionOnly ? undefined : metadata.unit,
         }
       });
+      // P3-17 — confirmation tactile at the meaningful-completion boundary.
+      haptics.success();
       navigation.goBack();
     } catch (e) {
       // Visible, classified Persian — never silent, never raw (UX-018).

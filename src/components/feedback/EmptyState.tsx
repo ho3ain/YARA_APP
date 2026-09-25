@@ -7,6 +7,7 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+import { Illustration, type IllustrationName } from "@/src/components/illustration";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -16,6 +17,13 @@ type Props = {
   title: string;
   message?: string;
   icon?: IconName;
+  /**
+   * P3-18 — render the canonical illustration scene instead of the small
+   * icon box. Prefer this on full-section/screen empties; keep `icon` for
+   * compact in-flow states. Decorative by default (the title carries the
+   * meaning for screen readers).
+   */
+  illustration?: IllustrationName;
   actionLabel?: string;
   onAction?: () => void;
 };
@@ -24,6 +32,7 @@ export function EmptyState({
   title,
   message,
   icon = "Inbox",
+  illustration,
   actionLabel,
   onAction,
 }: Props) {
@@ -32,13 +41,17 @@ export function EmptyState({
 
   return (
     <View style={styles.container}>
-      <View style={styles.iconBox}>
-        <AppIcon
-          name={icon}
-          size={32}
-          color={theme.colors.action.primary}
-        />
-      </View>
+      {illustration ? (
+        <Illustration name={illustration} size="md" />
+      ) : (
+        <View style={styles.iconBox}>
+          <AppIcon
+            name={icon}
+            size={32}
+            color={theme.colors.action.primary}
+          />
+        </View>
+      )}
       <Spacer size={16} />
       <AppText variant="headingSm" align="center">
         {title}

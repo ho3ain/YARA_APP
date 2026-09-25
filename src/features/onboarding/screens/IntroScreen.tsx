@@ -21,7 +21,8 @@
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { Illustration, type IllustrationName } from "@/src/components/illustration";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { IconButton } from "@/src/components/ui/IconButton";
@@ -32,9 +33,10 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useIntroStore } from "../state/introStore";
 
-/** One slide's content. Icons are Lucide names validated by AppIcon. */
+/** One slide's content — the illustration IS the hero; icon stays as fallback. */
 type IntroSlide = {
-  icon: React.ComponentProps<typeof AppIcon>["name"];
+  icon: string;
+  illustration: IllustrationName;
   title: string;
   body: string;
 };
@@ -42,16 +44,19 @@ type IntroSlide = {
 const SLIDES: IntroSlide[] = [
   {
     icon: "HeartPulse",
+    illustration: "welcome" as const,
     title: "سلامتِ شما، منظم و روشن",
     body: "ثبت داروها، اندازه‌گیری‌ها و علائم روزمره ساده می‌شود؛ همه‌چیز مرتب و در یک نگاه.",
   },
   {
     icon: "BellRing",
+    illustration: "reminder" as const,
     title: "درمان و یادآورها، زیر کنترل",
     body: "یادآورهای دقیق و پیگیری پیشرفت، تا چیزی از قلم نیفتد.",
   },
   {
     icon: "Users",
+    illustration: "connect" as const,
     title: "دانش و همراهی، هر وقت بخواهید",
     body: "مطالب آموزشی برای درک بهتر سلامت، و در صورت تمایل، اتصال به مسیر درمان عزیزانتان.",
   },
@@ -95,10 +100,11 @@ export function IntroScreen() {
           )}
           <TextButton label="رد کردن" onPress={finish} variant="secondary" />        </View>
 
-        <View style={styles.heroContainer}>
-          <View style={styles.heroCircle}>
-            <AppIcon name={slide.icon} size={40} color={theme.colors.action.primary} />
-          </View>
+        {/* Keyed by index: each slide enters with the calm fadeUp preset —
+            a transition-category motion that collapses to instant under
+            reduced motion (P2 infrastructure). */}
+        <AnimatedView key={index} enter="fadeUp" style={styles.heroContainer}>
+          <Illustration name={slide.illustration} size="lg" />
           <Spacer size={40} />
           <AppText variant="displayMd" align="center">
             {slide.title}
@@ -107,7 +113,7 @@ export function IntroScreen() {
           <AppText variant="bodyMd" color="secondary" align="center">
             {slide.body}
           </AppText>
-        </View>
+        </AnimatedView>
 
         <View
           style={styles.dotsRow}

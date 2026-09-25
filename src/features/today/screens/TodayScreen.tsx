@@ -1,11 +1,13 @@
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { Illustration } from "@/src/components/illustration";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
+import { haptics } from "@/src/lib/haptics";
 import React, { useCallback, useState } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -106,6 +108,9 @@ export function TodayScreen() {
       navigation.navigate(Routes.Today.MeasurementEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
     } else if (item?.reminder?.entity_type === "activity_plan") {
       if (item.reminder.metadata?.metric_type === "completion") {
+         // P3-17 — direct completion: tactile fires at this boundary (one
+         // shot; entry-screen paths confirm on their own save success).
+         haptics.success();
          completeMutation.mutate({ id });
       } else {
          navigation.navigate(Routes.Today.ActivityEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
@@ -113,6 +118,8 @@ export function TodayScreen() {
     } else if (item?.reminder?.entity_type === "symptom_plan") {
       navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
     } else {
+      // Medication dose — direct completion (see the note above).
+      haptics.success();
       completeMutation.mutate({ id });
     }
   };
@@ -165,7 +172,7 @@ export function TodayScreen() {
       if (isFuture) {
         return (
           <EmptyState
-            icon="Calendar"
+            illustration="planEmpty"
             title="برای این روز یادآوری ثبت نشده است"
             message="از بخش درمان می‌توانید برنامه‌های خود را اضافه کنید."
             actionLabel="رفتن به برنامه‌های درمان"
@@ -176,7 +183,7 @@ export function TodayScreen() {
       if (isPast) {
         return (
           <EmptyState
-            icon="Clock"
+            illustration="history"
             title="در این روز یادآوری ثبت نشده بود"
           />
         );
@@ -185,7 +192,7 @@ export function TodayScreen() {
       // an empty day is simply an empty day.
       return (
         <EmptyState
-          icon="Calendar"
+          illustration="planEmpty"
           title="برنامه‌ای برای امروز ندارید"
           message="روز خوبی داشته باشید."
         />
@@ -254,7 +261,7 @@ export function TodayScreen() {
           // UX-027: «all done» is its own honest state — the day HAD items and
           // every one of them is completed. Restrained, never celebratory.
           <View style={styles.allDoneBox}>
-            <AppIcon name="CircleCheck" size={theme.icons.lg} color={theme.colors.status.success} />
+            <Illustration name="allDone" size="sm" accessibilityLabel="همهٔ کارهای امروز انجام شد" />
             <AppText variant="bodyMd" weight="medium" color="primary">
               همهٔ کارهای امروز انجام شد
             </AppText>

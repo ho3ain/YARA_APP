@@ -63,7 +63,7 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
       <EmptyState
         title="داده‌ای در این بازه ثبت نشده است"
         message="با تغییر بازهٔ زمانی یا انتخاب فرد دیگر، نتایج دیگری را می‌بینید."
-        icon="Inbox"
+        illustration="noData"
       />
     );
   }

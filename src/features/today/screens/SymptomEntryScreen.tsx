@@ -9,6 +9,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Input } from "@/src/components/ui/Input";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { haptics } from "@/src/lib/haptics";
 import { useLogSymptom } from "@/src/features/treatment/hooks/useSymptoms";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -63,6 +64,8 @@ export function SymptomEntryScreen() {
           items
         }
       });
+      // P3-17 — confirmation tactile at the meaningful-completion boundary.
+      haptics.success();
       navigation.goBack();
     } catch (e) {
       // Visible, classified Persian — never silent, never raw (UX-018).

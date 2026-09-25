@@ -11,9 +11,20 @@ import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
+import { haptics } from "@/src/lib/haptics";
 
 // ---- controlled environment ---------------------------------------------
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
+
+jest.mock("@/src/lib/haptics", () => ({
+  haptics: {
+    selection: jest.fn(),
+    toggle: jest.fn(),
+    sheetSnap: jest.fn(),
+    success: jest.fn(),
+    error: jest.fn(),
+  },
+}));
 
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
@@ -227,6 +238,16 @@ describe("completion trust (UX-008)", () => {
   it("tapping complete drives the mutation (optimistic path preserved)", () => {
     renderToday();
     fireEvent.press(screen.getByText("مصرف کردم"));
+    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+  });
+
+  it("P3-17 — a direct dose completion fires the confirmation haptic once", () => {
+    renderToday();
+    expect(haptics.success).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("مصرف کردم"));
+    // One tactile confirmation at the semantic boundary — not per frame,
+    // not on skip, not on entry-screen paths (those fire on save success).
+    expect(haptics.success).toHaveBeenCalledTimes(1);
     expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
   });
 

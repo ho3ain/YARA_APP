@@ -1,9 +1,11 @@
+import { Button } from "@/src/components/ui/Button";
 import { Spinner } from "@/src/components/ui/Spinner";
+import { haptics } from "@/src/lib/haptics";
 import { useNavigation } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import {
@@ -180,6 +182,9 @@ export function MedicationWizardReviewScreen() {
         );
       }
 
+      // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion
+      // boundary (real backend success; the visual toast stays primary).
+      haptics.success();
       Toast.show({
         type: "success",
         text1: "برنامه دارویی ثبت شد",
@@ -212,26 +217,16 @@ export function MedicationWizardReviewScreen() {
               {submitError}
             </AppText>
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ busy: submitting, disabled: !canSubmit }}
+          {/* P1-6 canonical Button: the title stays mounted while pending
+              (no width jump), busy+disabled are announced, duplicate submit
+              is impossible. Replaces the pre-P1 raw Pressable. */}
+          <Button
+            title="ثبت برنامه دارویی"
+            loading={submitting}
+            disabled={!canSubmit}
             onPress={handleSubmit}
-            style={[
-              styles.submitBtn,
-              (!canSubmit || submitting) && {
-                opacity: 0.5,
-                backgroundColor: theme.colors.action.disabled,
-              },
-            ]}
-          >
-            {submitting ? (
-              <Spinner color={theme.colors.text.inverse}/>
-            ) : (
-              <AppText color="inverse">
-                ثبت برنامه دارویی
-              </AppText>
-            )}
-          </Pressable>
+            fullWidth
+          />
         </View>
       }
     >

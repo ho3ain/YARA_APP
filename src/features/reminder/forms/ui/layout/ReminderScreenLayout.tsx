@@ -14,6 +14,12 @@ type Props = {
   onSubmit?: () => void;
   submitLabel?: string;
   submitDisabled?: boolean;
+  /**
+   * P3-22 — pending submit. The canonical Button keeps its title mounted and
+   * announces busy; `submitDisabled` should include this too (the P1 contract
+   * makes loading disable presses either way).
+   */
+  submitLoading?: boolean;
 };
 
 export function ReminderScreenLayout({
@@ -23,6 +29,7 @@ export function ReminderScreenLayout({
   onSubmit,
   submitLabel = "ادامه",
   submitDisabled,
+  submitLoading = false,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -55,6 +62,7 @@ export function ReminderScreenLayout({
         <View style={styles.footer}>
           <Button
             title={submitLabel}
+            loading={submitLoading}
             onPress={onSubmit}
             disabled={submitDisabled}
             fullWidth
