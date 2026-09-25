@@ -1,3 +1,6 @@
+import { Avatar } from "@/src/components/avatar/Avatar";
+import { isAvatarIconName } from "@/src/lib/avatar/avatarValidation";
+import type { AvatarIconName } from "@/src/lib/avatar/avatar.types";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import type { IconName } from "@/src/components/ui/AppIcon";
 import React from "react";
@@ -15,6 +18,12 @@ type CareRecipientAvatarProps = {
   onEditPress?: () => void;
 };
 
+/**
+ * Care-recipient avatar WITH its inline edit badge — a thin product wrapper
+ * over the canonical `Avatar` (P6 §35): the circle/icon/fallback rendering
+ * lives in one place now; this component owns only the badge overlay and its
+ * legacy prop shape (number `size`, separate icon/color).
+ */
 export function CareRecipientAvatar({
   iconName,
   backgroundColor,
@@ -25,23 +34,19 @@ export function CareRecipientAvatar({
   const theme = useAppTheme();
 
   const editButtonSize = Math.round(size * 0.32);
-  const avatarIconSize = Math.round(size * 0.42);
   const editIconSize = Math.round(editButtonSize * 0.52);
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor,
-        },
-      ]}
-    >
-      <AppIcon name={iconName} size={avatarIconSize} color={theme.colors.raw.white} />
-
+    <View>
+      <Avatar
+        value={{
+          color: backgroundColor,
+          icon: isAvatarIconName(iconName) ? (iconName as AvatarIconName) : "User",
+        }}
+        size="xl"
+        // The canonical sizes are token steps; the legacy 104 pixel maps to
+        // the same "xl" step, so existing layouts are visually unchanged.
+      />
       {editable && (
         <Pressable
           onPress={onEditPress}
@@ -67,10 +72,6 @@ export function CareRecipientAvatar({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
   editButton: {
     position: "absolute",
     right: 0,

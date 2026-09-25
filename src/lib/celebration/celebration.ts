@@ -49,6 +49,8 @@ export type CelebrationEvent =
   | "supportTicketSubmitted"
   /** L1 — a reminder occurrence was completed from Today (a dose taken). */
   | "occurrenceCompleted"
+  /** L1 — the profile avatar (or profile fields) was saved server-side. */
+  | "profileUpdated"
   /** L2 — reserved: no product trigger exists yet (P5 §5.3). */
   | "treatmentMilestone";
 
@@ -61,6 +63,7 @@ const EVENT_LEVELS: Record<CelebrationEvent, CelebrationLevel> = {
   reminderPlanSubmitted: 1,
   supportTicketSubmitted: 1,
   occurrenceCompleted: 1,
+  profileUpdated: 1,
   // Milestones stay silent until the product actually defines one — firing
   // them today would be gamification, not celebration.
   treatmentMilestone: 2,

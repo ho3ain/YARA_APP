@@ -14,6 +14,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountApi, caregiverApi, patientApi } from "@/src/lib/api/endpoints";
+import { progressKeys } from "@/src/features/progress/hooks/useProgress";
 import type {
   CreatePatientProfileRequest,
   OnboardingStatusRequest,
@@ -102,6 +103,32 @@ export function useUpdatePatientProfile() {
       patientApi.update(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: patientProfileKeys.all });
+    },
+  });
+}
+
+/**
+ * useUpdatePatientAvatar — the ONE avatar-save mutation (P6 §20/§22).
+ *
+ * Server-first by the project convention (no optimistic write): the sheet
+ * keeps its local draft until the server returns the updated profile. On
+ * success it invalidates BOTH profile caches (`/me` + `/with-completion`)
+ * AND the progress `persons` cache — the same person appears in progress
+ * pickers/headers, and a saved avatar must never go stale there.
+ * The caller mirrors the EditProfile convention: set the returned profile
+ * into the account store (`setSelfPatient`) and celebrate.
+ */
+export function useUpdatePatientAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (avatar: { avatar_color: string | null; avatar_icon: string | null }) =>
+      patientApi.update({
+        avatar_color: avatar.avatar_color ?? undefined,
+        avatar_icon: avatar.avatar_icon ?? undefined,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: patientProfileKeys.all });
+      qc.invalidateQueries({ queryKey: progressKeys.persons() });
     },
   });
 }

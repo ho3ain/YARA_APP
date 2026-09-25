@@ -18,6 +18,10 @@ type Props = {
   onEdit: (() => void) | null;
   onComplete: () => void;
   onDetails: () => void;
+  /** P6 — opens the canonical avatar picker (patient role: the record owns
+   * `avatar_color`/`avatar_icon`). `null`/absent → the affordance is hidden,
+   * never rendered disabled: roles without avatar fields see nothing. */
+  onAvatarChange?: (() => void) | null;
 };
 
 /**
@@ -38,6 +42,7 @@ export function ProfileIdentityCard({
   onEdit,
   onComplete,
   onDetails,
+  onAvatarChange,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
@@ -56,11 +61,24 @@ export function ProfileIdentityCard({
   return (
     <Card style={styles.card}>
       <View style={styles.topRow}>
-        <ProgressAvatar
-          person={identity.avatar}
-          size={64}
-          accessibilityLabel={identity.displayName}
-        />
+        <View style={styles.avatarColumn}>
+          <ProgressAvatar
+            person={identity.avatar}
+            size={64}
+            accessibilityLabel={identity.displayName}
+          />
+          {onAvatarChange ? (
+            <AppText
+              variant="labelSm"
+              color="info"
+              accessibilityRole="button"
+              accessibilityLabel="تغییر آواتار"
+              onPress={onAvatarChange}
+            >
+              تغییر آواتار
+            </AppText>
+          ) : null}
+        </View>
 
         <View style={styles.names}>
           {/* Every text in the hub states its side: the app is mirrored by hand
@@ -133,6 +151,10 @@ export function ProfileIdentityCard({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     card: { gap: theme.spacing.md },
+    avatarColumn: {
+      alignItems: "center",
+      gap: theme.spacing.xxs,
+    },
     topRow: {
       flexDirection: "row-reverse",
       alignItems: "center",

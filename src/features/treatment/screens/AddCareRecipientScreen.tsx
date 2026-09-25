@@ -1,4 +1,3 @@
-import { colors } from "@/src/constants/colors";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -26,7 +25,10 @@ import {
     CareRecipientAvatar,
     type CareRecipientAvatarIconName,
 } from "../components/CareRecipientAvatar";
-import { CareRecipientAvatarPickerSheet } from "../components/CareRecipientAvatarPickerSheet";
+import { AvatarPickerSheet } from "@/src/components/avatar/AvatarPickerSheet";
+import { avatarColorOptions } from "@/src/lib/avatar/avatar.constants";
+import { normalizeAvatarValue } from "@/src/lib/avatar/avatarValidation";
+import type { AvatarValue } from "@/src/lib/avatar/avatar.types";
 
 type AddCareRecipientNavigationProp =
   NativeStackNavigationProp<TreatmentStackParamList>;
@@ -35,21 +37,6 @@ type AddCareRecipientRouteProp = RouteProp<
   TreatmentStackParamList,
   typeof Routes.Treatment.AddCareRecipient
 >;
-
-const avatarIcons: CareRecipientAvatarIconName[] = [
-  "User",
-  "PersonStanding",
-  "CircleUser",
-  "Smile",
-  "Heart",
-  "Star",
-  "Flower",
-  "Leaf",
-  "PawPrint",
-  "Home",
-  "Pill",
-  "Accessibility",
-];
 
 function getInitials(name: string) {
   const trimmed = name.trim();
@@ -70,15 +57,11 @@ export function AddCareRecipientScreen() {
   const navigation = useNavigation<AddCareRecipientNavigationProp>();
   const route = useRoute<AddCareRecipientRouteProp>();
 
+  // P6 — one curated set for every avatar surface (hub, picker, treatment):
+  // resolved from the token system, never re-listed per screen.
   const avatarBackgroundColors = useMemo(
-    () => [
-      theme.colors.action.primary,
-      colors.category.green,
-      colors.category.orange,
-      colors.category.violet,
-      colors.category.pink,
-    ],
-    [theme.colors.action.primary],
+    () => Object.values(avatarColorOptions(theme)),
+    [theme],
   );
 
   const [nickname, setNickname] = useState("");
@@ -219,14 +202,20 @@ export function AddCareRecipientScreen() {
           </Pressable>
         </View>
 
-      <CareRecipientAvatarPickerSheet
+      <AvatarPickerSheet
         visible={isAvatarPickerVisible}
-        selectedIconName={selectedIconName}
-        selectedBackgroundColor={selectedBackgroundColor}
-        backgroundColors={avatarBackgroundColors}
-        avatarIcons={avatarIcons}
-        onSelectIconName={setSelectedIconName}
-        onSelectBackgroundColor={setSelectedBackgroundColor}
+        value={normalizeAvatarValue({
+          color: selectedBackgroundColor,
+          icon: selectedIconName,
+        })}
+        onConfirm={(next: AvatarValue) => {
+          // The whole screen IS the draft (creation flow): a confirmed pick
+          // becomes the form state and the sheet closes. Nothing is persisted
+          // until «ذخیره پروفایل» (P6 §20 — preview locally, persist on commit).
+          if (next.color) setSelectedBackgroundColor(next.color);
+          if (next.icon) setSelectedIconName(next.icon);
+          setIsAvatarPickerVisible(false);
+        }}
         onClose={() => setIsAvatarPickerVisible(false)}
       />
     </Screen>

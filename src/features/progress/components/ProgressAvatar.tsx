@@ -1,6 +1,6 @@
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
-import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Avatar } from "@/src/components/avatar/Avatar";
+import { normalizeAvatarValue } from "@/src/lib/avatar/avatarValidation";
+import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import type { ProgressPerson } from "@/src/lib/api/endpoints/progress";
 
@@ -22,46 +22,35 @@ function initials(name: string): string {
 }
 
 /**
- * Person avatar for the floating selector.
- *
- * `avatar_color` / `avatar_icon` come from the backend person record, so a
- * caregiver-managed subject is recognisable without inventing a local palette;
- * `User` is the fallback for the actor themself.
+ * Person avatar for the floating selector — now a mapping over the canonical
+ * `Avatar` (P6 §35): person record → AvatarValue, with the same fallbacks the
+ * hub relies on (`is_self` → User icon, else initials on the theme surface).
+ * The pixel `size` prop is preserved for existing callers; it maps to the
+ * closest canonical token step so every avatar shares one visual scale.
  */
 export function ProgressAvatar({ person, size = 36, onPress, accessibilityLabel }: Props) {
-  const theme = useAppTheme();
-
-  const background = person?.avatar_color ?? theme.colors.background.secondary;
-  const icon: IconName = (person?.avatar_icon as IconName) ?? (person?.is_self ? "User" : "Users");
   const label = person ? initials(person.display_name) : "؟";
 
+  // Untrusted record → canonical value; an unknown persisted icon degrades to
+  // the component fallback exactly like the hub does (P6 §38). Legacy visual
+  // contract preserved: the icon renders only when the record HAS one —
+  // otherwise initials (the old `is_self` User default was never reachable
+  // through the render branch, and the hub's RTL test pins the initials).
+  const value = person
+    ? normalizeAvatarValue({
+        color: person.avatar_color,
+        icon: person.avatar_icon,
+      })
+    : null;
+
   const body = (
-    <View
-      style={[
-        styles.base,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: background,
-          borderColor: theme.colors.border.primary,
-        },
-      ]}
-    >
-      {person?.profile_picture_url ? (
-        <Image
-          source={{ uri: person.profile_picture_url }}
-          style={{ width: size, height: size, borderRadius: size / 2 }}
-          accessibilityLabel={accessibilityLabel ?? person.display_name}
-        />
-      ) : person?.avatar_icon ? (
-        <AppIcon name={icon} size={Math.round(size / 2.2)} color="rgba(255,255,255,0.92)" />
-      ) : (
-        <AppText variant="labelMd" color={person?.avatar_color ? "inverse" : "secondary"}>
-          {label}
-        </AppText>
-      )}
-    </View>
+    <Avatar
+      value={value}
+      photoUrl={person?.profile_picture_url ?? null}
+      fallbackName={person?.display_name}
+      size={size <= 28 ? "xs" : size <= 36 ? "sm" : size <= 44 ? "md" : size <= 72 ? "lg" : "xl"}
+      label={accessibilityLabel ?? person?.display_name}
+    />
   );
 
   if (!onPress) return body;

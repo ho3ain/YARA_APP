@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
@@ -13,6 +13,15 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
 import { ProfileEntryRow } from "../components/ProfileEntryRow";
+import { AvatarPickerSheet } from "@/src/components/avatar/AvatarPickerSheet";
+import { celebrate } from "@/src/lib/celebration";
+import { normalizeAvatarValue } from "@/src/lib/avatar/avatarValidation";
+import { describeApiError } from "@/src/lib/api/errorMessages";
+import Toast from "react-native-toast-message";
+
+import { useAccountStore } from "@/src/app/state/accountStore";
+
+import { useUpdatePatientAvatar } from "../hooks/useAccount";
 import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
 import { ProfileIdentitySkeleton } from "../components/ProfileSkeleton";
 import { ProfileProCard } from "../components/ProfileProCard";
@@ -54,6 +63,37 @@ export function ProfileHomeScreen() {
     retryIdentityLoad,
   } = useProfileIdentity();
   const progress = useProfileProgressSummary();
+
+  // P6 — «تغییر آواتار»: the canonical picker drafts locally; only «تأیید»
+  // reaches the existing patient-profile PATCH. Server-first, honest errors:
+  // the sheet stays open on failure and the toast says what happened.
+  const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
+  const avatarMutation = useUpdatePatientAvatar();
+  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
+  const canChangeAvatar = identity.editTarget === "patient";
+
+  const handleAvatarConfirm = useCallback(
+    (avatar: { color: string | null; icon: string | null }) => {
+      avatarMutation.mutate(
+        { avatar_color: avatar.color, avatar_icon: avatar.icon },
+        {
+          onSuccess: (updated) => {
+            setSelfPatient(updated);
+            setIsAvatarPickerOpen(false);
+            celebrate("profileUpdated");
+            Toast.show({ type: "success", text1: "آواتار ذخیره شد" });
+          },
+          onError: (error) => {
+            Toast.show({
+              type: "error",
+              text1: describeApiError(error, "تغییر آواتار ذخیره نشد. دوباره امتحان کنید."),
+            });
+          },
+        },
+      );
+    },
+    [avatarMutation, setSelfPatient],
+  );
 
   // Progress is a root-level flow (`Root.Progress`), not a tab, so it is pushed
   // over the whole shell; recording lives on the Today tab, which is switched to
@@ -152,6 +192,9 @@ export function ProfileHomeScreen() {
             onEdit={identity.editTarget ? () => openProfileForm("edit") : null}
             onComplete={() => openProfileForm("create")}
             onDetails={openDetails}
+            onAvatarChange={
+              canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null
+            }
           />
         )}
 
@@ -219,6 +262,17 @@ export function ProfileHomeScreen() {
           <ProfileProCard onOpen={openPro} />
         </View>
       </View>
+      <AvatarPickerSheet
+        visible={isAvatarPickerOpen}
+        value={normalizeAvatarValue({
+          color: identity.avatar.avatar_color,
+          icon: identity.avatar.avatar_icon,
+        })}
+        fallbackName={identity.displayName}
+        confirming={avatarMutation.isPending}
+        onConfirm={handleAvatarConfirm}
+        onClose={() => setIsAvatarPickerOpen(false)}
+      />
     </Screen>
   );
 }
