@@ -37,7 +37,7 @@ import {
   useSupportCategories,
 } from "../hooks/useSupportTickets";
 import { describeApiError } from "@/src/lib/api/errorMessages";
-import { haptics } from "@/src/lib/haptics";
+import { celebrate } from "@/src/lib/celebration";
 
 const SUBJECT_MAX = 200; // contract: subject 1–200
 const MESSAGE_MAX = 5000; // contract: initial_message ≤ 5000
@@ -100,7 +100,7 @@ export function CreateTicketScreen({
           // P2-16 — confirmation-class tactile at the semantic boundary
           // (meaningful completion). Visual feedback (navigation) is primary;
           // the haptic never blocks it.
-          haptics.success();
+          celebrate("supportTicketSubmitted");
           navigationRef.navigate(Routes.Support.TicketDetail, {
             ticketId: created.conversation_id,
           });

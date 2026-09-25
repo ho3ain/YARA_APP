@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { Card } from "@/src/components/ui/Card";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import type {
@@ -200,8 +201,8 @@ export function ProgressChartCard({
         ) : null}
 
         {drawable && !failed && width > 0 ? (
+          <AnimatedView enter="fade" style={styles.plot}>
           <View
-            style={styles.plot}
             accessible={true}
             accessibilityRole="image"
             accessibilityLabel={plotA11yLabel}
@@ -232,6 +233,7 @@ export function ProgressChartCard({
               />
             ) : null}
           </View>
+          </AnimatedView>
         ) : null}
 
         {drawable && !failed && missingNote ? (

@@ -1,0 +1,51 @@
+{
+  "type": "View",
+  "props": {
+    "style": [
+      {
+        "backgroundColor": "#FFFFFF",
+        "borderRadius": 20,
+        "padding": 16
+      },
+      {
+        "borderWidth": 1,
+        "borderColor": "#E7EAF0",
+        "shadowColor": "#101722",
+        "shadowOffset": {
+          "width": 0,
+          "height": 1
+        },
+        "shadowOpacity": 0.04,
+        "shadowRadius": 2
+      },
+      false,
+      null
+    ]
+  },
+  "children": [
+    {
+      "type": "Text",
+      "props": {
+        "style": [
+          {
+            "fontSize": 16,
+            "lineHeight": 26,
+            "fontWeight": "400"
+          },
+          null,
+          {
+            "lineHeight": 52
+          },
+          {
+            "color": "#101722",
+            "fontFamily": "Estedad"
+          },
+          null
+        ]
+      },
+      "children": [
+        "محتوای کارت"
+      ]
+    }
+  ]
+}

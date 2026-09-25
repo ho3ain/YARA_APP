@@ -7,7 +7,7 @@ import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import { haptics } from "@/src/lib/haptics";
+import { celebrate } from "@/src/lib/celebration";
 import React, { useCallback, useState } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -110,7 +110,7 @@ export function TodayScreen() {
       if (item.reminder.metadata?.metric_type === "completion") {
          // P3-17 — direct completion: tactile fires at this boundary (one
          // shot; entry-screen paths confirm on their own save success).
-         haptics.success();
+         celebrate("occurrenceCompleted");
          completeMutation.mutate({ id });
       } else {
          navigation.navigate(Routes.Today.ActivityEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
@@ -119,7 +119,7 @@ export function TodayScreen() {
       navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
     } else {
       // Medication dose — direct completion (see the note above).
-      haptics.success();
+      celebrate("occurrenceCompleted");
       completeMutation.mutate({ id });
     }
   };

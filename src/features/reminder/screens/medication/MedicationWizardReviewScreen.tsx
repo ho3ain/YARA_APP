@@ -1,6 +1,6 @@
 import { Button } from "@/src/components/ui/Button";
 import { Spinner } from "@/src/components/ui/Spinner";
-import { haptics } from "@/src/lib/haptics";
+import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -184,7 +184,7 @@ export function MedicationWizardReviewScreen() {
 
       // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion
       // boundary (real backend success; the visual toast stays primary).
-      haptics.success();
+      celebrate("medicationPlanSubmitted");
       Toast.show({
         type: "success",
         text1: "برنامه دارویی ثبت شد",

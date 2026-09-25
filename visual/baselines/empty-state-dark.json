@@ -1,0 +1,203 @@
+{
+  "type": "View",
+  "props": {
+    "style": {
+      "alignItems": "center",
+      "justifyContent": "center",
+      "paddingVertical": 48,
+      "paddingHorizontal": 24
+    }
+  },
+  "children": [
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "width": 72,
+          "height": 72,
+          "borderRadius": 20,
+          "alignItems": "center",
+          "justifyContent": "center",
+          "backgroundColor": "rgba(134, 117, 255, 0.13)"
+        }
+      },
+      "children": [
+        {
+          "type": "RNSVGSvgView",
+          "props": {
+            "xmlns": "http://www.w3.org/2000/svg",
+            "width": 32,
+            "height": 32,
+            "fill": "none",
+            "stroke": "#8675FF",
+            "strokeWidth": 2,
+            "strokeLinecap": "round",
+            "strokeLinejoin": "round",
+            "className": "lucide lucide-inbox",
+            "aria-hidden": "true",
+            "focusable": false,
+            "style": [
+              {
+                "backgroundColor": "transparent",
+                "borderWidth": 0
+              },
+              {
+                "width": 32,
+                "height": 32,
+                "flex": 0
+              }
+            ],
+            "bbWidth": 32,
+            "bbHeight": 32,
+            "minX": 0,
+            "minY": 0,
+            "vbWidth": 24,
+            "vbHeight": 24,
+            "align": "xMidYMid",
+            "meetOrSlice": 0
+          },
+          "children": [
+            {
+              "type": "RNSVGGroup",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287002111
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ]
+              },
+              "children": [
+                {
+                  "type": "RNSVGPath",
+                  "props": {
+                    "fill": null,
+                    "stroke": {
+                      "type": 0,
+                      "payload": 4287002111
+                    },
+                    "strokeWidth": 2,
+                    "strokeLinecap": 1,
+                    "strokeLinejoin": 1,
+                    "propList": [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin"
+                    ],
+                    "d": "M22 12 16 12 14 15 10 15 8 12 2 12"
+                  },
+                  "children": null
+                },
+                {
+                  "type": "RNSVGPath",
+                  "props": {
+                    "fill": null,
+                    "stroke": {
+                      "type": 0,
+                      "payload": 4287002111
+                    },
+                    "strokeWidth": 2,
+                    "strokeLinecap": 1,
+                    "strokeLinejoin": 1,
+                    "propList": [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin"
+                    ],
+                    "d": "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+                  },
+                  "children": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "width": 0,
+          "height": 16
+        }
+      },
+      "children": null
+    },
+    {
+      "type": "Text",
+      "props": {
+        "style": [
+          {
+            "fontSize": 18,
+            "lineHeight": 28,
+            "fontWeight": "600"
+          },
+          null,
+          {
+            "lineHeight": 56
+          },
+          {
+            "color": "#F7F8FB",
+            "textAlign": "center",
+            "fontFamily": "Estedad-SemiBold"
+          },
+          null
+        ]
+      },
+      "children": [
+        "هنوز چیزی ثبت نشده"
+      ]
+    },
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "width": 0,
+          "height": 8
+        }
+      },
+      "children": null
+    },
+    {
+      "type": "Text",
+      "props": {
+        "style": [
+          {
+            "fontSize": 14,
+            "lineHeight": 22,
+            "fontWeight": "400"
+          },
+          null,
+          {
+            "lineHeight": 44
+          },
+          {
+            "color": "#AEB7C4",
+            "textAlign": "center",
+            "fontFamily": "Estedad"
+          },
+          {
+            "maxWidth": 280
+          }
+        ]
+      },
+      "children": [
+        "با ثبت اولین اندازه‌گیری شروع کنید."
+      ]
+    }
+  ]
+}

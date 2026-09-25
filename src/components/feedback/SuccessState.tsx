@@ -25,7 +25,10 @@ export function SuccessState({ title, message, actionLabel, onActionPress }: Pro
   const styles = createStyles(theme);
 
   return (
-    <View style={styles.container}>
+    // P5-32 — completion must be a semantic announcement, not only a visual
+    // state (§5.7): TalkBack hears the title the moment it appears. The
+    // haptic/visual celebration never replaces this text.
+    <View style={styles.container} accessibilityLiveRegion="polite">
       <View style={styles.iconBox}>
         <AppIcon
           name="CircleCheck"

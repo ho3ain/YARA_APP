@@ -12,7 +12,8 @@
     "lint": "expo lint",
     "doctor": "node scripts/doctor.js",
     "lint:ui": "node scripts/ui-audit-guardrails.js --report",
-    "test": "jest"
+    "test": "jest",
+    "visual:approve": "node scripts/visual-approve.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

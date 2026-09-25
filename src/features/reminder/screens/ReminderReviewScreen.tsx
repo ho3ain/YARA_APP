@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 
 import { AppText } from "@/src/components/ui/AppText";
-import { haptics } from "@/src/lib/haptics";
+import { celebrate } from "@/src/lib/celebration";
 
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors";import { Routes } from "@/src/navigation";
@@ -203,7 +203,7 @@ export function ReminderReviewScreen() {
 
       // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion
       // boundary (real backend success; the visual toast stays primary).
-      haptics.success();
+      celebrate("reminderPlanSubmitted");
       Toast.show({
         type: "success",
         text1: "برنامه ثبت شد",

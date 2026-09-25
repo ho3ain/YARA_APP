@@ -1,0 +1,765 @@
+{
+  "type": "View",
+  "props": {
+    "style": [
+      {
+        "backgroundColor": "#101722",
+        "borderRadius": 20,
+        "padding": 0
+      },
+      {
+        "borderWidth": 1,
+        "borderColor": "#222B38",
+        "shadowColor": "#101722",
+        "shadowOffset": {
+          "width": 0,
+          "height": 1
+        },
+        "shadowOpacity": 0.04,
+        "shadowRadius": 2
+      },
+      false,
+      {
+        "padding": 0,
+        "backgroundColor": "#101722",
+        "borderColor": "#222B38",
+        "gap": 0
+      }
+    ]
+  },
+  "children": [
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "flex-start",
+          "gap": 8,
+          "padding": 12,
+          "paddingBottom": 8
+        }
+      },
+      "children": [
+        {
+          "type": "View",
+          "props": {
+            "style": {
+              "flex": 1,
+              "gap": 2
+            }
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "numberOfLines": 2,
+                "style": [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 22,
+                    "fontWeight": "500"
+                  },
+                  null,
+                  {
+                    "lineHeight": 44
+                  },
+                  {
+                    "color": "#F7F8FB",
+                    "fontFamily": "Estedad-Medium"
+                  },
+                  null
+                ]
+              },
+              "children": [
+                "فشار خون"
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "numberOfLines": 2,
+                "style": [
+                  {
+                    "fontSize": 11,
+                    "lineHeight": 16,
+                    "fontWeight": "400"
+                  },
+                  null,
+                  {
+                    "lineHeight": 32
+                  },
+                  {
+                    "color": "#7E8998",
+                    "fontFamily": "Estedad"
+                  },
+                  null
+                ]
+              },
+              "children": [
+                "سیستولیک / دیاستولیک"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "View",
+          "props": {
+            "style": {
+              "width": 116,
+              "alignItems": "flex-end",
+              "gap": 2
+            }
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "numberOfLines": 1,
+                "style": [
+                  {
+                    "fontSize": 20,
+                    "lineHeight": 30,
+                    "fontWeight": "600"
+                  },
+                  null,
+                  {
+                    "lineHeight": 60
+                  },
+                  {
+                    "color": "#F7F8FB",
+                    "fontFamily": "Estedad-SemiBold"
+                  },
+                  {
+                    "color": "#AEB7C4"
+                  }
+                ]
+              },
+              "children": [
+                "۱۲۸ mmhg"
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "numberOfLines": 1,
+                "style": [
+                  {
+                    "fontSize": 11,
+                    "lineHeight": 16,
+                    "fontWeight": "400"
+                  },
+                  null,
+                  {
+                    "lineHeight": 32
+                  },
+                  {
+                    "color": "#7E8998",
+                    "textAlign": "right",
+                    "fontFamily": "Estedad"
+                  },
+                  null
+                ]
+              },
+              "children": [
+                "آخرین"
+              ]
+            },
+            {
+              "type": "View",
+              "props": {
+                "accessibilityRole": "button",
+                "accessibilityLabel": "گزینه‌های کارت فشار خون",
+                "accessible": true,
+                "accessibilityState": {},
+                "focusable": true,
+                "accessibilityValue": {},
+                "hitSlop": 10,
+                "style": [
+                  {
+                    "padding": 2,
+                    "minHeight": 28,
+                    "alignItems": "center",
+                    "justifyContent": "center"
+                  },
+                  false
+                ],
+                "collapsable": false
+              },
+              "children": [
+                {
+                  "type": "RNSVGSvgView",
+                  "props": {
+                    "xmlns": "http://www.w3.org/2000/svg",
+                    "width": 20,
+                    "height": 20,
+                    "fill": "none",
+                    "stroke": "#AEB7C4",
+                    "strokeWidth": 2,
+                    "strokeLinecap": "round",
+                    "strokeLinejoin": "round",
+                    "className": "lucide lucide-ellipsis-vertical lucide-more-vertical",
+                    "aria-hidden": "true",
+                    "focusable": false,
+                    "style": [
+                      {
+                        "backgroundColor": "transparent",
+                        "borderWidth": 0
+                      },
+                      {
+                        "width": 20,
+                        "height": 20,
+                        "flex": 0
+                      }
+                    ],
+                    "bbWidth": 20,
+                    "bbHeight": 20,
+                    "minX": 0,
+                    "minY": 0,
+                    "vbWidth": 24,
+                    "vbHeight": 24,
+                    "align": "xMidYMid",
+                    "meetOrSlice": 0
+                  },
+                  "children": [
+                    {
+                      "type": "RNSVGGroup",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4289640388
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "RNSVGCircle",
+                          "props": {
+                            "fill": null,
+                            "stroke": {
+                              "type": 0,
+                              "payload": 4289640388
+                            },
+                            "strokeWidth": 2,
+                            "strokeLinecap": 1,
+                            "strokeLinejoin": 1,
+                            "propList": [
+                              "fill",
+                              "stroke",
+                              "strokeWidth",
+                              "strokeLinecap",
+                              "strokeLinejoin"
+                            ],
+                            "cx": "12",
+                            "cy": "12",
+                            "r": "1"
+                          },
+                          "children": null
+                        },
+                        {
+                          "type": "RNSVGCircle",
+                          "props": {
+                            "fill": null,
+                            "stroke": {
+                              "type": 0,
+                              "payload": 4289640388
+                            },
+                            "strokeWidth": 2,
+                            "strokeLinecap": 1,
+                            "strokeLinejoin": 1,
+                            "propList": [
+                              "fill",
+                              "stroke",
+                              "strokeWidth",
+                              "strokeLinecap",
+                              "strokeLinejoin"
+                            ],
+                            "cx": "12",
+                            "cy": "5",
+                            "r": "1"
+                          },
+                          "children": null
+                        },
+                        {
+                          "type": "RNSVGCircle",
+                          "props": {
+                            "fill": null,
+                            "stroke": {
+                              "type": 0,
+                              "payload": 4289640388
+                            },
+                            "strokeWidth": 2,
+                            "strokeLinecap": 1,
+                            "strokeLinejoin": 1,
+                            "propList": [
+                              "fill",
+                              "stroke",
+                              "strokeWidth",
+                              "strokeLinecap",
+                              "strokeLinejoin"
+                            ],
+                            "cx": "12",
+                            "cy": "19",
+                            "r": "1"
+                          },
+                          "children": null
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "paddingHorizontal": 12,
+          "gap": 8
+        }
+      },
+      "children": [
+        {
+          "type": "View",
+          "props": {
+            "style": {
+              "flexDirection": "row",
+              "alignItems": "center",
+              "justifyContent": "space-between",
+              "gap": 8,
+              "padding": 12,
+              "borderRadius": 12,
+              "backgroundColor": "#151D28"
+            }
+          },
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "style": [
+                  {
+                    "fontSize": 16,
+                    "lineHeight": 26,
+                    "fontWeight": "400"
+                  },
+                  null,
+                  {
+                    "lineHeight": 52
+                  },
+                  {
+                    "color": "#F7F8FB",
+                    "fontFamily": "Estedad"
+                  },
+                  {
+                    "color": "#AEB7C4"
+                  }
+                ]
+              },
+              "children": [
+                "۱۲۸ mmhg"
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "style": [
+                  {
+                    "fontSize": 12,
+                    "lineHeight": 18,
+                    "fontWeight": "400"
+                  },
+                  null,
+                  {
+                    "lineHeight": 36
+                  },
+                  {
+                    "color": "#AEB7C4",
+                    "fontFamily": "Estedad"
+                  },
+                  null
+                ]
+              },
+              "children": [
+                "آخرین"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "space-between",
+          "gap": 8,
+          "paddingHorizontal": 12,
+          "paddingVertical": 8,
+          "marginTop": 4,
+          "borderTopWidth": 0.5,
+          "borderTopColor": "#222B38"
+        }
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "style": [
+              {
+                "fontSize": 11,
+                "lineHeight": 16,
+                "fontWeight": "400"
+              },
+              null,
+              {
+                "lineHeight": 32
+              },
+              {
+                "color": "#7E8998",
+                "fontFamily": "Estedad"
+              },
+              null
+            ]
+          },
+          "children": [
+            "۷ روز اخیر"
+          ]
+        },
+        {
+          "type": "View",
+          "props": {
+            "style": {
+              "flexDirection": "row",
+              "alignItems": "center",
+              "gap": 4
+            }
+          },
+          "children": [
+            {
+              "type": "RNSVGSvgView",
+              "props": {
+                "xmlns": "http://www.w3.org/2000/svg",
+                "width": 12,
+                "height": 12,
+                "fill": "none",
+                "stroke": "#7E8998",
+                "strokeWidth": 2,
+                "strokeLinecap": "round",
+                "strokeLinejoin": "round",
+                "className": "lucide lucide-calendar-days",
+                "aria-hidden": "true",
+                "focusable": false,
+                "style": [
+                  {
+                    "backgroundColor": "transparent",
+                    "borderWidth": 0
+                  },
+                  {
+                    "width": 12,
+                    "height": 12,
+                    "flex": 0
+                  }
+                ],
+                "bbWidth": 12,
+                "bbHeight": 12,
+                "minX": 0,
+                "minY": 0,
+                "vbWidth": 24,
+                "vbHeight": 24,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+              },
+              "children": [
+                {
+                  "type": "RNSVGGroup",
+                  "props": {
+                    "fill": null,
+                    "stroke": {
+                      "type": 0,
+                      "payload": 4286482840
+                    },
+                    "strokeWidth": 2,
+                    "strokeLinecap": 1,
+                    "strokeLinejoin": 1,
+                    "propList": [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin"
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M8 2v3"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M16 2v3"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGRect",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "x": "3",
+                        "y": "3",
+                        "width": "18",
+                        "height": "18",
+                        "rx": "2"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M3 9h18"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M8 13h.01"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M12 13h.01"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M16 13h.01"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M8 17h.01"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M12 17h.01"
+                      },
+                      "children": null
+                    },
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4286482840
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "M16 17h.01"
+                      },
+                      "children": null
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Text",
+              "props": {
+                "style": [
+                  {
+                    "fontSize": 11,
+                    "lineHeight": 16,
+                    "fontWeight": "400"
+                  },
+                  null,
+                  {
+                    "lineHeight": 32
+                  },
+                  {
+                    "color": "#7E8998",
+                    "fontFamily": "Estedad"
+                  },
+                  null
+                ]
+              },
+              "children": [
+                "۷ روز اخیر"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

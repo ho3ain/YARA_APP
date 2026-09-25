@@ -15,7 +15,13 @@ type MedicationSearchItemProps = {
   onPress: (item: CatalogMedication) => void;
 };
 
-export function MedicationSearchItem({
+/**
+ * Memoized (P5-34): the catalog search can show long result lists; a memo
+ * keeps unrelated parent state changes (menu open, fetch flags) from
+ * re-rendering every visible row. Typing still updates rows by design —
+ * `searchQuery` is a real prop (the highlight).
+ */
+export const MedicationSearchItem = React.memo(function MedicationSearchItem({
   item,
   searchQuery,
   onPress,
@@ -76,7 +82,7 @@ export function MedicationSearchItem({
       />
     </Pressable>
   );
-}
+});
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({

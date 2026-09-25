@@ -8,7 +8,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
-  Keyboard,
   StyleSheet,
   View,
 } from "react-native";
@@ -69,6 +68,19 @@ export function SelectMedicationScreen() {
       medicationName: searchQuery.trim(),
       isCustom: true,
     });
+
+  // P5-34 — stable renderItem: with the memoized row above, keeping this
+  // identity means rows re-render only when their real inputs change.
+  const renderMedicationItem = useCallback(
+    ({ item }: { item: CatalogMedication }) => (
+      <MedicationSearchItem
+        item={item}
+        searchQuery={debouncedSearchQuery}
+        onPress={handleSelectMedication}
+      />
+    ),
+    [debouncedSearchQuery, handleSelectMedication],
+  );
   }, [navigation, searchQuery]);
 
   return (
@@ -104,14 +116,8 @@ export function SelectMedicationScreen() {
               data={medications}
               keyExtractor={(item) => item.medication_id}
               keyboardShouldPersistTaps="handled"
-              onScroll={() => Keyboard.dismiss()}
-              renderItem={({ item }) => (
-                <MedicationSearchItem
-                  item={item}
-                  searchQuery={debouncedSearchQuery}
-                  onPress={handleSelectMedication}
-                />
-              )}
+              keyboardDismissMode="on-drag"
+              renderItem={renderMedicationItem}
               ListFooterComponent={
                 <View style={styles.listFooter}>
                   <CreateCustomMedicationCard

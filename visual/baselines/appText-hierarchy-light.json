@@ -1,0 +1,74 @@
+[
+  {
+    "type": "Text",
+    "props": {
+      "style": [
+        {
+          "fontSize": 24,
+          "lineHeight": 34,
+          "fontWeight": "600"
+        },
+        null,
+        {
+          "lineHeight": 68
+        },
+        {
+          "color": "#101722",
+          "fontFamily": "Estedad-SemiBold"
+        },
+        null
+      ]
+    },
+    "children": [
+      "فشار خون امروز"
+    ]
+  },
+  {
+    "type": "Text",
+    "props": {
+      "style": [
+        {
+          "fontSize": 16,
+          "lineHeight": 26,
+          "fontWeight": "400"
+        },
+        null,
+        {
+          "lineHeight": 52
+        },
+        {
+          "color": "#101722",
+          "fontFamily": "Estedad"
+        },
+        null
+      ]
+    },
+    "children": [
+      "آخرین اندازه‌گیری ۱۲۸ روی ۸۲ بود."
+    ]
+  },
+  {
+    "type": "Text",
+    "props": {
+      "style": [
+        {
+          "fontSize": 11,
+          "lineHeight": 16,
+          "fontWeight": "400"
+        },
+        null,
+        {
+          "lineHeight": 32
+        },
+        {
+          "color": "#687180",
+          "fontFamily": "Estedad"
+        },
+        null
+      ]
+    },
+    "children": [
+      "۷ روز اخیر"
+    ]
+  }
+]

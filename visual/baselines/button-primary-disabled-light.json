@@ -1,0 +1,77 @@
+{
+  "type": "View",
+  "props": {
+    "accessibilityRole": "button",
+    "accessibilityLabel": "ذخیره",
+    "accessible": true,
+    "accessibilityState": {
+      "busy": false,
+      "disabled": true
+    },
+    "focusable": true,
+    "accessibilityValue": {},
+    "style": [
+      {
+        "borderRadius": 16,
+        "borderWidth": 1,
+        "justifyContent": "center",
+        "alignItems": "center",
+        "flexDirection": "row",
+        "alignSelf": "auto",
+        "opacity": 0.5,
+        "backgroundColor": "#7358E8",
+        "borderColor": "#7358E8"
+      },
+      null,
+      {
+        "minHeight": 52,
+        "paddingHorizontal": 20
+      },
+      null
+    ],
+    "collapsable": false
+  },
+  "children": [
+    {
+      "type": "View",
+      "props": {
+        "style": {
+          "flexDirection": "row",
+          "alignItems": "center",
+          "opacity": 1
+        }
+      },
+      "children": [
+        {
+          "type": "Text",
+          "props": {
+            "style": [
+              {
+                "fontSize": 14,
+                "lineHeight": 22,
+                "fontWeight": "500"
+              },
+              null,
+              {
+                "lineHeight": 44
+              },
+              {
+                "color": "#101722",
+                "fontFamily": "Estedad-Medium"
+              },
+              [
+                {
+                  "color": "#FFFFFF"
+                },
+                null
+              ]
+            ]
+          },
+          "children": [
+            "ذخیره"
+          ]
+        }
+      ]
+    }
+  ]
+}

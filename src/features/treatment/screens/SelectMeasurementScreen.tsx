@@ -7,7 +7,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
-  Keyboard,
   Pressable,
   StyleSheet,
   View,
@@ -82,7 +81,7 @@ export function SelectMeasurementScreen() {
             data={measurements}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
-            onScroll={() => Keyboard.dismiss()}
+            keyboardDismissMode="on-drag"
             renderItem={({ item }) => (
               <Pressable
                 onPress={() => handleSelect(item)}

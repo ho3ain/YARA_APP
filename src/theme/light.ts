@@ -92,9 +92,13 @@ export const lightTheme: AppTheme = {
     // §13 — categorical chart series from the spec families (light).
     dataViz: {
       primary: colors.brand[500],
-      accent: colors.accent[600], // lime at a white-readable step
+      // P5-31 — series strokes are meaningful graphics (WCAG 1.4.11: ≥3:1
+      // against the card surface). accent[600] measured 2.25 and
+      // warning[500] 2.25 on white — one ramp step up puts both over 3:1
+      // (3.48 / 3.23). Dark theme already passes on every series.
+      accent: colors.accent[700],
       success: colors.success[500],
-      warning: colors.warning[500],
+      warning: colors.warning[600],
       danger: colors.error[500],
       info: colors.info[500],
     },

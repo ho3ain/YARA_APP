@@ -171,7 +171,7 @@ export function MedicationConditionScreen() {
                 data={conditions}
                 keyExtractor={(item) => item.condition_id}
                 keyboardShouldPersistTaps="handled"
-                onScroll={() => Keyboard.dismiss()}
+                keyboardDismissMode="on-drag"
                 renderItem={({ item }) => (
                   <Pressable
                     onPress={() => handleSelectCondition(item)}

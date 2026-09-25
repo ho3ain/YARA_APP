@@ -1,0 +1,114 @@
+{
+  "type": "View",
+  "props": {
+    "style": [
+      {
+        "marginBottom": 16
+      },
+      null
+    ]
+  },
+  "children": [
+    {
+      "type": "Text",
+      "props": {
+        "style": [
+          {
+            "fontSize": 14,
+            "lineHeight": 22,
+            "fontWeight": "500"
+          },
+          null,
+          {
+            "lineHeight": 44
+          },
+          {
+            "color": "#101722",
+            "fontFamily": "Estedad-Medium"
+          },
+          {
+            "marginBottom": 8
+          }
+        ]
+      },
+      "children": [
+        "کد ملی"
+      ]
+    },
+    {
+      "type": "View",
+      "props": {
+        "style": [
+          {
+            "minHeight": 52,
+            "borderRadius": 12,
+            "paddingHorizontal": 16,
+            "borderWidth": 1,
+            "borderColor": "#D6455D",
+            "backgroundColor": "#FFFFFF",
+            "flexDirection": "row",
+            "alignItems": "center"
+          },
+          null
+        ]
+      },
+      "children": [
+        {
+          "type": "TextInput",
+          "props": {
+            "editable": true,
+            "pointerEvents": "auto",
+            "multiline": false,
+            "placeholderTextColor": "#687180",
+            "accessibilityLabel": "کد ملی",
+            "accessibilityState": {},
+            "aria-invalid": true,
+            "style": [
+              {
+                "flex": 1,
+                "minHeight": 50,
+                "paddingVertical": 0,
+                "color": "#101722",
+                "fontFamily": "Estedad",
+                "textAlignVertical": "center",
+                "fontSize": 16,
+                "lineHeight": 26,
+                "fontWeight": "400"
+              },
+              null,
+              null
+            ]
+          },
+          "children": null
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "props": {
+        "accessibilityRole": "alert",
+        "style": [
+          {
+            "fontSize": 13,
+            "lineHeight": 20,
+            "fontWeight": "500"
+          },
+          null,
+          {
+            "lineHeight": 40
+          },
+          {
+            "color": "#B9344A",
+            "fontFamily": "Estedad-Medium"
+          },
+          {
+            "marginTop": 4
+          }
+        ]
+      },
+      "children": [
+        "کد ملی را کامل وارد کنید"
+      ]
+    }
+  ]
+}
