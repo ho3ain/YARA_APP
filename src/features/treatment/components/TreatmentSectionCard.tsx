@@ -208,7 +208,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     iconWrapper: {
       width: 36,
       height: 36,
-      borderRadius: 10,
+      borderRadius: theme.radius.sm,
       alignItems: "center",
       justifyContent: "center",
     },

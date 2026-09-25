@@ -82,7 +82,7 @@ const createStyles = (theme: AppTheme, selected?: boolean) =>
     radio: {
       width: 22,
       height: 22,
-      borderRadius: 11,
+      borderRadius: theme.radius.md,
       borderWidth: 1.5,
       borderColor: theme.colors.action.primary,
       alignItems: "center",
@@ -92,7 +92,7 @@ const createStyles = (theme: AppTheme, selected?: boolean) =>
     radioInner: {
       width: 10,
       height: 10,
-      borderRadius: 5,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 5 = width/2)
       backgroundColor: theme.colors.action.primary,
     },
   });

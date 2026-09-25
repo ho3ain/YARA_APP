@@ -42,12 +42,21 @@ Inline code markers (`ui-audit:allow(<rule>)`) reference the rule ids of
 - **Why:** platform camera viewport, not themed UI. Allowlisted by path in lint:ui.
 
 ## E7 — Off-scale literal values (spacing / radius / fontSize)
-- **Where:** ~120 spacing (e.g. `paddingVertical: 6`, `paddingBottom: 132`), ~28 radius
-  (e.g. 3/5/6/9/10/11/14/19/22/40 — incl. computed circles), 5 font sizes (10/15/22/30/32-colon).
-- **Why:** Phase 2 forbids visual change; re-pointing them at the nearest token would shift layout.
-  On-scale values ARE enforced (lint:ui); off-scale values are visible here as the Phase-3 backlog.
-- **Special:** picker-internal sizes (clock/wheel/dose controls, calendar grid) are component-intrinsic
-  dimensions, not layout spacing.
+- **P0 update (resolved):** all on-scale raw radii and the duplicated footer
+  clearance were migrated in P0 — 16 radius sites now use `theme.radius.*`
+  (true circles → `radius.pill`, zero visual delta; near-scale → nearest
+  token, documented ±1-2px); `paddingBottom: 132` ×5 → `layout.footerClearance`;
+  the 3 raw fontSizes and 15 raw fontWeights → typography tokens / `AppText`
+  `weight`; raw `elevation: 20` → `shadows.lg`.
+- **Still off-scale by intent (component-intrinsic, NOT layout spacing):**
+  picker-internal dimensions (clock/wheel/dose controls, calendar grid),
+  and ~14 minor off-scale spacing literals (10/14px paddings in pickers and
+  content cards) — candidates for a later polish pass, each ±2px from a
+  token, none on a shared semantic role.
+- **Deliberate line-height clamps:** multi-line titles in content cards use
+  explicit lineHeight values to control density with `numberOfLines` — these
+  are component-internal clamps, not typography tokens; the body/article
+  text lineHeights in `ContentBodyRenderer` were re-pointed at the ramp.
 
 ## E8 — Non-pressed alpha values
 - **Where:** skeleton shimmer alphas (0.45/0.65), step-done dim (0.72), hidden-row dim (0.55),

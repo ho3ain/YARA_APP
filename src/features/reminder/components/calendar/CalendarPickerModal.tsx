@@ -2,6 +2,7 @@ import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { fontWeights } from "@/src/constants/typography";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -253,7 +254,7 @@ const createStyles = (theme: AppTheme) =>
 
     todayText: {
       color: theme.colors.action.primary,
-      fontWeight: "500",
+      fontWeight: fontWeights.medium,
     },
 
     yearOverlay: {
@@ -315,7 +316,7 @@ const createStyles = (theme: AppTheme) =>
 
     confirmText: {
       color: theme.colors.action.primary,
-      fontWeight: "600",
+      fontWeight: fontWeights.semibold,
       marginHorizontal: theme.spacing.sm,
     },
   });

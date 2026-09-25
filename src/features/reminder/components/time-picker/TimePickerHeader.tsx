@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
+import { fontWeights } from "@/src/constants/typography";
+import { resolveFontFamily } from "@/src/constants/fonts";
 import type {
   TimePickerMode,
   TimePickerStep,
@@ -170,13 +172,26 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.action.primary,
     },
 
-    boxText: { textAlign: "center", fontSize: theme.typography.display.md.fontSize, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    boxText: {
+      textAlign: "center",
+      fontSize: theme.typography.display.md.fontSize,
+      fontFamily: resolveFontFamily(
+        "persian",
+        theme.typography.display.md.fontWeight,
+      ),
+      fontWeight: fontWeights.semibold,
+      fontVariant: ["tabular-nums"],
+    },
     colonText: { fontSize: theme.typography.display.md.fontSize },
 
     input: {
       minWidth: 52,
-      fontSize: 30,
-      fontWeight: "700",
+      fontSize: theme.typography.display.md.fontSize,
+      fontFamily: resolveFontFamily(
+        "persian",
+        theme.typography.display.md.fontWeight,
+      ),
+      fontWeight: fontWeights.semibold,
       color: theme.colors.text.primary,
       paddingVertical: 0,
       paddingHorizontal: 0,

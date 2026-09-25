@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
+import { Skeleton, SkeletonAvatar } from "@/src/components/feedback/skeleton";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
@@ -14,16 +15,20 @@ import type { AppTheme } from "@/src/theme/types";
  * request is in flight is a fake reading that someone will remember. The layout
  * mirrors the final cards so nothing jumps when the data lands, which is the same
  * reason `ProgressFlowSkeleton` exists in the dashboard.
+ *
+ * P1-8: the placeholder blocks are now the canonical skeleton primitives
+ * (`feedback/skeleton`) — geometry and pulse live there; this file keeps only
+ * the profile-specific geometry.
  */
 export function ProfileIdentitySkeleton() {
   const styles = makeStyles(useAppTheme());
   return (
     <Card style={styles.card}>
       <View style={styles.row}>
-        <View style={styles.avatarGhost} />
+        <SkeletonAvatar size={64} />
         <View style={styles.lines}>
-          <View style={[styles.bar, styles.barWide]} />
-          <View style={[styles.bar, styles.barShort]} />
+          <Skeleton width="80%" height={12} />
+          <Skeleton width="35%" height={12} />
         </View>
       </View>
     </Card>
@@ -34,11 +39,13 @@ export function ProfileProgressSkeleton() {
   const styles = makeStyles(useAppTheme());
   return (
     <View style={styles.progressBody}>
-      <View style={styles.gaugeGhost} />
+      {/* Same shape as the gauge it stands in for, so the ring does not arrive
+          as a jump in the layout. The ring border stays custom geometry. */}
+      <Skeleton width={120} height={120} round style={styles.gaugeGhost} />
       <View style={styles.lines}>
-        <View style={[styles.bar, styles.barMid]} />
-        <View style={[styles.bar, styles.barWide]} />
-        <View style={[styles.bar, styles.barShort]} />
+        <Skeleton width="60%" height={12} />
+        <Skeleton width="80%" height={12} />
+        <Skeleton width="35%" height={12} />
       </View>
     </View>
   );
@@ -74,32 +81,11 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: theme.spacing.md,
     },
-    avatarGhost: {
-      width: 64,
-      height: 64,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.border.primary,
-    },
-    // Same shape as the gauge it stands in for, so the ring does not arrive as a
-    // jump in the layout.
+    // The gauge ghost keeps its 12dp ring on top of the placeholder block.
     gaugeGhost: {
-      width: 120,
-      height: 120,
-      borderRadius: theme.radius.pill,
       borderWidth: 12,
-      borderColor: theme.colors.border.primary,
-      opacity: 0.65,
+      borderColor: theme.colors.background.surface,
     },
     lines: { flex: 1, gap: theme.spacing.sm },
-    bar: {
-      height: 12,
-      borderRadius: theme.radius.sm,
-      // `background.secondary` equals `surface` in dark mode, which would make the
-      // ghost invisible; the border step is off the surface in both themes.
-      backgroundColor: theme.colors.border.primary,
-    },
-    barWide: { width: "80%" },
-    barMid: { width: "60%", opacity: 0.65 },
-    barShort: { width: "35%", opacity: 0.45 },
   });
 }

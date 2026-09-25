@@ -9,6 +9,7 @@ import {
 
 import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
+import { fontWeights } from "@/src/constants/typography";
 
 import {
   clampDoseValue,
@@ -186,7 +187,7 @@ const createStyles = (theme: AppTheme) =>
 
     confirmText: {
       color: theme.colors.action.primary,
-      fontWeight: "600",
+      fontWeight: fontWeights.semibold,
       marginHorizontal: theme.spacing.sm,
     },
 

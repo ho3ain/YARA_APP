@@ -91,7 +91,7 @@ const createStyles = (theme: AppTheme) =>
     iconContainer: {
       width: 44,
       height: 44,
-      borderRadius: 14,
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
       marginLeft: theme.spacing.md,

@@ -27,11 +27,15 @@ app/ → features/ → components/{ui,layout,feedback} → theme/ + constants/
   import bans but bound by the token rules (§3).
 
 ## §3. Design tokens (the only color/size/motion source)
-- **Colors** (`theme.colors`): semantic roles — `background.*`, `text.*`, `action.*`
-  (incl. `primaryFaint`), `status.*`, `border.*`, `overlay.backdrop`, `raw.*`;
-  `dataViz.{primary,accent,success,warning,danger,info}` for charts; `constants/colors.category`
-  for the 5-color avatar palette. Light/dark shapes are pinned equal by
-  `theme/themeCompleteness.test.ts`.
+- **Colors** (`theme.colors`) — **Color System v2** is the source of truth
+  (brand violet `#7358E8` · dark brand `#8675FF` · signature lime `#D6FA65` ·
+  ink `#101722` · light bg `#F7F8FB` · dark bg `#0B1018` · health `#183D3D`/
+  `#5C8374` · warm yellow/sand · plum `#85586F`). Semantic roles —
+  `background.*`, `text.*`, `action.*` (incl. `primaryFaint`), `status.*`,
+  `border.*`, `overlay.backdrop`, `raw.*`; `dataViz.*` for charts;
+  `accent.*` (lime), `health.*` (teal), `warm.*`, `special.plum` semantic
+  namespaces; `constants/colors.category` for the 5-color avatar palette.
+  Light/dark shapes are pinned equal by `theme/themeCompleteness.test.ts`.
 - **Spacing** (`theme.spacing` / `constants/spacing`): 0/2/4/8/12/16/20/24/32/40/48/64 with
   named aliases (xxs…6xl). In-scale raw values are lint-fail; off-scale = documented (E7).
 - **Radius** (`theme.radius`): none/xs(4)/sm(8)/md(12)/lg(16)/xl(20)/2xl(24)/pill. Same policy.
@@ -45,9 +49,18 @@ app/ → features/ → components/{ui,layout,feedback} → theme/ + constants/
 
 ## §4. Typography & text
 `AppText` is the only text primitive: `variant` (the §3 scale), `weight`, `color`
-(primary/secondary/tertiary/inverse/error…), `align`. Persian-first; `textAlign: right` set by
-consumers where needed. R-1 fonts: architecture is font-ready (`loadFonts()` single wiring point);
-required assets are listed in E16 — do NOT add fonts piecemeal.
+(primary/secondary/tertiary/inverse/error…), `align`, `family` (`persian` default /
+`english` / `system`) and `numeric` (`tabular` for fast-changing values). Persian-first;
+`textAlign: right` set by consumers where needed.
+
+**P0 fonts (real, loaded):** **Estedad** (Persian) + **Inter** (Latin), weights
+400/500/600/700, bundled under `assets/fonts/` and registered per-weight by the bootstrap
+loader (`constants/fonts.ts` resolves weight → family, e.g. 600 → `Estedad-SemiBold`).
+Failure = system-font fallback, never a crash. The 17-style ramp is pinned by
+`src/constants/typography.test.ts` (Display XL 40/52·600 … Metric Small 22/32·600;
+line heights per the P0 §25 map; Persian tracking = 0). Native-header exception (E5)
+sources all values from tokens. Raw `fontWeight`/`fontSize` literals are lint-fail
+(`font-weight` / `font-size` / `font-family` rules in lint:ui).
 
 ## §5. Iconography
 `AppIcon` wraps the **lucide-react-native** registry: `name: IconName` (type from AppIcon),

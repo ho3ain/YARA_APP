@@ -19,8 +19,8 @@ import {
   useUpdateCaregiverProfile,
 } from "@/src/features/account/hooks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { SalamatError } from "@/src/lib/api/errors";
 import type { AccountStackParamList } from "@/src/navigation/types";
+import { describeApiError } from "@/src/lib/api/errorMessages";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.EditCaregiver">;
 
@@ -59,8 +59,7 @@ export function EditCaregiverProfileScreen() {
       });
       navigation.goBack();
     } catch (err) {
-      const message =
-        err instanceof SalamatError ? err.message : "خطا در به‌روزرسانی";
+      const message = describeApiError(err, "خطا در به‌روزرسانی");
       setError(message);
     }
   };

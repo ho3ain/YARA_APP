@@ -4,8 +4,6 @@ export * from "./Button";
 export * from "./Card";
 export * from "./Chip";
 export * from "@/src/components/ui/CodeInput";
-export * from "./Divider";
-export * from "./FloatingActionButton";
 export * from "./IconButton";
 export * from "./Input";
 export * from "./Spacer";

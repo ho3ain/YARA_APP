@@ -8,6 +8,8 @@ import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { fontWeights } from "@/src/constants/typography";
+import { resolveFontFamily } from "@/src/constants/fonts";
 import {
   calendarDateToIsoDate,
   isoDateToCalendarDate,
@@ -230,7 +232,11 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       textAlign: "center",
       fontSize: theme.typography.heading.sm.fontSize,
-      fontWeight: "700",
+      fontFamily: resolveFontFamily(
+        "persian",
+        theme.typography.heading.sm.fontWeight,
+      ),
+      fontWeight: fontWeights.semibold,
       paddingVertical: 0,
     },
   });

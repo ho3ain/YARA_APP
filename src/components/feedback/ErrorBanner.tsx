@@ -3,6 +3,7 @@ import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { fontWeights } from "@/src/constants/typography";
 import { Spacer } from "@/src/components/ui/Spacer";
 
 type ErrorBannerProps = {
@@ -91,7 +92,7 @@ export function ErrorBanner({ message, detail, onDismiss, actionLabel, onAction 
           hitSlop={8}
           style={({ pressed }) => ({ opacity: pressed ? theme.motion.pressed.opacity : 1, alignSelf: "flex-start", marginTop: theme.spacing.sm })}
         >
-          <AppText variant="labelMd" color="error" style={{ fontWeight: "600" }}>
+          <AppText variant="labelMd" color="error" weight="semibold">
             {actionLabel}
           </AppText>
         </Pressable>
@@ -114,7 +115,7 @@ function createStyles(_theme: ReturnType<typeof useAppTheme>) {
       flex: 1,
     },
     title: {
-      fontWeight: "600",
+      fontWeight: fontWeights.semibold,
     },
   });
 }

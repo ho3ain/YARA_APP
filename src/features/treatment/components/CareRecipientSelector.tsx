@@ -190,7 +190,7 @@ const createStyles = (theme: AppTheme) =>
     radio: {
       width: 22,
       height: 22,
-      borderRadius: 11,
+      borderRadius: theme.radius.pill, // perfect circle (was raw 11 = width/2)
       borderWidth: 2,
       borderColor: theme.colors.border.primary,
       alignItems: "center",
@@ -205,7 +205,7 @@ const createStyles = (theme: AppTheme) =>
     radioDot: {
       width: 10,
       height: 10,
-      borderRadius: 5,
+      borderRadius: theme.radius.xs,
       backgroundColor: theme.colors.action.primary,
     },
 

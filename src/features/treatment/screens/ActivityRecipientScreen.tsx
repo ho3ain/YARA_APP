@@ -115,7 +115,7 @@ const createStyles = (theme: AppTheme) =>
     header: { height: 56, justifyContent: "center", alignItems: "flex-start", paddingHorizontal: theme.spacing.md },
     backButton: { width: 44, height: 44, borderRadius: theme.radius.full, alignItems: "center", justifyContent: "center" },
     scrollView: { flex: 1 },
-    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: 132 },
+    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
     titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
     activityName: { color: theme.colors.text.tertiary, textAlign: "right" },
     title: { color: theme.colors.text.primary, textAlign: "right" },

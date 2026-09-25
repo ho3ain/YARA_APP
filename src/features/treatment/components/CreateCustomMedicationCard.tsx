@@ -34,7 +34,7 @@ export function CreateCustomMedicationCard({ searchQuery, onPress }: Props) {
         style={[
           styles.iconWrapper,
           {
-            backgroundColor: theme.colors.action.primary + "15",
+            backgroundColor: theme.colors.action.primaryFaint,
           },
         ]}
       >
@@ -74,7 +74,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     iconWrapper: {
       width: 36,
       height: 36,
-      borderRadius: 10,
+      borderRadius: theme.radius.sm,
       alignItems: "center",
       justifyContent: "center",
       marginLeft: theme.spacing.md,

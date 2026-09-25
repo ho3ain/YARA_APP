@@ -4,6 +4,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { getJalaliMonthLabel } from "../../../../shared/calendar/jalaliDate";
+import { fontWeights } from "@/src/constants/typography";
 
 type Props = {
   year: number;
@@ -61,7 +62,9 @@ const createStyles = (theme: AppTheme) =>
     wrapper: {
       position: "relative",
       zIndex: 20,
-      elevation: 20,
+      // Overlay elevation — the canonical shadows.lg token (P0 §43; the
+      // former raw `elevation: 20` had no iOS counterpart at all).
+      ...theme.shadows.lg,
     },
 
     headerRow: {
@@ -72,7 +75,7 @@ const createStyles = (theme: AppTheme) =>
     },
 
     arrow: {
-      fontSize: 22,
+      fontSize: theme.typography.metric.md.fontSize,
       paddingHorizontal: theme.spacing.md,
       color: theme.colors.text.primary,
     },
@@ -84,7 +87,7 @@ const createStyles = (theme: AppTheme) =>
 
     title: {
       color: theme.colors.text.primary,
-      fontWeight: "600",
+      fontWeight: fontWeights.semibold,
       textAlign: "center",
     },
   });

@@ -23,6 +23,15 @@ export const layout = {
     height: 64,
   },
 
+  /**
+   * Scroll-content bottom clearance above a screen's persistent action
+   * bar / footer (P0-5 §41). 132dp is the measured value the treatment
+   * recipient/wizard screens use so list content never hides behind the
+   * fixed footer — tokenized so the five duplicated literals have one owner.
+   * Changing the footer composition should change THIS value, not five files.
+   */
+  footerClearance: 132,
+
   zIndex: {
     base: 0,
     dropdown: 10,

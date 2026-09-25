@@ -418,7 +418,7 @@ const createStyles = (theme: AppTheme) =>
     doseIndex: {
       width: 28,
       height: 28,
-      borderRadius: 14,
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
     },

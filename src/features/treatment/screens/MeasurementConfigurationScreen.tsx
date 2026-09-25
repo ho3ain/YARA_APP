@@ -131,8 +131,8 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
 
     header: { height: 56, justifyContent: "center", alignItems: "flex-start", paddingHorizontal: theme.spacing.lg },
-    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-    content: { paddingHorizontal: theme.spacing.xxl, paddingTop: theme.spacing.lg, paddingBottom: 132 },
+    backButton: { width: 44, height: 44, borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center" },
+    content: { paddingHorizontal: theme.spacing.xxl, paddingTop: theme.spacing.lg, paddingBottom: theme.layout.footerClearance },
     title: { textAlign: "right", marginBottom: theme.spacing.xxxl },
     label: { textAlign: "right", marginBottom: theme.spacing.md },
     unitsRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.sm, marginBottom: theme.spacing.xxxl },

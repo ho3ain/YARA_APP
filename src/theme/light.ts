@@ -13,6 +13,14 @@ import {
 
 import { AppTheme } from "./types";
 
+/**
+ * LIGHT theme — YARA Color System v2 (semantic layer).
+ *
+ * Every slot maps to a primitive from `constants/colors` per the spec:
+ * surfaces/ink from the §6/§7 neutral foundation, brand from the §3 violet
+ * ramp, states from the §12 semantic ramps. YARA stays mostly neutral —
+ * violet appears at points of focus (§13 usage ratio).
+ */
 export const lightTheme: AppTheme = {
   isDark: false,
 
@@ -20,37 +28,37 @@ export const lightTheme: AppTheme = {
     raw: colors,
 
     background: {
-      primary: colors.neutral[50],
-      secondary: colors.neutral[100],
-      surface: colors.neutral[0],
+      primary: colors.neutral[50], // §6 application background #F7F8FB
+      secondary: colors.neutral[50], // §6 surface.secondary (same value by spec)
+      surface: colors.neutral[0], // cards #FFFFFF (§15)
       elevated: colors.neutral[0],
       disabled: colors.neutral[100],
     },
 
     text: {
-      primary: colors.neutral[900],
-      secondary: colors.neutral[600],
-      tertiary: colors.neutral[500],
-      disabled: colors.neutral[300],
+      primary: colors.neutral[900], // ink #101722
+      secondary: colors.neutral[600], // #687180
+      tertiary: colors.neutral[500], // #89919D
+      disabled: colors.neutral[400], // #AEB5BF
       inverse: colors.neutral[0],
     },
 
     border: {
-      primary: colors.neutral[200],
-      secondary: colors.neutral[100],
-      strong: colors.neutral[300],
-      focus: colors.primary[500],
+      primary: colors.neutral[200], // border.default #D9DEE6
+      secondary: colors.neutral[100], // border.subtle #E7EAF0
+      strong: colors.neutral[300], // border.strong #C4CBD5
+      focus: colors.brand[500],
       error: colors.error[500],
     },
 
     action: {
-      primary: colors.primary[500],
-      primaryPressed: colors.primary[600],
-      primarySoft: colors.primary[50],
-      primaryDark: colors.primary[700],
+      primary: colors.brand[500], // §14 primary button #7358E8
+      primaryPressed: colors.brand[600], // §3 pressed/hover step
+      primarySoft: colors.brand[100], // §14 secondary button bg #EEEAFE
+      primaryDark: colors.brand[700], // §14 secondary button text #5038B8
       disabled: colors.neutral[300],
-      // Matches the 0x15 (≈8%) alpha wash the icon chips used inline.
-      primaryFaint: "rgba(47, 107, 255, 0.08)",
+      // Very low-emphasis brand wash for icon chips on tinted surfaces.
+      primaryFaint: "rgba(115, 88, 232, 0.08)",
     },
 
     status: {
@@ -63,29 +71,59 @@ export const lightTheme: AppTheme = {
       warning: colors.warning[500],
       warningSoft: colors.warning[50],
       warningText: colors.warning[700],
-      info: colors.primary[500],
-      infoSoft: colors.primary[50],
-      infoText: colors.primary[700],
+      info: colors.info[500],
+      infoSoft: colors.info[50],
+      infoText: colors.info[600],
 
       taken: colors.success[500],
-      upcoming: colors.primary[500],
+      upcoming: colors.brand[500],
       missed: colors.error[500],
       pending: colors.warning[500],
-      expiringSoon: colors.warning[400],
+      expiringSoon: colors.warning[500],
     },
 
     overlay: {
       backdrop: "rgba(0, 0, 0, 0.4)",
     },
 
-    // Categorical chart scale — values moved verbatim from progressPalette.
+    // §13 — categorical chart series from the spec families (light).
     dataViz: {
-      primary: "#2F6BFF",
-      accent: "#7C3AED",
-      success: "#16A34A",
-      warning: "#D97706",
-      danger: "#DC2626",
-      info: "#0EA5E9",
+      primary: colors.brand[500],
+      accent: colors.accent[600], // lime at a white-readable step
+      success: colors.success[500],
+      warning: colors.warning[500],
+      danger: colors.error[500],
+      info: colors.info[500],
+    },
+
+    // §5 — signature lime (light washes use the pale ramp steps).
+    accent: {
+      primary: colors.accent[300],
+      subtle: colors.accent[50],
+      soft: colors.accent[100],
+      strong: colors.accent[500],
+      dark: colors.accent[700],
+    },
+
+    // §9 — health/wellness teal (light).
+    health: {
+      primary: colors.health[500],
+      strong: colors.health[700],
+      muted: colors.health[400],
+      surface: colors.health[50],
+    },
+
+    // §10 — warm/human (decorative, mode-independent).
+    warm: {
+      yellow: "#E8E085",
+      gold: "#FFD369",
+      sand: "#D0B8A8",
+      beige: "#C9B59C",
+    },
+
+    // §11 — special/emotional (decorative).
+    special: {
+      plum: "#85586F",
     },
   },
 
