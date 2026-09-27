@@ -19,6 +19,7 @@ import { useHideContent, useLessLikeContent } from "../hooks/useContentMutations
 import { useContentSlotNavigation } from "../hooks/useContentSlotNavigation";
 import { useContentInteraction } from "../hooks/useContentSignals";
 import { ReadingProgressBar } from "@/src/components/motion/ReadingProgressBar";
+import { ImageZoomViewer } from "@/src/components/motion/ImageZoomViewer";
 import {
   setScrollProgress,
   useScrollProgressValue,
@@ -103,6 +104,11 @@ export function ArticleScreen({ route, navigation }: Props) {
   // §44/A — the visible mirror of the same measure the READ signal uses.
   const visibleProgress = useScrollProgressValue(0);
 
+  // B5 (§27) — the full-screen zoom viewer for the article's own cover. State
+  // lives here (the screen owns its overlays); the viewer releases everything
+  // on close because the Modal unmounts its subtree.
+  const [zoomUri, setZoomUri] = useState<string | null>(null);
+
   // Plain (not useCallback) — rebuilt per render like Sheet's pan gesture;
   // the shared-value write goes through the lib/motion setter.
   const onScroll = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -185,7 +191,12 @@ export function ArticleScreen({ route, navigation }: Props) {
           showsVerticalScrollIndicator={false}
         >
           {article.cover_url ? (
-            <ContentCoverImage uri={article.cover_url} accessibilityLabel={`تصویر مقالهٔ ${article.title}`} height={200} />
+            <ContentCoverImage
+              uri={article.cover_url}
+              accessibilityLabel={`تصویر مقالهٔ ${article.title}`}
+              height={200}
+              onPress={() => setZoomUri(article.cover_url ?? null)}
+            />
           ) : null}
 
           <View style={styles.headBlock}>
@@ -312,6 +323,13 @@ export function ArticleScreen({ route, navigation }: Props) {
             محتوای یارا جای توصیهٔ پزشک یا داروساز را نمی‌گیرد. تصمیم‌های درمانی را با تیم درمان خود بگیرید.
           </AppText>
         </ScrollView>
+        {zoomUri ? (
+          <ImageZoomViewer
+            uri={zoomUri}
+            accessibilityLabel={`تصویر مقالهٔ ${article.title}`}
+            onClose={() => setZoomUri(null)}
+          />
+        ) : null}
       </Screen>
 
       <ContentWhyThisSheet visible={whyThisOpen} onClose={() => setWhyThisOpen(false)} whyThis={view?.why_this ?? null} />

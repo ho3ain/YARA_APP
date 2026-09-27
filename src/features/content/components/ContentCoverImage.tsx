@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -22,9 +22,16 @@ type Props = {
   /** Persian description of the picture, for screen readers. */
   accessibilityLabel: string;
   height?: number;
+  /**
+   * B5 (§27) — when provided the cover becomes tappable and the HOST renders
+   * the full-screen zoom viewer (`components/motion/ImageZoomViewer`). The
+   * component itself stays a pure image; the viewer lives where the screen
+   * owns its state.
+   */
+  onPress?: () => void;
 };
 
-export function ContentCoverImage({ uri, accessibilityLabel, height = 168 }: Props) {
+export function ContentCoverImage({ uri, accessibilityLabel, height = 168, onPress }: Props) {
   const theme = useAppTheme();
   // §39/A — a failed download is a STATE, not a silent blank: the panel keeps
   // the card's rhythm and names itself for the screen reader.
@@ -56,17 +63,41 @@ export function ContentCoverImage({ uri, accessibilityLabel, height = 168 }: Pro
   return (
     <View style={styles.frame} accessibilityLabel={accessibilityLabel}>
       {showImage ? (
-        <Image
-          source={{ uri }}
-          style={styles.image}
-          contentFit="cover"
-          transition={150}
-          placeholder={{ blurhash: "y=L.R*00-;t7IVofWBj[~qWBayof" }}
-          onError={() => setFailed(true)}
-          accessibilityLabel={accessibilityLabel}
-          recyclingKey={uri}
-          testID="content-cover-image"
-        />
+        onPress ? (
+          // B5 — tappable cover: the whole frame is the target (≥44dp at the
+          // default heights), with a role so screen readers offer the action.
+          <Pressable
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`مشاهدهٔ تمام‌صفحه: ${accessibilityLabel}`}
+            onPress={onPress}
+            style={StyleSheet.absoluteFill}
+            hitSlop={4}
+          >
+            <Image
+              source={{ uri }}
+              style={styles.image}
+              contentFit="cover"
+              transition={150}
+              placeholder={{ blurhash: "y=L.R*00-;t7IVofWBj[~qWBayof" }}
+              onError={() => setFailed(true)}
+              accessibilityLabel={accessibilityLabel}
+              recyclingKey={uri}
+              testID="content-cover-image"
+            />
+          </Pressable>
+        ) : (
+          <Image
+            source={{ uri }}
+            style={styles.image}
+            contentFit="cover"
+            transition={150}
+            placeholder={{ blurhash: "y=L.R*00-;t7IVofWBj[~qWBayof" }}
+            onError={() => setFailed(true)}
+            accessibilityLabel={accessibilityLabel}
+            recyclingKey={uri}
+            testID="content-cover-image"
+          />
+        )
       ) : (
         <View
           style={styles.fallback}
