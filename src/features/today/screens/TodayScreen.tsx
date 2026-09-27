@@ -20,6 +20,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
+import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -300,22 +301,43 @@ export function TodayScreen() {
               </View>
             )}
 
-            {pendingReminders.map(r => (
-              <ReminderTimelineItem
-                key={r.occurrence_id}
-                item={r}
-                onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
-                syncState={syncStateFor(r.occurrence_id)}
-                {...(isPast
-                  ? {}
-                  : {
-                      onComplete: () => handleComplete(r.occurrence_id),
-                      onSkip: () => handleSkip(r.occurrence_id),
-                    })}
-                isLoadingAction={completeMutation.isPending || skipMutation.isPending}
-                hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
-              />
-            ))}
+            {pendingReminders.map(r => {
+              // B2 (§41) — swipe shortcut for the row's own primary action.
+              // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
+              // buttons (B2's non-gesture alternative rule). Past days stay
+              // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
+              // panel over a row whose buttons are hidden would be a trap.
+              const row = (
+                <ReminderTimelineItem
+                  item={r}
+                  onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
+                  syncState={syncStateFor(r.occurrence_id)}
+                  {...(isPast
+                    ? {}
+                    : {
+                        onComplete: () => handleComplete(r.occurrence_id),
+                        onSkip: () => handleSkip(r.occurrence_id),
+                      })}
+                  isLoadingAction={completeMutation.isPending || skipMutation.isPending}
+                  hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
+                />
+              );
+              if (isPast) return <View key={`row-${r.occurrence_id}`}>{row}</View>;
+              return (
+                <SwipeActionRow
+                  key={`swipe-${r.occurrence_id}`}
+                  action={{
+                    key: `complete-${r.occurrence_id}`,
+                    label: "انجامش دادم",
+                    icon: "Check",
+                    disabled: completeMutation.isPending || skipMutation.isPending,
+                    onPress: () => handleComplete(r.occurrence_id),
+                  }}
+                >
+                  {row}
+                </SwipeActionRow>
+              );
+            })}
           </>
         )}
 

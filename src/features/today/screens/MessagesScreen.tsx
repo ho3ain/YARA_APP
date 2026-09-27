@@ -7,6 +7,7 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
 import { View, StyleSheet, Pressable, FlatList } from "react-native";
 import { useNavigation, useScrollToTop } from "@react-navigation/native";
+import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
 import Toast from "react-native-toast-message";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
@@ -94,7 +95,7 @@ export function MessagesScreen() {
     const jalali = toJalaali(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
     const formattedDate = `${jalali.jy}/${jalali.jm}/${jalali.jd} - ${dateObj.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}`;
 
-    return (
+    const row = (
       <Pressable 
         style={[styles.notifCard, { backgroundColor: isUnread ? theme.colors.background.secondary : theme.colors.background.primary, borderBottomColor: theme.colors.border.secondary }]}
         onPress={() => handlePressNotification(item)}
@@ -115,6 +116,24 @@ export function MessagesScreen() {
           </AppText>
         </View>
       </Pressable>
+    );
+
+    // B2 (§41) — swipe shortcut for the row's own «خواندم» action; the row
+    // itself (tap) remains the non-gesture path. Only unread rows swipe:
+    // a read message has no action left to shortcut, so it does not pretend.
+    if (!isUnread) return row;
+    return (
+      <SwipeActionRow
+        action={{
+          key: `read-${item.notification_id}`,
+          label: "خواندم",
+          icon: "Check",
+          disabled: markAsReadMutation.isPending,
+          onPress: () => markAsReadMutation.mutate(item.notification_id),
+        }}
+      >
+        {row}
+      </SwipeActionRow>
     );
   };
 
