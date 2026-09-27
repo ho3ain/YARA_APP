@@ -38,6 +38,27 @@ export function seriesColors(theme: AppTheme, count: number): string[] {
   );
 }
 
+/**
+ * §42/A — the non-color channel: dash families per series index (WCAG 1.4.1,
+ * "don't use color alone"). The first three series stay solid (they already
+ * differ strongly in every CVD simulation); indices 3-5 pick up distinct dash
+ * rhythms, so two simultaneously drawn late series remain tellable even where
+ * their simulated colors approach (the dark theme's warning/danger pair).
+ * Pairs with the touch readout, which always names the series in text.
+ */
+export function seriesDashPattern(index: number): string | undefined {
+  switch (((index % 6) + 6) % 6) {
+    case 3:
+      return "6 3";
+    case 4:
+      return "2 3";
+    case 5:
+      return "6 3 2 3";
+    default:
+      return undefined;
+  }
+}
+
 /** `positive`/`danger`/… tone → the theme's status color (cards, chips). */
 export function toneColor(theme: AppTheme, tone: ToneKey): string {
   switch (tone) {

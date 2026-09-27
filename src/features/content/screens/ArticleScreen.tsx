@@ -18,6 +18,11 @@ import { useContentArticle } from "../hooks/useContentQueries";
 import { useHideContent, useLessLikeContent } from "../hooks/useContentMutations";
 import { useContentSlotNavigation } from "../hooks/useContentSlotNavigation";
 import { useContentInteraction } from "../hooks/useContentSignals";
+import { ReadingProgressBar } from "@/src/components/motion/ReadingProgressBar";
+import {
+  setScrollProgress,
+  useScrollProgressValue,
+} from "@/src/lib/motion/scrollProgress";
 import { formatPersianDate, formatReadingMinutes, openExternalContentUrl, scrollProgress, toContentBlocks } from "../model/contentBody";
 import { isInteractionAllowed } from "../model/contentAllowed";
 import { contentTypeLabel } from "../model/contentReason";
@@ -95,13 +100,16 @@ export function ArticleScreen({ route, navigation }: Props) {
   const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
 
-  const onScroll = useCallback(
-    (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-      const progress = scrollProgress(contentHeight.current, event.nativeEvent.contentOffset.y, viewportHeight.current);
-      reading.noteProgress(progress);
-    },
-    [reading],
-  );
+  // §44/A — the visible mirror of the same measure the READ signal uses.
+  const visibleProgress = useScrollProgressValue(0);
+
+  // Plain (not useCallback) — rebuilt per render like Sheet's pan gesture;
+  // the shared-value write goes through the lib/motion setter.
+  const onScroll = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const progress = scrollProgress(contentHeight.current, event.nativeEvent.contentOffset.y, viewportHeight.current);
+    reading.noteProgress(progress);
+    setScrollProgress(visibleProgress, progress);
+  };
 
   const notFound = isError && error instanceof SalamatError && error.status === 404;
   const state: "loading" | "empty" | "error" | "ready" = notFound
@@ -161,6 +169,7 @@ export function ArticleScreen({ route, navigation }: Props) {
           onBackPress={() => navigation.goBack()}
           showBack
         />
+        <ReadingProgressBar progress={visibleProgress} />
         <ScrollView
           ref={scrollRef}
           onScroll={onScroll}

@@ -19,6 +19,7 @@ import {
 import { AccountStackNavigator } from "./AccountStackNavigator";
 import { SupportStackNavigator } from "./SupportStackNavigator";
 import { TodayStackNavigator } from "./TodayStackNavigator";
+import { useUnreadCount } from "@/src/features/notifications/hooks/useNotifications";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -38,6 +39,8 @@ const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
 };
 
 export function BottomTabsNavigator() {
+  // §28/A — app-level unread count for the Today tab badge.
+  const { data: unreadCount = 0 } = useUnreadCount();
   const theme = useAppTheme();
 
   const tabBarStyle = useMemo(
@@ -86,7 +89,14 @@ export function BottomTabsNavigator() {
           key={tab.route}
           name={tab.route}
           component={TAB_COMPONENTS[tab.route]}
-          options={{ tabBarLabel: tab.label }}
+          options={
+            // §28/A — the Today tab is also the notification center's door, so
+            // it carries the app-level unread badge (same query the in-screen
+            // header uses; hidden entirely at zero — no decorative dot).
+            tab.route === Routes.Tabs.Today
+              ? { tabBarLabel: tab.label, tabBarBadge: unreadCount > 0 ? unreadCount : undefined }
+              : { tabBarLabel: tab.label }
+          }
         />
       ))}
     </Tab.Navigator>

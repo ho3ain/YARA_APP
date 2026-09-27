@@ -95,12 +95,18 @@ export const lightTheme: AppTheme = {
       // P5-31 — series strokes are meaningful graphics (WCAG 1.4.11: ≥3:1
       // against the card surface). accent[600] measured 2.25 and
       // warning[500] 2.25 on white — one ramp step up puts both over 3:1
-      // (3.48 / 3.23). Dark theme already passes on every series.
-      accent: colors.accent[700],
+      // (3.48 / 3.23).
+      //
+      // §42/A CVD audit (Viénot simulation, CIE76 ΔE, all 15 pairs): the old
+      // steps collided under deuteranopia/protanopia — warning/danger ΔE 5.5,
+      // accent/success ΔE 9.4, and primary/info 11.2 under tritanopia. Ramp
+      // steps that fix every pair to ΔE ≥ 15 while keeping ≥ 3:1 on white
+      // (measured 4.89 / 5.75 / 3.12 / 5.11 / 4.31 / 5.14):
+      accent: colors.accent[800],
       success: colors.success[500],
-      warning: colors.warning[600],
+      warning: colors.warning[700],
       danger: colors.error[500],
-      info: colors.info[500],
+      info: colors.info[600],
     },
 
     // §5 — signature lime (light washes use the pale ramp steps).

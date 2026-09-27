@@ -142,3 +142,14 @@ Inline code markers (`ui-audit:allow(<rule>)`) reference the rule ids of
   resolution picked lucide's ESM build (unparseable by babel-jest) — the CJS build is identical
   and revives the 44 suites dead since the icon migration.
 - **Delta:** none at runtime; jest-only resolution steering.
+
+## E5 — Slider owns raw Reanimated + gesture-handler (§08/A)
+- **Where:** `src/components/ui/Slider.tsx`.
+- **Why:** a slider is by definition a drag surface: Pan gesture + a shared
+  thumb fraction are the control's core, not decoration — the same class of
+  infrastructure as `ui/Sheet` (which the raw-reanimated rule already
+  allowlists by path). The value contract stays honest: `accessibilityValue`
+  + adjust actions, exact `min + n*step` outputs, RTL-mirrored geometry.
+- **Enforcement:** inline `ui-audit:allow(raw-reanimated)` marker on the
+  import; any second slider-like control must reuse this primitive instead of
+  re-importing Reanimated.

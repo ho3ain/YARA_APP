@@ -27,6 +27,13 @@ const mockOpenURL = jest.fn();
 const mockRefNavigate = jest.fn();
 let mockIsConnected = { current: true };
 
+// SupportScreen → useRecentSearches → AsyncStorage (native module) — the
+// standard test stub, same as the toast/theme pattern.
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  __esModule: true,
+  default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) },
+}));
+
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));

@@ -53,6 +53,8 @@ import {
 import { useFaqArticles } from "../hooks/useFaqArticles";
 import { HelpTopicsList } from "../components/HelpTopicsList";
 import { useMyTickets } from "../hooks/useSupportTickets";
+import { RecentSearchesRow } from "../components/RecentSearchesRow";
+import { useRecentSearches } from "../hooks/useRecentSearches";
 import { Card } from "@/src/components/ui/Card";
 
 const CHANNEL_ICONS: Record<SupportChannel["kind"], IconName> = {
@@ -145,6 +147,10 @@ export function SupportScreen() {
   // server query (`q`), not a local array scan. A failed request is rendered
   // as «FAQ در دسترس نیست» + retry — never as fabricated local content.
   const faq = useFaqArticles(query);
+
+  // §24/A — recent help searches: recorded when a query actually led to an
+  // expanded answer; offered back under the field while it is empty.
+  const { recent, record, clear } = useRecentSearches();
   const isSearching = query.trim().length > 0;
   const faqEntries = useMemo(
     () => (faq.data ? faqEntriesFromPage(faq.data) : []),
@@ -194,6 +200,14 @@ export function SupportScreen() {
           onCancel={isSearching ? () => setQuery("") : undefined}
         />
 
+        {!isSearching ? (
+          <RecentSearchesRow
+            recent={recent}
+            onSelect={(term) => setQuery(term)}
+            onClear={() => void clear()}
+          />
+        ) : null}
+
         {isSearching ? (
           <View style={[styles.card, styles.sectionCard]}>
             {faq.isError ? (
@@ -214,7 +228,12 @@ export function SupportScreen() {
                 <HelpTopicsList
                   topics={faqEntries}
                   expandedId={openTopicId}
-                  onToggle={setOpenTopicId}
+                  onToggle={(topicId) => {
+                    // §24/A — a term earns its "recent" spot when a query
+                    // actually led to an opened answer (expand only).
+                    if (topicId !== null && query.trim()) record(query);
+                    setOpenTopicId(topicId);
+                  }}
                 />
               </>
             ) : (

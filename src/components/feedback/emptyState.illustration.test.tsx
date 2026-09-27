@@ -68,3 +68,28 @@ describe("EmptyState × Illustration (P3-18)", () => {
     expect(haptics.success).not.toHaveBeenCalled(); // the state itself is silent
   });
 });
+
+describe("EmptyState secondary action (§16/A)", () => {
+  it("renders the quiet second path and fires it once", () => {
+    const onSecondary = jest.fn();
+    const { getByText } = render(
+      <EmptyState
+        title="برای این روز یادآوری ثبت نشده است"
+        actionLabel="رفتن به برنامه‌های درمان"
+        onAction={jest.fn()}
+        secondaryActionLabel="بازگشت به امروز"
+        onSecondaryAction={onSecondary}
+      />,
+    );
+    expect(getByText("بازگشت به امروز")).toBeTruthy();
+    fireEvent.press(getByText("بازگشت به امروز"));
+    expect(onSecondary).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders no secondary path when the handler is missing (no dead prop)", () => {
+    const { queryByText } = render(
+      <EmptyState title="خالی" secondaryActionLabel="مسیر دوم" />,
+    );
+    expect(queryByText("مسیر دوم")).toBeNull();
+  });
+});

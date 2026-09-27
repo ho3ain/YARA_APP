@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import Svg, {
   Circle,
   Defs,
@@ -21,7 +21,13 @@ import type {
 } from "../../utils/progressChartModel";
 import type { ProgressChart } from "@/src/lib/api/endpoints/progress";
 import { formatSummaryValue } from "../../utils/progressFormat";
-import { dataVizColor, seriesColors, toneColor, toneSoftColor } from "../../utils/progressPalette";
+import {
+  dataVizColor,
+  seriesColors,
+  seriesDashPattern,
+  toneColor,
+  toneSoftColor,
+} from "../../utils/progressPalette";
 import { toPersianDigits } from "@/src/utils/digits";
 
 type RendererProps = {
@@ -189,50 +195,136 @@ function buildPath(values: Array<number | null>, xFor: (i: number) => number, yF
   return segments.join(" ");
 }
 
+/** Persian value text for the touch readout (same rounding as the axis). */
+function readoutValue(value: number): string {
+  return toPersianDigits(String(Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10));
+}
+
 /** Multiple series (e.g. systolic + diastolic) as lines. */
 export function LineRenderer({ model, width, height = 150 }: RendererProps) {
   const theme = useAppTheme();
+  const styles = createStyles(theme);
   const { geo, yFor, xFor } = useScales(model, width, height);
   const colors = seriesColors(theme, model.series.length);
   const showDots = model.categories.length <= 45;
+  // §42/A — the touch readout: one tap pins the nearest day; a second tap on
+  // the same column releases it. The series stay named in TEXT in the readout,
+  // so the values never depend on telling colors apart.
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const selectFromPress = (locationX: number) => {
+    const bandCount = Math.max(1, model.categories.length);
+    const index = Math.floor((locationX - geo.innerStart) / (geo.plotWidth / bandCount));
+    const clamped = Math.min(bandCount - 1, Math.max(0, index));
+    setSelected((current) => (current === clamped ? null : clamped));
+  };
+
+  const selectedX = selected != null ? xFor(selected) : null;
 
   return (
-    <Svg width={width} height={height}>
-      <GridLines geo={geo} yFor={yFor} model={model} theme={theme} />
-      <ReferenceBand model={model} geo={geo} yFor={yFor} theme={theme} />
-      {model.series.map((series, seriesIndex) => {
-        const stroke = colors[seriesIndex % colors.length];
-        const dots = series.values
-          .map((value, index) => ({ value, index }))
-          .filter((entry): entry is { value: number; index: number } => typeof entry.value === "number");
-        return (
-          <G key={series.id}>
-            <Path
-              d={buildPath(series.values, xFor, yFor)}
-              stroke={stroke}
-              strokeWidth={2}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+    <View>
+      {selected != null ? (
+        <View
+          style={styles.readout}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`مقادیر در ${model.categories[selected]}: ${model.series
+            .map((series) => {
+              const value = series.values[selected];
+              return `${series.label} ${typeof value === "number" ? readoutValue(value) : "بدون داده"}`;
+            })
+            .join("، ")}`}
+        >
+          {model.series.map((series) => {
+            const value = series.values[selected];
+            const stroke = colors[model.series.indexOf(series) % colors.length];
+            return (
+              <View key={series.id} style={styles.readoutItem}>
+                <View style={[styles.readoutDot, { backgroundColor: stroke }]} />
+                <AppText variant="captionSm" color="secondary">
+                  {series.label}{" "}
+                  <AppText variant="captionSm" weight="semibold">
+                    {typeof value === "number" ? readoutValue(value) : "—"}
+                  </AppText>
+                  {model.unit ? ` ${model.unit}` : ""}
+                </AppText>
+              </View>
+            );
+          })}
+          <AppText variant="captionSm" color="tertiary">
+            {model.categories[selected]}
+          </AppText>
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityLabel="نمودار؛ برای دیدن مقادیر هر روز، روی آن بزنید"
+        accessibilityRole="imagebutton"
+        onPress={(event) => selectFromPress(event.nativeEvent.locationX)}
+        style={{ width, height }}
+      >
+        <Svg width={width} height={height}>
+          <GridLines geo={geo} yFor={yFor} model={model} theme={theme} />
+          <ReferenceBand model={model} geo={geo} yFor={yFor} theme={theme} />
+          {selectedX != null ? (
+            <Line
+              x1={selectedX}
+              y1={geo.innerTop}
+              x2={selectedX}
+              y2={geo.innerBottom}
+              stroke={theme.colors.border.strong}
+              strokeWidth={1}
+              strokeDasharray="2 3"
             />
-            {showDots
-              ? dots.map((dot) => (
+          ) : null}
+          {model.series.map((series, seriesIndex) => {
+            const stroke = colors[seriesIndex % colors.length];
+            const dash = seriesDashPattern(seriesIndex);
+            const dots = series.values
+              .map((value, index) => ({ value, index }))
+              .filter((entry): entry is { value: number; index: number } => typeof entry.value === "number");
+            const pinned = selected != null && typeof series.values[selected] === "number"
+              ? { cx: xFor(selected), cy: yFor(series.values[selected] as number) }
+              : null;
+            return (
+              <G key={series.id}>
+                <Path
+                  d={buildPath(series.values, xFor, yFor)}
+                  stroke={stroke}
+                  strokeWidth={2}
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={dash}
+                />
+                {showDots
+                  ? dots.map((dot) => (
+                      <Circle
+                        key={`${series.id}-${dot.index}`}
+                        cx={xFor(dot.index)}
+                        cy={yFor(dot.value)}
+                        r={model.categories.length > 20 ? 2 : 3}
+                        fill={stroke}
+                        stroke={theme.colors.background.surface}
+                        strokeWidth={1.5}
+                      />
+                    ))
+                  : null}
+                {pinned ? (
                   <Circle
-                    key={`${series.id}-${dot.index}`}
-                    cx={xFor(dot.index)}
-                    cy={yFor(dot.value)}
-                    r={model.categories.length > 20 ? 2 : 3}
+                    cx={pinned.cx}
+                    cy={pinned.cy}
+                    r={4.5}
                     fill={stroke}
                     stroke={theme.colors.background.surface}
-                    strokeWidth={1.5}
+                    strokeWidth={2}
                   />
-                ))
-              : null}
-          </G>
-        );
-      })}
-      <XAxis model={model} geo={geo} xFor={xFor} />
-    </Svg>
+                ) : null}
+              </G>
+            );
+          })}
+          <XAxis model={model} geo={geo} xFor={xFor} />
+        </Svg>
+      </Pressable>
+    </View>
   );
 }
 
@@ -485,4 +577,14 @@ const createStyles = (theme: AppTheme) =>
     distributionPercent: { minWidth: 34 },
     gaugeWrapper: { alignItems: "center", justifyContent: "center", paddingVertical: theme.spacing.xs },
     gaugeCenter: { position: "absolute", alignItems: "center", justifyContent: "center" },
+    // §42/A — the touch readout row: named values in text, above the plot.
+    readout: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      paddingBottom: theme.spacing.xs,
+    },
+    readoutItem: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing[4] },
+    readoutDot: { width: 8, height: 8, borderRadius: theme.radius.pill },
   });

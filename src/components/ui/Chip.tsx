@@ -1,7 +1,7 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { AppIcon, IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
@@ -14,6 +14,13 @@ type ChipProps = {
   size?: ChipSize;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
+  /**
+   * §24/A — when provided the chip becomes pressable (role=button) — e.g.
+   * recent-search chips. Omitted → exactly the display-only badge as before.
+   */
+  onPress?: () => void;
+  /** Screen-reader label when it must differ from the visible label. */
+  accessibilityLabel?: string;
 };
 
 export function Chip({
@@ -22,6 +29,8 @@ export function Chip({
   size = "md",
   icon,
   style,
+  onPress,
+  accessibilityLabel,
 }: ChipProps) {
   const theme = useAppTheme();
 
@@ -64,20 +73,28 @@ export function Chip({
 
   const selectedColors = colorMap[variant];
 
-  return (
-    <View
-      style={[
-        {
-          alignSelf: "flex-start",
-          flexDirection: "row",
-          alignItems: "center",
-          borderRadius: theme.radius.pill,
-          backgroundColor: selectedColors.backgroundColor,
-        },
-        sizeMap[size],
-        style,
-      ]}
-    >
+  const chrome = [
+    {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      borderRadius: theme.radius.pill,
+      backgroundColor: selectedColors.backgroundColor,
+    },
+    sizeMap[size],
+    // The pressable chrome carries its own padding; keep the touch target at
+    // the accessibility minimum without changing the visual size.
+    onPress
+      ? {
+          minHeight: theme.accessibility.touchTarget,
+          justifyContent: "center",
+        }
+      : null,
+    style,
+  ] as StyleProp<ViewStyle>;
+
+  const content = (
+    <>
       {icon ? (
         <View style={{ marginEnd: theme.spacing[4] }}>
           <AppIcon
@@ -94,6 +111,21 @@ export function Chip({
       >
         {label}
       </AppText>
-    </View>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        style={({ pressed }) => [chrome, pressed && { opacity: theme.motion.pressed.opacity }]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={chrome}>{content}</View>;
 }

@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -16,6 +16,8 @@ import { ContentCoverImage } from "../components/ContentCoverImage";
 import { ContentCardSkeleton } from "../components/ContentCardSkeleton";
 import { ContentStateView } from "../components/ContentStateViews";
 import { useSavedContent } from "../hooks/useContentQueries";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
+import { useMotion } from "@/src/lib/motion/accessibility";
 import { formatPersianDate, formatReadingMinutes } from "../model/contentBody";
 import { openArticle } from "../model/contentNavigation";
 
@@ -38,6 +40,11 @@ export function SavedScreen({ navigation }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const saved = useSavedContent();
+  // §14/A — the row plays its exit (fade) BEFORE the delete lands, so the
+  // list never shows a row that is already gone on the server. The wait is
+  // the motion TOKEN, never a bare number.
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const exitMs = useMotion().duration("normal");
 
   const unsave = useCallback(
     async (row: ContentSavedRow) => {
@@ -50,6 +57,19 @@ export function SavedScreen({ navigation }: Props) {
       }
     },
     [saved],
+  );
+
+  const requestUnsave = useCallback(
+    (row: ContentSavedRow) => {
+      if (removingId) return;
+      setRemovingId(row.id);
+      // One exit duration of graceful removal, then the real delete.
+      setTimeout(() => {
+        void unsave(row);
+        setRemovingId(null);
+      }, exitMs);
+    },
+    [removingId, unsave, exitMs],
   );
 
   const state: "loading" | "empty" | "error" | "ready" = saved.isPending
@@ -86,7 +106,16 @@ export function SavedScreen({ navigation }: Props) {
           keyExtractor={(row) => row.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => <SavedRow row={item} onUnsave={() => void unsave(item)} />}
+          renderItem={({ item }) =>
+            // Conditional unmount (not `visible={false}`): Reanimated plays
+            // `exiting` on the removed view's snapshot — the row fades OUT
+            // before the refetch drops it from data.
+            removingId !== item.id ? (
+              <AnimatedView enter="none" exit="fade" duration="normal">
+                <SavedRow row={item} onUnsave={() => requestUnsave(item)} />
+              </AnimatedView>
+            ) : null
+          }
         />
       )}
     </Screen>

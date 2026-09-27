@@ -18,9 +18,15 @@ import { MAIN_TABS } from "./mainTabs";
 import { BottomTabsNavigator } from "./navigators/BottomTabsNavigator";
 
 let mockTheme = lightTheme;
+/** §28/A — the unread count feeding the Today tab badge (mutated per test). */
+let mockUnreadCount = 0;
 
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
+}));
+
+jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({
+  useUnreadCount: () => ({ data: mockUnreadCount }),
 }));
 
 /**
@@ -111,5 +117,21 @@ describe("BottomTabsNavigator", () => {
     fireEvent.press(screen.getByText("پروفایل"));
 
     expect(screen.getByTestId("AccountStackNavigator-body")).toBeTruthy();
+  });
+});
+
+describe("Today tab unread badge (§28/A)", () => {
+  it("shows no badge when everything is read", () => {
+    mockUnreadCount = 0;
+    const { toJSON } = renderBar();
+    expect(JSON.stringify(toJSON())).not.toContain("tabBarBadge");
+  });
+
+  it("carries the unread count on the Today tab when one exists", () => {
+    mockUnreadCount = 3;
+    const { toJSON } = renderBar();
+    // React Navigation renders the badge as the count text inside the tab.
+    const texts = textOrder(toJSON());
+    expect(texts).toContain("3");
   });
 });

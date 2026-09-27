@@ -39,6 +39,13 @@ export const STORAGE_KEYS = {
    * never leak across accounts; discarded on load when the owner differs.
    */
   ONBOARDING_DRAFT: "salamat.onboarding_draft",
+
+  /**
+   * §24/A — device-scoped recent help-search terms (most-recent first, capped).
+   * Not secret, not account-scoped: it is a convenience mirror of what this
+   * install typed into the help search, never a profile fact.
+   */
+  RECENT_SEARCHES: "salamat.recent_searches",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

@@ -6,7 +6,7 @@
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Illustration, type IllustrationName } from "@/src/components/illustration";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -26,6 +26,14 @@ type Props = {
   illustration?: IllustrationName;
   actionLabel?: string;
   onAction?: () => void;
+  /**
+   * §16/A — a SECOND path for empty states where the primary CTA is not the
+   * user's only real option (e.g. "add a plan" vs "go back to today").
+   * Rendered as a quiet text link under the primary CTA; wired only where an
+   * in-app destination genuinely exists — never as decoration.
+   */
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
 };
 
 export function EmptyState({
@@ -35,6 +43,8 @@ export function EmptyState({
   illustration,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -77,6 +87,22 @@ export function EmptyState({
           <Button title={actionLabel} variant="ghost" size="sm" onPress={onAction} />
         </>
       ) : null}
+      {secondaryActionLabel && onSecondaryAction ? (
+        <>
+          <Spacer size={8} />
+          <Pressable
+            onPress={onSecondaryAction}
+            hitSlop={8}
+            style={({ pressed }) => [styles.secondaryAction, pressed && { opacity: theme.motion.pressed.opacity }]}
+            accessibilityRole="button"
+            accessibilityLabel={secondaryActionLabel}
+          >
+            <AppText variant="bodySm" style={{ color: theme.colors.action.primary }}>
+              {secondaryActionLabel}
+            </AppText>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -96,5 +122,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.action.primaryFaint,
+    },
+    // §16/A — the quiet second path: readable text at the standard touch-target
+    // minimum, centered under the primary CTA (RTL-safe: plain centering).
+    secondaryAction: {
+      minHeight: theme.accessibility.touchTarget,
+      paddingHorizontal: theme.spacing.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
   });

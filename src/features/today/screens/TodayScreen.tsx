@@ -177,6 +177,8 @@ export function TodayScreen() {
             message="از بخش درمان می‌توانید برنامه‌های خود را اضافه کنید."
             actionLabel="رفتن به برنامه‌های درمان"
             onAction={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
+            secondaryActionLabel="بازگشت به امروز"
+            onSecondaryAction={() => setSelectedDate(new Date())}
           />
         );
       }

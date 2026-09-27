@@ -2,6 +2,8 @@ import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
+
+import { navigationRef } from "@/src/navigation/navigationRef";
 import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
@@ -275,6 +277,8 @@ export function MedicationDetailScreen() {
           icon="Pill"
           title="این دارو در فهرست شما پیدا نشد"
           message="ممکن است این دارو حذف شده باشد. فهرست داروها را از صفحه درمان بررسی کنید."
+          actionLabel="رفتن به فهرست درمان"
+          onAction={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
         />
       </DetailShell>
     );
