@@ -25,7 +25,17 @@ export interface CreateSymptomPlanDto {
   cycle_off_days?: number;
   start_date: string;
   end_date?: string;
-  symptoms: string[];
+  /**
+   * B-FIX — the backend's `CreateSymptomPlanDto.symptoms` is
+   * `SymptomPlanItemInput[]` (`{ symptom_id, severity? }`), NOT bare uuid
+   * strings. Sending strings was a guaranteed 400 on every symptom plan.
+   */
+  symptoms: SymptomPlanItemInput[];
+}
+
+export interface SymptomPlanItemInput {
+  symptom_id: string;
+  severity?: number;
 }
 
 export interface SymptomLogItemInput {

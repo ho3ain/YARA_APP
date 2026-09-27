@@ -186,7 +186,11 @@ export function ReminderReviewScreen() {
         const planPayload = {
           patient_id: finalDraft.recipient?.id,
           frequency_type: freq as any,
-          symptoms: [symptom.symptomId],
+          // B-FIX — real contract: the backend's CreateSymptomPlanDto expects
+          // items ({ symptom_id }), not bare uuid strings. Bare strings made
+          // EVERY symptom-plan creation a guaranteed 400
+          // («must be either object or array»).
+          symptoms: [{ symptom_id: symptom.symptomId }],
           start_date: new Date().toISOString().split('T')[0],
           frequency_config: {
             reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
