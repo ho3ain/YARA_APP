@@ -305,7 +305,7 @@ describe("Article", () => {
     api.article.mockResolvedValueOnce(articleView());
     renderScreen(<ArticleScreen {...articleProps()} />);
     await waitFor(() => expect(api.recordInteraction).toHaveBeenCalledWith("a-1", { kind: "OPEN", surface: "DETAIL" }, "test-idempotency-key"), WAIT);
-    expect(api.recordInteraction.mock.calls.filter((call) => (call[1] as { kind?: string })?.kind === "OPEN")).toHaveLength(1);
+    expect(api.recordInteraction.mock.calls.filter((call: unknown[]) => (call[1] as { kind?: string })?.kind === "OPEN")).toHaveLength(1);
   });
 
   it("refuses to call a quick visit a read", async () => {
@@ -390,6 +390,85 @@ describe("Saved", () => {
     fireEvent.press(await screen.findByText("حذف", WAIT));
     await waitFor(() => expect(api.unsave).toHaveBeenCalledWith("a-1", "test-idempotency-key"), WAIT);
     await waitFor(() => expect(api.saved.mock.calls.length).toBeGreaterThan(1), WAIT);
+  });
+
+  // The toast HOST is mocked in this suite; the Undo action reaches it inside
+  // `Toast.show` options. These helpers press it the way the real host would.
+  const undoToastCall = () =>
+    (Toast.show as jest.Mock).mock.calls
+      .map((call: unknown[]) => call[0] as { props?: { actionLabel?: string; onActionPress?: () => void } })
+      .filter((options: { props?: { actionLabel?: string } }) => options?.props?.actionLabel === "بازگردانی")
+      .at(-1);
+
+  const pressUndo = () => {
+    const call = undoToastCall();
+    expect(call).toBeTruthy();
+    call?.props?.onActionPress?.();
+  };
+
+  it("offers Undo after a real delete, with the 7s undo window (B1)", async () => {
+    api.saved.mockResolvedValue([savedRow()]);
+    api.unsave.mockResolvedValueOnce({ removed: 1 });
+    api.save.mockResolvedValueOnce({ added: 1 });
+    renderScreen(<SavedScreen {...savedProps()} />);
+    fireEvent.press(await screen.findByText("حذف", WAIT));
+    await waitFor(() => expect(undoToastCall()).toBeTruthy(), WAIT);
+    expect((Toast.show as jest.Mock).mock.calls.at(-1)?.[0]).toMatchObject({
+      visibilityTime: 7000,
+    });
+    pressUndo();
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("a-1", "test-idempotency-key"), WAIT);
+    await waitFor(() => expect(api.saved.mock.calls.length).toBeGreaterThan(1), WAIT);
+    await waitFor(() =>
+      expect((Toast.show as jest.Mock).mock.calls.at(-1)?.[0]).toMatchObject({ type: "success" }), WAIT);
+  });
+
+  it("says the truth when a restore fails, and re-reads the server state (B1)", async () => {
+    // Queue order matters: load #1 = the saved row; the refetch AFTER the
+    // failed restore = the server's truth (empty). Later loads keep the row.
+    api.saved.mockResolvedValueOnce([savedRow()]);
+    api.saved.mockResolvedValueOnce([]);
+    api.unsave.mockResolvedValueOnce({ removed: 1 });
+    api.save.mockRejectedValueOnce(new Error("offline"));
+    renderScreen(<SavedScreen {...savedProps()} />);
+    fireEvent.press(await screen.findByText("حذف", WAIT));
+    await waitFor(() => expect(undoToastCall()).toBeTruthy(), WAIT);
+    pressUndo();
+    await waitFor(() =>
+      expect((Toast.show as jest.Mock).mock.calls.at(-1)?.[0]).toMatchObject({
+        type: "error",
+        text1: "بازگردانی انجام نشد.",
+      }), WAIT);
+    await waitFor(() => expect(api.saved.mock.calls.length).toBeGreaterThan(2), WAIT);
+  });
+
+  it("ignores a second restore tap while one is in flight (B1 double-guard)", async () => {
+    api.saved.mockResolvedValue([savedRow()]);
+    api.unsave.mockResolvedValueOnce({ removed: 1 });
+    let resolveRestore: (v: unknown) => void = () => undefined;
+    api.save.mockImplementationOnce(() => new Promise((resolve) => { resolveRestore = resolve; }));
+    renderScreen(<SavedScreen {...savedProps()} />);
+    fireEvent.press(await screen.findByText("حذف", WAIT));
+    await waitFor(() => expect(undoToastCall()).toBeTruthy(), WAIT);
+    pressUndo();
+    pressUndo();
+    resolveRestore({});
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1), WAIT);
+  });
+
+  it("shows the honest delete failure when the delete itself fails (B1)", async () => {
+    (Toast.show as jest.Mock).mockClear();
+    api.saved.mockResolvedValue([savedRow()]);
+    api.unsave.mockRejectedValueOnce(new Error("offline"));
+    renderScreen(<SavedScreen {...savedProps()} />);
+    fireEvent.press(await screen.findByText("حذف", WAIT));
+    await waitFor(() =>
+      expect((Toast.show as jest.Mock).mock.calls.at(-1)?.[0]).toMatchObject({
+        type: "error",
+        text1: "حذف از فهرست انجام نشد.",
+      }), WAIT);
+    // No undo door is offered for a delete that never happened.
+    expect(undoToastCall()).toBeUndefined();
   });
 });
 

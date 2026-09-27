@@ -18,6 +18,8 @@ import { ContentStateView } from "../components/ContentStateViews";
 import { useSavedContent } from "../hooks/useContentQueries";
 import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { useMotion } from "@/src/lib/motion/accessibility";
+import { useRef } from "react";
+import { TOAST_VISIBILITY_MS } from "@/src/components/feedback/toastConfig";
 import { formatPersianDate, formatReadingMinutes } from "../model/contentBody";
 import { openArticle } from "../model/contentNavigation";
 
@@ -46,22 +48,60 @@ export function SavedScreen({ navigation }: Props) {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const exitMs = useMotion().duration("normal");
 
-  const unsave = useCallback(
-    async (row: ContentSavedRow) => {
+  // B1 — Undo, server-first and guarded. The delete is REAL (the server has
+  // removed the row before the toast appears); «بازگردانی» restores it through
+  // the save endpoint and re-reads the server's truth. Guards: a generation
+  // counter blocks STALE undo closures (a toast from a previous delete), and a
+  // single-flight ref blocks double-restore. Nothing here fakes success: a
+  // failed restore says so and re-reads the server state.
+  const undoGeneration = useRef(0);
+  const restoreInFlight = useRef(false);
+
+  const restoreSaved = useCallback(
+    async (row: ContentSavedRow, generation: number) => {
+      if (generation !== undoGeneration.current) return; // stale undo toast
+      if (restoreInFlight.current) return; // double-restore guard
+      restoreInFlight.current = true;
       try {
-        await contentApi.unsave(row.target_id, uuidv4());
-        Toast.show({ type: "info", text1: "از فهرست ذخیره‌شده‌ها حذف شد." });
-        void saved.refetch();
+        await contentApi.save(row.target_id, uuidv4());
+        await saved.refetch();
+        Toast.show({ type: "success", text1: "بازگردانی شد." });
       } catch (error) {
-        Toast.show({ type: "error", text1: contentUserMessage(error, "حذف از فهرست انجام نشد.") });
+        // Honest failure: name it, then show the SERVER's state, not a guess.
+        Toast.show({ type: "error", text1: contentUserMessage(error, "بازگردانی انجام نشد.") });
+        await saved.refetch();
+      } finally {
+        restoreInFlight.current = false;
       }
     },
     [saved],
   );
 
+  const unsave = useCallback(
+    async (row: ContentSavedRow) => {
+      const generation = ++undoGeneration.current;
+      try {
+        await contentApi.unsave(row.target_id, uuidv4());
+        await saved.refetch();
+        Toast.show({
+          type: "info",
+          text1: "از فهرست ذخیره‌شده‌ها حذف شد.",
+          visibilityTime: TOAST_VISIBILITY_MS.undo,
+          props: {
+            actionLabel: "بازگردانی",
+            onActionPress: () => void restoreSaved(row, generation),
+          },
+        });
+      } catch (error) {
+        Toast.show({ type: "error", text1: contentUserMessage(error, "حذف از فهرست انجام نشد.") });
+      }
+    },
+    [saved, restoreSaved],
+  );
+
   const requestUnsave = useCallback(
     (row: ContentSavedRow) => {
-      if (removingId) return;
+      if (removingId) return; // double-delete guard
       setRemovingId(row.id);
       // One exit duration of graceful removal, then the real delete.
       setTimeout(() => {

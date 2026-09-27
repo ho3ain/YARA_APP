@@ -25,6 +25,8 @@ export const TOAST_VISIBILITY_MS = {
   success: 2500,
   info: 3000,
   error: 4000,
+  /** B1 — an undo window: long enough to read, decide, and tap (≈7s). */
+  undo: 7000,
 } as const;
 
 function ThemedToast({
