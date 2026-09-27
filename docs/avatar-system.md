@@ -67,6 +67,25 @@ error toast via the central error mapper; the sheet stays open for retry.
   (`dto/avatar-preset.constants.ts`, mirrors the client list); `null` clears.
   Allowlist spec: `update-patient-profile.dto.spec.ts`.
 
+### Caregiver avatar (B8, full-stack)
+
+- Entity: `Caregiver.avatar_color varchar(7) | null`, `avatar_icon
+  varchar(100) | null` — migration `1797200000000-CaregiverAvatarColumns`,
+  backward-compatible (nullable adds only; existing rows read as default).
+- `UpdateCaregiverProfileDto` reuses the SAME preset constants
+  (`dto/avatar-preset.constants.ts`) and the same anchored validators as the
+  patient — one allowlist contract, no parallel system.
+- Service whitelist (`caregivers.service.ts`): `{first_name, last_name,
+  relationship_to_patient, profile_picture_url, avatar_color, avatar_icon}` —
+  the avatar fields ride the existing caregiver PATCH.
+- **Object-level authorization:** the caregiver row is pre-scoped by the
+  caller's `user_id` before any write — a caregiver can only ever mutate
+  their own record.
+- FE: `useUpdateCaregiverAvatar` (server-first, invalidates
+  `["account","caregiver-profile","me"]`); `ProfileHomeScreen` routes the
+  confirm by `identity.editTarget` and never touches the patient's
+  `setSelfPatient` on the caregiver path.
+
 ## Privacy
 
 The avatar is two short strings rendered on-device from the existing icon
