@@ -13,6 +13,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
 import { ProfileEntryRow } from "../components/ProfileEntryRow";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
+import { useStaggerDelay } from "@/src/lib/motion/choreography";
 import { AvatarPickerSheet } from "@/src/components/avatar/AvatarPickerSheet";
 import { celebrate } from "@/src/lib/celebration";
 import { normalizeAvatarValue } from "@/src/lib/avatar/avatarValidation";
@@ -198,6 +200,7 @@ export function ProfileHomeScreen() {
           />
         )}
 
+        <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
         <ProfileProgressCard
           state={progress.state}
           summary={progress.summary}
@@ -209,6 +212,7 @@ export function ProfileHomeScreen() {
           onRetry={() => void progress.refetch()}
           onRecord={openToday}
         />
+        </AnimatedView>
 
         {/* A row, not a card: settings is reachable, and it is not news. */}
         <View style={styles.settings}>
@@ -228,6 +232,7 @@ export function ProfileHomeScreen() {
           />
         </View>
 
+        <AnimatedView enter="fadeUp" delay={useStaggerDelay(2)}>
         {/*
           The two things a reader keeps, rather than the two things a reader reads: their own
           saved articles and their own journey enrolments. Both are the server's lists
@@ -257,10 +262,13 @@ export function ProfileHomeScreen() {
             onPress={openMyJourneys}
           />
         </View>
+        </AnimatedView>
 
+        <AnimatedView enter="fadeUp" delay={useStaggerDelay(3)}>
         <View style={styles.proBlock}>
           <ProfileProCard onOpen={openPro} />
         </View>
+        </AnimatedView>
       </View>
       <AvatarPickerSheet
         visible={isAvatarPickerOpen}

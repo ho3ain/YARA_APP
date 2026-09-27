@@ -8,12 +8,19 @@ import type {
 } from "react-native";
 import { TextInput, View } from "react-native";
 import { AppIcon, IconName } from "./AppIcon";
+import { Spinner } from "./Spinner";
 import { AppText } from "./AppText";
 
 type InputProps = TextInputProps & {
   label?: string;
   error?: string;
   hint?: string;
+  /**
+   * Busy (A-§14): a value is being checked/looked up — shows the canonical
+   * spinner in the field and blocks editing. Distinct from `disabled`: the
+   * field reads as "working", not "off".
+   */
+  loading?: boolean;
   /**
    * Success state (P1-6 §4): a check glyph + semantic success border. Purely
    * presentational — the caller owns when a field counts as valid.
@@ -39,6 +46,7 @@ export function Input({
   label,
   error,
   hint,
+  loading = false,
   success = false,
   readOnly = false,
   leftIcon,
@@ -124,6 +132,7 @@ export function Input({
           placeholderTextColor={theme.colors.text.tertiary}
           accessibilityLabel={props.accessibilityLabel ?? label}
           accessibilityState={{
+            busy: loading || undefined,
             disabled: isDisabled || undefined,
             // RN maps this to the platform "invalid/readonly" semantics where
             // supported; the error text below is role=alert for TalkBack.
@@ -152,6 +161,12 @@ export function Input({
             inputStyle,
           ]}
         />
+
+        {loading ? (
+          <View style={{ marginStart: theme.spacing[8] }}>
+            <Spinner />
+          </View>
+        ) : null}
 
         {showSuccessCheck ? (
           <View style={{ marginStart: theme.spacing[8] }}>

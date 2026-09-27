@@ -199,7 +199,13 @@ export function QRScannerView({ onScanned, onCancel, onEnterCode }: Props) {
   return (
     <View style={styles.cameraContainer}>
       <CameraView
-        style={StyleSheet.absoluteFillObject}
+        style={{
+          position: "absolute",
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+        }}
         facing="back"
         onBarcodeScanned={handleBarcode}
         barcodeScannerSettings={{
@@ -241,7 +247,11 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.background.primary,
     },
     overlay: {
-      ...StyleSheet.absoluteFillObject,
+      position: "absolute",
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
       alignItems: "center",
       justifyContent: "center",
     },

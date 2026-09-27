@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
+import { useScrollToTop } from "@react-navigation/native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -58,6 +59,12 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const rows = useMemo(() => toRows(days), [days]);
 
+  // §23/A — tapping the tab again scrolls back to the newest entry
+  // (React Navigation's blessed wiring; native behavior, no custom code).
+  const listRef = React.useRef<FlatList>(null);
+  useScrollToTop(listRef);
+
+
   if (!rows.length) {
     return (
       <EmptyState
@@ -68,8 +75,18 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
     );
   }
 
+  // §23/A — day headers stick while their day scrolls past: the timeline keeps
+  // its temporal anchor on screen (stickyHeaderIndices accepts the computed
+  // positions; RN swaps them as each group scrolls out of view).
+  const stickyIndexes = rows
+    .map((row, index) => (row.type === "header" ? index : -1))
+    .filter((index) => index >= 0);
+
   return (
     <FlatList
+      ref={listRef}
+      stickyHeaderIndices={stickyIndexes}
+
       ListHeaderComponent={
         <View style={styles.summary}>
           <AppText variant="captionMd" color="tertiary">

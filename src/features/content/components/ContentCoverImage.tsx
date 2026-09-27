@@ -1,6 +1,8 @@
 import { Image } from "expo-image";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 /**
@@ -24,6 +26,9 @@ type Props = {
 
 export function ContentCoverImage({ uri, accessibilityLabel, height = 168 }: Props) {
   const theme = useAppTheme();
+  // §39/A — a failed download is a STATE, not a silent blank: the panel keeps
+  // the card's rhythm and names itself for the screen reader.
+  const [failed, setFailed] = useState(false);
 
   const styles = useMemo(
     () =>
@@ -36,22 +41,44 @@ export function ContentCoverImage({ uri, accessibilityLabel, height = 168 }: Pro
           backgroundColor: theme.colors.background.surface,
         },
         image: { width: "100%", height: "100%" },
+        fallback: {
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: theme.colors.background.secondary,
+        },
       }),
     [theme, height],
   );
 
+  const showImage = uri !== null && uri !== undefined && !failed;
+
   return (
     <View style={styles.frame} accessibilityLabel={accessibilityLabel}>
-      {uri ? (
+      {showImage ? (
         <Image
           source={{ uri }}
           style={styles.image}
           contentFit="cover"
           transition={150}
-          placeholder={{ blurhash: undefined }}
+          placeholder={{ blurhash: "y=L.R*00-;t7IVofWBj[~qWBayof" }}
+          onError={() => setFailed(true)}
+          accessibilityLabel={accessibilityLabel}
           recyclingKey={uri}
+          testID="content-cover-image"
         />
-      ) : null}
+      ) : (
+        <View
+          style={styles.fallback}
+          testID={failed ? "content-cover-failed" : "content-cover-empty"}
+        >
+          <AppIcon
+            name={failed ? "ImageOff" : "FileImage"}
+            size={28}
+            color={theme.colors.text.tertiary}
+          />
+        </View>
+      )}
     </View>
   );
 }

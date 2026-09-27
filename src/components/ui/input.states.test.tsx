@@ -4,10 +4,14 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
 
 import { Input } from "./Input";
+import { Spinner } from "./Spinner";
 
 // Input → AppIcon → lucide-react-native (ESM baseline) — stub icons.
 jest.mock("./AppIcon", () => ({
   AppIcon: () => null,
+}));
+jest.mock("./Spinner", () => ({
+  Spinner: () => "Spinner",
 }));
 
 /**
@@ -112,5 +116,25 @@ describe("Input state system (P1-6)", () => {
   it("labels the field for screen readers from the label prop", () => {
     const { getByLabelText } = render(<Input label="وزن" placeholder="مقدار" />);
     expect(getByLabelText("وزن")).toBeTruthy();
+  });
+});
+
+describe("Input busy state (A-§14)", () => {
+  it("shows the spinner and announces busy while checking a value", () => {
+    const { getByPlaceholderText, UNSAFE_getByType } = render(
+      <Input label="کد ملی" placeholder="مقدار" loading />,
+    );
+    UNSAFE_getByType(Spinner);
+    expect(getByPlaceholderText("مقدار").props.accessibilityState).toMatchObject({
+      busy: true,
+    });
+  });
+
+  it("does not announce busy when idle", () => {
+    const { getByPlaceholderText } = render(
+      <Input label="کد ملی" placeholder="مقدار" />,
+    );
+    const state = getByPlaceholderText("مقدار").props.accessibilityState ?? {};
+    expect(state.busy).toBeUndefined();
   });
 });

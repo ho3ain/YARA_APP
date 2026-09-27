@@ -6,8 +6,8 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { useMemo } from "react";
 import { View, StyleSheet, Pressable, FlatList } from "react-native";
+import { useNavigation, useScrollToTop } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
-import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
 import type { TodayStackParamList } from "@/src/navigation/types";
@@ -36,6 +36,9 @@ export function MessagesScreen() {
   } = useNotifications();
 
   const markAsReadMutation = useMarkAsRead();
+  // §23/A — re-tapping the tab scrolls the newest notification back into view.
+  const listRef = React.useRef<FlatList>(null);
+  useScrollToTop(listRef);
 
   const notifications = useMemo(() => {
     return data?.pages.flatMap(page => page.data) || [];
@@ -144,6 +147,7 @@ export function MessagesScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={notifications}
           keyExtractor={(item) => item.notification_id}
           renderItem={renderItem}

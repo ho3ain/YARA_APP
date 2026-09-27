@@ -66,6 +66,10 @@ jest.mock("@/src/theme/useAppTheme", () => ({
 }));
 
 jest.mock("@react-navigation/native", () => ({
+  // §23/A — ProgressListView wires `useScrollToTop` (package-root import → this
+  // mock). Stub it as a no-op: the real hook subscribes to tab-press via an
+  // internal context no test mounts; native behavior is the library's to test.
+  useScrollToTop: () => {},
   createNavigationContainerRef: () => ({ isReady: () => true }),
   useNavigation: () => ({
     navigate: (...args: unknown[]) => mockNavigate(...args),

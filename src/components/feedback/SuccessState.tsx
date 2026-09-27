@@ -2,6 +2,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 
@@ -29,13 +30,17 @@ export function SuccessState({ title, message, actionLabel, onActionPress }: Pro
     // state (§5.7): TalkBack hears the title the moment it appears. The
     // haptic/visual celebration never replaces this text.
     <View style={styles.container} accessibilityLiveRegion="polite">
-      <View style={styles.iconBox}>
-        <AppIcon
-          name="CircleCheck"
-          size={theme.icons.xl}
-          color={theme.colors.status.success}
-        />
-      </View>
+      {/* §18/A — the confirmation glyph settles with one restrained pop; the
+          meaning still lives in the live-region text, never the animation. */}
+      <AnimatedView enter="pop" duration="normal">
+        <View style={styles.iconBox}>
+          <AppIcon
+            name="CircleCheck"
+            size={theme.icons.xl}
+            color={theme.colors.status.success}
+          />
+        </View>
+      </AnimatedView>
       <AppText variant="headingMd" align="center">
         {title}
       </AppText>

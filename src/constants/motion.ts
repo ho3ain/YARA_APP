@@ -92,6 +92,23 @@ export const motion = {
     scale: 0.98,
   },
 
+  /**
+   * Choreography (P5-57 — A-bucket): the stagger vocabulary for multi-element
+   * entrances. A screen enters as ONE composition — elements appear in
+   * reading order with a fixed step, never at random delays. Consumers never
+   * hardcode these numbers: `useStaggerDelay(index)` (lib/motion) resolves
+   * them, and reduced motion collapses every delay to 0 (simultaneous
+   * entrance, P2 §57).
+   */
+  choreography: {
+    /** Delay before the first element after its parent committed. */
+    staggerBase: 60,
+    /** Additional delay per subsequent element in reading order. */
+    staggerStep: 70,
+    /** Hard cap — beyond ~4 elements the tail must not feel slow. */
+    staggerCap: 240,
+  },
+
   /** Sheet drag thresholds (gesture category — P2 §31). */
   gesture: {
     /** Downward travel (px) past which a release dismisses the sheet. */

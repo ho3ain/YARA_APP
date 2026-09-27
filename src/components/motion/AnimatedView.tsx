@@ -35,6 +35,8 @@ type AnimatedViewProps = {
   exit?: ExitPreset;
   /** Duration token name. Default: "normal". */
   duration?: DurationName;
+  /** Entrance delay in ms — ALWAYS from `useStaggerDelay(index)` (P5-57). */
+  delay?: number;
   /** When false the children are not rendered at all (simple toggle). */
   visible?: boolean;
 };
@@ -45,6 +47,7 @@ export function AnimatedView({
   enter = "fade",
   exit = "fade",
   duration: durationName = "normal",
+  delay = 0,
   visible = true,
 }: AnimatedViewProps) {
   const motion = useMotion();
@@ -52,6 +55,7 @@ export function AnimatedView({
   const entering = enterPreset(enter, {
     duration: motion.duration(durationName),
     reduced: motion.reduced,
+    delayMs: delay,
   });
   const exiting = exitPreset(exit, {
     duration: motion.duration(durationName),

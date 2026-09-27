@@ -8,6 +8,7 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { useNetInfo } from "@react-native-community/netinfo";
 import {
@@ -238,6 +239,9 @@ export function ProgressScreen() {
       />
 
       <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
+
+      {/* §29/A — cached data being revalidated: keep the content, say it is refreshing. */}
+      {dashboard.isFetching && !dashboard.isLoading ? <StaleIndicator /> : null}
 
       {isConnected === false ? (
         <View style={[styles.offline, { backgroundColor: theme.colors.status.warningSoft }]}>
