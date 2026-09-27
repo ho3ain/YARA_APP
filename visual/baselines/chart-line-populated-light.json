@@ -344,6 +344,7 @@
               "reduceMotionV": "system",
               "randomizeDelay": false,
               "durationV": 250,
+              "delayV": 0,
               "easingV": {}
             },
             "exiting": {

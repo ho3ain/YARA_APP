@@ -13,73 +13,72 @@
     {
       "type": "View",
       "props": {
-        "style": {
-          "width": 80,
-          "height": 80,
-          "borderRadius": 999,
-          "alignItems": "center",
-          "justifyContent": "center",
-          "backgroundColor": "#F1F8EC"
-        }
+        "style": [],
+        "exiting": {
+          "reduceMotionV": "system",
+          "randomizeDelay": false,
+          "durationV": 250,
+          "easingV": {}
+        },
+        "jestAnimatedStyle": {
+          "value": {}
+        },
+        "jestAnimatedProps": {
+          "value": {}
+        },
+        "collapsable": false
       },
       "children": [
         {
-          "type": "RNSVGSvgView",
+          "type": "View",
           "props": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": 32,
-            "height": 32,
-            "fill": "none",
-            "stroke": "#6F9F45",
-            "strokeWidth": 2,
-            "strokeLinecap": "round",
-            "strokeLinejoin": "round",
-            "className": "lucide lucide-circle-check lucide-check-circle-2",
-            "aria-hidden": "true",
-            "focusable": false,
-            "style": [
-              {
-                "backgroundColor": "transparent",
-                "borderWidth": 0
-              },
-              {
-                "width": 32,
-                "height": 32,
-                "flex": 0
-              }
-            ],
-            "bbWidth": 32,
-            "bbHeight": 32,
-            "minX": 0,
-            "minY": 0,
-            "vbWidth": 24,
-            "vbHeight": 24,
-            "align": "xMidYMid",
-            "meetOrSlice": 0
+            "style": {
+              "width": 80,
+              "height": 80,
+              "borderRadius": 999,
+              "alignItems": "center",
+              "justifyContent": "center",
+              "backgroundColor": "#F1F8EC"
+            }
           },
           "children": [
             {
-              "type": "RNSVGGroup",
+              "type": "RNSVGSvgView",
               "props": {
-                "fill": null,
-                "stroke": {
-                  "type": 0,
-                  "payload": 4285505349
-                },
+                "xmlns": "http://www.w3.org/2000/svg",
+                "width": 32,
+                "height": 32,
+                "fill": "none",
+                "stroke": "#6F9F45",
                 "strokeWidth": 2,
-                "strokeLinecap": 1,
-                "strokeLinejoin": 1,
-                "propList": [
-                  "fill",
-                  "stroke",
-                  "strokeWidth",
-                  "strokeLinecap",
-                  "strokeLinejoin"
-                ]
+                "strokeLinecap": "round",
+                "strokeLinejoin": "round",
+                "className": "lucide lucide-circle-check lucide-check-circle-2",
+                "aria-hidden": "true",
+                "focusable": false,
+                "style": [
+                  {
+                    "backgroundColor": "transparent",
+                    "borderWidth": 0
+                  },
+                  {
+                    "width": 32,
+                    "height": 32,
+                    "flex": 0
+                  }
+                ],
+                "bbWidth": 32,
+                "bbHeight": 32,
+                "minX": 0,
+                "minY": 0,
+                "vbWidth": 24,
+                "vbHeight": 24,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
               },
               "children": [
                 {
-                  "type": "RNSVGCircle",
+                  "type": "RNSVGGroup",
                   "props": {
                     "fill": null,
                     "stroke": {
@@ -95,34 +94,56 @@
                       "strokeWidth",
                       "strokeLinecap",
                       "strokeLinejoin"
-                    ],
-                    "cx": "12",
-                    "cy": "12",
-                    "r": "10"
+                    ]
                   },
-                  "children": null
-                },
-                {
-                  "type": "RNSVGPath",
-                  "props": {
-                    "fill": null,
-                    "stroke": {
-                      "type": 0,
-                      "payload": 4285505349
+                  "children": [
+                    {
+                      "type": "RNSVGCircle",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4285505349
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "cx": "12",
+                        "cy": "12",
+                        "r": "10"
+                      },
+                      "children": null
                     },
-                    "strokeWidth": 2,
-                    "strokeLinecap": 1,
-                    "strokeLinejoin": 1,
-                    "propList": [
-                      "fill",
-                      "stroke",
-                      "strokeWidth",
-                      "strokeLinecap",
-                      "strokeLinejoin"
-                    ],
-                    "d": "m16 9-5.5 5.5L8 12"
-                  },
-                  "children": null
+                    {
+                      "type": "RNSVGPath",
+                      "props": {
+                        "fill": null,
+                        "stroke": {
+                          "type": 0,
+                          "payload": 4285505349
+                        },
+                        "strokeWidth": 2,
+                        "strokeLinecap": 1,
+                        "strokeLinejoin": 1,
+                        "propList": [
+                          "fill",
+                          "stroke",
+                          "strokeWidth",
+                          "strokeLinecap",
+                          "strokeLinejoin"
+                        ],
+                        "d": "m16 9-5.5 5.5L8 12"
+                      },
+                      "children": null
+                    }
+                  ]
                 }
               ]
             }
