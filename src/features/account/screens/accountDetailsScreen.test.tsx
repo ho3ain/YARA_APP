@@ -61,7 +61,9 @@ jest.mock("@/src/lib/api/endpoints", () => ({
   },
   // `useLogout` ends the session through the *auth* api, and nothing else.
   authApi: {
-    logout: () => mockLogout(),
+    // B-FIX: logout now carries the stored refresh token (the backend
+    // revokes BY token); the assertion pins the exact argument.
+    logout: (token?: string) => mockLogout(token),
   },
   patientApi: {
     me: jest.fn(),
@@ -73,7 +75,10 @@ jest.mock("@/src/lib/api/endpoints", () => ({
 }));
 
 jest.mock("@/src/lib/storage/secure", () => ({
-  refreshTokenStorage: { clear: () => mockClearRefresh() },
+  refreshTokenStorage: {
+    get: () => Promise.resolve("stored-refresh-token"),
+    clear: () => mockClearRefresh(),
+  },
 }));
 
 const queryClientOptions = {
@@ -197,6 +202,8 @@ describe("the two exits", () => {
 
       await Promise.resolve(buttons[1].onPress?.());
       await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+      // The revocation rides the stored token — not an empty body.
+      expect(mockLogout).toHaveBeenCalledWith("stored-refresh-token");
       expect(mockClearRefresh).toHaveBeenCalledTimes(1);
       expect(useAuthStore.getState().status).toBe("unauthenticated");
     } finally {

@@ -19,7 +19,13 @@ export function useLogout() {
 
   return useCallback(async () => {
     try {
-      await authApi.logout();
+      // Server-first: revoke the refresh token session on the backend, THEN
+      // tear the local session down. The token came from secure storage —
+      // never from a log or a fake. Any API failure must never trap the
+      // user inside their account: the backend's logout is idempotent, and
+      // the local teardown below runs regardless.
+      const stored = await refreshTokenStorage.get();
+      await authApi.logout(stored ?? undefined);
     } catch {
       // Ignore — proceed with local cleanup
     }

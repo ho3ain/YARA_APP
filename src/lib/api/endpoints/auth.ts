@@ -58,7 +58,17 @@ export const authApi = {
   /** GET /auth/me */
   me: () => apiClient.get<MeResponse>(`${AUTH_PREFIX}/me`).then((r) => r.data),
 
-  /** POST /auth/logout (stateless) */
-  logout: () =>
-    apiClient.post<LogoutResponse>(`${AUTH_PREFIX}/logout`).then((r) => r.data),
+  /**
+   * POST /auth/logout (stateless).
+   *
+   * B-FIX: the backend's RefreshTokenDto carries `refresh_token` — the
+   * revocation is BY refresh token, so an empty body can only ever 400
+   * (observed live: every logout was a BAD_REQUEST). The stored token is
+   * sent by the callers (both useLogout hooks); the backend treats
+   * unknown/missing tokens idempotently («already logged out» → 200).
+   */
+  logout: (refresh_token?: string) =>
+    apiClient
+      .post<LogoutResponse>(`${AUTH_PREFIX}/logout`, { refresh_token })
+      .then((r) => r.data),
 };
