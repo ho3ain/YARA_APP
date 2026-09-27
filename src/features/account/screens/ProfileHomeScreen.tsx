@@ -17,13 +17,14 @@ import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { useStaggerDelay } from "@/src/lib/motion/choreography";
 import { AvatarPickerSheet } from "@/src/components/avatar/AvatarPickerSheet";
 import { celebrate } from "@/src/lib/celebration";
+import type { PatientProfile } from "@/src/features/account/types/account.types";
 import { normalizeAvatarValue } from "@/src/lib/avatar/avatarValidation";
 import { describeApiError } from "@/src/lib/api/errorMessages";
 import Toast from "react-native-toast-message";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
 
-import { useUpdatePatientAvatar } from "../hooks/useAccount";
+import { useUpdateCaregiverAvatar, useUpdatePatientAvatar } from "../hooks/useAccount";
 import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
 import { ProfileIdentitySkeleton } from "../components/ProfileSkeleton";
 import { ProfileProCard } from "../components/ProfileProCard";
@@ -70,17 +71,26 @@ export function ProfileHomeScreen() {
   // reaches the existing patient-profile PATCH. Server-first, honest errors:
   // the sheet stays open on failure and the toast says what happened.
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
-  const avatarMutation = useUpdatePatientAvatar();
+  // B8 — the avatar sheet is role-aware: the patient saves through the
+  // patient profile PATCH, the caregiver through THEIR OWN (B8) caregiver
+  // PATCH — one picker, one contract, two persistence targets.
+  const patientAvatarMutation = useUpdatePatientAvatar();
+  const caregiverAvatarMutation = useUpdateCaregiverAvatar();
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
-  const canChangeAvatar = identity.editTarget === "patient";
+  const canChangeAvatar = identity.editTarget === "patient" || identity.editTarget === "caregiver";
 
   const handleAvatarConfirm = useCallback(
     (avatar: { color: string | null; icon: string | null }) => {
-      avatarMutation.mutate(
+      const isCaregiver = identity.editTarget === "caregiver";
+      const mutation = isCaregiver ? caregiverAvatarMutation : patientAvatarMutation;
+      mutation.mutate(
         { avatar_color: avatar.color, avatar_icon: avatar.icon },
         {
           onSuccess: (updated) => {
-            setSelfPatient(updated);
+            // The patient mirror lives in the account store; the caregiver's
+            // truth flows through the invalidated caregiver-profile query.
+            // (!isCaregiver ⇒ `updated` IS the patient mutation's profile.)
+            if (!isCaregiver) setSelfPatient(updated as PatientProfile);
             setIsAvatarPickerOpen(false);
             celebrate("profileUpdated");
             Toast.show({ type: "success", text1: "آواتار ذخیره شد" });
@@ -94,7 +104,7 @@ export function ProfileHomeScreen() {
         },
       );
     },
-    [avatarMutation, setSelfPatient],
+    [identity.editTarget, patientAvatarMutation, caregiverAvatarMutation, setSelfPatient],
   );
 
   // Progress is a root-level flow (`Root.Progress`), not a tab, so it is pushed
@@ -277,7 +287,11 @@ export function ProfileHomeScreen() {
           icon: identity.avatar.avatar_icon,
         })}
         fallbackName={identity.displayName}
-        confirming={avatarMutation.isPending}
+        confirming={
+          (identity.editTarget === "caregiver"
+            ? caregiverAvatarMutation.isPending
+            : patientAvatarMutation.isPending)
+        }
         onConfirm={handleAvatarConfirm}
         onClose={() => setIsAvatarPickerOpen(false)}
       />

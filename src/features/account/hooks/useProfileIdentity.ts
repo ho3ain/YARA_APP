@@ -146,8 +146,15 @@ export function useProfileIdentity(): {
           selfPatient?.profile_picture_url ??
           caregiver.data?.profile_picture_url ??
           null,
-        avatar_color: selfPatient?.avatar_color ?? null,
-        avatar_icon: selfPatient?.avatar_icon ?? null,
+        // B8 — each role reads ITS OWN avatar: the patient's from the patient
+        // profile, the caregiver's from the (now avatar-carrying) caregiver
+        // profile. Before B8 a caregiver silently saw the patient's avatar.
+        avatar_color: isCaregiver
+          ? caregiver.data?.avatar_color ?? null
+          : selfPatient?.avatar_color ?? null,
+        avatar_icon: isCaregiver
+          ? caregiver.data?.avatar_icon ?? null
+          : selfPatient?.avatar_icon ?? null,
         is_self: true,
       },
       // The profile record's own timestamp, or the account's if a role has no

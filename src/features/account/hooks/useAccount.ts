@@ -157,6 +157,27 @@ export function useUpdateCaregiverProfile() {
   });
 }
 
+/**
+ * useUpdateCaregiverAvatar — B8's caregiver-side avatar mutation. The SAME
+ * server-first contract as the patient's (useUpdatePatientAvatar): the sheet
+ * keeps its local draft until the server returns the updated profile; on
+ * success the caregiver profile cache is invalidated so EVERY consumer (hub
+ * identity card, avatar pickers, future surfaces) re-reads the truth.
+ */
+export function useUpdateCaregiverAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (avatar: { avatar_color: string | null; avatar_icon: string | null }) =>
+      caregiverApi.update({
+        avatar_color: avatar.avatar_color ?? null,
+        avatar_icon: avatar.avatar_icon ?? null,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["account", "caregiver-profile", "me"] });
+    },
+  });
+}
+
 // ============== Account bootstrap orchestrator ==============
 /**
  * useAccountBootstrap — Run on app start to load:

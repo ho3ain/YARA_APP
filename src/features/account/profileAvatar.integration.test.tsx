@@ -50,6 +50,12 @@ jest.mock("@/src/features/account/hooks/useAccount", () => ({
     },
     isPending: false,
   }),
+  // B8 — the caregiver-side mutation exists on the same module; this suite
+  // exercises the patient path, so the caregiver one is an inert twin.
+  useUpdateCaregiverAvatar: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
 }));
 
 // ---- identity hook: a signed-in patient with a profile record --------------

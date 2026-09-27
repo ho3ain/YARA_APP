@@ -79,6 +79,9 @@ export type CaregiverProfile = {
   last_name: string;
   relationship_to_patient?: string;
   profile_picture_url?: string;
+  /** B8 — same persisted avatar model as the patient (null = no avatar). */
+  avatar_color?: string | null;
+  avatar_icon?: string | null;
 };
 
 export type UpdateCaregiverProfileRequest = {
@@ -86,6 +89,12 @@ export type UpdateCaregiverProfileRequest = {
   last_name?: string;
   relationship_to_patient?: string;
   profile_picture_url?: string;
+  /**
+   * B8 — caregiver avatar, the SAME persisted color+icon contract as the
+   * patient profile (P6 §9). `undefined` = leave unchanged; `null` = clear.
+   */
+  avatar_color?: string | null;
+  avatar_icon?: string | null;
 };
 
 // ============== Active Person (Generalized) ==============
