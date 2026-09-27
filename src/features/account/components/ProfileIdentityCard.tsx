@@ -5,6 +5,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -62,11 +63,20 @@ export function ProfileIdentityCard({
     <Card style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.avatarColumn}>
-          <ProgressAvatar
-            person={identity.avatar}
-            size={64}
-            accessibilityLabel={identity.displayName}
-          />
+          {/* B3 (§17) — avatar→profile continuity, the light implementation:
+              the 64dp avatar settles in with the canonical `pop` spring, so
+              arriving from the 36dp header avatar reads as ONE avatar growing
+              into place — not a new screen. Deliberately NOT a true
+              shared-element: that needs cross-screen measurement or a new
+              dependency (docs/ui-ux/BUCKET-B.md §B3). Pure entrance = failure-
+              safe (navigation never depends on it); reduced motion → instant. */}
+          <AnimatedView enter="pop" duration="normal">
+            <ProgressAvatar
+              person={identity.avatar}
+              size={64}
+              accessibilityLabel={identity.displayName}
+            />
+          </AnimatedView>
           {onAvatarChange ? (
             <AppText
               variant="labelSm"
