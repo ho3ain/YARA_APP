@@ -47,11 +47,18 @@ import {
 } from "./useReminders";
 
 let mockNetInfo: { isConnected: boolean } = { isConnected: true };
+const queryClients: QueryClient[] = [];
 
 function wrapper({ children }: { children: React.ReactNode }) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      // Infinity prevents TanStack Query from arming a five-minute GC timer
+      // for the seeded inactive query in every test.
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
   });
+  queryClients.push(client);
   // Seed the today cache so onMutate has data to optimistically update.
   client.setQueryData(["reminders", "today", undefined, undefined], [
     { occurrence_id: "occ-1", status: "DUE", reminder: {} },
@@ -63,6 +70,12 @@ function wrapper({ children }: { children: React.ReactNode }) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockNetInfo = { isConnected: true };
+});
+
+afterEach(() => {
+  // Destroy inactive seeded queries so TanStack Query's GC timers do not
+  // keep Jest alive after the suite has finished.
+  queryClients.splice(0).forEach((client) => client.clear());
 });
 
 describe("complete", () => {

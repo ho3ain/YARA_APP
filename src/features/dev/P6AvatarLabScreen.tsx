@@ -23,16 +23,31 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
  */
 const SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
 
-const FALLBACKS: Array<{ title: string; value: AvatarValue | null; name?: string }> = [
-  { title: "کامل (رنگ + نماد)", value: { color: theme.colors.action.primary, icon: "Heart" }, name: "علی کریمی" },
-  { title: "بدون آواتار → حرف اول نام", value: null, name: "مریم رضایی" },
-  { title: "بدون نام → پیش‌فرض ساکت", value: null },
-  { title: "مقدار مخرب سرور → fallback امن", value: { color: "url(https://evil)", icon: "Bomb" as never }, name: "سارا" },
-  { title: "صورت‌حساب (is_self) → نماد کاربر", value: { color: null, icon: null }, name: "خودم" },
-];
-
 export function P6AvatarLabScreen() {
   const theme = useAppTheme();
+  const fallbacks: Array<{
+    title: string;
+    value: AvatarValue | null;
+    name?: string;
+  }> = [
+    {
+      title: "کامل (رنگ + نماد)",
+      value: { color: theme.colors.action.primary, icon: "Heart" },
+      name: "علی کریمی",
+    },
+    { title: "بدون آواتار → حرف اول نام", value: null, name: "مریم رضایی" },
+    { title: "بدون نام → پیش‌فرض ساکت", value: null },
+    {
+      title: "مقدار مخرب سرور → fallback امن",
+      value: { color: "url(https://evil)", icon: "Bomb" as never },
+      name: "سارا",
+    },
+    {
+      title: "صورت‌حساب (is_self) → نماد کاربر",
+      value: { color: null, icon: null },
+      name: "خودم",
+    },
+  ];
   const [pickerOpen, setPickerOpen] = useState(false);
   const [picked, setPicked] = useState<AvatarValue | null>(null);
   const [seed] = useState("yara-lab-seed");
@@ -52,7 +67,7 @@ export function P6AvatarLabScreen() {
 
       <Card style={{ marginTop: theme.spacing[16] }}>
         <AppText variant="headingSm">نردبان fallback</AppText>
-        {FALLBACKS.map((row) => (
+        {fallbacks.map((row) => (
           <View
             key={row.title}
             style={{

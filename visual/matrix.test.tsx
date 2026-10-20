@@ -134,7 +134,7 @@ const CASES: Case[] = [
   { name: "success-state-dark", theme: darkTheme, element: (
     <SuccessState title="ذخیره شد" message="اندازه‌گیری شما ثبت شد." />
   ) },
-  { name: "offline-banner-light", theme: lightTheme, element: <OfflineBanner /> },
+  { name: "offline-banner-light", theme: lightTheme, element: <OfflineBanner visible /> },
   { name: "chart-line-populated-light", theme: lightTheme, element: (
     <ProgressChartCard
       chart={lineChart()}
@@ -192,10 +192,13 @@ function serialize(element: React.ReactElement, fireLayout?: boolean): string {
   if (fireLayout) {
     act(() => {
       utils.root
-        .findAll((node: { props: { onLayout?: unknown } }) => typeof node.props.onLayout === "function")
-        .forEach((node: { props: { onLayout: (e: unknown) => void } }) =>
-          node.props.onLayout({ nativeEvent: { layout: { width: 320 } } }),
-        );
+        .findAll((node) => typeof node.props.onLayout === "function")
+        .forEach((node) => {
+          const onLayout = node.props.onLayout as
+            | ((event: unknown) => void)
+            | undefined;
+          onLayout?.({ nativeEvent: { layout: { width: 320 } } });
+        });
     });
   }
   return JSON.stringify(utils.toJSON(), null, 2);

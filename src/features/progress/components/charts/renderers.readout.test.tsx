@@ -17,18 +17,24 @@ jest.mock("@/src/theme/useAppTheme", () => ({
 
 import { LineRenderer } from "./renderers";
 import { seriesDashPattern } from "../../utils/progressPalette";
-import { buildChartViewModel } from "../../utils/progressChartModel";
+import {
+  buildChartViewModel,
+  type ChartViewModel,
+} from "../../utils/progressChartModel";
 import { BP_CHART } from "../../testing/progressFixtures";
-import type { ChartViewModel, ProgressChart } from "@/src/lib/api/endpoints/progress";
 
 /** Real view model from the BP fixture; `n` = how many series to draw. */
 const model = (seriesCount: number): ChartViewModel => {
-  const base = BP_CHART.series;
+  const base = BP_CHART.series ?? [];
+  const fallbackSeries = base[0];
+  if (!fallbackSeries) {
+    throw new Error("BP_CHART fixture must define at least one series");
+  }
   const series = Array.from({ length: seriesCount }, (_, i) =>
     i < base.length
-      ? base[i]
+      ? base[i]!
       : {
-          ...base[0],
+          ...fallbackSeries,
           id: `extra-${i}`,
           label: `سری ${i + 1}`,
         },

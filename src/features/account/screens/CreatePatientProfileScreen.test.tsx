@@ -115,9 +115,12 @@ const DRAFT_KEY = STORAGE_KEYS.ONBOARDING_DRAFT;
 
 function typeInto(label: string, value: string) {
   const inputs = screen.UNSAFE_queryAllByType(TextInput);
-  const field = inputs.find((i: { props: { placeholder: string } }) =>
-    i.props.placeholder.includes(label),
+  const field = inputs.find(
+    (input) =>
+      typeof input.props.placeholder === "string" &&
+      input.props.placeholder.includes(label),
   );
+  if (!field) throw new Error(`TextInput not found for label: ${label}`);
   fireEvent.changeText(field, value);
 }
 

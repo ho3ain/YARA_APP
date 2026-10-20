@@ -111,7 +111,7 @@ describe("export state comes from the server", () => {
     expect(api.requestExport).not.toHaveBeenCalled();
 
     const { TextInput } = require("react-native");
-    const field = UNSAFE_getByType(TextInput) as React.ReactElement;
+    const field = UNSAFE_getByType(TextInput);
     fireEvent.changeText(field, "person@example.test");
     fireEvent.press(screen.getByText("ارسال فایل CSV برایم"));
 

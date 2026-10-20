@@ -28,6 +28,8 @@ function ContrastRow({
   bg: string;
   ratio: string;
 }) {
+  const theme = useAppTheme();
+
   return (
     <View
       accessible

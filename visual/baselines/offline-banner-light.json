@@ -1,1 +1,264 @@
-null
+{
+  "type": "View",
+  "props": {
+    "accessibilityRole": "alert",
+    "accessibilityLiveRegion": "polite",
+    "style": [
+      {
+        "flexDirection": "row-reverse",
+        "alignItems": "center",
+        "gap": 8,
+        "paddingVertical": 8,
+        "paddingHorizontal": 16,
+        "borderLeftWidth": 2,
+        "borderLeftColor": "#D6A600"
+      },
+      {
+        "backgroundColor": "#FFF9E6"
+      }
+    ]
+  },
+  "children": [
+    {
+      "type": "RNSVGSvgView",
+      "props": {
+        "xmlns": "http://www.w3.org/2000/svg",
+        "width": 16,
+        "height": 16,
+        "fill": "none",
+        "stroke": "#8D6800",
+        "strokeWidth": 2,
+        "strokeLinecap": "round",
+        "strokeLinejoin": "round",
+        "className": "lucide lucide-wifi-off",
+        "aria-hidden": "true",
+        "focusable": false,
+        "style": [
+          {
+            "backgroundColor": "transparent",
+            "borderWidth": 0
+          },
+          {
+            "width": 16,
+            "height": 16,
+            "flex": 0
+          }
+        ],
+        "bbWidth": 16,
+        "bbHeight": 16,
+        "minX": 0,
+        "minY": 0,
+        "vbWidth": 24,
+        "vbHeight": 24,
+        "align": "xMidYMid",
+        "meetOrSlice": 0
+      },
+      "children": [
+        {
+          "type": "RNSVGGroup",
+          "props": {
+            "fill": null,
+            "stroke": {
+              "type": 0,
+              "payload": 4287457280
+            },
+            "strokeWidth": 2,
+            "strokeLinecap": 1,
+            "strokeLinejoin": 1,
+            "propList": [
+              "fill",
+              "stroke",
+              "strokeWidth",
+              "strokeLinecap",
+              "strokeLinejoin"
+            ]
+          },
+          "children": [
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M12 20h.01"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M8.5 16.429a5 5 0 0 1 7 0"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M5 12.859a10 10 0 0 1 5.17-2.69"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M19 12.859a10 10 0 0 0-2.007-1.523"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M2 8.82a15 15 0 0 1 4.177-2.643"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "M22 8.82a15 15 0 0 0-11.288-3.764"
+              },
+              "children": null
+            },
+            {
+              "type": "RNSVGPath",
+              "props": {
+                "fill": null,
+                "stroke": {
+                  "type": 0,
+                  "payload": 4287457280
+                },
+                "strokeWidth": 2,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                  "fill",
+                  "stroke",
+                  "strokeWidth",
+                  "strokeLinecap",
+                  "strokeLinejoin"
+                ],
+                "d": "m2 2 20 20"
+              },
+              "children": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Text",
+      "props": {
+        "style": [
+          {
+            "fontSize": 12,
+            "lineHeight": 18,
+            "fontWeight": "400"
+          },
+          null,
+          {
+            "lineHeight": 36
+          },
+          {
+            "color": "#174A46",
+            "textAlign": "right",
+            "fontFamily": "Estedad"
+          },
+          {
+            "color": "#8D6800",
+            "flex": 1
+          }
+        ]
+      },
+      "children": [
+        "شما آفلاین هستید. آخرین اطلاعات همگام‌سازی‌شده نمایش داده می‌شوند."
+      ]
+    }
+  ]
+}

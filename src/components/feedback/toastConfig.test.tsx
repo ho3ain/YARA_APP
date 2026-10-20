@@ -4,7 +4,13 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
-import { toastConfig, TOAST_VISIBILITY_MS } from "./toastConfig";
+import type { ToastConfigParams } from "react-native-toast-message";
+
+import {
+  toastConfig,
+  TOAST_VISIBILITY_MS,
+  type ToastActionProps,
+} from "./toastConfig";
 
 // Deferred read — babel-jest hoists the factory above the imports, so the
 // theme is captured at render time, not registration time (P1 test pattern).
@@ -22,7 +28,28 @@ beforeEach(() => {
   mockTheme = lightTheme;
 });
 
-const base = { text1: "آواتار ذخیره شد" } as const;
+function renderToast(
+  type: "success" | "error" | "info",
+  overrides: Partial<ToastConfigParams<ToastActionProps>> = {},
+) {
+  const renderer = toastConfig[type]!;
+  return render(
+    <>
+      {renderer({
+        position: "top",
+        type,
+        isVisible: true,
+        visibilityTime: TOAST_VISIBILITY_MS[type],
+        text1: "آواتار ذخیره شد",
+        show: () => undefined,
+        hide: () => undefined,
+        onPress: () => undefined,
+        props: {},
+        ...overrides,
+      })}
+    </>,
+  );
+}
 
 describe("toast contract (§19)", () => {
   it("defines per-severity visibility windows (error longest)", () => {
@@ -37,31 +64,28 @@ describe("toast contract (§19)", () => {
       info: "lucide-info",
     };
     for (const type of ["success", "error", "info"] as const) {
-      const Comp = toastConfig[type]!;
-      const { toJSON } = render(<Comp {...base} />);
+      const { toJSON } = renderToast(type);
       expect(JSON.stringify(toJSON())).toContain(expectations[type]);
     }
   });
 
   it("announces itself politely and renders the action affordance", () => {
-    // In the real flow `Toast.show({ props: { actionLabel, onActionPress } })`
-    // spreads these keys top-level onto the config component — mirrored here.
-    const Comp = toastConfig.error!;
+    // In the real flow the library calls the config renderer with a
+    // ToastConfigParams object whose `props` field carries the action.
     const onActionPress = jest.fn();
-    const { getByLabelText, getByText } = render(
-      <Comp
-        text1="تغییر آواتار ذخیره نشد."
-        {...({ actionLabel: "تلاش دوباره", onActionPress } as never)}
-      />,
-    );
+    const { getByLabelText, getByText } = renderToast("error", {
+      text1: "تغییر آواتار ذخیره نشد.",
+      props: { actionLabel: "تلاش دوباره", onActionPress },
+    });
     expect(getByText("تلاش دوباره")).toBeTruthy();
     fireEvent.press(getByLabelText("تلاش دوباره"));
     expect(onActionPress).toHaveBeenCalled();
   });
 
   it("no action renders when none is provided", () => {
-    const Comp = toastConfig.info!;
-    const { queryByText } = render(<Comp text1="همگام‌سازی انجام شد" />);
+    const { queryByText } = renderToast("info", {
+      text1: "همگام‌سازی انجام شد",
+    });
     expect(queryByText("تلاش دوباره")).toBeNull();
   });
 });

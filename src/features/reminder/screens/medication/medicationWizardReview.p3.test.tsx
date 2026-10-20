@@ -71,7 +71,7 @@ function seedReviewWizard() {
     startDate: "2026-09-01",
     times: ["09:00"],
     condition: { state: "PREFER_NOT_TO_SAY" },
-    step: "review",
+    step: 7,
   };
   act(() => {
     const store = useMedicationWizardStore.getState();

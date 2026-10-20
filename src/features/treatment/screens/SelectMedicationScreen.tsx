@@ -68,6 +68,7 @@ export function SelectMedicationScreen() {
       medicationName: searchQuery.trim(),
       isCustom: true,
     });
+  }, [navigation, searchQuery]);
 
   // P5-34 — stable renderItem: with the memoized row above, keeping this
   // identity means rows re-render only when their real inputs change.
@@ -81,7 +82,6 @@ export function SelectMedicationScreen() {
     ),
     [debouncedSearchQuery, handleSelectMedication],
   );
-  }, [navigation, searchQuery]);
 
   return (
     <Screen contentPadding={0} edges={["top"]}>

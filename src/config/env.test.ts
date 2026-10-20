@@ -10,8 +10,6 @@
  *   - a missing value in production → staging default, never a developer machine
  */
 
-const ENV_KEY = "EXPO_PUBLIC_API_BASE_URL";
-
 type EnvModule = typeof import("./env");
 
 function loadEnvModule(withDev: boolean): EnvModule {
@@ -25,53 +23,54 @@ function loadEnvModule(withDev: boolean): EnvModule {
 }
 
 describe("env.apiBaseUrl", () => {
-  const originalValue = process.env[ENV_KEY];
-  const originalDev = globalThis.__DEV__;
+  const globalScope = globalThis as typeof globalThis & { __DEV__: boolean };
+  const originalValue = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const originalDev = globalScope.__DEV__;
   const errorSpy = jest
     .spyOn(console, "error")
     .mockImplementation(() => undefined);
 
   beforeEach(() => {
-    delete process.env[ENV_KEY];
+    delete process.env.EXPO_PUBLIC_API_BASE_URL;
     errorSpy.mockClear();
   });
 
   afterAll(() => {
     if (originalValue === undefined) {
-      delete process.env[ENV_KEY];
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
     } else {
-      process.env[ENV_KEY] = originalValue;
+      process.env.EXPO_PUBLIC_API_BASE_URL = originalValue;
     }
-    globalThis.__DEV__ = originalDev;
+    globalScope.__DEV__ = originalDev;
     errorSpy.mockRestore();
   });
 
   it("uses EXPO_PUBLIC_API_BASE_URL when it is a valid absolute URL", () => {
-    process.env[ENV_KEY] = "http://10.66.46.94:3000";
-    globalThis.__DEV__ = true;
+    process.env.EXPO_PUBLIC_API_BASE_URL = "http://10.66.46.94:3000";
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).toBe("http://10.66.46.94:3000");
     expect(env.apiBaseUrlSource).toBe("env");
   });
 
   it("strips trailing slashes from the configured URL", () => {
-    process.env[ENV_KEY] = "http://10.66.46.94:3000/";
-    globalThis.__DEV__ = true;
+    process.env.EXPO_PUBLIC_API_BASE_URL = "http://10.66.46.94:3000/";
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).toBe("http://10.66.46.94:3000");
     expect(env.apiBaseUrlSource).toBe("env");
   });
 
   it("accepts https URLs", () => {
-    process.env[ENV_KEY] = "https://api.salamat.example.com";
-    globalThis.__DEV__ = true;
+    process.env.EXPO_PUBLIC_API_BASE_URL = "https://api.salamat.example.com";
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).toBe("https://api.salamat.example.com");
     expect(env.apiBaseUrlSource).toBe("env");
   });
 
   it("falls back to localhost in dev when the variable is missing, and says why", () => {
-    globalThis.__DEV__ = true;
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).toBe("http://localhost:3000");
     expect(env.apiBaseUrlSource).toBe("dev-fallback");
@@ -84,8 +83,8 @@ describe("env.apiBaseUrl", () => {
   });
 
   it("rejects non-absolute values (no scheme) instead of using them as a base", () => {
-    process.env[ENV_KEY] = "10.66.46.94:3000";
-    globalThis.__DEV__ = true;
+    process.env.EXPO_PUBLIC_API_BASE_URL = "10.66.46.94:3000";
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).toBe("http://localhost:3000");
     expect(env.apiBaseUrlSource).toBe("dev-fallback");
@@ -95,22 +94,22 @@ describe("env.apiBaseUrl", () => {
   });
 
   it("never uses a hardcoded LAN IP as a fallback (regression: 169.254.0.21)", () => {
-    globalThis.__DEV__ = true;
+    globalScope.__DEV__ = true;
     const { env } = loadEnvModule(true);
     expect(env.apiBaseUrl).not.toMatch(/169\.254\./);
     expect(env.apiBaseUrl).not.toMatch(/10\.232\./);
   });
 
   it("uses the staging default in production when the variable is missing", () => {
-    globalThis.__DEV__ = false;
+    globalScope.__DEV__ = false;
     const { env } = loadEnvModule(false);
     expect(env.apiBaseUrl).toBe("https://staging.salamat.example.com");
     expect(env.apiBaseUrlSource).toBe("staging-default");
   });
 
   it("still prefers the env variable in production when set", () => {
-    process.env[ENV_KEY] = "https://api.salamat.example.com";
-    globalThis.__DEV__ = false;
+    process.env.EXPO_PUBLIC_API_BASE_URL = "https://api.salamat.example.com";
+    globalScope.__DEV__ = false;
     const { env } = loadEnvModule(false);
     expect(env.apiBaseUrl).toBe("https://api.salamat.example.com");
     expect(env.apiBaseUrlSource).toBe("env");

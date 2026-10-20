@@ -80,10 +80,13 @@ function renderCard(chart: ProgressChart) {
   // onLayout on its own, so the device event is simulated here.
   act(() => {
     utils.root
-      .findAll((node: { props: { onLayout?: unknown } }) => typeof node.props.onLayout === "function")
-      .forEach((node: { props: { onLayout: (e: unknown) => void } }) =>
-        node.props.onLayout({ nativeEvent: { layout: { width: 320 } } }),
-      );
+      .findAll((node) => typeof node.props.onLayout === "function")
+      .forEach((node) => {
+        const onLayout = node.props.onLayout as
+          | ((event: unknown) => void)
+          | undefined;
+        onLayout?.({ nativeEvent: { layout: { width: 320 } } });
+      });
   });
   return utils;
 }

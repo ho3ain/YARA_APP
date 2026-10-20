@@ -13,7 +13,8 @@
     "doctor": "node scripts/doctor.js",
     "lint:ui": "node scripts/ui-audit-guardrails.js --report",
     "test": "jest",
-    "visual:approve": "node scripts/visual-approve.js"
+    "visual:approve": "node scripts/visual-approve.js",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -63,6 +64,7 @@
   "devDependencies": {
     "@testing-library/react-native": "^13.0.0",
     "@types/jest": "^29.5.14",
+    "@types/node": "^26.6.5",
     "@types/react": "~19.2.10",
     "@types/uuid": "^10.0.0",
     "eslint": "^9.25.0",

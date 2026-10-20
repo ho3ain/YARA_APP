@@ -29,20 +29,30 @@ export const TOAST_VISIBILITY_MS = {
   undo: 7000,
 } as const;
 
+export type ToastActionProps = {
+  actionLabel?: string;
+  onActionPress?: () => void;
+};
+
 function ThemedToast({
   iconName,
   text1,
   text2,
-  actionLabel,
-  onActionPress,
+  props: actionProps,
+  actionLabel: legacyActionLabel,
+  onActionPress: legacyOnActionPress,
 }: {
   iconName: "CircleCheck" | "CircleAlert" | "Info";
   text1?: string;
   text2?: string;
   /** Optional trailing action — passed via `Toast.show({ props })`. */
+  props?: ToastActionProps;
+  /** Backwards-compatible direct-render fallback; Toast.show uses `props`. */
   actionLabel?: string;
   onActionPress?: () => void;
 } & BaseToastProps) {
+  const actionLabel = actionProps?.actionLabel ?? legacyActionLabel;
+  const onActionPress = actionProps?.onActionPress ?? legacyOnActionPress;
   const theme = useAppTheme();
   const styles = createStyles(theme);
 
