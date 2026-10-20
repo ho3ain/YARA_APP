@@ -23,7 +23,7 @@
             "lineHeight": 44
           },
           {
-            "color": "#101722",
+            "color": "#174A46",
             "fontFamily": "Estedad-Medium"
           },
           {
@@ -59,7 +59,7 @@
             "editable": true,
             "pointerEvents": "auto",
             "multiline": false,
-            "placeholderTextColor": "#687180",
+            "placeholderTextColor": "#52665F",
             "accessibilityLabel": "کد ملی",
             "accessibilityState": {},
             "aria-invalid": true,
@@ -68,7 +68,7 @@
                 "flex": 1,
                 "minHeight": 50,
                 "paddingVertical": 0,
-                "color": "#101722",
+                "color": "#174A46",
                 "fontFamily": "Estedad",
                 "textAlignVertical": "center",
                 "fontSize": 16,

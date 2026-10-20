@@ -20,7 +20,7 @@
         "alignSelf": "auto",
         "opacity": 1,
         "backgroundColor": "transparent",
-        "borderColor": "#293342"
+        "borderColor": "#1D5A50"
       },
       null,
       {
@@ -56,12 +56,12 @@
                 "lineHeight": 44
               },
               {
-                "color": "#F7F8FB",
+                "color": "#F6F5F0",
                 "fontFamily": "Estedad-Medium"
               },
               [
                 {
-                  "color": "#8675FF"
+                  "color": "#8FD3B5"
                 },
                 null
               ]

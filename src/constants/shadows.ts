@@ -2,8 +2,8 @@ import { Platform, ViewStyle } from "react-native";
 
 type ShadowToken = ViewStyle;
 
-/** YARA ink (#101722, Color System v2 §7) — every shadow shares one base. */
-const shadowColor = "#101722";
+/** YARA ink (#174A46, §7) — every shadow shares one deep-teal base. */
+const shadowColor = "#174A46";
 
 export const shadows = {
   none: Platform.select<ShadowToken>({

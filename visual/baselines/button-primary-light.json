@@ -19,8 +19,8 @@
         "flexDirection": "row",
         "alignSelf": "auto",
         "opacity": 1,
-        "backgroundColor": "#7358E8",
-        "borderColor": "#7358E8"
+        "backgroundColor": "#174A46",
+        "borderColor": "#174A46"
       },
       null,
       {
@@ -56,7 +56,7 @@
                 "lineHeight": 44
               },
               {
-                "color": "#101722",
+                "color": "#174A46",
                 "fontFamily": "Estedad-Medium"
               },
               [

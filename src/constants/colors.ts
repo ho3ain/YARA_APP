@@ -1,35 +1,41 @@
 /**
- * YARA Color System v2 — PRIMITIVE layer.
+ * YARA Color System — PRIMITIVE layer.
  *
- * Source of truth: «YARA — Color System v2» (the owner-approved color spec,
- * mirrored by the YARA Color System board). This file owns the raw ramps and
- * named foundation values ONLY; every consumer — including both themes — must
- * reach them through `src/theme` semantic slots (`theme.colors.*`), never by
- * importing ramps directly into components (§19 token architecture, §18
- * forbidden practices).
+ * Source of truth: the canonical cross-surface tokens
+ * (`yara-design-system/tokens.json`, 2026-10 premium unification). The brand
+ * family is the website-led deep teal (#174A46) shared by website, panel, app
+ * and PDF; the semantic ramps (success/warning/error/info), the lime
+ * signature and the three-layer architecture are unchanged from Color System
+ * v2. This file owns the raw ramps and named foundation values ONLY; every
+ * consumer — including both themes — must reach them through `src/theme`
+ * semantic slots (`theme.colors.*`), never by importing ramps directly into
+ * components (§19 token architecture, §18 forbidden practices).
  *
- * Philosophy (§2): neutral/surface is the base of the interface, violet is the
- * brand focus, lime is the signature accent, teal is health, warm is the human
- * voice, plum is the special/emotional note. YARA stays mostly neutral — brand
- * color appears intentionally, not everywhere (§13 usage ratio).
+ * Philosophy (§2): neutral/surface is the base of the interface, deep teal is
+ * the brand focus, lime is the signature accent, the grayer health teal marks
+ * measurements/wellness, warm is the human voice, plum is the
+ * special/emotional note. YARA stays mostly neutral — brand color appears
+ * intentionally, not everywhere (§13 usage ratio).
  */
 export const colors = {
   /**
-   * §3 — Brand / Primary (violet). The ONLY primary the light theme uses.
-   * #7358E8 is the brand primary: primary CTA, active controls, selected
-   * states, links, focus — a point of focus, not wallpaper.
+   * §3 — Brand / Primary (deep teal). The ONLY primary the light theme uses.
+   * #174A46 (step 700) is the brand primary: primary CTA, active controls,
+   * selected states, links — a point of focus, not wallpaper. Steps
+   * 200–400 are the on-dark mint scale; 500 carries focus/graphic roles.
    */
   brand: {
-    50: "#F7F5FF",
-    100: "#EEEAFE",
-    200: "#DCD6F7",
-    300: "#A6B1E1",
-    400: "#8675A9",
-    500: "#7358E8",
-    600: "#6348D5",
-    700: "#5038B8",
-    800: "#3D2B91",
-    900: "#2A1D68",
+    50: "#EFF7F3",
+    100: "#DCEFE6",
+    200: "#B8E8D4",
+    300: "#8FD3B5",
+    400: "#5FAF8F",
+    500: "#3F9573",
+    600: "#2F7566",
+    700: "#174A46",
+    800: "#103733",
+    900: "#0F3B37",
+    950: "#0B2623",
   },
 
   /**
@@ -100,52 +106,55 @@ export const colors = {
   },
 
   /**
-   * §6/§7 — Neutral foundation for LIGHT mode (ink/surface/border ramp).
-   * #F7F8FB application background, #FFFFFF surfaces, #E7EAF0/#D9DEE6/#C4CBD5
-   * borders, #AEB5BF→#687180 secondary text steps, #101722 primary ink.
+   * §6/§7 — Neutral foundation for LIGHT mode (ink/surface/border ramp),
+   * warmed to the canonical palette: #F6F5F0 application background, #FFFFFF
+   * surfaces, warm-gray borders, #52665F secondary text, and the deep-teal
+   * brand step #174A46 as primary ink (the same ink the website/panel use).
    */
   neutral: {
     0: "#FFFFFF",
-    50: "#F7F8FB",
-    100: "#E7EAF0",
-    200: "#D9DEE6",
-    300: "#C4CBD5",
-    400: "#AEB5BF",
-    500: "#89919D",
-    600: "#687180",
-    900: "#101722",
+    50: "#F6F5F0",
+    100: "#EEEDE6",
+    200: "#DCDDD2",
+    300: "#BFC5BB",
+    400: "#9AA79E",
+    500: "#73857E",
+    600: "#52665F",
+    900: "#174A46",
   },
 
   /**
    * §8 — Dark foundation: an INDEPENDENT hierarchy (Level 0→3), never an
    * inversion of light. Pure black is forbidden (§18) — the darkest surface
-   * is #0B1018.
+   * is the brand's deep-teal base #0B2623, and the text steps are the on-dark
+   * mint scale (#F6F5F0 → #5FAF8F), all ≥ 4.5:1 on Level 1.
    */
   darkFoundation: {
-    background: "#0B1018",
-    surface1: "#101722",
-    surface2: "#151D28",
-    surface3: "#1B2431",
-    borderSubtle: "#222B38",
-    borderDefault: "#293342",
-    borderStrong: "#3A4656",
-    textPrimary: "#F7F8FB",
-    textSecondary: "#AEB7C4",
-    textTertiary: "#7E8998",
-    textDisabled: "#5F6B7A",
+    background: "#0B2623",
+    surface1: "#0F3B37",
+    surface2: "#143F3A",
+    surface3: "#174A46",
+    borderSubtle: "#174A46",
+    borderDefault: "#1D5A50",
+    borderStrong: "#2F7566",
+    textPrimary: "#F6F5F0",
+    textSecondary: "#B8E8D4",
+    textTertiary: "#8FD3B5",
+    textDisabled: "#5FAF8F",
   },
 
   /**
-   * §4/§14 — Dark-mode brand: a lighter violet so the brand stays readable
-   * and premium on dark; plus the dark secondary-button pair (#2A2447 bg,
-   * #B8ADFF text) which has no home on the generic ramp.
+   * §4/§14 — Dark-mode brand: the on-dark mint steps of the brand ramp
+   * (300/200/400) so the brand stays readable and premium on deep teal, with
+   * deep-teal text on the filled primary; plus the dark secondary-button
+   * pair (brand-700 bg, brand-200 text).
    */
   darkBrand: {
-    primary: "#8675FF",
-    hover: "#9A8BFF",
-    pressed: "#7358E8",
-    secondaryButtonBackground: "#2A2447",
-    secondaryButtonText: "#B8ADFF",
+    primary: "#8FD3B5",
+    hover: "#B8E8D4",
+    pressed: "#5FAF8F",
+    secondaryButtonBackground: "#174A46",
+    secondaryButtonText: "#B8E8D4",
   },
 
   transparent: "transparent",
@@ -158,13 +167,15 @@ export const colors = {
    * The care-recipient avatar palette — categorical DECORATION hues, kept
    * outside every status ramp so a person's color never reads as a health
    * status. Keys are stable identifiers (they may arrive from/match server
-   * data); under Color System v2 the VALUES are drawn from the spec families
-   * (info steel-blue, health teal, warm anchor, brand violet, plum) at depths
-   * that keep the white avatar glyphs readable:
+   * data); the VALUES are drawn from the spec families (info steel-blue,
+   * health teal, warm anchor, categorical violet, plum) at depths that keep
+   * the white avatar glyphs readable. `violet` is retained as an independent
+   * person-color after the 2026-10 brand unification (the brand itself is
+   * deep teal now) — a person's hue must stay distinct from brand/health:
    *   blue   → info-600   #39758A
    *   green  → health-500 #39665D
    *   orange → warning-700 #8D6800 (the warm family's darkest spec value)
-   *   violet → brand-500  #7358E8
+   *   violet → categorical violet #7358E8 (person color, NOT a brand token)
    *   pink   → special.plum #85586F
    */
   category: {

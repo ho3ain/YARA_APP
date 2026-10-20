@@ -18,9 +18,10 @@ import { AppTheme } from "./types";
  *
  * §8: dark mode is an INDEPENDENT hierarchy (Level 0→3 from
  * `colors.darkFoundation`), never an inversion of light, and never pure
- * black (§18). The brand uses the lighter §4 violet (#8675FF) so the brand
- * stays readable and premium; primary-button text is the dark background
- * itself (§14), which falls out of `text.inverse`.
+ * black (§18) — the base is the brand's deep teal #0B2623. The brand uses
+ * the on-dark mint step (#8FD3B5) so it stays readable and premium;
+ * primary-button text is the dark background itself (§14), which falls out
+ * of `text.inverse` (9.24:1 on the mint fill).
  */
 export const darkTheme: AppTheme = {
   isDark: true,
@@ -29,41 +30,41 @@ export const darkTheme: AppTheme = {
     raw: colors,
 
     background: {
-      primary: colors.darkFoundation.background, // Level 0 #0B1018
-      secondary: colors.darkFoundation.surface2, // Level 2 #151D28 — tinted sections/wells read on both Level 0 and cards (Level 1)
-      surface: colors.darkFoundation.surface1, // cards #101722 (§16)
-      elevated: colors.darkFoundation.surface2, // Level 2 #151D28
-      disabled: colors.darkFoundation.surface3, // Level 3 #1B2431
+      primary: colors.darkFoundation.background, // Level 0 #0B2623
+      secondary: colors.darkFoundation.surface2, // Level 2 #143F3A — tinted sections/wells read on both Level 0 and cards (Level 1)
+      surface: colors.darkFoundation.surface1, // cards #0F3B37 (§16)
+      elevated: colors.darkFoundation.surface2, // Level 2 #143F3A
+      disabled: colors.darkFoundation.surface3, // Level 3 #174A46
     },
 
     text: {
-      primary: colors.darkFoundation.textPrimary, // #F7F8FB
-      secondary: colors.darkFoundation.textSecondary, // #AEB7C4
-      tertiary: colors.darkFoundation.textTertiary, // #7E8998
-      disabled: colors.darkFoundation.textDisabled, // #5F6B7A
+      primary: colors.darkFoundation.textPrimary, // #F6F5F0
+      secondary: colors.darkFoundation.textSecondary, // #B8E8D4
+      tertiary: colors.darkFoundation.textTertiary, // #8FD3B5
+      disabled: colors.darkFoundation.textDisabled, // #5FAF8F
       inverse: colors.darkFoundation.background, // §14 dark primary-button text
     },
 
     border: {
-      primary: colors.darkFoundation.borderDefault, // #293342
-      secondary: colors.darkFoundation.borderSubtle, // #222B38
-      strong: colors.darkFoundation.borderStrong, // #3A4656
+      primary: colors.darkFoundation.borderDefault, // #1D5A50
+      secondary: colors.darkFoundation.borderSubtle, // #174A46
+      strong: colors.darkFoundation.borderStrong, // #2F7566
       focus: colors.darkBrand.primary,
       error: colors.error[500],
     },
 
     action: {
-      primary: colors.darkBrand.primary, // §4 #8675FF
-      primaryPressed: colors.darkBrand.pressed, // §4 #7358E8
-      primarySoft: colors.darkBrand.secondaryButtonBackground, // §14 #2A2447
-      primaryDark: colors.darkBrand.secondaryButtonText, // §14 secondary text #B8ADFF
+      primary: colors.darkBrand.primary, // §4 #8FD3B5
+      primaryPressed: colors.darkBrand.pressed, // §4 #5FAF8F
+      primarySoft: colors.darkBrand.secondaryButtonBackground, // §14 #174A46
+      primaryDark: colors.darkBrand.secondaryButtonText, // §14 secondary text #B8E8D4 (7.38:1 on primarySoft)
       disabled: colors.darkFoundation.borderStrong,
-      primaryFaint: "rgba(134, 117, 255, 0.13)",
+      primaryFaint: "rgba(143, 211, 181, 0.13)",
     },
 
     status: {
       // Soft washes use the deep ramp steps on dark; text uses the pale
-      // steps — both stay in-ramp (§12) and readable on #0B1018–#101722.
+      // steps — both stay in-ramp (§12) and readable on #0B2623–#0F3B37.
       success: colors.success[500],
       successSoft: colors.success[700],
       successText: colors.success[100],
@@ -72,7 +73,8 @@ export const darkTheme: AppTheme = {
       errorText: colors.error[100],
       warning: colors.warning[500],
       warningSoft: colors.warning[700],
-      warningText: colors.warning[100],
+      // warning[100] on warning[700] measures 4.48:1; the 50 step is 4.85:1.
+      warningText: colors.warning[50],
       info: colors.info[500],
       infoSoft: colors.info[700],
       infoText: colors.info[100],
@@ -88,15 +90,19 @@ export const darkTheme: AppTheme = {
       backdrop: "rgba(0, 0, 0, 0.55)",
     },
 
-    // §13 — categorical chart series on dark: the mid-tone 500s already
-    // read on #0B1018; the brand lightens (§4) and lime returns to its
-    // signature step so the accent keeps its identity.
+    // §13 — categorical chart series on dark, re-audited 2026-10 for the
+    // deep-teal foundation (Viénot simulation + WCAG 1.4.11 on #0F3B37):
+    // the brand lightens to mint (§4) and lime returns to its signature
+    // step. danger takes the pale error[100] step — error[500] measures
+    // only 2.86:1 on the Level-1 card, while error[100] measures 9.81:1
+    // and keeps every simulated pair at ΔE ≥ 15 (worst pair 17.1). This
+    // matches the dark status-text convention (pale steps carry meaning).
     dataViz: {
       primary: colors.darkBrand.primary,
       accent: colors.accent[300],
       success: colors.success[500],
       warning: colors.warning[500],
-      danger: colors.error[500],
+      danger: colors.error[100],
       info: colors.info[500],
     },
 

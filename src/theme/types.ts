@@ -109,7 +109,7 @@ export type AppTheme = {
      * §5 — Signature accent (lime), semantic-mapped per the Color System v2
      * spec. `primary` is the signature #D6FA65; `subtle`/`soft` are the pale
      * washes in light and the deep in-ramp washes in dark (a pale lime wash
-     * would glare on #0B1018).
+     * would glare on #0B2623).
      */
     accent: {
       primary: string;

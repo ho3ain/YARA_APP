@@ -9,8 +9,8 @@
       },
       {
         "borderWidth": 1,
-        "borderColor": "#E7EAF0",
-        "shadowColor": "#101722",
+        "borderColor": "#EEEDE6",
+        "shadowColor": "#174A46",
         "shadowOffset": {
           "width": 0,
           "height": 1
@@ -37,7 +37,7 @@
             "lineHeight": 52
           },
           {
-            "color": "#101722",
+            "color": "#174A46",
             "fontFamily": "Estedad"
           },
           null

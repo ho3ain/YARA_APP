@@ -17,9 +17,10 @@ import { AppTheme } from "./types";
  * LIGHT theme — YARA Color System v2 (semantic layer).
  *
  * Every slot maps to a primitive from `constants/colors` per the spec:
- * surfaces/ink from the §6/§7 neutral foundation, brand from the §3 violet
- * ramp, states from the §12 semantic ramps. YARA stays mostly neutral —
- * violet appears at points of focus (§13 usage ratio).
+ * surfaces/ink from the §6/§7 warm neutral foundation, brand from the §3
+ * deep-teal ramp (step 700 #174A46 is the action step), states from the §12
+ * semantic ramps. YARA stays mostly neutral — deep teal appears at points
+ * of focus (§13 usage ratio).
  */
 export const lightTheme: AppTheme = {
   isDark: false,
@@ -28,7 +29,7 @@ export const lightTheme: AppTheme = {
     raw: colors,
 
     background: {
-      primary: colors.neutral[50], // §6 application background #F7F8FB
+      primary: colors.neutral[50], // §6 application background #F6F5F0
       secondary: colors.neutral[50], // §6 surface.secondary (same value by spec)
       surface: colors.neutral[0], // cards #FFFFFF (§15)
       elevated: colors.neutral[0],
@@ -36,32 +37,32 @@ export const lightTheme: AppTheme = {
     },
 
     text: {
-      primary: colors.neutral[900], // ink #101722
-      secondary: colors.neutral[600], // #687180
-      // P4-26 — was neutral[500] (#89919D, 3.18:1 — fails AA on captions);
-      // one ramp step up reaches 4.93:1 on surfaces / 4.64:1 on the app
-      // background. Dark theme unchanged (its tertiary already passes).
-      tertiary: colors.neutral[600], // #687180
-      disabled: colors.neutral[400], // #AEB5BF
+      primary: colors.neutral[900], // ink #174A46 (deep-teal brand ink)
+      secondary: colors.neutral[600], // #52665F
+      // P4-26 — tertiary shares the secondary step: neutral[600] #52665F
+      // measures 6.13:1 on surfaces / 5.62:1 on the app background (the
+      // 500 step would fail AA on captions). Dark theme unchanged.
+      tertiary: colors.neutral[600], // #52665F
+      disabled: colors.neutral[400], // #9AA79E
       inverse: colors.neutral[0],
     },
 
     border: {
-      primary: colors.neutral[200], // border.default #D9DEE6
-      secondary: colors.neutral[100], // border.subtle #E7EAF0
-      strong: colors.neutral[300], // border.strong #C4CBD5
-      focus: colors.brand[500],
+      primary: colors.neutral[200], // border.default #DCDDD2
+      secondary: colors.neutral[100], // border.subtle #EEEDE6
+      strong: colors.neutral[300], // border.strong #BFC5BB
+      focus: colors.brand[500], // #3F9573 — 3.65:1 graphic focus on white
       error: colors.error[500],
     },
 
     action: {
-      primary: colors.brand[500], // §14 primary button #7358E8
-      primaryPressed: colors.brand[600], // §3 pressed/hover step
-      primarySoft: colors.brand[100], // §14 secondary button bg #EEEAFE
-      primaryDark: colors.brand[700], // §14 secondary button text #5038B8
+      primary: colors.brand[700], // §14 primary button #174A46 (white label 9.98:1)
+      primaryPressed: colors.brand[800], // §3 pressed step #103733 (one step deeper than primary)
+      primarySoft: colors.brand[100], // §14 secondary button bg #DCEFE6
+      primaryDark: colors.brand[700], // §14 secondary button text #174A46 (8.33:1 on primarySoft)
       disabled: colors.neutral[300],
       // Very low-emphasis brand wash for icon chips on tinted surfaces.
-      primaryFaint: "rgba(115, 88, 232, 0.08)",
+      primaryFaint: "rgba(23, 74, 70, 0.08)",
     },
 
     status: {
@@ -79,7 +80,7 @@ export const lightTheme: AppTheme = {
       infoText: colors.info[600],
 
       taken: colors.success[500],
-      upcoming: colors.brand[500],
+      upcoming: colors.brand[700], // deep-teal step — reads as text-weight status, distinct from success green
       missed: colors.error[500],
       pending: colors.warning[500],
       expiringSoon: colors.warning[500],
@@ -91,7 +92,11 @@ export const lightTheme: AppTheme = {
 
     // §13 — categorical chart series from the spec families (light).
     dataViz: {
-      primary: colors.brand[500],
+      // 2026-10 re-audit (Viénot simulation re-run for the teal brand):
+      // brand[700] #174A46 is the only brand step that keeps every pair
+      // collision-free against info[600] (600/500 steps collide under
+      // tritanopia) while measuring 9.98:1 on white.
+      primary: colors.brand[700],
       // P5-31 — series strokes are meaningful graphics (WCAG 1.4.11: ≥3:1
       // against the card surface). accent[600] measured 2.25 and
       // warning[500] 2.25 on white — one ramp step up puts both over 3:1

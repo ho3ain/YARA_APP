@@ -103,8 +103,8 @@ export function Button({
         };
 
       case "ghost":
-        // P0 §14: tertiary/ghost text is the brand primary (light #7358E8 /
-        // dark #8675FF) — a quiet action still reads as brand action.
+        // P0 §14: tertiary/ghost text is the brand primary (light #174A46 /
+        // dark #8FD3B5) — a quiet action still reads as brand action.
         return {
           backgroundColor: "transparent",
           borderColor: "transparent",

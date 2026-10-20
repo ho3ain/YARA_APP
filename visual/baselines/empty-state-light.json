@@ -18,7 +18,7 @@
           "borderRadius": 20,
           "alignItems": "center",
           "justifyContent": "center",
-          "backgroundColor": "rgba(115, 88, 232, 0.08)"
+          "backgroundColor": "rgba(23, 74, 70, 0.08)"
         }
       },
       "children": [
@@ -29,7 +29,7 @@
             "width": 32,
             "height": 32,
             "fill": "none",
-            "stroke": "#7358E8",
+            "stroke": "#174A46",
             "strokeWidth": 2,
             "strokeLinecap": "round",
             "strokeLinejoin": "round",
@@ -63,7 +63,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4285749480
+                  "payload": 4279716422
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -83,7 +83,7 @@
                     "fill": null,
                     "stroke": {
                       "type": 0,
-                      "payload": 4285749480
+                      "payload": 4279716422
                     },
                     "strokeWidth": 2,
                     "strokeLinecap": 1,
@@ -105,7 +105,7 @@
                     "fill": null,
                     "stroke": {
                       "type": 0,
-                      "payload": 4285749480
+                      "payload": 4279716422
                     },
                     "strokeWidth": 2,
                     "strokeLinecap": 1,
@@ -151,7 +151,7 @@
             "lineHeight": 56
           },
           {
-            "color": "#101722",
+            "color": "#174A46",
             "textAlign": "center",
             "fontFamily": "Estedad-SemiBold"
           },
@@ -186,7 +186,7 @@
             "lineHeight": 44
           },
           {
-            "color": "#687180",
+            "color": "#52665F",
             "textAlign": "center",
             "fontFamily": "Estedad"
           },
