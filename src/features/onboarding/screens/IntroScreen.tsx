@@ -98,7 +98,8 @@ export function IntroScreen() {
           ) : (
             <View style={styles.topBarSpacer} />
           )}
-          <TextButton label="رد کردن" onPress={finish} variant="secondary" />        </View>
+          <TextButton label="رد کردن" onPress={finish} variant="secondary" />
+        </View>
 
         {/* Keyed by index: each slide enters with the calm fadeUp preset —
             a transition-category motion that collapses to instant under

@@ -60,7 +60,7 @@ describe("AppText weight", () => {
 describe("Card variants", () => {
   it("renders the default surface with the token radius and a soft shadow", () => {
     const { getByTestId } = render(
-      <Card testID="card">متن</Card>,
+      <Card testID="card"><AppText>متن</AppText></Card>,
     );
     const card = getByTestId("card");
     expect(card.props.style.flat(Infinity).some((s: { borderRadius?: number }) => s?.borderRadius === lightTheme.radius.xl)).toBe(true);
