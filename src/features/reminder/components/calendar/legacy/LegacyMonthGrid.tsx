@@ -1,15 +1,16 @@
+/** LEGACY support component for `LegacyCalendarPickerModal` — not production-active. */
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { CalendarDayCell } from "../../../../shared/calendar/calendar.types";
+import { CalendarDayCell } from "../../../../../shared/calendar/calendar.types";
 
 type Props = {
   cells: CalendarDayCell[];
   onSelectDay: (day: number) => void;
 };
 
-export const MonthGrid: React.FC<Props> = ({ cells, onSelectDay }) => {
+export const LegacyMonthGrid: React.FC<Props> = ({ cells, onSelectDay }) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 

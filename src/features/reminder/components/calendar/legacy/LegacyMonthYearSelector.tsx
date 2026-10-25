@@ -1,9 +1,10 @@
+/** LEGACY support component for `LegacyCalendarPickerModal` — not production-active. */
 import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { getJalaliMonthLabel } from "../../../../shared/calendar/jalaliDate";
+import { getJalaliMonthLabel } from "../../../../../shared/calendar/jalaliDate";
 import { fontWeights } from "@/src/constants/typography";
 
 type Props = {
@@ -16,7 +17,7 @@ type Props = {
   onToggleYearSelector: () => void;
 };
 
-export const MonthYearSelector: React.FC<Props> = ({
+export const LegacyMonthYearSelector: React.FC<Props> = ({
   year,
   month,
   onChangeMonth,

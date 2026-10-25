@@ -1,3 +1,4 @@
+/** LEGACY support component for `LegacyCalendarPickerModal` — not production-active. */
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -5,11 +6,11 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-type CalendarHeaderProps = {
+type LegacyCalendarHeaderProps = {
   title: string;
 };
 
-export function CalendarHeader({ title }: CalendarHeaderProps) {
+export function LegacyCalendarHeader({ title }: LegacyCalendarHeaderProps) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
