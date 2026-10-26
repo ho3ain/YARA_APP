@@ -57,17 +57,22 @@ export const AnimatedPressable = React.forwardRef<
   const motion = useMotion();
   const pressed = useSharedValue(0);
 
+  // useAnimatedStyle runs on the UI runtime: capture resolved primitives, not
+  // the useMotion() object. Calling motion.duration() in the style worklet is
+  // a synchronous remote JS call under Reanimated 4 / Worklets.
+  const fastDuration = motion.duration("fast");
+  const reducedMotion = motion.reduced;
+  const pressedOpacity = motion.pressed.opacity;
+  const pressedScale = motion.pressed.scale;
+
   const animatedStyle = useAnimatedStyle(() => {
     const target = pressed.value === 1;
-    const scale =
-      target && scaleOnPress && !motion.reduced ? motion.pressed.scale : 1;
+    const scale = target && scaleOnPress && !reducedMotion ? pressedScale : 1;
     return {
-      opacity: withTiming(target ? motion.pressed.opacity : 1, {
-        duration: motion.duration("fast"),
+      opacity: withTiming(target ? pressedOpacity : 1, {
+        duration: fastDuration,
       }),
-      transform: [
-        { scale: withTiming(scale, { duration: motion.duration("fast") }) },
-      ],
+      transform: [{ scale: withTiming(scale, { duration: fastDuration }) }],
     };
   });
 

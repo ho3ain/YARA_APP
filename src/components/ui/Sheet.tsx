@@ -173,6 +173,20 @@ export function Sheet({
     closeRef.current();
   };
 
+  // Gesture callbacks execute on the UI runtime. Resolve every JS-side motion
+  // selector here and let the worklets capture only primitives, shared values,
+  // a plain spring config, and Reanimated's easing value. Calling
+  // motion.duration() or easingFor() inside onEnd is a synchronous remote JS
+  // call and crashes under Reanimated 4 / Worklets.
+  const reducedMotion = motion.reduced;
+  const dismissedSheetY = screenHeight + 60;
+  const dragDismissDuration = reducedMotion ? 0 : motion.duration("emphasized");
+  const backdropDismissDuration = motion.duration("fast");
+  const accelerateEasing = easingFor("accelerate");
+  const sheetDismissDistance = tokens.gesture.sheetDismissDistance;
+  const sheetDismissVelocity = tokens.gesture.sheetDismissVelocity;
+  const gentleSpring = tokens.spring.gentle;
+
   const pan = Gesture.Pan()
     .activeOffsetY([
       -tokens.gesture.sheetPanActivation,
@@ -188,34 +202,34 @@ export function Sheet({
     })
     .onEnd((e) => {
       const shouldDismiss =
-        e.translationY > tokens.gesture.sheetDismissDistance ||
-        e.velocityY > tokens.gesture.sheetDismissVelocity;
+        e.translationY > sheetDismissDistance ||
+        e.velocityY > sheetDismissVelocity;
       if (shouldDismiss) {
         sheetY.value = withTiming(
-          screenHeight + 60,
+          dismissedSheetY,
           {
-            duration: motion.reduced ? 0 : motion.duration("emphasized"),
-            easing: easingFor("accelerate"),
+            duration: dragDismissDuration,
+            easing: accelerateEasing,
           },
           (finished) => {
             if (finished) runOnJS(completeDragDismiss)();
           },
         );
         backdropOpacity.value = withTiming(0, {
-          duration: motion.duration("fast"),
-          easing: easingFor("accelerate"),
+          duration: backdropDismissDuration,
+          easing: accelerateEasing,
         });
         return;
       }
-      if (motion.reduced) {
+      if (reducedMotion) {
         sheetY.value = withTiming(0, { duration: 0 });
       } else {
-        sheetY.value = withSpring(0, tokens.spring.gentle);
+        sheetY.value = withSpring(0, gentleSpring);
       }
     })
     .onFinalize((_e, success) => {
       if (!success) {
-        sheetY.value = withSpring(0, tokens.spring.gentle);
+        sheetY.value = withSpring(0, gentleSpring);
       }
     });
 

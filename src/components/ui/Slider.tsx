@@ -35,6 +35,30 @@ type SliderProps = {
   accessibilityLabel: string;
 };
 
+/**
+ * Slider math shared by JS handlers and UI-runtime worklets. These helpers
+ * are real worklets: the Pan callback and animated thumb style run on the UI
+ * runtime, where calling an ordinary useCallback helper is a synchronous
+ * remote JS call and crashes under Reanimated 4 / Worklets.
+ */
+function sliderFraction(value: number, min: number, max: number): number {
+  "worklet";
+  return max === min ? 0 : (value - min) / (max - min);
+}
+
+function steppedSliderValue(
+  fraction: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  "worklet";
+  const clamped = Math.min(1, Math.max(0, fraction));
+  const raw = min + clamped * (max - min);
+  const stepped = Math.round(raw / step) * step;
+  return Math.min(max, Math.max(min, Number(stepped.toFixed(6))));
+}
+
 export function Slider({
   value,
   onValueChange,
@@ -52,17 +76,12 @@ export function Slider({
   const dragFraction = useSharedValue<number | null>(null);
 
   const clampToStep = useCallback(
-    (fraction: number) => {
-      const clamped = Math.min(1, Math.max(0, fraction));
-      const raw = min + clamped * (max - min);
-      const stepped = Math.round(raw / step) * step;
-      return Math.min(max, Math.max(min, Number(stepped.toFixed(6))));
-    },
+    (fraction: number) => steppedSliderValue(fraction, min, max, step),
     [min, max, step],
   );
 
   const fractionOf = useCallback(
-    (v: number) => (max === min ? 0 : (v - min) / (max - min)),
+    (v: number) => sliderFraction(v, min, max),
     [min, max],
   );
 
@@ -71,7 +90,10 @@ export function Slider({
     .onUpdate((event) => {
       const x = event.x;
       dragFraction.value = isRTL ? 1 - x / width : x / width;
-      runOnJS(onValueChange)(clampToStep(dragFraction.value));
+      // Compute with the UI-safe worklet helper first; only the resulting
+      // primitive crosses back to JS through runOnJS.
+      const nextValue = steppedSliderValue(dragFraction.value, min, max, step);
+      runOnJS(onValueChange)(nextValue);
     })
     .onEnd(() => {
       dragFraction.value = null;
@@ -87,7 +109,7 @@ export function Slider({
 
   const thumbStyle = useAnimatedStyle(() => {
     const fraction =
-      dragFraction.value ?? fractionOf(value);
+      dragFraction.value ?? sliderFraction(value, min, max);
     return { left: `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%` };
   });
 

@@ -39,9 +39,13 @@ type PresetDeps = {
 
 /** `pop` — a restrained scale-settle for confirmation glyphs (§18/A). */
 function popIn(durationMs: number, delayMs = 0): EntryExitAnimationFunction {
+  // Resolve the easing on the JS runtime before creating the entry worklet.
+  // The worklet captures the Reanimated easing value itself; it must never
+  // call a JS selector such as easingFor() on the UI runtime.
+  const easing = easingFor("decelerate");
   return (_values: EntryAnimationsValues) => {
     "worklet";
-    const config = { duration: durationMs, easing: easingFor("decelerate") };
+    const config = { duration: durationMs, easing };
     return {
       initialValues: { opacity: 0, transform: [{ scale: 0.8 }] },
       animations: {
@@ -56,9 +60,11 @@ function popIn(durationMs: number, delayMs = 0): EntryExitAnimationFunction {
 
 /** `fadeUp` — a calm 16dp rise while fading in (entry worklet). */
 function fadeInUp(durationMs: number, delayMs = 0): EntryExitAnimationFunction {
+  // Same JS→UI handoff as popIn: select the easing here, capture the value.
+  const easing = easingFor("decelerate");
   return (_values: EntryAnimationsValues) => {
     "worklet";
-    const config = { duration: durationMs, easing: easingFor("decelerate") };
+    const config = { duration: durationMs, easing };
     // withDelay is the Reanimated-blessed stagger primitive: the whole entry
     // (opacity + rise) starts together, delayed as one unit.
     return {

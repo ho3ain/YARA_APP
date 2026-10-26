@@ -56,6 +56,9 @@ export type SwipeAction = {
 export function swipeIntent(
   logicalDrag: number,
 ): { open: boolean; fire: boolean } {
+  // Called from the Pan gesture's onEnd on the UI runtime as well as from JS
+  // unit tests; it must be a real worklet, not a remote JS function.
+  "worklet";
   if (logicalDrag >= FIRE_THRESHOLD) return { open: false, fire: true };
   if (logicalDrag >= OPEN_THRESHOLD) return { open: true, fire: false };
   return { open: false, fire: false };

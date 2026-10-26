@@ -20,5 +20,11 @@ export const easingFns = {
 export type EasingFn = (typeof easingFns)[EasingName];
 
 export function easingFor(name: EasingName): EasingFn {
+  // Worklet-safe selector: layout-animation and gesture worklets may run on
+  // the UI runtime, where calling an ordinary JS function throws
+  // "Tried to synchronously call a Remote Function". The returned values are
+  // Reanimated's own easing worklets/factories, so they are UI-safe to pass
+  // through once selected.
+  "worklet";
   return easingFns[name];
 }
