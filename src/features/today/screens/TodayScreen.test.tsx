@@ -185,6 +185,18 @@ describe("screen states", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("a failed server query never hides durable local-first rows", () => {
+    mockReminders = {
+      isError: true,
+      data: [occ("local-rec-1-1788240600000", "PENDING")],
+    };
+    renderToday();
+    expect(
+      screen.getByText("یادآور local-rec-1-1788240600000"),
+    ).toBeTruthy();
+    expect(screen.queryByText("خطا در دریافت اطلاعات")).toBeNull();
+  });
+
   it("an empty today says «nothing scheduled» — it does NOT claim «everything done» (UX-027)", () => {
     mockReminders = { data: [] };
     renderToday();

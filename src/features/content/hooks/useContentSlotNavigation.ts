@@ -43,9 +43,12 @@ export function useContentSlotNavigation(articleId: string | null) {
         navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.SelectMedication });
         return;
       case "treatment-reminder-flow":
+        // Medication creation starts at the catalog/custom-medication entry
+        // of the dedicated 7-step medication wizard. The shared Pattern
+        // flow is for measurement/activity/mood (see Routes.Reminder) and
+        // has no medication to schedule when entered from a content slot.
         navigationRef.navigate(Routes.Tabs.Treatment, {
-          screen: Routes.Reminder.Pattern,
-          params: { targetType: "medication" },
+          screen: Routes.Treatment.SelectMedication,
         });
         return;
       case "treatment-measurement-flow":

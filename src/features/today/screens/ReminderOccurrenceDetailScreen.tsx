@@ -25,6 +25,7 @@ import {
   selectRecordedAt,
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
+import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 
 /** The note limit this screen has always enforced (no different contract limit exists). */
 const NOTE_MAX_LENGTH = 150;
@@ -60,7 +61,19 @@ export function ReminderOccurrenceDetailScreen() {
   const route = useRoute<DetailRoute>();
   const { occurrenceId } = route.params;
 
-  const { data: reminders } = useTodayReminders(); // should probably fetch from cache
+  // A local occurrence ID carries its exact due instant. Ask the merged
+  // Today read model for that device-local day instead of assuming the
+  // dose belongs to today (tomorrow's row and a notification opened after
+  // midnight must still resolve).
+  const localOccurrence = parseLocalOccurrenceId(occurrenceId);
+  const localDateParam = localOccurrence
+    ? [
+        localOccurrence.dueAt.getFullYear(),
+        String(localOccurrence.dueAt.getMonth() + 1).padStart(2, "0"),
+        String(localOccurrence.dueAt.getDate()).padStart(2, "0"),
+      ].join("-")
+    : undefined;
+  const { data: reminders } = useTodayReminders(undefined, localDateParam);
   const occurrence = reminders?.find(r => r.occurrence_id === occurrenceId);
 
   const [note, setNote] = useState(occurrence?.note || occurrence?.action_reason || "");
@@ -93,6 +106,18 @@ export function ReminderOccurrenceDetailScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [timeError, setTimeError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [seededOccurrenceId, setSeededOccurrenceId] = useState<string | null>(
+    occurrence ? occurrenceId : null,
+  );
+  if (occurrence && seededOccurrenceId !== occurrenceId) {
+    // The occurrence can arrive after the first render (server fetch or
+    // local-store hydration). Seed the editable fields once it exists;
+    // otherwise a perfectly valid dose would open with an empty time.
+    setSeededOccurrenceId(occurrenceId);
+    setNote(occurrence.note || occurrence.action_reason || "");
+    setDose(occurrence.override_dose || "");
+    setTimeValue(toPickerSeed(recordTime ?? occurrence.due_at));
+  }
 
   const readableTime = recordTime
     ? formatClockTime(recordTime, {

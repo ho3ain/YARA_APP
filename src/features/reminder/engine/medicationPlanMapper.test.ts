@@ -11,6 +11,7 @@ import {
   buildSchedulePayload,
   doseString,
   newIdempotencyKey,
+  scopedIdempotencyKey,
 } from "./medicationPlanMapper";
 import {
   createInitialWizardDraft,
@@ -91,31 +92,55 @@ describe("buildSchedulePayload", () => {
     expect(p.time_of_day).toHaveLength(5);
   });
 
-  it("maps advanced/specificDays with sorted ISO weekday strings", () => {
+  it("maps advanced/specificDays with sorted ISO weekdays and every explicit time", () => {
     const p = buildSchedulePayload(
       draft({
         frequencyMode: "advanced",
         advancedKind: "specificDays",
-        specificDays: { days: ["5", "1", "3"] }, // Fri, Mon, Wed (input order)
-        times: ["09:30"],
+        specificDays: { days: ["5", "1", "3"], timesCount: 2 }, // Fri, Mon, Wed
+        times: ["21:00", "09:30"],
       }),
     )!;
     expect(p.plan_type).toBe("specific_days");
     expect(p.specific_days).toEqual(["1", "3", "5"]);
+    expect(p.time_of_day).toEqual(["09:30", "21:00"]);
   });
 
-  it("maps advanced/cyclic with on/off days", () => {
+  it("never sends stale times beyond the selected pattern", () => {
+    const p = buildSchedulePayload(
+      draft({
+        frequencyMode: "onceDaily",
+        times: ["08:30", "20:00"],
+      }),
+    )!;
+    expect(p.time_of_day).toEqual(["08:30"]);
+  });
+
+  it("maps advanced/cyclic 21/7 verbatim (a 28-day cycle)", () => {
     const p = buildSchedulePayload(
       draft({
         frequencyMode: "advanced",
         advancedKind: "cyclic",
-        cyclic: { onDays: 20, offDays: 10 },
+        cyclic: { onDays: 21, offDays: 7 },
         times: ["09:00"],
       }),
     )!;
     expect(p.plan_type).toBe("cyclic");
-    expect(p.cycle_on_days).toBe(20);
-    expect(p.cycle_off_days).toBe(10);
+    expect(p.cycle_on_days).toBe(21);
+    expect(p.cycle_off_days).toBe(7);
+  });
+
+  it("returns null for a partially entered cyclic phase pair", () => {
+    expect(
+      buildSchedulePayload(
+        draft({
+          frequencyMode: "advanced",
+          advancedKind: "cyclic",
+          cyclic: { onDays: 21 },
+          times: ["09:00"],
+        }),
+      ),
+    ).toBeNull();
   });
 
   it("returns null when no mode is chosen", () => {
@@ -141,6 +166,20 @@ describe("buildSchedulePayload", () => {
 describe("doseString", () => {
   it("builds 'N unit'", () => {
     expect(doseString(draft({}))).toBe("1 قرص");
+  });
+
+  it("preserves fractional doses exactly", () => {
+    const half = draft({});
+    half.medication = { ...half.medication!, doseQuantity: 0.5 };
+    expect(doseString(half)).toBe("0.5 قرص");
+
+    const liquid = draft({});
+    liquid.medication = {
+      ...liquid.medication!,
+      doseQuantity: 2.5,
+      unitLabel: "ml",
+    };
+    expect(doseString(liquid)).toBe("2.5 ml");
   });
 
   it("handles missing unit and missing quantity", () => {
@@ -229,5 +268,16 @@ describe("newIdempotencyKey", () => {
     const b = newIdempotencyKey();
     expect(a).toMatch(/^med-wizard-/);
     expect(a).not.toEqual(b);
+  });
+
+  it("scopes one attempt key per endpoint (backend PK is the key alone)", () => {
+    const attempt = newIdempotencyKey();
+    const scoped = [
+      scopedIdempotencyKey(attempt, "patient-medication"),
+      scopedIdempotencyKey(attempt, "plan"),
+      scopedIdempotencyKey(attempt, "inventory"),
+    ];
+    expect(new Set(scoped).size).toBe(3);
+    for (const key of scoped) expect(key.startsWith(`${attempt}-`)).toBe(true);
   });
 });

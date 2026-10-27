@@ -3,7 +3,7 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -23,6 +23,16 @@ import type {
 
 import { usePatientMedications } from "../hooks/useMedications";
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import {
+  localScheduleSummary,
+  localSyncStateLabel,
+} from "@/src/features/reminder/local/localMedicationReminderLabels";
+import { nextLocalOccurrence } from "@/src/features/reminder/local/localMedicationOccurrenceView";
+import {
+  selectLocalMedicationReminders,
+  useLocalMedicationReminderStore,
+} from "@/src/features/reminder/local/localMedicationReminderStore";
 
 type TreatmentHomeNavigationProp =
   NativeStackNavigationProp<TreatmentStackParamList>;
@@ -39,12 +49,17 @@ export function TreatmentHomeScreen() {
   const navigation = useNavigation<TreatmentHomeNavigationProp>();
 
   const activePerson = useAccountStore((s) => s.activePerson);
+  const ownerUserId = useAuthStore((s) => s.user?.user_id);
+  const localRecords = useLocalMedicationReminderStore((s) => s.records);
+  const hydrateLocal = useLocalMedicationReminderStore((s) => s.hydrate);
+  useEffect(() => {
+    void hydrateLocal();
+  }, [hydrateLocal]);
   const { data: medicationsData, isLoading, isError, refetch } =
     usePatientMedications(activePerson?.id);
 
   const realMedicationItems: TreatmentItem[] = useMemo(() => {
-    if (!medicationsData) return [];
-    return medicationsData.map((pm) => ({
+    const serverItems = (medicationsData ?? []).map((pm) => ({
       id: pm.patient_medication_id,
       sectionId: "medication" as const,
       type: "medication" as const,
@@ -52,7 +67,44 @@ export function TreatmentHomeScreen() {
       subtitle: pm.medication?.generic_name || undefined,
       createdAt: pm.created_at,
     }));
-  }, [medicationsData]);
+    const serverIds = new Set(serverItems.map((item) => item.id));
+    const localItems = selectLocalMedicationReminders(
+      localRecords,
+      ownerUserId,
+      activePerson?.id,
+    )
+      .filter(
+        (record) =>
+          record.activeState === "active" &&
+          !(
+            record.server.patientMedicationId &&
+            serverIds.has(record.server.patientMedicationId)
+          ),
+      )
+      .map((record) => {
+        const next = nextLocalOccurrence(record);
+        const nextLabel = next
+          ? `دوز بعدی ${next.toLocaleTimeString("fa-IR", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}`
+          : localScheduleSummary(record);
+        return {
+          id: `local:${record.localId}`,
+          sectionId: "medication" as const,
+          type: "medication" as const,
+          title: record.medicationName || "داروی نامشخص",
+          subtitle:
+            record.genericName ??
+            (!record.isSelfRecipient ? record.recipientName : undefined),
+          timeLabel: `${nextLabel} — ${localSyncStateLabel(record)}`,
+          createdAt: record.createdAt,
+        };
+      });
+    return [...localItems, ...serverItems].sort((a, b) =>
+      String(b.createdAt).localeCompare(String(a.createdAt)),
+    );
+  }, [medicationsData, localRecords, ownerUserId, activePerson?.id]);
 
   const [expandedSections, setExpandedSections] =
     useState<TreatmentExpandedSectionsState>(initialExpandedSections);
@@ -123,13 +175,13 @@ export function TreatmentHomeScreen() {
 
       <Spacer size={24} />
 
-      {isError && !isLoading ? (
+      {isError && !isLoading && realMedicationItems.length === 0 ? (
         <ErrorState
           message="خطا در دریافت برنامه درمان"
           onRetry={() => void refetch()}
           retryLabel="تلاش مجدد"
         />
-      ) : isLoading ? (
+      ) : isLoading && realMedicationItems.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing["5xl"] }}>
           <Spinner size="large"/>
         </View>

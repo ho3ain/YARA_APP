@@ -19,6 +19,21 @@ export function isValidTimeHHmm(value: string): boolean {
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 }
 
+/** Strict Gregorian YYYY-MM-DD with a real calendar day (2026-02-31 fails). */
+export function isValidIsoDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
 /** ISO weekday values the backend accepts: '1' (Mon) .. '7' (Sun). */
 export const WEEKDAY_ISO_MIN = "1";
 export const WEEKDAY_ISO_MAX = "7";
@@ -37,7 +52,12 @@ export const PERSIAN_WEEK: { iso: string; label: string }[] = [
   { iso: "5", label: "جمعه" },
 ];
 
-export const CYCLIC_TOTAL_DAYS = 30;
+/**
+ * Cyclic ON/OFF phases are independent (21/7 is a 28-day cycle). This is a
+ * finite technical safety bound per phase, mirroring the backend contract;
+ * it is not a recommended or default cycle length.
+ */
+export const CYCLIC_PHASE_MAX_DAYS = 3650;
 
 /** Same limits as the backend contract (MEDICATION_INTERVAL_LIMITS). */
 export const INTERVAL_LIMITS: Record<
@@ -72,9 +92,13 @@ export function requiredTimeCount(draft: MedicationWizardDraft): number {
         case "multipleTimes":
           return draft.multipleTimes?.timesCount ?? 0;
         case "specificDays":
-          return 1; // same time on each selected weekday
+          // One or more explicit times on each selected weekday. Drafts
+          // created before timesCount existed keep their established
+          // one-time-per-selected-day meaning.
+          return draft.specificDays?.timesCount ?? 1;
         case "cyclic":
-          return 1; // same time on each ON day
+          // One or more explicit times on each ON day.
+          return draft.cyclic?.timesCount ?? 1;
         default:
           return 0;
       }
@@ -89,6 +113,11 @@ export function validateStep1(draft: MedicationWizardDraft): WizardStepErrors {
   const errors: WizardStepErrors = {};
   if (!draft.medication?.medicationName.trim()) {
     errors.medication = "انتخاب دارو الزامی است";
+  } else if (!draft.medication.isCustom && !draft.medication.medicationId) {
+    // A catalog selection without its id cannot be submitted truthfully;
+    // it would otherwise become a patient medication with neither an id nor
+    // a custom name.
+    errors.medication = "داروی انتخاب‌شده از فهرست معتبر نیست";
   }
   if (!draft.recipient) {
     errors.recipient = "انتخاب گیرنده الزامی است";
@@ -120,7 +149,9 @@ export function validateStep3(draft: MedicationWizardDraft): WizardStepErrors {
       return errors;
     }
     const limits = INTERVAL_LIMITS[cfg.unit];
-    if (!Number.isInteger(cfg.value) || cfg.value < limits.min || cfg.value > limits.max) {
+    if (!limits) {
+      errors.interval = "واحد فاصله معتبر نیست";
+    } else if (!Number.isInteger(cfg.value) || cfg.value < limits.min || cfg.value > limits.max) {
       errors.interval = `فاصله باید عدد صحیح بین ${limits.min} تا ${limits.max} ${limits.unitLabel} باشد`;
     }
   } else if (draft.advancedKind === "multipleTimes") {
@@ -142,22 +173,41 @@ export function validateStep3(draft: MedicationWizardDraft): WizardStepErrors {
       errors.days = "حداقل یک روز را انتخاب کنید";
     } else if (cfg.days.length > 7) {
       errors.days = "حداکثر ۷ روز";
+    } else if (
+      new Set(cfg.days).size !== cfg.days.length ||
+      cfg.days.some((day) => !/^[1-7]$/.test(day))
+    ) {
+      errors.days = "روزهای هفته باید معتبر و بدون تکرار باشند";
+    } else if (
+      cfg.timesCount !== undefined &&
+      (!Number.isInteger(cfg.timesCount) ||
+        cfg.timesCount < 1 ||
+        cfg.timesCount > MULTIPLE_TIMES_MAX)
+    ) {
+      errors.days = `تعداد بارها در هر روز باید بین ۱ تا ${MULTIPLE_TIMES_MAX} باشد`;
     }
   } else if (draft.advancedKind === "cyclic") {
     const cfg = draft.cyclic;
-    if (!cfg) {
-      errors.cyclic = "دوران روشن/خاموش را مشخص کنید";
+    if (!cfg || cfg.onDays === undefined || cfg.offDays === undefined) {
+      errors.cyclic = "هر دو بازهٔ روشن و خاموش را جداگانه مشخص کنید";
       return errors;
     }
     if (
       !Number.isInteger(cfg.onDays) ||
       !Number.isInteger(cfg.offDays) ||
       cfg.onDays < 1 ||
-      cfg.offDays < 1
+      cfg.offDays < 1 ||
+      cfg.onDays > CYCLIC_PHASE_MAX_DAYS ||
+      cfg.offDays > CYCLIC_PHASE_MAX_DAYS
     ) {
-      errors.cyclic = "هر دو عدد باید بزرگ‌تر از صفر باشند";
-    } else if (cfg.onDays + cfg.offDays !== CYCLIC_TOTAL_DAYS) {
-      errors.cyclic = `مجموع روزهای روشن و خاموش باید دقیقاً ${CYCLIC_TOTAL_DAYS} باشد (اکنون ${cfg.onDays + cfg.offDays} است)`;
+      errors.cyclic = `هر بازه باید عدد صحیح بین ۱ تا ${CYCLIC_PHASE_MAX_DAYS} روز باشد`;
+    } else if (
+      cfg.timesCount !== undefined &&
+      (!Number.isInteger(cfg.timesCount) ||
+        cfg.timesCount < 1 ||
+        cfg.timesCount > MULTIPLE_TIMES_MAX)
+    ) {
+      errors.cyclic = `تعداد بارها در هر روز روشن باید بین ۱ تا ${MULTIPLE_TIMES_MAX} باشد`;
     }
   }
 
@@ -168,20 +218,33 @@ export function validateStep4(draft: MedicationWizardDraft): WizardStepErrors {
   const errors: WizardStepErrors = {};
   if (!draft.startDate) {
     errors.startDate = "تاریخ شروع را انتخاب کنید";
+  } else if (!isValidIsoDate(draft.startDate)) {
+    errors.startDate = "تاریخ شروع معتبر نیست";
   }
   const required = requiredTimeCount(draft);
   if (draft.times.length !== required) {
     errors.times = `باید ${required === 1 ? "یک ساعت" : `${required} ساعت`} مشخص کنید (اکنون ${draft.times.length})`;
   } else {
-    draft.times.forEach((t, i) => {
-      if (!isValidTimeHHmm(t)) {
+    // Dense index loop (not forEach): a sparse slot is a missing dose time,
+    // never a value validation may skip.
+    for (let i = 0; i < draft.times.length; i++) {
+      if (!isValidTimeHHmm(draft.times[i] ?? "")) {
         errors.times = `ساعت ${i + 1} باید به صورت HH:mm باشد`;
+        break;
       }
-    });
+    }
+    if (!errors.times && new Set(draft.times).size !== draft.times.length) {
+      errors.times = "ساعت دوزها نباید تکراری باشند";
+    }
   }
   const dose = draft.medication?.doseQuantity;
-  if (dose !== undefined && dose !== null && (dose <= 0 || !Number.isFinite(dose))) {
-    errors.dose = "مقدار دوز باید بزرگ‌تر از صفر باشد";
+  if (dose !== undefined && dose !== null) {
+    if (dose <= 0 || !Number.isFinite(dose)) {
+      errors.dose = "مقدار دوز باید بزرگ‌تر از صفر باشد";
+    } else if (dose > 10000) {
+      // Mirrors the backend's shared dose validator.
+      errors.dose = "مقدار دوز بیش از حد مجاز است";
+    }
   }
   return errors;
 }

@@ -64,6 +64,9 @@ if (areLocalNotificationsActive()) {
 const REMINDER_ID_PREFIX = "salamat-reminder-";
 const identifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}${occurrenceId}`;
 const nudgeIdentifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}nudge-${occurrenceId}`;
+const isLocalOccurrenceNotification = (identifier: string) =>
+  identifier.startsWith(`${REMINDER_ID_PREFIX}local-`) ||
+  identifier.startsWith(`${REMINDER_ID_PREFIX}nudge-local-`);
 
 /** Title/body for one occurrence, honouring the privacy setting. */
 export function buildReminderContent(occurrence: ReminderOccurrence, hideName: boolean) {
@@ -162,6 +165,26 @@ async function syncRepeatingNudge(occurrence: ReminderOccurrence, firstDue: Date
   });
 }
 
+/**
+ * Cancel every reminder notification this app has armed on the device.
+ * Logout uses this as a privacy boundary: durable local records stay
+ * account-scoped in storage, but an already-armed OS notification could
+ * otherwise keep firing (and potentially naming a medication) for an
+ * account no longer signed in on a shared device. A later sign-in rebuilds
+ * the schedule from the account's server + local records.
+ */
+export async function cancelAllLocalReminderNotifications(): Promise<void> {
+  if (!areLocalNotificationsActive()) return;
+  const Notifications = loadNotificationsModule();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const item of scheduled) {
+    if (!item.identifier.startsWith(REMINDER_ID_PREFIX)) continue;
+    await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
+      () => undefined,
+    );
+  }
+}
+
 export async function cancelLocalNotificationForOccurrence(occurrenceId: string) {
   // TEMPORARILY DISABLED (Expo Go) — nothing is scheduled while the runtime
   // gate is closed, so there is nothing to cancel.
@@ -211,16 +234,116 @@ function scheduledTriggerInstant(trigger: unknown): Date | null {
 /** Anything within a minute is the same plan; beyond that it is a drift. */
 const DRIFT_TOLERANCE_MS = 60_000;
 
-export async function reconcileLocalNotifications(occurrences: ReminderOccurrence[]) {
+/**
+ * Conservative pending-request budget. iOS keeps at most 64 pending local
+ * notifications per app; each occurrence may consume two requests (the dose
+ * itself plus its repeating nudge), so reconciliation arms only the nearest
+ * occurrences that fit and leaves headroom for non-reminder notifications.
+ */
+export const MAX_LOCAL_NOTIFICATION_REQUESTS = 60;
+
+export interface ReconcileLocalNotificationsOptions {
+  /**
+   * True only when `occurrences` is the authoritative scheduling window
+   * (the +7d sync). A partial list such as "today" must pass false: it may
+   * arm/cancel the occurrences it lists, but must not sweep away tomorrow's
+   * already-armed notifications merely because they are unlisted.
+   */
+  pruneUnlisted?: boolean;
+  /**
+   * Restrict the unlisted sweep to deterministic local-first occurrence
+   * notifications. A local-only reconcile can cancel its own stale entries
+   * without touching server-backed notifications it cannot see offline.
+   */
+  pruneOnlyLocalOccurrences?: boolean;
+}
+
+export type LocalNotificationAvailability =
+  | "available"
+  | "unavailable"
+  | "permission_denied";
+
+/**
+ * Whether this build can actually schedule a local notification right now.
+ * Returning a state (instead of throwing or silently no-opping) lets the
+ * local reminder record persist an honest notification status.
+ */
+export async function getLocalNotificationAvailability(): Promise<LocalNotificationAvailability> {
+  if (!areLocalNotificationsActive()) return "unavailable";
+  try {
+    const Notifications = loadNotificationsModule();
+    if (typeof Notifications.getPermissionsAsync === "function") {
+      const permissions = await Notifications.getPermissionsAsync();
+      if (permissions.status !== "granted") return "permission_denied";
+    }
+    return "available";
+  } catch {
+    return "unavailable";
+  }
+}
+
+export async function reconcileLocalNotifications(
+  occurrences: ReminderOccurrence[],
+  options: ReconcileLocalNotificationsOptions = {},
+): Promise<{ armedOccurrenceIds: string[] }> {
   // TEMPORARILY DISABLED (Expo Go) — with scheduling bypassed there is no OS
   // schedule to reconcile against; the query data still flows to the UI.
-  if (!areLocalNotificationsActive()) return;
+  if (!areLocalNotificationsActive()) return { armedOccurrenceIds: [] };
 
   const Notifications = loadNotificationsModule();
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const scheduledByIdentifier = new Map(scheduled.map((item) => [item.identifier, item]));
   const scheduledIds = new Set(scheduledByIdentifier.keys());
   const kept = new Set<string>();
+
+  // Nearest-first selection within the OS request budget. Later occurrences
+  // are picked up by the next foreground/window reconciliation as nearer
+  // ones fire or are actioned.
+  const nudgeInterval =
+    useSettingsStore.getState().notifications.repeat_interval_minutes;
+  const requestsPerOccurrence = nudgeInterval && nudgeInterval >= 5 ? 2 : 1;
+  // A partial or local-only pass must not spend requests the OS is already
+  // holding for notifications this pass may not prune. Reserve those first;
+  // otherwise an offline local reconcile could silently push the combined
+  // server + local set beyond the platform budget.
+  const listedIdentifiers = new Set(
+    occurrences.flatMap((occurrence) => [
+      identifierFor(occurrence.occurrence_id),
+      nudgeIdentifierFor(occurrence.occurrence_id),
+    ]),
+  );
+  const reservedRequests = scheduled.filter((item) => {
+    if (listedIdentifiers.has(item.identifier)) return false;
+    if (!item.identifier.startsWith(REMINDER_ID_PREFIX)) return true;
+    if (options.pruneUnlisted === false) return true;
+    return (
+      options.pruneOnlyLocalOccurrences === true &&
+      !isLocalOccurrenceNotification(item.identifier)
+    );
+  }).length;
+  const availableRequests = Math.max(
+    0,
+    MAX_LOCAL_NOTIFICATION_REQUESTS - reservedRequests,
+  );
+  const maxOccurrences = Math.floor(
+    availableRequests / requestsPerOccurrence,
+  );
+  const seenOccurrenceIds = new Set<string>();
+  const armingOrder = occurrences
+    .filter((occurrence) => {
+      if (seenOccurrenceIds.has(occurrence.occurrence_id)) return false;
+      seenOccurrenceIds.add(occurrence.occurrence_id);
+      const stillPending =
+        occurrence.status === "PENDING" || occurrence.status === "DUE";
+      return stillPending && pendingTriggerDate(occurrence) !== null;
+    })
+    .sort(
+      (a, b) =>
+        (pendingTriggerDate(a)?.getTime() ?? 0) -
+        (pendingTriggerDate(b)?.getTime() ?? 0),
+    )
+    .slice(0, maxOccurrences);
+  const armingIds = new Set(armingOrder.map((o) => o.occurrence_id));
 
   for (const occurrence of occurrences) {
     const identifier = identifierFor(occurrence.occurrence_id);
@@ -238,6 +361,10 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
 
     const triggerDate = pendingTriggerDate(occurrence);
     if (!triggerDate) continue;
+    // Beyond the platform budget for this pass. With pruneUnlisted the sweep
+    // below also removes any older OS entry for it; the next window arms it
+    // when it is among the nearest remaining occurrences.
+    if (!armingIds.has(occurrence.occurrence_id)) continue;
 
     kept.add(identifier);
     kept.add(nudge);
@@ -260,13 +387,23 @@ export async function reconcileLocalNotifications(occurrences: ReminderOccurrenc
   // go, even when the occurrence itself is absent from the response: a plan
   // deleted overnight leaves a repeating nudge behind, and that is the one
   // notification the user can neither explain nor stop.
-  for (const item of scheduled) {
-    if (item.identifier.startsWith(REMINDER_ID_PREFIX) && !kept.has(item.identifier)) {
-      await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
-        () => undefined,
-      );
+  if (options.pruneUnlisted !== false) {
+    for (const item of scheduled) {
+      if (
+        options.pruneOnlyLocalOccurrences &&
+        !isLocalOccurrenceNotification(item.identifier)
+      ) {
+        continue;
+      }
+      if (item.identifier.startsWith(REMINDER_ID_PREFIX) && !kept.has(item.identifier)) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
+          () => undefined,
+        );
+      }
     }
   }
+
+  return { armedOccurrenceIds: [...armingIds] };
 }
 
 /**

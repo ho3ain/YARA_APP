@@ -153,14 +153,17 @@ export function TodayScreen() {
   const failedSyncCount = queue.filter(op => op.retryCount > 0).length;
 
   const renderEmptyState = () => {
-    if (isLoading) {
+    // Local-first rows are real data. A pending/failed server query may
+    // replace an empty screen, but must never hide doses already durable
+    // on this device.
+    if (isLoading && reminders.length === 0) {
       return (
         <View style={styles.center}>
           <Spinner size="large"/>
         </View>
       );
     }
-    if (isError) {
+    if (isError && reminders.length === 0) {
       return (
         <ErrorState
           message="خطا در دریافت اطلاعات"
@@ -274,7 +277,7 @@ export function TodayScreen() {
           </View>
         ) : null}
 
-        {reminders.length === 0 || isLoading || isError ? (
+        {reminders.length === 0 ? (
           renderEmptyState()
         ) : (
           <>

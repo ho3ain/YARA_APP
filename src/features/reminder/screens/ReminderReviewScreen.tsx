@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 
@@ -19,7 +19,6 @@ import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
 
 import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/features/treatment/hooks/useMedications";
-import { useCreateReminder } from "@/src/features/today/hooks/useReminders";
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
 import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
 import { useCreateSymptomPlan } from "@/src/features/treatment/hooks/useSymptoms";
@@ -45,13 +44,26 @@ export function ReminderReviewScreen() {
 
   const { mutateAsync: createPatientMedication } = useCreatePatientMedication();
   const { mutateAsync: createMedicationPlan } = useCreateMedicationPlan();
-  const { mutateAsync: createReminder } = useCreateReminder();
   const { mutateAsync: createMeasurementPlan } = useCreateMeasurementPlan();
   const { mutateAsync: createActivityPlan } = useCreateActivityPlan();
   const { mutateAsync: createSymptomPlan } = useCreateSymptomPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const attemptKeyRef = useRef<string | null>(null);
+  const attemptSignatureRef = useRef<string | null>(null);
+
+  // One attempt root per unchanged final draft; each endpoint gets a scoped
+  // suffix. A retry after partial failure can therefore replay completed
+  // steps, while any edit mints a fresh attempt.
+  const attemptKeyFor = (finalDraft: typeof draft): string => {
+    const signature = JSON.stringify(finalDraft);
+    if (!attemptKeyRef.current || attemptSignatureRef.current !== signature) {
+      attemptKeyRef.current = generateIdempotencyKey();
+      attemptSignatureRef.current = signature;
+    }
+    return attemptKeyRef.current;
+  };
 
   const handleConfirm = async () => {
     if (!validation.valid) {
@@ -64,6 +76,8 @@ export function ReminderReviewScreen() {
 
     const finalDraft = finalizeDraft();
     if (!finalDraft) return;
+    const attemptKey = attemptKeyFor(finalDraft);
+    let submitted = false;
 
     setIsSubmitting(true);
     try {
@@ -82,46 +96,41 @@ export function ReminderReviewScreen() {
         const pmResponse = await createPatientMedication({
           patientId: finalDraft.recipient?.id,
           payload: medicationPayload,
-          idempotencyKey: generateIdempotencyKey(),
+          idempotencyKey: `${attemptKey}-patient-medication`,
         });
 
         const pmId = pmResponse.patient_medication_id;
 
-        // 2. Create MedicationPlan
+        // 2. Create MedicationPlan with the pattern's real plan type. This
+        // shared flow can only persist onceDaily/twiceDaily for medication
+        // (the pattern/details screens gate everything else); never degrade
+        // a selection to a generic DAILY plan.
+        const planType =
+          finalDraft.pattern === "onceDaily"
+            ? "once_daily"
+            : finalDraft.pattern === "twiceDaily"
+              ? "twice_daily"
+              : null;
+        if (!planType) {
+          throw new Error("unsupported medication pattern for shared flow");
+        }
         const planPayload = {
           patient_medication_id: pmId,
-          // Every pattern the draft can hold (onceDaily/twiceDaily/interval/
-          // weekly/cyclic/none) maps to a DAILY medication plan today; the
-          // AS_NEEDED branch was unreachable (no "asNeeded" pattern exists)
-          // and was removed in the Phase 1 stabilization pass.
-          plan_type: "DAILY",
+          plan_type: planType,
+          start_date: finalDraft.startDate,
           time_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}`),
         };
 
         await createMedicationPlan({
           patientId: finalDraft.recipient?.id,
           payload: planPayload as any,
-          idempotencyKey: generateIdempotencyKey(),
+          idempotencyKey: `${attemptKey}-plan`,
         });
+        submitted = true;
 
-        // 3. Create Reminder Core
-        let reminderType = "once_daily";
-        if (finalDraft.pattern === "twiceDaily") reminderType = "multiple_times_daily";
-        
-        const reminderPayload = {
-          patient_id: finalDraft.recipient?.id,
-          entity_type: "medication",
-          entity_id: pmId,
-          schedule_config: {
-            type: reminderType,
-            times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
-          }
-        };
-
-        await createReminder({
-          payload: reminderPayload,
-          idempotencyKey: generateIdempotencyKey(),
-        });
+        // No separate Reminder Core call: medication-plan creation already
+        // creates the one linked Reminder + occurrences on the backend. A
+        // second client-created reminder would duplicate every dose.
 
       } else if (finalDraft.targetType === "measurement" && finalDraft.measurementDetails) {
         const measurement = finalDraft.measurementDetails;
@@ -152,8 +161,9 @@ export function ReminderReviewScreen() {
         await createMeasurementPlan({
           patientId: finalDraft.recipient?.id,
           payload: planPayload as any,
-          idempotencyKey: generateIdempotencyKey(),
+          idempotencyKey: `${attemptKey}-measurement-plan`,
         });
+        submitted = true;
         
         // Note: NO createReminder call here. Backend creates it automatically for measurements!
       } else if (finalDraft.targetType === "activity" && finalDraft.activityDetails) {
@@ -173,8 +183,9 @@ export function ReminderReviewScreen() {
 
         await createActivityPlan({
           payload: planPayload as any,
-          idempotencyKey: generateIdempotencyKey(),
+          idempotencyKey: `${attemptKey}-activity-plan`,
         });
+        submitted = true;
         
         // Note: NO createReminder call here. Backend creates it automatically for activities!
       } else if (finalDraft.targetType === "mood" && finalDraft.symptomDetails) {
@@ -199,10 +210,18 @@ export function ReminderReviewScreen() {
 
         await createSymptomPlan({
           payload: planPayload as any,
-          idempotencyKey: generateIdempotencyKey(),
+          idempotencyKey: `${attemptKey}-symptom-plan`,
         });
+        submitted = true;
         
         // Note: Backend automatically generates reminder
+      }
+
+      if (!submitted) {
+        // Defensive truthfulness: no target branch ran, so there is no
+        // created plan to celebrate or navigate away from.
+        setSubmitError("برای ثبت، مراحل قبلی را کامل کنید.");
+        return;
       }
 
       // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion

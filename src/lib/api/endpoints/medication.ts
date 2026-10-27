@@ -24,6 +24,7 @@ export interface MedicalCondition {
 }
 
 export interface CreatePatientMedicationRequest {
+  client_id?: string;
   medication_id?: string;
   custom_name?: string;
   is_active?: boolean;
@@ -34,6 +35,7 @@ export interface CreatePatientMedicationRequest {
 
 export interface PatientMedicationResponse {
   patient_medication_id: string;
+  client_id?: string | null;
   patient_id: string;
   medication_id: string | null;
   custom_name: string | null;
@@ -48,6 +50,7 @@ export interface PatientMedicationResponse {
 }
 
 export interface CreateMedicationPlanRequest {
+  client_id?: string;
   patient_medication_id: string;
   start_date?: string;
   end_date?: string;
@@ -64,10 +67,30 @@ export interface CreateMedicationPlanRequest {
 
 export interface MedicationPlanResponse {
   plan_id: string;
+  client_id?: string | null;
   patient_medication_id: string;
+  start_date: string;
+  end_date?: string | null;
   plan_type: string;
-  // ... other fields
+  frequency_count?: number | null;
+  frequency_unit?: string | null;
+  specific_days?: string[] | null;
+  time_of_day?: string[] | null;
+  cycle_on_days?: number | null;
+  cycle_off_days?: number | null;
+  condition?: string | null;
+  quantity_per_dose?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
+
+export type UpdatePatientMedicationRequest = Partial<
+  Omit<CreatePatientMedicationRequest, "client_id">
+>;
+
+export type UpdateMedicationPlanRequest = Partial<
+  Omit<CreateMedicationPlanRequest, "client_id">
+>;
 
 /**
  * ⚠️ The backend PatientContextQueryDto expects `patient_id` (snake_case).
@@ -188,6 +211,63 @@ export const medicationApi = {
   ) =>
     apiClient
       .post<{ data: unknown }>(`${MEDICATION_PREFIX}/my/inventory`, payload, {
+        params: { patient_id: patientId } as PatientContextParams,
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
+
+  /** Update one PatientMedication. PATCH /medication/my/:id */
+  updatePatientMedication: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    payload: UpdatePatientMedicationRequest,
+    idempotencyKey?: string
+  ) =>
+    apiClient
+      .patch<PatientMedicationResponse>(
+        `${MEDICATION_PREFIX}/my/${patientMedicationId}`,
+        payload,
+        {
+          params: { patient_id: patientId } as PatientContextParams,
+          headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+        }
+      )
+      .then((r) => r.data),
+
+  /** List medication plans. GET /medication/my/plans */
+  listMedicationPlans: (patientId?: string) =>
+    apiClient
+      .get<MedicationPlanResponse[]>(`${MEDICATION_PREFIX}/my/plans`, {
+        params: { patient_id: patientId } as PatientContextParams,
+      })
+      .then((r) => r.data),
+
+  /** Update one MedicationPlan. PATCH /medication/my/plans/:id */
+  updateMedicationPlan: (
+    patientId: string | undefined,
+    planId: string,
+    payload: UpdateMedicationPlanRequest,
+    idempotencyKey?: string
+  ) =>
+    apiClient
+      .patch<MedicationPlanResponse>(
+        `${MEDICATION_PREFIX}/my/plans/${planId}`,
+        payload,
+        {
+          params: { patient_id: patientId } as PatientContextParams,
+          headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+        }
+      )
+      .then((r) => r.data),
+
+  /** Delete one MedicationPlan and its future reminders. DELETE /medication/my/plans/:id */
+  deleteMedicationPlan: (
+    patientId: string | undefined,
+    planId: string,
+    idempotencyKey?: string
+  ) =>
+    apiClient
+      .delete<{ deleted: boolean }>(`${MEDICATION_PREFIX}/my/plans/${planId}`, {
         params: { patient_id: patientId } as PatientContextParams,
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       })

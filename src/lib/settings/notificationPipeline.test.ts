@@ -1,5 +1,6 @@
 import {
   buildReminderContent,
+  cancelAllLocalReminderNotifications,
   installNotificationTapRouting,
   reconcileLocalNotifications,
   scheduleLocalNotificationForOccurrence,
@@ -161,10 +162,77 @@ describe("reminder content", () => {
 });
 
 describe("scheduling", () => {
+  it("logout privacy sweep cancels only reminder notifications", async () => {
+    mockAlreadyScheduled = [
+      { identifier: "salamat-reminder-o1" },
+      { identifier: "salamat-reminder-nudge-o1" },
+      { identifier: "some-other-app-notification" },
+    ];
+
+    await cancelAllLocalReminderNotifications();
+
+    expect(mockCancelled).toEqual([
+      "salamat-reminder-o1",
+      "salamat-reminder-nudge-o1",
+    ]);
+  });
+
   it("sweeps a nudge whose reminder is no longer coming", async () => {
     mockAlreadyScheduled = [{ identifier: "salamat-reminder-nudge-stale" }];
     await reconcileLocalNotifications([]);
     expect(mockCancelled).toContain("salamat-reminder-nudge-stale");
+  });
+
+  it("arms only the nearest 60 platform requests, regardless of input order", async () => {
+    const many = Array.from({ length: 70 }, (_, i) =>
+      occurrence({
+        occurrence_id: `occ-${i}`,
+        due_at: new Date(Date.now() + (i + 1) * 60 * 60 * 1000).toISOString(),
+      }),
+    ).reverse();
+
+    await reconcileLocalNotifications(many);
+
+    expect(mockScheduled).toHaveLength(60);
+    const identifiers = mockScheduled.map((s) => s.identifier);
+    expect(identifiers).toContain("salamat-reminder-occ-0");
+    expect(identifiers).toContain("salamat-reminder-occ-59");
+    expect(identifiers).not.toContain("salamat-reminder-occ-60");
+  });
+
+  it("a local-only pass reserves requests already held for server reminders", async () => {
+    mockAlreadyScheduled = [
+      ...Array.from({ length: 55 }, (_, i) => ({
+        identifier: `salamat-reminder-server-${i}`,
+      })),
+      { identifier: "salamat-reminder-local-stale" },
+    ];
+    const local = Array.from({ length: 10 }, (_, i) =>
+      occurrence({
+        occurrence_id: `local-rec-${i}-1788240600000`,
+        due_at: new Date(Date.now() + (i + 1) * 60 * 60 * 1000).toISOString(),
+      }),
+    );
+
+    await reconcileLocalNotifications(local, {
+      pruneUnlisted: true,
+      pruneOnlyLocalOccurrences: true,
+    });
+
+    // 55 server requests survive, so only 5 of the 60-request budget remain.
+    expect(mockScheduled).toHaveLength(5);
+    expect(mockCancelled).not.toContain("salamat-reminder-server-0");
+    expect(mockCancelled).toContain("salamat-reminder-local-stale");
+  });
+
+  it("a partial (Today) list must not prune future notifications", async () => {
+    mockAlreadyScheduled = [{ identifier: "salamat-reminder-future-1" }];
+
+    await reconcileLocalNotifications([occurrence()], {
+      pruneUnlisted: false,
+    });
+
+    expect(mockCancelled).not.toContain("salamat-reminder-future-1");
   });
 
   it("does not schedule an instant that has already passed", async () => {

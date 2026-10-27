@@ -12,6 +12,7 @@ import { authApi } from "@/src/lib/api/endpoints";
 import { refreshTokenStorage } from "@/src/lib/storage/secure";
 import { accessTokenStore } from "@/src/lib/api";
 import { clearOnboardingDraft } from "@/src/features/onboarding/services/onboardingDraft";
+import { cancelAllLocalReminderNotifications } from "@/src/app/offline/localNotifications";
 
 export function useLogout() {
   const setUnauthenticated = useAuthStore((s) => s.setUnauthenticated);
@@ -29,6 +30,11 @@ export function useLogout() {
     } catch {
       // Ignore — proceed with local cleanup
     }
+    // Privacy boundary for shared devices: no armed OS reminder may keep
+    // firing for the account that just signed out. Local records remain
+    // stored under their owner id and are re-armed only after that same
+    // account signs in again.
+    await cancelAllLocalReminderNotifications().catch(() => undefined);
     setUnauthenticated();
     clearAccount();
     // The draft belongs to this account's onboarding only — account

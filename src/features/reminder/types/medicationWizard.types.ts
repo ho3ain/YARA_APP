@@ -50,13 +50,20 @@ export interface WizardSpecificDaysConfig {
    * Display order is Persian week: شنبه(6) .. جمعه(5).
    */
   days: string[];
+  /** Explicit daily administrations on each selected weekday (1..10). */
+  timesCount?: number;
 }
 
 export interface WizardCyclicConfig {
-  /** ON days of the fixed 30-day cycle. */
-  onDays: number;
-  /** OFF days of the fixed 30-day cycle. onDays + offDays MUST === 30. */
-  offDays: number;
+  /**
+   * ON days, entered independently. Optional only while the user has not
+   * completed this field yet; validation requires it before continuing.
+   */
+  onDays?: number;
+  /** OFF days, entered independently. There is NO fixed cycle total. */
+  offDays?: number;
+  /** Explicit daily administrations on each ON day (1..10). */
+  timesCount?: number;
 }
 
 /** Step 5 — inventory tracking (persisted via the existing inventory model). */

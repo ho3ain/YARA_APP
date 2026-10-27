@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -7,9 +7,29 @@ import { useNetInfo } from "@react-native-community/netinfo";
 import { v4 as uuidv4 } from "uuid";
 
 import {
+  cancelLocalNotificationForOccurrence,
   onAppActive,
   reconcileLocalNotifications,
 } from "@/src/app/offline/localNotifications";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import {
+  buildLocalMedicationOccurrences,
+  buildLocalMedicationOccurrencesForDay,
+} from "@/src/features/reminder/local/localMedicationOccurrenceView";
+import {
+  localNotificationSignature,
+  reconcileLocalMedicationNotifications,
+} from "@/src/features/reminder/local/localMedicationNotifications";
+import {
+  selectLocalMedicationReminders,
+  useLocalMedicationReminderStore,
+} from "@/src/features/reminder/local/localMedicationReminderStore";
+import {
+  isLocalOccurrenceId,
+  parseLocalOccurrenceId,
+  type LocalMedicationReminderRecord,
+} from "@/src/features/reminder/local/localMedicationReminder.types";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
@@ -22,15 +42,96 @@ export const reminderKeys = {
   streak: (patientId?: string) => [...reminderKeys.streaks(), patientId] as const,
 };
 
+function useVisibleLocalMedicationRecords(
+  patientId?: string,
+): LocalMedicationReminderRecord[] {
+  const ownerUserId = useAuthStore((state) => state.user?.user_id);
+  const activePersonId = useAccountStore((state) => state.activePerson?.id);
+  const records = useLocalMedicationReminderStore((state) => state.records);
+  const hydrate = useLocalMedicationReminderStore((state) => state.hydrate);
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+  return useMemo(
+    () =>
+      selectLocalMedicationReminders(
+        records,
+        ownerUserId,
+        patientId ?? activePersonId,
+      ),
+    [records, ownerUserId, patientId, activePersonId],
+  );
+}
+
+function mergeOccurrences(
+  server: ReminderOccurrence[],
+  local: ReminderOccurrence[],
+): ReminderOccurrence[] {
+  const serverKeys = new Set(
+    server.map(
+      (occurrence) =>
+        `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`,
+    ),
+  );
+  const uniqueLocal = local.filter(
+    (occurrence) =>
+      !serverKeys.has(
+        `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`,
+      ),
+  );
+  return [...server, ...uniqueLocal].sort(
+    (a, b) => Date.parse(a.due_at) - Date.parse(b.due_at),
+  );
+}
+
+async function applyLocalOccurrenceAction(
+  id: string,
+  status: "completed" | "skipped" | "edited",
+  patch: { overrideTime?: string; overrideDose?: string; note?: string } = {},
+): Promise<void> {
+  const parsed = parseLocalOccurrenceId(id);
+  if (!parsed) throw new Error("invalid local occurrence id");
+  const store = useLocalMedicationReminderStore.getState();
+  await store.hydrate();
+  const ownerUserId = useAuthStore.getState().user?.user_id;
+  const record = store.records.find(
+    (item) =>
+      item.localId === parsed.localId && item.ownerUserId === ownerUserId,
+  );
+  if (!record) throw new Error("local medication reminder not found");
+  const dueKey = parsed.dueAt.toISOString();
+  const existing = record.occurrenceActions[dueKey];
+  await store.setOccurrenceAction(record.localId, dueKey, {
+    status:
+      status === "edited" && existing && existing.status !== "edited"
+        ? existing.status
+        : status,
+    actionedAt: new Date().toISOString(),
+    overrideTime: patch.overrideTime ?? existing?.overrideTime,
+    overrideDose: patch.overrideDose ?? existing?.overrideDose,
+    note: patch.note ?? existing?.note,
+    syncState: "pending",
+    serverOccurrenceId: existing?.serverOccurrenceId,
+  });
+  await cancelLocalNotificationForOccurrence(id).catch(() => undefined);
+  const records = selectLocalMedicationReminders(
+    useLocalMedicationReminderStore.getState().records,
+    ownerUserId,
+  );
+  void reconcileLocalMedicationNotifications(records).catch(() => undefined);
+}
+
 export function useTodayReminders(patientId?: string, date?: string) {
-  return useQuery({
+  const localRecords = useVisibleLocalMedicationRecords(patientId);
+  const query = useQuery({
     queryKey: reminderKeys.today(patientId, date),
     queryFn: async () => {
       const data = await reminderApi.getToday(patientId, date);
-      // Try to reconcile local notifications based on newly fetched data
-      // For a real production app, we would want to reconcile against all 7 future days as well
+      // Today is a partial list: it may arm/cancel today's rows, but it must
+      // never prune the +7d window's future notifications as "unlisted".
+      // useNotificationWindowSync owns the authoritative pruning pass.
       try {
-        await reconcileLocalNotifications(data);
+        await reconcileLocalNotifications(data, { pruneUnlisted: false });
       } catch (e) {
         if (__DEV__) {
           console.log("Local notifications issue", e);
@@ -39,6 +140,18 @@ export function useTodayReminders(patientId?: string, date?: string) {
       return data;
     },
   });
+
+  const localOccurrences = useMemo(() => {
+    const day = date ? new Date(`${date}T00:00:00`) : new Date();
+    return buildLocalMedicationOccurrencesForDay(localRecords, day);
+  }, [localRecords, date]);
+
+  const data = useMemo(
+    () => mergeOccurrences(query.data ?? [], localOccurrences),
+    [query.data, localOccurrences],
+  );
+
+  return { ...query, data };
 }
 
 export function useReminderPerformance(patientId?: string, from?: string, to?: string) {
@@ -77,6 +190,10 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
 
   return useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      if (isLocalOccurrenceId(id)) {
+        await applyLocalOccurrenceAction(id, "completed", { note: reason });
+        return;
+      }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({ occurrenceId: id, action: "COMPLETE", payload: { reason }, idempotencyKey });
@@ -120,6 +237,10 @@ export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
 
   return useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      if (isLocalOccurrenceId(id)) {
+        await applyLocalOccurrenceAction(id, "skipped", { note: reason });
+        return;
+      }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({ occurrenceId: id, action: "SKIP", payload: { reason }, idempotencyKey });
@@ -169,6 +290,14 @@ export function useUpdateOccurrence() {
       id: string;
       payload: { override_time?: string; override_dose?: string; note?: string };
     }) => {
+      if (isLocalOccurrenceId(id)) {
+        await applyLocalOccurrenceAction(id, "edited", {
+          overrideTime: payload.override_time,
+          overrideDose: payload.override_dose,
+          note: payload.note,
+        });
+        return;
+      }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({ occurrenceId: id, action: "UPDATE", payload, idempotencyKey });
@@ -238,6 +367,24 @@ const WINDOW_STALE_MS = 60_000;
  */
 export function useNotificationWindowSync(patientId?: string) {
   const queryClient = useQueryClient();
+  const localRecords = useVisibleLocalMedicationRecords(patientId);
+  const localSignature = useMemo(
+    () => localNotificationSignature(localRecords),
+    [localRecords],
+  );
+
+  // Pre-sync reminders cannot wait for a successful server window fetch:
+  // their local occurrences are reconciled on creation, edit, cancel,
+  // restart (this effect after hydration) and every local action.
+  useEffect(() => {
+    if (localRecords.length === 0) return;
+    void reconcileLocalMedicationNotifications(localRecords).catch(
+      () => undefined,
+    );
+    // localSignature is the dependency of record: notification-state writes
+    // caused by the reconcile itself must not retrigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localSignature]);
 
   const query = useQuery({
     queryKey: reminderKeys.window(patientId),
@@ -249,8 +396,12 @@ export function useNotificationWindowSync(patientId?: string) {
         to.toISOString(),
         patientId,
       );
+      const merged = mergeOccurrences(
+        data,
+        buildLocalMedicationOccurrences(localRecords, now, to, now),
+      );
       try {
-        await reconcileLocalNotifications(data);
+        await reconcileLocalNotifications(merged);
       } catch {
         // Scheduling is best-effort on top of the domain state; the query
         // still succeeds so the window cache stays warm.

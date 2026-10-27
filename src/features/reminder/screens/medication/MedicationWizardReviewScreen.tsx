@@ -4,7 +4,7 @@ import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -18,25 +18,55 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import {
-  buildInventoryPayload,
-  buildPatientMedicationPayload,
   buildSchedulePayload,
   doseString,
-  newIdempotencyKey,
 } from "../../engine/medicationPlanMapper";
+import { buildMedicationWizardSubmission } from "../../engine/medicationWizardSubmit";
+import {
+  nextLocalMedicationOccurrences,
+  zonedDateTimeParts,
+} from "../../engine/localMedicationOccurrences";
 import {
   PERSIAN_WEEK,
   canSubmitWizard,
 } from "../../engine/medicationWizardValidation";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
-import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors";
+import { useNetInfo } from "@react-native-community/netinfo";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { useSettingsStore } from "@/src/app/state/settingsStore";
+import { reconcileLocalMedicationNotifications } from "../../local/localMedicationNotifications";
+import { syncLocalMedicationReminder } from "../../local/localMedicationReminderSync";
+import {
+  buildLocalMedicationReminderRecord,
+  useLocalMedicationReminderStore,
+} from "../../local/localMedicationReminderStore";
 
 type NavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
   typeof Routes.Reminder.MedicationReview
 >;
+
+function resolveLocalTimezone(candidate?: string | null): string {
+  const candidates = [
+    candidate,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    "Asia/Tehran",
+  ];
+  for (const value of candidates) {
+    if (!value) continue;
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: value });
+      return value;
+    } catch {
+      // Try the next source; an invalid stored value must never become the
+      // schedule's timezone.
+    }
+  }
+  return "Asia/Tehran";
+}
 
 function frequencySummary(draft: ReturnType<typeof useMedicationWizardStore.getState>["draft"]): string {
   switch (draft.frequencyMode) {
@@ -68,7 +98,8 @@ function frequencySummary(draft: ReturnType<typeof useMedicationWizardStore.getS
           return labels.length ? `روزهای ${labels.join("، ")}` : "روزهای هفته";
         }
         case "cyclic":
-          return draft.cyclic
+          return draft.cyclic?.onDays !== undefined &&
+            draft.cyclic?.offDays !== undefined
             ? `چرخه ${draft.cyclic.onDays} روز روشن / ${draft.cyclic.offDays} روز خاموش`
             : "چرخه‌ای";
         default:
@@ -82,22 +113,25 @@ function frequencySummary(draft: ReturnType<typeof useMedicationWizardStore.getS
 /**
  * Step 7 — review:
  *  - full summary of the whole wizard
- *  - NEXT 5 REAL doses coming from the backend preview endpoint
- *    (the frontend never computes them)
- *  - "ثبت برنامه دارویی" submit: patient-medication (with S6 condition) →
- *    plan (backend auto-creates the Reminder + 30-day horizon) → optional
- *    inventory. One idempotency key per submit attempt.
+ *  - NEXT 5 doses from the backend preview when reachable, otherwise from
+ *    the same bounded local occurrence engine that powers the saved
+ *    reminder (labelled honestly as an on-device calculation)
+ *  - "ثبت برنامه دارویی" first durably saves a local-first reminder record.
+ *    Only a successful durable write may be reported as saved. Local
+ *    notifications and server synchronization then proceed independently;
+ *    neither can roll the local reminder back.
  */
 export function MedicationWizardReviewScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { draft, resetWizard } = useMedicationWizardStore();
+  const { draft, resetWizard, editingLocalReminderId } =
+    useMedicationWizardStore();
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const netInfo = useNetInfo();
 
   const [preview, setPreview] = useState<
     { timezone: string; doses: { sequence: number; local_date: string; local_time: string; weekday: string; dose: string | null }[] } | null
@@ -108,11 +142,50 @@ export function MedicationWizardReviewScreen() {
   const patientId = draft.recipient?.patientId;
   const isPrn = draft.frequencyMode === "asNeeded";
   const schedulePayload = useMemo(() => buildSchedulePayload(draft), [draft]);
+  const submission = useMemo(
+    () => buildMedicationWizardSubmission(draft),
+    [draft],
+  );
   const errors = canSubmitWizard(draft);
   const canSubmit =
     Object.keys(errors).length === 0 &&
     !submitting &&
-    schedulePayload !== null;
+    schedulePayload !== null &&
+    submission !== null;
+
+  // Offline fallback: the same bounded local engine that will power the
+  // saved reminder. Server preview remains preferred whenever it arrives.
+  const localPreview = useMemo(() => {
+    if (!schedulePayload || isPrn) return null;
+    const timezone = resolveLocalTimezone(
+      useSettingsStore.getState().server.timezone,
+    );
+    try {
+      const doses = nextLocalMedicationOccurrences(
+        schedulePayload,
+        timezone,
+        new Date(),
+        5,
+      ).map((dose, index) => {
+        const parts = zonedDateTimeParts(dose, timezone);
+        const pad = (value: number) => String(value).padStart(2, "0");
+        return {
+          sequence: index + 1,
+          local_date: `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`,
+          local_time: `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`,
+          weekday: new Intl.DateTimeFormat("fa-IR", {
+            weekday: "long",
+            timeZone: timezone,
+          }).format(dose),
+          dose: doseString(draft),
+        };
+      });
+      return { timezone, doses };
+    } catch {
+      return null;
+    }
+  }, [schedulePayload, isPrn, draft]);
+  const displayPreview = preview ?? localPreview;
 
   // Fetch the next 5 doses from the backend engine (same algorithm as the
   // real generation). Re-fetch when the payload changes. PRN has no
@@ -145,63 +218,105 @@ export function MedicationWizardReviewScreen() {
   }, [schedulePayload, patientId, isPrn]);
 
   const handleSubmit = async () => {
-    if (!canSubmit || !schedulePayload) return;
+    if (!canSubmit || !submission) return;
+
+    const ownerUserId = useAuthStore.getState().user?.user_id;
+    if (!ownerUserId) {
+      setSubmitError("نشست کاربری معتبر نیست — لطفاً دوباره وارد شوید");
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
-    // One key for the whole submit attempt (retry-safe, duplicate-safe).
-    idempotencyKeyRef.current = newIdempotencyKey();
-    const key = idempotencyKeyRef.current;
 
+    const localStore = useLocalMedicationReminderStore.getState();
+    let record;
     try {
-      // 1) patient medication (includes the S6 condition)
-      const pmPayload = buildPatientMedicationPayload(draft);
-      if (!pmPayload) throw new Error("دارو انتخاب نشده است");
-      const pm = await medicationApi.createPatientMedication(
-        patientId,
-        pmPayload,
-        key,
-      );
-
-      // 2) plan — the backend creates the linked reminder + occurrences
-      const planPayload = {
-        ...schedulePayload,
-        patient_medication_id: pm.patient_medication_id,
-      };
-      await medicationApi.createMedicationPlan(patientId, planPayload, key);
-
-      // 3) optional low-stock inventory
-      const invPayload = buildInventoryPayload(
-        draft,
-        pm.patient_medication_id,
-      );
-      if (invPayload) {
-        await medicationApi.createMedicationInventory(
-          patientId,
-          invPayload,
-          key,
+      await localStore.hydrate();
+      if (editingLocalReminderId) {
+        const existing = localStore.records.find(
+          (item) =>
+            item.localId === editingLocalReminderId &&
+            item.ownerUserId === ownerUserId,
+        );
+        if (!existing) throw new Error("local reminder to edit not found");
+        record = await localStore.applyEditedDraft(
+          editingLocalReminderId,
+          draft,
+        );
+        if (!record) throw new Error("local reminder edit was not persisted");
+      } else {
+        const account = useAccountStore.getState();
+        const timezone = resolveLocalTimezone(
+          preview?.timezone ?? useSettingsStore.getState().server.timezone,
+        );
+        record = await localStore.createRecord(
+          buildLocalMedicationReminderRecord({
+            draft,
+            ownerUserId,
+            subjectPatientId:
+              draft.recipient?.patientId ??
+              account.selfPatient?.patient_id ??
+              account.activePerson?.id,
+            timezone,
+          }),
         );
       }
+    } catch {
+      // The one failure that must keep the user here: without a durable
+      // local write there is no saved reminder to navigate to.
+      setSubmitError(
+        "ذخیرهٔ برنامه روی این دستگاه ناموفق بود — برنامه ثبت نشد. فضای دستگاه را بررسی و دوباره تلاش کنید.",
+      );
+      setSubmitting(false);
+      return;
+    }
 
-      // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion
-      // boundary (real backend success; the visual toast stays primary).
+    // The local reminder is real from this point. Notifications and sync
+    // are reconciled around it; neither failure may roll it back.
+    try {
+      await reconcileLocalMedicationNotifications(
+        useLocalMedicationReminderStore.getState().records,
+      );
+    } catch {
+      // The helper persists its own honest failure state.
+    }
+
+    let syncState = record.syncState;
+    if (netInfo.isConnected !== false) {
+      const outcome = await syncLocalMedicationReminder(
+        record.localId,
+        undefined,
+        { force: true },
+      ).catch(() => null);
+      if (outcome) syncState = outcome.state;
+    }
+
+    if (syncState === "synced") {
       celebrate("medicationPlanSubmitted");
       Toast.show({
         type: "success",
-        text1: "برنامه دارویی ثبت شد",
-        text2: "به فهرست درمان شما اضافه شد.",
+        text1: editingLocalReminderId
+          ? "برنامهٔ دارویی به‌روزرسانی شد"
+          : "برنامه دارویی ثبت شد",
+        text2: "به فهرست درمان شما اضافه شد و همگام‌سازی شده است.",
       });
-      resetWizard();
-      navigation.reset({
-        index: 0,
-        routes: [{ name: Routes.Treatment.Home }],
+    } else {
+      Toast.show({
+        type: "info",
+        text1: "روی این دستگاه ذخیره شد",
+        text2:
+          syncState === "permanent_failure" || syncState === "conflict"
+            ? "یادآور روی دستگاه فعال است؛ ثبت سرور نیازمند بررسی از جزئیات دارو است."
+            : "یادآور روی دستگاه فعال است و پس از برقراری اتصال خودکار همگام‌سازی می‌شود.",
       });
-    } catch (err) {
-      // Classified, human copy only — raw backend messages never reach the
-      // user (network branch keeps the exact copy the wizard tests assert).
-      setSubmitError(planSubmitError(err));
-    } finally {
-      setSubmitting(false);
     }
+    resetWizard();
+    navigation.reset({
+      index: 0,
+      routes: [{ name: Routes.Treatment.Home }],
+    });
+    setSubmitting(false);
   };
 
   const med = draft.medication;
@@ -221,7 +336,11 @@ export function MedicationWizardReviewScreen() {
               (no width jump), busy+disabled are announced, duplicate submit
               is impossible. Replaces the pre-P1 raw Pressable. */}
           <Button
-            title="ثبت برنامه دارویی"
+            title={
+              editingLocalReminderId
+                ? "ذخیرهٔ ویرایش برنامه دارویی"
+                : "ثبت برنامه دارویی"
+            }
             loading={submitting}
             disabled={!canSubmit}
             onPress={handleSubmit}
@@ -276,7 +395,9 @@ export function MedicationWizardReviewScreen() {
               <AppText variant="bodySm" color="secondary">
                 ساعت‌ها
               </AppText>
-              <AppText variant="bodyMd">{draft.times.join("، ")}</AppText>
+              <AppText variant="bodyMd">
+                {[...draft.times].sort().join("، ")}
+              </AppText>
             </View>
           )}
           <View style={styles.row}>
@@ -306,7 +427,9 @@ export function MedicationWizardReviewScreen() {
         {/* NEXT 5 REAL doses — backend preview, not FE math */}
         <View style={styles.card}>
           <AppText variant="headingSm" style={styles.previewTitle}>
-            ۵ دوز بعدی (محاسبه‌شده توسط سرور)
+            {preview
+              ? "۵ دوز بعدی (محاسبه‌شده توسط سرور)"
+              : "۵ دوز بعدی (محاسبه‌شده روی این دستگاه)"}
           </AppText>
 
           {previewLoading && (
@@ -315,7 +438,7 @@ export function MedicationWizardReviewScreen() {
             </View>
           )}
 
-          {previewError && (
+          {previewError && !displayPreview && (
             <AppText color="error" variant="bodySm">
               {previewError}
             </AppText>
@@ -327,14 +450,14 @@ export function MedicationWizardReviewScreen() {
             </AppText>
           )}
 
-          {preview && !previewLoading && (
+          {displayPreview && !previewLoading && (
             <View style={{ gap: theme.spacing.xs }}>
-              {preview.doses.length === 0 && (
+              {displayPreview.doses.length === 0 && (
                 <AppText variant="bodyMd" color="secondary">
                   دوز آتی‌ای یافت نشد
                 </AppText>
               )}
-              {preview.doses.map((d) => (
+              {displayPreview.doses.map((d) => (
                 <View
                   key={d.sequence}
                   style={[
@@ -365,7 +488,7 @@ export function MedicationWizardReviewScreen() {
                 </View>
               ))}
               <AppText variant="captionSm" color="tertiary">
-                تایم‌زون: {preview.timezone}
+                تایم‌زون: {displayPreview.timezone}
               </AppText>
             </View>
           )}

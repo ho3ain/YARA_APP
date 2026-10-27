@@ -134,7 +134,9 @@ describe("Expo Go startup (notifications must never evaluate the native module)"
     uninstall();
 
     // reminder window / today reconcile + scheduling (useNotificationWindowSync)
-    await expect(reconcileLocalNotifications([occurrence])).resolves.toBeUndefined();
+    await expect(reconcileLocalNotifications([occurrence])).resolves.toEqual({
+      armedOccurrenceIds: [],
+    });
     await expect(scheduleLocalNotificationForOccurrence(occurrence)).resolves.toBeUndefined();
     await expect(cancelLocalNotificationForOccurrence("o1")).resolves.toBeUndefined();
 

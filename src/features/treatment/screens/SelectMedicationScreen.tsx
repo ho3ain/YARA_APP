@@ -108,6 +108,12 @@ export function SelectMedicationScreen() {
           {!isLoading && isError && (
             <View style={styles.centerContainer}>
               <AppText color="error">خطایی در جستجو رخ داد.</AppText>
+              {/* A catalog/network failure must not remove the established
+                  manual-entry path for the name the user already typed. */}
+              <CreateCustomMedicationCard
+                searchQuery={searchQuery}
+                onPress={handleSelectCustomMedication}
+              />
             </View>
           )}
 

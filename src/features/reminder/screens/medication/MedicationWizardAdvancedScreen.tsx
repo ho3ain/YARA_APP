@@ -16,8 +16,9 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
+import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 import {
-  CYCLIC_TOTAL_DAYS,
+  CYCLIC_PHASE_MAX_DAYS,
   INTERVAL_LIMITS,
   MULTIPLE_TIMES_MAX,
   MULTIPLE_TIMES_MIN,
@@ -35,14 +36,24 @@ type NavigationProp = NativeStackNavigationProp<
   typeof Routes.Reminder.Advanced
 >;
 
-type ModalKind = "interval" | "multipleTimes" | "cyclic" | null;
+type ModalKind =
+  | "interval"
+  | "multipleTimes"
+  | "cyclic"
+  | "specificDaysTimes"
+  | "cyclicTimes"
+  | null;
+
+type CyclicField = "onDays" | "offDays";
 
 /**
  * Step 3 — advanced schedule. Exactly ONE of the four cards is active:
  *  - INTERVAL: every X hours/days/months (X via modal)
  *  - MULTIPLE TIMES DAILY: 3..10 administrations (count via modal)
- *  - SPECIFIC DAYS: 7 weekday boxes in one row (شنبه → جمعه), 1..7
- *  - CYCLIC: ON days + OFF days, sum MUST be 30 (via modal)
+ *  - SPECIFIC DAYS: 7 weekday boxes in one row (شنبه → جمعه), 1..7,
+ *    with 1..10 explicit times on each selected day
+ *  - CYCLIC: ON and OFF phases entered independently (no fixed total;
+ *    21/7 is a 28-day cycle), with 1..10 explicit times on each ON day
  */
 export function MedicationWizardAdvancedScreen() {
   const navigation = useNavigation<NavigationProp>();
@@ -56,41 +67,80 @@ export function MedicationWizardAdvancedScreen() {
     draft.advancedKind,
   );
   const [modal, setModal] = useState<ModalKind>(null);
+  const [cyclicField, setCyclicField] = useState<CyclicField>("onDays");
   const [numericInput, setNumericInput] = useState("");
+  const [numericError, setNumericError] = useState<string | null>(null);
 
   const errors = validateStep3(draft);
 
   const openNumericModal = (
     kind: Exclude<ModalKind, null>,
     current: number | undefined,
+    field?: CyclicField,
   ) => {
+    if (field) setCyclicField(field);
     setNumericInput(current !== undefined ? String(current) : "");
+    setNumericError(null);
     setModal(kind);
   };
 
   const confirmNumericModal = () => {
-    const value = Number(numericInput);
-    if (!Number.isInteger(value)) return;
+    const value = Number(toLatinDigits(numericInput.trim()));
+    if (!Number.isInteger(value)) {
+      setNumericError("یک عدد صحیح وارد کنید");
+      return;
+    }
     if (modal === "interval") {
       const unit = draft.interval?.unit ?? "hour";
       const limits = INTERVAL_LIMITS[unit];
-      if (value < limits.min || value > limits.max) return;
+      if (value < limits.min || value > limits.max) {
+        setNumericError(
+          `فاصله باید بین ${toPersianDigits(limits.min)} تا ${toPersianDigits(limits.max)} ${limits.unitLabel} باشد`,
+        );
+        return;
+      }
       setInterval({ unit, value });
     } else if (modal === "multipleTimes") {
-      if (value < MULTIPLE_TIMES_MIN || value > MULTIPLE_TIMES_MAX) return;
-      setMultipleTimes({ timesCount: value });
-    } else if (modal === "cyclic") {
-      // pair entry: first tap sets ON days (OFF derived), second sets OFF
-      const onDays = draft.cyclic?.onDays;
-      if (onDays === undefined) {
-        const offDays = CYCLIC_TOTAL_DAYS - value;
-        if (offDays < 1) return;
-        setCyclic({ onDays: value, offDays });
-      } else {
-        const offDays = value;
-        if (CYCLIC_TOTAL_DAYS - offDays < 1) return;
-        setCyclic({ onDays: CYCLIC_TOTAL_DAYS - offDays, offDays });
+      if (value < MULTIPLE_TIMES_MIN || value > MULTIPLE_TIMES_MAX) {
+        setNumericError(
+          `تعداد بارها باید بین ${toPersianDigits(MULTIPLE_TIMES_MIN)} تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
+        );
+        return;
       }
+      setMultipleTimes({ timesCount: value });
+    } else if (modal === "specificDaysTimes") {
+      if (value < 1 || value > MULTIPLE_TIMES_MAX) {
+        setNumericError(
+          `تعداد بارها باید بین ۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
+        );
+        return;
+      }
+      setSpecificDays({
+        days: draft.specificDays?.days ?? [],
+        timesCount: value,
+      });
+    } else if (modal === "cyclicTimes") {
+      if (value < 1 || value > MULTIPLE_TIMES_MAX) {
+        setNumericError(
+          `تعداد بارها باید بین ۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
+        );
+        return;
+      }
+      setCyclic({ ...(draft.cyclic ?? {}), timesCount: value });
+    } else if (modal === "cyclic") {
+      if (value < 1 || value > CYCLIC_PHASE_MAX_DAYS) {
+        setNumericError(
+          `این بازه باید بین ۱ تا ${toPersianDigits(CYCLIC_PHASE_MAX_DAYS)} روز باشد`,
+        );
+        return;
+      }
+      // The tapped cell determines the field. The other phase is preserved
+      // exactly as entered (or left explicitly incomplete) — never derived
+      // from a fixed total.
+      setCyclic({
+        ...(draft.cyclic ?? {}),
+        [cyclicField]: value,
+      });
     }
     setModal(null);
   };
@@ -100,7 +150,10 @@ export function MedicationWizardAdvancedScreen() {
     const next = current.includes(iso)
       ? current.filter((d) => d !== iso)
       : [...current, iso];
-    setSpecificDays({ days: next });
+    setSpecificDays({
+      days: next,
+      timesCount: draft.specificDays?.timesCount,
+    });
   };
 
   const handleContinue = () => {
@@ -116,8 +169,17 @@ export function MedicationWizardAdvancedScreen() {
     <Pressable
       key={kind}
       accessibilityRole="button"
-      accessibilityState={{ expanded: openCard === kind }}
-      onPress={() => setOpenCard(openCard === kind ? null : kind)}
+      accessibilityState={{
+        expanded: openCard === kind,
+        selected: draft.advancedKind === kind,
+      }}
+      onPress={() => {
+        const opening = openCard !== kind;
+        setOpenCard(opening ? kind : null);
+        // Opening a card makes it the one active mode; its saved config (if
+        // any) is preserved, and its own validation explains what is missing.
+        if (opening) setAdvancedKind(kind);
+      }}
       style={[
         styles.card,
         draft.advancedKind === kind && styles.cardActive,
@@ -270,9 +332,24 @@ export function MedicationWizardAdvancedScreen() {
                 );
               })}
             </View>
+            <Pressable
+              style={styles.inputTrigger}
+              accessibilityRole="button"
+              accessibilityLabel="تعداد بار در هر روز انتخاب‌شده"
+              onPress={() =>
+                openNumericModal(
+                  "specificDaysTimes",
+                  draft.specificDays?.timesCount ?? 1,
+                )
+              }
+            >
+              <AppText>
+                {`${toPersianDigits(draft.specificDays?.timesCount ?? 1)} بار در هر روز انتخاب‌شده`}
+              </AppText>
+            </Pressable>
             <AppText variant="bodySm" color="tertiary">
               {draft.specificDays?.days.length
-                ? `${draft.specificDays.days.length} روز انتخاب شده`
+                ? `${draft.specificDays.days.length} روز انتخاب شده — ساعت هر بار در مرحله بعد مشخص می‌شود`
                 : "حداقل یک روز"}
             </AppText>
             {errors.days && (
@@ -285,15 +362,18 @@ export function MedicationWizardAdvancedScreen() {
 
         {card(
           "cyclic",
-          "چرخه‌ای (۳۰ روزه)",
+          "چرخه‌ای",
           <>
             <View style={styles.cycleRow}>
               <Pressable
                 style={styles.cycleCell}
+                accessibilityRole="button"
+                accessibilityLabel="روزهای روشن"
                 onPress={() =>
                   openNumericModal(
                     "cyclic",
                     draft.cyclic?.onDays,
+                    "onDays",
                   )
                 }
               >
@@ -306,10 +386,13 @@ export function MedicationWizardAdvancedScreen() {
               </Pressable>
               <Pressable
                 style={styles.cycleCell}
+                accessibilityRole="button"
+                accessibilityLabel="روزهای خاموش"
                 onPress={() =>
                   openNumericModal(
                     "cyclic",
                     draft.cyclic?.offDays,
+                    "offDays",
                   )
                 }
               >
@@ -321,8 +404,23 @@ export function MedicationWizardAdvancedScreen() {
                 </AppText>
               </Pressable>
             </View>
+            <Pressable
+              style={styles.inputTrigger}
+              accessibilityRole="button"
+              accessibilityLabel="تعداد بار در هر روز روشن"
+              onPress={() =>
+                openNumericModal("cyclicTimes", draft.cyclic?.timesCount ?? 1)
+              }
+            >
+              <AppText>
+                {`${toPersianDigits(draft.cyclic?.timesCount ?? 1)} بار در هر روز روشن`}
+              </AppText>
+            </Pressable>
             <AppText variant="bodySm" color="tertiary">
-              مجموع روشن + خاموش باید دقیقاً {CYCLIC_TOTAL_DAYS} باشد
+              {draft.cyclic?.onDays !== undefined &&
+              draft.cyclic?.offDays !== undefined
+                ? `طول چرخه: ${toPersianDigits(draft.cyclic.onDays + draft.cyclic.offDays)} روز`
+                : "هر دو بازه را جداگانه وارد کنید؛ مجموع آن‌ها طول چرخه است"}
             </AppText>
             {errors.cyclic && (
               <AppText color="error" variant="bodySm">
@@ -346,10 +444,12 @@ export function MedicationWizardAdvancedScreen() {
         title={
           modal === "interval"
             ? "فاصله"
-            : modal === "multipleTimes"
+            : modal === "multipleTimes" ||
+                modal === "specificDaysTimes" ||
+                modal === "cyclicTimes"
               ? "تعداد بار در روز"
               : modal === "cyclic"
-                ? draft.cyclic?.onDays === undefined
+                ? cyclicField === "onDays"
                   ? "روزهای روشن"
                   : "روزهای خاموش"
                 : undefined
@@ -360,16 +460,26 @@ export function MedicationWizardAdvancedScreen() {
               style={styles.modalInput}
               keyboardType="number-pad"
               value={numericInput}
-              onChangeText={setNumericInput}
+              onChangeText={(text) => {
+                setNumericInput(text);
+                setNumericError(null);
+              }}
               placeholder={
                 modal === "cyclic"
-                  ? `1 تا ${CYCLIC_TOTAL_DAYS - 1}`
+                  ? `۱ تا ${toPersianDigits(CYCLIC_PHASE_MAX_DAYS)}`
                   : modal === "multipleTimes"
-                    ? `${MULTIPLE_TIMES_MIN} تا ${MULTIPLE_TIMES_MAX}`
-                    : `1 تا ${intervalLimits.max}`
+                    ? `${toPersianDigits(MULTIPLE_TIMES_MIN)} تا ${toPersianDigits(MULTIPLE_TIMES_MAX)}`
+                    : modal === "specificDaysTimes" || modal === "cyclicTimes"
+                      ? `۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)}`
+                      : `۱ تا ${toPersianDigits(intervalLimits.max)}`
               }
               placeholderTextColor={theme.colors.text.tertiary}
             />
+            {numericError ? (
+              <AppText color="error" variant="bodySm">
+                {numericError}
+              </AppText>
+            ) : null}
             <View style={styles.modalActions}>
               <Pressable style={[styles.modalBtn, styles.modalBtnCancel]} onPress={() => setModal(null)}>
                 <AppText color="secondary">انصراف</AppText>

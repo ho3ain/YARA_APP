@@ -1,4 +1,5 @@
 import {
+  NetworkError,
   SalamatError,
   type ApiErrorCode,
 } from "@/src/lib/api/errors";
@@ -47,14 +48,33 @@ export function entryLogError(err: unknown): string {
 }
 
 export function planSubmitError(err: unknown): string {
+  // SalamatError has no Axios `response` property (the client has already
+  // normalized it), so it must be classified before the transport fallback;
+  // otherwise every 4xx/5xx would be misreported as "offline".
+  if (err instanceof SalamatError) {
+    return SERVER_MESSAGES[err.code] ?? GENERIC_FAILURE;
+  }
+
   const hasServerResponse =
     typeof err === "object" &&
     err !== null &&
     "response" in (err as Record<string, unknown>);
 
   if (!hasServerResponse) return NETWORK_FAILURE;
-  if (err instanceof SalamatError) {
-    return SERVER_MESSAGES[err.code] ?? GENERIC_FAILURE;
-  }
   return GENERIC_FAILURE;
+}
+
+/**
+ * True only for a transport failure (offline / timeout), where no server
+ * verdict exists and durably queueing the exact submission is safe. A server
+ * response — including 5xx — is NOT queued by this predicate.
+ */
+export function isPlanSubmitOfflineError(err: unknown): boolean {
+  if (err instanceof NetworkError) return true; // includes TimeoutError
+  if (err instanceof SalamatError) return false;
+  return !(
+    typeof err === "object" &&
+    err !== null &&
+    "response" in (err as Record<string, unknown>)
+  );
 }

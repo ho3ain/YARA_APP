@@ -15,6 +15,14 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ reset: jest.fn(), goBack: jest.fn(), navigate: jest.fn() }),
 }));
 
+jest.mock("@react-native-community/netinfo", () => ({
+  useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
+}));
+
+jest.mock("@/src/app/offline/offlineQueue", () => ({
+  useOfflineQueue: () => ({ queue: [], addOperation: jest.fn() }),
+}));
+
 jest.mock("@/src/lib/api/endpoints/medication", () => ({
   medicationApi: {
     previewMedicationSchedule: jest.fn().mockResolvedValue({ items: [] }),
@@ -22,6 +30,47 @@ jest.mock("@/src/lib/api/endpoints/medication", () => ({
     createMedicationPlan: jest.fn(),
     createMedicationInventory: jest.fn(),
   },
+}));
+
+const mockSyncLocal = jest.fn();
+jest.mock("@/src/app/state/settingsStore", () => ({
+  useSettingsStore: {
+    getState: () => ({ server: { timezone: "Asia/Tehran" } }),
+  },
+}));
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: {
+    getState: () => ({ user: { user_id: "user-1" } }),
+  },
+}));
+jest.mock("@/src/app/state/accountStore", () => ({
+  useAccountStore: {
+    getState: () => ({
+      selfPatient: { patient_id: "patient-1" },
+      activePerson: { id: "patient-1" },
+    }),
+  },
+}));
+jest.mock("../../local/localMedicationReminderStore", () => ({
+  buildLocalMedicationReminderRecord: (input: { draft: unknown }) => ({
+    localId: "local-1",
+    draft: input.draft,
+    syncState: "pending",
+  }),
+  useLocalMedicationReminderStore: {
+    getState: () => ({
+      records: [],
+      hydrate: async () => undefined,
+      createRecord: async (record: unknown) => record,
+      applyEditedDraft: async () => ({ localId: "local-1", syncState: "pending" }),
+    }),
+  },
+}));
+jest.mock("../../local/localMedicationReminderSync", () => ({
+  syncLocalMedicationReminder: (...args: unknown[]) => mockSyncLocal(...args),
+}));
+jest.mock("../../local/localMedicationNotifications", () => ({
+  reconcileLocalMedicationNotifications: jest.fn(async () => undefined),
 }));
 
 jest.mock("@/src/lib/haptics", () => ({
@@ -89,43 +138,41 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
   beforeEach(() => {
     mockCurrentTheme = lightTheme;
     jest.clearAllMocks();
+    mockSyncLocal.mockResolvedValue({ localId: "local-1", state: "synced" });
     act(() => {
       useMedicationWizardStore.getState().resetWizard();
     });
   });
 
-  it("a real backend success fires the confirmation haptic exactly once", async () => {
+  it("a durable local save confirmed by sync fires the confirmation haptic exactly once", async () => {
     seedReviewWizard();
-    (medicationApi.createPatientMedication as jest.Mock).mockResolvedValue({
-      patient_medication_id: 9,
-    });
-    (medicationApi.createMedicationPlan as jest.Mock).mockResolvedValue({});
 
     const { getByText } = render(<MedicationWizardReviewScreen />);
     fireEvent.press(getByText("ثبت برنامه دارویی"));
     await waitFor(() => {
-      expect(medicationApi.createPatientMedication).toHaveBeenCalledTimes(1);
+      expect(mockSyncLocal).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
       expect(haptics.success).toHaveBeenCalledTimes(1);
     });
-    expect(mockToastShow).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "success" }),
-    );
+    // The Review screen writes locally first; it never submits directly.
+    expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
   });
 
-  it("an API failure fires NO success haptic (it never lies)", async () => {
+  it("a failed sync does NOT fire the success haptic or notifyIcon claim a cloud save", async () => {
     seedReviewWizard();
-    (medicationApi.createPatientMedication as jest.Mock).mockRejectedValue(
-      new Error("network down"),
-    );
+    mockSyncLocal.mockResolvedValue({
+      localId: "local-1",
+      state: "retryable_failure",
+    });
 
     const { getByText } = render(<MedicationWizardReviewScreen />);
     fireEvent.press(getByText("ثبت برنامه دارویی"));
+
     await waitFor(() => {
-      expect(medicationApi.createPatientMedication).toHaveBeenCalledTimes(1);
+      expect(mockSyncLocal).toHaveBeenCalledTimes(1);
     });
-    await new Promise((r) => setTimeout(r, 0));
+    await act(async () => {});
     expect(haptics.success).not.toHaveBeenCalled();
   });
 });

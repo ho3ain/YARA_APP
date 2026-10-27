@@ -108,6 +108,50 @@ describe("medicationWizardStore", () => {
     );
   });
 
+  it("pattern changes trim stale dose times to the new pattern's slots", () => {
+    const s = useMedicationWizardStore.getState();
+    s.startWizard(MED);
+    s.setFrequencyMode("twiceDaily");
+    s.setTimes(["09:00", "21:00"]);
+
+    s.setFrequencyMode("onceDaily");
+    expect(useMedicationWizardStore.getState().draft.times).toEqual(["09:00"]);
+
+    s.setFrequencyMode("asNeeded");
+    expect(useMedicationWizardStore.getState().draft.times).toEqual([]);
+
+    // Reducing a multiple-times count trims immediately, in entered order.
+    s.setMultipleTimes({ timesCount: 4 });
+    s.setTimes(["06:00", "10:00", "14:00", "18:00"]);
+    s.setMultipleTimes({ timesCount: 3 });
+    expect(useMedicationWizardStore.getState().draft.times).toEqual([
+      "06:00",
+      "10:00",
+      "14:00",
+    ]);
+  });
+
+  it("writing an advanced config selects that card (no filled-but-inactive state)", () => {
+    const s = useMedicationWizardStore.getState();
+    s.startWizard(MED);
+    s.setCyclic({ onDays: 21, offDays: 7 });
+    const draft = useMedicationWizardStore.getState().draft;
+    expect(draft.frequencyMode).toBe("advanced");
+    expect(draft.advancedKind).toBe("cyclic");
+  });
+
+  it("setTimes densifies sparse slots into explicit missing values", () => {
+    const s = useMedicationWizardStore.getState();
+    s.startWizard(MED);
+    const sparse: string[] = [];
+    sparse[1] = "21:00";
+    s.setTimes(sparse);
+    expect(useMedicationWizardStore.getState().draft.times).toEqual([
+      "",
+      "21:00",
+    ]);
+  });
+
   it("goToStep tracks the wizard step", () => {
     const s = useMedicationWizardStore.getState();
     s.startWizard(MED);

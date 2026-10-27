@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -19,7 +19,7 @@ import {
   requiredTimeCount,
   validateStep4,
 } from "../../engine/medicationWizardValidation";
-import { toPersianDigits } from "@/src/utils/digits";
+import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { DatePickerField } from "../../forms/ui/fields/DatePickerField";
 import { TimePickerField } from "../../forms/ui/fields/TimePickerField";
@@ -53,6 +53,13 @@ export function MedicationWizardDetailsScreen() {
     useMedicationWizardStore();
 
   const required = requiredTimeCount(draft);
+  // Keep the in-progress decimal text locally: a value such as "0." is not a
+  // dose yet, but clearing it would make fractional doses impossible to type.
+  const [doseText, setDoseText] = useState(() =>
+    draft.medication?.doseQuantity
+      ? String(draft.medication.doseQuantity)
+      : "",
+  );
 
   // Default the start date to today on first entry (kept across back-nav).
   useEffect(() => {
@@ -63,18 +70,43 @@ export function MedicationWizardDetailsScreen() {
   const errors = validateStep4(draft);
 
   const setTimeAt = (index: number, value: string) => {
-    const next = [...draft.times];
-    next[index] = value;
+    // Dense slots only: writing dose 3 before dose 1 must leave doses 1-2
+    // explicitly empty (and invalid), never as array holes validation can
+    // skip. Slots beyond the selected pattern are not retained.
+    const next = Array.from(
+      { length: required },
+      (_, i) => draft.times[i] ?? "",
+    );
+    if (index >= 0 && index < required) next[index] = value;
     setTimes(next);
   };
 
   const handleDoseChange = (raw: string) => {
-    const cleaned = raw.replace(/[^\d]/g, "");
-    const qty = cleaned === "" ? 0 : Number(cleaned);
+    if (!draft.medication) return;
+    const latin = toLatinDigits(raw)
+      .replace(/[٫،]/g, ".")
+      .replace(/[^0-9.]/g, "");
+    const firstDot = latin.indexOf(".");
+    const cleaned =
+      firstDot === -1
+        ? latin
+        : `${latin.slice(0, firstDot + 1)}${latin
+            .slice(firstDot + 1)
+            .replace(/\./g, "")}`;
+    setDoseText(cleaned);
+
+    const qty = cleaned === "" || cleaned === "." ? NaN : Number(cleaned);
     setMedication({
-      ...draft.medication!,
-      doseQuantity: qty > 0 ? qty : undefined,
+      ...draft.medication,
+      doseQuantity:
+        Number.isFinite(qty) && qty > 0 ? qty : undefined,
     });
+  };
+
+  const stepDose = (delta: number) => {
+    const current = draft.medication?.doseQuantity ?? 0;
+    const next = Math.round((current + delta) * 1000) / 1000;
+    if (next > 0) handleDoseChange(String(next));
   };
 
   const handleContinue = () => {
@@ -139,11 +171,9 @@ export function MedicationWizardDetailsScreen() {
           <View style={styles.doseControl}>
             <Pressable
               style={[styles.doseBtn, { backgroundColor: theme.colors.background.surface }]}
-              onPress={() =>
-                handleDoseChange(
-                  String(Math.max(1, (draft.medication?.doseQuantity ?? 1) - 1)),
-                )
-              }
+              accessibilityRole="button"
+              accessibilityLabel="کم کردن مقدار دوز"
+              onPress={() => stepDose(-0.5)}
             >
               <AppText>−</AppText>
             </Pressable>
@@ -156,23 +186,18 @@ export function MedicationWizardDetailsScreen() {
                   backgroundColor: theme.colors.background.surface,
                 },
               ]}
-              value={
-                draft.medication?.doseQuantity
-                  ? String(draft.medication.doseQuantity)
-                  : ""
-              }
+              accessibilityLabel="مقدار هر دوز"
+              value={doseText}
               onChangeText={handleDoseChange}
-              keyboardType="number-pad"
+              keyboardType="decimal-pad"
               placeholder="0"
               placeholderTextColor={theme.colors.text.tertiary}
             />
             <Pressable
               style={[styles.doseBtn, { backgroundColor: theme.colors.background.surface }]}
-              onPress={() =>
-                handleDoseChange(
-                  String((draft.medication?.doseQuantity ?? 0) + 1),
-                )
-              }
+              accessibilityRole="button"
+              accessibilityLabel="زیاد کردن مقدار دوز"
+              onPress={() => stepDose(0.5)}
             >
               <AppText>+</AppText>
             </Pressable>

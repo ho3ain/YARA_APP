@@ -4,13 +4,15 @@
  * user instant feedback).
  */
 import {
-  CYCLIC_TOTAL_DAYS,
+  CYCLIC_PHASE_MAX_DAYS,
   INTERVAL_LIMITS,
   MULTIPLE_TIMES_MAX,
   MULTIPLE_TIMES_MIN,
   PERSIAN_WEEK,
+  isValidIsoDate,
   isValidTimeHHmm,
   requiredTimeCount,
+  validateStep1,
   validateStep3,
   validateStep4,
   validateStep5,
@@ -55,6 +57,26 @@ describe("isValidTimeHHmm", () => {
   });
 });
 
+describe("isValidIsoDate", () => {
+  it("accepts real Gregorian dates and rejects impossible ones", () => {
+    expect(isValidIsoDate("2026-09-01")).toBe(true);
+    expect(isValidIsoDate("2024-02-29")).toBe(true);
+    expect(isValidIsoDate("2026-02-31")).toBe(false);
+    expect(isValidIsoDate("2026-13-01")).toBe(false);
+    expect(isValidIsoDate("01-09-2026")).toBe(false);
+  });
+});
+
+describe("validateStep1", () => {
+  it("a catalog medication must carry its catalog id", () => {
+    const d = draft({});
+    d.medication = { ...d.medication!, medicationId: undefined };
+    expect(validateStep1(d).medication).toBeDefined();
+    d.medication = { ...d.medication!, isCustom: true };
+    expect(validateStep1(d)).toEqual({});
+  });
+});
+
 describe("PERSIAN_WEEK", () => {
   it("is exactly the seven days شنبه → جمعه with ISO values 6,7,1..5", () => {
     expect(PERSIAN_WEEK.map((w) => w.iso)).toEqual([
@@ -94,29 +116,63 @@ describe("requiredTimeCount", () => {
         }),
       ),
     ).toBe(1);
+    expect(
+      requiredTimeCount(
+        draft({
+          frequencyMode: "advanced",
+          advancedKind: "specificDays",
+          specificDays: { days: ["1"], timesCount: 3 },
+        }),
+      ),
+    ).toBe(3);
+    expect(
+      requiredTimeCount(
+        draft({
+          frequencyMode: "advanced",
+          advancedKind: "cyclic",
+          cyclic: { onDays: 21, offDays: 7, timesCount: 2 },
+        }),
+      ),
+    ).toBe(2);
   });
 });
 
 describe("validateStep3 (advanced schedule)", () => {
-  it("cyclic must total exactly 30 (20/10 ok, 20/11 rejected)", () => {
-    const ok = validateStep3(
-      draft({
-        frequencyMode: "advanced",
-        advancedKind: "cyclic",
-        cyclic: { onDays: 20, offDays: 10 },
-      }),
-    );
-    expect(ok).toEqual({});
+  it("cyclic phases are independent — no fixed 30-day total", () => {
+    for (const cyclic of [
+      { onDays: 21, offDays: 7 },
+      { onDays: 20, offDays: 10 },
+      { onDays: 20, offDays: 11 },
+      { onDays: 5, offDays: 2 },
+    ]) {
+      expect(
+        validateStep3(
+          draft({
+            frequencyMode: "advanced",
+            advancedKind: "cyclic",
+            cyclic,
+          }),
+        ),
+      ).toEqual({});
+    }
 
-    const bad = validateStep3(
+    const incomplete = validateStep3(
       draft({
         frequencyMode: "advanced",
         advancedKind: "cyclic",
-        cyclic: { onDays: 20, offDays: 11 },
+        cyclic: { onDays: 21 },
       }),
     );
-    expect(bad.cyclic).toBeDefined();
-    expect(CYCLIC_TOTAL_DAYS).toBe(30);
+    expect(incomplete.cyclic).toBeDefined();
+
+    const tooLarge = validateStep3(
+      draft({
+        frequencyMode: "advanced",
+        advancedKind: "cyclic",
+        cyclic: { onDays: CYCLIC_PHASE_MAX_DAYS + 1, offDays: 7 },
+      }),
+    );
+    expect(tooLarge.cyclic).toBeDefined();
   });
 
   it("cyclic rejects zero/negative days", () => {
@@ -206,6 +262,24 @@ describe("validateStep3 (advanced schedule)", () => {
       }),
     );
     expect(all).toEqual({});
+
+    const duplicate = validateStep3(
+      draft({
+        frequencyMode: "advanced",
+        advancedKind: "specificDays",
+        specificDays: { days: ["1", "1"] },
+      }),
+    );
+    expect(duplicate.days).toBeDefined();
+
+    const invalid = validateStep3(
+      draft({
+        frequencyMode: "advanced",
+        advancedKind: "specificDays",
+        specificDays: { days: ["8"] },
+      }),
+    );
+    expect(invalid.days).toBeDefined();
   });
 
   it("is a no-op when the mode is not advanced", () => {
@@ -231,6 +305,31 @@ describe("validateStep4 (details)", () => {
       draft({ frequencyMode: "onceDaily", times: ["9:00"] }),
     );
     expect(bad.times).toBeDefined();
+  });
+
+  it("rejects duplicate and sparse dose times, and impossible start dates", () => {
+    expect(
+      validateStep4(
+        draft({ frequencyMode: "twiceDaily", times: ["09:00", "09:00"] }),
+      ).times,
+    ).toBeDefined();
+
+    const sparse: string[] = [];
+    sparse[1] = "21:00";
+    expect(
+      validateStep4(draft({ frequencyMode: "twiceDaily", times: sparse }))
+        .times,
+    ).toBeDefined();
+
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "onceDaily",
+          startDate: "2026-02-31",
+          times: ["09:00"],
+        }),
+      ).startDate,
+    ).toBeDefined();
   });
 
   it("PRN needs no times or start-date time errors", () => {

@@ -8,11 +8,12 @@ import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
 } from "@react-navigation/native-stack";
-import React, { useLayoutEffect } from "react";
-import { ScrollView, View } from "react-native";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Alert, ScrollView, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
@@ -23,6 +24,24 @@ import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { TreatmentSectionId } from "../types/treatment.types";
 import { usePatientMedications } from "../hooks/useMedications";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { doseString } from "@/src/features/reminder/engine/medicationPlanMapper";
+import { nextLocalMedicationOccurrences } from "@/src/features/reminder/engine/localMedicationOccurrences";
+import {
+  localActiveStateLabel,
+  localNotificationStateLabel,
+  localScheduleSummary,
+  localSyncStateLabel,
+} from "@/src/features/reminder/local/localMedicationReminderLabels";
+import { reconcileLocalMedicationNotifications } from "@/src/features/reminder/local/localMedicationNotifications";
+import { syncLocalMedicationReminder } from "@/src/features/reminder/local/localMedicationReminderSync";
+import {
+  hasPendingServerWork,
+  type LocalMedicationReminderRecord,
+} from "@/src/features/reminder/local/localMedicationReminder.types";
+import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
+import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import { useNetInfo } from "@react-native-community/netinfo";
 
 /**
  * Treatment item detail — TRUTHFUL rendering (PD-01/PD-02 resolution).
@@ -36,6 +55,12 @@ import { usePatientMedications } from "../hooks/useMedications";
  * read endpoints exist, and so are the pause/delete buttons: the backend has
  * no such endpoints yet, and a visible control that does nothing is a defect
  * (Target-State §6.5 TS-TREATMENT-TRUTH-001/002, UX-001/UX-003/UX-032).
+ *
+ * Local-first exception: a wizard-created reminder has a durable local
+ * record on this device. When this route targets that record (directly or
+ * through its reconciled server PatientMedication id), its real local
+ * schedule, next doses and sync lifecycle are shown with working
+ * edit/retry/cancel controls — including before any server sync.
  */
 
 type TreatmentItemDetailRouteProp =
@@ -194,6 +219,34 @@ export function MedicationDetailScreen() {
   const sectionId = sectionIdOf(route.params);
   const itemId = route.params.itemId;
   const activePerson = useAccountStore((s) => s.activePerson);
+  const ownerUserId = useAuthStore((s) => s.user?.user_id);
+  const localRecords = useLocalMedicationReminderStore((s) => s.records);
+  const localHydrated = useLocalMedicationReminderStore((s) => s.hydrated);
+  const hydrateLocal = useLocalMedicationReminderStore((s) => s.hydrate);
+  const cancelLocalRecord = useLocalMedicationReminderStore(
+    (s) => s.cancelRecord,
+  );
+  const loadDraftForLocalReminder = useMedicationWizardStore(
+    (s) => s.loadDraftForLocalReminder,
+  );
+  const netInfo = useNetInfo();
+  const [localActionBusy, setLocalActionBusy] = useState(false);
+  useEffect(() => {
+    void hydrateLocal();
+  }, [hydrateLocal]);
+
+  const localRecord = useMemo<LocalMedicationReminderRecord | undefined>(() => {
+    if (sectionId !== "medication" || !ownerUserId) return undefined;
+    const localId = itemId.startsWith("local:") ? itemId.slice(6) : null;
+    return localRecords.find(
+      (record) =>
+        record.ownerUserId === ownerUserId &&
+        (localId
+          ? record.localId === localId
+          : record.server.patientMedicationId === itemId),
+    );
+  }, [localRecords, ownerUserId, sectionId, itemId]);
+
   const {
     data: medications,
     isLoading,
@@ -236,6 +289,223 @@ export function MedicationDetailScreen() {
           icon="Info"
           title="جزئیات این بخش هنوز قابل نمایش نیست"
           message="نمایش جزئیات این بخش پس از تکمیل زیرساخت آن اضافه می‌شود."
+        />
+      </DetailShell>
+    );
+  }
+
+  if (itemId.startsWith("local:") && !localHydrated) {
+    return (
+      <DetailShell theme={theme}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            marginTop: theme.spacing["5xl"],
+          }}
+        >
+          <Spinner size="large" />
+        </View>
+      </DetailShell>
+    );
+  }
+
+  if (localRecord) {
+    const nextDoses =
+      localRecord.activeState === "active"
+        ? nextLocalMedicationOccurrences(
+            localRecord.submission.schedule,
+            localRecord.timezone,
+            new Date(),
+            5,
+          )
+        : [];
+    const nextDoseText = nextDoses
+      .map((dose) => {
+        const day = formatJalaliDayFa(dose.toISOString());
+        const time = dose.toLocaleTimeString("fa-IR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        return day ? `${day} — ${time}` : time;
+      })
+      .join("\n");
+    const canEdit =
+      localRecord.activeState === "active" &&
+      localRecord.syncState !== "conflict";
+    const showRetry =
+      hasPendingServerWork(localRecord) &&
+      localRecord.syncState !== "conflict";
+
+    const editLocal = () => {
+      loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
+      navigation.navigate(Routes.Reminder.Frequency);
+    };
+    const retryLocal = async () => {
+      setLocalActionBusy(true);
+      try {
+        await syncLocalMedicationReminder(localRecord.localId, undefined, {
+          force: true,
+        });
+        await refetch();
+      } finally {
+        setLocalActionBusy(false);
+      }
+    };
+    const cancelLocal = () => {
+      Alert.alert(
+        "لغو یادآور",
+        "این یادآور روی این دستگاه متوقف می‌شود و اعلان‌های آیندهٔ آن حذف می‌شوند. ادامه می‌دهید؟",
+        [
+          { text: "انصراف", style: "cancel" },
+          {
+            text: "لغو یادآور",
+            style: "destructive",
+            onPress: () => {
+              void (async () => {
+                setLocalActionBusy(true);
+                try {
+                  await cancelLocalRecord(localRecord.localId);
+                  const records =
+                    useLocalMedicationReminderStore.getState().records;
+                  await reconcileLocalMedicationNotifications(records);
+                  if (netInfo.isConnected !== false) {
+                    await syncLocalMedicationReminder(
+                      localRecord.localId,
+                      undefined,
+                      { force: true },
+                    );
+                  }
+                  await refetch();
+                } finally {
+                  setLocalActionBusy(false);
+                }
+              })();
+            },
+          },
+        ],
+      );
+    };
+
+    return (
+      <DetailShell theme={theme}>
+        <TreatmentDetailBox
+          icon="Pill"
+          title={localRecord.medicationName || "داروی نامشخص"}
+          badgeText={localRecord.genericName ?? undefined}
+          description={
+            localRecord.isSelfRecipient
+              ? "برای خود شما"
+              : `برای ${localRecord.recipientName}`
+          }
+        />
+        <TreatmentDetailBox
+          icon={localRecord.activeState === "active" ? "CircleCheck" : "Info"}
+          title="وضعیت یادآور"
+          badgeText={localActiveStateLabel(localRecord)}
+          description={localScheduleSummary(localRecord)}
+        />
+        <TreatmentDetailBox
+          icon="Calendar"
+          title="برنامهٔ مصرف"
+          badgeText={
+            localRecord.draft.times.length
+              ? [...localRecord.draft.times].sort().join("، ")
+              : undefined
+          }
+          description={
+            [
+              localRecord.draft.startDate
+                ? `شروع: ${formatJalaliDayFa(localRecord.draft.startDate) ?? localRecord.draft.startDate}`
+                : null,
+              doseString(localRecord.draft)
+                ? `هر دوز: ${doseString(localRecord.draft)}`
+                : null,
+              `منطقهٔ زمانی برنامه: ${localRecord.timezone}`,
+            ]
+              .filter(Boolean)
+              .join("\n")
+          }
+        />
+        {localRecord.activeState === "active" ? (
+          <TreatmentDetailBox
+            icon="Clock"
+            title="دوزهای بعدی روی این دستگاه"
+            description={nextDoseText || "دوز زمان‌بندی‌شده‌ای در پیش نیست."}
+          />
+        ) : null}
+        <TreatmentDetailBox
+          icon="CloudUpload"
+          title="همگام‌سازی"
+          badgeText={localSyncStateLabel(localRecord)}
+          description={
+            localRecord.lastSyncError?.message ??
+            (localRecord.syncState === "synced"
+              ? "نسخهٔ سرور با این دستگاه هماهنگ است."
+              : "یادآور روی این دستگاه فعال است؛ همگام‌سازی سرور هنوز کامل نشده است.")
+          }
+        />
+        <TreatmentDetailBox
+          icon="Bell"
+          title="اعلان دستگاه"
+          badgeText={localNotificationStateLabel(localRecord)}
+          description="تحویل اعلان به تنظیمات سیستم‌عامل و باتری دستگاه نیز وابسته است."
+        />
+        {localRecord.submission.inventory ? (
+          <TreatmentDetailBox
+            icon="Package"
+            title="موجودی"
+            badgeText={`${localRecord.submission.inventory.remaining_count}`}
+            description={`هشدار موجودی کم: ${localRecord.submission.inventory.refill_threshold}`}
+          />
+        ) : null}
+
+        <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
+          <Button
+            title="ویرایش برنامه"
+            onPress={editLocal}
+            disabled={!canEdit || localActionBusy}
+            fullWidth
+          />
+          {showRetry ? (
+            <Button
+              title="تلاش دوباره برای همگام‌سازی"
+              variant="outline"
+              onPress={() => void retryLocal()}
+              loading={localActionBusy}
+              fullWidth
+            />
+          ) : null}
+          {localRecord.activeState === "active" ? (
+            <Button
+              title="لغو یادآور"
+              variant="outline"
+              onPress={cancelLocal}
+              disabled={localActionBusy}
+              fullWidth
+            />
+          ) : null}
+          {localRecord.syncState === "conflict" ? (
+            <AppText variant="bodySm" color="error">
+              برنامهٔ دارو روی سرور تغییر کرده است. برای جلوگیری از بازنویسی
+              ناخواسته، همگام‌سازی این برنامه متوقف شده و نیازمند بررسی است.
+            </AppText>
+          ) : null}
+        </View>
+      </DetailShell>
+    );
+  }
+
+  if (itemId.startsWith("local:")) {
+    return (
+      <DetailShell theme={theme}>
+        <EmptyState
+          icon="Pill"
+          title="این داروی محلی پیدا نشد"
+          message="ممکن است با حساب دیگری ساخته شده یا از این دستگاه حذف شده باشد."
+          actionLabel="رفتن به فهرست درمان"
+          onAction={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
         />
       </DetailShell>
     );

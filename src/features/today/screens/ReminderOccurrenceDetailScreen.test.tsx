@@ -169,6 +169,39 @@ it("the note counter uses Persian digits and the save is blocked beyond 150", ()
   expect(mockUpdateMutate).not.toHaveBeenCalled();
 });
 
+it("an occurrence arriving after hydration seeds dose, note and time", () => {
+  mockRemindersData = [];
+  const view = render(<ReminderOccurrenceDetailScreen />);
+  expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
+
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "PENDING",
+      due_at: "2024-01-01T08:30:00Z",
+      patient_id: "p1",
+      override_time: null,
+      override_dose: "۲ قرص",
+      note: "یادداشت ذخیره‌شده",
+      action_reason: null,
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
+  view.rerender(<ReminderOccurrenceDetailScreen />);
+
+  expect(textInputs()[0].props.value).toBe("۲ قرص");
+  expect(textInputs()[1].props.value).toBe("یادداشت ذخیره‌شده");
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  expect(mockUpdateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        override_time: expect.stringMatching(/^2024-01-01T\d{2}:30/),
+      }),
+    }),
+    expect.anything(),
+  );
+});
+
 it("pending save freezes the form: fields disabled, CTA busy+disabled with its title mounted", () => {
   mockUpdatePending = true;
   render(<ReminderOccurrenceDetailScreen />);

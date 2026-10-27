@@ -78,6 +78,19 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
   // Try to parse schedule config for dose, though it's typically in the medication plan or metadata
   const dose = item.override_dose || item.reminder?.schedule_config?.quantity_per_dose || "";
 
+  const localSyncState = item.reminder?.metadata?.sync_state as
+    | string
+    | undefined;
+  const effectiveSyncState: RowSyncState | undefined =
+    syncState ??
+    (localSyncState === "pending" || localSyncState === "syncing"
+      ? "queued"
+      : localSyncState === "retryable_failure" ||
+          localSyncState === "permanent_failure" ||
+          localSyncState === "conflict"
+        ? "failed"
+        : undefined);
+
   const isPending = item.status === "DUE" || item.status === "PENDING";
   const isCompleted = item.status === "COMPLETED";
   const isSkipped = item.status === "SKIPPED";
@@ -135,13 +148,13 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
             </View>
           )}
 
-          {syncState === "queued" && (
+          {effectiveSyncState === "queued" && (
             <View style={styles.statusPill}>
               <AppIcon name="CloudUpload" size={theme.icons.sm} color={theme.colors.status.info} />
               <AppText variant="captionMd" color="secondary">ثبت شد؛ در انتظار همگام‌سازی</AppText>
             </View>
           )}
-          {syncState === "failed" && (
+          {effectiveSyncState === "failed" && (
             <View style={styles.statusPill}>
               <AppIcon name="CloudOff" size={theme.icons.sm} color={theme.colors.status.warning} />
               <AppText variant="captionMd" color="secondary">همگام‌سازی نشد؛ دوباره تلاش می‌کنیم</AppText>

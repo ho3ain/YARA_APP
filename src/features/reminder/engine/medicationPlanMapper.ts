@@ -11,6 +11,7 @@ import {
   MedicationWizardDraft,
   WizardConditionState,
 } from "../types/medicationWizard.types";
+import { requiredTimeCount } from "./medicationWizardValidation";
 
 /** plan_type values exactly as the backend MedicationPlanType enum. */
 export type MedicationPlanTypeValue =
@@ -28,6 +29,8 @@ export type MedicationIntervalUnitValue = "hour" | "day" | "month";
 export interface MedicationSchedulePreviewRequest {
   plan_type: MedicationPlanTypeValue;
   start_date?: string;
+  /** Inclusive local end date when a bounded plan is represented locally. */
+  end_date?: string;
   time_of_day?: string[];
   quantity_per_dose?: string;
   frequency_count?: number;
@@ -40,6 +43,8 @@ export interface MedicationSchedulePreviewRequest {
 /** Payload for POST /medication/my/plans. */
 export interface CreateMedicationPlanPayload
   extends MedicationSchedulePreviewRequest {
+  /** Stable offline-first client identity; server replays resolve to one plan. */
+  client_id?: string;
   patient_medication_id: string;
 }
 
@@ -62,6 +67,8 @@ export interface SchedulePreviewResponse {
 
 /** payload for POST /medication/my (CreatePatientMedicationDto). */
 export interface CreatePatientMedicationPayload {
+  /** Stable offline-first client identity; server replays resolve to one row. */
+  client_id?: string;
   medication_id?: string;
   custom_name?: string;
   is_active: boolean;
@@ -97,10 +104,16 @@ export function buildSchedulePayload(
     };
   }
 
+  // Only slots belonging to the selected pattern cross the wire, in
+  // deterministic chronological order. The store already trims on every
+  // pattern change; this is the mapper-level guarantee for any draft shape.
+  const patternTimes = [...draft.times]
+    .slice(0, requiredTimeCount(draft))
+    .sort();
   const base: MedicationSchedulePreviewRequest = {
     plan_type: "once_daily",
     start_date: draft.startDate ?? undefined,
-    ...(draft.times.length ? { time_of_day: [...draft.times] } : {}),
+    ...(patternTimes.length ? { time_of_day: patternTimes } : {}),
     ...(doseString(draft) ? { quantity_per_dose: doseString(draft)! } : {}),
   };
 
@@ -137,7 +150,13 @@ export function buildSchedulePayload(
         return base;
       }
       case "cyclic": {
-        if (!draft.cyclic) return null;
+        if (
+          !draft.cyclic ||
+          draft.cyclic.onDays === undefined ||
+          draft.cyclic.offDays === undefined
+        ) {
+          return null;
+        }
         base.plan_type = "cyclic";
         base.cycle_on_days = draft.cyclic.onDays;
         base.cycle_off_days = draft.cyclic.offDays;
@@ -157,8 +176,13 @@ export function buildSchedulePayload(
 export function doseString(draft: MedicationWizardDraft): string | null {
   const qty = draft.medication?.doseQuantity;
   if (qty === undefined || qty === null || qty <= 0) return null;
+  // Fractional doses are first-class (0.5 tablet, 2.5 ml). Precision
+  // normalization only removes binary floating-point noise from steppers.
+  const formatted = Number.isInteger(qty)
+    ? String(qty)
+    : String(Number(qty.toPrecision(12)));
   const unit = draft.medication?.unitLabel?.trim();
-  return unit ? `${qty} ${unit}` : `${qty}`;
+  return unit ? `${formatted} ${unit}` : formatted;
 }
 
 /**
@@ -199,9 +223,9 @@ export function buildInventoryPayload(
 }
 
 /**
- * Random idempotency key for a wizard submit (double-tap / retry safe).
- * The same key is reused for all three mutations of ONE submit attempt so
- * a retry after a partial failure replays instead of duplicating.
+ * Random idempotency key for ONE logical wizard submission. The caller
+ * keeps this attempt key stable across retries of the same payload and
+ * derives one scoped key per endpoint with {@link scopedIdempotencyKey}.
  */
 export function newIdempotencyKey(): string {
   const rand =
@@ -209,4 +233,18 @@ export function newIdempotencyKey(): string {
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   return `med-wizard-${rand}`;
+}
+
+/**
+ * Scope an attempt key to one mutation. The backend idempotency table's
+ * primary key is the key alone, so reusing one literal key across the
+ * patient-medication, plan and inventory endpoints would make each success
+ * overwrite the previous endpoint's cached response. Distinct scoped keys
+ * keep every step independently replayable while sharing one attempt root.
+ */
+export function scopedIdempotencyKey(
+  attemptKey: string,
+  operation: "patient-medication" | "plan" | "inventory",
+): string {
+  return `${attemptKey}-${operation}`;
 }

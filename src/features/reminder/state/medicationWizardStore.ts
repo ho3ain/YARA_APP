@@ -9,6 +9,7 @@
  */
 import { create } from "zustand";
 
+import { requiredTimeCount } from "../engine/medicationWizardValidation";
 import {
   createInitialWizardDraft,
   MedicationWizardDraft,
@@ -27,9 +28,21 @@ import {
 type MedicationWizardState = {
   draft: MedicationWizardDraft;
   isRunning: boolean;
+  /** Local-first record being edited through this wizard run, if any. */
+  editingLocalReminderId: string | null;
 
   /** Start (or restart) a wizard run; used when the flow entry is opened. */
   startWizard: (medication: WizardMedication) => void;
+
+  /**
+   * Reopen an existing local-first reminder for editing. The stored draft
+   * is restored verbatim; Review updates that record instead of creating a
+   * second logical reminder.
+   */
+  loadDraftForLocalReminder: (
+    localReminderId: string,
+    draft: MedicationWizardDraft,
+  ) => void;
 
   /**
    * Re-enter the flow with an existing medication selection WITHOUT
@@ -64,10 +77,24 @@ type MedicationWizardState = {
   resetWizard: () => void;
 };
 
+/**
+ * Keep only the dose-time slots the newly selected pattern actually uses.
+ * Earlier slots are preserved (twice-daily -> once keeps the first time),
+ * but stale extras can never strand the user on Details or leak into the
+ * submitted payload (for example, two old times after switching to PRN).
+ */
+function withPatternTimes(draft: MedicationWizardDraft): MedicationWizardDraft {
+  return {
+    ...draft,
+    times: draft.times.slice(0, requiredTimeCount(draft)),
+  };
+}
+
 export const useMedicationWizardStore = create<MedicationWizardState>(
   (set) => ({
     draft: createInitialWizardDraft(),
     isRunning: false,
+    editingLocalReminderId: null,
 
     startWizard: (medication) =>
       set({
@@ -76,6 +103,14 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
           medication,
         },
         isRunning: true,
+        editingLocalReminderId: null,
+      }),
+
+    loadDraftForLocalReminder: (localReminderId, draft) =>
+      set({
+        draft: { ...draft, step: 2 },
+        isRunning: true,
+        editingLocalReminderId: localReminderId,
       }),
 
     setMedication: (medication) =>
@@ -97,7 +132,7 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
 
     setFrequencyMode: (frequencyMode) =>
       set((state) => ({
-        draft: {
+        draft: withPatternTimes({
           ...state.draft,
           frequencyMode,
           // Choosing a non-advanced mode clears any advanced selection so a
@@ -105,36 +140,59 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
           ...(frequencyMode !== "advanced"
             ? { advancedKind: null }
             : {}),
-        },
+        }),
       })),
 
     setAdvancedKind: (advancedKind) =>
       set((state) => ({
-        draft: {
+        draft: withPatternTimes({
           ...state.draft,
           frequencyMode: "advanced",
           advancedKind,
-        },
+        }),
       })),
 
+    // Writing a card's config also selects that card. Every advanced
+    // control now has the same state semantics; a filled-but-unselected
+    // card can no longer be stranded by the step gate.
     setInterval: (interval) =>
       set((state) => ({
-        draft: { ...state.draft, interval },
+        draft: withPatternTimes({
+          ...state.draft,
+          frequencyMode: "advanced",
+          advancedKind: "interval",
+          interval,
+        }),
       })),
 
     setMultipleTimes: (multipleTimes) =>
       set((state) => ({
-        draft: { ...state.draft, multipleTimes },
+        draft: withPatternTimes({
+          ...state.draft,
+          frequencyMode: "advanced",
+          advancedKind: "multipleTimes",
+          multipleTimes,
+        }),
       })),
 
     setSpecificDays: (specificDays) =>
       set((state) => ({
-        draft: { ...state.draft, specificDays },
+        draft: withPatternTimes({
+          ...state.draft,
+          frequencyMode: "advanced",
+          advancedKind: "specificDays",
+          specificDays,
+        }),
       })),
 
     setCyclic: (cyclic) =>
       set((state) => ({
-        draft: { ...state.draft, cyclic },
+        draft: withPatternTimes({
+          ...state.draft,
+          frequencyMode: "advanced",
+          advancedKind: "cyclic",
+          cyclic,
+        }),
       })),
 
     setStartDate: (startDate) =>
@@ -144,7 +202,11 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
 
     setTimes: (times) =>
       set((state) => ({
-        draft: { ...state.draft, times },
+        draft: {
+          ...state.draft,
+          // Densify: a hole becomes an explicitly missing (invalid) slot.
+          times: Array.from({ length: times.length }, (_, i) => times[i] ?? ""),
+        },
       })),
 
     setInventory: (inventory) =>
@@ -166,6 +228,7 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
       set({
         draft: createInitialWizardDraft(),
         isRunning: false,
+        editingLocalReminderId: null,
       }),
   }),
 );

@@ -17,6 +17,41 @@ const mockNav = {
   canGoBack: () => true,
 };
 
+let mockIsConnected = true;
+const mockQueuedOps: unknown[] = [];
+const mockAddOperation = jest.fn((op: unknown) => {
+  mockQueuedOps.push(op);
+});
+let mockLocalRecords: unknown[] = [];
+const mockLocalCreate = jest.fn(async (record: unknown) => {
+  mockLocalRecords = [record];
+  return record;
+});
+const mockLocalApplyEditedDraft = jest.fn(async () => ({
+  localId: "local-1",
+  syncState: "pending",
+}));
+const mockSyncLocal = jest.fn(
+  async (_localId?: string, _api?: unknown, _options?: unknown) => ({
+    localId: "local-1",
+    state: "synced",
+  }),
+);
+
+jest.mock("@react-native-community/netinfo", () => ({
+  useNetInfo: () => ({
+    isConnected: mockIsConnected,
+    isInternetReachable: mockIsConnected,
+  }),
+}));
+
+jest.mock("@/src/app/offline/offlineQueue", () => ({
+  useOfflineQueue: () => ({
+    queue: mockQueuedOps,
+    addOperation: mockAddOperation,
+  }),
+}));
+
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
   useRoute: () => ({ params: undefined }),
@@ -36,6 +71,58 @@ jest.mock("@/src/lib/api/endpoints/medication", () => ({
     createMedicationPlan: jest.fn(),
     createMedicationInventory: jest.fn(),
   },
+}));
+
+jest.mock("@/src/app/state/settingsStore", () => ({
+  useSettingsStore: {
+    getState: () => ({ server: { timezone: "Asia/Tehran" } }),
+  },
+}));
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: {
+    getState: () => ({ user: { user_id: "user-1" } }),
+  },
+}));
+jest.mock("@/src/app/state/accountStore", () => ({
+  useAccountStore: {
+    getState: () => ({
+      selfPatient: { patient_id: "patient-1" },
+      activePerson: { id: "patient-1" },
+    }),
+  },
+}));
+jest.mock("../../local/localMedicationReminderStore", () => ({
+  buildLocalMedicationReminderRecord: (input: {
+    draft: unknown;
+    ownerUserId: string;
+    subjectPatientId?: string;
+    timezone: string;
+  }) => ({
+    localId: "local-1",
+    ownerUserId: input.ownerUserId,
+    subjectPatientId: input.subjectPatientId,
+    timezone: input.timezone,
+    draft: input.draft,
+    syncState: "pending",
+  }),
+  useLocalMedicationReminderStore: {
+    getState: () => ({
+      records: mockLocalRecords,
+      hydrate: async () => undefined,
+      createRecord: mockLocalCreate,
+      applyEditedDraft: mockLocalApplyEditedDraft,
+    }),
+  },
+}));
+jest.mock("../../local/localMedicationReminderSync", () => ({
+  syncLocalMedicationReminder: (
+    localId: string,
+    api?: unknown,
+    options?: unknown,
+  ) => mockSyncLocal(localId, api, options),
+}));
+jest.mock("../../local/localMedicationNotifications", () => ({
+  reconcileLocalMedicationNotifications: jest.fn(async () => undefined),
 }));
 
 let mockCurrentTheme = lightTheme;
@@ -98,7 +185,11 @@ function seedWizard(overrides: Partial<MedicationWizardDraft> = {}) {
 
 beforeEach(() => {
   mockCurrentTheme = lightTheme;
+  mockIsConnected = true;
+  mockQueuedOps.length = 0;
+  mockLocalRecords = [];
   jest.clearAllMocks();
+  mockSyncLocal.mockResolvedValue({ localId: "local-1", state: "synced" });
   act(() => {
     useMedicationWizardStore.getState().resetWizard();
   });
@@ -153,7 +244,8 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     expect(screen.getByText("فاصله زمانی")).toBeTruthy();
     expect(screen.getByText("چندین بار در روز")).toBeTruthy();
     expect(screen.getByText("روزهای مشخص هفته")).toBeTruthy();
-    expect(screen.getByText("چرخه‌ای (۳۰ روزه)")).toBeTruthy();
+    expect(screen.getByText("چرخه‌ای")).toBeTruthy();
+    expect(screen.queryByText(/۳۰ روزه/)).toBeNull();
   });
 
   it("renders in both light and dark themes", () => {
@@ -176,6 +268,44 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
       expect(screen.queryByText(w.label.slice(0, 3))).toBeTruthy();
     }
   });
+
+  it("cyclic ON and OFF cells edit their own field (21/7 -> 5/2, never derived)", () => {
+    seedWizard({
+      frequencyMode: "advanced",
+      advancedKind: "cyclic",
+      cyclic: { onDays: 21, offDays: 7 },
+    });
+    render(<MedicationWizardAdvancedScreen />);
+
+    expect(screen.getByText("طول چرخه: ۲۸ روز")).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("روزهای روشن"));
+    fireEvent.changeText(screen.getByPlaceholderText("۱ تا ۳۶۵۰"), "5");
+    fireEvent.press(screen.getByText("تأیید"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({
+      onDays: 5,
+      offDays: 7,
+    });
+
+    fireEvent.press(screen.getByLabelText("روزهای خاموش"));
+    fireEvent.changeText(screen.getByPlaceholderText("۱ تا ۳۶۵۰"), "2");
+    fireEvent.press(screen.getByText("تأیید"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({
+      onDays: 5,
+      offDays: 2,
+    });
+    expect(screen.getByText("طول چرخه: ۷ روز")).toBeTruthy();
+  });
+
+  it("specific days can carry more than one daily time", () => {
+    seedWizard({
+      frequencyMode: "advanced",
+      advancedKind: "specificDays",
+      specificDays: { days: ["1", "3"], timesCount: 2 },
+    });
+    render(<MedicationWizardAdvancedScreen />);
+    expect(screen.getByText("۲ بار در هر روز انتخاب‌شده")).toBeTruthy();
+  });
 });
 
 describe("MedicationWizardDetailsScreen (step 4)", () => {
@@ -193,6 +323,26 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
     // and the stored times are shown in the same digits
     expect(screen.getByText("۰۹:۰۰")).toBeTruthy();
     expect(screen.getByText("۲۱:۰۰")).toBeTruthy();
+  });
+
+  it("supports fractional doses typed with Persian digits and half-steppers", () => {
+    seedWizard({});
+    render(<MedicationWizardDetailsScreen />);
+
+    fireEvent.press(screen.getByLabelText("کم کردن مقدار دوز"));
+    expect(
+      useMedicationWizardStore.getState().draft.medication?.doseQuantity,
+    ).toBe(0.5);
+
+    fireEvent.changeText(screen.getByLabelText("مقدار هر دوز"), "۲٫۵");
+    expect(
+      useMedicationWizardStore.getState().draft.medication?.doseQuantity,
+    ).toBe(2.5);
+
+    fireEvent.press(screen.getByLabelText("زیاد کردن مقدار دوز"));
+    expect(
+      useMedicationWizardStore.getState().draft.medication?.doseQuantity,
+    ).toBe(3);
   });
 
   it("renders in both light and dark themes", () => {
@@ -332,7 +482,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     ).not.toHaveBeenCalled();
   });
 
-  it("offline: preview failure shows an error and does not crash", async () => {
+  it("offline: preview failure falls back to the labelled on-device preview", async () => {
     (medicationApi.previewMedicationSchedule as jest.Mock).mockRejectedValue(
       new Error("network down"),
     );
@@ -340,25 +490,19 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
     await waitFor(() =>
       expect(
-        screen.getByText(
-          "دریافت پیش‌نمایش دوزها ناموفق بود — اتصال را بررسی کنید",
-        ),
+        screen.getByText("۵ دوز بعدی (محاسبه‌شده روی این دستگاه)"),
       ).toBeTruthy(),
     );
+    expect(
+      screen.queryByText("دریافت پیش‌نمایش دوزها ناموفق بود — اتصال را بررسی کنید"),
+    ).toBeNull();
   });
 
-  it("submit: pm -> plan -> inventory with ONE idempotency key, then resets + navigates home", async () => {
+  it("submit: durably creates the local-first record, syncs it, then resets + navigates home", async () => {
     (medicationApi.previewMedicationSchedule as jest.Mock).mockResolvedValue({
       timezone: "Asia/Tehran",
       doses: [],
     });
-    (medicationApi.createPatientMedication as jest.Mock).mockResolvedValue({
-      patient_medication_id: "pm-new",
-    });
-    (medicationApi.createMedicationPlan as jest.Mock).mockResolvedValue({
-      plan_id: "plan-new",
-    });
-    (medicationApi.createMedicationInventory as jest.Mock).mockResolvedValue({});
 
     seedWizard({
       condition: { state: "CATALOG", conditionId: "cond-1" },
@@ -370,59 +514,42 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     });
     render(<MedicationWizardReviewScreen />);
 
-    const submit = screen.getByText("ثبت برنامه دارویی");
     act(() => {
-      fireEvent.press(submit);
+      fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
     });
 
+    await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(medicationApi.createPatientMedication).toHaveBeenCalledTimes(1),
+      expect(mockSyncLocal).toHaveBeenCalledWith("local-1", undefined, {
+        force: true,
+      }),
     );
-    await waitFor(() =>
-      expect(medicationApi.createMedicationPlan).toHaveBeenCalledTimes(1),
-    );
-    await waitFor(() =>
-      expect(medicationApi.createMedicationInventory).toHaveBeenCalledTimes(1),
-    );
-
-    const [pmArgs, planArgs, invArgs] = [
-      (medicationApi.createPatientMedication as jest.Mock).mock.calls[0],
-      (medicationApi.createMedicationPlan as jest.Mock).mock.calls[0],
-      (medicationApi.createMedicationInventory as jest.Mock).mock.calls[0],
-    ];
-    // same idempotency key across the whole submit attempt
-    expect(pmArgs[2]).toBe(planArgs[2]);
-    expect(planArgs[2]).toBe(invArgs[2]);
-    // correct contract payloads
-    expect(pmArgs[1]).toMatchObject({
-      medication_id: "med-1",
-      condition_state: "CATALOG",
-      condition_id: "cond-1",
-    });
-    expect(planArgs[1]).toMatchObject({
-      patient_medication_id: "pm-new",
-      plan_type: "twice_daily",
-      time_of_day: ["09:00", "21:00"],
-      quantity_per_dose: "1 قرص",
-    });
-    expect(invArgs[1]).toMatchObject({
-      patient_medication_id: "pm-new",
-      initial_count: 30,
-      refill_threshold: 5,
-    });
-    // wizard reset + back home
+    const created = mockLocalCreate.mock.calls[0][0] as {
+      ownerUserId: string;
+      subjectPatientId?: string;
+      timezone: string;
+      draft: { medication?: { medicationName?: string } };
+    };
+    expect(created.ownerUserId).toBe("user-1");
+    expect(created.subjectPatientId).toBe("patient-1");
+    expect(created.timezone).toBe("Asia/Tehran");
+    expect(created.draft.medication?.medicationName).toBe("متفورمین");
+    // Review no longer writes directly to the server: the sync lifecycle
+    // owns the ordered PM -> plan -> inventory reconciliation.
+    expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
     expect(mockNav.reset).toHaveBeenCalled();
   });
 
-  it("submit failure keeps the draft (user can retry) and shows the error", async () => {
+  it("a sync failure never rolls back the durable local reminder", async () => {
     (medicationApi.previewMedicationSchedule as jest.Mock).mockResolvedValue({
       timezone: "Asia/Tehran",
       doses: [],
     });
-    (medicationApi.createPatientMedication as jest.Mock).mockRejectedValue(
-      new Error("offline"),
-    );
+    mockSyncLocal.mockResolvedValue({
+      localId: "local-1",
+      state: "retryable_failure",
+    });
 
     seedWizard({});
     render(<MedicationWizardReviewScreen />);
@@ -431,15 +558,59 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
       fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
     });
 
+    await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockNav.reset).toHaveBeenCalled());
+    expect(mockLocalRecords).toHaveLength(1);
+    expect(useMedicationWizardStore.getState().isRunning).toBe(false);
+  });
+
+  it("editing an existing local reminder updates that record instead of creating another", async () => {
+    (medicationApi.previewMedicationSchedule as jest.Mock).mockResolvedValue({
+      timezone: "Asia/Tehran",
+      doses: [],
+    });
+    seedWizard({});
+    mockLocalRecords = [{ localId: "local-1", ownerUserId: "user-1" }];
+    act(() => {
+      useMedicationWizardStore
+        .getState()
+        .loadDraftForLocalReminder(
+          "local-1",
+          useMedicationWizardStore.getState().draft,
+        );
+    });
+    render(<MedicationWizardReviewScreen />);
+
+    act(() => {
+      fireEvent.press(screen.getByText("ذخیرهٔ ویرایش برنامه دارویی"));
+    });
+
     await waitFor(() =>
-      expect(
-        screen.getByText("اتصال به سرور برقرار نیست — دوباره تلاش کنید"),
-      ).toBeTruthy(),
+      expect(mockLocalApplyEditedDraft).toHaveBeenCalledWith(
+        "local-1",
+        expect.objectContaining({ times: ["09:00", "21:00"] }),
+      ),
     );
-    // draft intact — nothing was lost
-    expect(useMedicationWizardStore.getState().draft.medication?.medicationName).toBe(
-      "متفورمین",
-    );
-    expect(mockNav.reset).not.toHaveBeenCalled();
+    expect(mockLocalCreate).not.toHaveBeenCalled();
+    expect(mockSyncLocal).toHaveBeenCalledWith("local-1", undefined, {
+      force: true,
+    });
+  });
+
+  it("known offline: saves the local reminder and makes no sync/API attempt", async () => {
+    mockIsConnected = false;
+    seedWizard({});
+    render(<MedicationWizardReviewScreen />);
+
+    act(() => {
+      fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
+    });
+
+    await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
+    expect(mockSyncLocal).not.toHaveBeenCalled();
+    expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
+    expect(mockLocalRecords).toHaveLength(1);
+    expect(useMedicationWizardStore.getState().isRunning).toBe(false);
+    expect(mockNav.reset).toHaveBeenCalled();
   });
 });
