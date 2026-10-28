@@ -114,23 +114,77 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
+const UUID_SEGMENT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function redactPathSegment(segment: string): string {
+  if (!segment) return segment;
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // Keep the encoded form for classification; malformed escapes are not a
+    // reason to print the original value unchanged.
+  }
+
+  if (
+    UUID_SEGMENT.test(decoded) ||
+    /^\d+$/.test(decoded) ||
+    /^local[-:]/i.test(decoded) ||
+    (decoded.length >= 32 && /^[A-Za-z0-9_-]+$/.test(decoded))
+  ) {
+    return ":id";
+  }
+  return segment;
+}
+
 /**
- * Dev-only: the FINAL url of a request — the exact address axios will hit,
- * computed with the client's own `getUri` (baseURL merge + params, same code
- * path as the real request). Never includes headers/tokens.
+ * A route template suitable for device logs: host + path shape + query keys,
+ * never resource ids, share/activation codes, dates, credentials embedded in
+ * a URL, or arbitrary query values.
+ */
+export function redactApiUrlForLog(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.username = "";
+    parsed.password = "";
+    parsed.pathname = parsed.pathname.split("/").map(redactPathSegment).join("/");
+
+    const queryKeys = [...new Set([...parsed.searchParams.keys()])];
+    parsed.search = queryKeys.length
+      ? `?${queryKeys.map((key) => `${encodeURIComponent(key)}=:value`).join("&")}`
+      : "";
+    parsed.hash = "";
+    return parsed.toString();
+  } catch {
+    // A relative/malformed URL still gets its query/fragment stripped and
+    // obvious dynamic path segments templated before it reaches a log.
+    const withoutQuery = rawUrl.split(/[?#]/)[0] ?? "";
+    return withoutQuery.split("/").map(redactPathSegment).join("/");
+  }
+}
+
+/**
+ * Dev-only: the FINAL request target computed with the client's own `getUri`
+ * (the same baseURL merge + params code path as the real request), then
+ * reduced to a safe route template. This preserves "which host/path was
+ * actually used" diagnostics without turning logs into a copy of health or
+ * sharing identifiers. Headers/tokens are never included.
  */
 function describeRequest(config: AxiosRequestConfig): string {
   const method = (config.method ?? "get").toUpperCase();
   try {
-    return `${method} ${apiClient.getUri({
-      url: config.url,
-      method: config.method,
-      params: config.params,
-      paramsSerializer: config.paramsSerializer,
-      baseURL: config.baseURL ?? apiClient.defaults.baseURL,
-    })}`;
+    return `${method} ${redactApiUrlForLog(
+      apiClient.getUri({
+        url: config.url,
+        method: config.method,
+        params: config.params,
+        paramsSerializer: config.paramsSerializer,
+        baseURL: config.baseURL ?? apiClient.defaults.baseURL,
+      }),
+    )}`;
   } catch {
-    return `${method} ${config.url} (baseURL=${config.baseURL ?? "none"})`;
+    return `${method} ${redactApiUrlForLog(String(config.url ?? ""))}`;
   }
 }
 

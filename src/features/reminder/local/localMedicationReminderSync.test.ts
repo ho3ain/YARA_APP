@@ -416,6 +416,17 @@ describe("syncLocalMedicationReminder", () => {
     expect(classifyLocalSyncFailure(new Error("offline"), 3).retryAfterMs).toBe(
       120_000,
     );
+    const profileRequired = classifyLocalSyncFailure(
+      { status: 404, code: "PATIENT_PROFILE_REQUIRED" },
+      1,
+    );
+    expect(profileRequired.state).toBe("retryable_failure");
+    expect(profileRequired.error.kind).toBe("patient_profile_required");
+    expect(profileRequired.error.message).toContain("پروفایل بیمار");
+    expect(profileRequired.retryAfterMs).toBe(300_000);
+    // A generic resource 404 remains a conflict; only the distinct profile
+    // precondition is recoverable by completing onboarding.
+    expect(classifyLocalSyncFailure({ status: 404 }, 1).state).toBe("conflict");
   });
 });
 

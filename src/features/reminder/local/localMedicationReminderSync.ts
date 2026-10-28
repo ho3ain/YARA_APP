@@ -210,6 +210,17 @@ export function classifyLocalSyncFailure(
       retryAfterMs: null,
     };
   }
+  if (code === "PATIENT_PROFILE_REQUIRED") {
+    // The local reminder is not in conflict with a server version: its
+    // subject simply has not been created yet. Keep the exact durable
+    // submission retryable so completing the optional profile can finish
+    // the staged sync without recreating or editing the medication.
+    return {
+      state: "retryable_failure",
+      error: { ...base, kind: "patient_profile_required" },
+      retryAfterMs: 5 * 60 * 1000,
+    };
+  }
   if (status === 401 || status === 403 || code === "UNAUTHORIZED" || code === "FORBIDDEN") {
     return {
       state: "retryable_failure",

@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 
+import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi, type AppLockState } from "@/src/lib/api/endpoints/settings";
 import { STORAGE_KEYS } from "@/src/lib/storage/keys";
 import {
@@ -127,13 +128,19 @@ export const usePinStore = create<PinState>((set, get) => ({
     }
 
     let server: AppLockState | null = null;
-    try {
-      server = await settingsApi.appLockState();
-    } catch {
-      // Signed out or offline: the local state still gates the app. The reverse
-      // (server says a PIN is expected, device has no envelope) is the case that
-      // must NOT fall open — that is handled in `enroll`/`verifyPin` below.
-      server = null;
+    // `/account/app-lock` is authenticated. Do not manufacture a 401 during
+    // startup/fresh-login before a token exists: the local envelope/mirror
+    // are still read above, and RootNavigator re-checks this store as soon
+    // as the auth state becomes authenticated.
+    if (accessTokenStore.get()) {
+      try {
+        server = await settingsApi.appLockState();
+      } catch {
+        // Offline: the local state still gates the app. The reverse (server
+        // says a PIN is expected, device has no envelope) is the case that
+        // must NOT fall open — that is handled in `enroll`/`verifyPin` below.
+        server = null;
+      }
     }
 
     const expectedOnAccount = !!server?.pin_enabled;

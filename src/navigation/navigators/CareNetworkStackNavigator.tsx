@@ -14,6 +14,7 @@
  */
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { CareNetworkStackParamList } from "../types";
@@ -34,7 +35,7 @@ export function CareNetworkStackNavigator() {
   return (
     <Stack.Navigator
       initialRouteName={Routes.CareNetwork.Home}
-      screenOptions={{ headerShown: false }}
+      screenOptions={nativeStackScreenOptions}
     >
       <Stack.Screen
         name={Routes.CareNetwork.Home}

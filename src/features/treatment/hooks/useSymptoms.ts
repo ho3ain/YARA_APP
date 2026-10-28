@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { symptomApi, CreateSymptomPlanDto, CreateSymptomLogDto } from "@/src/lib/api/endpoints/symptom";
 import { reminderKeys } from "@/src/features/today/hooks/useReminders";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { v4 as uuidv4 } from "uuid";
 import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
@@ -50,6 +51,7 @@ export function useLogSymptom() {
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({
+          ownerUserId: useAuthStore.getState().user?.user_id,
           occurrenceId,
           action: "LOG_SYMPTOM",
           payload: { record },

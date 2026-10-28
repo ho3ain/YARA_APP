@@ -6,6 +6,8 @@
  * State:
  *   - accountInfo: who is logged in
  *   - selfPatient: the Patient profile linked to the account
+ *   - selfPatientStatus: whether that profile is known to exist, known not
+ *     to exist, or has not been resolved yet
  *   - activePerson: the currently-selected health subject (V1 = Self)
  *   - onboardingCompleted / isOnboarding: onboarding flow control
  *
@@ -19,15 +21,19 @@ import type {
   PatientProfile,
 } from "@/src/features/account/types/account.types";
 
+export type SelfPatientStatus = "unknown" | "present" | "absent";
+
 type AccountState = {
   accountInfo: AccountInfo | null;
   selfPatient: PatientProfile | null;
+  selfPatientStatus: SelfPatientStatus;
   activePerson: ActivePersonInfo | null;
   isOnboarding: boolean;
   onboardingCompleted: boolean;
 
   setAccountInfo: (info: AccountInfo | null) => void;
   setSelfPatient: (patient: PatientProfile | null) => void;
+  setSelfPatientStatus: (status: SelfPatientStatus) => void;
   setActivePerson: (person: ActivePersonInfo | null) => void;
   setIsOnboarding: (isOnboarding: boolean) => void;
   setOnboardingCompleted: (completed: boolean) => void;
@@ -45,6 +51,7 @@ type AccountState = {
 const INITIAL_STATE = {
   accountInfo: null,
   selfPatient: null,
+  selfPatientStatus: "unknown" as SelfPatientStatus,
   activePerson: null,
   isOnboarding: false,
   onboardingCompleted: false,
@@ -54,7 +61,15 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   ...INITIAL_STATE,
 
   setAccountInfo: (info) => set({ accountInfo: info }),
-  setSelfPatient: (patient) => set({ selfPatient: patient }),
+  setSelfPatient: (patient) =>
+    set({
+      selfPatient: patient,
+      // All production callers that pass a profile have just proved the
+      // self-patient exists. Passing null is an explicit "known absent"
+      // signal; a fresh/logout store uses INITIAL_STATE's unknown instead.
+      selfPatientStatus: patient ? "present" : "absent",
+    }),
+  setSelfPatientStatus: (selfPatientStatus) => set({ selfPatientStatus }),
   setActivePerson: (person) => set({ activePerson: person }),
   setIsOnboarding: (isOnboarding) => set({ isOnboarding }),
   setOnboardingCompleted: (onboardingCompleted) =>
@@ -80,3 +95,23 @@ export const useAccountStore = create<AccountState>((set, get) => ({
 
   clearAccount: () => set({ ...INITIAL_STATE }),
 }));
+
+/**
+ * Whether an implicit-self, patient-scoped server query has a subject it can
+ * legitimately resolve.
+ *
+ * `unknown` is deliberately permissive: session restoration and independent
+ * feature hooks may run before the optional self-profile probe has settled,
+ * and one classified 404 is preferable to incorrectly suppressing a valid
+ * caregiver/self read. Once the app knows the self profile is absent and no
+ * active subject is selected, repeating those requests can only reproduce
+ * the same deterministic PATIENT_PROFILE_REQUIRED response.
+ */
+export function selectHasServerPatientContext(state: AccountState): boolean {
+  if (state.activePerson || state.selfPatient) return true;
+  return state.selfPatientStatus !== "absent";
+}
+
+export function useHasServerPatientContext(): boolean {
+  return useAccountStore(selectHasServerPatientContext);
+}

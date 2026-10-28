@@ -1,5 +1,6 @@
 // src/navigation/navigators/ProgressStackNavigator.tsx
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { ProgressStackParamList } from "../types";
@@ -26,7 +27,7 @@ const Stack = createNativeStackNavigator<ProgressStackParamList>();
 
 export function ProgressStackNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Progress.Home} component={ProgressScreen} />
       <Stack.Screen name={Routes.Progress.Customize} component={ProgressCustomizeScreen} />
       <Stack.Screen name={Routes.Progress.ExportPdf} component={ProgressExportPdfScreen} />

@@ -33,10 +33,17 @@ export async function hydrateAccountFromUser(user: AuthUser): Promise<void> {
       store.setSelfPatient(patient);
       store.initializeActivePersonFromSelf();
     } catch (err) {
-      // 404 = no profile yet (should not happen if onboarding done, but be defensive).
-      // All other errors are non-fatal for the login flow (same as bootstrap).
-      if (!(err instanceof SalamatError && err.status === 404)) {
-        // intentionally non-fatal
+      // This endpoint has one meaning for a 404: the optional self-patient
+      // profile was never created (or no longer exists). Record that fact so
+      // patient-scoped screens do not repeatedly ask the backend to resolve
+      // an implicit self subject that is already known to be absent. Every
+      // other failure stays unknown/non-fatal; a network problem must not be
+      // misrepresented as a missing profile.
+      if (
+        err instanceof SalamatError &&
+        (err.isPatientProfileRequired() || err.status === 404)
+      ) {
+        store.setSelfPatientStatus("absent");
       }
     }
   }

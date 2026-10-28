@@ -16,6 +16,7 @@
  */
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 
 import {
@@ -49,7 +50,7 @@ export function AccountStackNavigator() {
   return (
     <Stack.Navigator
       initialRouteName={Routes.Account.Home}
-      screenOptions={{ headerShown: false }}
+      screenOptions={nativeStackScreenOptions}
     >
       <Stack.Screen
         name={Routes.Account.Onboarding}

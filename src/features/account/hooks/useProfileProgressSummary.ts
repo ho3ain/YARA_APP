@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import {
   useProgressLayout,
@@ -29,7 +29,11 @@ export function useProfileProgressSummary() {
     persons.data,
     selectedPatientId,
   );
-  const layout = useProgressLayout(patientId);
+  // `/progress/persons` is the one discovery call allowed to answer "there
+  // is no health subject". Starting the aggregate before it resolves (or
+  // after it has failed) makes the backend resolve implicit-self a second
+  // time and duplicates the same 404 without adding information.
+  const layout = useProgressLayout(patientId, Boolean(person));
 
   const summary = useMemo(
     () => buildProfileProgressSummary(layout.data),
@@ -39,19 +43,34 @@ export function useProfileProgressSummary() {
   // "There is no subject to summarize" is not an outage: with no patient record
   // the API answers 404, and a role without permission gets 403 from the shared
   // guard. Both belong in a quiet state, next to the flow that fixes them.
-  const errorStatus = (layout.error as { status?: number } | null)?.status;
+  const personsErrorStatus = (persons.error as { status?: number } | null)
+    ?.status;
+  const layoutErrorStatus = (layout.error as { status?: number } | null)
+    ?.status;
+  const errorStatus = persons.isError ? personsErrorStatus : layoutErrorStatus;
   const unavailableReason: "no_profile" | "no_access" | null =
-    errorStatus === 404 ? "no_profile" : errorStatus === 403 ? "no_access" : null;
+    errorStatus === 404
+      ? "no_profile"
+      : errorStatus === 403
+        ? "no_access"
+        : !persons.isPending && !person && !persons.isError
+          ? "no_profile"
+          : null;
 
-  const state: ProfileProgressState = layout.isPending
+  const state: ProfileProgressState = persons.isPending || layout.isLoading
     ? "loading"
-    : layout.isError && !layout.data
-      ? unavailableReason
-        ? "unavailable"
-        : "error"
-      : summary?.hasData
-        ? "ready"
-        : "empty";
+    : unavailableReason
+      ? "unavailable"
+      : (persons.isError || layout.isError) && !layout.data
+        ? "error"
+        : summary?.hasData
+          ? "ready"
+          : "empty";
+
+  const refetch = useCallback(async () => {
+    if (!person) return persons.refetch();
+    return layout.refetch();
+  }, [layout, person, persons]);
 
   return {
     state,
@@ -61,10 +80,13 @@ export function useProfileProgressSummary() {
     /** The person the numbers belong to — shown when it is not the account owner. */
     subjectName: person && !person.is_self ? person.display_name : null,
     errorCopy:
-      layout.isError && state === "error"
-        ? progressErrorMessage(layout.error, "دریافت اطلاعات پیشرفت ناموفق بود.")
+      state === "error"
+        ? progressErrorMessage(
+            persons.error ?? layout.error,
+            "دریافت اطلاعات پیشرفت ناموفق بود.",
+          )
         : null,
-    isRefreshing: layout.isFetching,
-    refetch: layout.refetch,
+    isRefreshing: persons.isFetching || layout.isFetching,
+    refetch,
   };
 }

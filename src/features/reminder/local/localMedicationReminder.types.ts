@@ -32,6 +32,7 @@ export type LocalReminderSyncErrorKind =
   | "validation"
   | "conflict"
   | "not_found"
+  | "patient_profile_required"
   | "rate_limited"
   | "server"
   | "unknown";

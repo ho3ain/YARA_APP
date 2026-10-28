@@ -173,7 +173,7 @@ export function useProgressDashboard(input: {
           from: entry.from,
           to: entry.to,
         }),
-      enabled: extraRanges.length > 0,
+      enabled: enabled && extraRanges.length > 0,
       staleTime: 20_000,
       refetchOnReconnect: true,
     })),
@@ -223,7 +223,11 @@ export function useProgressDashboard(input: {
 
   return {
     data: base.data,
-    isLoading: base.isPending,
+    // `isPending` also describes an intentionally disabled query. The
+    // public dashboard field means "a first load is actually in flight";
+    // using React Query's derived flag prevents an absent subject from
+    // looking like a permanent loading state.
+    isLoading: base.isLoading,
     isFetching: base.isFetching,
     error: base.error,
     cards,

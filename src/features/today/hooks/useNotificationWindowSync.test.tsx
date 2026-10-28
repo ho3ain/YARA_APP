@@ -13,6 +13,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react-native";
 
+import { useAccountStore } from "@/src/app/state/accountStore";
+
 import { useNotificationWindowSync, NOTIFICATION_WINDOW_DAYS } from "./useReminders";
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -65,6 +67,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAppStateHandlers.length = 0;
   mockGetOccurrenceRange.mockResolvedValue([]);
+  useAccountStore.getState().clearAccount();
 });
 
 describe("useNotificationWindowSync", () => {
@@ -78,6 +81,15 @@ describe("useNotificationWindowSync", () => {
     const to = new Date(String(toIso)).getTime();
     expect(from).toBeGreaterThanOrEqual(before - 60_000);
     expect(to - from).toBeCloseTo(NOTIFICATION_WINDOW_DAYS * 24 * 60 * 60 * 1000, -4);
+  });
+
+  it("does not request the server window when no patient subject exists yet", async () => {
+    useAccountStore.getState().setSelfPatientStatus("absent");
+    renderProbe();
+
+    // Give React Query the same tick in which an enabled query would start.
+    await Promise.resolve();
+    expect(mockGetOccurrenceRange).not.toHaveBeenCalled();
   });
 
   it("a failed window feeds nothing into the reconcile — scheduling is best-effort over domain state", async () => {

@@ -84,4 +84,19 @@ describe("apiClient request URL", () => {
     expect(adapterRan).toBe(true);
     logSpy.mockRestore();
   });
+
+  it("redacts resource ids and query values from request logs", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { redactApiUrlForLog } = require("./client") as typeof import("./client");
+
+    const logged = redactApiUrlForLog(
+      "http://10.66.46.94:3000/medication/my/11111111-1111-4111-8111-111111111111?patient_id=22222222-2222-4222-8222-222222222222&share_code=123456&date=2026-10-28",
+    );
+
+    expect(logged).toBe(
+      "http://10.66.46.94:3000/medication/my/:id?patient_id=:value&share_code=:value&date=:value",
+    );
+    expect(logged).not.toContain("11111111");
+    expect(logged).not.toContain("123456");
+  });
 });

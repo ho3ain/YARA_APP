@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useHasServerPatientContext } from "@/src/app/state/accountStore";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
 
 export const medicationKeys = {
@@ -11,10 +12,21 @@ export const medicationKeys = {
   conditionSearch: (q: string) => [...medicationKeys.conditions(), q] as const,
 };
 
-export function usePatientMedications(patientId?: string) {
+export function usePatientMedications(
+  patientId?: string,
+  options: { enabled?: boolean } = {},
+) {
+  const hasImplicitPatientContext = useHasServerPatientContext();
+  const hasPatientContext = Boolean(patientId) || hasImplicitPatientContext;
+
   return useQuery({
     queryKey: medicationKeys.list(patientId),
     queryFn: () => medicationApi.listPatientMedications(patientId),
+    // GET /medication/my without patient_id resolves the actor's self
+    // Patient on the server. When onboarding was completed without that
+    // optional profile, the local treatment list can render without asking
+    // for a subject that is already known not to exist.
+    enabled: hasPatientContext && (options.enabled ?? true),
   });
 }
 

@@ -5,6 +5,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { ScrollView, View } from "react-native";
+import { Screen } from "@/src/components/layout/Screen";
 
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Routes } from "@/src/navigation/routes";
@@ -147,6 +148,7 @@ export function TreatmentHomeScreen() {
   );
 
   return (
+    <Screen contentPadding={0} keyboardAvoiding={false}>
     <ScrollView
       style={{
         flex: 1,
@@ -161,6 +163,7 @@ export function TreatmentHomeScreen() {
     >
       <Header
         title="برنامه درمان"
+        style={{ paddingHorizontal: 0 }}
         trailing={
           <IconButton
             icon="Settings"
@@ -212,5 +215,6 @@ export function TreatmentHomeScreen() {
         })
       )}
     </ScrollView>
+    </Screen>
   );
 }

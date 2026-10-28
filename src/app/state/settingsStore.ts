@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 
+import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi, type SettingsSnapshot } from "@/src/lib/api/endpoints/settings";
 import { STORAGE_KEYS } from "@/src/lib/storage/keys";
 import {
@@ -112,6 +113,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   pull: async () => {
+    // The documented contract is that signed-out local settings keep working
+    // without producing an account-settings request or a sync error.
+    if (!accessTokenStore.get()) {
+      set({ sync: "idle", lastError: null });
+      return;
+    }
+
     const previous = get();
     set({ sync: "syncing", lastError: null });
     try {

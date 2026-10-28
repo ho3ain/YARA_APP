@@ -77,10 +77,12 @@ export function ProgressCustomizeScreen() {
 
   const persons = useProgressPersons();
   const storedPatientId = useProgressStore((state) => state.patientId);
-  const { patientId } = useProgressSubject(persons.data, storedPatientId);
+  const { person, patientId } = useProgressSubject(persons.data, storedPatientId);
 
-  const config = useProgressViewConfig(patientId);
-  const layout = useProgressLayout(patientId);
+  // Do not turn one no-subject discovery answer into two more implicit-self
+  // aggregate/config 404s.
+  const config = useProgressViewConfig(patientId, Boolean(person));
+  const layout = useProgressLayout(patientId, Boolean(person));
   const save = useSaveProgressViewConfig(patientId);
 
   const sections = useMemo<SectionInfo[]>(
@@ -213,7 +215,10 @@ export function ProgressCustomizeScreen() {
     );
   }, [byId, draft]);
 
-  if ((config.isPending || layout.isPending) && !draft) {
+  if (
+    (persons.isPending || (person && (config.isPending || layout.isPending))) &&
+    !draft
+  ) {
     return (
       <Screen contentPadding={0}>
         <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={handleClose} />
@@ -222,16 +227,19 @@ export function ProgressCustomizeScreen() {
     );
   }
 
-  if ((config.error || layout.error) && !draft) {
+  if ((persons.error || config.error || layout.error || !person) && !draft) {
     return (
       <Screen contentPadding={0}>
         <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={() => navigation.goBack()} closeLabel="بازگشت" />
         <ErrorState
           message={progressErrorMessage(
-            config.error ?? layout.error,
-            "چیدمان ذخیره‌شده خوانده نشد؛ اتصال خود را بررسی کنید.",
+            persons.error ?? config.error ?? layout.error,
+            person
+              ? "چیدمان ذخیره‌شده خوانده نشد؛ اتصال خود را بررسی کنید."
+              : "برای این حساب هنوز فرد سلامت قابل مشاهده‌ای وجود ندارد.",
           )}
           onRetry={() => {
+            void persons.refetch();
             void config.refetch();
             void layout.refetch();
           }}

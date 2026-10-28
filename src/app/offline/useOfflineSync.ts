@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
-import { useOfflineQueue } from './offlineQueue';
+import {
+  selectOfflineOperationsForOwner,
+  useOfflineQueue,
+} from './offlineQueue';
+import { accessTokenStore } from '@/src/lib/api/client';
+import { SalamatError } from '@/src/lib/api/errors';
 import { reminderApi } from '@/src/lib/api/endpoints/reminder';
 import { measurementApi } from '@/src/lib/api/endpoints/measurement';
 import { activityApi } from '@/src/lib/api/endpoints/activity';
@@ -19,8 +24,42 @@ import { processLocalMedicationReminders } from '@/src/features/reminder/local/l
 // from replaying the same legacy operation twice concurrently.
 let offlineSyncInFlight = false;
 
+/** HTTP status from the app's normalized error, with a legacy Axios fallback. */
+export function offlineReplayFailureStatus(error: unknown): number | undefined {
+  if (error instanceof SalamatError) return error.status;
+  if (!error || typeof error !== "object") return undefined;
+
+  const candidate = error as {
+    status?: unknown;
+    response?: { status?: unknown };
+  };
+  if (typeof candidate.status === "number") return candidate.status;
+  if (typeof candidate.response?.status === "number") {
+    return candidate.response.status;
+  }
+  return undefined;
+}
+
+/**
+ * A server verdict that replaying the exact operation cannot change.
+ * 401 is excluded because re-authentication can make the same owner-scoped
+ * operation valid again; 408/429 are time-dependent. Network errors and 5xx
+ * remain retryable. Wizard creation keeps its stronger no-silent-loss rule
+ * at the call site below.
+ */
+export function isDeterministicOfflineReplayFailure(error: unknown): boolean {
+  const status = offlineReplayFailureStatus(error);
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 401 &&
+    status !== 408 &&
+    status !== 429
+  );
+}
+
 export function useOfflineSync() {
-  const { queue, removeOperation, incrementRetry, setLastSyncTime } = useOfflineQueue();
   const netInfo = useNetInfo();
   const queryClient = useQueryClient();
 
@@ -28,23 +67,43 @@ export function useOfflineSync() {
 
   const processQueue = async () => {
     if (!isConnected || offlineSyncInFlight) return;
+
+    const auth = useAuthStore.getState();
+    const ownerUserId = auth.user?.user_id;
+    // Both sync engines write account-owned health data. Connectivity alone
+    // is never authorization to replay them: a signed-out/expired session
+    // must leave every operation untouched for its original owner.
+    if (
+      auth.status !== "authenticated" ||
+      !ownerUserId ||
+      !accessTokenStore.get()
+    ) {
+      return;
+    }
+
     offlineSyncInFlight = true;
 
     try {
     let successCount = 0;
+    const queueState = useOfflineQueue.getState();
+    const { removeOperation, incrementRetry, setLastSyncTime } = queueState;
+    const ownedQueue = selectOfflineOperationsForOwner(
+      queueState.queue,
+      ownerUserId,
+    );
 
     // Durable local-first medication reminders are reconciled through their
     // own record lifecycle (stable client ids + per-stage revisions), even
     // when the legacy occurrence queue is empty.
     const localOutcomes = await processLocalMedicationReminders(
-      useAuthStore.getState().user?.user_id,
+      ownerUserId,
     ).catch(() => []);
     successCount += localOutcomes.filter(
       (outcome) => outcome.state === "synced",
     ).length;
 
     // Process sequentially to maintain deterministic order (sorted by createdAt via the push order)
-    for (const op of queue) {
+    for (const op of ownedQueue) {
       try {
         if (op.action === "COMPLETE") {
           await reminderApi.completeOccurrence(op.occurrenceId, op.payload?.reason, op.idempotencyKey);
@@ -74,22 +133,37 @@ export function useOfflineSync() {
         
         removeOperation(op.operationId);
         successCount++;
-      } catch (error: any) {
-        console.error("Offline sync error", error);
-        
+      } catch (error: unknown) {
+        if (__DEV__) {
+          const status = offlineReplayFailureStatus(error);
+          const code =
+            error instanceof SalamatError
+              ? error.code
+              : error && typeof error === "object"
+                ? (error as { code?: unknown }).code
+                : undefined;
+          console.warn("[offline-sync] replay failed", {
+            action: op.action,
+            status,
+            code: typeof code === "string" ? code : undefined,
+          });
+        }
+
         // 409 Conflict: Backend state changed. Discard our client attempt to let the client fetch the fresh server state.
-        // Or 400 Bad Request, 404 Not Found. We discard these to prevent infinite loops.
+        // The same applies to other deterministic 4xx verdicts (400/403/404/
+        // 422): replaying the identical operation cannot change them. The
+        // API client normalizes these to SalamatError, so checking an Axios
+        // `error.response` here previously let them retry forever.
         // A queued medication-plan creation is the exception: silently
         // discarding it would lose a medication schedule the user confirmed,
         // so it stays pending and visible in the queued count for retry.
         if (
           op.action !== "CREATE_MEDICATION_WIZARD_PLAN" &&
-          error.response?.status >= 400 &&
-          error.response?.status < 500
+          isDeterministicOfflineReplayFailure(error)
         ) {
           removeOperation(op.operationId);
         } else {
-          // Network errors or 5xx server errors - keep in queue
+          // Auth expiry, network errors, 408/429, or 5xx: keep in queue.
           incrementRetry(op.operationId);
         }
       }

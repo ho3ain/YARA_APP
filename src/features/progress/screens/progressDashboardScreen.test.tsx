@@ -142,6 +142,13 @@ async function renderLoaded(
   await waitFor(() =>
     expect(screen.getByLabelText("فرد فعال: سارا محمدی. تغییر فرد")).toBeTruthy(),
   );
+  // The aggregate intentionally starts only after Persons has resolved a
+  // subject. Wait for that second read to render as well; otherwise tests
+  // can observe the legitimate skeleton/intermediate tab state by timing.
+  await waitFor(() => expect(mockAggregate).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(screen.queryByLabelText("در حال بارگذاری")).toBeNull(),
+  );
   if (options.until) {
     await waitFor(() => expect(screen.getByText(options.until as never)).toBeTruthy());
   }

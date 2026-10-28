@@ -1,4 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { AuthStackParamList } from "../types";
@@ -10,7 +11,7 @@ export function AuthNavigator() {
   return (
     <Stack.Navigator
       initialRouteName={Routes.Auth.Login}
-      screenOptions={{ headerShown: false }}
+      screenOptions={nativeStackScreenOptions}
     >
       <Stack.Screen name={Routes.Auth.Login} component={LoginScreen} />
 

@@ -1,4 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -16,7 +17,7 @@ const Stack = createNativeStackNavigator<SupportStackParamList>();
 
 export function SupportStackNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Support.Home} component={SupportScreen} />
       {/* OPS-063 — real create/track ticket surface over /support/tickets. */}
       <Stack.Screen name={Routes.Support.Tickets} component={TicketsScreen} />

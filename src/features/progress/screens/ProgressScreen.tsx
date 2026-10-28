@@ -84,13 +84,32 @@ export function ProgressScreen() {
     patientId,
   );
 
-  const dashboard = useProgressDashboard({ patientId: resolvedPatientId, tab });
+  // Persons is the discovery read. Until it has actually returned a
+  // subject, `resolvedPatientId === null` would make the aggregate perform a
+  // second implicit-self resolution and duplicate the same no-subject 404.
+  const dashboard = useProgressDashboard({
+    patientId: resolvedPatientId,
+    tab,
+    enabled: Boolean(person),
+  });
   const patchSection = usePatchProgressSection(resolvedPatientId);
   const saveMode = useSetProgressViewMode(resolvedPatientId);
 
+  // The aggregate subject is the permission authority for the dashboard.
+  // Persons may describe a broader discovery scope, so do not let its tabs
+  // become tappable during the short interval before the first aggregate
+  // response arrives.
+  const subjectPermissionsPending =
+    !dashboard.data && (persons.isLoading || dashboard.isLoading);
   const permittedTabs = useMemo(
-    () => dashboard.data?.subject?.permitted_tabs ?? person?.permitted_tabs ?? [],
-    [dashboard.data?.subject?.permitted_tabs, person?.permitted_tabs],
+    () =>
+      dashboard.data?.subject?.permitted_tabs ??
+      (subjectPermissionsPending ? [] : person?.permitted_tabs ?? []),
+    [
+      dashboard.data?.subject?.permitted_tabs,
+      person?.permitted_tabs,
+      subjectPermissionsPending,
+    ],
   );
 
   const mode = localMode ?? dashboard.data?.view?.view_mode ?? "list";
@@ -151,7 +170,7 @@ export function ProgressScreen() {
   );
 
   const content = useMemo(() => {
-    if (dashboard.isLoading && !dashboard.data) {
+    if ((persons.isLoading || dashboard.isLoading) && !dashboard.data) {
       return (
         <View style={styles.flex}>
           <ProgressSkeletonList theme={theme} />
@@ -216,6 +235,7 @@ export function ProgressScreen() {
     navigation,
     openMenuSection,
     patchSection.isPending,
+    persons.isLoading,
     tab,
     theme,
   ]);

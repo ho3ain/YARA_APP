@@ -11,7 +11,10 @@ import {
   onAppActive,
   reconcileLocalNotifications,
 } from "@/src/app/offline/localNotifications";
-import { useAccountStore } from "@/src/app/state/accountStore";
+import {
+  useAccountStore,
+  useHasServerPatientContext,
+} from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import {
   buildLocalMedicationOccurrences,
@@ -62,6 +65,17 @@ function useVisibleLocalMedicationRecords(
       ),
     [records, ownerUserId, patientId, activePersonId],
   );
+}
+
+/**
+ * An explicit patient id is itself the requested subject. Without one, the
+ * backend resolves the actor's self Patient; once that profile is known to
+ * be absent, server reminder reads are gated while durable local records
+ * continue to render below.
+ */
+function useRequestedPatientContext(patientId?: string): boolean {
+  const hasImplicitPatientContext = useHasServerPatientContext();
+  return Boolean(patientId) || hasImplicitPatientContext;
 }
 
 function occurrenceMergeKey(occurrence: ReminderOccurrence): string {
@@ -146,6 +160,7 @@ async function applyLocalOccurrenceAction(
 
 export function useTodayReminders(patientId?: string, date?: string) {
   const localRecords = useVisibleLocalMedicationRecords(patientId);
+  const hasPatientContext = useRequestedPatientContext(patientId);
   const query = useQuery({
     queryKey: reminderKeys.today(patientId, date),
     queryFn: async () => {
@@ -165,6 +180,7 @@ export function useTodayReminders(patientId?: string, date?: string) {
       }
       return data;
     },
+    enabled: hasPatientContext,
   });
 
   const localOccurrences = useMemo(() => {
@@ -181,21 +197,30 @@ export function useTodayReminders(patientId?: string, date?: string) {
     [query.data, localOccurrences, localRecords],
   );
 
-  return { ...query, data };
+  return { ...query, data, hasPatientContext };
 }
 
 export function useReminderPerformance(patientId?: string, from?: string, to?: string) {
+  const hasPatientContext = useRequestedPatientContext(patientId);
   return useQuery({
     queryKey: reminderKeys.performance(patientId, from, to),
     queryFn: () => reminderApi.getPerformance(patientId, from, to),
+    enabled: hasPatientContext,
   });
 }
 
 export function useReminderStreak(patientId?: string) {
-  return useQuery({
+  const hasPatientContext = useRequestedPatientContext(patientId);
+  const query = useQuery({
     queryKey: reminderKeys.streak(patientId),
     queryFn: () => reminderApi.getStreak(patientId),
+    enabled: hasPatientContext,
   });
+
+  // React Query reports a disabled query as pending. Expose the reason so
+  // the Today header can render "unavailable" rather than an endless loading
+  // state when the account intentionally has no patient subject yet.
+  return { ...query, hasPatientContext };
 }
 
 /** What the row/screen needs to describe a failed optimistic action (UX-008). */
@@ -226,7 +251,7 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
       }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "COMPLETE", payload: { reason }, idempotencyKey });
+        addOperation({ ownerUserId: useAuthStore.getState().user?.user_id, occurrenceId: id, action: "COMPLETE", payload: { reason }, idempotencyKey });
         return;
       }
       return reminderApi.completeOccurrence(id, reason, idempotencyKey);
@@ -273,7 +298,7 @@ export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
       }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "SKIP", payload: { reason }, idempotencyKey });
+        addOperation({ ownerUserId: useAuthStore.getState().user?.user_id, occurrenceId: id, action: "SKIP", payload: { reason }, idempotencyKey });
         return;
       }
       return reminderApi.skipOccurrence(id, reason, idempotencyKey);
@@ -330,7 +355,7 @@ export function useUpdateOccurrence() {
       }
       const idempotencyKey = uuidv4();
       if (!isConnected) {
-        addOperation({ occurrenceId: id, action: "UPDATE", payload, idempotencyKey });
+        addOperation({ ownerUserId: useAuthStore.getState().user?.user_id, occurrenceId: id, action: "UPDATE", payload, idempotencyKey });
         return;
       }
       return reminderApi.updateOccurrence(id, payload, idempotencyKey);
@@ -397,6 +422,7 @@ const WINDOW_STALE_MS = 60_000;
  */
 export function useNotificationWindowSync(patientId?: string) {
   const queryClient = useQueryClient();
+  const hasPatientContext = useRequestedPatientContext(patientId);
   const localRecords = useVisibleLocalMedicationRecords(patientId);
   const localSignature = useMemo(
     () => localNotificationSignature(localRecords),
@@ -438,6 +464,7 @@ export function useNotificationWindowSync(patientId?: string) {
       }
       return data;
     },
+    enabled: hasPatientContext,
     staleTime: WINDOW_STALE_MS,
     gcTime: 0,
   });

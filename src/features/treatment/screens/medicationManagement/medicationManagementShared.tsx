@@ -9,10 +9,13 @@
  *      record's persisted sync state (not a toast) remains the truth.
  */
 import NetInfo from "@react-native-community/netinfo";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useEffect, useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { Screen } from "@/src/components/layout/Screen";
 
 import { useAuthStore } from "@/src/app/state/authStore";
+import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { reconcileLocalMedicationNotifications } from "@/src/features/reminder/local/localMedicationNotifications";
@@ -22,6 +25,7 @@ import {
 } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { syncLocalMedicationReminder } from "@/src/features/reminder/local/localMedicationReminderSync";
 import type { LocalMedicationReminderRecord } from "@/src/features/reminder/local/localMedicationReminder.types";
+import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toLatinDigits } from "@/src/utils/digits";
 
@@ -80,6 +84,31 @@ export function parseWholeCount(raw: string): number | null {
   return Number.isInteger(value) ? value : null;
 }
 
+const MANAGEMENT_TITLES: Record<string, string> = {
+  [Routes.Treatment.MedicationInformation]: "اطلاعات دارو",
+  [Routes.Treatment.MedicationIntakeAdvice]: "توصیهٔ مصرف",
+  [Routes.Treatment.MedicationInventoryManagement]: "موجودی دارو",
+  [Routes.Treatment.MedicationReminderSettings]: "تنظیمات یادآور",
+};
+
+function ManagementHeader() {
+  const navigation = useNavigation();
+  const route = useRoute();
+  const canGoBack =
+    typeof navigation.canGoBack === "function"
+      ? navigation.canGoBack()
+      : true;
+
+  return (
+    <Header
+      title={MANAGEMENT_TITLES[route.name] ?? "مدیریت دارو"}
+      showBack={canGoBack}
+      onBackPress={() => navigation.goBack()}
+      style={{ paddingHorizontal: 0 }}
+    />
+  );
+}
+
 export function ManagementShell({
   children,
 }: {
@@ -87,64 +116,75 @@ export function ManagementShell({
 }) {
   const theme = useAppTheme();
   return (
-    <ScrollView
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background.primary,
-        direction: "rtl",
-      }}
-      contentContainerStyle={{
-        paddingHorizontal: theme.spacing[16],
-        paddingTop: 14,
-        paddingBottom: theme.spacing[32],
-        gap: theme.spacing.md,
-      }}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <ScrollView
+        style={{
+          flex: 1,
+          backgroundColor: theme.colors.background.primary,
+          direction: "rtl",
+        }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing[16],
+          paddingTop: 14,
+          paddingBottom: theme.spacing[32],
+          gap: theme.spacing.md,
+        }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ManagementHeader />
+        {children}
+      </ScrollView>
+    </Screen>
   );
 }
 
 export function ManagementLoading() {
   const theme = useAppTheme();
   return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: theme.colors.background.primary,
-      }}
-    >
-      <Spinner size="large" />
-    </View>
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <View style={{ paddingHorizontal: theme.spacing[16], paddingTop: 14 }}>
+        <ManagementHeader />
+      </View>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Spinner size="large" />
+      </View>
+    </Screen>
   );
 }
 
 export function ManagementNotFound() {
   const theme = useAppTheme();
   return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        padding: theme.spacing[24],
-        backgroundColor: theme.colors.background.primary,
-      }}
-    >
-      <AppText variant="headingMd">این دارو پیدا نشد</AppText>
-      <AppText
-        variant="bodyMd"
-        color="secondary"
-        style={{ textAlign: "center", marginTop: theme.spacing.sm }}
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <View style={{ paddingHorizontal: theme.spacing[16], paddingTop: 14 }}>
+        <ManagementHeader />
+      </View>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: theme.spacing[24],
+        }}
       >
-        ممکن است این دارو با حساب دیگری ساخته شده یا از این دستگاه حذف شده
-        باشد.
-      </AppText>
-    </View>
+        <AppText variant="headingMd">این دارو پیدا نشد</AppText>
+        <AppText
+          variant="bodyMd"
+          color="secondary"
+          style={{ textAlign: "center", marginTop: theme.spacing.sm }}
+        >
+          ممکن است این دارو با حساب دیگری ساخته شده یا از این دستگاه حذف شده
+          باشد.
+        </AppText>
+      </View>
+    </Screen>
   );
 }
 

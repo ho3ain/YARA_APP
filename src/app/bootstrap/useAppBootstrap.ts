@@ -3,7 +3,6 @@ import * as Font from "expo-font";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "../state/authStore";
 import { useSettingsStore } from "../state/settingsStore";
-import { usePinStore } from "../state/pinStore";
 import { linkInstallPrincipalToAccount } from "@/src/lib/settings/installPrincipal";
 import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import {
@@ -67,11 +66,10 @@ export function useAppBootstrap() {
 
           // Account-backed settings are pulled after auth (they need a token) and
           // never block boot: until they land, the cached values render. The app
-          // lock is checked in the same breath, because the navigator decides
-          // whether to show the PIN gate from that state.
+          // lock is checked by RootNavigator on the authenticated transition,
+          // which covers both restored sessions and fresh logins exactly once.
           void useSettingsStore.getState().pull();
           void useSettingsStore.getState().refreshDeviceState();
-          void usePinStore.getState().checkPinStatus();
           // A previously-guest install gets attached to the account it just signed
           // into, so its export quota follows the person instead of resetting.
           void linkInstallPrincipalToAccount();

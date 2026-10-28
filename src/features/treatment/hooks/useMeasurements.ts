@@ -2,9 +2,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { measurementApi, CreateMeasurementPlanDto, CreateMeasurementRecordDto } from "@/src/lib/api/endpoints/measurement";
 import { reminderKeys } from "@/src/features/today/hooks/useReminders";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { v4 as uuidv4 } from "uuid";
-import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
 export const measurementKeys = {
   all: ["measurements"] as const,
@@ -54,6 +55,7 @@ export function useLogMeasurement() {
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({
+          ownerUserId: useAuthStore.getState().user?.user_id,
           occurrenceId,
           action: "LOG_MEASUREMENT",
           payload: { patientId, record },
@@ -62,7 +64,7 @@ export function useLogMeasurement() {
         return;
       }
       await measurementApi.createRecord(patientId, record, idempotencyKey);
-      await measurementApi.createRecord(patientId, record, idempotencyKey + "-complete"); // Fallback check
+      await reminderApi.completeOccurrence(occurrenceId, undefined, idempotencyKey + "-complete");
     },
     onMutate: async ({ occurrenceId }) => {
       await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });

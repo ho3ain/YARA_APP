@@ -8,7 +8,7 @@ import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { celebrate } from "@/src/lib/celebration";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -25,7 +25,11 @@ import { TodayContentSection } from "@/src/features/content/components/TodayCont
 
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
-import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import {
+  selectOfflineOperationsForOwner,
+  useOfflineQueue,
+} from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
 
 import {
   useNotificationWindowSync,
@@ -43,7 +47,10 @@ import { toPersianDigits } from "@/src/lib/settings/format";
  * loading and unavailable never render as a fabricated zero.
  */
 function useStreakState(): StreakState {
-  const { data, isPending, isError } = useReminderStreak();
+  const { data, isPending, isError, hasPatientContext } = useReminderStreak();
+  // A disabled query is technically pending, but "no patient profile yet"
+  // is a known unavailable state—not work still in flight.
+  if (hasPatientContext === false) return { state: "unavailable" };
   if (isPending) return { state: "loading" };
   if (isError || data == null) return { state: "unavailable" };
   return { state: "ready", value: data.currentStreak };
@@ -56,7 +63,12 @@ export function TodayScreen() {
 
   const { processQueue } = useOfflineSync();
   const { isConnected } = useNetInfo();
-  const { queue } = useOfflineQueue();
+  const { queue: storedQueue } = useOfflineQueue();
+  const ownerUserId = useAuthStore((state) => state.user?.user_id);
+  const queue = useMemo(
+    () => selectOfflineOperationsForOwner(storedQueue, ownerUserId),
+    [storedQueue, ownerUserId],
+  );
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCompleted, setShowCompleted] = useState(false);

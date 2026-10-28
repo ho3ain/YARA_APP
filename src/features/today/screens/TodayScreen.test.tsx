@@ -107,12 +107,25 @@ jest.mock("@/src/app/offline/useOfflineSync", () => ({
 }));
 
 let mockQueue: {
+  ownerUserId?: string;
   occurrenceId: string;
   action: string;
   retryCount: number;
 }[] = [];
 jest.mock("@/src/app/offline/offlineQueue", () => ({
   useOfflineQueue: () => ({ queue: mockQueue }),
+  selectOfflineOperationsForOwner: (
+    queue: typeof mockQueue,
+    ownerUserId: string | null | undefined,
+  ) =>
+    ownerUserId
+      ? queue.filter((operation) => operation.ownerUserId === ownerUserId)
+      : [],
+}));
+
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: (selector: (state: { user: { user_id: string } }) => unknown) =>
+    selector({ user: { user_id: "user-1" } }),
 }));
 
 jest.mock("../../notifications/hooks/useNotifications", () => ({
@@ -268,7 +281,7 @@ describe("completion trust (UX-008)", () => {
     // The hook forwards the failure to the screen's onActionError.
     act(() => {
       lastCompleteOptions.onActionError?.(
-        { occurrenceId: "a", action: "COMPLETE" },
+        { ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE" },
         new Error("x"),
       );
     });
@@ -281,7 +294,7 @@ describe("completion trust (UX-008)", () => {
     renderToday();
     act(() => {
       lastSkipOptions.onActionError?.(
-        { occurrenceId: "a", action: "SKIP" },
+        { ownerUserId: "user-1", occurrenceId: "a", action: "SKIP" },
         new Error("x"),
       );
     });
@@ -306,28 +319,36 @@ describe("past days (PD-05 binding-now rule)", () => {
 describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
   it("a queued occurrence shows the waiting-to-sync state on its row", () => {
     mockReminders = { data: [occ("a", "DUE")] };
-    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
     renderToday();
     expect(screen.getByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeTruthy();
   });
 
+  it("does not display another account's queued operation", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    mockQueue = [{ ownerUserId: "user-2", occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
+    renderToday();
+    expect(screen.queryByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeNull();
+    expect(screen.queryByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم")).toBeNull();
+  });
+
   it("a queue item that already retried shows the failed-sync state", () => {
     mockReminders = { data: [occ("a", "DUE")] };
-    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
+    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
     renderToday();
     expect(screen.getByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم")).toBeTruthy();
   });
 
   it("online + queued items show the syncing banner", () => {
     mockReminders = { data: [occ("a", "COMPLETED")] };
-    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
     renderToday();
     expect(screen.getByText(/در حال همگام‌سازی/)).toBeTruthy();
   });
 
   it("failed syncs surface a warning banner whose press runs the real queue engine", () => {
     mockReminders = { data: [] };
-    mockQueue = [{ occurrenceId: "a", action: "COMPLETE", retryCount: 3 }];
+    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 3 }];
     renderToday();
     expect(screen.getByText(/همگام‌سازی ۱ مورد ناموفق بود/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText(/همگام‌سازی ۱ مورد ناموفق بود/));

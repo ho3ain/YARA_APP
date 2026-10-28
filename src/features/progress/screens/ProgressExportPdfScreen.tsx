@@ -64,7 +64,8 @@ export function ProgressExportPdfScreen() {
   const accountEmail = useAccountStore((state) => state.accountInfo?.email);
   const authEmail = useAuthStore((state) => state.user?.email);
 
-  const months = useProgressMonths(patientId);
+  const months = useProgressMonths(patientId, Boolean(selectedPerson));
+  const monthsPending = persons.isPending || (Boolean(selectedPerson) && months.isPending);
   const monthOptions = useMemo(() => buildMonthOptions(months.data?.months ?? []), [months.data?.months]);
 
   const [email, setEmail] = useState("");
@@ -176,11 +177,11 @@ export function ProgressExportPdfScreen() {
             <AppText variant="labelLg">ماه گزارش</AppText>
 
             <Button
-              title={selectedMonthLabel || (months.isPending ? "در حال دریافت…" : "انتخاب ماه")}
+              title={selectedMonthLabel || (monthsPending ? "در حال دریافت…" : "انتخاب ماه")}
               variant="outline"
               leftIcon="CalendarDays"
               onPress={() => setMonthPickerOpen(true)}
-              disabled={months.isPending || monthOptions.length === 0}
+              disabled={monthsPending || monthOptions.length === 0}
               fullWidth
             />
 
@@ -197,13 +198,13 @@ export function ProgressExportPdfScreen() {
               </View>
             ) : null}
 
-            {months.isPending ? (
+            {monthsPending ? (
               <AppText variant="captionSm" color="tertiary">
                 در حال خواندن ماه‌های دارای داده…
               </AppText>
             ) : null}
 
-            {!months.isPending && monthOptions.length === 0 ? (
+            {!monthsPending && monthOptions.length === 0 ? (
               <View style={[styles.notice, { backgroundColor: theme.colors.status.warningSoft }]}>
                 <AppIcon name="TriangleAlert" size={theme.icons.sm} color={theme.colors.status.warning} />
                 <AppText variant="captionMd" color="secondary" style={{ flex: 1 }}>

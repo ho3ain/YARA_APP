@@ -61,6 +61,7 @@ export function BottomTabsNavigator() {
       initialRouteName={Routes.Tabs.Today}
       screenOptions={({ route }) => ({
         headerShown: false,
+        animation: "fade",
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.colors.action.primary,
         tabBarInactiveTintColor: theme.colors.text.tertiary,

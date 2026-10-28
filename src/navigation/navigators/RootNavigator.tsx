@@ -46,6 +46,7 @@ import { PinScreen } from "@/src/features/auth/screens/PinScreen";
 import { IntroScreen } from "@/src/features/onboarding/screens/IntroScreen";
 import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import { Routes } from "../routes";
+import { nativeStackScreenOptions } from "../screenOptions";
 import type { RootStackParamList } from "../types";
 import { AccountStackNavigator } from "./AccountStackNavigator";
 import { AuthNavigator } from "./AuthNavigator";
@@ -65,8 +66,15 @@ export function RootNavigator() {
   const { isPinEnabled, isUnlocked, checkPinStatus, lockApp } = usePinStore();
 
   useEffect(() => {
-    checkPinStatus();
+    // The app-lock endpoint is protected. Checking on mount alone produced
+    // an unauthenticated request during startup and missed the later
+    // transition from the auth flow into an authenticated session.
+    if (status === "authenticated") {
+      void checkPinStatus();
+    }
+  }, [checkPinStatus, status]);
 
+  useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "background" || nextAppState === "inactive") {
         lockApp();
@@ -76,7 +84,7 @@ export function RootNavigator() {
     return () => {
       subscription.remove();
     };
-  }, [checkPinStatus, lockApp]);
+  }, [lockApp]);
 
   // Decide the current phase — drives which navigators are mounted.
   const phase = resolveRootPhase({
@@ -92,9 +100,7 @@ export function RootNavigator() {
     <Stack.Navigator
       // Re-key per phase → fresh navigator state on every state transition.
       key={phase}
-      screenOptions={{
-        headerShown: false,
-      }}
+      screenOptions={nativeStackScreenOptions}
     >
       {phase === "loading" ? (
         <Stack.Screen name={Routes.Root.Loading} component={AuthLoadingScreen} />

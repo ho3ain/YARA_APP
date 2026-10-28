@@ -421,6 +421,20 @@ describe("the treatment section", () => {
     expect(screen.queryByText("تلاش دوباره")).toBeNull();
   });
 
+  it("does not duplicate a persons no-subject 404 with an aggregate request", async () => {
+    mockPersons.mockRejectedValue(httpError(404, "No health subject profile"));
+    mockAggregate.mockResolvedValue(aggregateResponse());
+    mockWithCompletion.mockResolvedValue(profileWithCompletion());
+    renderHub();
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("برای دیدن وضعیت درمان، اول پروفایل سلامت را کامل کنید."),
+      ).toBeTruthy(),
+    );
+    expect(mockAggregate).not.toHaveBeenCalled();
+  });
+
   it("reads the dashboard's cache instead of firing a second request", async () => {
     // The hub deliberately hangs off `useProgressLayout` — the key the dashboard
     // and Customize already use. Seed it the way a visit to Progress would, and

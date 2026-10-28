@@ -5,6 +5,12 @@ import { v4 as uuidv4 } from 'uuid';
 
 export interface OfflineOperation {
   operationId: string;
+  /**
+   * Account that created the operation. Optional only so queues persisted by
+   * older builds can be read; unowned legacy rows are treated as unproven
+   * and are never replayed or displayed under a later account.
+   */
+  ownerUserId?: string;
   occurrenceId: string;
   action:
     | "COMPLETE"
@@ -18,6 +24,15 @@ export interface OfflineOperation {
   createdAt: number;
   retryCount: number;
   idempotencyKey: string;
+}
+
+/** Operations that may be shown/replayed for the currently signed-in account. */
+export function selectOfflineOperationsForOwner(
+  queue: readonly OfflineOperation[],
+  ownerUserId: string | null | undefined,
+): OfflineOperation[] {
+  if (!ownerUserId) return [];
+  return queue.filter((operation) => operation.ownerUserId === ownerUserId);
 }
 
 interface OfflineQueueState {

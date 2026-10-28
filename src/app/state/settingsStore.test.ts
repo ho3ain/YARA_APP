@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react-native";
 
+import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
 import { useSettingsStore } from "./settingsStore";
 
@@ -26,9 +27,18 @@ const mockedApi = settingsApi as unknown as {
   notificationPreferences: jest.Mock;
 };
 
+beforeEach(() => {
+  accessTokenStore.set("test-access-token");
+});
+
+afterAll(() => {
+  accessTokenStore.clear();
+});
+
 describe("settingsStore", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    accessTokenStore.set("test-access-token");
     // Every method the store may call needs an implementation, otherwise an
     // `undefined` return breaks `Promise.all` composition in a way the real
     // axios client never can.
@@ -92,6 +102,20 @@ describe("settingsStore", () => {
     expect(state.server.updatedAt).toBe(200);
     expect(state.notifications.push_enabled).toBe(false);
     expect(state.sync).toBe("idle");
+  });
+
+  it("pull is a no-op without an access token", async () => {
+    accessTokenStore.clear();
+    useSettingsStore.setState({ sync: "error", lastError: "stale" });
+
+    await act(async () => {
+      await useSettingsStore.getState().pull();
+    });
+
+    expect(mockedApi.read).not.toHaveBeenCalled();
+    expect(mockedApi.notificationPreferences).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().sync).toBe("idle");
+    expect(useSettingsStore.getState().lastError).toBeNull();
   });
 
   it("writes only the changed key and echoes the version stamp", async () => {

@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 
+import { useAccountStore } from "@/src/app/state/accountStore";
 import { NetworkError } from "@/src/lib/api";
 
 // ---- controlled environment ---------------------------------------------
@@ -43,7 +44,9 @@ jest.mock("@/src/lib/api/endpoints/reminder", () => ({
 import { reminderApi } from "@/src/lib/api/endpoints/reminder";
 import {
   useCompleteOccurrence,
+  useReminderStreak,
   useSkipOccurrence,
+  useTodayReminders,
 } from "./useReminders";
 
 let mockNetInfo: { isConnected: boolean } = { isConnected: true };
@@ -70,6 +73,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockNetInfo = { isConnected: true };
+  useAccountStore.getState().clearAccount();
 });
 
 afterEach(() => {
@@ -136,6 +140,39 @@ describe("complete", () => {
     });
     expect(reminderApi.completeOccurrence).not.toHaveBeenCalled();
     expect(result.current.isError).toBe(false);
+  });
+});
+
+describe("patient context", () => {
+  it("does not repeat implicit-self reads after the self profile is known absent", async () => {
+    useAccountStore.getState().setSelfPatientStatus("absent");
+
+    const today = renderHook(() => useTodayReminders(), { wrapper });
+    const streak = renderHook(() => useReminderStreak(), { wrapper });
+    await act(async () => {});
+
+    expect(reminderApi.getToday).not.toHaveBeenCalled();
+    expect(reminderApi.getStreak).not.toHaveBeenCalled();
+    expect(today.result.current.hasPatientContext).toBe(false);
+    expect(streak.result.current.hasPatientContext).toBe(false);
+    // The cache/local projection can still be consumed by Today; only the
+    // doomed server reads are gated.
+    expect(today.result.current.isLoading).toBe(false);
+  });
+
+  it("an explicit patient id remains an enabled subject", async () => {
+    useAccountStore.getState().setSelfPatientStatus("absent");
+    (reminderApi.getStreak as jest.Mock).mockResolvedValue({
+      currentStreak: 2,
+      longestStreak: 2,
+    });
+
+    const { result } = renderHook(() => useReminderStreak("patient-2"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(reminderApi.getStreak).toHaveBeenCalledWith("patient-2");
   });
 });
 

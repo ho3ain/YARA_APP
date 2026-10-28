@@ -13,6 +13,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { usePinStore } from "@/src/app/state/pinStore";
@@ -141,6 +142,10 @@ jest.mock("@/src/lib/api/endpoints/settings", () => ({
 
 const api = settingsApi as unknown as Record<string, jest.Mock>;
 
+afterEach(() => {
+  accessTokenStore.clear();
+});
+
 function renderScreen(element: React.ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -152,6 +157,10 @@ function renderScreen(element: React.ReactElement) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // These screens are only reachable in the authenticated area. Establish the
+  // same in-memory access token the production bootstrap installs before the
+  // account settings pull is allowed to run.
+  accessTokenStore.set("settings-screen-test-token");
   mockTheme = lightTheme;
   useSettingsStore.setState({
     hydrated: true,

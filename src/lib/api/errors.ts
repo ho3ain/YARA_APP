@@ -13,6 +13,7 @@ export type ApiErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "PATIENT_PROFILE_REQUIRED"
   | "CONFLICT"
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
@@ -91,6 +92,15 @@ export class SalamatError extends Error {
 
   isNotFound(): boolean {
     return this.code === "NOT_FOUND";
+  }
+
+  /**
+   * The authenticated account has no self Patient profile yet. This is a
+   * recoverable onboarding precondition, not evidence that an arbitrary
+   * resource was deleted.
+   */
+  isPatientProfileRequired(): boolean {
+    return this.code === "PATIENT_PROFILE_REQUIRED";
   }
 
   isConflict(): boolean {

@@ -16,7 +16,9 @@ import React, {
   useState,
 } from "react";
 import { Alert, ScrollView, View } from "react-native";
+import { Screen } from "@/src/components/layout/Screen";
 
+import { Header } from "@/src/components/layout/Header";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -303,7 +305,17 @@ export function MedicationDetailScreen() {
     isLoading,
     isError,
     refetch,
-  } = usePatientMedications(activePerson?.id);
+  } = usePatientMedications(activePerson?.id, {
+    // The server list is only a read model for a server medication route.
+    // Non-medication sections have no such model, a `local:` route is fully
+    // answered by the durable device record, and once a server id has been
+    // matched to that record the local hub below is authoritative. The
+    // returned refetch remains available for explicit post-sync refreshes.
+    enabled:
+      sectionId === "medication" &&
+      !itemId.startsWith("local:") &&
+      !localRecord,
+  });
 
   const medication =
     sectionId === "medication"
@@ -328,10 +340,6 @@ export function MedicationDetailScreen() {
   }, [refreshableLocalId, netInfo.isConnected, refetch]);
 
   useLayoutEffect(() => {
-    navigation.setOptions({
-      title: DETAIL_TITLES[sectionId] ?? "جزئیات",
-    });
-
     const parent = navigation.getParent();
 
     parent?.setOptions({
@@ -345,7 +353,7 @@ export function MedicationDetailScreen() {
         tabBarStyle: undefined,
       });
     };
-  }, [navigation, sectionId]);
+  }, [navigation]);
 
   // Sections without a read model never have list items anymore, so this
   // route is medication-only in practice — but if it is ever reached for
@@ -803,26 +811,44 @@ function DetailShell({
   theme: AppTheme;
   children: React.ReactNode;
 }) {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<TreatmentItemDetailRouteProp>();
+  const sectionId = route.params?.sectionId;
+  const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
+  const canGoBack =
+    typeof navigation.canGoBack === "function"
+      ? navigation.canGoBack()
+      : true;
+
   return (
-    <ScrollView
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background.primary,
-        // This app is Persian-first by construction (hand-mirrored, no
-        // forceRTL); the explicit direction keeps bidi text stable here.
-        direction: "rtl",
-      }}
-      contentContainerStyle={{
-        paddingHorizontal: theme.spacing[16],
-        // 14pt is intentionally kept as a literal: it predates the spacing
-        // scale (14 is not a spacing token) and the previous token lookup
-        // fell through to the same literal at runtime.
-        paddingTop: 14,
-        paddingBottom: theme.spacing[32],
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      {children}
-    </ScrollView>
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <ScrollView
+        style={{
+          flex: 1,
+          backgroundColor: theme.colors.background.primary,
+          // This app is Persian-first by construction (hand-mirrored, no
+          // forceRTL); the explicit direction keeps bidi text stable here.
+          direction: "rtl",
+        }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing[16],
+          // 14pt is intentionally kept as a literal: it predates the spacing
+          // scale (14 is not a spacing token) and the previous token lookup
+          // fell through to the same literal at runtime.
+          paddingTop: 14,
+          paddingBottom: theme.spacing[32],
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Header
+          title={title}
+          showBack={canGoBack}
+          onBackPress={() => navigation.goBack()}
+          style={{ paddingHorizontal: 0 }}
+        />
+        {children}
+      </ScrollView>
+    </Screen>
   );
 }

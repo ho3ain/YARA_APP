@@ -81,7 +81,7 @@ export function ProgressOnlineViewScreen() {
   }, [permitted.join("|")]);
 
   const create = useCreateProgressShareCode(patientId);
-  const list = useProgressShareCodes(patientId);
+  const list = useProgressShareCodes(patientId, Boolean(selectedPerson));
   const revoke = useRevokeProgressShareCode(patientId);
   const redeem = useRedeemProgressShareCode();
 
@@ -266,7 +266,7 @@ export function ProgressOnlineViewScreen() {
 
         <ActiveCodesCard
           codes={list.data ?? []}
-          loading={list.isPending}
+          loading={persons.isPending || (Boolean(selectedPerson) && list.isPending)}
           onRevoke={(id) =>
             revoke.mutate(id, {
               onSuccess: () => void list.refetch(),

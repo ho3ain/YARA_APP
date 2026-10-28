@@ -1,5 +1,6 @@
 // src/navigation/navigators/TodayStackNavigator.tsx
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { nativeStackScreenOptions } from "../screenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { TodayStackParamList } from "../types";
@@ -16,7 +17,7 @@ const Stack = createNativeStackNavigator<TodayStackParamList>();
 
 export function TodayStackNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Today.Home} component={TodayScreen} />
       <Stack.Screen name={Routes.Today.Calendar} component={CalendarPerformanceScreen} />
       <Stack.Screen name={Routes.Today.ReminderDetail} component={ReminderOccurrenceDetailScreen} />

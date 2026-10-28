@@ -196,6 +196,9 @@ describe("MedicationDetailScreen — four management cards", () => {
       screen.getByTestId("medication-card-reminder-settings"),
     ).toBeTruthy();
 
+    fireEvent.press(screen.getByLabelText("بازگشت"));
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+
     fireEvent.press(information);
     expect(mockNav.navigate).toHaveBeenCalledWith(
       Routes.Treatment.MedicationInformation,
@@ -220,6 +223,8 @@ describe("MedicationIntakeAdviceScreen", () => {
   it("persists patient-entered advice locally while offline", async () => {
     render(<MedicationIntakeAdviceScreen />);
     const input = await screen.findByTestId("intake-advice-input");
+    fireEvent.press(screen.getByLabelText("بازگشت"));
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
     fireEvent.changeText(input, "همراه صبحانه");
     fireEvent.press(screen.getByText("ذخیرهٔ توصیه"));
     await waitFor(() => {
