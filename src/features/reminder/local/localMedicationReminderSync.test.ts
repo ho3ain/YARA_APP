@@ -349,6 +349,26 @@ describe("syncLocalMedicationReminder", () => {
     expect(current().activeState).toBe("cancelled");
   });
 
+  it("does not resurrect a local-only cancellation when a caller forces sync", async () => {
+    const record = await seed();
+    const api = fakeApi();
+    await useLocalMedicationReminderStore
+      .getState()
+      .cancelRecord(record.localId);
+    expect(current().syncState).toBe("local_only_cancelled");
+
+    const outcome = await syncLocalMedicationReminder(record.localId, api, {
+      force: true,
+    });
+
+    expect(outcome?.state).toBe("local_only_cancelled");
+    expect(api.createPatientMedication).not.toHaveBeenCalled();
+    expect(api.createMedicationPlan).not.toHaveBeenCalled();
+    expect(api.deleteMedicationPlan).not.toHaveBeenCalled();
+    expect(current().activeState).toBe("cancelled");
+    expect(current().syncState).toBe("local_only_cancelled");
+  });
+
   it("reconciles a pre-sync completed dose to its server occurrence", async () => {
     const record = await seed();
     // 09:00 Asia/Tehran on 2026-09-01 = 05:30 UTC.

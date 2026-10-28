@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+
 import { useHasServerPatientContext } from "@/src/app/state/accountStore";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
 
@@ -19,7 +21,7 @@ export function usePatientMedications(
   const hasImplicitPatientContext = useHasServerPatientContext();
   const hasPatientContext = Boolean(patientId) || hasImplicitPatientContext;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: medicationKeys.list(patientId),
     queryFn: () => medicationApi.listPatientMedications(patientId),
     // GET /medication/my without patient_id resolves the actor's self
@@ -28,6 +30,22 @@ export function usePatientMedications(
     // for a subject that is already known not to exist.
     enabled: hasPatientContext && (options.enabled ?? true),
   });
+
+  // React Query intentionally lets refetch() bypass `enabled`; callers use
+  // that for explicit post-sync refreshes of a locally answered route. The
+  // patient-context gate is different: with a known-absent self profile and
+  // no explicit subject, the same manual call can only reproduce
+  // PATIENT_PROFILE_REQUIRED from GET /medication/my. Preserve the current
+  // result instead of turning a successful local cancel into a server 404.
+  const refetch = useCallback<typeof query.refetch>(
+    (refetchOptions) => {
+      if (!hasPatientContext) return Promise.resolve(query);
+      return query.refetch(refetchOptions);
+    },
+    [hasPatientContext, query],
+  );
+
+  return { ...query, refetch };
 }
 
 export function useMedicationCatalog(q: string) {

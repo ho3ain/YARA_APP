@@ -42,6 +42,18 @@ describe("usePatientMedications patient context", () => {
     expect(result.current.isError).toBe(false);
   });
 
+  it("does not let a manual refetch bypass the known-absent self profile gate", async () => {
+    useAccountStore.getState().setSelfPatientStatus("absent");
+
+    const { result } = renderHook(() => usePatientMedications(), { wrapper });
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(medicationApi.listPatientMedications).not.toHaveBeenCalled();
+    expect(result.current.isError).toBe(false);
+  });
+
   it("still resolves an explicitly selected patient", async () => {
     useAccountStore.getState().setSelfPatientStatus("absent");
 

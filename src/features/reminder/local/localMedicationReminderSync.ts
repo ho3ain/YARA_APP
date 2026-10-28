@@ -998,11 +998,17 @@ export async function syncLocalMedicationReminder(
   const initial = store().records.find((r) => r.localId === localId);
   if (!initial) return null;
   if (inFlight.has(localId)) return { localId, state: initial.syncState };
+  // `local_only_cancelled` is only assigned when the store proved the
+  // record never reached the server. `force` may retry real server work,
+  // but it must never create a server medication/plan solely so the
+  // cancellation path can delete it again.
+  if (initial.syncState === "local_only_cancelled") {
+    return { localId, state: initial.syncState };
+  }
   if (
     !options.force &&
     (initial.syncState === "permanent_failure" ||
-      initial.syncState === "conflict" ||
-      initial.syncState === "local_only_cancelled")
+      initial.syncState === "conflict")
   ) {
     return { localId, state: initial.syncState };
   }
