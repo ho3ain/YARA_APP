@@ -293,3 +293,121 @@ describe("nextLocalOccurrence", () => {
     expect(nextLocalOccurrence(cancelled, new Date("2026-09-01T00:00:00Z"))).toBeNull();
   });
 });
+
+describe("schedule hardening", () => {
+  it("segments occurrences across two edits made before any sync", () => {
+    const base = record();
+    const edit1At = new Date("2026-09-03T00:00:00Z");
+    const schedule1 = {
+      ...base.submission.schedule,
+      time_of_day: ["10:00"],
+      plan_type: "once_daily" as const,
+    };
+    const afterEdit1: typeof base = {
+      ...base,
+      submission: { ...base.submission, schedule: schedule1 },
+      management: managementAfterScheduleEdit(base, schedule1, edit1At),
+    };
+    const edit2At = new Date("2026-09-05T00:00:00Z");
+    const schedule2 = {
+      ...schedule1,
+      time_of_day: ["12:00"],
+      quantity_per_dose: "2 قرص",
+    };
+    const afterEdit2: typeof base = {
+      ...afterEdit1,
+      submission: { ...afterEdit1.submission, schedule: schedule2 },
+      management: managementAfterScheduleEdit(afterEdit1, schedule2, edit2At),
+    };
+
+    const occurrences = buildLocalMedicationOccurrences(
+      [afterEdit2],
+      new Date("2026-09-01T00:00:00Z"),
+      new Date("2026-09-07T00:00:00Z"),
+      new Date("2026-09-01T00:00:00Z"),
+    );
+    expect(occurrences.map((o) => o.due_at)).toEqual([
+      "2026-09-01T05:30:00.000Z",
+      "2026-09-01T17:30:00.000Z",
+      "2026-09-02T05:30:00.000Z",
+      "2026-09-02T17:30:00.000Z",
+      "2026-09-03T06:30:00.000Z",
+      "2026-09-04T06:30:00.000Z",
+      "2026-09-05T08:30:00.000Z",
+      "2026-09-06T08:30:00.000Z",
+    ]);
+    // Each segment carries its own version's dose.
+    expect(
+      occurrences.map((o) => o.reminder.schedule_config?.quantity_per_dose),
+    ).toEqual([
+      "1 قرص",
+      "1 قرص",
+      "1 قرص",
+      "1 قرص",
+      "1 قرص",
+      "1 قرص",
+      "2 قرص",
+      "2 قرص",
+    ]);
+  });
+
+  it("keeps daily wall-clock times across a DST spring-forward; hourly intervals stay elapsed-time", () => {
+    const base = record();
+    const daily: typeof base = {
+      ...base,
+      timezone: "America/New_York",
+      submission: {
+        ...base.submission,
+        schedule: {
+          ...base.submission.schedule,
+          start_date: "2026-03-06",
+          end_date: null,
+          plan_type: "once_daily" as const,
+          time_of_day: ["09:00"],
+        },
+      },
+    };
+    const dailyOccurrences = buildLocalMedicationOccurrences(
+      [daily],
+      new Date("2026-03-06T00:00:00Z"),
+      new Date("2026-03-10T00:00:00Z"),
+      new Date("2026-03-06T00:00:00Z"),
+    );
+    // 09:00 local every day: EST (UTC-5) before 2026-03-08, EDT (UTC-4) after.
+    expect(dailyOccurrences.map((o) => o.due_at)).toEqual([
+      "2026-03-06T14:00:00.000Z",
+      "2026-03-07T14:00:00.000Z",
+      "2026-03-08T13:00:00.000Z",
+      "2026-03-09T13:00:00.000Z",
+    ]);
+
+    const hourly: typeof base = {
+      ...daily,
+      submission: {
+        ...daily.submission,
+        schedule: {
+          ...daily.submission.schedule,
+          plan_type: "interval" as const,
+          frequency_count: 8,
+          frequency_unit: "hour" as const,
+        },
+      },
+    };
+    const hourlyOccurrences = buildLocalMedicationOccurrences(
+      [hourly],
+      new Date("2026-03-07T00:00:00Z"),
+      new Date("2026-03-09T00:00:00Z"),
+      new Date("2026-03-07T00:00:00Z"),
+    );
+    // Every 8 elapsed hours from Mar 6 09:00 EST: the local clock reading
+    // shifts after the gap, the elapsed spacing does not.
+    expect(hourlyOccurrences.map((o) => o.due_at)).toEqual([
+      "2026-03-07T06:00:00.000Z",
+      "2026-03-07T14:00:00.000Z",
+      "2026-03-07T22:00:00.000Z",
+      "2026-03-08T06:00:00.000Z",
+      "2026-03-08T14:00:00.000Z",
+      "2026-03-08T22:00:00.000Z",
+    ]);
+  });
+});

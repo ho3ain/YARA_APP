@@ -213,12 +213,12 @@ export function MedicationInventoryManagementScreen() {
   const runSetup = async () => {
     const initial = parseWholeCount(setupInitial);
     const threshold = parseWholeCount(setupThreshold);
-    if (initial === null || initial < 1) {
-      fail("موجودی اولیه باید دست‌کم ۱ واحد باشد.");
+    if (initial === null || initial < 0) {
+      fail("موجودی اولیه باید عدد صحیحِ صفر یا بزرگ‌تر باشد؛ اگر دارو تمام شده است، صفر وارد کنید.");
       return;
     }
-    if (threshold === null || threshold < 0 || threshold > initial) {
-      fail("حد هشدار موجودی باید بین صفر تا موجودی اولیه باشد.");
+    if (threshold === null || threshold < 0) {
+      fail("حد هشدار موجودی باید عدد صحیحِ صفر یا بزرگ‌تر باشد.");
       return;
     }
     setBusy("setup");
@@ -311,8 +311,8 @@ export function MedicationInventoryManagementScreen() {
     const threshold = parseWholeCount(
       settingsThreshold ?? String(inventory.refillThreshold),
     );
-    if (threshold === null || threshold < 0 || threshold > inventory.initialCount) {
-      fail("حد هشدار موجودی باید بین صفر تا کل موجودی ثبت‌شده باشد.");
+    if (threshold === null || threshold < 0) {
+      fail("حد هشدار موجودی باید عدد صحیحِ صفر یا بزرگ‌تر باشد.");
       return;
     }
     setBusy("settings");

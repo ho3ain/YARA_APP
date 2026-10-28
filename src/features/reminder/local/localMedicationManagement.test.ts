@@ -108,13 +108,13 @@ describe("getLocalMedicationManagement", () => {
 });
 
 describe("inventory ledger", () => {
-  it("setup requires initial >= 1 and threshold <= initial", () => {
+  it("setup allows zero stock and a threshold above initial; negatives and fractions are rejected", () => {
     const bare = record({
       inventory: { enabled: false, currentQuantity: 0, lowStockThreshold: 0 },
     });
     expect(() =>
       setupLocalInventory(bare, {
-        initialCount: 0,
+        initialCount: -1,
         refillThreshold: 0,
         refillReminderEnabled: true,
         clientEventId: "e1",
@@ -122,12 +122,38 @@ describe("inventory ledger", () => {
     ).toThrow(RangeError);
     expect(() =>
       setupLocalInventory(bare, {
-        initialCount: 10,
-        refillThreshold: 11,
+        initialCount: 1.5,
+        refillThreshold: 0,
         refillReminderEnabled: true,
         clientEventId: "e1",
       }),
     ).toThrow(RangeError);
+
+    // Zero stock: tracking starts while out of stock; no zero-delta event.
+    const zeroSetup = setupLocalInventory(bare, {
+      initialCount: 0,
+      refillThreshold: 5,
+      refillReminderEnabled: true,
+      clientEventId: "e0",
+    });
+    expect(getLocalMedicationManagement(zeroSetup).inventory).toMatchObject({
+      baselineInitialCount: 0,
+      baselineRemainingCount: 0,
+      remainingCount: 0,
+      refillThreshold: 5,
+      events: [],
+    });
+
+    // A warning level above the registered stock is legitimate.
+    const highThreshold = setupLocalInventory(bare, {
+      initialCount: 10,
+      refillThreshold: 30,
+      refillReminderEnabled: true,
+      clientEventId: "e1",
+    });
+    expect(
+      getLocalMedicationManagement(highThreshold).inventory?.refillThreshold,
+    ).toBe(30);
     const setUp = setupLocalInventory(bare, {
       initialCount: 20,
       refillThreshold: 4,
@@ -208,6 +234,16 @@ describe("inventory ledger", () => {
     expect(
       getLocalMedicationManagement(after).inventory?.settingsDirty,
     ).toBe(true);
+  });
+
+  it("settings accept a threshold above the registered stock", () => {
+    const updated = applyLocalInventorySettings(record(), {
+      refillThreshold: 90,
+      refillReminderEnabled: true,
+    });
+    expect(
+      getLocalMedicationManagement(updated).inventory?.refillThreshold,
+    ).toBe(90);
   });
 });
 

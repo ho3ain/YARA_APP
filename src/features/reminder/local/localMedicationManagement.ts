@@ -243,20 +243,28 @@ export function setupLocalInventory(
     now?: Date;
   },
 ): LocalMedicationReminderRecord {
-  assertIntegerInRange(input.initialCount, 1, 100000);
-  assertIntegerInRange(input.refillThreshold, 0, input.initialCount);
+  // Zero is a real stock state (tracking may start while out of stock)
+  // and the refill threshold is a warning level that may exceed the
+  // stock registered so far — both mirror the backend contract.
+  assertIntegerInRange(input.initialCount, 0, 100000);
+  assertIntegerInRange(input.refillThreshold, 0, 100000);
   const management = getLocalMedicationManagement(record);
   if (management.inventory) throw new RangeError("inventory_already_exists");
   const occurredAt = (input.now ?? new Date()).toISOString();
-  const event: LocalMedicationInventoryEvent = {
-    clientEventId: input.clientEventId,
-    type: "initial_setup",
-    deltaCount: input.initialCount,
-    beforeCount: 0,
-    afterCount: input.initialCount,
-    occurredAt,
-    syncStatus: "pending",
-  };
+  // A zero opening balance has no ledger event: the backend forbids
+  // zero-delta events, and "+0" would add noise to the history.
+  const event: LocalMedicationInventoryEvent | null =
+    input.initialCount > 0
+      ? {
+          clientEventId: input.clientEventId,
+          type: "initial_setup",
+          deltaCount: input.initialCount,
+          beforeCount: 0,
+          afterCount: input.initialCount,
+          occurredAt,
+          syncStatus: "pending",
+        }
+      : null;
   return {
     ...record,
     management: {
@@ -270,7 +278,7 @@ export function setupLocalInventory(
         refillReminderEnabled: input.refillReminderEnabled,
         serverBaselineCreated: false,
         settingsDirty: false,
-        events: [event],
+        events: event ? [event] : [],
       },
     },
   };
@@ -371,7 +379,7 @@ export function applyLocalInventorySettings(
   const management = getLocalMedicationManagement(record);
   const inventory = management.inventory;
   if (!inventory) throw new RangeError("inventory_not_configured");
-  assertIntegerInRange(input.refillThreshold, 0, inventory.initialCount);
+  assertIntegerInRange(input.refillThreshold, 0, 100000);
   return {
     ...record,
     management: {

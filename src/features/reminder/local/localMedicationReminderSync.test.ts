@@ -194,6 +194,76 @@ describe("syncLocalMedicationReminder", () => {
     expect(current().syncedRevision).toBe(1);
   });
 
+  it("syncs a wizard-valid zero-stock inventory (quantity 0, threshold above stock)", async () => {
+    // Regression: the frozen wizard allows quantity 0 and any threshold
+    // >= 0, while the backend used to require initial_count >= 1 and
+    // threshold <= initial_count — such a record could never finish
+    // Stage 3. The contracts now agree that both are valid.
+    const record = buildLocalMedicationReminderRecord({
+      draft: draft({
+        inventory: { enabled: true, currentQuantity: 0, lowStockThreshold: 5 },
+      }),
+      ownerUserId: "user-1",
+      subjectPatientId: "patient-1",
+      timezone: "Asia/Tehran",
+      ids: {
+        localId: "11111111-1111-4111-8111-111111111111",
+        patientMedicationClientId: "22222222-2222-4222-8222-222222222222",
+        planClientId: "33333333-3333-4333-8333-333333333333",
+      },
+    });
+    await useLocalMedicationReminderStore.getState().createRecord(record);
+    const api = fakeApi();
+
+    const outcome = await syncLocalMedicationReminder(record.localId, api);
+
+    expect(outcome?.state).toBe("synced");
+    expect(api.createMedicationInventory).toHaveBeenCalledWith(
+      "patient-1",
+      expect.objectContaining({
+        initial_count: 0,
+        remaining_count: 0,
+        refill_threshold: 5,
+      }),
+      expect.any(String),
+    );
+    const inventory = getLocalMedicationManagement(current()).inventory;
+    expect(inventory?.remainingCount).toBe(0);
+    expect(inventory?.serverBaselineCreated).toBe(true);
+  });
+
+  it("a newer local edit made while a sync response is in flight is preserved and stays pending", async () => {
+    const record = await seed();
+    const api = fakeApi({
+      createPatientMedication: jest.fn(async () => {
+        // The user edits intake advice while the PM create is in flight.
+        await useLocalMedicationReminderStore
+          .getState()
+          .applyManagementUpdate(record.localId, (currentRecord) => ({
+            ...currentRecord,
+            management: {
+              ...getLocalMedicationManagement(currentRecord),
+              intakeAdvice: "ویرایش حین هم‌گام‌سازی",
+            },
+          }));
+        return {
+          patient_medication_id: "pm-1",
+          updated_at: "2026-09-01T00:00:00Z",
+        };
+      }),
+    });
+
+    const outcome = await syncLocalMedicationReminder(record.localId, api);
+
+    // The stale in-flight sync must not claim the newer edit is synced,
+    // and must not overwrite it with snapshot values.
+    expect(outcome?.state).toBe("pending");
+    expect(current().server.patientMedicationId).toBe("pm-1");
+    expect(getLocalMedicationManagement(current()).intakeAdvice).toBe(
+      "ویرایش حین هم‌گام‌سازی",
+    );
+  });
+
   it("partial success persists the PM mapping and a retry never recreates it", async () => {
     const record = await seed();
     const api = fakeApi({
@@ -538,5 +608,82 @@ describe("management sync", () => {
     expect(after.intakeAdvice).toBe("همراه غذا");
     expect(after.criticalReminderEnabled).toBe(true);
     expect(after.inventory?.events.at(-1)?.syncStatus).toBe("pending");
+  });
+
+  it("partial Stage-3 failure (event rejected after settings saved) retries only the pending event", async () => {
+    const localId = await seedSyncedWithManagementEdits();
+    const inventoryRow = {
+      inventory_id: "inv-1",
+      patient_medication_id: "pm-1",
+      initial_count: 30,
+      remaining_count: 30,
+      refill_threshold: 3,
+      refill_reminder_enabled: true,
+      updated_at: "2026-09-03T00:00:00Z",
+    };
+    const api = fakeApi({
+      getPatientMedication: jest.fn(async () => ({
+        patient_medication_id: "pm-1",
+        client_id: "22222222-2222-4222-8222-222222222222",
+        patient_id: "patient-1",
+        medication_id: "med-1",
+        custom_name: null,
+        is_active: true,
+        condition_state: "PREFER_NOT_TO_SAY" as const,
+        condition_id: null,
+        condition_custom: null,
+        intake_advice: null,
+        critical_reminder_enabled: false,
+        created_at: "2026-09-01T00:00:00Z",
+        updated_at: "2026-09-02T00:00:00Z",
+      })),
+      updatePatientMedication: jest.fn(async () => ({
+        updated_at: "2026-09-03T00:00:00Z",
+      })),
+      getMedicationInventory: jest.fn(async () => inventoryRow),
+      updateMedicationInventorySettings: jest.fn(async () => inventoryRow),
+      applyMedicationInventoryEvent: jest
+        .fn()
+        .mockRejectedValueOnce(new Error("connection reset"))
+        .mockResolvedValue({
+          inventory: { ...inventoryRow, initial_count: 50, remaining_count: 50 },
+          event: {
+            event_id: "event-9",
+            inventory_id: "inv-1",
+            patient_medication_id: "pm-1",
+            client_event_id: "pkg-event-1",
+            event_type: "package_added" as const,
+            quantity_delta: 20,
+            resulting_remaining_count: 50,
+            created_at: "2026-09-03T00:00:00Z",
+          },
+          replayed: false,
+        }),
+    });
+
+    const first = await syncLocalMedicationReminder(localId, api);
+    expect(first?.state).toBe("retryable_failure");
+    // Settings were persisted server-side and locally marked clean; the
+    // event is still pending with its original stock effect intact.
+    let management = getLocalMedicationManagement(current());
+    expect(management.inventory?.settingsDirty).toBe(false);
+    expect(management.inventory?.events.at(-1)?.syncStatus).toBe("pending");
+    expect(management.inventory?.remainingCount).toBe(50);
+
+    const second = await syncLocalMedicationReminder(localId, api, {
+      force: true,
+    });
+    expect(second?.state).toBe("synced");
+    // PM and settings are not rewritten; only the pending event replays,
+    // with the same stable client_event_id (server-side replay-safe).
+    expect(api.updatePatientMedication).toHaveBeenCalledTimes(1);
+    expect(api.updateMedicationInventorySettings).toHaveBeenCalledTimes(1);
+    expect(api.applyMedicationInventoryEvent).toHaveBeenCalledTimes(2);
+    expect(
+      (api.applyMedicationInventoryEvent as jest.Mock).mock.calls[1][2],
+    ).toMatchObject({ client_event_id: "pkg-event-1", quantity_delta: 20 });
+    management = getLocalMedicationManagement(current());
+    expect(management.inventory?.events.at(-1)?.syncStatus).toBe("synced");
+    expect(management.inventory?.remainingCount).toBe(50);
   });
 });
