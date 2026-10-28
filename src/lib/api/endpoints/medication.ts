@@ -17,6 +17,14 @@ export interface CatalogMedication {
   strength?: string | null;
 }
 
+/** Exact page returned by GET /medication/catalog. */
+export interface CatalogMedicationPage {
+  items: CatalogMedication[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface MedicalCondition {
   condition_id: string;
   name: string;
@@ -169,10 +177,9 @@ export const medicationApi = {
    */
   searchCatalog: (q: string, limit = 20) =>
     apiClient
-      .get<{ data: CatalogMedication[]; total: number }>(
-        `${MEDICATION_PREFIX}/catalog`,
-        { params: { q, limit } }
-      )
+      .get<CatalogMedicationPage>(`${MEDICATION_PREFIX}/catalog`, {
+        params: { q, limit },
+      })
       .then((r) => r.data),
 
   /**

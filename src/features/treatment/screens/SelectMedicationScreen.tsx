@@ -48,7 +48,7 @@ export function SelectMedicationScreen() {
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
   const { data, isLoading, isError } = useMedicationCatalog(debouncedSearchQuery);
-  const medications = data?.data || [];
+  const medications = data?.items || [];
 
   const handleSelectMedication = useCallback(
     (medication: CatalogMedication) => {

@@ -28,6 +28,17 @@ export const MedicationSearchItem = React.memo(function MedicationSearchItem({
 }: MedicationSearchItemProps) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
+  // Catalog entries commonly share the same display/generic name. Strength
+  // and dosage form are the identity details that let the user choose the
+  // intended entry, so they must not be hidden behind the generic name.
+  const details = [
+    item.strength,
+    item.dosage_form,
+    item.generic_name,
+    item.brand_name,
+  ]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .join(" • ");
 
   return (
     <Pressable
@@ -69,9 +80,9 @@ export const MedicationSearchItem = React.memo(function MedicationSearchItem({
           variant="bodySm"
           color="tertiary"
           style={styles.subtitle}
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {item.generic_name || item.brand_name || item.dosage_form || "دارو"}
+          {details || "دارو"}
         </AppText>
       </View>
 
