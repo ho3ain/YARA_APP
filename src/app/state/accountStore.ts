@@ -115,3 +115,58 @@ export function selectHasServerPatientContext(state: AccountState): boolean {
 export function useHasServerPatientContext(): boolean {
   return useAccountStore(selectHasServerPatientContext);
 }
+
+/**
+ * Learn the one deterministic server verdict that proves an implicit-self
+ * read has no subject to resolve.
+ *
+ * Bootstrap/onboarding normally classify the optional self profile before
+ * main screens mount, but they cannot cover every session shape (a profile
+ * deleted server-side mid-session, a non-patient role entering the patient
+ * shell, or a probe that failed for a transient reason). Without this
+ * feedback, `unknown` stayed permissive forever and Today/Treatment kept
+ * reproducing the same PATIENT_PROFILE_REQUIRED 404 on every mount/refetch.
+ *
+ * An explicit patient id is never reinterpreted here: explicit lookups keep
+ * the backend's generic NOT_FOUND semantics and may belong to a managed
+ * subject even when the actor has no self Patient.
+ */
+export function markSelfPatientAbsentFromError(
+  error: unknown,
+  explicitPatientId?: string | null,
+): boolean {
+  if (explicitPatientId) return false;
+  if (
+    !error ||
+    typeof error !== "object" ||
+    (error as { code?: unknown }).code !== "PATIENT_PROFILE_REQUIRED"
+  ) {
+    return false;
+  }
+
+  const state = useAccountStore.getState();
+  if (state.selfPatient) {
+    // The server has just proved the local mirror is stale for implicit-self
+    // resolution. Clearing it also flips the status to absent.
+    state.setSelfPatient(null);
+  } else {
+    state.setSelfPatientStatus("absent");
+  }
+  if (state.activePerson?.type === "self") {
+    state.setActivePerson(null);
+  }
+  return true;
+}
+
+/** Run an implicit/explicit patient-scoped read with the learning above. */
+export async function withSelfPatientProfileLearning<T>(
+  explicitPatientId: string | null | undefined,
+  queryFn: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await queryFn();
+  } catch (error) {
+    markSelfPatientAbsentFromError(error, explicitPatientId);
+    throw error;
+  }
+}

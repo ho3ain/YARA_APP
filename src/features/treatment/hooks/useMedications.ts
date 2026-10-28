@@ -1,7 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { useHasServerPatientContext } from "@/src/app/state/accountStore";
+import {
+  useHasServerPatientContext,
+  withSelfPatientProfileLearning,
+} from "@/src/app/state/accountStore";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
 
 export const medicationKeys = {
@@ -23,7 +26,10 @@ export function usePatientMedications(
 
   const query = useQuery({
     queryKey: medicationKeys.list(patientId),
-    queryFn: () => medicationApi.listPatientMedications(patientId),
+    queryFn: () =>
+      withSelfPatientProfileLearning(patientId, () =>
+        medicationApi.listPatientMedications(patientId),
+      ),
     // GET /medication/my without patient_id resolves the actor's self
     // Patient on the server. When onboarding was completed without that
     // optional profile, the local treatment list can render without asking
@@ -45,7 +51,7 @@ export function usePatientMedications(
     [hasPatientContext, query],
   );
 
-  return { ...query, refetch };
+  return { ...query, refetch, hasPatientContext };
 }
 
 export function useMedicationCatalog(q: string) {

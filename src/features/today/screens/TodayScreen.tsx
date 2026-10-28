@@ -96,7 +96,7 @@ export function TodayScreen() {
   // positive-offset timezones and could surface items under the wrong day.
   const dateParam = formatLocalDateKey(selectedStart);
 
-  const { data: reminders = [], isLoading, isError, refetch, isRefetching } = useTodayReminders(undefined, dateParam);
+  const { data: reminders = [], isLoading, isError, refetch, isRefetching, hasPatientContext } = useTodayReminders(undefined, dateParam);
   // The +7d scheduling window: tomorrow's reminders get their device-local
   // notifications today, and foreground edges (permission flips, timezone
   // moves) re-reconcile. Mounted here — Today is the authenticated surface
@@ -179,7 +179,7 @@ export function TodayScreen() {
         </View>
       );
     }
-    if (isError && reminders.length === 0) {
+    if (isError && hasPatientContext !== false && reminders.length === 0) {
       return (
         <ErrorState
           message="خطا در دریافت اطلاعات"

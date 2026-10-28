@@ -20,6 +20,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
+import { withSelfPatientProfileLearning } from "@/src/app/state/accountStore";
 import {
   progressApi,
   progressShareViewApi,
@@ -62,7 +63,12 @@ export const progressKeys = {
 export function useProgressPersons(enabled = true) {
   return useQuery({
     queryKey: progressKeys.persons(),
-    queryFn: () => progressApi.persons(),
+    // Persons is the discovery read: it remains callable even when the self
+    // profile is absent, because it can still discover managed subjects.
+    // Its no-subject PATIENT_PROFILE_REQUIRED answer is nevertheless proof
+    // that implicit-self Today/Treatment reads must stop repeating.
+    queryFn: () =>
+      withSelfPatientProfileLearning(undefined, () => progressApi.persons()),
     enabled,
     staleTime: 60_000,
     refetchOnReconnect: true,

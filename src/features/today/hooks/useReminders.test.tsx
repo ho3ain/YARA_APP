@@ -12,7 +12,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
-import { NetworkError } from "@/src/lib/api";
+import { NetworkError, SalamatError } from "@/src/lib/api";
 
 // ---- controlled environment ---------------------------------------------
 jest.mock("@react-native-community/netinfo", () => ({
@@ -158,6 +158,28 @@ describe("patient context", () => {
     // The cache/local projection can still be consumed by Today; only the
     // doomed server reads are gated.
     expect(today.result.current.isLoading).toBe(false);
+  });
+
+  it("learns absent from an implicit PATIENT_PROFILE_REQUIRED and stops repeating it", async () => {
+    (reminderApi.getStreak as jest.Mock).mockRejectedValue(
+      new SalamatError(
+        "PATIENT_PROFILE_REQUIRED",
+        "Self patient profile not found",
+        404,
+      ),
+    );
+
+    const streak = renderHook(() => useReminderStreak(), { wrapper });
+
+    await waitFor(() => expect(streak.result.current.isError).toBe(true));
+    expect(useAccountStore.getState().selfPatientStatus).toBe("absent");
+    expect(reminderApi.getStreak).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await streak.result.current.refetch();
+    });
+
+    expect(reminderApi.getStreak).toHaveBeenCalledTimes(1);
   });
 
   it("an explicit patient id remains an enabled subject", async () => {

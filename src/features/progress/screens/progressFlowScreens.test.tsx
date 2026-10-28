@@ -90,6 +90,10 @@ jest.mock("@react-native-community/netinfo", () => ({ useNetInfo: () => ({ isCon
 jest.mock("@/src/app/state/accountStore", () => ({
   useAccountStore: (selector: (state: unknown) => unknown) =>
     selector({ accountInfo: { email: "sara@example.com" } }),
+  withSelfPatientProfileLearning: (
+    _patientId: string | null | undefined,
+    queryFn: () => Promise<unknown>,
+  ) => queryFn(),
 }));
 
 jest.mock("@/src/app/state/authStore", () => ({

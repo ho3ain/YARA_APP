@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { SalamatError } from "@/src/lib/api/errors";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
 
 import { usePatientMedications } from "./useMedications";
@@ -52,6 +53,28 @@ describe("usePatientMedications patient context", () => {
 
     expect(medicationApi.listPatientMedications).not.toHaveBeenCalled();
     expect(result.current.isError).toBe(false);
+  });
+
+  it("learns absent from an implicit PATIENT_PROFILE_REQUIRED and stops repeating it", async () => {
+    (medicationApi.listPatientMedications as jest.Mock).mockRejectedValue(
+      new SalamatError(
+        "PATIENT_PROFILE_REQUIRED",
+        "Self patient profile not found",
+        404,
+      ),
+    );
+
+    const { result } = renderHook(() => usePatientMedications(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(useAccountStore.getState().selfPatientStatus).toBe("absent");
+    expect(medicationApi.listPatientMedications).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(medicationApi.listPatientMedications).toHaveBeenCalledTimes(1);
   });
 
   it("still resolves an explicitly selected patient", async () => {

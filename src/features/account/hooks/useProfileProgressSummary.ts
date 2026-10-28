@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 
+import { useAccountStore } from "@/src/app/state/accountStore";
 import {
   useProgressLayout,
   useProgressPersons,
@@ -24,7 +25,24 @@ export type ProfileProgressState = "loading" | "error" | "unavailable" | "empty"
 
 export function useProfileProgressSummary() {
   const selectedPatientId = useProgressStore((state) => state.patientId);
-  const persons = useProgressPersons();
+  const role = useAccountStore((state) => state.accountInfo?.role);
+  const selfPatientStatus = useAccountStore(
+    (state) => state.selfPatientStatus,
+  );
+  const selfPatient = useAccountStore((state) => state.selfPatient);
+  const activePerson = useAccountStore((state) => state.activePerson);
+  // The Profile hub is an automatic surface, not the Progress discovery
+  // flow. Once a patient-role account is known to have no self profile and
+  // no selected subject, asking /progress/persons again only reproduces the
+  // same classified 404 next to the «تکمیل پروفایل» door already on screen.
+  // Explicit Progress screens keep their discovery call for managed subjects.
+  const knownAbsentSelf =
+    role === "patient" &&
+    selfPatientStatus === "absent" &&
+    !selfPatient &&
+    !activePerson &&
+    !selectedPatientId;
+  const persons = useProgressPersons(!knownAbsentSelf);
   const { person, patientId } = useProgressSubject(
     persons.data,
     selectedPatientId,
@@ -49,7 +67,7 @@ export function useProfileProgressSummary() {
     ?.status;
   const errorStatus = persons.isError ? personsErrorStatus : layoutErrorStatus;
   const unavailableReason: "no_profile" | "no_access" | null =
-    errorStatus === 404
+    knownAbsentSelf || errorStatus === 404
       ? "no_profile"
       : errorStatus === 403
         ? "no_access"
@@ -57,20 +75,23 @@ export function useProfileProgressSummary() {
           ? "no_profile"
           : null;
 
-  const state: ProfileProgressState = persons.isPending || layout.isLoading
-    ? "loading"
-    : unavailableReason
-      ? "unavailable"
-      : (persons.isError || layout.isError) && !layout.data
-        ? "error"
-        : summary?.hasData
-          ? "ready"
-          : "empty";
+  const state: ProfileProgressState = knownAbsentSelf
+    ? "unavailable"
+    : persons.isPending || layout.isLoading
+      ? "loading"
+      : unavailableReason
+        ? "unavailable"
+        : (persons.isError || layout.isError) && !layout.data
+          ? "error"
+          : summary?.hasData
+            ? "ready"
+            : "empty";
 
   const refetch = useCallback(async () => {
+    if (knownAbsentSelf) return undefined;
     if (!person) return persons.refetch();
     return layout.refetch();
-  }, [layout, person, persons]);
+  }, [knownAbsentSelf, layout, person, persons]);
 
   return {
     state,
@@ -86,7 +107,7 @@ export function useProfileProgressSummary() {
             "دریافت اطلاعات پیشرفت ناموفق بود.",
           )
         : null,
-    isRefreshing: persons.isFetching || layout.isFetching,
+    isRefreshing: !knownAbsentSelf && (persons.isFetching || layout.isFetching),
     refetch,
   };
 }

@@ -56,7 +56,7 @@ export function TreatmentHomeScreen() {
   useEffect(() => {
     void hydrateLocal();
   }, [hydrateLocal]);
-  const { data: medicationsData, isLoading, isError, refetch } =
+  const { data: medicationsData, isLoading, isError, refetch, hasPatientContext } =
     usePatientMedications(activePerson?.id);
 
   const realMedicationItems: TreatmentItem[] = useMemo(() => {
@@ -178,7 +178,7 @@ export function TreatmentHomeScreen() {
 
       <Spacer size={24} />
 
-      {isError && !isLoading && realMedicationItems.length === 0 ? (
+      {isError && hasPatientContext !== false && !isLoading && realMedicationItems.length === 0 ? (
         <ErrorState
           message="خطا در دریافت برنامه درمان"
           onRetry={() => void refetch()}

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -14,6 +14,7 @@ import {
 import {
   useAccountStore,
   useHasServerPatientContext,
+  withSelfPatientProfileLearning,
 } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import {
@@ -164,7 +165,9 @@ export function useTodayReminders(patientId?: string, date?: string) {
   const query = useQuery({
     queryKey: reminderKeys.today(patientId, date),
     queryFn: async () => {
-      const data = await reminderApi.getToday(patientId, date);
+      const data = await withSelfPatientProfileLearning(patientId, () =>
+        reminderApi.getToday(patientId, date),
+      );
       // Today is a partial list: it may arm/cancel today's rows, but it must
       // never prune the +7d window's future notifications as "unlisted".
       // useNotificationWindowSync owns the authoritative pruning pass.
@@ -197,30 +200,63 @@ export function useTodayReminders(patientId?: string, date?: string) {
     [query.data, localOccurrences, localRecords],
   );
 
-  return { ...query, data, hasPatientContext };
+  // Manual refetch (pull-to-refresh / retry) bypasses React Query's
+  // `enabled` gate by design. Patient context is not a caller preference:
+  // once the self profile is known absent, a manual retry can only repeat
+  // the same deterministic 404 while local Today rows are already rendered.
+  const refetch = useCallback<typeof query.refetch>(
+    (refetchOptions) => {
+      if (!hasPatientContext) return Promise.resolve(query);
+      return query.refetch(refetchOptions);
+    },
+    [hasPatientContext, query],
+  );
+
+  return { ...query, data, hasPatientContext, refetch };
 }
 
 export function useReminderPerformance(patientId?: string, from?: string, to?: string) {
   const hasPatientContext = useRequestedPatientContext(patientId);
-  return useQuery({
+  const query = useQuery({
     queryKey: reminderKeys.performance(patientId, from, to),
-    queryFn: () => reminderApi.getPerformance(patientId, from, to),
+    queryFn: () =>
+      withSelfPatientProfileLearning(patientId, () =>
+        reminderApi.getPerformance(patientId, from, to),
+      ),
     enabled: hasPatientContext,
   });
+  const refetch = useCallback<typeof query.refetch>(
+    (refetchOptions) => {
+      if (!hasPatientContext) return Promise.resolve(query);
+      return query.refetch(refetchOptions);
+    },
+    [hasPatientContext, query],
+  );
+  return { ...query, refetch };
 }
 
 export function useReminderStreak(patientId?: string) {
   const hasPatientContext = useRequestedPatientContext(patientId);
   const query = useQuery({
     queryKey: reminderKeys.streak(patientId),
-    queryFn: () => reminderApi.getStreak(patientId),
+    queryFn: () =>
+      withSelfPatientProfileLearning(patientId, () =>
+        reminderApi.getStreak(patientId),
+      ),
     enabled: hasPatientContext,
   });
+  const refetch = useCallback<typeof query.refetch>(
+    (refetchOptions) => {
+      if (!hasPatientContext) return Promise.resolve(query);
+      return query.refetch(refetchOptions);
+    },
+    [hasPatientContext, query],
+  );
 
   // React Query reports a disabled query as pending. Expose the reason so
   // the Today header can render "unavailable" rather than an endless loading
   // state when the account intentionally has no patient subject yet.
-  return { ...query, hasPatientContext };
+  return { ...query, hasPatientContext, refetch };
 }
 
 /** What the row/screen needs to describe a failed optimistic action (UX-008). */
@@ -447,10 +483,12 @@ export function useNotificationWindowSync(patientId?: string) {
     queryFn: async () => {
       const now = new Date();
       const to = new Date(now.getTime() + NOTIFICATION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-      const data = await reminderApi.getOccurrenceRange(
-        now.toISOString(),
-        to.toISOString(),
-        patientId,
+      const data = await withSelfPatientProfileLearning(patientId, () =>
+        reminderApi.getOccurrenceRange(
+          now.toISOString(),
+          to.toISOString(),
+          patientId,
+        ),
       );
       const merged = mergeOccurrences(
         suppressStaleServerOccurrences(data, localRecords),
@@ -476,5 +514,13 @@ export function useNotificationWindowSync(patientId?: string) {
     });
   }, [queryClient, patientId]);
 
-  return query;
+  const refetch = useCallback<typeof query.refetch>(
+    (refetchOptions) => {
+      if (!hasPatientContext) return Promise.resolve(query);
+      return query.refetch(refetchOptions);
+    },
+    [hasPatientContext, query],
+  );
+
+  return { ...query, refetch };
 }

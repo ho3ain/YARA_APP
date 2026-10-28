@@ -15,6 +15,8 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { SalamatError } from "@/src/lib/api/errors";
 import {
   progressApi,
   progressShareViewApi,
@@ -89,6 +91,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useAccountStore.getState().clearAccount();
   queryClient = createProgressTestQueryClient();
   useProgressStore.setState({ patientId: null, tab: "medications", mode: null, shareCode: null });
 
@@ -128,6 +131,21 @@ describe("person selection", () => {
     const { result } = renderHook(() => useProgressPersons(false), { wrapper });
     expect(mockPersons).not.toHaveBeenCalled();
     expect(result.current.fetchStatus).toBe("idle");
+  });
+
+  it("records the no-subject discovery answer so implicit-self reads stop", async () => {
+    mockPersons.mockRejectedValue(
+      new SalamatError(
+        "PATIENT_PROFILE_REQUIRED",
+        "No health subject profile is available for this account",
+        404,
+      ),
+    );
+
+    const { result } = renderHook(() => useProgressPersons(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(useAccountStore.getState().selfPatientStatus).toBe("absent");
   });
 
   it("resolves the selected subject from the list the server returned", () => {
