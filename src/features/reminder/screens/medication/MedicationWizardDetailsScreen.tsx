@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";
@@ -18,6 +18,7 @@ import {
 import {
   requiredTimeCount,
   validateStep4,
+  weekendOverrideSupported,
 } from "../../engine/medicationWizardValidation";
 import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
@@ -29,6 +30,17 @@ type NavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
   typeof Routes.Reminder.MedicationDetails
 >;
+
+/** ISO weekdays in Persian display order (شنبه=6 … جمعه=5). */
+const WEEKDAY_OPTIONS: Array<{ iso: string; label: string }> = [
+  { iso: "6", label: "شنبه" },
+  { iso: "7", label: "یکشنبه" },
+  { iso: "1", label: "دوشنبه" },
+  { iso: "2", label: "سه‌شنبه" },
+  { iso: "3", label: "چهارشنبه" },
+  { iso: "4", label: "پنجشنبه" },
+  { iso: "5", label: "جمعه" },
+];
 
 function todayLocal(): string {
   const d = new Date();
@@ -49,8 +61,16 @@ export function MedicationWizardDetailsScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { draft, setStartDate, setTimes, goToStep, setMedication } =
-    useMedicationWizardStore();
+  const {
+    draft,
+    setStartDate,
+    setEndDate,
+    setTimes,
+    setWeekendOverride,
+    setWeekendTimes,
+    goToStep,
+    setMedication,
+  } = useMedicationWizardStore();
 
   const required = requiredTimeCount(draft);
   // Keep the in-progress decimal text locally: a value such as "0." is not a
@@ -79,6 +99,51 @@ export function MedicationWizardDetailsScreen() {
     );
     if (index >= 0 && index < required) next[index] = value;
     setTimes(next);
+  };
+
+  const weekendSupported = weekendOverrideSupported(draft);
+  const weekend = draft.weekendOverride;
+  const weekendCount = weekend?.timesCount ?? 0;
+
+  const toggleWeekend = (enabled: boolean) => {
+    if (!enabled) {
+      setWeekendOverride({
+        enabled: false,
+        days: weekend?.days ?? [],
+        timesCount: weekend?.timesCount,
+      });
+      return;
+    }
+    setWeekendOverride({
+      enabled: true,
+      // Weekend days are always chosen explicitly by the user — never
+      // inferred from a country, locale or device region.
+      days: weekend?.days ?? [],
+      timesCount: weekend?.timesCount ?? (required > 0 ? required : 1),
+    });
+  };
+
+  const toggleWeekendDay = (iso: string) => {
+    if (!weekend) return;
+    const days = weekend.days.includes(iso)
+      ? weekend.days.filter((d) => d !== iso)
+      : [...weekend.days, iso];
+    setWeekendOverride({ ...weekend, days });
+  };
+
+  const stepWeekendCount = (delta: number) => {
+    if (!weekend) return;
+    const next = Math.min(10, Math.max(1, (weekend.timesCount ?? 1) + delta));
+    setWeekendOverride({ ...weekend, timesCount: next });
+  };
+
+  const setWeekendTimeAt = (index: number, value: string) => {
+    const next = Array.from(
+      { length: weekendCount },
+      (_, i) => draft.weekendTimes?.[i] ?? "",
+    );
+    if (index >= 0 && index < weekendCount) next[index] = value;
+    setWeekendTimes(next);
   };
 
   const handleDoseChange = (raw: string) => {
@@ -137,6 +202,29 @@ export function MedicationWizardDetailsScreen() {
           onChange={(value) => setStartDate(calendarDateToIsoDate(value))}
         />
 
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleLabel}>
+            <AppText variant="bodyMd">تاریخ پایان دارد</AppText>
+            <AppText variant="bodySm" color="secondary">
+              اگر خاموش باشد، برنامه بدون تاریخ پایان ادامه دارد.
+            </AppText>
+          </View>
+          <Switch
+            accessibilityLabel="تاریخ پایان دارد"
+            value={Boolean(draft.endDate)}
+            onValueChange={(enabled) =>
+              setEndDate(enabled ? draft.startDate ?? todayLocal() : null)
+            }
+          />
+        </View>
+        {draft.endDate ? (
+          <DatePickerField
+            label="تاریخ پایان (شامل همان روز)"
+            value={isoDateToCalendarDate(draft.endDate)}
+            onChange={(value) => setEndDate(calendarDateToIsoDate(value))}
+          />
+        ) : null}
+
         {required > 0 && (
           <View style={styles.timesBlock}>
             <AppText variant="headingSm">
@@ -158,6 +246,112 @@ export function MedicationWizardDetailsScreen() {
             این برنامه «در صورت نیاز» است — ساعتی تعیین نمی‌شود.
           </AppText>
         )}
+
+        {weekendSupported ? (
+          <View style={styles.weekendBlock}>
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleLabel}>
+                <AppText variant="bodyMd">
+                  ساعت متفاوت در روزهای آخرهفته
+                </AppText>
+                <AppText variant="bodySm" color="secondary">
+                  روزهای آخرهفته را خودتان انتخاب می‌کنید؛ در آن روزها این
+                  ساعت‌ها جایگزین ساعت‌های عادی می‌شوند.
+                </AppText>
+              </View>
+              <Switch
+                accessibilityLabel="ساعت متفاوت در روزهای آخرهفته"
+                value={Boolean(weekend?.enabled)}
+                onValueChange={toggleWeekend}
+              />
+            </View>
+
+            {weekend?.enabled ? (
+              <>
+                <AppText variant="headingSm">روزهای آخرهفته</AppText>
+                <View style={styles.chipRow}>
+                  {WEEKDAY_OPTIONS.map((option) => {
+                    const selected = weekend.days.includes(option.iso);
+                    return (
+                      <Pressable
+                        key={option.iso}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={option.label}
+                        onPress={() => toggleWeekendDay(option.iso)}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: selected
+                              ? theme.colors.action.primary
+                              : theme.colors.background.surface,
+                            borderColor: theme.colors.border.primary,
+                          },
+                        ]}
+                      >
+                        <AppText
+                          variant="bodySm"
+                          color={selected ? "inverse" : "primary"}
+                        >
+                          {option.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.toggleRow}>
+                  <AppText variant="bodyMd">تعداد دوز در هر روز آخرهفته</AppText>
+                  <View style={styles.doseControl}>
+                    <Pressable
+                      style={[styles.doseBtn, { backgroundColor: theme.colors.background.surface }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="کم کردن تعداد دوز آخرهفته"
+                      onPress={() => stepWeekendCount(-1)}
+                    >
+                      <AppText>−</AppText>
+                    </Pressable>
+                    <AppText variant="headingMd">
+                      {toPersianDigits(weekendCount)}
+                    </AppText>
+                    <Pressable
+                      style={[styles.doseBtn, { backgroundColor: theme.colors.background.surface }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="زیاد کردن تعداد دوز آخرهفته"
+                      onPress={() => stepWeekendCount(1)}
+                    >
+                      <AppText>+</AppText>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {Array.from({ length: weekendCount }).map((_, i) => (
+                  <TimePickerField
+                    key={`weekend-${i}`}
+                    label={`دوز ${toPersianDigits(i + 1)} در آخرهفته`}
+                    value={draft.weekendTimes?.[i]}
+                    onChange={(v) => setWeekendTimeAt(i, v)}
+                  />
+                ))}
+              </>
+            ) : null}
+          </View>
+        ) : weekend?.enabled ? (
+          <View style={styles.weekendBlock}>
+            <AppText variant="bodySm" color="error">
+              ساعت متفاوت آخرهفته برای این الگوی برنامه قابل اعمال نیست.
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="خاموش کردن ساعت متفاوت آخرهفته"
+              onPress={() => toggleWeekend(false)}
+            >
+              <AppText variant="bodyMd" color="primary">
+                خاموش کردن ساعت متفاوت آخرهفته
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.doseRow}>
           <View style={styles.doseLabel}>
@@ -249,6 +443,33 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       alignItems: "center",
       justifyContent: "center",
+    },
+    toggleRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    toggleLabel: {
+      flex: 1,
+      gap: theme.spacing.xxs,
+    },
+    weekendBlock: {
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.background.secondary,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
+    },
+    chipRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
+    },
+    chip: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
     },
     doseInput: {
       width: 64,

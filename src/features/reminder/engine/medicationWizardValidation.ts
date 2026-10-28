@@ -107,6 +107,30 @@ export function requiredTimeCount(draft: MedicationWizardDraft): number {
   }
 }
 
+/**
+ * Weekend replacement times are wall-clock daily-pattern semantics. They
+ * deliberately do not apply to INTERVAL (which would break the anchored
+ * interval) or PRN (which creates no scheduled occurrences).
+ */
+export function weekendOverrideSupported(draft: MedicationWizardDraft): boolean {
+  if (draft.frequencyMode === "onceDaily" || draft.frequencyMode === "twiceDaily") {
+    return true;
+  }
+  return (
+    draft.frequencyMode === "advanced" &&
+    (draft.advancedKind === "multipleTimes" ||
+      draft.advancedKind === "specificDays" ||
+      draft.advancedKind === "cyclic")
+  );
+}
+
+export function requiredWeekendTimeCount(
+  draft: MedicationWizardDraft,
+): number {
+  if (!draft.weekendOverride?.enabled) return 0;
+  return draft.weekendOverride.timesCount ?? 0;
+}
+
 export type WizardStepErrors = Record<string, string>;
 
 export function validateStep1(draft: MedicationWizardDraft): WizardStepErrors {
@@ -237,6 +261,62 @@ export function validateStep4(draft: MedicationWizardDraft): WizardStepErrors {
       errors.times = "ساعت دوزها نباید تکراری باشند";
     }
   }
+
+  if (draft.endDate) {
+    if (!isValidIsoDate(draft.endDate)) {
+      errors.endDate = "تاریخ پایان معتبر نیست";
+    } else if (draft.startDate && draft.endDate < draft.startDate) {
+      errors.endDate = "تاریخ پایان نباید پیش از تاریخ شروع باشد";
+    }
+  }
+
+  if (draft.weekendOverride?.enabled) {
+    const weekend = draft.weekendOverride;
+    const weekendTimes = draft.weekendTimes ?? [];
+    if (!weekendOverrideSupported(draft)) {
+      errors.weekend =
+        "ساعت متفاوت آخرهفته برای برنامهٔ فاصله‌ای یا «در صورت نیاز» قابل اعمال نیست؛ آن را خاموش کنید یا الگوی روزانه انتخاب کنید";
+    } else if (
+      weekend.days.length < 1 ||
+      weekend.days.length > 7 ||
+      new Set(weekend.days).size !== weekend.days.length ||
+      weekend.days.some((day) => !/^[1-7]$/.test(day))
+    ) {
+      errors.weekend = "روزهای آخرهفته را مشخص کنید";
+    } else if (
+      weekend.timesCount === undefined ||
+      !Number.isInteger(weekend.timesCount) ||
+      weekend.timesCount < 1 ||
+      weekend.timesCount > MULTIPLE_TIMES_MAX
+    ) {
+      errors.weekend = `تعداد دوز در هر روز آخرهفته باید بین ۱ تا ${MULTIPLE_TIMES_MAX} باشد`;
+    } else if (weekendTimes.length !== weekend.timesCount) {
+      errors.weekend = "ساعت هر دوز آخرهفته را مشخص کنید";
+    } else {
+      for (let i = 0; i < weekendTimes.length; i++) {
+        if (!isValidTimeHHmm(weekendTimes[i] ?? "")) {
+          errors.weekend = `ساعت ${i + 1} در آخرهفته باید به صورت HH:mm باشد`;
+          break;
+        }
+      }
+      if (
+        !errors.weekend &&
+        new Set(weekendTimes).size !== weekendTimes.length
+      ) {
+        errors.weekend = "ساعت دوزهای آخرهفته نباید تکراری باشند";
+      }
+      if (
+        !errors.weekend &&
+        draft.frequencyMode === "advanced" &&
+        draft.advancedKind === "specificDays" &&
+        !weekend.days.some((day) => draft.specificDays?.days.includes(day))
+      ) {
+        errors.weekend =
+          "روزهای آخرهفته باید دست‌کم با یکی از روزهای انتخاب‌شدهٔ برنامه مشترک باشند";
+      }
+    }
+  }
+
   const dose = draft.medication?.doseQuantity;
   if (dose !== undefined && dose !== null) {
     if (dose <= 0 || !Number.isFinite(dose)) {

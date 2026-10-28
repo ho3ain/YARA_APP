@@ -105,14 +105,20 @@ jest.mock("../../local/localMedicationReminderStore", () => ({
     draft: input.draft,
     syncState: "pending",
   }),
-  useLocalMedicationReminderStore: {
-    getState: () => ({
-      records: mockLocalRecords,
-      hydrate: async () => undefined,
-      createRecord: mockLocalCreate,
-      applyEditedDraft: mockLocalApplyEditedDraft,
-    }),
-  },
+  useLocalMedicationReminderStore: Object.assign(
+    (selector?: (state: { records: unknown[] }) => unknown) =>
+      selector
+        ? selector({ records: mockLocalRecords })
+        : { records: mockLocalRecords },
+    {
+      getState: () => ({
+        records: mockLocalRecords,
+        hydrate: async () => undefined,
+        createRecord: mockLocalCreate,
+        applyEditedDraft: mockLocalApplyEditedDraft,
+      }),
+    },
+  ),
 }));
 jest.mock("../../local/localMedicationReminderSync", () => ({
   syncLocalMedicationReminder: (

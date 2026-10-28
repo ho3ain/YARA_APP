@@ -18,6 +18,11 @@ import { create } from "zustand";
 
 import { buildMedicationWizardSubmission } from "../engine/medicationWizardSubmit";
 import type { MedicationWizardDraft } from "../types/medicationWizard.types";
+import {
+  buildManagedPatientMedicationPayload,
+  getLocalMedicationManagement,
+  managementAfterScheduleEdit,
+} from "./localMedicationManagement";
 import type {
   LocalMedicationReminderRecord,
   LocalOccurrenceAction,
@@ -197,6 +202,12 @@ interface LocalMedicationReminderState {
     localId: string,
     draft: MedicationWizardDraft,
   ) => Promise<LocalMedicationReminderRecord | null>;
+  applyManagementUpdate: (
+    localId: string,
+    updater: (
+      current: LocalMedicationReminderRecord,
+    ) => LocalMedicationReminderRecord,
+  ) => Promise<LocalMedicationReminderRecord | null>;
   cancelRecord: (
     localId: string,
   ) => Promise<LocalMedicationReminderRecord | null>;
@@ -219,6 +230,27 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
     () => undefined,
   );
   return result;
+}
+
+function submissionForManagement(
+  record: LocalMedicationReminderRecord,
+): LocalMedicationReminderRecord["submission"] {
+  const management = getLocalMedicationManagement(record);
+  return {
+    ...record.submission,
+    patientMedication: buildManagedPatientMedicationPayload(
+      record,
+      management,
+    ),
+    inventory: management.inventory
+      ? {
+          initial_count: management.inventory.baselineInitialCount,
+          remaining_count: management.inventory.baselineRemainingCount,
+          refill_threshold: management.inventory.refillThreshold,
+          refill_reminder_enabled: management.inventory.refillReminderEnabled,
+        }
+      : record.submission.inventory,
+  };
 }
 
 export const useLocalMedicationReminderStore =
@@ -283,27 +315,104 @@ export const useLocalMedicationReminderStore =
     applyEditedDraft: async (localId, draft) => {
       const current = get().records.find((r) => r.localId === localId);
       if (!current) return null;
-      const submission = buildMedicationWizardSubmission(draft, {
+      const builtSubmission = buildMedicationWizardSubmission(draft, {
         patientMedicationClientId: current.patientMedicationClientId,
         planClientId: current.planClientId,
       });
-      if (!submission) return null;
-      return get().updateRecord(localId, (record) => ({
-        ...record,
-        draft,
-        submission,
-        medicationName: draft.medication?.medicationName ?? record.medicationName,
-        genericName: draft.medication?.genericName ?? record.genericName,
-        recipientName: draft.recipient?.name ?? record.recipientName,
-        activeState: "active",
-        cancelledAt: undefined,
-        revision: record.revision + 1,
-        syncState:
-          record.syncState === "conflict" ? "conflict" : "pending",
-        syncAttemptCount: 0,
-        nextRetryAt: undefined,
-        updatedAt: new Date().toISOString(),
-      }));
+      if (!builtSubmission) return null;
+      return get().updateRecord(localId, (record) => {
+        const now = new Date();
+        let management = managementAfterScheduleEdit(
+          record,
+          builtSubmission.schedule,
+          now,
+        );
+        const existingInventory = management.inventory;
+        if (
+          existingInventory &&
+          !existingInventory.serverBaselineCreated &&
+          existingInventory.events.length === 0 &&
+          builtSubmission.inventory
+        ) {
+          // Before a server baseline or any ledger event exists, the wizard
+          // quantity is still the setup baseline, not a stock correction.
+          management = {
+            ...management,
+            inventory: {
+              ...existingInventory,
+              baselineInitialCount: builtSubmission.inventory.initial_count,
+              baselineRemainingCount:
+                builtSubmission.inventory.remaining_count,
+              initialCount: builtSubmission.inventory.initial_count,
+              remainingCount: builtSubmission.inventory.remaining_count,
+              refillThreshold: builtSubmission.inventory.refill_threshold,
+              refillReminderEnabled:
+                builtSubmission.inventory.refill_reminder_enabled ?? true,
+            },
+          };
+        } else if (
+          existingInventory &&
+          draft.inventory.enabled &&
+          draft.inventory.lowStockThreshold <= existingInventory.initialCount &&
+          draft.inventory.lowStockThreshold !== existingInventory.refillThreshold
+        ) {
+          // The wizard's quantity is creation stock, never a current-stock
+          // correction. Only its threshold can safely map to settings once
+          // a managed inventory exists; quantity changes belong to the
+          // traceable inventory editor.
+          management = {
+            ...management,
+            inventory: {
+              ...existingInventory,
+              refillThreshold: draft.inventory.lowStockThreshold,
+              settingsDirty: existingInventory.serverBaselineCreated,
+            },
+          };
+        }
+        const withManagement: LocalMedicationReminderRecord = {
+          ...record,
+          draft,
+          submission: builtSubmission,
+          management,
+        };
+        return {
+          ...withManagement,
+          submission: submissionForManagement(withManagement),
+          subjectPatientId:
+            draft.recipient?.patientId ?? record.subjectPatientId,
+          medicationName:
+            draft.medication?.medicationName ?? record.medicationName,
+          genericName: draft.medication?.genericName ?? record.genericName,
+          recipientName: draft.recipient?.name ?? record.recipientName,
+          isSelfRecipient: draft.recipient?.isSelf ?? record.isSelfRecipient,
+          activeState: "active",
+          cancelledAt: undefined,
+          revision: record.revision + 1,
+          syncState: record.syncState === "conflict" ? "conflict" : "pending",
+          syncAttemptCount: 0,
+          nextRetryAt: undefined,
+          updatedAt: now.toISOString(),
+        };
+      });
+    },
+
+    applyManagementUpdate: async (localId, updater) => {
+      return get().updateRecord(localId, (record) => {
+        const next = updater(record);
+        const withManagement: LocalMedicationReminderRecord = {
+          ...next,
+          management: getLocalMedicationManagement(next),
+        };
+        return {
+          ...withManagement,
+          submission: submissionForManagement(withManagement),
+          revision: record.revision + 1,
+          syncState: record.syncState === "conflict" ? "conflict" : "pending",
+          syncAttemptCount: 0,
+          nextRetryAt: undefined,
+          updatedAt: new Date().toISOString(),
+        };
+      });
     },
 
     cancelRecord: async (localId) => {

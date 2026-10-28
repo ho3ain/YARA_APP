@@ -90,6 +90,7 @@ export function buildMedicationWizardSubmission(
           initial_count: draft.inventory.currentQuantity,
           remaining_count: draft.inventory.currentQuantity,
           refill_threshold: draft.inventory.lowStockThreshold,
+          refill_reminder_enabled: true,
         }
       : null,
   };

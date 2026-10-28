@@ -31,6 +31,8 @@ export interface CreatePatientMedicationRequest {
   condition_state?: MedicationConditionState;
   condition_id?: string;
   condition_custom?: string;
+  intake_advice?: string | null;
+  critical_reminder_enabled?: boolean;
 }
 
 export interface PatientMedicationResponse {
@@ -43,6 +45,8 @@ export interface PatientMedicationResponse {
   condition_state: MedicationConditionState;
   condition_id: string | null;
   condition_custom: string | null;
+  intake_advice?: string | null;
+  critical_reminder_enabled?: boolean;
   medication?: CatalogMedication | null;
   condition?: MedicalCondition | null;
   created_at: string;
@@ -53,12 +57,14 @@ export interface CreateMedicationPlanRequest {
   client_id?: string;
   patient_medication_id: string;
   start_date?: string;
-  end_date?: string;
+  end_date?: string | null;
   plan_type: string; // "ONCE_DAILY", "TWICE_DAILY", "AS_NEEDED", "INTERVAL", "MULTIPLE_TIMES", "SPECIFIC_DAYS", "CYCLIC", "DAILY"
   frequency_count?: number;
   frequency_unit?: string; // "HOUR", "DAY", "WEEK", "MONTH"
   specific_days?: string[];
   time_of_day?: string[]; // "HH:mm"
+  weekend_days?: string[] | null;
+  weekend_time_of_day?: string[] | null;
   cycle_on_days?: number;
   cycle_off_days?: number;
   condition?: string;
@@ -76,6 +82,8 @@ export interface MedicationPlanResponse {
   frequency_unit?: string | null;
   specific_days?: string[] | null;
   time_of_day?: string[] | null;
+  weekend_days?: string[] | null;
+  weekend_time_of_day?: string[] | null;
   cycle_on_days?: number | null;
   cycle_off_days?: number | null;
   condition?: string | null;
@@ -86,11 +94,66 @@ export interface MedicationPlanResponse {
 
 export type UpdatePatientMedicationRequest = Partial<
   Omit<CreatePatientMedicationRequest, "client_id">
->;
+> & { expected_updated_at?: string };
 
 export type UpdateMedicationPlanRequest = Partial<
   Omit<CreateMedicationPlanRequest, "client_id">
->;
+> & { expected_updated_at?: string };
+
+export interface MedicationInventoryResponse {
+  inventory_id: string;
+  patient_medication_id: string;
+  initial_count: number;
+  remaining_count: number;
+  refill_threshold: number;
+  refill_reminder_enabled?: boolean;
+  last_updated_count?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MedicationInventorySettingsRequest {
+  refill_threshold?: number;
+  refill_reminder_enabled?: boolean;
+  expected_updated_at?: string;
+}
+
+export type MedicationInventoryEventType =
+  | "initial_setup"
+  | "package_added"
+  | "manual_adjustment"
+  | "consumption";
+
+export interface MedicationInventoryEventResponse {
+  event_id: string;
+  inventory_id: string;
+  patient_medication_id: string;
+  client_event_id?: string | null;
+  event_type: MedicationInventoryEventType;
+  quantity_delta: number;
+  resulting_remaining_count: number;
+  note?: string | null;
+  created_by_user_id?: string | null;
+  created_at: string;
+}
+
+export interface ApplyMedicationInventoryEventResponse {
+  inventory: MedicationInventoryResponse;
+  event: MedicationInventoryEventResponse;
+  replayed: boolean;
+}
+
+export interface CreateMedicationInventoryEventRequest {
+  client_event_id: string;
+  event_type: "package_added" | "manual_adjustment";
+  /** Positive whole-unit delta for package_added (or use package_quantity × package_count). */
+  quantity_delta?: number;
+  package_quantity?: number;
+  package_count?: number;
+  target_remaining_count?: number;
+  expected_remaining_count?: number;
+  note?: string | null;
+}
 
 /**
  * ⚠️ The backend PatientContextQueryDto expects `patient_id` (snake_case).
@@ -206,11 +269,12 @@ export const medicationApi = {
       initial_count: number;
       remaining_count: number;
       refill_threshold: number;
+      refill_reminder_enabled?: boolean;
     },
     idempotencyKey?: string
   ) =>
     apiClient
-      .post<{ data: unknown }>(`${MEDICATION_PREFIX}/my/inventory`, payload, {
+      .post<MedicationInventoryResponse>(`${MEDICATION_PREFIX}/my/inventory`, payload, {
         params: { patient_id: patientId } as PatientContextParams,
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       })
@@ -257,6 +321,84 @@ export const medicationApi = {
           params: { patient_id: patientId } as PatientContextParams,
           headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
         }
+      )
+      .then((r) => r.data),
+
+  /** Get one authorized PatientMedication. GET /medication/my/:id */
+  getPatientMedication: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+  ) =>
+    apiClient
+      .get<PatientMedicationResponse>(
+        `${MEDICATION_PREFIX}/my/${patientMedicationId}`,
+        { params: { patient_id: patientId } as PatientContextParams },
+      )
+      .then((r) => r.data),
+
+  /** Get medication inventory. GET /medication/my/inventory/:patientMedicationId */
+  getMedicationInventory: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+  ) =>
+    apiClient
+      .get<MedicationInventoryResponse>(
+        `${MEDICATION_PREFIX}/my/inventory/${patientMedicationId}`,
+        { params: { patient_id: patientId } as PatientContextParams },
+      )
+      .then((r) => r.data),
+
+  /** Update refill settings without overwriting stock. */
+  updateMedicationInventorySettings: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    payload: MedicationInventorySettingsRequest,
+    idempotencyKey?: string,
+  ) =>
+    apiClient
+      .patch<MedicationInventoryResponse>(
+        `${MEDICATION_PREFIX}/my/inventory/${patientMedicationId}/settings`,
+        payload,
+        {
+          params: { patient_id: patientId } as PatientContextParams,
+          headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+        },
+      )
+      .then((r) => r.data),
+
+  /** Apply one idempotent, traceable inventory event. */
+  applyMedicationInventoryEvent: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    payload: CreateMedicationInventoryEventRequest,
+    idempotencyKey?: string,
+  ) =>
+    apiClient
+      .post<ApplyMedicationInventoryEventResponse>(
+        `${MEDICATION_PREFIX}/my/inventory/${patientMedicationId}/events`,
+        payload,
+        {
+          params: { patient_id: patientId } as PatientContextParams,
+          headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+        },
+      )
+      .then((r) => r.data),
+
+  /** Recent inventory ledger, newest first. */
+  listMedicationInventoryEvents: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    limit = 20,
+  ) =>
+    apiClient
+      .get<MedicationInventoryEventResponse[]>(
+        `${MEDICATION_PREFIX}/my/inventory/${patientMedicationId}/events`,
+        {
+          params: {
+            patient_id: patientId,
+            limit,
+          } as PatientContextParams & { limit: number },
+        },
       )
       .then((r) => r.data),
 

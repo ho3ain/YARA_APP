@@ -8,7 +8,13 @@ import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
 } from "@react-navigation/native-stack";
-import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Alert, ScrollView, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -33,6 +39,14 @@ import {
   localScheduleSummary,
   localSyncStateLabel,
 } from "@/src/features/reminder/local/localMedicationReminderLabels";
+import {
+  adoptServerMedication,
+  refreshLocalMedicationFromServer,
+} from "@/src/features/reminder/local/localMedicationAdoption";
+import {
+  getLocalMedicationManagement,
+  hasPendingManagementWork,
+} from "@/src/features/reminder/local/localMedicationManagement";
 import { reconcileLocalMedicationNotifications } from "@/src/features/reminder/local/localMedicationNotifications";
 import { syncLocalMedicationReminder } from "@/src/features/reminder/local/localMedicationReminderSync";
 import {
@@ -85,18 +99,36 @@ type DetailBox = {
   title: string;
   badgeText?: string;
   description?: string;
+  /** When set, the box is one of the four management hub cards. */
+  onPress?: () => void;
+  disabled?: boolean;
+  testID?: string;
 };
 
-function TreatmentDetailBox({ icon, title, badgeText, description }: DetailBox) {
+function TreatmentDetailBox({
+  icon,
+  title,
+  badgeText,
+  description,
+  onPress,
+  disabled,
+  testID,
+}: DetailBox) {
   const theme = useAppTheme();
 
   return (
     <Card
       variant="default"
       padding="none"
+      interactive={Boolean(onPress)}
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityLabel={onPress ? title : undefined}
       style={{
         marginBottom: 10,
         overflow: "hidden",
+        opacity: disabled ? 0.55 : 1,
       }}
     >
       <View
@@ -193,6 +225,22 @@ function TreatmentDetailBox({ icon, title, badgeText, description }: DetailBox) 
             </AppText>
           ) : null}
         </View>
+
+        {onPress ? (
+          <View
+            style={{
+              width: "5%",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <AppIcon
+              name="ChevronLeft"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+          </View>
+        ) : null}
       </View>
     </Card>
   );
@@ -231,6 +279,9 @@ export function MedicationDetailScreen() {
   );
   const netInfo = useNetInfo();
   const [localActionBusy, setLocalActionBusy] = useState(false);
+  const [adoptBusy, setAdoptBusy] = useState(false);
+  const [adoptMessage, setAdoptMessage] = useState<string | null>(null);
+  const refreshedLocalId = useRef<string | null>(null);
   useEffect(() => {
     void hydrateLocal();
   }, [hydrateLocal]);
@@ -258,6 +309,23 @@ export function MedicationDetailScreen() {
     sectionId === "medication"
       ? medications?.find((pm) => pm.patient_medication_id === itemId)
       : undefined;
+
+  // A clean synced record re-reads server truth when its detail opens
+  // (e.g. inventory consumption recorded on another path). Pending local
+  // work is never overwritten — the refresh helper itself enforces that.
+  const refreshableLocalId =
+    localRecord && localRecord.syncState === "synced"
+      ? localRecord.localId
+      : null;
+  useEffect(() => {
+    if (!refreshableLocalId) return;
+    if (refreshedLocalId.current === refreshableLocalId) return;
+    if (netInfo.isConnected === false) return;
+    refreshedLocalId.current = refreshableLocalId;
+    void refreshLocalMedicationFromServer(refreshableLocalId)
+      .then(() => refetch())
+      .catch(() => undefined);
+  }, [refreshableLocalId, netInfo.isConnected, refetch]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -335,8 +403,28 @@ export function MedicationDetailScreen() {
       localRecord.activeState === "active" &&
       localRecord.syncState !== "conflict";
     const showRetry =
-      hasPendingServerWork(localRecord) &&
+      (hasPendingServerWork(localRecord) ||
+        hasPendingManagementWork(localRecord)) &&
       localRecord.syncState !== "conflict";
+    const management = getLocalMedicationManagement(localRecord);
+    const inventorySummary = management.inventory
+      ? {
+          badge: `${management.inventory.remainingCount} واحد`,
+          description:
+            management.inventory.refillReminderEnabled &&
+            management.inventory.remainingCount <=
+              management.inventory.refillThreshold
+              ? "موجودی به حد هشدار رسیده است."
+              : `هشدار موجودی کم: ${management.inventory.refillThreshold} واحد`,
+        }
+      : {
+          badge: "پیگیری نمی‌شود",
+          description: "برای فعال‌کردن پیگیری موجودی این بخش را باز کنید.",
+        };
+    const nextDoseSummary =
+      localRecord.activeState === "active"
+        ? nextDoseText.split("\n").filter(Boolean).slice(0, 2).join("\n")
+        : "";
 
     const editLocal = () => {
       loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
@@ -394,47 +482,97 @@ export function MedicationDetailScreen() {
           icon="Pill"
           title={localRecord.medicationName || "داروی نامشخص"}
           badgeText={localRecord.genericName ?? undefined}
-          description={
+          description={[
             localRecord.isSelfRecipient
               ? "برای خود شما"
-              : `برای ${localRecord.recipientName}`
+              : `برای ${localRecord.recipientName}`,
+            `وضعیت یادآور: ${localActiveStateLabel(localRecord)}`,
+          ].join("\n")}
+        />
+
+        {/* Medication management hub — exactly four tappable cards, in order. */}
+        <TreatmentDetailBox
+          icon="Info"
+          title="اطلاعات دارو"
+          testID="medication-card-information"
+          badgeText={localScheduleSummary(localRecord)}
+          description={
+            management.intakeAdvice
+              ? "توصیهٔ مصرف ثبت شده است؛ برای مشاهده و ویرایش باز کنید."
+              : "توصیهٔ مصرف ثبت نشده است؛ برای افزودن باز کنید."
+          }
+          onPress={() =>
+            navigation.navigate(Routes.Treatment.MedicationInformation, {
+              localId: localRecord.localId,
+            })
           }
         />
         <TreatmentDetailBox
-          icon={localRecord.activeState === "active" ? "CircleCheck" : "Info"}
-          title="وضعیت یادآور"
-          badgeText={localActiveStateLabel(localRecord)}
-          description={localScheduleSummary(localRecord)}
+          icon="Package"
+          title="موجودی"
+          testID="medication-card-inventory"
+          badgeText={inventorySummary.badge}
+          description={inventorySummary.description}
+          onPress={() =>
+            navigation.navigate(
+              Routes.Treatment.MedicationInventoryManagement,
+              { localId: localRecord.localId },
+            )
+          }
         />
         <TreatmentDetailBox
           icon="Calendar"
           title="برنامهٔ مصرف"
+          testID="medication-card-schedule"
           badgeText={
             localRecord.draft.times.length
               ? [...localRecord.draft.times].sort().join("، ")
-              : undefined
+              : localScheduleSummary(localRecord)
           }
           description={
             [
+              localScheduleSummary(localRecord),
               localRecord.draft.startDate
                 ? `شروع: ${formatJalaliDayFa(localRecord.draft.startDate) ?? localRecord.draft.startDate}`
+                : null,
+              localRecord.draft.endDate
+                ? `پایان: ${formatJalaliDayFa(localRecord.draft.endDate) ?? localRecord.draft.endDate}`
+                : null,
+              localRecord.draft.weekendOverride?.enabled
+                ? "ساعت متفاوت در روزهای آخرهفته فعال است."
                 : null,
               doseString(localRecord.draft)
                 ? `هر دوز: ${doseString(localRecord.draft)}`
                 : null,
-              `منطقهٔ زمانی برنامه: ${localRecord.timezone}`,
+              nextDoseSummary ? `دوزهای بعدی:\n${nextDoseSummary}` : null,
+              "ویرایش برنامه فقط روی دوزهای آینده اثر می‌گذارد.",
             ]
               .filter(Boolean)
               .join("\n")
           }
+          onPress={editLocal}
+          disabled={!canEdit || localActionBusy}
         />
-        {localRecord.activeState === "active" ? (
-          <TreatmentDetailBox
-            icon="Clock"
-            title="دوزهای بعدی روی این دستگاه"
-            description={nextDoseText || "دوز زمان‌بندی‌شده‌ای در پیش نیست."}
-          />
-        ) : null}
+        <TreatmentDetailBox
+          icon="Bell"
+          title="تنظیمات یادآور"
+          testID="medication-card-reminder-settings"
+          badgeText={
+            management.criticalReminderEnabled
+              ? "یادآوری حیاتی: روشن"
+              : "یادآوری حیاتی: خاموش"
+          }
+          description={[
+            localNotificationStateLabel(localRecord),
+            "تحویل اعلان به تنظیمات سیستم‌عامل و باتری دستگاه نیز وابسته است.",
+          ].join("\n")}
+          onPress={() =>
+            navigation.navigate(Routes.Treatment.MedicationReminderSettings, {
+              localId: localRecord.localId,
+            })
+          }
+        />
+
         <TreatmentDetailBox
           icon="CloudUpload"
           title="همگام‌سازی"
@@ -443,31 +581,11 @@ export function MedicationDetailScreen() {
             localRecord.lastSyncError?.message ??
             (localRecord.syncState === "synced"
               ? "نسخهٔ سرور با این دستگاه هماهنگ است."
-              : "یادآور روی این دستگاه فعال است؛ همگام‌سازی سرور هنوز کامل نشده است.")
+              : "تغییرات روی این دستگاه ذخیره و فعال‌اند؛ همگام‌سازی سرور هنوز کامل نشده است.")
           }
         />
-        <TreatmentDetailBox
-          icon="Bell"
-          title="اعلان دستگاه"
-          badgeText={localNotificationStateLabel(localRecord)}
-          description="تحویل اعلان به تنظیمات سیستم‌عامل و باتری دستگاه نیز وابسته است."
-        />
-        {localRecord.submission.inventory ? (
-          <TreatmentDetailBox
-            icon="Package"
-            title="موجودی"
-            badgeText={`${localRecord.submission.inventory.remaining_count}`}
-            description={`هشدار موجودی کم: ${localRecord.submission.inventory.refill_threshold}`}
-          />
-        ) : null}
 
         <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
-          <Button
-            title="ویرایش برنامه"
-            onPress={editLocal}
-            disabled={!canEdit || localActionBusy}
-            fullWidth
-          />
           {showRetry ? (
             <Button
               title="تلاش دوباره برای همگام‌سازی"
@@ -563,6 +681,44 @@ export function MedicationDetailScreen() {
     medication.condition_custom,
   );
 
+  const adoptOnThisDevice = async () => {
+    if (!ownerUserId || adoptBusy) return;
+    setAdoptBusy(true);
+    setAdoptMessage(null);
+    try {
+      const outcome = await adoptServerMedication({
+        pm: medication,
+        patientId: activePerson?.id,
+        ownerUserId,
+        recipient: {
+          name: activePerson?.displayName ?? "من",
+          isSelf: !activePerson || activePerson.type === "self",
+        },
+      });
+      if (outcome.status === "no_plan") {
+        setAdoptMessage(
+          "برای این دارو برنامهٔ مصرفی روی سرور ثبت نشده است؛ بدون برنامه، مدیریت آن روی این دستگاه قابل فعال‌سازی نیست.",
+        );
+      } else if (outcome.status === "multiple_plans") {
+        setAdoptMessage(
+          "برای این دارو چند برنامهٔ مصرف روی سرور وجود دارد و برنامه مشخص نکرده است کدام‌یک اصلی است؛ انتخاب خودکار برای ایمنی انجام نمی‌شود.",
+        );
+      } else if (outcome.status === "unsupported_plan") {
+        setAdoptMessage(
+          "برنامهٔ مصرف این دارو شکلی دارد که ویرایشگر فعلی نمی‌تواند بدون تغییر آن را بازسازی کند؛ مدیریت روی این دستگاه فعال نشد و چیزی تغییر نکرد.",
+        );
+      }
+      // adopted / already_adopted: the durable local record now matches this
+      // PatientMedication, so the management hub renders on the next pass.
+    } catch {
+      setAdoptMessage(
+        "دریافت برنامهٔ دارو از سرور انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید. چیزی روی دستگاه ذخیره نشده است.",
+      );
+    } finally {
+      setAdoptBusy(false);
+    }
+  };
+
   return (
     <DetailShell theme={theme}>
       <TreatmentDetailBox
@@ -598,6 +754,44 @@ export function MedicationDetailScreen() {
           badgeText={registeredDate}
         />
       ) : null}
+
+      {medication.intake_advice ? (
+        <TreatmentDetailBox
+          icon="Info"
+          title="توصیهٔ مصرف"
+          description={medication.intake_advice}
+        />
+      ) : null}
+
+      <TreatmentDetailBox
+        icon="CloudUpload"
+        title="مدیریت دارو روی این دستگاه"
+        badgeText={
+          medication.critical_reminder_enabled
+            ? "یادآوری حیاتی: روشن"
+            : undefined
+        }
+        description="با فعال‌سازی، اطلاعات دارو، موجودی، برنامهٔ مصرف و تنظیمات یادآور این دارو روی همین دستگاه در دسترس و قابل ویرایش می‌شود و بدون اتصال هم کار می‌کند."
+      />
+      <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.sm }}>
+        <Button
+          title="فعال‌کردن مدیریت این دارو"
+          onPress={() => void adoptOnThisDevice()}
+          loading={adoptBusy}
+          disabled={adoptBusy || !medication.is_active}
+          fullWidth
+        />
+        {!medication.is_active ? (
+          <AppText variant="bodySm" color="secondary">
+            این دارو غیرفعال است و مدیریت آن روی دستگاه فعال نمی‌شود.
+          </AppText>
+        ) : null}
+        {adoptMessage ? (
+          <AppText variant="bodySm" color="error">
+            {adoptMessage}
+          </AppText>
+        ) : null}
+      </View>
     </DetailShell>
   );
 }

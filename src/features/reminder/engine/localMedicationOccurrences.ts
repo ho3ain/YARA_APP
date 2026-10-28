@@ -156,13 +156,20 @@ function parseTime(value: string): { hour: number; minute: number; second: numbe
   };
 }
 
-function sortedUniqueTimes(schedule: MedicationSchedulePreviewRequest): string[] {
-  const times = [...(schedule.time_of_day ?? [])].sort();
+function sortedUniqueTimeList(
+  values: string[] | null | undefined,
+  label: string,
+): string[] {
+  const times = [...(values ?? [])].sort();
   for (const time of times) parseTime(time);
   if (new Set(times.map((t) => (t.length === 5 ? `${t}:00` : t))).size !== times.length) {
-    throw new RangeError("schedule times must not contain duplicates");
+    throw new RangeError(`${label} must not contain duplicates`);
   }
   return times;
+}
+
+function sortedUniqueTimes(schedule: MedicationSchedulePreviewRequest): string[] {
+  return sortedUniqueTimeList(schedule.time_of_day, "schedule times");
 }
 
 function dateToUtcMs(date: CalendarDate): number {
@@ -298,6 +305,26 @@ function generateDailyPattern(
   if (times.length < 1 || times.length > 10) {
     throw new RangeError("daily schedules require between 1 and 10 times");
   }
+  const weekendTimes = sortedUniqueTimeList(
+    schedule.weekend_time_of_day,
+    "weekend schedule times",
+  );
+  const weekendWeekdays = new Set<number>();
+  for (const raw of schedule.weekend_days ?? []) {
+    const day = Number(raw);
+    if (!Number.isInteger(day) || day < 1 || day > 7) {
+      throw new RangeError("weekend_days must be ISO weekdays 1..7");
+    }
+    weekendWeekdays.add(day);
+  }
+  if ((weekendTimes.length > 0) !== (weekendWeekdays.size > 0)) {
+    throw new RangeError(
+      "weekend_days and weekend_time_of_day must be provided together",
+    );
+  }
+  if (weekendTimes.length > 10) {
+    throw new RangeError("weekend schedules require between 1 and 10 times");
+  }
   const startDate = parseDate(schedule.start_date);
 
   const allowedWeekdays = new Set<number>();
@@ -333,7 +360,9 @@ function generateDailyPattern(
   // Backend anchor: daily patterns start at their first configured time on
   // start_date; weekday/cyclic patterns start at start_date midnight.
   const anchor =
-    schedule.plan_type === "specific_days" || schedule.plan_type === "cyclic"
+    schedule.plan_type === "specific_days" ||
+    schedule.plan_type === "cyclic" ||
+    weekendTimes.length > 0
       ? zonedWallTimeToUtc(
           { ...startDate, hour: 0, minute: 0, second: 0 },
           timeZone,
@@ -360,7 +389,10 @@ function generateDailyPattern(
       active = ((elapsed % cycleLength) + cycleLength) % cycleLength < cycleOn;
     }
     if (active) {
-      for (const time of times) {
+      const dayTimes = weekendWeekdays.has(isoWeekday(day))
+        ? weekendTimes
+        : times;
+      for (const time of dayTimes) {
         const occurrence = atTime(day, time, timeZone);
         if (
           occurrence.getTime() >= effectiveFrom.getTime() &&
@@ -424,6 +456,9 @@ export function generateLocalMedicationOccurrences(
 
   const limit = Math.max(1, Math.min(options.limit ?? DEFAULT_LIMIT, DEFAULT_LIMIT));
   if (schedule.plan_type === "interval") {
+    if (schedule.weekend_days?.length || schedule.weekend_time_of_day?.length) {
+      throw new RangeError("weekend times are not supported for interval schedules");
+    }
     return generateInterval(schedule, timeZone, from, effectiveTo, limit);
   }
   return generateDailyPattern(schedule, timeZone, from, effectiveTo, limit);

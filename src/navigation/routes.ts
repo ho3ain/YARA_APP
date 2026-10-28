@@ -128,6 +128,12 @@ export const Routes = {
     ItemDetail: "Treatment.ItemDetail",
 
     SelectMedication: "Treatment.SelectMedication",
+    // Medication Details & Management — focused editors behind the four
+    // tappable cards on the medication detail hub.
+    MedicationInformation: "Treatment.MedicationInformation",
+    MedicationIntakeAdvice: "Treatment.MedicationIntakeAdvice",
+    MedicationInventoryManagement: "Treatment.MedicationInventoryManagement",
+    MedicationReminderSettings: "Treatment.MedicationReminderSettings",
     MedicationRecipient: "Treatment.MedicationRecipient",
     AddCareRecipient: "Treatment.AddCareRecipient",
     SelectMedicationUnit: "Treatment.SelectMedicationUnit",

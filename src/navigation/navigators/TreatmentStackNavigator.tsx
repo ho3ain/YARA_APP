@@ -15,6 +15,10 @@ import { MedicationWizardReviewScreen } from "@/src/features/reminder/screens/me
 
 import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
 import { MedicationDetailScreen } from "@/src/features/treatment/screens/MedicationDetailScreen";
+import { MedicationInformationScreen } from "@/src/features/treatment/screens/medicationManagement/MedicationInformationScreen";
+import { MedicationIntakeAdviceScreen } from "@/src/features/treatment/screens/medicationManagement/MedicationIntakeAdviceScreen";
+import { MedicationInventoryManagementScreen } from "@/src/features/treatment/screens/medicationManagement/MedicationInventoryManagementScreen";
+import { MedicationReminderSettingsScreen } from "@/src/features/treatment/screens/medicationManagement/MedicationReminderSettingsScreen";
 import { MedicationRecipientScreen } from "@/src/features/treatment/screens/MedicationRecipientScreen";
 import { SelectMedicationScreen } from "@/src/features/treatment/screens/SelectMedicationScreen";
 import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
@@ -104,6 +108,30 @@ export function TreatmentStackNavigator() {
         options={{
           title: "جزئیات",
         }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationInformation}
+        component={MedicationInformationScreen}
+        options={{ title: "اطلاعات دارو" }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationIntakeAdvice}
+        component={MedicationIntakeAdviceScreen}
+        options={{ title: "توصیهٔ مصرف" }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationInventoryManagement}
+        component={MedicationInventoryManagementScreen}
+        options={{ title: "موجودی دارو" }}
+      />
+
+      <Stack.Screen
+        name={Routes.Treatment.MedicationReminderSettings}
+        component={MedicationReminderSettingsScreen}
+        options={{ title: "تنظیمات یادآور" }}
       />
 
       <Stack.Screen

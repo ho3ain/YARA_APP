@@ -66,6 +66,19 @@ export interface WizardCyclicConfig {
   timesCount?: number;
 }
 
+/**
+ * Optional weekend replacement times.
+ *
+ * `days` are ISO weekdays explicitly chosen by the user as their weekend.
+ * They are never inferred from a country, locale or device region.
+ */
+export interface WizardWeekendOverrideConfig {
+  enabled: boolean;
+  days: string[];
+  /** Explicit administrations on each configured weekend day (1..10). */
+  timesCount?: number;
+}
+
 /** Step 5 — inventory tracking (persisted via the existing inventory model). */
 export interface WizardInventoryConfig {
   enabled: boolean;
@@ -122,11 +135,20 @@ export interface MedicationWizardDraft {
   /** Step 4 — calendar date YYYY-MM-DD (local, patient timezone). */
   startDate: string | null;
   /**
+   * Optional inclusive end date YYYY-MM-DD. Optional in the type so durable
+   * schema-v1 drafts created before bounded-plan editing remain readable.
+   */
+  endDate?: string | null;
+  /**
    * Step 4 — explicit wall-clock times "HH:mm" for EVERY administration.
    * Never a single generic time: the list length matches the number of
    * daily administrations implied by the chosen pattern.
    */
   times: string[];
+  /** Optional weekend replacement-time configuration from step 4. */
+  weekendOverride?: WizardWeekendOverrideConfig | null;
+  /** Explicit weekend wall-clock times, one per weekend administration. */
+  weekendTimes?: string[];
   /** Step 5. */
   inventory: WizardInventoryConfig;
   /** Step 6. */
@@ -148,7 +170,10 @@ export function createInitialWizardDraft(): MedicationWizardDraft {
     specificDays: null,
     cyclic: null,
     startDate: null,
+    endDate: null,
     times: [],
+    weekendOverride: null,
+    weekendTimes: [],
     inventory: {
       enabled: false,
       currentQuantity: 0,

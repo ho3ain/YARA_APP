@@ -73,6 +73,13 @@ export async function reconcileLocalMedicationNotifications(
     const result = await reconcileLocalNotifications(occurrences, {
       pruneUnlisted: true,
       pruneOnlyLocalOccurrences: true,
+      // A local edit of an already-synced plan replaces that plan's armed
+      // server notifications (recognisable by the plan id in their data
+      // payload) instead of leaving the old schedule/presentation armed
+      // alongside the new local one.
+      prunePlanIds: involved
+        .map((record) => record.server.planId)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
     });
     armedOccurrenceIds = result.armedOccurrenceIds;
   } catch {
@@ -107,6 +114,16 @@ export function localNotificationSignature(
       sync: record.syncState,
       plan: record.server.planId ?? null,
       schedule: record.submission.schedule,
+      // Future-effective edits keep prior schedule versions and a
+      // critical-presentation boundary; both change what must be armed
+      // even when the current schedule payload itself is untouched.
+      scheduleHistory: record.management?.scheduleHistory ?? null,
+      scheduleEffectiveFrom: record.management?.scheduleEffectiveFrom ?? null,
+      critical: record.management?.criticalReminderEnabled ?? false,
+      previousCritical:
+        record.management?.previousCriticalReminderEnabled ?? null,
+      notificationEffectiveFrom:
+        record.management?.notificationEffectiveFrom ?? null,
       timezone: record.timezone,
       actions: record.occurrenceActions,
     })),

@@ -41,6 +41,11 @@ describe("buildSchedulePayload", () => {
     expect(p).toEqual({
       plan_type: "once_daily",
       start_date: "2026-09-01",
+      // Full-replacement payload: explicit nulls clear a previous bound /
+      // weekend override on update instead of leaving stale fields behind.
+      end_date: null,
+      weekend_days: null,
+      weekend_time_of_day: null,
       time_of_day: ["08:30"],
       quantity_per_dose: "1 قرص",
     });
@@ -60,8 +65,11 @@ describe("buildSchedulePayload", () => {
     )!;
     expect(p).toEqual({
       plan_type: "as_needed",
+      end_date: null,
       quantity_per_dose: "1 قرص",
     });
+    expect(p.start_date).toBeUndefined();
+    expect(p.time_of_day).toBeUndefined();
   });
 
   it("maps advanced/interval with unit + count", () => {
@@ -258,6 +266,7 @@ describe("buildInventoryPayload", () => {
       initial_count: 30,
       remaining_count: 30,
       refill_threshold: 5,
+      refill_reminder_enabled: true,
     });
   });
 });

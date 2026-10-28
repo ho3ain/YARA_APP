@@ -14,6 +14,11 @@ import {
   type LocalReminderStorage,
 } from "./localMedicationReminderStore";
 import {
+  applyLocalInventorySettings,
+  applyLocalPackageAdded,
+  getLocalMedicationManagement,
+} from "./localMedicationManagement";
+import {
   classifyLocalSyncFailure,
   syncLocalMedicationReminder,
   type LocalMedicationSyncApi,
@@ -80,6 +85,58 @@ function fakeApi(overrides: Partial<LocalMedicationSyncApi> = {}) {
     })),
     createMedicationInventory: jest.fn(async () => ({ inventory_id: "inv-1" })),
     listMedicationPlans: jest.fn(async () => []),
+    getPatientMedication: jest.fn(async () => ({
+      patient_medication_id: "pm-1",
+      client_id: "22222222-2222-4222-8222-222222222222",
+      patient_id: "patient-1",
+      medication_id: "med-1",
+      custom_name: null,
+      is_active: true,
+      condition_state: "PREFER_NOT_TO_SAY" as const,
+      condition_id: null,
+      condition_custom: null,
+      intake_advice: null,
+      critical_reminder_enabled: false,
+      created_at: "2026-09-01T00:00:00Z",
+      updated_at: "2026-09-01T00:00:00Z",
+    })),
+    getMedicationInventory: jest.fn(async () => {
+      throw Object.assign(new Error("inventory not found"), { status: 404 });
+    }),
+    updateMedicationInventorySettings: jest.fn(async () => ({
+      inventory_id: "inv-1",
+      patient_medication_id: "pm-1",
+      initial_count: 30,
+      remaining_count: 30,
+      refill_threshold: 5,
+      refill_reminder_enabled: true,
+      updated_at: "2026-09-02T00:00:00Z",
+    })),
+    applyMedicationInventoryEvent: jest.fn(
+      async (_patientId, _pmId, payload) => ({
+        inventory: {
+          inventory_id: "inv-1",
+          patient_medication_id: "pm-1",
+          initial_count: 30,
+          remaining_count: 30,
+          refill_threshold: 5,
+          refill_reminder_enabled: true,
+          updated_at: "2026-09-02T00:00:00Z",
+        },
+        event: {
+          event_id: "event-1",
+          inventory_id: "inv-1",
+          patient_medication_id: "pm-1",
+          client_event_id: payload.client_event_id,
+          event_type: payload.event_type,
+          quantity_delta: payload.quantity_delta ?? 0,
+          resulting_remaining_count: 30,
+          note: payload.note ?? null,
+          created_at: "2026-09-02T00:00:00Z",
+        },
+        replayed: false,
+      }),
+    ),
     updatePatientMedication: jest.fn(async () => ({})),
     updateMedicationPlan: jest.fn(async () => ({
       plan_id: "plan-1",
@@ -289,5 +346,197 @@ describe("syncLocalMedicationReminder", () => {
     expect(classifyLocalSyncFailure(new Error("offline"), 3).retryAfterMs).toBe(
       120_000,
     );
+  });
+});
+
+describe("management sync", () => {
+  async function seedSyncedWithManagementEdits() {
+    const base = buildLocalMedicationReminderRecord({
+      draft: draft(),
+      ownerUserId: "user-1",
+      subjectPatientId: "patient-1",
+      timezone: "Asia/Tehran",
+      ids: {
+        localId: "11111111-1111-4111-8111-111111111111",
+        patientMedicationClientId: "22222222-2222-4222-8222-222222222222",
+        planClientId: "33333333-3333-4333-8333-333333333333",
+      },
+    });
+    const synced = {
+      ...base,
+      server: {
+        patientMedicationId: "pm-1",
+        planId: "plan-1",
+        inventoryId: "inv-1",
+      },
+      syncState: "synced" as const,
+      syncedRevision: base.revision,
+      patientMedicationSyncedRevision: base.revision,
+      planSyncedRevision: base.revision,
+      inventorySyncedRevision: base.revision,
+    };
+    const store = useLocalMedicationReminderStore.getState();
+    await store.createRecord(synced);
+    // Critical toggle + intake advice (PM-level management edit).
+    await store.applyManagementUpdate(base.localId, (currentRecord) => ({
+      ...currentRecord,
+      management: {
+        ...getLocalMedicationManagement(currentRecord),
+        intakeAdvice: "همراه غذا",
+        criticalReminderEnabled: true,
+        previousCriticalReminderEnabled: false,
+        notificationEffectiveFrom: "2026-09-10T00:00:00.000Z",
+      },
+    }));
+    // Inventory settings + one package event, in ledger order.
+    await store.applyManagementUpdate(base.localId, (currentRecord) =>
+      applyLocalInventorySettings(currentRecord, {
+        refillThreshold: 3,
+        refillReminderEnabled: true,
+      }),
+    );
+    await store.applyManagementUpdate(base.localId, (currentRecord) =>
+      applyLocalPackageAdded(currentRecord, {
+        quantityAdded: 20,
+        clientEventId: "pkg-event-1",
+        reason: "بستهٔ جدید",
+      }),
+    );
+    return base.localId;
+  }
+
+  it("syncs PM advice/critical, then inventory settings, then the ordered event", async () => {
+    const localId = await seedSyncedWithManagementEdits();
+    const callOrder: string[] = [];
+    const api = fakeApi({
+      getPatientMedication: jest.fn(async () => ({
+        patient_medication_id: "pm-1",
+        client_id: "22222222-2222-4222-8222-222222222222",
+        patient_id: "patient-1",
+        medication_id: "med-1",
+        custom_name: null,
+        is_active: true,
+        condition_state: "PREFER_NOT_TO_SAY" as const,
+        condition_id: null,
+        condition_custom: null,
+        intake_advice: null,
+        critical_reminder_enabled: false,
+        created_at: "2026-09-01T00:00:00Z",
+        updated_at: "2026-09-02T00:00:00Z",
+      })),
+      updatePatientMedication: jest.fn(async () => {
+        callOrder.push("pm");
+        return { updated_at: "2026-09-03T00:00:00Z" };
+      }),
+      getMedicationInventory: jest.fn(async () => ({
+        inventory_id: "inv-1",
+        patient_medication_id: "pm-1",
+        initial_count: 30,
+        remaining_count: 30,
+        refill_threshold: 5,
+        refill_reminder_enabled: true,
+        updated_at: "2026-09-02T00:00:00Z",
+      })),
+      updateMedicationInventorySettings: jest.fn(async () => {
+        callOrder.push("settings");
+        return {
+          inventory_id: "inv-1",
+          patient_medication_id: "pm-1",
+          initial_count: 30,
+          remaining_count: 30,
+          refill_threshold: 3,
+          refill_reminder_enabled: true,
+          updated_at: "2026-09-03T00:00:00Z",
+        };
+      }),
+      applyMedicationInventoryEvent: jest.fn(
+        async (
+          _patientId: string | undefined,
+          _pmId: string,
+          payload: { client_event_id: string; quantity_delta?: number },
+        ) => {
+          callOrder.push("event");
+          return {
+            inventory: {
+              inventory_id: "inv-1",
+              patient_medication_id: "pm-1",
+              initial_count: 50,
+              remaining_count: 50,
+              refill_threshold: 3,
+              refill_reminder_enabled: true,
+              updated_at: "2026-09-03T00:00:00Z",
+            },
+            event: {
+              event_id: "event-9",
+              inventory_id: "inv-1",
+              patient_medication_id: "pm-1",
+              client_event_id: payload.client_event_id,
+              event_type: "package_added" as const,
+              quantity_delta: payload.quantity_delta ?? 0,
+              resulting_remaining_count: 50,
+              created_at: "2026-09-03T00:00:00Z",
+            },
+            replayed: false,
+          };
+        },
+      ),
+    });
+
+    const outcome = await syncLocalMedicationReminder(localId, api);
+
+    expect(outcome?.state).toBe("synced");
+    expect(callOrder).toEqual(["pm", "settings", "event"]);
+    const pmPayload = (api.updatePatientMedication as jest.Mock).mock
+      .calls[0][2];
+    expect(pmPayload).toMatchObject({
+      intake_advice: "همراه غذا",
+      critical_reminder_enabled: true,
+      expected_updated_at: expect.any(String),
+    });
+    const eventPayload = (api.applyMedicationInventoryEvent as jest.Mock).mock
+      .calls[0][2];
+    expect(eventPayload).toMatchObject({
+      client_event_id: "pkg-event-1",
+      event_type: "package_added",
+      quantity_delta: 20,
+    });
+    // No plan rewrite for a management-only change.
+    expect(api.updateMedicationPlan).not.toHaveBeenCalled();
+    const after = current();
+    const management = getLocalMedicationManagement(after);
+    expect(management.inventory?.settingsDirty).toBe(false);
+    expect(management.inventory?.events.at(-1)?.syncStatus).toBe("synced");
+    expect(management.inventory?.events.at(-1)?.serverEventId).toBe("event-9");
+    expect(after.syncState).toBe("synced");
+  });
+
+  it("preserves local management work when the server moved on (409 stays conflict, input intact)", async () => {
+    const localId = await seedSyncedWithManagementEdits();
+    const api = fakeApi({
+      getPatientMedication: jest.fn(async () => ({
+        patient_medication_id: "pm-1",
+        client_id: "22222222-2222-4222-8222-222222222222",
+        patient_id: "patient-1",
+        medication_id: "med-1",
+        custom_name: null,
+        is_active: true,
+        condition_state: "PREFER_NOT_TO_SAY" as const,
+        condition_id: null,
+        condition_custom: null,
+        intake_advice: "ویرایش سرور",
+        critical_reminder_enabled: false,
+        created_at: "2026-09-01T00:00:00Z",
+        updated_at: "2026-09-04T00:00:00Z",
+      })),
+    });
+
+    const outcome = await syncLocalMedicationReminder(localId, api);
+
+    expect(outcome?.state).toBe("conflict");
+    expect(api.updatePatientMedication).not.toHaveBeenCalled();
+    const after = getLocalMedicationManagement(current());
+    expect(after.intakeAdvice).toBe("همراه غذا");
+    expect(after.criticalReminderEnabled).toBe(true);
+    expect(after.inventory?.events.at(-1)?.syncStatus).toBe("pending");
   });
 });

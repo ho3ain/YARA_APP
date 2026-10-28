@@ -8,7 +8,12 @@ import { Platform, Linking, AppState } from "react-native";
 
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
-import { REMINDER_CHANNEL_ID, syncReminderChannel } from "@/src/lib/settings/notificationChannel";
+import {
+  CRITICAL_REMINDER_CHANNEL_ID,
+  REMINDER_CHANNEL_ID,
+  syncCriticalReminderChannel,
+  syncReminderChannel,
+} from "@/src/lib/settings/notificationChannel";
 import {
   areLocalNotificationsActive,
   loadNotificationsModule,
@@ -68,6 +73,49 @@ const isLocalOccurrenceNotification = (identifier: string) =>
   identifier.startsWith(`${REMINDER_ID_PREFIX}local-`) ||
   identifier.startsWith(`${REMINDER_ID_PREFIX}nudge-local-`);
 
+/**
+ * Per-medication critical opt-in, carried on the occurrence's reminder
+ * metadata by both producers (server read model and the local-first view).
+ * Anything other than an explicit true is a standard reminder.
+ */
+export function isCriticalReminderOccurrence(
+  occurrence: ReminderOccurrence,
+): boolean {
+  return occurrence.reminder?.metadata?.critical_reminder_enabled === true;
+}
+
+function channelIdForOccurrence(occurrence: ReminderOccurrence): string {
+  return isCriticalReminderOccurrence(occurrence)
+    ? CRITICAL_REMINDER_CHANNEL_ID
+    : REMINDER_CHANNEL_ID;
+}
+
+/**
+ * The data payload every armed reminder carries. Beyond deep-linking, the
+ * plan/local identities let reconciliation recognise (and, for local-first
+ * passes, replace) exactly one medication plan's notifications, and the
+ * critical flag is part of the drift check — toggling critical must re-arm
+ * a future dose even when its fire instant does not move.
+ */
+function notificationDataForOccurrence(occurrence: ReminderOccurrence) {
+  const metadata = occurrence.reminder?.metadata ?? {};
+  return {
+    entity_type: "medication",
+    occurrence_id: occurrence.occurrence_id,
+    deep_link: `salamat://today/reminder/${occurrence.occurrence_id}`,
+    medication_plan_id:
+      occurrence.reminder?.entity_id ??
+      (typeof metadata.medication_plan_id === "string"
+        ? metadata.medication_plan_id
+        : undefined),
+    local_reminder_id:
+      typeof metadata.local_reminder_id === "string"
+        ? metadata.local_reminder_id
+        : undefined,
+    critical_reminder_enabled: isCriticalReminderOccurrence(occurrence),
+  };
+}
+
 /** Title/body for one occurrence, honouring the privacy setting. */
 export function buildReminderContent(occurrence: ReminderOccurrence, hideName: boolean) {
   const medicationName = occurrence.reminder?.entity?.custom_name ?? null;
@@ -99,8 +147,16 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
     return;
   }
 
+  const critical = isCriticalReminderOccurrence(occurrence);
   if (Platform.OS === "android") {
-    await syncReminderChannel(settings.notifications, settings.local.reminder_sound);
+    if (critical) {
+      await syncCriticalReminderChannel(
+        settings.notifications,
+        settings.local.reminder_sound,
+      );
+    } else {
+      await syncReminderChannel(settings.notifications, settings.local.reminder_sound);
+    }
   }
 
   const content = buildReminderContent(occurrence, settings.notifications.hide_medication_name);
@@ -108,11 +164,12 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
   await Notifications.scheduleNotificationAsync({
     content: {
       ...content,
-      data: {
-        entity_type: "medication",
-        occurrence_id: occurrence.occurrence_id,
-        deep_link: `salamat://today/reminder/${occurrence.occurrence_id}`,
-      },
+      // iOS: request the time-sensitive interruption level for a critical
+      // medication. This is a request, not a guarantee — without the
+      // entitlement in a rebuilt binary, or with the user's Focus settings
+      // denying it, iOS presents it as a standard notification.
+      ...(critical ? { interruptionLevel: "timeSensitive" as const } : null),
+      data: notificationDataForOccurrence(occurrence),
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -120,7 +177,9 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
       // `channelId` is the only Android-specific field that still matters here:
       // without it the OS picks the default channel and the user's sound,
       // importance and lock-screen settings for reminders are bypassed.
-      ...(Platform.OS === "android" ? { channelId: REMINDER_CHANNEL_ID } : null),
+      ...(Platform.OS === "android"
+        ? { channelId: channelIdForOccurrence(occurrence) }
+        : null),
     },
     identifier: identifierFor(occurrence.occurrence_id),
   });
@@ -154,12 +213,18 @@ async function syncRepeatingNudge(occurrence: ReminderOccurrence, firstDue: Date
   await Notifications.scheduleNotificationAsync({
     content: {
       ...buildReminderContent(occurrence, useSettingsStore.getState().notifications.hide_medication_name),
+      ...(isCriticalReminderOccurrence(occurrence)
+        ? { interruptionLevel: "timeSensitive" as const }
+        : null),
+      data: notificationDataForOccurrence(occurrence),
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds,
       repeats: true,
-      ...(Platform.OS === "android" ? { channelId: REMINDER_CHANNEL_ID } : null),
+      ...(Platform.OS === "android"
+        ? { channelId: channelIdForOccurrence(occurrence) }
+        : null),
     },
     identifier,
   });
@@ -231,6 +296,39 @@ function scheduledTriggerInstant(trigger: unknown): Date | null {
   return date;
 }
 
+/**
+ * Presentation drift: the OS-held request was armed with a different
+ * critical presentation than the occurrence now wants (the user toggled the
+ * per-medication opt-in after it was scheduled). The fire instant can be
+ * identical while the channel/interruption level is stale, so the trigger
+ * check alone would leave the old presentation in place. Legacy requests
+ * armed before the data payload existed report `undefined` and are treated
+ * as drifted exactly once, which upgrades them in place.
+ */
+function heldPresentationDiffers(
+  held: { content?: unknown; trigger?: unknown } | undefined,
+  occurrence: ReminderOccurrence,
+): boolean {
+  if (!held) return true;
+  const desiredCritical = isCriticalReminderOccurrence(occurrence);
+  const content = held.content as
+    | { data?: { critical_reminder_enabled?: unknown } }
+    | undefined;
+  if (content?.data?.critical_reminder_enabled !== desiredCritical) {
+    return true;
+  }
+  if (Platform.OS === "android") {
+    const trigger = held.trigger as { channelId?: unknown } | undefined;
+    if (
+      typeof trigger?.channelId === "string" &&
+      trigger.channelId !== channelIdForOccurrence(occurrence)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Anything within a minute is the same plan; beyond that it is a drift. */
 const DRIFT_TOLERANCE_MS = 60_000;
 
@@ -256,6 +354,26 @@ export interface ReconcileLocalNotificationsOptions {
    * without touching server-backed notifications it cannot see offline.
    */
   pruneOnlyLocalOccurrences?: boolean;
+  /**
+   * Medication plan ids whose previously armed (possibly server-occurrence)
+   * notifications this pass is replacing. Armed requests carry their plan
+   * id in the data payload, so a local-first edit can cancel exactly that
+   * plan's stale server notifications offline instead of double-firing.
+   * Requests armed before the payload existed cannot be recognised and are
+   * left for the next authoritative window pass.
+   */
+  prunePlanIds?: string[];
+}
+
+function scheduledNotificationPlanId(item: {
+  content?: unknown;
+}): string | undefined {
+  const content = item.content as
+    | { data?: { medication_plan_id?: unknown } }
+    | undefined;
+  return typeof content?.data?.medication_plan_id === "string"
+    ? content.data.medication_plan_id
+    : undefined;
 }
 
 export type LocalNotificationAvailability =
@@ -312,14 +430,15 @@ export async function reconcileLocalNotifications(
       nudgeIdentifierFor(occurrence.occurrence_id),
     ]),
   );
+  const prunePlanIds = new Set(options.prunePlanIds ?? []);
   const reservedRequests = scheduled.filter((item) => {
     if (listedIdentifiers.has(item.identifier)) return false;
     if (!item.identifier.startsWith(REMINDER_ID_PREFIX)) return true;
     if (options.pruneUnlisted === false) return true;
-    return (
-      options.pruneOnlyLocalOccurrences === true &&
-      !isLocalOccurrenceNotification(item.identifier)
-    );
+    if (options.pruneOnlyLocalOccurrences !== true) return false;
+    if (isLocalOccurrenceNotification(item.identifier)) return false;
+    const planId = scheduledNotificationPlanId(item);
+    return !(planId && prunePlanIds.has(planId));
   }).length;
   const availableRequests = Math.max(
     0,
@@ -375,7 +494,8 @@ export async function reconcileLocalNotifications(
     const heldInstant = scheduledTriggerInstant(scheduledByIdentifier.get(identifier)?.trigger);
     const drifted =
       !heldInstant ||
-      Math.abs(heldInstant.getTime() - triggerDate.getTime()) > DRIFT_TOLERANCE_MS;
+      Math.abs(heldInstant.getTime() - triggerDate.getTime()) > DRIFT_TOLERANCE_MS ||
+      heldPresentationDiffers(scheduledByIdentifier.get(identifier), occurrence);
 
     if (drifted) {
       await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
@@ -389,11 +509,12 @@ export async function reconcileLocalNotifications(
   // notification the user can neither explain nor stop.
   if (options.pruneUnlisted !== false) {
     for (const item of scheduled) {
-      if (
-        options.pruneOnlyLocalOccurrences &&
-        !isLocalOccurrenceNotification(item.identifier)
-      ) {
-        continue;
+      if (options.pruneOnlyLocalOccurrences) {
+        const planId = scheduledNotificationPlanId(item);
+        const targetedPlan = planId ? prunePlanIds.has(planId) : false;
+        if (!isLocalOccurrenceNotification(item.identifier) && !targetedPlan) {
+          continue;
+        }
       }
       if (item.identifier.startsWith(REMINDER_ID_PREFIX) && !kept.has(item.identifier)) {
         await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(

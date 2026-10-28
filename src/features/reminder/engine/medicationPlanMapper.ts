@@ -11,7 +11,10 @@ import {
   MedicationWizardDraft,
   WizardConditionState,
 } from "../types/medicationWizard.types";
-import { requiredTimeCount } from "./medicationWizardValidation";
+import {
+  requiredTimeCount,
+  weekendOverrideSupported,
+} from "./medicationWizardValidation";
 
 /** plan_type values exactly as the backend MedicationPlanType enum. */
 export type MedicationPlanTypeValue =
@@ -29,9 +32,13 @@ export type MedicationIntervalUnitValue = "hour" | "day" | "month";
 export interface MedicationSchedulePreviewRequest {
   plan_type: MedicationPlanTypeValue;
   start_date?: string;
-  /** Inclusive local end date when a bounded plan is represented locally. */
-  end_date?: string;
+  /** Inclusive local end date; null explicitly clears a bounded plan. */
+  end_date?: string | null;
   time_of_day?: string[];
+  /** Explicitly configured weekend ISO weekdays; null clears the override. */
+  weekend_days?: string[] | null;
+  /** Explicit weekend replacement times; null clears the override. */
+  weekend_time_of_day?: string[] | null;
   quantity_per_dose?: string;
   frequency_count?: number;
   frequency_unit?: MedicationIntervalUnitValue;
@@ -75,6 +82,10 @@ export interface CreatePatientMedicationPayload {
   condition_state: WizardConditionState;
   condition_id?: string;
   condition_custom?: string;
+  /** Patient-entered intake advice owned by the PatientMedication. */
+  intake_advice?: string | null;
+  /** Per-medication high-importance reminder opt-in. */
+  critical_reminder_enabled?: boolean;
 }
 
 /** payload for POST /medication/my/inventory (CreateMedicationInventoryDto). */
@@ -83,6 +94,7 @@ export interface CreateMedicationInventoryPayload {
   initial_count: number;
   remaining_count: number;
   refill_threshold: number;
+  refill_reminder_enabled?: boolean;
 }
 
 /**
@@ -97,9 +109,19 @@ export function buildSchedulePayload(
   if (!mode) return null;
 
   if (mode === "asNeeded") {
-    // PRN: no scheduled reminders; dose only.
+    // PRN: no scheduled reminders. An unbounded PRN keeps the historical
+    // contract (no start date — the backend defaults it in the patient's
+    // timezone). Only when the user explicitly bounds the plan with an end
+    // date do the selected validity dates cross the wire; the backend
+    // clears any inherited weekend override when a plan becomes as-needed.
     return {
       plan_type: "as_needed",
+      ...(draft.endDate && draft.startDate
+        ? { start_date: draft.startDate }
+        : {}),
+      // Explicit null is meaningful on update: it clears a previously
+      // bounded plan instead of letting the old end date survive the edit.
+      end_date: draft.endDate ?? null,
       ...(doseString(draft) ? { quantity_per_dose: doseString(draft)! } : {}),
     };
   }
@@ -110,9 +132,24 @@ export function buildSchedulePayload(
   const patternTimes = [...draft.times]
     .slice(0, requiredTimeCount(draft))
     .sort();
+  const weekendEnabled =
+    draft.weekendOverride?.enabled === true && weekendOverrideSupported(draft);
+  const weekendTimes = weekendEnabled
+    ? [...(draft.weekendTimes ?? [])]
+        .slice(0, draft.weekendOverride?.timesCount ?? 0)
+        .sort()
+    : [];
   const base: MedicationSchedulePreviewRequest = {
     plan_type: "once_daily",
     start_date: draft.startDate ?? undefined,
+    // This payload is a full schedule replacement on update, so null is
+    // meaningful: it clears a previously bounded/weekend schedule instead of
+    // letting stale fields survive an edit.
+    end_date: draft.endDate ?? null,
+    weekend_days: weekendEnabled
+      ? [...(draft.weekendOverride?.days ?? [])].sort()
+      : null,
+    weekend_time_of_day: weekendEnabled ? weekendTimes : null,
     ...(patternTimes.length ? { time_of_day: patternTimes } : {}),
     ...(doseString(draft) ? { quantity_per_dose: doseString(draft)! } : {}),
   };
@@ -219,6 +256,7 @@ export function buildInventoryPayload(
     initial_count: draft.inventory.currentQuantity,
     remaining_count: draft.inventory.currentQuantity,
     refill_threshold: draft.inventory.lowStockThreshold,
+    refill_reminder_enabled: true,
   };
 }
 

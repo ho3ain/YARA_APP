@@ -18,7 +18,11 @@
 import { NetworkError, SalamatError } from "@/src/lib/api/errors";
 import {
   medicationApi,
+  type CreateMedicationInventoryEventRequest,
+  type MedicationInventoryResponse,
+  type MedicationInventorySettingsRequest,
   type MedicationPlanResponse,
+  type PatientMedicationResponse,
 } from "@/src/lib/api/endpoints/medication";
 import {
   reminderApi,
@@ -28,6 +32,14 @@ import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors
 
 import { scopedIdempotencyKey } from "../engine/medicationPlanMapper";
 import type { MedicationWizardApi } from "../engine/medicationWizardSubmit";
+import {
+  buildManagedPatientMedicationPayload,
+  canonicalMedicationSignature,
+  getLocalMedicationManagement,
+  hasPendingManagementWork,
+  medicationPlanManagementSignature,
+  patientMedicationManagementSignature,
+} from "./localMedicationManagement";
 import { useLocalMedicationReminderStore } from "./localMedicationReminderStore";
 import {
   hasPendingServerWork,
@@ -40,6 +52,26 @@ export interface LocalMedicationSyncApi extends MedicationWizardApi {
   listMedicationPlans: (
     patientId?: string,
   ) => Promise<MedicationPlanResponse[]>;
+  getPatientMedication: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+  ) => Promise<PatientMedicationResponse>;
+  getMedicationInventory: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+  ) => Promise<MedicationInventoryResponse>;
+  updateMedicationInventorySettings: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    payload: MedicationInventorySettingsRequest,
+    idempotencyKey?: string,
+  ) => Promise<MedicationInventoryResponse>;
+  applyMedicationInventoryEvent: (
+    patientId: string | undefined,
+    patientMedicationId: string,
+    payload: CreateMedicationInventoryEventRequest,
+    idempotencyKey?: string,
+  ) => Promise<unknown>;
   updatePatientMedication: (
     patientId: string | undefined,
     patientMedicationId: string,
@@ -89,6 +121,19 @@ export function defaultLocalMedicationSyncApi(): LocalMedicationSyncApi {
       medicationApi.createMedicationInventory(patientId, payload, key),
     listMedicationPlans: (patientId) =>
       medicationApi.listMedicationPlans(patientId),
+    getPatientMedication: (patientId, id) =>
+      medicationApi.getPatientMedication(patientId, id),
+    getMedicationInventory: (patientId, id) =>
+      medicationApi.getMedicationInventory(patientId, id),
+    updateMedicationInventorySettings: (patientId, id, payload, key) =>
+      medicationApi.updateMedicationInventorySettings(
+        patientId,
+        id,
+        payload,
+        key,
+      ),
+    applyMedicationInventoryEvent: (patientId, id, payload, key) =>
+      medicationApi.applyMedicationInventoryEvent(patientId, id, payload, key),
     updatePatientMedication: (patientId, id, payload, key) =>
       medicationApi.updatePatientMedication(patientId, id, payload, key),
     updateMedicationPlan: (patientId, id, payload, key) =>
@@ -222,6 +267,8 @@ type ScheduleLike = Partial<{
   frequency_unit: string | null;
   specific_days: string[] | null;
   time_of_day: string[] | null;
+  weekend_days: string[] | null;
+  weekend_time_of_day: string[] | null;
   cycle_on_days: number | null;
   cycle_off_days: number | null;
   quantity_per_dose: string | null;
@@ -240,6 +287,14 @@ export function medicationScheduleSignature(schedule: ScheduleLike): string {
       : null,
     time_of_day: schedule.time_of_day
       ? [...schedule.time_of_day].map((t) => String(t).slice(0, 5)).sort()
+      : null,
+    weekend_days: schedule.weekend_days
+      ? [...schedule.weekend_days].sort()
+      : null,
+    weekend_time_of_day: schedule.weekend_time_of_day
+      ? [...schedule.weekend_time_of_day]
+          .map((t) => String(t).slice(0, 5))
+          .sort()
       : null,
     cycle_on_days: schedule.cycle_on_days ?? null,
     cycle_off_days: schedule.cycle_off_days ?? null,
@@ -272,6 +327,40 @@ async function patchRecord(
     ...patch,
     updatedAt: new Date().toISOString(),
   }));
+}
+
+async function patchManagement(
+  localId: string,
+  patch: Partial<LocalMedicationReminderRecord>,
+  managementPatch: Partial<
+    NonNullable<LocalMedicationReminderRecord["management"]>
+  >,
+): Promise<LocalMedicationReminderRecord | null> {
+  return store().updateRecord(localId, (current) => ({
+    ...current,
+    ...patch,
+    management: {
+      ...getLocalMedicationManagement(current),
+      ...managementPatch,
+    },
+    updatedAt: new Date().toISOString(),
+  }));
+}
+
+function serverPatientMedicationSignature(
+  server: PatientMedicationResponse,
+): string {
+  return canonicalMedicationSignature({
+    client_id: server.client_id ?? undefined,
+    medication_id: server.medication_id ?? undefined,
+    custom_name: server.custom_name ?? undefined,
+    is_active: server.is_active,
+    condition_state: server.condition_state,
+    condition_id: server.condition_id ?? undefined,
+    condition_custom: server.condition_custom ?? undefined,
+    intake_advice: server.intake_advice ?? null,
+    critical_reminder_enabled: server.critical_reminder_enabled ?? false,
+  });
 }
 
 async function assertNoServerScheduleConflict(
@@ -403,40 +492,135 @@ async function syncCreateOrUpdateStages(
   const revision = snapshot.revision;
   const submission = snapshot.submission;
   let working = snapshot;
+  const managementAtStart = getLocalMedicationManagement(snapshot);
+  const desiredPatientMedication = buildManagedPatientMedicationPayload(
+    snapshot,
+    managementAtStart,
+  );
+  const desiredPatientMedicationSignature =
+    patientMedicationManagementSignature(snapshot, managementAtStart);
 
   // Stage 1 — PatientMedication.
   if (!working.server.patientMedicationId) {
     const created = await api.createPatientMedication(
       submission.patientId,
-      submission.patientMedication,
+      desiredPatientMedication,
       scopedIdempotencyKey(snapshot.attemptKey, "patient-medication"),
     );
     working =
-      (await patchRecord(snapshot.localId, {
-        server: {
-          ...working.server,
-          patientMedicationId: created.patient_medication_id,
+      (await patchManagement(
+        snapshot.localId,
+        {
+          server: {
+            ...working.server,
+            patientMedicationId: created.patient_medication_id,
+          },
+          patientMedicationSyncedRevision: revision,
         },
-        patientMedicationSyncedRevision: revision,
-      })) ?? working;
-  } else if ((working.patientMedicationSyncedRevision ?? 0) < revision) {
-    const { client_id: _clientId, ...payload } = submission.patientMedication;
-    await api.updatePatientMedication(
-      submission.patientId,
-      working.server.patientMedicationId,
-      payload as unknown as Record<string, unknown>,
-      `${snapshot.attemptKey}-patient-medication-r${revision}`,
-    );
-    working =
-      (await patchRecord(snapshot.localId, {
-        patientMedicationSyncedRevision: revision,
-      })) ?? working;
+        {
+          serverPatientMedicationUpdatedAt: created.updated_at,
+          syncedPatientMedicationSignature:
+            desiredPatientMedicationSignature,
+        },
+      )) ?? working;
+  } else {
+    const patientMedicationDirty =
+      managementAtStart.syncedPatientMedicationSignature
+        ? managementAtStart.syncedPatientMedicationSignature !==
+          desiredPatientMedicationSignature
+        : (working.patientMedicationSyncedRevision ?? 0) < revision;
+    if (patientMedicationDirty) {
+      const serverPatientMedication = await api.getPatientMedication(
+        submission.patientId,
+        working.server.patientMedicationId,
+      );
+      if (
+        serverPatientMedication.client_id &&
+        serverPatientMedication.client_id !==
+          snapshot.patientMedicationClientId
+      ) {
+        throw new LocalSyncConflictError(
+          "server patient medication belongs to another local reminder",
+        );
+      }
+      const serverSignature = serverPatientMedicationSignature(
+        serverPatientMedication,
+      );
+      if (serverSignature === desiredPatientMedicationSignature) {
+        working =
+          (await patchManagement(
+            snapshot.localId,
+            { patientMedicationSyncedRevision: revision },
+            {
+              serverPatientMedicationUpdatedAt:
+                serverPatientMedication.updated_at,
+              syncedPatientMedicationSignature:
+                desiredPatientMedicationSignature,
+            },
+          )) ?? working;
+      } else {
+        const knownUpdatedAt =
+          managementAtStart.serverPatientMedicationUpdatedAt;
+        if (
+          knownUpdatedAt &&
+          serverPatientMedication.updated_at !== knownUpdatedAt
+        ) {
+          throw new LocalSyncConflictError(
+            "patient medication changed on the server since this device last synced it",
+          );
+        }
+        if (
+          managementAtStart.syncedPatientMedicationSignature &&
+          serverSignature !==
+            managementAtStart.syncedPatientMedicationSignature
+        ) {
+          throw new LocalSyncConflictError(
+            "patient medication changed on the server since this device last synced it",
+          );
+        }
+        const { client_id: _clientId, ...payload } =
+          desiredPatientMedication;
+        const updated = await api.updatePatientMedication(
+          submission.patientId,
+          working.server.patientMedicationId,
+          {
+            ...payload,
+            expected_updated_at: serverPatientMedication.updated_at,
+          } as unknown as Record<string, unknown>,
+          `${snapshot.attemptKey}-patient-medication-r${revision}`,
+        );
+        working =
+          (await patchManagement(
+            snapshot.localId,
+            { patientMedicationSyncedRevision: revision },
+            {
+              serverPatientMedicationUpdatedAt:
+                fieldOf(updated, "updated_at") ??
+                serverPatientMedication.updated_at,
+              syncedPatientMedicationSignature:
+                desiredPatientMedicationSignature,
+            },
+          )) ?? working;
+      }
+    } else if (!managementAtStart.syncedPatientMedicationSignature) {
+      working =
+        (await patchManagement(
+          snapshot.localId,
+          { patientMedicationSyncedRevision: revision },
+          {
+            syncedPatientMedicationSignature:
+              desiredPatientMedicationSignature,
+          },
+        )) ?? working;
+    }
   }
 
   const patientMedicationId = working.server.patientMedicationId;
   if (!patientMedicationId) throw new Error("patient medication id unresolved");
 
   // Stage 2 — MedicationPlan.
+  const desiredPlanSignature = medicationPlanManagementSignature(snapshot);
+  const managementBeforePlan = getLocalMedicationManagement(working);
   if (!working.server.planId) {
     const created = await api.createMedicationPlan(
       submission.patientId,
@@ -452,15 +636,27 @@ async function syncCreateOrUpdateStages(
       throw new Error("server plan response did not include plan_id");
     }
     working =
-      (await patchRecord(snapshot.localId, {
-        server: { ...working.server, planId },
-        planSyncedRevision: revision,
-        serverPlanUpdatedAt: fieldOf(created, "updated_at"),
-        lastSyncedScheduleSignature: medicationScheduleSignature(
-          submission.schedule,
-        ),
-      })) ?? working;
-  } else if ((working.planSyncedRevision ?? 0) < revision) {
+      (await patchManagement(
+        snapshot.localId,
+        {
+          server: { ...working.server, planId },
+          planSyncedRevision: revision,
+          serverPlanUpdatedAt: fieldOf(created, "updated_at"),
+          lastSyncedScheduleSignature: medicationScheduleSignature(
+            submission.schedule,
+          ),
+        },
+        {
+          serverMedicationPlanUpdatedAt: fieldOf(created, "updated_at"),
+          syncedMedicationPlanSignature: desiredPlanSignature,
+        },
+      )) ?? working;
+  } else if (
+    managementBeforePlan.syncedMedicationPlanSignature
+      ? managementBeforePlan.syncedMedicationPlanSignature !==
+        desiredPlanSignature
+      : (working.planSyncedRevision ?? 0) < revision
+  ) {
     const serverPlan = await assertNoServerScheduleConflict(api, working);
     const alreadyCurrent =
       medicationScheduleSignature(serverPlan) ===
@@ -472,49 +668,303 @@ async function syncCreateOrUpdateStages(
         {
           ...submission.schedule,
           patient_medication_id: patientMedicationId,
+          expected_updated_at: serverPlan.updated_at,
         } as unknown as Record<string, unknown>,
         `${snapshot.attemptKey}-plan-r${revision}`,
       );
       working =
-        (await patchRecord(snapshot.localId, {
-          planSyncedRevision: revision,
-          serverPlanUpdatedAt:
-            fieldOf(updated, "updated_at") ?? working.serverPlanUpdatedAt,
-          lastSyncedScheduleSignature: medicationScheduleSignature(
-            submission.schedule,
-          ),
-        })) ?? working;
+        (await patchManagement(
+          snapshot.localId,
+          {
+            planSyncedRevision: revision,
+            serverPlanUpdatedAt:
+              fieldOf(updated, "updated_at") ?? working.serverPlanUpdatedAt,
+            lastSyncedScheduleSignature: medicationScheduleSignature(
+              submission.schedule,
+            ),
+          },
+          {
+            serverMedicationPlanUpdatedAt:
+              fieldOf(updated, "updated_at") ?? serverPlan.updated_at,
+            syncedMedicationPlanSignature: desiredPlanSignature,
+          },
+        )) ?? working;
     } else {
       working =
-        (await patchRecord(snapshot.localId, {
-          planSyncedRevision: revision,
-          serverPlanUpdatedAt: serverPlan.updated_at,
-          lastSyncedScheduleSignature: medicationScheduleSignature(
-            submission.schedule,
-          ),
-        })) ?? working;
+        (await patchManagement(
+          snapshot.localId,
+          {
+            planSyncedRevision: revision,
+            serverPlanUpdatedAt: serverPlan.updated_at,
+            lastSyncedScheduleSignature: medicationScheduleSignature(
+              submission.schedule,
+            ),
+          },
+          {
+            serverMedicationPlanUpdatedAt: serverPlan.updated_at,
+            syncedMedicationPlanSignature: desiredPlanSignature,
+          },
+        )) ?? working;
     }
+  } else if (working.server.planId) {
+    working =
+      (await patchManagement(
+        snapshot.localId,
+        { planSyncedRevision: revision },
+        {
+          serverMedicationPlanUpdatedAt:
+            managementBeforePlan.serverMedicationPlanUpdatedAt ??
+            working.serverPlanUpdatedAt,
+          syncedMedicationPlanSignature: desiredPlanSignature,
+        },
+      )) ?? working;
   }
 
-  // Stage 3 — optional inventory (server endpoint is an upsert).
-  if (
-    submission.inventory &&
-    (working.inventorySyncedRevision ?? 0) < revision
-  ) {
-    const inventory = await api.createMedicationInventory(
-      submission.patientId,
-      {
-        ...submission.inventory,
-        patient_medication_id: patientMedicationId,
-      },
-      scopedIdempotencyKey(snapshot.attemptKey, "inventory"),
+  // Stage 3 — inventory baseline, then settings, then the ordered ledger.
+  // The baseline payload intentionally carries the ORIGINAL setup counts;
+  // package/correction events captured after setup replay after it, so a
+  // pre-sync stock change is neither lost nor applied twice.
+  let latestForInventory =
+    store().records.find((record) => record.localId === snapshot.localId) ??
+    working;
+  let inventoryState =
+    getLocalMedicationManagement(latestForInventory).inventory;
+  if (inventoryState) {
+    if (!inventoryState.serverBaselineCreated) {
+      let existingInventory: MedicationInventoryResponse | null = null;
+      try {
+        existingInventory = await api.getMedicationInventory(
+          submission.patientId,
+          patientMedicationId,
+        );
+      } catch (error) {
+        if (classifyLocalSyncFailure(error, 1).error.kind !== "not_found") {
+          throw error;
+        }
+      }
+
+      const baselineInventory =
+        existingInventory ??
+        ((await api.createMedicationInventory(
+          submission.patientId,
+          {
+            patient_medication_id: patientMedicationId,
+            initial_count: inventoryState.baselineInitialCount,
+            remaining_count: inventoryState.baselineRemainingCount,
+            refill_threshold: inventoryState.refillThreshold,
+            refill_reminder_enabled: inventoryState.refillReminderEnabled,
+          },
+          scopedIdempotencyKey(snapshot.attemptKey, "inventory"),
+        )) as MedicationInventoryResponse);
+      const baselineInventoryId =
+        baselineInventory.inventory_id ??
+        fieldOf(baselineInventory, "inventory_id");
+      const baselineUpdatedAt =
+        baselineInventory.updated_at ??
+        fieldOf(baselineInventory, "updated_at");
+      latestForInventory =
+        (await store().updateRecord(snapshot.localId, (current) => {
+          const management = getLocalMedicationManagement(current);
+          if (!management.inventory) return current;
+          return {
+            ...current,
+            server: {
+              ...current.server,
+              inventoryId: baselineInventoryId ?? current.server.inventoryId,
+            },
+            management: {
+              ...management,
+              inventory: {
+                ...management.inventory,
+                serverInventoryId:
+                  baselineInventoryId ??
+                  management.inventory.serverInventoryId,
+                serverUpdatedAt: baselineUpdatedAt,
+                serverBaselineCreated: true,
+                settingsDirty:
+                  management.inventory.settingsDirty ||
+                  (existingInventory
+                    ? existingInventory.refill_threshold !==
+                        management.inventory.refillThreshold ||
+                      (existingInventory.refill_reminder_enabled ?? true) !==
+                        management.inventory.refillReminderEnabled
+                    : false),
+                events: management.inventory.events.map((event) =>
+                  event.type === "initial_setup"
+                    ? { ...event, syncStatus: "synced" as const }
+                    : event,
+                ),
+              },
+            },
+            updatedAt: new Date().toISOString(),
+          };
+        })) ?? latestForInventory;
+      inventoryState = getLocalMedicationManagement(latestForInventory).inventory;
+    }
+
+    if (inventoryState?.settingsDirty) {
+      let expectedUpdatedAt = inventoryState.serverUpdatedAt;
+      if (!expectedUpdatedAt) {
+        const currentInventory = await api.getMedicationInventory(
+          submission.patientId,
+          patientMedicationId,
+        );
+        expectedUpdatedAt = currentInventory.updated_at;
+      }
+      const updatedInventory = await api.updateMedicationInventorySettings(
+        submission.patientId,
+        patientMedicationId,
+        {
+          refill_threshold: inventoryState.refillThreshold,
+          refill_reminder_enabled: inventoryState.refillReminderEnabled,
+          expected_updated_at: expectedUpdatedAt,
+        },
+        `${snapshot.attemptKey}-inventory-settings-r${revision}`,
+      );
+      latestForInventory =
+        (await store().updateRecord(snapshot.localId, (current) => {
+          const management = getLocalMedicationManagement(current);
+          if (!management.inventory) return current;
+          return {
+            ...current,
+            server: {
+              ...current.server,
+              inventoryId:
+                updatedInventory.inventory_id ?? current.server.inventoryId,
+            },
+            management: {
+              ...management,
+              inventory: {
+                ...management.inventory,
+                serverInventoryId:
+                  updatedInventory.inventory_id ??
+                  management.inventory.serverInventoryId,
+                serverUpdatedAt: updatedInventory.updated_at,
+                settingsDirty: false,
+              },
+            },
+            updatedAt: new Date().toISOString(),
+          };
+        })) ?? latestForInventory;
+    }
+
+    const pendingEvents = (
+      managementAtStart.inventory?.events ??
+      getLocalMedicationManagement(latestForInventory).inventory?.events ??
+      []
+    ).filter(
+      (event) =>
+        event.syncStatus === "pending" && event.type !== "initial_setup",
     );
+    for (const event of pendingEvents) {
+      if (
+        event.type !== "package_added" &&
+        event.type !== "manual_adjustment"
+      ) {
+        continue;
+      }
+      const applied = await api.applyMedicationInventoryEvent(
+        submission.patientId,
+        patientMedicationId,
+        {
+          client_event_id: event.clientEventId,
+          event_type: event.type,
+          // The local event stores whole units the user counted; the API
+          // contract for that is quantity_delta (package_count would mean
+          // "number of packages" and require a package size we must not guess).
+          quantity_delta:
+            event.type === "package_added" ? event.deltaCount : undefined,
+          target_remaining_count: event.targetRemainingCount,
+          expected_remaining_count: event.expectedRemainingCount,
+          note: event.reason ?? null,
+        },
+        `${snapshot.attemptKey}-inventory-event-${event.clientEventId}`,
+      );
+      const appliedShape = applied as {
+        inventory?: { inventory_id?: string; updated_at?: string };
+        event?: { event_id?: string };
+      } | null;
+      const appliedServerEventId =
+        appliedShape?.event?.event_id ?? fieldOf(applied, "event_id");
+      const appliedInventoryUpdatedAt = appliedShape?.inventory?.updated_at;
+      latestForInventory =
+        (await store().updateRecord(snapshot.localId, (current) => {
+          const management = getLocalMedicationManagement(current);
+          if (!management.inventory) return current;
+          return {
+            ...current,
+            server: {
+              ...current.server,
+              inventoryId:
+                appliedShape?.inventory?.inventory_id ??
+                current.server.inventoryId,
+            },
+            management: {
+              ...management,
+              inventory: {
+                ...management.inventory,
+                serverInventoryId:
+                  appliedShape?.inventory?.inventory_id ??
+                  management.inventory.serverInventoryId,
+                // The apply response carries the post-event inventory row,
+                // so its updated_at is current; without it the timestamp is
+                // stale and cleared (the settings path re-reads it first).
+                serverUpdatedAt: appliedInventoryUpdatedAt,
+                events: management.inventory.events.map((candidate) =>
+                  candidate.clientEventId === event.clientEventId
+                    ? {
+                        ...candidate,
+                        syncStatus: "synced" as const,
+                        serverEventId:
+                          appliedServerEventId ?? candidate.serverEventId,
+                      }
+                    : candidate,
+                ),
+              },
+            },
+            updatedAt: new Date().toISOString(),
+          };
+        })) ?? latestForInventory;
+    }
+
+    if (pendingEvents.length > 0) {
+      try {
+        const currentInventory = await api.getMedicationInventory(
+          submission.patientId,
+          patientMedicationId,
+        );
+        latestForInventory =
+          (await store().updateRecord(snapshot.localId, (current) => {
+            const management = getLocalMedicationManagement(current);
+            if (!management.inventory) return current;
+            return {
+              ...current,
+              server: {
+                ...current.server,
+                inventoryId:
+                  currentInventory.inventory_id ?? current.server.inventoryId,
+              },
+              management: {
+                ...management,
+                inventory: {
+                  ...management.inventory,
+                  serverInventoryId:
+                    currentInventory.inventory_id ??
+                    management.inventory.serverInventoryId,
+                  serverUpdatedAt: currentInventory.updated_at,
+                },
+              },
+              updatedAt: new Date().toISOString(),
+            };
+          })) ?? latestForInventory;
+      } catch {
+        // The events themselves are durably marked synced. A missing
+        // inventory timestamp only means the next settings sync reads it
+        // first (handled above), so it must not fail this stage.
+      }
+    }
+
     await patchRecord(snapshot.localId, {
-      server: {
-        ...working.server,
-        inventoryId:
-          fieldOf(inventory, "inventory_id") ?? working.server.inventoryId,
-      },
       inventorySyncedRevision: revision,
     });
   }
@@ -600,6 +1050,7 @@ export async function syncLocalMedicationReminder(
     const hasPendingAction = actionStates.some(
       (state) => state === "pending" || state === "unmatched",
     );
+    const hasPendingManagement = hasPendingManagementWork(latest);
     const final = await patchRecord(localId, {
       syncedRevision: Math.max(latest.syncedRevision, Math.min(snapshot.revision, latest.revision)),
       // A synced schedule must not be reported as a fully synced reminder
@@ -607,7 +1058,7 @@ export async function syncLocalMedicationReminder(
       // with the server occurrence.
       syncState: hasActionConflict
         ? "conflict"
-        : fullyCurrent && !hasPendingAction
+        : fullyCurrent && !hasPendingAction && !hasPendingManagement
           ? "synced"
           : "pending",
       nextRetryAt: undefined,
@@ -642,7 +1093,11 @@ function isEligible(record: LocalMedicationReminderRecord): boolean {
     (action) =>
       action.syncState === "pending" || action.syncState === "unmatched",
   );
-  return hasPendingServerWork(record) || pendingActions;
+  return (
+    hasPendingServerWork(record) ||
+    pendingActions ||
+    hasPendingManagementWork(record)
+  );
 }
 
 /** Synchronize every eligible record owned by the signed-in account. */

@@ -28,6 +28,7 @@ const mockCancelled: string[] = [];
 let mockAlreadyScheduled: {
   identifier: string;
   trigger?: Record<string, unknown>;
+  content?: Record<string, unknown>;
 }[] = [];
 
 const mockResponseListeners: ((response: unknown) => void)[] = [];
@@ -306,12 +307,58 @@ describe("drift-correct reconciliation (Prompt 14)", () => {
   it("leaves an already-correct schedule untouched — re-running reconcile is idempotent", async () => {
     const due = Date.now() + 2 * 60 * 60 * 1000;
     mockAlreadyScheduled = [
-      { identifier: "salamat-reminder-o1", trigger: { type: "date", date: due } },
+      {
+        identifier: "salamat-reminder-o1",
+        trigger: { type: "date", date: due },
+        content: { data: { critical_reminder_enabled: false } },
+      },
     ];
     await reconcileLocalNotifications([occurrence({ due_at: new Date(due).toISOString() })]);
 
     expect(mockScheduled).toHaveLength(0);
     expect(mockCancelled).toHaveLength(0);
+  });
+
+  it("upgrades a legacy request (armed before the critical flag existed) exactly once", async () => {
+    const due = Date.now() + 2 * 60 * 60 * 1000;
+    mockAlreadyScheduled = [
+      { identifier: "salamat-reminder-o1", trigger: { type: "date", date: due } },
+    ];
+    await reconcileLocalNotifications([occurrence({ due_at: new Date(due).toISOString() })]);
+
+    expect(mockCancelled).toContain("salamat-reminder-o1");
+    expect(mockScheduled.some((item) => item.identifier === "salamat-reminder-o1")).toBe(true);
+    const rearmed = mockScheduled.find((item) => item.identifier === "salamat-reminder-o1")!;
+    expect(
+      (rearmed.content.data as Record<string, unknown>).critical_reminder_enabled,
+    ).toBe(false);
+  });
+
+  it("re-arms when the per-medication critical opt-in was toggled after arming", async () => {
+    const due = Date.now() + 2 * 60 * 60 * 1000;
+    mockAlreadyScheduled = [
+      {
+        identifier: "salamat-reminder-o1",
+        trigger: { type: "date", date: due },
+        content: { data: { critical_reminder_enabled: false } },
+      },
+    ];
+    await reconcileLocalNotifications([
+      occurrence({
+        due_at: new Date(due).toISOString(),
+        reminder: {
+          entity: { custom_name: "لوزارتان ۵۰" },
+          metadata: { critical_reminder_enabled: true },
+        },
+      }),
+    ]);
+
+    expect(mockCancelled).toContain("salamat-reminder-o1");
+    const rearmed = mockScheduled.find((item) => item.identifier === "salamat-reminder-o1")!;
+    expect(rearmed).toBeDefined();
+    expect(
+      (rearmed.content.data as Record<string, unknown>).critical_reminder_enabled,
+    ).toBe(true);
   });
 });
 

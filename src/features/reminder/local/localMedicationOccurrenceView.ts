@@ -8,6 +8,12 @@
 import { generateLocalMedicationOccurrences } from "../engine/localMedicationOccurrences";
 import type { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import {
+  criticalReminderEnabledAt,
+  getLocalMedicationManagement,
+  medicationPlanManagementSignature,
+  scheduleVersionsForRecord,
+} from "./localMedicationManagement";
+import {
   localOccurrenceId,
   type LocalMedicationReminderRecord,
 } from "./localMedicationReminder.types";
@@ -16,6 +22,7 @@ function occurrenceForRecord(
   record: LocalMedicationReminderRecord,
   dueAt: Date,
   now: Date,
+  quantityPerDose?: string,
 ): ReminderOccurrence {
   const key = dueAt.toISOString();
   const action = record.occurrenceActions[key];
@@ -41,12 +48,18 @@ function occurrenceForRecord(
       entity_type: "medication_plan",
       entity_id: record.server.planId ?? record.localId,
       schedule_config: {
-        quantity_per_dose: record.submission.schedule.quantity_per_dose,
+        quantity_per_dose:
+          quantityPerDose ?? record.submission.schedule.quantity_per_dose,
       },
       metadata: {
         local_reminder_id: record.localId,
         sync_state: record.syncState,
         patient_medication_id: record.server.patientMedicationId,
+        medication_plan_id: record.server.planId ?? record.localId,
+        // Presentation is decided per occurrence: doses at/before a
+        // critical-toggle boundary keep the presentation they were armed
+        // with; only future doses pick up the new opt-in.
+        critical_reminder_enabled: criticalReminderEnabledAt(record, dueAt),
       },
       entity: {
         patient_medication_id: record.server.patientMedicationId,
@@ -60,6 +73,61 @@ function occurrenceForRecord(
       },
     },
   };
+}
+
+interface LocalDueEntry {
+  dueAt: Date;
+  quantityPerDose?: string;
+}
+
+function dueEntriesForRecord(
+  record: LocalMedicationReminderRecord,
+  from: Date,
+  to: Date,
+  limit?: number,
+): LocalDueEntry[] {
+  const versions = scheduleVersionsForRecord(record);
+  const entries: LocalDueEntry[] = [];
+  for (let index = 0; index < versions.length; index++) {
+    const version = versions[index];
+    const next = versions[index + 1];
+    const effectiveMs = version.effectiveFrom
+      ? new Date(version.effectiveFrom).getTime()
+      : Number.NEGATIVE_INFINITY;
+    const nextEffectiveMs = next?.effectiveFrom
+      ? new Date(next.effectiveFrom).getTime()
+      : Number.POSITIVE_INFINITY;
+    // An occurrence exactly on an edit boundary belongs to the previous
+    // schedule. The new version therefore starts one millisecond later,
+    // while the previous version's inclusive end retains that instant.
+    const rangeFrom = new Date(
+      Math.max(from.getTime(), Number.isFinite(effectiveMs) ? effectiveMs + 1 : from.getTime()),
+    );
+    const rangeTo = new Date(
+      Math.min(to.getTime(), Number.isFinite(nextEffectiveMs) ? nextEffectiveMs : to.getTime()),
+    );
+    if (rangeFrom.getTime() > rangeTo.getTime()) continue;
+    // Versions are chronological and each version's dates are sorted, so a
+    // caller that only needs the first few doses can stop generation early
+    // instead of materializing a whole horizon of occurrences.
+    const remaining =
+      limit === undefined ? undefined : limit - entries.length;
+    if (remaining !== undefined && remaining <= 0) break;
+    const dates = generateLocalMedicationOccurrences(
+      version.schedule,
+      record.timezone,
+      rangeFrom,
+      rangeTo,
+      remaining === undefined ? undefined : { limit: remaining },
+    );
+    for (const dueAt of dates) {
+      entries.push({
+        dueAt,
+        quantityPerDose: version.schedule.quantity_per_dose,
+      });
+    }
+  }
+  return entries.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
 }
 
 /**
@@ -78,24 +146,59 @@ export function buildLocalMedicationOccurrences(
   for (const record of records) {
     if (record.activeState !== "active") continue;
     if (record.syncState === "synced" && record.server.planId) continue;
-    let dueTimes: Date[];
+    let dueEntries: LocalDueEntry[];
     try {
-      dueTimes = generateLocalMedicationOccurrences(
-        record.submission.schedule,
-        record.timezone,
-        from,
-        to,
-      );
+      dueEntries = dueEntriesForRecord(record, from, to);
     } catch {
       // A single malformed record must not blank Today for every other
       // reminder. It stays visible (and repairable) in Treatment/detail.
       continue;
     }
-    for (const dueAt of dueTimes) {
-      results.push(occurrenceForRecord(record, dueAt, now));
+    for (const entry of dueEntries) {
+      results.push(
+        occurrenceForRecord(record, entry.dueAt, now, entry.quantityPerDose),
+      );
     }
   }
   return results.sort((a, b) => a.due_at.localeCompare(b.due_at));
+}
+
+/**
+ * Hide not-yet-regenerated server occurrences after a local future-
+ * effective schedule edit. Past/actioned server rows remain authoritative;
+ * only unactioned rows strictly after the edit boundary are stale.
+ */
+export function suppressStaleServerOccurrences(
+  server: ReminderOccurrence[],
+  records: LocalMedicationReminderRecord[],
+): ReminderOccurrence[] {
+  const boundaryByPlanId = new Map<string, number>();
+  for (const record of records) {
+    if (record.activeState !== "active" || !record.server.planId) continue;
+    const management = getLocalMedicationManagement(record);
+    if (!management.scheduleEffectiveFrom) continue;
+    if (
+      management.syncedMedicationPlanSignature ===
+      medicationPlanManagementSignature(record)
+    ) {
+      continue;
+    }
+    const boundary = Date.parse(management.scheduleEffectiveFrom);
+    if (Number.isFinite(boundary)) {
+      boundaryByPlanId.set(record.server.planId, boundary);
+    }
+  }
+  if (boundaryByPlanId.size === 0) return server;
+  return server.filter((occurrence) => {
+    const planId = occurrence.reminder?.entity_id;
+    if (!planId) return true;
+    const boundary = boundaryByPlanId.get(planId);
+    if (boundary === undefined) return true;
+    if (occurrence.status !== "PENDING" && occurrence.status !== "DUE") {
+      return true;
+    }
+    return Date.parse(occurrence.due_at) <= boundary;
+  });
 }
 
 /** The planned doses Today should show for one local calendar day. */
@@ -118,14 +221,8 @@ export function nextLocalOccurrence(
   if (record.activeState !== "active") return null;
   try {
     const horizon = new Date(now.getTime() + 366 * 24 * 60 * 60 * 1000);
-    const [first] = generateLocalMedicationOccurrences(
-      record.submission.schedule,
-      record.timezone,
-      now,
-      horizon,
-      { limit: 1 },
-    );
-    return first ?? null;
+    const [first] = dueEntriesForRecord(record, now, horizon, 1);
+    return first?.dueAt ?? null;
   } catch {
     return null;
   }

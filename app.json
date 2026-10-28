@@ -11,6 +11,9 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "این اپلیکیشن برای اسکن QR Code به دسترسی دوربین نیاز دارد."
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
       }
     },
     "android": {

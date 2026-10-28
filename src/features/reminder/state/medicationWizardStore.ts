@@ -9,7 +9,10 @@
  */
 import { create } from "zustand";
 
-import { requiredTimeCount } from "../engine/medicationWizardValidation";
+import {
+  requiredTimeCount,
+  requiredWeekendTimeCount,
+} from "../engine/medicationWizardValidation";
 import {
   createInitialWizardDraft,
   MedicationWizardDraft,
@@ -23,6 +26,7 @@ import {
   WizardMultipleTimesConfig,
   WizardRecipient,
   WizardSpecificDaysConfig,
+  WizardWeekendOverrideConfig,
 } from "../types/medicationWizard.types";
 
 type MedicationWizardState = {
@@ -66,7 +70,13 @@ type MedicationWizardState = {
 
   setStartDate: (date: string) => void;
 
+  setEndDate: (date: string | null) => void;
+
   setTimes: (times: string[]) => void;
+
+  setWeekendOverride: (config: WizardWeekendOverrideConfig) => void;
+
+  setWeekendTimes: (times: string[]) => void;
 
   setInventory: (config: WizardInventoryConfig) => void;
 
@@ -87,6 +97,10 @@ function withPatternTimes(draft: MedicationWizardDraft): MedicationWizardDraft {
   return {
     ...draft,
     times: draft.times.slice(0, requiredTimeCount(draft)),
+    weekendTimes: (draft.weekendTimes ?? []).slice(
+      0,
+      requiredWeekendTimeCount(draft),
+    ),
   };
 }
 
@@ -200,12 +214,33 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
         draft: { ...state.draft, startDate },
       })),
 
+    setEndDate: (endDate) =>
+      set((state) => ({
+        draft: { ...state.draft, endDate },
+      })),
+
     setTimes: (times) =>
       set((state) => ({
         draft: {
           ...state.draft,
           // Densify: a hole becomes an explicitly missing (invalid) slot.
           times: Array.from({ length: times.length }, (_, i) => times[i] ?? ""),
+        },
+      })),
+
+    setWeekendOverride: (weekendOverride) =>
+      set((state) => ({
+        draft: withPatternTimes({ ...state.draft, weekendOverride }),
+      })),
+
+    setWeekendTimes: (weekendTimes) =>
+      set((state) => ({
+        draft: {
+          ...state.draft,
+          weekendTimes: Array.from(
+            { length: weekendTimes.length },
+            (_, i) => weekendTimes[i] ?? "",
+          ),
         },
       })),
 

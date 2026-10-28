@@ -26,6 +26,15 @@ import type { NotificationSettings, ReminderStyle } from "./types";
  */
 export const REMINDER_CHANNEL_ID = "salamat-reminders";
 
+/**
+ * Dedicated high-importance channel for medications the patient explicitly
+ * opted into "critical" reminders. A separate channel (rather than raising
+ * the shared one) keeps the opt-in per-medication and lets the user tune or
+ * mute critical reminders independently in system settings. It still cannot
+ * bypass silent mode, Focus/DND or a revoked permission — Android owns those.
+ */
+export const CRITICAL_REMINDER_CHANNEL_ID = "salamat-reminders-critical";
+
 // Only called from `syncReminderChannel`, behind the runtime gate, so the
 // module load here is always allowed (and already cached by then).
 const importanceFor = (style: ReminderStyle) => {
@@ -70,6 +79,36 @@ export async function syncReminderChannel(
       ? Notifications.AndroidNotificationVisibility.SECRET
       : Notifications.AndroidNotificationVisibility.PUBLIC,
   });
+}
+
+export async function syncCriticalReminderChannel(
+  settings: NotificationSettings,
+  reminderSound: string,
+): Promise<void> {
+  if (!areLocalNotificationsActive()) return;
+  if (Platform.OS !== "android") return;
+
+  const Notifications = loadNotificationsModule();
+  await Notifications.setNotificationChannelAsync(
+    CRITICAL_REMINDER_CHANNEL_ID,
+    {
+      name: "یادآوری‌های حیاتی درمان",
+      description:
+        "داروهایی که خودتان برای آن‌ها یادآوری حیاتی فعال کرده‌اید",
+      // MAX is the strongest presentation this build can request; the OS
+      // and the user's own channel overrides still have the final say.
+      importance: Notifications.AndroidImportance.MAX,
+      sound: reminderSound === "none" ? null : "default",
+      vibrationPattern:
+        reminderSound === "none" ? [] : [350, 200, 350, 200, 350],
+      enableVibrate: reminderSound !== "none",
+      enableLights: true,
+      showBadge: true,
+      lockscreenVisibility: settings.hide_medication_name
+        ? Notifications.AndroidNotificationVisibility.SECRET
+        : Notifications.AndroidNotificationVisibility.PUBLIC,
+    },
+  );
 }
 
 /** Whether the OS will actually show anything — never inferred by the app. */

@@ -11,6 +11,7 @@
  * A reminder can be active + pending (normal offline use), cancelled +
  * pending (the server copy still has to be stopped), or active + synced.
  */
+import type { MedicationSchedulePreviewRequest } from "../engine/medicationPlanMapper";
 import type { MedicationWizardSubmission } from "../engine/medicationWizardSubmit";
 import type { MedicationWizardDraft } from "../types/medicationWizard.types";
 
@@ -75,6 +76,68 @@ export type LocalNotificationState =
   | "permission_denied"
   | "failed";
 
+export type LocalInventoryEventType =
+  | "initial_setup"
+  | "package_added"
+  | "manual_adjustment"
+  | "consumption";
+
+export interface LocalMedicationInventoryEvent {
+  clientEventId: string;
+  serverEventId?: string;
+  type: LocalInventoryEventType;
+  deltaCount: number;
+  beforeCount: number;
+  afterCount: number;
+  /** Whole units added by a package_added event (never a package-size guess). */
+  quantityAdded?: number;
+  targetRemainingCount?: number;
+  expectedRemainingCount?: number;
+  reason?: string;
+  occurredAt: string;
+  syncStatus: "pending" | "synced";
+}
+
+export interface LocalMedicationInventoryState {
+  /** Immutable pre-server baseline; later events replay after creation. */
+  baselineInitialCount: number;
+  baselineRemainingCount: number;
+  initialCount: number;
+  remainingCount: number;
+  refillThreshold: number;
+  refillReminderEnabled: boolean;
+  serverInventoryId?: string;
+  serverUpdatedAt?: string;
+  serverBaselineCreated: boolean;
+  settingsDirty: boolean;
+  events: LocalMedicationInventoryEvent[];
+}
+
+export interface LocalMedicationScheduleHistoryEntry {
+  schedule: MedicationSchedulePreviewRequest;
+  /** ISO instant from which this version became effective; absent = original. */
+  effectiveFrom?: string;
+}
+
+/**
+ * Medication-management state owned by the same durable record. It is an
+ * optional schema-v1 extension: records created before management existed
+ * derive safe defaults from their original submission when first read.
+ */
+export interface LocalMedicationManagement {
+  intakeAdvice: string | null;
+  criticalReminderEnabled: boolean;
+  previousCriticalReminderEnabled?: boolean;
+  notificationEffectiveFrom?: string;
+  inventory?: LocalMedicationInventoryState;
+  scheduleHistory?: LocalMedicationScheduleHistoryEntry[];
+  scheduleEffectiveFrom?: string;
+  serverPatientMedicationUpdatedAt?: string;
+  serverMedicationPlanUpdatedAt?: string;
+  syncedPatientMedicationSignature?: string;
+  syncedMedicationPlanSignature?: string;
+}
+
 export interface LocalMedicationReminderRecord {
   schemaVersion: 1;
   /** Stable client-generated identity of the logical local reminder. */
@@ -91,6 +154,8 @@ export interface LocalMedicationReminderRecord {
   draft: MedicationWizardDraft;
   /** Exact serializable backend submission for the current revision. */
   submission: MedicationWizardSubmission;
+  /** Optional management extension (advice, critical flag, inventory ledger). */
+  management?: LocalMedicationManagement;
   /** IANA timezone captured at creation; wall-clock times live there. */
   timezone: string;
   activeState: LocalReminderActiveState;

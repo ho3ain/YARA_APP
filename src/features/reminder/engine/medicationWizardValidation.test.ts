@@ -343,6 +343,123 @@ describe("validateStep4 (details)", () => {
     d.medication = { ...d.medication!, doseQuantity: 0 };
     expect(validateStep4(d).dose).toBeDefined();
   });
+
+  it("validates the optional end date against the start date", () => {
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "onceDaily",
+          times: ["09:00"],
+          endDate: "2026-08-01",
+        }),
+      ).endDate,
+    ).toBeDefined();
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "onceDaily",
+          times: ["09:00"],
+          endDate: "2026-09-01",
+        }),
+      ),
+    ).toEqual({});
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "onceDaily",
+          times: ["09:00"],
+          endDate: null,
+        }),
+      ),
+    ).toEqual({});
+  });
+
+  it("accepts a complete weekend override on a daily pattern", () => {
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "onceDaily",
+          times: ["09:00"],
+          weekendOverride: { enabled: true, days: ["5", "6"], timesCount: 2 },
+          weekendTimes: ["10:00", "22:00"],
+        }),
+      ),
+    ).toEqual({});
+  });
+
+  it("rejects incomplete or duplicate weekend configurations", () => {
+    const base = {
+      frequencyMode: "onceDaily" as const,
+      times: ["09:00"],
+    };
+    expect(
+      validateStep4(
+        draft({
+          ...base,
+          weekendOverride: { enabled: true, days: [], timesCount: 1 },
+          weekendTimes: ["10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+    expect(
+      validateStep4(
+        draft({
+          ...base,
+          weekendOverride: { enabled: true, days: ["5"], timesCount: 2 },
+          weekendTimes: ["10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+    expect(
+      validateStep4(
+        draft({
+          ...base,
+          weekendOverride: { enabled: true, days: ["5"], timesCount: 2 },
+          weekendTimes: ["10:00", "10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+  });
+
+  it("rejects weekend times on interval and PRN patterns with an explanation", () => {
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "advanced",
+          advancedKind: "interval",
+          interval: { unit: "hour", value: 8 },
+          times: ["09:00"],
+          weekendOverride: { enabled: true, days: ["5"], timesCount: 1 },
+          weekendTimes: ["10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "asNeeded",
+          times: [],
+          weekendOverride: { enabled: true, days: ["5"], timesCount: 1 },
+          weekendTimes: ["10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+  });
+
+  it("requires weekend days to overlap specific-days selections", () => {
+    expect(
+      validateStep4(
+        draft({
+          frequencyMode: "advanced",
+          advancedKind: "specificDays",
+          specificDays: { days: ["1"], timesCount: 1 },
+          times: ["09:00"],
+          weekendOverride: { enabled: true, days: ["5"], timesCount: 1 },
+          weekendTimes: ["10:00"],
+        }),
+      ).weekend,
+    ).toBeDefined();
+  });
 });
 
 describe("validateStep5 (inventory)", () => {

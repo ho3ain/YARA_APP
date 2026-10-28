@@ -100,7 +100,11 @@ describe("reconcileLocalMedicationNotifications", () => {
       expect.arrayContaining([
         expect.objectContaining({ due_at: "2026-09-01T05:30:00.000Z" }),
       ]),
-      { pruneUnlisted: true, pruneOnlyLocalOccurrences: true },
+      {
+        pruneUnlisted: true,
+        pruneOnlyLocalOccurrences: true,
+        prunePlanIds: [],
+      },
     );
     expect(current().notificationState).toBe("scheduled");
   });

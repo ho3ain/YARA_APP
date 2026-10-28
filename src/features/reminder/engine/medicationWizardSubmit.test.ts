@@ -52,6 +52,7 @@ describe("medicationWizardSubmit", () => {
       initial_count: 30,
       remaining_count: 30,
       refill_threshold: 5,
+      refill_reminder_enabled: true,
     });
     // Safe to persist/replay verbatim.
     expect(JSON.parse(JSON.stringify(submission))).toEqual(submission);

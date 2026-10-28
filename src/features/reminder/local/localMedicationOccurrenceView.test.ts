@@ -6,10 +6,16 @@ import {
   createInitialWizardDraft,
   type MedicationWizardDraft,
 } from "../types/medicationWizard.types";
+import {
+  getLocalMedicationManagement,
+  managementAfterScheduleEdit,
+} from "./localMedicationManagement";
 import { buildLocalMedicationReminderRecord } from "./localMedicationReminderStore";
 import {
   buildLocalMedicationOccurrences,
   buildLocalMedicationOccurrencesForDay,
+  nextLocalOccurrence,
+  suppressStaleServerOccurrences,
 } from "./localMedicationOccurrenceView";
 
 function draft(): MedicationWizardDraft {
@@ -95,5 +101,195 @@ describe("buildLocalMedicationOccurrences", () => {
         new Date("2026-09-08T00:00:00Z"),
       ),
     ).toEqual([]);
+  });
+
+  it("uses explicit weekend times only on configured weekend days", () => {
+    const base = record();
+    const weekend: typeof base = {
+      ...base,
+      submission: {
+        ...base.submission,
+        schedule: {
+          ...base.submission.schedule,
+          weekend_days: ["5", "6"],
+          weekend_time_of_day: ["11:00", "23:00"],
+        },
+      },
+    };
+    const occurrences = buildLocalMedicationOccurrences(
+      [weekend],
+      new Date("2026-09-01T00:00:00Z"),
+      new Date("2026-09-08T00:00:00Z"),
+      new Date("2026-09-01T00:00:00Z"),
+    );
+    expect(occurrences).toHaveLength(14);
+    // 2026-09-04 (Fri, ISO 5) and 2026-09-05 (Sat, ISO 6) use weekend times.
+    expect(occurrences[6].due_at).toBe("2026-09-04T07:30:00.000Z");
+    expect(occurrences[8].due_at).toBe("2026-09-05T07:30:00.000Z");
+    // 2026-09-06 (Sun) is back to regular times.
+    expect(occurrences[10].due_at).toBe("2026-09-06T05:30:00.000Z");
+  });
+
+  it("segments occurrences by schedule history: old version before, new after", () => {
+    const base = record();
+    const editedAt = new Date("2026-09-03T00:00:00Z");
+    const nextSchedule = {
+      ...base.submission.schedule,
+      time_of_day: ["10:00"],
+      plan_type: "once_daily" as const,
+      quantity_per_dose: "1 قرص",
+    };
+    const edited: typeof base = {
+      ...base,
+      submission: { ...base.submission, schedule: nextSchedule },
+      management: managementAfterScheduleEdit(base, nextSchedule, editedAt),
+    };
+    const occurrences = buildLocalMedicationOccurrences(
+      [edited],
+      new Date("2026-09-01T00:00:00Z"),
+      new Date("2026-09-05T00:00:00Z"),
+      new Date("2026-09-01T00:00:00Z"),
+    );
+    expect(occurrences.map((o) => o.due_at)).toEqual([
+      "2026-09-01T05:30:00.000Z",
+      "2026-09-01T17:30:00.000Z",
+      "2026-09-02T05:30:00.000Z",
+      "2026-09-02T17:30:00.000Z",
+      "2026-09-03T06:30:00.000Z",
+      "2026-09-04T06:30:00.000Z",
+    ]);
+  });
+
+  it("marks only post-boundary occurrences as critical", () => {
+    const base = record();
+    const boundary = "2026-09-02T00:00:00.000Z";
+    const toggled: typeof base = {
+      ...base,
+      management: {
+        ...getLocalMedicationManagement(base),
+        criticalReminderEnabled: true,
+        previousCriticalReminderEnabled: false,
+        notificationEffectiveFrom: boundary,
+      },
+    };
+    const occurrences = buildLocalMedicationOccurrences(
+      [toggled],
+      new Date("2026-09-01T00:00:00Z"),
+      new Date("2026-09-03T00:00:00Z"),
+      new Date("2026-09-01T00:00:00Z"),
+    );
+    expect(
+      occurrences.map(
+        (o) => o.reminder.metadata.critical_reminder_enabled,
+      ),
+    ).toEqual([false, false, true, true]);
+  });
+});
+
+describe("suppressStaleServerOccurrences", () => {
+  const serverRow = {
+    occurrence_id: "srv-1",
+    reminder_id: "rem-1",
+    patient_id: "patient-1",
+    due_at: "2026-09-04T05:30:00.000Z",
+    status: "DUE" as const,
+    reminder: {
+      reminder_id: "rem-1",
+      entity_id: "plan-1",
+      metadata: { plan_id: "plan-1" },
+    },
+  };
+
+  it("hides unactioned stale future rows once a local edit superseded them", () => {
+    const base = record();
+    const editedAt = new Date("2026-09-03T00:00:00Z");
+    const nextSchedule = {
+      ...base.submission.schedule,
+      time_of_day: ["10:00"],
+      plan_type: "once_daily" as const,
+    };
+    const syncedEdited: typeof base = {
+      ...base,
+      syncState: "synced",
+      server: { patientMedicationId: "pm-1", planId: "plan-1" },
+      submission: { ...base.submission, schedule: nextSchedule },
+      management: managementAfterScheduleEdit(base, nextSchedule, editedAt),
+    };
+    expect(suppressStaleServerOccurrences([serverRow], [syncedEdited])).toEqual(
+      [],
+    );
+  });
+
+  it("never hides actioned rows or rows before the boundary", () => {
+    const base = record();
+    const editedAt = new Date("2026-09-03T00:00:00Z");
+    const nextSchedule = {
+      ...base.submission.schedule,
+      time_of_day: ["10:00"],
+      plan_type: "once_daily" as const,
+    };
+    const syncedEdited: typeof base = {
+      ...base,
+      syncState: "synced",
+      server: { patientMedicationId: "pm-1", planId: "plan-1" },
+      submission: { ...base.submission, schedule: nextSchedule },
+      management: managementAfterScheduleEdit(base, nextSchedule, editedAt),
+    };
+    const actioned = { ...serverRow, status: "COMPLETED" as const };
+    const beforeBoundary = {
+      ...serverRow,
+      occurrence_id: "srv-2",
+      due_at: "2026-09-02T05:30:00.000Z",
+    };
+    expect(
+      suppressStaleServerOccurrences(
+        [actioned, beforeBoundary],
+        [syncedEdited],
+      ),
+    ).toHaveLength(2);
+  });
+});
+
+describe("nextLocalOccurrence", () => {
+  it("returns the next dose of the current version after an edit boundary", () => {
+    const base = record();
+    const editedAt = new Date("2026-09-03T00:00:00Z");
+    const nextSchedule = {
+      ...base.submission.schedule,
+      time_of_day: ["10:00"],
+      plan_type: "once_daily" as const,
+    };
+    const edited: typeof base = {
+      ...base,
+      submission: { ...base.submission, schedule: nextSchedule },
+      management: managementAfterScheduleEdit(base, nextSchedule, editedAt),
+    };
+    const next = nextLocalOccurrence(edited, new Date("2026-09-03T12:00:00Z"));
+    expect(next?.toISOString()).toBe("2026-09-04T06:30:00.000Z");
+  });
+
+  it("returns the next hourly-interval dose without a future end date", () => {
+    const base = record();
+    const hourly: typeof base = {
+      ...base,
+      submission: {
+        ...base.submission,
+        schedule: {
+          ...base.submission.schedule,
+          plan_type: "interval" as const,
+          frequency_count: 8,
+          frequency_unit: "hour" as const,
+          time_of_day: ["09:00"],
+          end_date: null,
+        },
+      },
+    };
+    const next = nextLocalOccurrence(hourly, new Date("2026-09-01T06:00:00Z"));
+    expect(next?.toISOString()).toBe("2026-09-01T13:30:00.000Z");
+  });
+
+  it("returns null for a cancelled record", () => {
+    const cancelled = { ...record(), activeState: "cancelled" as const };
+    expect(nextLocalOccurrence(cancelled, new Date("2026-09-01T00:00:00Z"))).toBeNull();
   });
 });

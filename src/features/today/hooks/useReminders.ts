@@ -16,6 +16,7 @@ import { useAuthStore } from "@/src/app/state/authStore";
 import {
   buildLocalMedicationOccurrences,
   buildLocalMedicationOccurrencesForDay,
+  suppressStaleServerOccurrences,
 } from "@/src/features/reminder/local/localMedicationOccurrenceView";
 import {
   localNotificationSignature,
@@ -63,23 +64,45 @@ function useVisibleLocalMedicationRecords(
   );
 }
 
+function occurrenceMergeKey(occurrence: ReminderOccurrence): string {
+  return `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`;
+}
+
 function mergeOccurrences(
   server: ReminderOccurrence[],
   local: ReminderOccurrence[],
 ): ReminderOccurrence[] {
-  const serverKeys = new Set(
-    server.map(
-      (occurrence) =>
-        `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`,
-    ),
+  const localByKey = new Map(
+    local.map((occurrence) => [occurrenceMergeKey(occurrence), occurrence]),
   );
+  const serverKeys = new Set(server.map(occurrenceMergeKey));
+  // A local twin of a server occurrence is this device's newest truth for
+  // presentation metadata (e.g. a critical-reminder toggle that has not
+  // synced yet). The server row keeps its identity/status — actions still
+  // target the real occurrence — but its metadata is overlaid so Today and
+  // the notification reconciler do not keep using the stale presentation.
+  const mergedServer = server.map((occurrence) => {
+    const twin = localByKey.get(occurrenceMergeKey(occurrence));
+    if (!twin?.reminder) return occurrence;
+    return {
+      ...occurrence,
+      reminder: occurrence.reminder
+        ? {
+            ...occurrence.reminder,
+            schedule_config:
+              twin.reminder.schedule_config ?? occurrence.reminder.schedule_config,
+            metadata: {
+              ...(occurrence.reminder.metadata ?? {}),
+              ...(twin.reminder.metadata ?? {}),
+            },
+          }
+        : twin.reminder,
+    };
+  });
   const uniqueLocal = local.filter(
-    (occurrence) =>
-      !serverKeys.has(
-        `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`,
-      ),
+    (occurrence) => !serverKeys.has(occurrenceMergeKey(occurrence)),
   );
-  return [...server, ...uniqueLocal].sort(
+  return [...mergedServer, ...uniqueLocal].sort(
     (a, b) => Date.parse(a.due_at) - Date.parse(b.due_at),
   );
 }
@@ -131,7 +154,10 @@ export function useTodayReminders(patientId?: string, date?: string) {
       // never prune the +7d window's future notifications as "unlisted".
       // useNotificationWindowSync owns the authoritative pruning pass.
       try {
-        await reconcileLocalNotifications(data, { pruneUnlisted: false });
+        await reconcileLocalNotifications(
+          suppressStaleServerOccurrences(data, localRecords),
+          { pruneUnlisted: false },
+        );
       } catch (e) {
         if (__DEV__) {
           console.log("Local notifications issue", e);
@@ -147,8 +173,12 @@ export function useTodayReminders(patientId?: string, date?: string) {
   }, [localRecords, date]);
 
   const data = useMemo(
-    () => mergeOccurrences(query.data ?? [], localOccurrences),
-    [query.data, localOccurrences],
+    () =>
+      mergeOccurrences(
+        suppressStaleServerOccurrences(query.data ?? [], localRecords),
+        localOccurrences,
+      ),
+    [query.data, localOccurrences, localRecords],
   );
 
   return { ...query, data };
@@ -397,7 +427,7 @@ export function useNotificationWindowSync(patientId?: string) {
         patientId,
       );
       const merged = mergeOccurrences(
-        data,
+        suppressStaleServerOccurrences(data, localRecords),
         buildLocalMedicationOccurrences(localRecords, now, to, now),
       );
       try {

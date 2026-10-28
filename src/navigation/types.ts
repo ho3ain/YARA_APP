@@ -114,6 +114,15 @@ export type TreatmentStackParamList = {
     itemId: string;
   };
 
+  /** Focused medication-management editors; the durable local id is the key. */
+  [Routes.Treatment.MedicationInformation]: { localId: string };
+
+  [Routes.Treatment.MedicationIntakeAdvice]: { localId: string };
+
+  [Routes.Treatment.MedicationInventoryManagement]: { localId: string };
+
+  [Routes.Treatment.MedicationReminderSettings]: { localId: string };
+
   [Routes.Treatment.SelectMedication]: undefined;
 
   [Routes.Treatment.MedicationRecipient]: {

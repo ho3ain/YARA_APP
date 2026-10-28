@@ -1,13 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View,
-} from "react-native";
+import { StyleSheet, Switch, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { fontWeights } from "@/src/constants/typography";
@@ -16,6 +10,8 @@ import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { getLocalMedicationManagement } from "../../local/localMedicationManagement";
+import { useLocalMedicationReminderStore } from "../../local/localMedicationReminderStore";
 import { validateStep5 } from "../../engine/medicationWizardValidation";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
@@ -35,7 +31,19 @@ export function MedicationWizardInventoryScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { draft, setInventory, goToStep } = useMedicationWizardStore();
+  const { draft, setInventory, goToStep, editingLocalReminderId } =
+    useMedicationWizardStore();
+  const localRecords = useLocalMedicationReminderStore((s) => s.records);
+  // When an already-managed medication is being edited, its counted stock
+  // lives in the inventory ledger. This step must not overwrite it with the
+  // creation quantity — only the focused inventory editor changes stock,
+  // as a traceable event.
+  const editingRecord = editingLocalReminderId
+    ? localRecords.find((r) => r.localId === editingLocalReminderId)
+    : undefined;
+  const hasManagedInventory = editingRecord
+    ? Boolean(getLocalMedicationManagement(editingRecord).inventory)
+    : false;
 
   const errors = validateStep5(draft);
   const unit = draft.medication?.unitLabel ?? "";
@@ -79,6 +87,7 @@ export function MedicationWizardInventoryScreen() {
           </AppText>
           <Switch
             value={draft.inventory.enabled}
+            disabled={hasManagedInventory}
             onValueChange={(enabled) =>
               setInventory({ ...draft.inventory, enabled })
             }
@@ -114,6 +123,7 @@ export function MedicationWizardInventoryScreen() {
                 }
                 onChangeText={(v) => setNumeric("currentQuantity", v)}
                 keyboardType="number-pad"
+                editable={!hasManagedInventory}
               />
             </View>
             <AppText variant="bodySm" color="secondary">
@@ -143,6 +153,13 @@ export function MedicationWizardInventoryScreen() {
             <AppText variant="bodySm" color="tertiary">
               هر دو عدد باید صفر یا بزرگ‌تر باشند
             </AppText>
+            {hasManagedInventory ? (
+              <AppText variant="bodySm" color="secondary">
+                موجودی این دارو از بخش «موجودی» در جزئیات دارو مدیریت می‌شود
+                تا هر تغییر آن قابل ردیابی باشد؛ در این گام فقط حد هشدار
+                قابل تغییر است.
+              </AppText>
+            ) : null}
           </View>
         )}
 

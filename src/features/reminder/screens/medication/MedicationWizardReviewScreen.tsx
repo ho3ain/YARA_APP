@@ -390,6 +390,16 @@ export function MedicationWizardReviewScreen() {
               </AppText>
             </View>
           )}
+          {draft.endDate ? (
+            <View style={styles.row}>
+              <AppText variant="bodySm" color="secondary">
+                پایان
+              </AppText>
+              <AppText variant="bodyMd">
+                {formatJalaliDisplayDate(isoDateToCalendarDate(draft.endDate))}
+              </AppText>
+            </View>
+          ) : null}
           {draft.times.length > 0 && (
             <View style={styles.row}>
               <AppText variant="bodySm" color="secondary">
@@ -400,6 +410,32 @@ export function MedicationWizardReviewScreen() {
               </AppText>
             </View>
           )}
+          {draft.weekendOverride?.enabled ? (
+            <View style={styles.row}>
+              <AppText variant="bodySm" color="secondary">
+                آخرهفته
+              </AppText>
+              <AppText variant="bodyMd">
+                {draft.weekendOverride.days
+                  .map(
+                    (day) =>
+                      ({
+                        "1": "دوشنبه",
+                        "2": "سه‌شنبه",
+                        "3": "چهارشنبه",
+                        "4": "پنجشنبه",
+                        "5": "جمعه",
+                        "6": "شنبه",
+                        "7": "یکشنبه",
+                      })[day] ?? day,
+                  )
+                  .join("، ")}
+                {(draft.weekendTimes?.length ?? 0) > 0
+                  ? ` — ${[...(draft.weekendTimes ?? [])].sort().join("، ")}`
+                  : ""}
+              </AppText>
+            </View>
+          ) : null}
           <View style={styles.row}>
             <AppText variant="bodySm" color="secondary">
               موجودی
