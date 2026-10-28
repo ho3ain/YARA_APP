@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { Routes } from "@/src/navigation";
 import { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
+import { localTodayKey } from "@/src/shared/calendar/localDate";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
@@ -93,7 +94,7 @@ export function ReminderDetailsScreen() {
     setPattern(patch.pattern);
     setSchedule(patch.schedule);
     if (!draft.startDate) {
-      setStartDate(new Date().toISOString().split("T")[0]);
+      setStartDate(localTodayKey());
     }
   }, [structuredPattern, draft.schedule, draft.startDate, setPattern, setSchedule, setStartDate]);
 
@@ -106,7 +107,7 @@ export function ReminderDetailsScreen() {
       // Operational default, shown verbatim on the review screen («تاریخ
       // شروع») — never a clinical value, and always visible before submit.
       if (!draft.startDate) {
-        setStartDate(new Date().toISOString().split("T")[0]);
+        setStartDate(localTodayKey());
       }
     },
     [draft.startDate, setPattern, setSchedule, setStartDate],

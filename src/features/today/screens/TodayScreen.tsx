@@ -41,6 +41,7 @@ import {
 } from "../hooks/useReminders";
 import { Routes } from "@/src/navigation";
 import { toPersianDigits } from "@/src/lib/settings/format";
+import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
 
 /**
  * Truthful streak states (UX-015): a real 0 from the server renders as ۰;
@@ -90,7 +91,10 @@ export function TodayScreen() {
   const isFuture = selectedStart.getTime() > todayStart.getTime();
   const isPast = selectedStart.getTime() < todayStart.getTime();
 
-  const dateParam = selectedStart.toISOString().split('T')[0];
+  // The week strip selects a device-local calendar day. Converting that
+  // local midnight through UTC would request the previous day in
+  // positive-offset timezones and could surface items under the wrong day.
+  const dateParam = formatLocalDateKey(selectedStart);
 
   const { data: reminders = [], isLoading, isError, refetch, isRefetching } = useTodayReminders(undefined, dateParam);
   // The +7d scheduling window: tomorrow's reminders get their device-local

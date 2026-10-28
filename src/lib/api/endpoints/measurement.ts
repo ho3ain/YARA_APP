@@ -21,6 +21,8 @@ export interface CreateMeasurementPlanDto {
   selected_unit_code: string;
   target_config?: Record<string, unknown>;
   reminder_enabled?: boolean;
+  /** First local calendar day (`YYYY-MM-DD`) that may generate reminders. */
+  start_date?: string;
 }
 
 export interface RecordComponentDto {

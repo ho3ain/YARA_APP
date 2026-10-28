@@ -62,13 +62,16 @@ jest.mock("../hooks/useReminders", () => {
   };
   return {
     reminderKeys: actualKeys,
-    useTodayReminders: () => ({
-      data: mockReminders.data ?? [],
-      isLoading: mockReminders.isLoading ?? false,
-      isError: mockReminders.isError ?? false,
-      refetch: mockReminders.refetch ?? jest.fn(),
-      isRefetching: mockReminders.isRefetching ?? false,
-    }),
+    useTodayReminders: (_patientId?: string, date?: string) => {
+      lastTodayDate = date;
+      return {
+        data: mockReminders.data ?? [],
+        isLoading: mockReminders.isLoading ?? false,
+        isError: mockReminders.isError ?? false,
+        refetch: mockReminders.refetch ?? jest.fn(),
+        isRefetching: mockReminders.isRefetching ?? false,
+      };
+    },
     useNotificationWindowSync: () => ({ data: [] }),
     useReminderStreak: () => mockStreak,
     useCompleteOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
@@ -90,6 +93,7 @@ jest.mock("../hooks/useReminders", () => {
   };
 });
 
+let lastTodayDate: string | undefined;
 let mockStreak: { data?: { currentStreak: number } | null; isPending?: boolean; isError?: boolean } = {};
 let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
 let lastSkipOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
@@ -173,6 +177,7 @@ function renderToday() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  lastTodayDate = undefined;
   mockNetInfo = { isConnected: true };
   mockQueue = [];
   mockStreak = {};
@@ -223,6 +228,38 @@ describe("screen states", () => {
     expect(screen.getByText("همهٔ کارهای امروز انجام شد")).toBeTruthy();
     expect(screen.getByText(/۲ مورد انجام شد/)).toBeTruthy();
     expect(screen.getByText(/موارد انجام شده \(۲\)/)).toBeTruthy();
+  });
+});
+
+describe("selected day", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("requests the selected local calendar day, not its UTC-shifted predecessor", () => {
+    jest.useFakeTimers({
+      doNotFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "setImmediate",
+        "clearImmediate",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "queueMicrotask",
+        "performance",
+        "hrtime",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+      ],
+    });
+    jest.setSystemTime(new Date(2026, 9, 28, 10, 0, 0));
+    mockReminders = { data: [] };
+
+    renderToday();
+
+    expect(lastTodayDate).toBe("2026-10-28");
   });
 });
 

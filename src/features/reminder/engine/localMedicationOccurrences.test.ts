@@ -230,6 +230,34 @@ describe("generateLocalMedicationOccurrences", () => {
     ).toThrow(RangeError);
   });
 
+  it("returns no occurrences from a range entirely before start_date", () => {
+    for (const schedule of [
+      {
+        plan_type: "once_daily" as const,
+        start_date: "2026-09-10",
+        time_of_day: ["08:00"],
+      },
+      {
+        plan_type: "interval" as const,
+        start_date: "2026-09-10",
+        time_of_day: ["08:00"],
+        frequency_count: 1,
+        frequency_unit: "day" as const,
+      },
+      {
+        plan_type: "cyclic" as const,
+        start_date: "2026-09-10",
+        cycle_on_days: 2,
+        cycle_off_days: 1,
+        time_of_day: ["08:00"],
+      },
+    ]) {
+      expect(
+        gen(schedule, "2026-09-01T00:00:00Z", "2026-09-09T23:59:59Z"),
+      ).toEqual([]);
+    }
+  });
+
   it("honors an inclusive end_date across the whole final local day", () => {
     expect(
       gen(

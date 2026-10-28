@@ -19,6 +19,8 @@ export interface CreateActivityPlanDto {
   custom_name?: string;
   frequency_type: "daily" | "every_x_days" | "specific_weekdays" | "as_needed";
   frequency_config?: Record<string, unknown>;
+  /** First local calendar day (`YYYY-MM-DD`) that may generate reminders. */
+  start_date?: string;
 }
 
 export interface LogActivityDto {

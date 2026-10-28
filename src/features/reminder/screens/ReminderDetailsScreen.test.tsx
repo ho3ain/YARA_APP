@@ -82,6 +82,38 @@ describe("onceDaily — the structured form renders and writes the schedule", ()
   });
 });
 
+describe("start-date default", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("uses the device-local calendar day instead of the UTC date", () => {
+    jest.useFakeTimers({
+      doNotFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "setImmediate",
+        "clearImmediate",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "queueMicrotask",
+        "performance",
+        "hrtime",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+      ],
+    });
+    jest.setSystemTime(new Date(2026, 9, 28, 1, 0, 0));
+    seedDraft({ targetType: "measurement", pattern: "onceDaily" });
+
+    render(<ReminderDetailsScreen />);
+
+    expect(useReminderDraftStore.getState().draft.startDate).toBe("2026-10-28");
+  });
+});
+
 describe("twiceDaily — the second unwired form is reachable", () => {
   it("renders both time slots", () => {
     seedDraft({ targetType: "medication", pattern: "twiceDaily" });

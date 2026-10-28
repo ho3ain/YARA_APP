@@ -22,6 +22,7 @@ import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/featu
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
 import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
 import { useCreateSymptomPlan } from "@/src/features/treatment/hooks/useSymptoms";
+import { localTodayKey } from "@/src/shared/calendar/localDate";
 
 function generateIdempotencyKey() {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -77,6 +78,10 @@ export function ReminderReviewScreen() {
     const finalDraft = finalizeDraft();
     if (!finalDraft) return;
     const attemptKey = attemptKeyFor(finalDraft);
+    // Every domain receives the same draft start date. Replacing it with a
+    // UTC "today" (or omitting it) can move the first generated reminder
+    // before the day shown to the user in positive-offset timezones.
+    const planStartDate = finalDraft.startDate ?? localTodayKey();
     let submitted = false;
 
     setIsSubmitting(true);
@@ -117,7 +122,7 @@ export function ReminderReviewScreen() {
         const planPayload = {
           patient_medication_id: pmId,
           plan_type: planType,
-          start_date: finalDraft.startDate,
+          start_date: planStartDate,
           time_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}`),
         };
 
@@ -156,6 +161,7 @@ export function ReminderReviewScreen() {
           ...(weekDays ? { week_days: weekDays } : {}),
           target_config: measurement.targetConfig,
           reminder_enabled: true,
+          start_date: planStartDate,
         };
 
         await createMeasurementPlan({
@@ -178,7 +184,8 @@ export function ReminderReviewScreen() {
           frequency_type: freq as any,
           frequency_config: {
             reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
-          }
+          },
+          start_date: planStartDate,
         };
 
         await createActivityPlan({
@@ -202,7 +209,7 @@ export function ReminderReviewScreen() {
           // EVERY symptom-plan creation a guaranteed 400
           // («must be either object or array»).
           symptoms: [{ symptom_id: symptom.symptomId }],
-          start_date: new Date().toISOString().split('T')[0],
+          start_date: planStartDate,
           frequency_config: {
             reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
           }
