@@ -17,6 +17,10 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
+import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatmentSections";
+import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
+import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
@@ -76,6 +80,19 @@ export function TodayScreen() {
   // UX-008: a failed optimistic action becomes a visible, recoverable state —
   // never a silent rollback.
   const [actionFailure, setActionFailure] = useState<OccurrenceActionFailure | null>(null);
+  const [addSheetVisible, setAddSheetVisible] = useState(false);
+
+  /**
+   * The floating add action opens the same category chooser Treatment uses and
+   * lands on the same real creation routes — reached through the Treatment tab
+   * because that is where those flows live. No second creation system.
+   */
+  const openAddFlow = useCallback((sectionId: TreatmentSectionId) => {
+    setAddSheetVisible(false);
+    navigationRef.navigate(Routes.Tabs.Treatment, {
+      screen: SECTION_ADD_ROUTES[sectionId],
+    } as never);
+  }, []);
 
   const onActionError = useCallback((failure: OccurrenceActionFailure) => {
     setActionFailure(failure);
@@ -224,12 +241,16 @@ export function TodayScreen() {
   };
 
   return (
-    <Screen contentPadding={0} edges={["top"]}>
+    <Screen
+      contentPadding={0}
+      edges={["top"]}
+      topInsetColor={theme.colors.header.secondary.from}
+    >
+      <View style={styles.root}>
       <TodayHeader
         streak={streakState}
         onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
         onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
-        onPressProfile={() => navigationRef.navigate(Routes.Tabs.Profile, { screen: Routes.Account.Home })}
       />
 
       <OfflineBanner visible={!isConnected} queuedCount={isConnected ? undefined : queue.length} />
@@ -276,6 +297,7 @@ export function TodayScreen() {
       />
 
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
       >
@@ -368,13 +390,35 @@ export function TodayScreen() {
         */}
         {isToday ? <TodayContentSection /> : null}
       </ScrollView>
+
+        <FloatingAddButton
+          onPress={() => setAddSheetVisible(true)}
+          label="افزودن"
+          accessibilityLabel="افزودن مورد جدید به برنامهٔ درمان"
+          testID="today-add-fab"
+        />
+      </View>
+
+      <TreatmentAddSheet
+        visible={addSheetVisible}
+        onClose={() => setAddSheetVisible(false)}
+        onSelectSection={openAddFlow}
+      />
     </Screen>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    scrollContent: { padding: theme.spacing.lg, flexGrow: 1 },
+    root: { flex: 1 },
+    scroll: { flex: 1 },
+    scrollContent: {
+      padding: theme.spacing.lg,
+      flexGrow: 1,
+      // The capsule sits 20 from the bottom and is 48 tall (top edge at 68), so
+      // 80 of clearance means the last row can always be scrolled clear of it.
+      paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
+    },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     completedSection: { marginBottom: theme.spacing.lg },
     completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm },

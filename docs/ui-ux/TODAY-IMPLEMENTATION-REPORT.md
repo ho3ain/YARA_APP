@@ -177,3 +177,21 @@ Known limit (honest): `TodayScreen.test.tsx` mocks `TodayContentSection`, so "Co
 | Device a11y/perf verification | ⚠️ UNVERIFIED — DEVICE REQUIRED |
 
 TODAY IMPLEMENTATION COMPLETE
+
+---
+
+## Today — header band + swipe week strip (2026-10-29)
+
+Scope: Today home only. Every reminder, completion, offline-queue, streak and content-feed behaviour is unchanged; the work is the header's surface and content, the week strip's interaction, and the addition of the shared floating add action.
+
+### What changed
+
+1. **Header is now the secondary wave band** (`WaveHeader tone="secondary"`, `theme.colors.header.secondary`). The band runs behind the status bar (`Screen topInsetColor`) and flows into the page with one shallow wave.
+2. **Header content, right → left:** calendar · flame + streak count · envelope. The flame's number sits immediately beside the flame (the unit word «روز» was removed so the pair reads as one token). `CircleUser` is gone from this header — the account shortcut belongs to the tab bar. The messages glyph changed from `MessageCircle` to `Mail`.
+3. **Streak truth rule, tightened:** the streak is drawn only for a real positive server value. Zero, loading and unavailable render **nothing** — not `۰`, not a caption, not a spinner. (This is stricter than the previous "show unavailable honestly" contract; the product asked for silence over noise, and a hidden metric cannot mislead.)
+4. **Week strip:** the two arrow buttons are removed. `SwipePager` (components/motion) pages the strip by dragging — half-travel with resistance, commit on distance (48px) or velocity (500px/s), vertical scrolling always wins, reduced motion settles instantly. Preceding/following weeks stay reachable for screen readers via `accessibilityActions` (`increment`/`decrement`). Day cells are now flex columns with `radius.lg`, and the strip ends with a single hairline that separates today's frame from the reminder list.
+5. **Floating add action:** the shared `FloatingAddButton` (labelled capsule, brand fill) opens the shared `TreatmentAddSheet` and lands on the real Treatment creation screens through the tab — the same destinations Treatment uses, so there is one creation system with two entry points. Scroll content carries matching bottom clearance.
+
+### Verification
+
+`tsc --noEmit` 0 · `eslint` 0/0 on changed files (5 pre-existing `set-state-in-effect` errors elsewhere) · `lint:ui` unchanged (1 pre-existing, other screen) · full jest **160/160 suites, 1414/1414 tests**, including the rewritten `TodayScreen.test.tsx` (29) and the new `PersianWeekCalendar.test.tsx` (5). Not executed: real-device visual/RTL/ScreenReader pass.

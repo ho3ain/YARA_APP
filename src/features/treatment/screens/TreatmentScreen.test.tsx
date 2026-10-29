@@ -175,12 +175,18 @@ describe("TreatmentHub — four disclosures", () => {
 });
 
 describe("TreatmentHub — empty state", () => {
-  it("shows the dashed invite with the requested copy when nothing is recorded", () => {
+  it("shows one dashed invite line with the requested copy and no second line", () => {
     render(<TreatmentHomeScreen />);
 
-    expect(screen.getByTestId("treatment-empty-medication")).toBeTruthy();
+    const invite = screen.getByTestId("treatment-empty-medication");
+    expect(invite).toBeTruthy();
     expect(screen.getByText("هنوز چیزی اضافه نکرده‌اید!")).toBeTruthy();
     expect(screen.getByLabelText("افزودن اولین دارو")).toBeTruthy();
+
+    // The box carries the copy and the section's own glyph — nothing else.
+    // An explainer line under it was removed by the design; it must not return.
+    expect(screen.queryByText(/اولین دارو را با برنامهٔ مصرفش/)).toBeNull();
+    expect(screen.queryByText(/برای شروع، یک علامت انتخاب کنید/)).toBeNull();
   });
 
   it("routes the empty invite of each section to that section's add flow", () => {

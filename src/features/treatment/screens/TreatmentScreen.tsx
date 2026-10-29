@@ -5,9 +5,9 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Sheet } from "@/src/components/ui/Sheet";
+import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
@@ -29,9 +29,13 @@ import {
   TreatmentAccordionSection,
   TreatmentEmptyInvite,
 } from "../components/TreatmentAccordionSection";
-import { TreatmentAddFab } from "../components/TreatmentAddFab";
+import { TreatmentAddSheet } from "../components/TreatmentAddSheet";
 import { TreatmentHomeHeader } from "../components/TreatmentHomeHeader";
-import { treatmentSections } from "../constants/treatmentSections";
+import {
+  SECTION_ADD_ROUTES,
+  SECTION_ICONS,
+  treatmentSections,
+} from "../constants/treatmentSections";
 import {
   useMedicationInventories,
   useMedicationPlans,
@@ -51,24 +55,6 @@ const initialExpandedSections: TreatmentExpandedSectionsState = {
   measurement: false,
   activities: false,
   mood: false,
-};
-
-const SECTION_ICONS: Record<TreatmentSectionId, IconName> = {
-  medication: "Pill",
-  measurement: "Gauge",
-  activities: "Dumbbell",
-  mood: "HeartPulse",
-};
-
-/** Where each section starts a new item. One map = no duplicated if-chains. */
-const SECTION_ADD_ROUTES: Record<
-  TreatmentSectionId,
-  keyof TreatmentStackParamList
-> = {
-  medication: Routes.Treatment.SelectMedication,
-  measurement: Routes.Treatment.SelectMeasurement,
-  activities: Routes.Treatment.SelectActivity,
-  mood: Routes.Treatment.SelectSymptom,
 };
 
 /**
@@ -285,15 +271,24 @@ export function TreatmentHomeScreen() {
   };
 
   return (
-    <Screen contentPadding={0} keyboardAvoiding={false} edges={["top"]}>
+    <Screen
+      contentPadding={0}
+      keyboardAvoiding={false}
+      edges={["top"]}
+      // The band continues behind the status bar, so the notch area and the
+      // gradient start in the same colour (no seam above the wave).
+      topInsetColor={theme.colors.header.primary.from}
+    >
       <View style={styles.root}>
+        {/* Fixed, not scrolled: the wave edge stays the boundary of the page
+            and the body slides under it instead of carrying it away. */}
+        <TreatmentHomeHeader title="برنامه درمان" />
+
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <TreatmentHomeHeader title="برنامه درمان" />
-
           <View style={styles.body}>
             {treatmentSections.map((section) => (
               <TreatmentAccordionSection
@@ -319,11 +314,6 @@ export function TreatmentHomeScreen() {
                   <>
                     <TreatmentEmptyInvite
                       title="هنوز چیزی اضافه نکرده‌اید!"
-                      caption={
-                        section.id === "mood"
-                          ? "برای شروع، یک علامت انتخاب کنید یا حال‌وهوای امروز را ثبت کنید."
-                          : "نمایش فهرست این بخش هنوز فعال نشده است؛ برای ثبت، همین کادر را لمس کنید."
-                      }
                       icon={SECTION_ICONS[section.id]}
                       onPress={() => goToSectionAdd(section.id)}
                       accessibilityLabel={`افزودن مورد به ${section.title}`}
@@ -363,60 +353,19 @@ export function TreatmentHomeScreen() {
           </View>
         </ScrollView>
 
-        <TreatmentAddFab
+        <FloatingAddButton
           onPress={() => setAddSheetVisible(true)}
+          label="افزودن"
           accessibilityLabel="افزودن مورد جدید به برنامهٔ درمان"
+          testID="treatment-add-fab"
         />
       </View>
 
-      <Sheet
+      <TreatmentAddSheet
         visible={addSheetVisible}
         onClose={() => setAddSheetVisible(false)}
-        title="چه چیزی را اضافه می‌کنید؟"
-      >
-        <View style={styles.sheetBody}>
-          {treatmentSections.map((section) => (
-            <Pressable
-              key={section.id}
-              onPress={() => goToSectionAdd(section.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`افزودن در ${section.title}`}
-              style={({ pressed }) => [
-                styles.sheetRow,
-                {
-                  borderColor: theme.colors.border.secondary,
-                  opacity: pressed ? theme.motion.pressed.opacity : 1,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.sheetGlyph,
-                  { backgroundColor: theme.colors.action.primaryFaint },
-                ]}
-              >
-                <AppIcon
-                  name={SECTION_ICONS[section.id]}
-                  size={18}
-                  color={theme.colors.action.primary}
-                />
-              </View>
-              <AppText
-                variant="bodyMd"
-                color="primary"
-                style={styles.sheetRowLabel}
-              >
-                {section.title}
-              </AppText>
-              <AppIcon
-                name="ChevronLeft"
-                size={16}
-                color={theme.colors.text.tertiary}
-              />
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
+        onSelectSection={goToSectionAdd}
+      />
     </Screen>
   );
 }
@@ -461,7 +410,6 @@ function MedicationSectionBody({
     return (
       <TreatmentEmptyInvite
         title="هنوز چیزی اضافه نکرده‌اید!"
-        caption="اولین دارو را با برنامهٔ مصرفش اضافه کنید."
         icon="Pill"
         onPress={onPressEmpty}
         accessibilityLabel="افزودن اولین دارو"
@@ -505,12 +453,15 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
     },
     scrollContent: {
-      // Bottom room for the floating action so it never covers the last row.
-      paddingBottom: theme.spacing["6xl"],
+      // The capsule sits 20 from the bottom and is 48 tall (top edge at 68), so
+      // 80 of clearance means the last row can always be scrolled clear of it.
+      paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
     },
     body: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.xs,
+      // Gap from the wave's edge to the first section title — the header has
+      // already given the band its own bottom room, this is the body's own.
+      paddingTop: theme.spacing.lg,
     },
     secondaryAction: {
       minHeight: theme.accessibility.touchTarget,
@@ -519,29 +470,5 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       justifyContent: "flex-end",
       gap: theme.spacing.sm,
       paddingHorizontal: theme.spacing.sm,
-    },
-    sheetBody: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingBottom: theme.spacing.xl,
-      gap: theme.spacing.xs,
-    },
-    sheetRow: {
-      minHeight: theme.accessibility.touchTarget + theme.spacing.sm,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.md,
-      borderBottomWidth: 1,
-      paddingVertical: theme.spacing.sm,
-    },
-    sheetGlyph: {
-      width: theme.spacing.xxl,
-      height: theme.spacing.xxl,
-      borderRadius: theme.radius.sm,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sheetRowLabel: {
-      flex: 1,
-      textAlign: "right",
     },
   });

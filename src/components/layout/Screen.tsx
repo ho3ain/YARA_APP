@@ -46,6 +46,17 @@ type ScreenProps = {
   /** Status-bar styling for screens that own it. Default follows the theme. */
   statusBarStyle?: "light-content" | "dark-content";
 
+  /**
+   * Colour of the status-bar inset strip only (and the Android status bar).
+   *
+   * Screen owns the safe area, so a screen whose top surface is a coloured
+   * band (the wave headers) cannot paint that strip itself without importing
+   * safe-area context — which the guardrails reserve for this file. Passing
+   * the band's own start colour here removes the seam between the inset and
+   * the header under it. Omitted = the page background, as before.
+   */
+  topInsetColor?: string;
+
   style?: StyleProp<ViewStyle>;
 };
 
@@ -70,6 +81,7 @@ export function Screen({
   refreshControl,
   footer,
   statusBarStyle,
+  topInsetColor,
   style,
 }: ScreenProps) {
   const theme = useAppTheme();
@@ -86,6 +98,8 @@ export function Screen({
   };
   const safeEdges: readonly Edge[] = edges ?? (noTopInset ? ["left", "right"] : ["top", "left", "right"]);
   const barStyle = statusBarStyle ?? (theme.isDark ? "light-content" : "dark-content");
+  // The inset strip is the band's colour; the body below stays the page colour.
+  const insetColor = topInsetColor ?? theme.colors.background.primary;
 
   const Container = scrollable ? ScrollView : View;
   const containerProps = scrollable
@@ -100,11 +114,11 @@ export function Screen({
   return (
     <SafeAreaView
       edges={safeEdges}
-      style={[styles.safeArea, { backgroundColor: theme.colors.background.primary }]}
+      style={[styles.safeArea, { backgroundColor: insetColor }]}
     >
-      <StatusBar barStyle={barStyle} backgroundColor={theme.colors.background.primary} />
+      <StatusBar barStyle={barStyle} backgroundColor={insetColor} />
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[styles.flex, { backgroundColor: theme.colors.background.primary }]}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         enabled={keyboardAvoiding}
       >

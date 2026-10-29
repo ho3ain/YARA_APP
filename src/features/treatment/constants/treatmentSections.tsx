@@ -1,4 +1,11 @@
-import type { TreatmentSectionViewModel } from "../types/treatment.types";
+import type { IconName } from "@/src/components/ui/AppIcon";
+import { Routes } from "@/src/navigation/routes";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+
+import type {
+  TreatmentSectionId,
+  TreatmentSectionViewModel,
+} from "../types/treatment.types";
 
 export const treatmentSections: TreatmentSectionViewModel[] = [
   {
@@ -43,3 +50,30 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
     addButtonLabel: "اضافه کردن مورد",
   },
 ];
+
+/**
+ * The glyph each section uses. Presentation only, so it lives with the view
+ * models rather than in a screen (the add sheet and the empty invite need the
+ * same map, and it must never be duplicated per call site).
+ */
+export const SECTION_ICONS: Record<TreatmentSectionId, IconName> = {
+  medication: "Pill",
+  measurement: "Gauge",
+  activities: "Dumbbell",
+  mood: "HeartPulse",
+};
+
+/**
+ * Where each section starts a new item. One map = no duplicated if-chains, and
+ * any screen (Treatment, Today) can reuse the exact same destinations instead of
+ * inventing a second creation flow.
+ */
+export const SECTION_ADD_ROUTES: Record<
+  TreatmentSectionId,
+  keyof TreatmentStackParamList
+> = {
+  medication: Routes.Treatment.SelectMedication,
+  measurement: Routes.Treatment.SelectMeasurement,
+  activities: Routes.Treatment.SelectActivity,
+  mood: Routes.Treatment.SelectSymptom,
+};

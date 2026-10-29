@@ -12,6 +12,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 import { haptics } from "@/src/lib/haptics";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { Routes } from "@/src/navigation/routes";
+
+import { TodayScreen } from "./TodayScreen";
 
 // ---- controlled environment ---------------------------------------------
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
@@ -31,20 +35,18 @@ jest.mock("@react-navigation/native", () => ({
   useFocusEffect: (callback: () => void) => callback(),
 }));
 
-// The week calendar is replaced by a controllable double: the real one is
-// date-math against «now», and these tests need a stable «past» day.
-const mockSelectDate = jest.fn();
-const PAST_DATE = new Date("2024-01-01T10:00:00");
+// The week calendar is replaced by a double: the real one is date-math against
+// «now» plus a gesture strip, neither of which belongs in this screen's test.
 jest.mock("../components/PersianWeekCalendar", () => ({
   PersianWeekCalendar: () => {
-    const { View } = require("react-native");
+    const { View } = jest.requireActual("react-native") as typeof import("react-native");
     return <View testID="week-calendar" />;
   },
 }));
 
 jest.mock("@/src/features/content/components/TodayContentSection", () => ({
   TodayContentSection: () => {
-    const { View } = require("react-native");
+    const { View } = jest.requireActual("react-native") as typeof import("react-native");
     return <View testID="today-content-section" />;
   },
 }));
@@ -149,8 +151,6 @@ jest.mock("@/src/app/state/settingsStore", () => ({
   useSettingsStore: (selector: (s: { server: unknown }) => unknown) =>
     selector({ server: { clock_format: "24h", recorded_time_policy: "scheduled" } }),
 }));
-
-import { TodayScreen } from "./TodayScreen";
 
 type Occurrence = {
   occurrence_id: string;
@@ -263,32 +263,64 @@ describe("selected day", () => {
   });
 });
 
-describe("streak truthfulness (UX-015)", () => {
-  it("a real zero renders as ۰ روز — a real value, not 'unavailable'", () => {
-    mockStreak = { data: { currentStreak: 0 } };
+describe("header band", () => {
+  it("keeps the calendar and the inbox and drops the account shortcut", () => {
     renderToday();
-    expect(screen.getByLabelText("امتیاز پیوستگی: ۰ روز")).toBeTruthy();
-    expect(screen.queryByText("اطلاعات در دسترس نیست")).toBeNull();
+    expect(screen.getByLabelText("تقویم")).toBeTruthy();
+    expect(screen.getByLabelText(/^پیام‌ها/)).toBeTruthy();
+    expect(screen.queryByLabelText("پروفایل کاربر")).toBeNull();
   });
 
-  it("a real value renders with the روز unit", () => {
+  it("renders the wave band as the screen's own surface", () => {
+    renderToday();
+    expect(screen.getByTestId("today-header")).toBeTruthy();
+  });
+});
+
+describe("streak truthfulness (UX-015)", () => {
+  it("a real positive count sits beside the flame", () => {
     mockStreak = { data: { currentStreak: 7 } };
     renderToday();
     expect(screen.getByLabelText("امتیاز پیوستگی: ۷ روز")).toBeTruthy();
   });
 
-  it("unavailable never renders as a fabricated zero", () => {
-    mockStreak = { isError: true, data: null };
+  it("a real zero renders nothing at all — no fabricated ۰", () => {
+    mockStreak = { data: { currentStreak: 0 } };
     renderToday();
-    expect(screen.getByText("اطلاعات در دسترس نیست")).toBeTruthy();
     expect(screen.queryByText("۰")).toBeNull();
+    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
   });
 
-  it("loading never renders as a fabricated zero", () => {
+  it("an unavailable streak is omitted, never explained with a caption", () => {
+    mockStreak = { isError: true, data: null };
+    renderToday();
+    expect(screen.queryByText("اطلاعات در دسترس نیست")).toBeNull();
+    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
+  });
+
+  it("loading renders no number", () => {
     mockStreak = { isPending: true };
     renderToday();
     expect(screen.queryByText("۰")).toBeNull();
-    expect(screen.getByLabelText("امتیاز پیوستگی در حال بارگذاری")).toBeTruthy();
+    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
+  });
+});
+
+describe("floating add action", () => {
+  it("is always reachable and opens the shared category chooser", () => {
+    renderToday();
+    fireEvent.press(screen.getByTestId("today-add-fab"));
+    expect(screen.getByLabelText("افزودن در داروها")).toBeTruthy();
+    expect(screen.getByLabelText("افزودن در علائم و حال‌وروحی")).toBeTruthy();
+  });
+
+  it("starts the chosen flow in the Treatment tab — no second creation system", () => {
+    renderToday();
+    fireEvent.press(screen.getByTestId("today-add-fab"));
+    fireEvent.press(screen.getByLabelText("افزودن در اندازه‌گیری‌ها"));
+    expect(navigationRef.navigate).toHaveBeenCalledWith(Routes.Tabs.Treatment, {
+      screen: Routes.Treatment.SelectMeasurement,
+    });
   });
 });
 

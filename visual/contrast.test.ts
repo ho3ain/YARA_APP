@@ -82,6 +82,25 @@ describe("token contrast gates (P4 math, P5 permanence)", () => {
   it.each([
     ["light", lightTheme],
     ["dark", darkTheme],
+  ])("%s: gradient header bands keep their content ≥ 3:1 on both stops", (_name, theme) => {
+    // A band only ever carries the centred title (20pt/700) and 24pt icons —
+    // both WCAG "large"/non-text, whose threshold is 3:1. The gate is set to
+    // exactly that and no lower: the bands carry no small text by design, and a
+    // paler band that drops under 3:1 does not ship.
+    const failing: string[] = [];
+    for (const tone of ["primary", "secondary"] as const) {
+      const band = theme.colors.header[tone];
+      for (const stop of [band.from, band.to]) {
+        const ratio = contrastRatio(resolve(band.foreground), resolve(stop));
+        if (ratio < 3) failing.push(`${tone} on ${stop} = ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+
+  it.each([
+    ["light", lightTheme],
+    ["dark", darkTheme],
   ])("%s: every chart series is ≥ 3:1 on the card surface (WCAG 1.4.11)", (_name, theme) => {
     const surface = theme.colors.background.surface;
     const series = ["primary", "accent", "success", "warning", "danger", "info"] as const;

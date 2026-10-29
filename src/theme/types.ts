@@ -9,6 +9,16 @@ import { Shadows } from "@/src/constants/shadows";
 import { Spacing } from "@/src/constants/spacing";
 import { Typography } from "@/src/constants/typography";
 
+/** One gradient header band: two stops + the colours allowed on top of it. */
+export type HeaderGradient = {
+  /** Gradient start — the tone that must also fill the status-bar inset. */
+  from: string;
+  /** Gradient end. */
+  to: string;
+  /** Title and icons on the band. */
+  foreground: string;
+};
+
 export type AppTheme = {
   accessibility: Accessibility;
   isDark: boolean;
@@ -55,6 +65,20 @@ export type AppTheme = {
        * (semantic owner of the former inline `+ "15"` / `+ "10"` hex alphas).
        */
       primaryFaint: string;
+    };
+
+    /**
+     * Gradient header surfaces (WaveHeader). Two tones so more than one screen
+     * can own a wave header without inventing colours in a feature file:
+     *   primary   — the brand teal→turquoise band (Treatment Plan)
+     *   secondary — the wellness teal band (Today)
+     * `foreground` is the only colour allowed on the band (title + icons, both
+     * "large"). The band deliberately carries NO small text: that is what lets
+     * the gradient stay soft instead of being darkened for an 11px caption.
+     */
+    header: {
+      primary: HeaderGradient;
+      secondary: HeaderGradient;
     };
 
     status: {

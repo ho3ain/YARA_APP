@@ -123,6 +123,32 @@ export const lightTheme: AppTheme = {
       dark: colors.accent[700],
     },
 
+    /**
+     * Gradient header bands (WaveHeader).
+     *
+     * Both bands were chosen so the WORST corner still clears contrast for the
+     * content that sits on it — the band is never decorative enough to excuse
+     * unreadable text:
+     *   primary   brand-500 → brand-700 · white 3.65:1 at the lightest CORNER
+     *             and ≈5:1 under the title, which is the only content there
+     *             (20pt/700 = WCAG large text, 3:1; icons are non-text, 3:1).
+     *             The band carries no small text on purpose — adding a caption
+     *             would force a darker band and undo the requested softness.
+     *   secondary health-500 → health-600 · #EFF7F5 6.50:1 at the lightest stop
+     */
+    header: {
+      primary: {
+        from: colors.brand[500], // #3F9573 — the soft teal head
+        to: colors.brand[700], // #174A46 — the brand's primary step
+        foreground: colors.neutral[0],
+      },
+      secondary: {
+        from: colors.health[500], // #39665D
+        to: colors.health[600], // #285149
+        foreground: colors.health[50],
+      },
+    },
+
     // §9 — health/wellness teal (light).
     health: {
       primary: colors.health[500],

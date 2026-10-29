@@ -173,3 +173,52 @@ The earlier "do not use plans/inventory" note is superseded: the three-line card
 ### 25.5 Test contract locked by `TreatmentScreen.test.tsx`
 
 No settings or hamburger control, exactly one centred title · exactly four sections, medication open first · section header toggles open/closed · dashed invite + requested copy when empty, and each invite routes to its own add flow · manual symptom entry stays a real action inside the mood section · three-line card content, plan/stock read only through the real hooks · «موجودی نامشخص» instead of a fake zero · «بدون برنامهٔ مصرف» when no plan came back · card → `ItemDetail`, alarm → `MedicationReminderSettings` (`{localId}` when a local record exists) · spinner while loading, real retry on failure · FAB always present, opens the chooser and starts the chosen flow.
+
+---
+
+## 26. Redesign pass 2 — gradient wave header, real motion, Today alignment (2026-10-29)
+
+Second pass on the same surface, driven by stakeholder review. Scope again: Treatment home + Today home. Backend, routes, permissions, data models and the medication read models untouched.
+
+### 26.1 What the review asked for, and what shipped
+
+| # | Feedback | Change |
+|---|---|---|
+| 1 | The empty box was wrong: no sub-text at all, and the plus must be replaced by the section's own icon, bigger, with no ring around it | `TreatmentEmptyInvite` now renders **one line** («هنوز چیزی اضافه نکرده‌اید!») and the section glyph at `icons.lg` (24) as the leading element. `caption` prop deleted, all call sites updated, the explainer copy removed. |
+| 2 | The accordions must open smoothly, not snap | `components/motion/Collapse` (measured height + fade, token-driven duration, reduce-motion → 0) wraps every section body; `components/motion/RotatingChevron` replaces the icon swap with a 0°→180° rotation (mirrored in RTL). |
+| 3 | Floating button colour is weak; the word «افزودن» must sit next to the plus | `TreatmentAddFab` (white circle + teal outline) deleted; `components/ui/FloatingAddButton` is a filled brand capsule — `action.primary` with `text.inverse`, plus + label. Shared by Treatment and Today. |
+| 4 | Sections are glued to the header and to each other | Body `paddingTop` = `lg` on top of the band's own `xxxl` bottom room; section spacing reduced to `md` between headers. More air above, less between. |
+| 5 | Header copy must be a little larger and bolder | Title is `headingMd` (20) / `bold`, centred. |
+| 6 | The header design itself is not acceptable — gradient + wave | New `components/ui/WaveHeader`: one SVG band = diagonal two-stop gradient + one shallow wave filled with the page colour. No border, no shadow, no second curve. |
+
+### 26.2 Wave header — the decisions behind it
+
+- **One wave, filled with the page colour.** A second decorative curve would advertise the seam; filling the wave with `background.primary` makes the gradient *become* the page.
+- **Fixed, not scrolled.** The band stays put while the body scrolls under it, so the surface boundary never travels.
+- **Seamless status bar.** `Screen` gained `topInsetColor` (the only file allowed to touch safe-area context), so the notch strip continues the band's start colour instead of the page colour.
+- **Tokens, not literals.** `theme.colors.header.{primary,secondary}` = `{ from, to, foreground }`, defined in both themes (light/dark) so the guardrails' *no hex in features* rule still holds and dark mode keeps the same silhouette.
+- **Colour choice, measured.** Light `primary` = brand-500 → brand-700. White on the lightest corner is 3.65:1 and ≈5:1 under the title; the band therefore carries **only** the 20/700 title and 24pt icons (WCAG large-text / non-text: 3:1). No small text sits on a gradient — that is what keeps the band soft instead of darkening it for an 11px caption. Light `secondary` (Today) = health-500 → health-600 with `health-50` foreground (6.5:1). Dark keeps both bands inside the foundation ramp (#174A46→#103733, #285149→#183D3D; foreground ≥ 8:1).
+- **Locked by test.** `visual/contrast.test.ts` now gates every band stop at ≥ 3:1 for its foreground, in both appearances — a prettier paler band cannot ship.
+
+### 26.3 Today home
+
+| Area | Change |
+|---|---|
+| Header | Secondary band (`header.secondary`) with the same wave; reading right→left: calendar · flame + streak count (immediately adjacent) · envelope. `CircleUser` shortcut removed from the header (the account tab still owns it). Messages glyph is now `Mail`. |
+| Streak truth rule | A value is drawn **only** when the server returned a real positive count. Zero, loading and unavailable render nothing at all — no `۰`, no «اطلاعات در دسترس نیست», no spinner. `aria-label` is emitted only for the drawn case. |
+| Week strip | Arrow buttons deleted. `components/motion/SwipePager` pages week-by-week from the strip itself (resisted drag, commit on distance or velocity, vertical scroll wins). Screen readers keep previous/next through `accessibilityActions`. Day cells now `flex: 1` with `radius.lg`. |
+| Divider | One `hairline` under the strip — today's frame ends there, the reminder list is its own surface. |
+| Add action | The same `FloatingAddButton` + the same `TreatmentAddSheet`, routing into the existing Treatment creation screens via the tab. One creation system, two entry points. |
+
+### 26.4 Shared components added
+
+`components/ui/WaveHeader.tsx` · `components/ui/FloatingAddButton.tsx` · `components/motion/Collapse.tsx` · `components/motion/RotatingChevron.tsx` · `components/motion/SwipePager.tsx` (Reanimated stays inside `components/motion`, per the `raw-reanimated` guardrail) · `features/treatment/components/TreatmentAddSheet.tsx`. `SECTION_ICONS` / `SECTION_ADD_ROUTES` moved into `constants/treatmentSections.tsx` so both screens read one map.
+
+### 26.5 Verification at close (executed)
+
+- `npx tsc --noEmit` → **0 errors**
+- `npx eslint` on every changed/new file → **0 errors, 0 warnings** (the 5 `react-hooks/set-state-in-effect` errors in `*RecipientScreen` are pre-existing at `9ad9521`, verified by stashing the work and re-running)
+- `npm run lint:ui` → **1 violation, pre-existing** (`medicationManagementShared.tsx:199`, other screen)
+- `npx jest --silent` → **160/160 suites, 1414/1414 tests** (baseline before this pass: 159/1403; +`PersianWeekCalendar.test.tsx` 5, +7 rewritten Today tests)
+- New/updated test contracts: no arrows in the strip; week paging via accessibility actions; dashed invite is a single line; FAB is a labelled capsule; Today header keeps calendar + inbox, drops the profile shortcut; streak hidden at 0/loading/unavailable; FAB opens the shared chooser and routes to `Tabs.Treatment` + the section's creation screen.
+- Still not executed (cannot be, from here): real-device visual/RTL/ScreenReader pass, and the vector render was judged from a static mock of the final geometry, not from the device.

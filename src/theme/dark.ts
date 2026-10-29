@@ -118,6 +118,26 @@ export const darkTheme: AppTheme = {
 
     // §9 — health teal on dark: readable text steps go pale, the surface
     // takes the deep family tone.
+    /**
+     * Gradient header bands (WaveHeader) — dark is an independent hierarchy,
+     * not an inversion: the bands stay inside the deep foundation ramp so the
+     * header feels carved out of the page instead of glowing on it. Foregrounds
+     * are the on-dark text steps (#F6F5F0 / #EFF7F5) that measure ≥ 9:1 on both
+     * stops — the band carries only large text and icons by design.
+     */
+    header: {
+      primary: {
+        from: colors.darkFoundation.surface3, // #174A46
+        to: colors.brand[800], // #103733 — deepest stop at the wave edge
+        foreground: colors.darkFoundation.textPrimary, // #F6F5F0
+      },
+      secondary: {
+        from: colors.health[600], // #285149
+        to: colors.health[700], // #183D3D
+        foreground: colors.health[50], // #EFF7F5
+      },
+    },
+
     health: {
       primary: colors.health[300],
       strong: colors.health[50],

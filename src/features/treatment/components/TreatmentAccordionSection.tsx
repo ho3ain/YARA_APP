@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { Collapse } from "@/src/components/motion/Collapse";
+import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -18,11 +20,13 @@ type Props = {
 /**
  * One section of the treatment hub, as a borderless disclosure.
  *
- * Deliberately unornamented: a small right-aligned title, and the chevron
- * resting at the bottom-left of the row (the direction the content opens
- * toward). No container, no border, no icon badge — the four sections read as
- * a list of statements rather than four cards, which is what keeps the screen
- * quiet once each of them can hold a list of its own.
+ * Deliberately unornamented: a small right-aligned title, and a chevron on the
+ * left that rotates into place. No container, no border, no leading icon badge
+ * — the four sections read as statements rather than four cards, which is what
+ * keeps the screen quiet once each of them can hold a list of its own.
+ *
+ * The body opens through `Collapse` (measured height + fade), so a long Persian
+ * label or a large type setting can never be clipped by a guessed height.
  */
 export function TreatmentAccordionSection({
   title,
@@ -51,7 +55,7 @@ export function TreatmentAccordionSection({
         ]}
       >
         <View style={styles.headerText}>
-          <AppText variant="labelLg" weight="medium" color="primary">
+          <AppText variant="labelLg" weight="semibold" color="primary">
             {title}
           </AppText>
           {count && count > 0 ? (
@@ -61,38 +65,37 @@ export function TreatmentAccordionSection({
           ) : null}
         </View>
 
-        {/* Bottom-left by design: the chevron sits on the side the content
-            expands from, not centred against the label. */}
-        <View style={styles.chevron}>
-          <AppIcon
-            name={expanded ? "ChevronUp" : "ChevronDown"}
-            size={16}
-            color={theme.colors.text.tertiary}
-          />
-        </View>
+        <RotatingChevron
+          expanded={expanded}
+          size={theme.icons.sm}
+          color={theme.colors.text.tertiary}
+        />
       </Pressable>
 
-      {expanded ? <View style={styles.content}>{children}</View> : null}
+      <Collapse expanded={expanded}>
+        <View style={styles.content}>{children}</View>
+      </Collapse>
     </View>
   );
 }
 
 /**
  * The "nothing here yet" affordance: a dashed outline that is itself the add
- * action. The plus sits on the right where a Persian reader starts, the
- * section glyph anchors the left, and the whole box is one large target
- * instead of a tiny trailing button.
+ * action.
+ *
+ * One line of copy and the section's own glyph — the glyph takes the place the
+ * plus used to have, so the box says *what* is missing instead of repeating an
+ * add symbol the floating button already owns. The whole box is the touch
+ * target, so there is no small trailing button to miss.
  */
 export function TreatmentEmptyInvite({
   title,
-  caption,
   icon,
   onPress,
   accessibilityLabel,
   testID,
 }: {
   title: string;
-  caption?: string;
   icon: React.ComponentProps<typeof AppIcon>["name"];
   onPress: () => void;
   accessibilityLabel: string;
@@ -115,34 +118,20 @@ export function TreatmentEmptyInvite({
         },
       ]}
     >
-      <View
-        style={[
-          styles.plusRing,
-          { borderColor: theme.colors.action.primary },
-        ]}
+      <AppIcon
+        name={icon}
+        size={theme.icons.lg}
+        color={theme.colors.action.primary}
+      />
+      <AppText
+        variant="labelLg"
+        weight="medium"
+        color="primary"
+        align="right"
+        style={styles.emptyText}
       >
-        <AppIcon name="Plus" size={16} color={theme.colors.action.primary} />
-      </View>
-
-      <View style={styles.emptyText}>
-        <AppText variant="labelMd" color="secondary" align="right">
-          {title}
-        </AppText>
-        {caption ? (
-          <AppText variant="captionSm" color="tertiary" align="right">
-            {caption}
-          </AppText>
-        ) : null}
-      </View>
-
-      <View
-        style={[
-          styles.sectionGlyph,
-          { backgroundColor: theme.colors.action.primaryFaint },
-        ]}
-      >
-        <AppIcon name={icon} size={18} color={theme.colors.action.primary} />
-      </View>
+        {title}
+      </AppText>
     </Pressable>
   );
 }
@@ -161,7 +150,7 @@ type MedicationSummaryCardProps = {
 
 /**
  * A recorded medication, in the three lines the hub promises:
- *   ۱) name, ۲) schedule, ۳) remaining stock — with the reminder shortcut
+ *   ۱) name، ۲) schedule، ۳) remaining stock — with the reminder shortcut
  *   sitting on the right of the stock line.
  *
  * Missing data is stated, never filled: an unscheduled medication says «بدون
@@ -204,11 +193,15 @@ export function MedicationSummaryCard({
             { backgroundColor: theme.colors.action.primaryFaint },
           ]}
         >
-          <AppIcon name="Pill" size={16} color={theme.colors.action.primary} />
+          <AppIcon
+            name="Pill"
+            size={theme.icons.sm}
+            color={theme.colors.action.primary}
+          />
         </View>
         <AppText
           variant="bodyMd"
-          weight="medium"
+          weight="semibold"
           color="primary"
           numberOfLines={1}
           style={styles.medicationName}
@@ -237,7 +230,7 @@ export function MedicationSummaryCard({
         >
           <AppIcon
             name="AlarmClock"
-            size={16}
+            size={theme.icons.sm}
             color={theme.colors.action.primary}
           />
         </Pressable>
@@ -257,12 +250,15 @@ export function MedicationSummaryCard({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      marginBottom: theme.spacing.xs,
+      // Breathing room between two sections: the header rows already carry
+      // their own padding, so this is the extra gap that keeps four collapsed
+      // titles from reading as one paragraph.
+      marginBottom: theme.spacing.md,
     },
     header: {
-      minHeight: theme.accessibility.touchTarget,
+      minHeight: theme.spacing["5xl"],
       flexDirection: "row-reverse",
-      alignItems: "flex-end",
+      alignItems: "center",
       justifyContent: "space-between",
       paddingVertical: theme.spacing.sm,
       gap: theme.spacing.sm,
@@ -273,50 +269,29 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "center",
       gap: theme.spacing.sm,
     },
-    chevron: {
-      // A hair below the label baseline — the "bottom-left" the design calls
-      // for, without a second row of chrome.
-      paddingBottom: theme.spacing.xxs,
-    },
     content: {
-      paddingBottom: theme.spacing.md,
+      paddingTop: theme.spacing.xs,
+      paddingBottom: theme.spacing.sm,
       gap: theme.spacing.sm,
     },
     emptyInvite: {
-      minHeight: theme.accessibility.touchTarget + theme.spacing.md,
+      minHeight: theme.spacing["5xl"],
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.md,
-      borderWidth: 1,
+      borderWidth: theme.borders.thin,
       borderStyle: "dashed",
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radius.lg,
+      paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.md,
-    },
-    plusRing: {
-      width: theme.spacing.xxl,
-      height: theme.spacing.xxl,
-      borderRadius: theme.radius.full,
-      borderWidth: 1,
-      alignItems: "center",
-      justifyContent: "center",
     },
     emptyText: {
       flex: 1,
-      alignItems: "flex-end",
-      gap: theme.spacing.xxs,
-    },
-    sectionGlyph: {
-      width: theme.spacing.xxl,
-      height: theme.spacing.xxl,
-      borderRadius: theme.radius.sm,
-      alignItems: "center",
-      justifyContent: "center",
     },
     medicationCard: {
-      borderWidth: 1,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
+      borderWidth: theme.borders.thin,
+      borderRadius: theme.radius.lg,
+      paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.md,
       gap: theme.spacing.xs,
     },
@@ -344,8 +319,8 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     reminderButton: {
       width: theme.accessibility.touchTarget,
       height: theme.accessibility.touchTarget,
-      borderRadius: theme.radius.full,
-      borderWidth: 1,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.borders.thin,
       alignItems: "center",
       justifyContent: "center",
     },
