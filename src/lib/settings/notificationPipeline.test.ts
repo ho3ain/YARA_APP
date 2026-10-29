@@ -1,6 +1,10 @@
 import {
+  SYMPTOM_DISMISS_ACTION_ID,
+  SYMPTOM_NOTIFICATION_CATEGORY_ID,
+  SYMPTOM_SNOOZE_ACTION_ID,
   buildReminderContent,
   cancelAllLocalReminderNotifications,
+  handleSymptomNotificationAction,
   installNotificationTapRouting,
   reconcileLocalNotifications,
   scheduleLocalNotificationForOccurrence,
@@ -23,6 +27,9 @@ import type { NotificationSettings } from "./types";
  * environment and is not claimed anywhere — the UI says "depends on the device".
  */
 const mockChannelCalls: Array<{ id: string; config: Record<string, unknown> }> = [];
+const mockCategoryCalls: Array<{ id: string; actions: any[] }> = [];
+const mockDismissedNotifications: string[] = [];
+const mockSecureValues = new Map<string, string>();
 const mockScheduled: Array<{ identifier: string; trigger: Record<string, unknown>; content: Record<string, unknown> }> = [];
 const mockCancelled: string[] = [];
 let mockAlreadyScheduled: {
@@ -44,6 +51,12 @@ jest.mock("expo-notifications", () => ({
   getLastNotificationResponseAsync: jest.fn(async () => mockLastResponse),
   setBadgeCountAsync: jest.fn(async () => undefined),
   getNotificationCategoriesAsync: jest.fn(async () => []),
+  setNotificationCategoryAsync: jest.fn(async (id: string, actions: any[]) => {
+    mockCategoryCalls.push({ id, actions });
+  }),
+  dismissNotificationAsync: jest.fn(async (id: string) => {
+    mockDismissedNotifications.push(id);
+  }),
   setNotificationChannelAsync: jest.fn(async (id: string, config: Record<string, unknown>) => {
     mockChannelCalls.push({ id, config });
   }),
@@ -63,6 +76,16 @@ jest.mock("expo-notifications", () => ({
   SchedulableTriggerInputTypes: { DATE: "date", TIME_INTERVAL: "timeInterval" },
   AndroidImportance: { MIN: 0, LOW: 1, DEFAULT: 3, HIGH: 4, MAX: 5 },
   getPermissionsAsync: jest.fn(async () => ({ status: "granted", granted: true })),
+}));
+
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(async (key: string) => mockSecureValues.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    mockSecureValues.set(key, value);
+  }),
+  deleteItemAsync: jest.fn(async (key: string) => {
+    mockSecureValues.delete(key);
+  }),
 }));
 
 import { Platform } from "react-native";
@@ -117,6 +140,9 @@ beforeEach(() => {
   mockResponseListeners.length = 0;
   mockLastResponse = null;
   mockChannelCalls.length = 0;
+  mockCategoryCalls.length = 0;
+  mockDismissedNotifications.length = 0;
+  mockSecureValues.clear();
   mockScheduled.length = 0;
   mockCancelled.length = 0;
   mockAlreadyScheduled = [];
@@ -275,6 +301,296 @@ describe("scheduling", () => {
     } as never;
     await scheduleLocalNotificationForOccurrence(occurrence());
     expect(mockCancelled).toContain("salamat-reminder-nudge-o1");
+  });
+
+  it("arms a symptom reminder with actions and one bounded +5m retry, never the repeating nudge", async () => {
+    mockState = {
+      notifications: settings({ repeat_interval_minutes: 15 }),
+      local: { reminder_sound: "default" },
+    } as never;
+    const due = new Date(Date.now() + 60 * 60 * 1000);
+    const symptomOccurrence = occurrence({
+      occurrence_id: "symptom-occ",
+      due_at: due.toISOString(),
+      reminder: {
+        entity_type: "symptom_plan",
+        entity_id: "plan-1",
+        metadata: {
+          title: "یادآوری ثبت علائم",
+          symptoms: [{ id: "s1", name: "سردرد" }],
+        },
+      },
+    });
+
+    await scheduleLocalNotificationForOccurrence(symptomOccurrence);
+
+    expect(mockScheduled).toHaveLength(2);
+    const [primary, retry] = mockScheduled;
+    expect(primary!.identifier).toBe("salamat-reminder-symptom-occ");
+    expect(primary!.content.categoryIdentifier).toBe(
+      SYMPTOM_NOTIFICATION_CATEGORY_ID,
+    );
+    expect(JSON.stringify(primary!.content)).not.toContain("سردرد");
+    expect(primary!.content.data).toMatchObject({
+      entity_type: "symptom_plan",
+      occurrence_id: "symptom-occ",
+      patient_id: "p1",
+      symptom_plan_id: "plan-1",
+      notification_kind: "primary",
+      deep_link:
+        "salamat://today/symptom/symptom-occ?patientId=p1&planId=plan-1",
+    });
+
+    expect(retry!.identifier).toBe("salamat-reminder-retry-symptom-occ");
+    expect(retry!.trigger.type).toBe("date");
+    expect(
+      new Date(retry!.trigger.date as string | number).getTime() -
+        due.getTime(),
+    ).toBe(5 * 60 * 1000);
+    expect(retry!.content.data).toMatchObject({
+      notification_kind: "unattended_retry",
+    });
+    expect(
+      mockScheduled.some((item) => item.trigger.repeats === true),
+    ).toBe(false);
+    expect(mockCancelled).toContain("salamat-reminder-nudge-symptom-occ");
+
+    expect(mockCategoryCalls).toEqual([
+      {
+        id: SYMPTOM_NOTIFICATION_CATEGORY_ID,
+        actions: [
+          {
+            identifier: SYMPTOM_SNOOZE_ACTION_ID,
+            buttonTitle: "۵ دقیقه دیگر",
+            options: { opensAppToForeground: false },
+          },
+          {
+            identifier: SYMPTOM_DISMISS_ACTION_ID,
+            buttonTitle: "رد این نوبت",
+            options: { opensAppToForeground: false },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("does not prune a near-future symptom snooze just because its fired occurrence left the future window", async () => {
+    mockAlreadyScheduled = [
+      {
+        identifier: "salamat-reminder-snooze-symptom-occ",
+        trigger: { type: "date", date: Date.now() + 4 * 60 * 1000 },
+      },
+    ];
+
+    await reconcileLocalNotifications([]);
+
+    expect(mockCancelled).not.toContain(
+      "salamat-reminder-snooze-symptom-occ",
+    );
+  });
+});
+
+describe("symptom notification actions", () => {
+  const symptomPayload = {
+    entity_type: "symptom_plan",
+    occurrence_id: "symptom-occ",
+    patient_id: "p1",
+    symptom_plan_id: "plan-1",
+    deep_link:
+      "salamat://today/symptom/symptom-occ?patientId=p1&planId=plan-1",
+    notification_kind: "primary",
+  };
+  const symptomResponse = (actionIdentifier: string) => ({
+    actionIdentifier,
+    notification: {
+      date: 1_800_000_000_000,
+      request: {
+        identifier: "salamat-reminder-symptom-occ",
+        content: {
+          title: "یادآوری ثبت علائم",
+          body: "زمان ثبت حال و علائم فرارسیده است.",
+          categoryIdentifier: SYMPTOM_NOTIFICATION_CATEGORY_ID,
+          data: { ...symptomPayload },
+        },
+      },
+    },
+  });
+
+  it("snoozes exactly five minutes, replaces only the local follow-ups, and ignores the same response twice", async () => {
+    const now = 1_800_000_100_000;
+    const dateNow = jest.spyOn(Date, "now").mockReturnValue(now);
+    const onDismiss = jest.fn(async () => undefined);
+    try {
+      const response = symptomResponse(SYMPTOM_SNOOZE_ACTION_ID);
+
+      await expect(
+        handleSymptomNotificationAction(response, onDismiss),
+      ).resolves.toBe(true);
+
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(mockCancelled).toEqual([
+        "salamat-reminder-retry-symptom-occ",
+        "salamat-reminder-snooze-symptom-occ",
+      ]);
+      expect(mockScheduled).toHaveLength(1);
+      const snooze = mockScheduled[0]!;
+      expect(snooze.identifier).toBe(
+        "salamat-reminder-snooze-symptom-occ",
+      );
+      expect(snooze.trigger.type).toBe("date");
+      expect(
+        new Date(snooze.trigger.date as string | number | Date).getTime(),
+      ).toBe(now + 5 * 60 * 1000);
+      expect(snooze.content.categoryIdentifier).toBe(
+        SYMPTOM_NOTIFICATION_CATEGORY_ID,
+      );
+      expect(snooze.content.title).toBe("یادآوری ثبت علائم");
+      expect(snooze.content.data).toMatchObject({
+        ...symptomPayload,
+        notification_kind: "snooze",
+      });
+      expect(mockDismissedNotifications).toEqual([
+        "salamat-reminder-symptom-occ",
+      ]);
+
+      await expect(
+        handleSymptomNotificationAction(response, onDismiss),
+      ).resolves.toBe(true);
+      expect(mockScheduled).toHaveLength(1);
+      expect(mockCancelled).toHaveLength(2);
+      expect(mockDismissedNotifications).toHaveLength(1);
+      expect(onDismiss).not.toHaveBeenCalled();
+    } finally {
+      dateNow.mockRestore();
+    }
+  });
+
+  it("dismiss delegates one occurrence SKIP, cancels all of its local requests, and does not enqueue the same response twice", async () => {
+    const onDismiss = jest.fn(async () => undefined);
+    const response = symptomResponse(SYMPTOM_DISMISS_ACTION_ID);
+
+    await expect(
+      handleSymptomNotificationAction(response, onDismiss),
+    ).resolves.toBe(true);
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith({
+      occurrenceId: "symptom-occ",
+      payload: symptomPayload,
+    });
+    expect(mockCancelled).toEqual([
+      "salamat-reminder-symptom-occ",
+      "salamat-reminder-nudge-symptom-occ",
+      "salamat-reminder-snooze-symptom-occ",
+      "salamat-reminder-retry-symptom-occ",
+    ]);
+    expect(mockScheduled).toHaveLength(0);
+    expect(mockDismissedNotifications).toEqual([
+      "salamat-reminder-symptom-occ",
+    ]);
+
+    await handleSymptomNotificationAction(response, onDismiss);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockScheduled).toHaveLength(0);
+  });
+
+  it("does not let a non-symptom or unknown action skip or snooze an occurrence", async () => {
+    const onDismiss = jest.fn(async () => undefined);
+    const medicationResponse = symptomResponse(SYMPTOM_DISMISS_ACTION_ID);
+    const medicationContent = medicationResponse.notification.request
+      .content as unknown as {
+      categoryIdentifier?: unknown;
+      data?: unknown;
+    };
+    medicationContent.categoryIdentifier = undefined;
+    medicationContent.data = {
+      entity_type: "medication",
+      occurrence_id: "medication-occ",
+    };
+
+    await expect(
+      handleSymptomNotificationAction(medicationResponse, onDismiss),
+    ).resolves.toBe(true);
+    await expect(
+      handleSymptomNotificationAction(
+        symptomResponse("some-other-action"),
+        onDismiss,
+      ),
+    ).resolves.toBe(false);
+
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(mockScheduled).toHaveLength(0);
+    expect(mockCancelled).toHaveLength(0);
+    expect(mockDismissedNotifications).toHaveLength(0);
+  });
+
+  it("routes a symptom default tap to the entry and cancels only its unattended retry", async () => {
+    const Linking = require("react-native").Linking;
+    const openURL = jest
+      .spyOn(Linking, "openURL")
+      .mockResolvedValue(undefined);
+    const onSymptomDismiss = jest.fn(async () => undefined);
+    const uninstall = installNotificationTapRouting({ onSymptomDismiss });
+    try {
+      mockResponseListeners[0]!({
+        ...symptomResponse(
+          "expo.modules.notifications.actions.DEFAULT",
+        ),
+      });
+      await Promise.resolve();
+
+      expect(openURL).toHaveBeenCalledWith(symptomPayload.deep_link);
+      expect(mockCancelled).toEqual([
+        "salamat-reminder-retry-symptom-occ",
+      ]);
+      expect(onSymptomDismiss).not.toHaveBeenCalled();
+      expect(mockScheduled).toHaveLength(0);
+    } finally {
+      uninstall();
+      openURL.mockRestore();
+    }
+  });
+
+  it("does not route an unknown custom action as if it were a tap", async () => {
+    const Linking = require("react-native").Linking;
+    const openURL = jest
+      .spyOn(Linking, "openURL")
+      .mockResolvedValue(undefined);
+    const onSymptomDismiss = jest.fn(async () => undefined);
+    const uninstall = installNotificationTapRouting({ onSymptomDismiss });
+    try {
+      mockResponseListeners[0]!(symptomResponse("unknown-action"));
+      await Promise.resolve();
+
+      expect(openURL).not.toHaveBeenCalled();
+      expect(onSymptomDismiss).not.toHaveBeenCalled();
+      expect(mockCancelled).toHaveLength(0);
+      expect(mockScheduled).toHaveLength(0);
+    } finally {
+      uninstall();
+      openURL.mockRestore();
+    }
+  });
+
+  it("handles a cold-start symptom dismiss response through the registered queue handler", async () => {
+    const onSymptomDismiss = jest.fn(async () => undefined);
+    mockLastResponse = symptomResponse(SYMPTOM_DISMISS_ACTION_ID);
+    const uninstall = installNotificationTapRouting({ onSymptomDismiss });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(onSymptomDismiss).toHaveBeenCalledTimes(1);
+      expect(onSymptomDismiss).toHaveBeenCalledWith({
+        occurrenceId: "symptom-occ",
+        payload: symptomPayload,
+      });
+      expect(mockCancelled).toContain(
+        "salamat-reminder-retry-symptom-occ",
+      );
+      expect(mockScheduled).toHaveLength(0);
+    } finally {
+      uninstall();
+    }
   });
 });
 

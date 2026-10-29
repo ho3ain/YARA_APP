@@ -11,7 +11,12 @@ export interface OfflineOperation {
    * and are never replayed or displayed under a later account.
    */
   ownerUserId?: string;
-  occurrenceId: string;
+  /**
+   * Reminder occurrence this operation completes, when there is one. A
+   * manual symptom/mood entry is a durable health record with no occurrence
+   * to complete, so it deliberately omits this field.
+   */
+  occurrenceId?: string;
   action:
     | "COMPLETE"
     | "SKIP"

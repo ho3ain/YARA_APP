@@ -12,6 +12,48 @@ import {
 import { hydrateAccountFromUser } from "./hydrateAccount";
 import { loadFonts } from "./fonts";
 import { installNotificationTapRouting } from "@/src/app/offline/localNotifications";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+
+/**
+ * Symptom notification “Dismiss this occurrence”, expressed through the
+ * existing durable offline queue. A cold-start notification response can be
+ * read before `bootstrapAuth()` restores the user; wait briefly for that
+ * owner instead of creating an unowned operation the queue will correctly
+ * refuse to replay. The deterministic key makes listener + cold-start (or a
+ * later replay of the same response) converge on one SKIP.
+ */
+export async function enqueueSymptomNotificationDismiss({
+  occurrenceId,
+}: {
+  occurrenceId: string;
+}): Promise<void> {
+  let ownerUserId = useAuthStore.getState().user?.user_id;
+  for (let attempt = 0; !ownerUserId && attempt < 50; attempt += 1) {
+    const auth = useAuthStore.getState();
+    if (auth.status === "unauthenticated") return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    ownerUserId = useAuthStore.getState().user?.user_id;
+  }
+  if (!ownerUserId) return;
+
+  const idempotencyKey = `symptom-notification-dismiss-${occurrenceId}`;
+  const queue = useOfflineQueue.getState();
+  const alreadyQueued = queue.queue.some(
+    (operation) =>
+      operation.action === "SKIP" &&
+      operation.occurrenceId === occurrenceId &&
+      operation.idempotencyKey === idempotencyKey,
+  );
+  if (!alreadyQueued) {
+    queue.addOperation({
+      ownerUserId,
+      occurrenceId,
+      action: "SKIP",
+      payload: {},
+      idempotencyKey,
+    });
+  }
+}
 
 export function useAppBootstrap() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -26,7 +68,9 @@ export function useAppBootstrap() {
     const uninstall = installAuthEventBridge();
     // Tapping a reminder notification routes through the app's existing
     // linking config (cold start + warm). No-op in tests/expo web.
-    const uninstallTapRouting = installNotificationTapRouting();
+    const uninstallTapRouting = installNotificationTapRouting({
+      onSymptomDismiss: enqueueSymptomNotificationDismiss,
+    });
 
     async function init() {
       // Device-scoped settings are read *first*, on purpose: the theme mode and

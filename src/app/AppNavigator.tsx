@@ -34,6 +34,7 @@ const linking: LinkingOptions<any> = {
           "Tabs.Today": {
             screens: {
               "Today.ReminderDetail": "today/reminder/:occurrenceId",
+              "Today.SymptomEntry": "today/symptom/:occurrenceId",
             }
           }
         }

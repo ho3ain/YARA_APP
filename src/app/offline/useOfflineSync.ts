@@ -106,21 +106,27 @@ export function useOfflineSync() {
     for (const op of ownedQueue) {
       try {
         if (op.action === "COMPLETE") {
-          await reminderApi.completeOccurrence(op.occurrenceId, op.payload?.reason, op.idempotencyKey);
+          await reminderApi.completeOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
         } else if (op.action === "SKIP") {
-          await reminderApi.skipOccurrence(op.occurrenceId, op.payload?.reason, op.idempotencyKey);
+          await reminderApi.skipOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
         } else if (op.action === "UPDATE") {
-          await reminderApi.updateOccurrence(op.occurrenceId, op.payload, op.idempotencyKey);
+          await reminderApi.updateOccurrence(op.occurrenceId as string, op.payload, op.idempotencyKey);
         } else if (op.action === "LOG_MEASUREMENT") {
           await measurementApi.createRecord(op.payload.patientId, op.payload.record, op.idempotencyKey);
-          await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+          await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete");
         } else if (op.action === "LOG_ACTIVITY") {
           // Idempotency headers guarantee we can safely replay this entire block if partial failure occurs
           await activityApi.logActivity(op.payload.record, op.idempotencyKey);
-          await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+          await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete");
         } else if (op.action === "LOG_SYMPTOM") {
+          // The queued record carries its original logged_at. Replay uses the
+          // same principal-scoped Idempotency-Key, so a partially completed
+          // earlier attempt resolves to the original log instead of a second
+          // entry. Manual entries have no occurrence to complete.
           await symptomApi.logSymptom(op.payload.record, op.idempotencyKey);
-          await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+          if (op.occurrenceId) {
+            await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+          }
         } else if (op.action === "CREATE_MEDICATION_WIZARD_PLAN") {
           // Replay the exact serialized wizard submission. Endpoint-scoped
           // keys make a partially completed replay safe to run again.

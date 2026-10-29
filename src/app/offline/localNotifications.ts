@@ -6,6 +6,8 @@
 // Development Build. See docs/TEMP_DISABLED_NOTIFICATIONS.md.
 import { Platform, Linking, AppState } from "react-native";
 
+import * as SecureStore from "expo-secure-store";
+
 import { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import {
@@ -69,9 +71,105 @@ if (areLocalNotificationsActive()) {
 const REMINDER_ID_PREFIX = "salamat-reminder-";
 const identifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}${occurrenceId}`;
 const nudgeIdentifierFor = (occurrenceId: string) => `${REMINDER_ID_PREFIX}nudge-${occurrenceId}`;
+const snoozeIdentifierFor = (occurrenceId: string) =>
+  `${REMINDER_ID_PREFIX}snooze-${occurrenceId}`;
+const unattendedRetryIdentifierFor = (occurrenceId: string) =>
+  `${REMINDER_ID_PREFIX}retry-${occurrenceId}`;
 const isLocalOccurrenceNotification = (identifier: string) =>
   identifier.startsWith(`${REMINDER_ID_PREFIX}local-`) ||
-  identifier.startsWith(`${REMINDER_ID_PREFIX}nudge-local-`);
+  identifier.startsWith(`${REMINDER_ID_PREFIX}nudge-local-`) ||
+  identifier.startsWith(`${REMINDER_ID_PREFIX}snooze-local-`) ||
+  identifier.startsWith(`${REMINDER_ID_PREFIX}retry-local-`);
+
+export const SYMPTOM_NOTIFICATION_CATEGORY_ID = "salamat-symptom-reminder";
+export const SYMPTOM_SNOOZE_ACTION_ID = "salamat-symptom-snooze-5m";
+export const SYMPTOM_DISMISS_ACTION_ID = "salamat-symptom-dismiss-occurrence";
+export const SYMPTOM_SNOOZE_MINUTES = 5;
+/**
+ * Symptom reminders get at most ONE pre-armed follow-up, five minutes after
+ * the primary fire. It is a one-shot request, not the medication repeating
+ * nudge: completing, dismissing, snoozing or opening the entry cancels it,
+ * and nothing re-arms it after it fires.
+ */
+export const MAX_SYMPTOM_UNATTENDED_RETRIES = 1;
+const SYMPTOM_ACTION_FINGERPRINT_KEY =
+  "salamat-symptom-notification-action-v1";
+const DEFAULT_NOTIFICATION_ACTION_IDENTIFIER =
+  "expo.modules.notifications.actions.DEFAULT";
+
+type SymptomNotificationKind = "primary" | "snooze" | "unattended_retry";
+
+export function isSymptomReminderOccurrence(
+  occurrence: ReminderOccurrence,
+): boolean {
+  return occurrence.reminder?.entity_type === "symptom_plan";
+}
+
+function reminderMetadata(occurrence: ReminderOccurrence): Record<string, any> {
+  return (
+    occurrence.reminder?.metadata ??
+    occurrence.reminder?.schedule_config?.metadata ??
+    {}
+  );
+}
+
+function isPendingOccurrence(occurrence: ReminderOccurrence): boolean {
+  const status = String(occurrence.status).toUpperCase();
+  return status === "PENDING" || status === "DUE";
+}
+
+function symptomDeepLink(occurrence: ReminderOccurrence): string {
+  const params: string[] = [];
+  if (occurrence.patient_id) {
+    params.push(`patientId=${encodeURIComponent(occurrence.patient_id)}`);
+  }
+  if (occurrence.reminder?.entity_id) {
+    params.push(
+      `planId=${encodeURIComponent(occurrence.reminder.entity_id)}`,
+    );
+  }
+  const query = params.length ? `?${params.join("&")}` : "";
+  return `salamat://today/symptom/${encodeURIComponent(
+    occurrence.occurrence_id,
+  )}${query}`;
+}
+
+let symptomCategoryRegistration: Promise<void> | null = null;
+
+/**
+ * Register the two explicit symptom actions. Registration is idempotent in
+ * Expo and is memoized here so every reconcile pass does not rewrite the
+ * same category. Both actions intentionally keep the app in the background;
+ * opening the entry remains the default notification tap.
+ */
+export function ensureSymptomNotificationCategory(): Promise<void> {
+  if (!areLocalNotificationsActive()) return Promise.resolve();
+  if (symptomCategoryRegistration) return symptomCategoryRegistration;
+
+  const Notifications = loadNotificationsModule() as any;
+  if (typeof Notifications.setNotificationCategoryAsync !== "function") {
+    return Promise.resolve();
+  }
+  const registration: Promise<void> = Notifications.setNotificationCategoryAsync(
+    SYMPTOM_NOTIFICATION_CATEGORY_ID,
+    [
+      {
+        identifier: SYMPTOM_SNOOZE_ACTION_ID,
+        buttonTitle: "۵ دقیقه دیگر",
+        options: { opensAppToForeground: false },
+      },
+      {
+        identifier: SYMPTOM_DISMISS_ACTION_ID,
+        buttonTitle: "رد این نوبت",
+        options: { opensAppToForeground: false },
+      },
+    ],
+  )
+    .then(() => undefined)
+    .catch(() => undefined);
+  symptomCategoryRegistration = registration;
+  return registration;
+}
 
 /**
  * Per-medication critical opt-in, carried on the occurrence's reminder
@@ -97,8 +195,29 @@ function channelIdForOccurrence(occurrence: ReminderOccurrence): string {
  * critical flag is part of the drift check — toggling critical must re-arm
  * a future dose even when its fire instant does not move.
  */
-function notificationDataForOccurrence(occurrence: ReminderOccurrence) {
-  const metadata = occurrence.reminder?.metadata ?? {};
+function notificationDataForOccurrence(
+  occurrence: ReminderOccurrence,
+  kind: SymptomNotificationKind = "primary",
+) {
+  const metadata = reminderMetadata(occurrence);
+
+  if (isSymptomReminderOccurrence(occurrence)) {
+    return {
+      entity_type: "symptom_plan",
+      occurrence_id: occurrence.occurrence_id,
+      patient_id: occurrence.patient_id,
+      symptom_plan_id: occurrence.reminder?.entity_id,
+      deep_link: symptomDeepLink(occurrence),
+      notification_kind: kind,
+      medication_plan_id: undefined,
+      local_reminder_id:
+        typeof metadata.local_reminder_id === "string"
+          ? metadata.local_reminder_id
+          : undefined,
+      critical_reminder_enabled: false,
+    };
+  }
+
   return {
     entity_type: "medication",
     occurrence_id: occurrence.occurrence_id,
@@ -118,6 +237,19 @@ function notificationDataForOccurrence(occurrence: ReminderOccurrence) {
 
 /** Title/body for one occurrence, honouring the privacy setting. */
 export function buildReminderContent(occurrence: ReminderOccurrence, hideName: boolean) {
+  if (isSymptomReminderOccurrence(occurrence)) {
+    // Never put symptom names on a lock screen. The backend metadata title
+    // is a generic localized subject; the fallback is equally non-clinical.
+    const metadata = reminderMetadata(occurrence);
+    return {
+      title:
+        typeof metadata.title === "string" && metadata.title
+          ? metadata.title
+          : "یادآوری ثبت حال و علائم",
+      body: "زمان ثبت حال و علائم فرارسیده است.",
+    };
+  }
+
   const medicationName = occurrence.reminder?.entity?.custom_name ?? null;
 
   if (hideName || !medicationName) {
@@ -160,10 +292,17 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
   }
 
   const content = buildReminderContent(occurrence, settings.notifications.hide_medication_name);
+  const isSymptom = isSymptomReminderOccurrence(occurrence);
+  if (isSymptom) {
+    await ensureSymptomNotificationCategory();
+  }
 
   await Notifications.scheduleNotificationAsync({
     content: {
       ...content,
+      ...(isSymptom
+        ? { categoryIdentifier: SYMPTOM_NOTIFICATION_CATEGORY_ID }
+        : null),
       // iOS: request the time-sensitive interruption level for a critical
       // medication. This is a request, not a guarantee — without the
       // entitlement in a rebuilt binary, or with the user's Focus settings
@@ -184,7 +323,54 @@ export async function scheduleLocalNotificationForOccurrence(occurrence: Reminde
     identifier: identifierFor(occurrence.occurrence_id),
   });
 
-  await syncRepeatingNudge(occurrence, triggerDate);
+  if (isSymptom) {
+    // Symptoms deliberately do not inherit the medication repeating nudge.
+    // Their policy is bounded: a single one-shot follow-up five minutes
+    // later, replaced/cancelled by any explicit interaction below.
+    await Notifications.cancelScheduledNotificationAsync(
+      nudgeIdentifierFor(occurrence.occurrence_id),
+    ).catch(() => undefined);
+    await syncSymptomUnattendedRetry(occurrence, triggerDate);
+  } else {
+    await syncRepeatingNudge(occurrence, triggerDate);
+  }
+}
+
+/** Arm (or replace) the single bounded symptom follow-up at primary + 5m. */
+async function syncSymptomUnattendedRetry(
+  occurrence: ReminderOccurrence,
+  firstDue: Date,
+) {
+  const Notifications = loadNotificationsModule();
+  const identifier = unattendedRetryIdentifierFor(occurrence.occurrence_id);
+  await Notifications.cancelScheduledNotificationAsync(identifier).catch(
+    () => undefined,
+  );
+
+  const retryDate = new Date(
+    firstDue.getTime() + SYMPTOM_SNOOZE_MINUTES * 60_000,
+  );
+  if (retryDate.getTime() <= Date.now()) return;
+
+  await ensureSymptomNotificationCategory();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      ...buildReminderContent(
+        occurrence,
+        useSettingsStore.getState().notifications.hide_medication_name,
+      ),
+      categoryIdentifier: SYMPTOM_NOTIFICATION_CATEGORY_ID,
+      data: notificationDataForOccurrence(occurrence, "unattended_retry"),
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: retryDate,
+      ...(Platform.OS === "android"
+        ? { channelId: channelIdForOccurrence(occurrence) }
+        : null),
+    },
+    identifier,
+  });
 }
 
 /**
@@ -256,12 +442,16 @@ export async function cancelLocalNotificationForOccurrence(occurrenceId: string)
   if (!areLocalNotificationsActive()) return;
 
   const Notifications = loadNotificationsModule();
-  await Notifications.cancelScheduledNotificationAsync(identifierFor(occurrenceId)).catch(
-    () => undefined,
-  );
-  await Notifications.cancelScheduledNotificationAsync(nudgeIdentifierFor(occurrenceId)).catch(
-    () => undefined,
-  );
+  for (const identifier of [
+    identifierFor(occurrenceId),
+    nudgeIdentifierFor(occurrenceId),
+    snoozeIdentifierFor(occurrenceId),
+    unattendedRetryIdentifierFor(occurrenceId),
+  ]) {
+    await Notifications.cancelScheduledNotificationAsync(identifier).catch(
+      () => undefined,
+    );
+  }
 }
 
 /**
@@ -312,10 +502,29 @@ function heldPresentationDiffers(
   if (!held) return true;
   const desiredCritical = isCriticalReminderOccurrence(occurrence);
   const content = held.content as
-    | { data?: { critical_reminder_enabled?: unknown } }
+    | {
+        categoryIdentifier?: unknown;
+        data?: {
+          critical_reminder_enabled?: unknown;
+          entity_type?: unknown;
+          notification_kind?: unknown;
+        };
+      }
     | undefined;
   if (content?.data?.critical_reminder_enabled !== desiredCritical) {
     return true;
+  }
+  if (isSymptomReminderOccurrence(occurrence)) {
+    // A symptom request armed before the action category existed has the
+    // right instant but no Snooze/Dismiss buttons and a medication payload.
+    // That is presentation drift and must be re-armed once.
+    if (
+      content?.categoryIdentifier !== SYMPTOM_NOTIFICATION_CATEGORY_ID ||
+      content.data?.entity_type !== "symptom_plan" ||
+      content.data?.notification_kind !== "primary"
+    ) {
+      return true;
+    }
   }
   if (Platform.OS === "android") {
     const trigger = held.trigger as { channelId?: unknown } | undefined;
@@ -376,6 +585,41 @@ function scheduledNotificationPlanId(item: {
     : undefined;
 }
 
+function symptomAuxiliaryOccurrenceId(identifier: string): string | null {
+  for (const prefix of [
+    `${REMINDER_ID_PREFIX}snooze-`,
+    `${REMINDER_ID_PREFIX}retry-`,
+  ]) {
+    if (identifier.startsWith(prefix)) {
+      return identifier.slice(prefix.length) || null;
+    }
+  }
+  return null;
+}
+
+/**
+ * A just-fired symptom occurrence disappears from the future scheduling
+ * window while its +5m snooze/retry is still legitimately armed. Preserve
+ * only that near-future auxiliary request during an authoritative prune;
+ * a far-future or unreadable auxiliary remains sweepable, and an occurrence
+ * this pass explicitly lists as no longer pending always wins.
+ */
+function isNearFutureSymptomAuxiliary(
+  item: { identifier: string; trigger?: unknown },
+  terminalOccurrenceIds: ReadonlySet<string>,
+): boolean {
+  const occurrenceId = symptomAuxiliaryOccurrenceId(item.identifier);
+  if (!occurrenceId || terminalOccurrenceIds.has(occurrenceId)) return false;
+  const instant = scheduledTriggerInstant(item.trigger);
+  if (!instant) return false;
+  const now = Date.now();
+  return (
+    instant.getTime() > now &&
+    instant.getTime() <=
+      now + SYMPTOM_SNOOZE_MINUTES * 60_000 + DRIFT_TOLERANCE_MS
+  );
+}
+
 export type LocalNotificationAvailability =
   | "available"
   | "unavailable"
@@ -413,6 +657,11 @@ export async function reconcileLocalNotifications(
   const scheduledByIdentifier = new Map(scheduled.map((item) => [item.identifier, item]));
   const scheduledIds = new Set(scheduledByIdentifier.keys());
   const kept = new Set<string>();
+  const terminalListedOccurrenceIds = new Set(
+    occurrences
+      .filter((occurrence) => !isPendingOccurrence(occurrence))
+      .map((occurrence) => occurrence.occurrence_id),
+  );
 
   // Nearest-first selection within the OS request budget. Later occurrences
   // are picked up by the next foreground/window reconciliation as nearer
@@ -428,6 +677,8 @@ export async function reconcileLocalNotifications(
     occurrences.flatMap((occurrence) => [
       identifierFor(occurrence.occurrence_id),
       nudgeIdentifierFor(occurrence.occurrence_id),
+      snoozeIdentifierFor(occurrence.occurrence_id),
+      unattendedRetryIdentifierFor(occurrence.occurrence_id),
     ]),
   );
   const prunePlanIds = new Set(options.prunePlanIds ?? []);
@@ -435,6 +686,11 @@ export async function reconcileLocalNotifications(
     if (listedIdentifiers.has(item.identifier)) return false;
     if (!item.identifier.startsWith(REMINDER_ID_PREFIX)) return true;
     if (options.pruneUnlisted === false) return true;
+    if (
+      isNearFutureSymptomAuxiliary(item, terminalListedOccurrenceIds)
+    ) {
+      return true;
+    }
     if (options.pruneOnlyLocalOccurrences !== true) return false;
     if (isLocalOccurrenceNotification(item.identifier)) return false;
     const planId = scheduledNotificationPlanId(item);
@@ -444,49 +700,83 @@ export async function reconcileLocalNotifications(
     0,
     MAX_LOCAL_NOTIFICATION_REQUESTS - reservedRequests,
   );
-  const maxOccurrences = Math.floor(
-    availableRequests / requestsPerOccurrence,
-  );
   const seenOccurrenceIds = new Set<string>();
-  const armingOrder = occurrences
+  const sortedCandidates = occurrences
     .filter((occurrence) => {
       if (seenOccurrenceIds.has(occurrence.occurrence_id)) return false;
       seenOccurrenceIds.add(occurrence.occurrence_id);
-      const stillPending =
-        occurrence.status === "PENDING" || occurrence.status === "DUE";
-      return stillPending && pendingTriggerDate(occurrence) !== null;
+      return isPendingOccurrence(occurrence) && pendingTriggerDate(occurrence) !== null;
     })
     .sort(
       (a, b) =>
         (pendingTriggerDate(a)?.getTime() ?? 0) -
         (pendingTriggerDate(b)?.getTime() ?? 0),
-    )
-    .slice(0, maxOccurrences);
+    );
+  const armingOrder: ReminderOccurrence[] = [];
+  let remainingRequests = availableRequests;
+  for (const occurrence of sortedCandidates) {
+    // Symptom = primary + its one bounded retry. Medication keeps its
+    // existing primary (+ optional repeating nudge) cost.
+    const cost = isSymptomReminderOccurrence(occurrence)
+      ? 1 + MAX_SYMPTOM_UNATTENDED_RETRIES
+      : requestsPerOccurrence;
+    if (cost > remainingRequests) continue;
+    armingOrder.push(occurrence);
+    remainingRequests -= cost;
+  }
   const armingIds = new Set(armingOrder.map((o) => o.occurrence_id));
 
   for (const occurrence of occurrences) {
     const identifier = identifierFor(occurrence.occurrence_id);
     const nudge = nudgeIdentifierFor(occurrence.occurrence_id);
-    const stillPending = occurrence.status === "PENDING" || occurrence.status === "DUE";
+    const snooze = snoozeIdentifierFor(occurrence.occurrence_id);
+    const retry = unattendedRetryIdentifierFor(occurrence.occurrence_id);
+    const stillPending = isPendingOccurrence(occurrence);
+    const isSymptom = isSymptomReminderOccurrence(occurrence);
 
     if (!stillPending) {
-      // Both the original and the repeating follow-up must go: a lone leftover
-      // nudge is the notification the user cannot explain and cannot stop.
-      if (scheduledIds.has(identifier) || scheduledIds.has(nudge)) {
+      // The original and every follow-up must go: a lone leftover nudge,
+      // snooze or retry is the notification the user cannot explain and
+      // cannot stop from the occurrence itself.
+      if (
+        scheduledIds.has(identifier) ||
+        scheduledIds.has(nudge) ||
+        scheduledIds.has(snooze) ||
+        scheduledIds.has(retry)
+      ) {
         await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
       }
       continue;
     }
 
     const triggerDate = pendingTriggerDate(occurrence);
-    if (!triggerDate) continue;
+    if (!triggerDate) {
+      // The primary has fired/is due. Its symptom snooze or single retry
+      // may still be legitimately armed a few minutes out; Today can see
+      // this past-due pending row even though the future window cannot.
+      if (isSymptom) {
+        for (const auxiliaryId of [snooze, retry]) {
+          const auxiliaryInstant = scheduledTriggerInstant(
+            scheduledByIdentifier.get(auxiliaryId)?.trigger,
+          );
+          if (auxiliaryInstant && auxiliaryInstant.getTime() > Date.now()) {
+            kept.add(auxiliaryId);
+          }
+        }
+      }
+      continue;
+    }
     // Beyond the platform budget for this pass. With pruneUnlisted the sweep
     // below also removes any older OS entry for it; the next window arms it
     // when it is among the nearest remaining occurrences.
     if (!armingIds.has(occurrence.occurrence_id)) continue;
 
     kept.add(identifier);
-    kept.add(nudge);
+    if (isSymptom) {
+      kept.add(retry);
+    } else {
+      kept.add(nudge);
+    }
 
     // Idempotent AND drift-correct: an identifier the OS already holds is left
     // alone ONLY while its fire instant still matches the occurrence. An
@@ -500,6 +790,30 @@ export async function reconcileLocalNotifications(
     if (drifted) {
       await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
       await scheduleLocalNotificationForOccurrence(occurrence);
+    } else if (isSymptom) {
+      // A correct primary with a missing/drifted bounded retry (app update,
+      // partial OS state) gets exactly its one retry restored here.
+      const expectedRetryTime =
+        triggerDate.getTime() + SYMPTOM_SNOOZE_MINUTES * 60_000;
+      const heldRetryInstant = scheduledTriggerInstant(
+        scheduledByIdentifier.get(retry)?.trigger,
+      );
+      if (
+        !heldRetryInstant ||
+        Math.abs(heldRetryInstant.getTime() - expectedRetryTime) >
+          DRIFT_TOLERANCE_MS
+      ) {
+        await syncSymptomUnattendedRetry(occurrence, triggerDate);
+      }
+    }
+  }
+
+  // A just-fired symptom occurrence may be absent from this future window
+  // while its one snooze/retry is minutes away. Preserve only that bounded
+  // near-future auxiliary; explicit terminal rows above have already won.
+  for (const item of scheduled) {
+    if (isNearFutureSymptomAuxiliary(item, terminalListedOccurrenceIds)) {
+      kept.add(item.identifier);
     }
   }
 
@@ -527,6 +841,206 @@ export async function reconcileLocalNotifications(
   return { armedOccurrenceIds: [...armingIds] };
 }
 
+interface NotificationResponseLike {
+  actionIdentifier?: unknown;
+  notification?: {
+    date?: unknown;
+    request?: {
+      identifier?: unknown;
+      content?: {
+        title?: unknown;
+        body?: unknown;
+        categoryIdentifier?: unknown;
+        data?: unknown;
+      };
+    };
+  };
+}
+
+type SymptomNotificationPayload = Record<string, unknown> & {
+  entity_type?: unknown;
+  occurrence_id?: unknown;
+  patient_id?: unknown;
+  symptom_plan_id?: unknown;
+  deep_link?: unknown;
+};
+
+export type SymptomNotificationDismissHandler = (args: {
+  occurrenceId: string;
+  payload: SymptomNotificationPayload;
+}) => void | Promise<void>;
+
+let registeredSymptomDismissHandler:
+  | SymptomNotificationDismissHandler
+  | undefined;
+
+function symptomResponsePayload(
+  response: NotificationResponseLike,
+): SymptomNotificationPayload | null {
+  const data = response.notification?.request?.content?.data;
+  if (!data || typeof data !== "object") return null;
+  const payload = data as SymptomNotificationPayload;
+  const isSymptom =
+    payload.entity_type === "symptom_plan" ||
+    response.notification?.request?.content?.categoryIdentifier ===
+      SYMPTOM_NOTIFICATION_CATEGORY_ID;
+  if (!isSymptom || typeof payload.occurrence_id !== "string") return null;
+  return payload.occurrence_id ? payload : null;
+}
+
+{}function symptomActionFingerprint(
+  response: NotificationResponseLike,
+  payload: SymptomNotificationPayload,
+  actionIdentifier: string,
+): string {
+  const request = response.notification?.request;
+  return JSON.stringify([
+    payload.occurrence_id,
+    typeof request?.identifier === "string" ? request.identifier : null,
+    typeof response.notification?.date === "number" ||
+    typeof response.notification?.date === "string"
+      ? response.notification.date
+      : null,
+    actionIdentifier,
+  ]);
+}
+
+async function hasHandledSymptomAction(
+  fingerprint: string,
+): Promise<boolean> {
+  try {
+    return (
+      (await SecureStore.getItemAsync(SYMPTOM_ACTION_FINGERPRINT_KEY)) ===
+      fingerprint
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function markHandledSymptomAction(fingerprint: string): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(
+      SYMPTOM_ACTION_FINGERPRINT_KEY,
+      fingerprint,
+    );
+  } catch {
+    // Deterministic notification/queue keys remain the second line of
+    // defence when secure storage is unavailable.
+  }
+}
+
+async function claimSymptomSnoozeResponse(fingerprint: string): Promise<boolean> {
+  if (await hasHandledSymptomAction(fingerprint)) return false;
+  await markHandledSymptomAction(fingerprint);
+  return true;
+}
+
+async function dismissPresentedNotification(identifier: unknown): Promise<void> {
+  if (typeof identifier !== "string" || !identifier) return;
+  const Notifications = loadNotificationsModule() as any;
+  if (typeof Notifications.dismissNotificationAsync === "function") {
+    await Notifications.dismissNotificationAsync(identifier).catch(
+      () => undefined,
+    );
+  }
+}
+
+/**
+ * Handle the two explicit symptom notification actions.
+ *
+ * Snooze changes *only* this device's local notification timing: it cancels
+ * the one unattended retry and arms one deterministic +5m request. It never
+ * writes `override_time` and never touches the recurring plan. Dismiss is
+ * delegated to the bootstrap-registered occurrence SKIP handler (the layer
+ * that owns auth + the offline queue); it likewise affects only this
+ * occurrence. Keeping that dependency injected preserves this module's
+ * startup isolation — importing the queue here pulled `uuid`/SecureStore
+ * into every notification consumer and test.
+ */
+export async function handleSymptomNotificationAction(
+  response: NotificationResponseLike,
+  onDismiss: SymptomNotificationDismissHandler | undefined =
+    registeredSymptomDismissHandler,
+): Promise<boolean> {
+  const actionIdentifier =
+    typeof response.actionIdentifier === "string"
+      ? response.actionIdentifier
+      : null;
+  if (
+    actionIdentifier !== SYMPTOM_SNOOZE_ACTION_ID &&
+    actionIdentifier !== SYMPTOM_DISMISS_ACTION_ID
+  ) {
+    return false;
+  }
+
+  const payload = symptomResponsePayload(response);
+  if (!payload) return true;
+  const occurrenceId = payload.occurrence_id as string;
+  const request = response.notification?.request;
+  const Notifications = loadNotificationsModule();
+
+  if (actionIdentifier === SYMPTOM_SNOOZE_ACTION_ID) {
+    const claimed = await claimSymptomSnoozeResponse(
+      symptomActionFingerprint(response, payload, actionIdentifier),
+    );
+    if (!claimed) return true;
+
+    await ensureSymptomNotificationCategory();
+    await Notifications.cancelScheduledNotificationAsync(
+      unattendedRetryIdentifierFor(occurrenceId),
+    ).catch(() => undefined);
+    await Notifications.cancelScheduledNotificationAsync(
+      snoozeIdentifierFor(occurrenceId),
+    ).catch(() => undefined);
+
+    const settings = useSettingsStore.getState();
+    if (Platform.OS === "android") {
+      await syncReminderChannel(
+        settings.notifications,
+        settings.local.reminder_sound,
+      ).catch(() => undefined);
+    }
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title:
+          typeof request?.content?.title === "string" && request.content.title
+            ? request.content.title
+            : "یادآوری ثبت حال و علائم",
+        body:
+          typeof request?.content?.body === "string" && request.content.body
+            ? request.content.body
+            : "زمان ثبت حال و علائم فرارسیده است.",
+        categoryIdentifier: SYMPTOM_NOTIFICATION_CATEGORY_ID,
+        data: { ...payload, notification_kind: "snooze" },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(Date.now() + SYMPTOM_SNOOZE_MINUTES * 60_000),
+        ...(Platform.OS === "android"
+          ? { channelId: REMINDER_CHANNEL_ID }
+          : null),
+      },
+      identifier: snoozeIdentifierFor(occurrenceId),
+    });
+    await dismissPresentedNotification(request?.identifier);
+    return true;
+  }
+
+  const fingerprint = symptomActionFingerprint(
+    response,
+    payload,
+    actionIdentifier,
+  );
+  if (!(await hasHandledSymptomAction(fingerprint))) {
+    await onDismiss?.({ occurrenceId, payload });
+  }
+  await cancelLocalNotificationForOccurrence(occurrenceId);
+  await markHandledSymptomAction(fingerprint);
+  await dismissPresentedNotification(request?.identifier);
+  return true;
+}
+
 /**
  * Notification tap → the deep link the payload carries.
  *
@@ -542,48 +1056,115 @@ export async function reconcileLocalNotifications(
  * navigation mechanism, and a stale/failed link resolves to the app simply
  * opening (never a crash, never a dead screen).
  */
-export function installNotificationTapRouting(): () => void {
+export function installNotificationTapRouting(
+  options: {
+    onSymptomDismiss?: SymptomNotificationDismissHandler;
+  } = {},
+): () => void {
   // TEMPORARILY DISABLED (Expo Go) — no local notification can fire while the
   // runtime gate is closed, so there is nothing to route. The bootstrap keeps
   // its exact contract: a no-op uninstaller is returned.
   if (!areLocalNotificationsActive()) return () => undefined;
 
+  registeredSymptomDismissHandler = options.onSymptomDismiss;
   const Notifications = loadNotificationsModule();
+  void ensureSymptomNotificationCategory();
   let lastHandledAt = 0;
 
   const route = (data: unknown) => {
     if (!data || typeof data !== "object") return;
-    const payload = data as { deep_link?: unknown; occurrence_id?: unknown };
+    const payload = data as SymptomNotificationPayload & {
+      deep_link?: unknown;
+      occurrence_id?: unknown;
+    };
+    let fallback: string | null = null;
+    if (typeof payload.occurrence_id === "string" && payload.occurrence_id) {
+      if (payload.entity_type === "symptom_plan") {
+        const params: string[] = [];
+        if (typeof payload.patient_id === "string") {
+          params.push(`patientId=${encodeURIComponent(payload.patient_id)}`);
+        }
+        if (typeof payload.symptom_plan_id === "string") {
+          params.push(
+            `planId=${encodeURIComponent(payload.symptom_plan_id)}`,
+          );
+        }
+        fallback = `salamat://today/symptom/${encodeURIComponent(
+          payload.occurrence_id,
+        )}${params.length ? `?${params.join("&")}` : ""}`;
+      } else {
+        fallback = `salamat://today/reminder/${payload.occurrence_id}`;
+      }
+    }
     const target =
       typeof payload.deep_link === "string" && payload.deep_link
         ? payload.deep_link
-        : typeof payload.occurrence_id === "string" && payload.occurrence_id
-          ? `salamat://today/reminder/${payload.occurrence_id}`
-          : null;
+        : fallback;
     if (!target) return;
     void Linking.openURL(target).catch(() => undefined);
   };
 
+  const handleResponse = (response: NotificationResponseLike) => {
+    const actionIdentifier =
+      typeof response.actionIdentifier === "string"
+        ? response.actionIdentifier
+        : null;
+    if (
+      actionIdentifier === SYMPTOM_SNOOZE_ACTION_ID ||
+      actionIdentifier === SYMPTOM_DISMISS_ACTION_ID
+    ) {
+      void handleSymptomNotificationAction(response).catch(() => undefined);
+      return;
+    }
+    // Unknown custom actions / OS swipe-dismiss responses are not a default
+    // tap and must not route (or silently skip an occurrence).
+    if (
+      actionIdentifier &&
+      actionIdentifier !== DEFAULT_NOTIFICATION_ACTION_IDENTIFIER
+    ) {
+      return;
+    }
+
+    // One tap, one route: the listener and the cold-start read can observe
+    // the same response within the same instant on some SDK paths.
+    const now = Date.now();
+    if (now - lastHandledAt < 1_000) return;
+    lastHandledAt = now;
+
+    // Opening a symptom entry is interaction, so its pre-armed unattended
+    // follow-up no longer has grounds to fire. A snooze, if one somehow
+    // exists, was an explicit later request and is intentionally left.
+    const symptomPayload = symptomResponsePayload(response);
+    if (symptomPayload) {
+      void Notifications.cancelScheduledNotificationAsync(
+        unattendedRetryIdentifierFor(symptomPayload.occurrence_id as string),
+      ).catch(() => undefined);
+    }
+    route(response.notification?.request?.content?.data);
+  };
+
   const subscription = Notifications.addNotificationResponseReceivedListener(
-    (response: { notification?: { request?: { content?: { data?: unknown } } } }) => {
-      // One tap, one route: the listener and the cold-start read can observe
-      // the same response within the same instant on some SDK paths.
-      const now = Date.now();
-      if (now - lastHandledAt < 1_000) return;
-      lastHandledAt = now;
-      route(response?.notification?.request?.content?.data);
-    },
+    handleResponse as any,
   );
 
-  void (Notifications as { getLastNotificationResponseAsync?: () => Promise<{ notification?: { request?: { content?: { data?: unknown } } } | null }> })
+  void (Notifications as {
+    getLastNotificationResponseAsync?: () => Promise<
+      NotificationResponseLike | null
+    >;
+  })
     .getLastNotificationResponseAsync?.()
     .then((response) => {
       if (!response) return;
-      route(response.notification?.request?.content?.data);
+      handleResponse(response);
     })
     .catch(() => undefined);
 
-  return () => subscription.remove();
+  return () => {
+    if (registeredSymptomDismissHandler === options.onSymptomDismiss) {
+      registeredSymptomDismissHandler = undefined;
+    }
+    subscription.remove();
+  };
 }
 
 /**
