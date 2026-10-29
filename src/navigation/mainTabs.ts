@@ -1,20 +1,32 @@
-import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { I18nManager } from "react-native";
 
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Routes } from "./routes";
 import type { MainTabParamList } from "./types";
 
-type IconName = ComponentProps<typeof Ionicons>["name"];
+/**
+ * Icons come from `AppIcon` (lucide, the app's single icon library) instead of
+ * the legacy Ionicons pair: one outline family, one 22pt geometry, and the
+ * SAME glyph in both states — only the colour changes. The old filled/outline
+ * swap moved the icon's own edges on every tab press, which is exactly the
+ * kind of state-driven layout change the bar must not have.
+ */
+type IconName = ComponentProps<typeof AppIcon>["name"];
 
 export type MainTabRoute = keyof MainTabParamList;
 
 export type MainTabConfig = {
   /** Route name in the tab navigator. */
   route: MainTabRoute;
-  /** Persian label, as it appears under the icon. */
+  /** Persian label, used under the icon or as the accessible name. */
   label: string;
-  icon: { focused: IconName; blurred: IconName };
+  icon: IconName;
+  /**
+   * The destination renders the YARA wordmark instead of an icon + label.
+   * Only the home destination does this — it is the app's front door.
+   */
+  wordmark?: boolean;
 };
 
 /**
@@ -37,23 +49,26 @@ export type MainTabConfig = {
 export const MAIN_TABS: readonly MainTabConfig[] = [
   {
     route: Routes.Tabs.Today,
+    // The word is still the destination's name (screen readers, deep links,
+    // dev menus); the bar shows the brand wordmark in its place.
     label: "امروز",
-    icon: { focused: "calendar", blurred: "calendar-outline" },
+    icon: "CalendarDays",
+    wordmark: true,
   },
   {
     route: Routes.Tabs.Support,
     label: "پشتیبانی",
-    icon: { focused: "heart", blurred: "heart-outline" },
+    icon: "LifeBuoy",
   },
   {
     route: Routes.Tabs.Treatment,
     label: "درمان",
-    icon: { focused: "medical", blurred: "medical-outline" },
+    icon: "Stethoscope",
   },
   {
     route: Routes.Tabs.Profile,
     label: "پروفایل",
-    icon: { focused: "person", blurred: "person-outline" },
+    icon: "UserRound",
   },
 ];
 
@@ -67,14 +82,17 @@ export const MAIN_TAB_BAR_DIRECTION: "row" | "row-reverse" = I18nManager.isRTL
   : "row-reverse";
 
 /**
- * Focused icon for one tab.
+ * The glyph for one tab.
  *
- * `route` is a plain string because the caller is React Navigation's
- * `screenOptions({ route })`, whose `route.name` is not narrowed to this bar's
- * keys; the fallback keeps an unexpected name from rendering a broken glyph.
+ * `route` is a plain string because the caller is React Navigation's state,
+ * whose `route.name` is not narrowed to this bar's keys; the fallback keeps an
+ * unexpected name from rendering nothing at all.
+ *
+ * `focused` is accepted (callers pass it) but no longer changes the glyph: the
+ * active state is expressed by colour alone, so the icon's geometry is
+ * identical in both states (P4-25 / bar-stability rule).
  */
-export function mainTabIcon(route: string, focused: boolean): IconName {
+export function mainTabIcon(route: string): IconName {
   const tab = MAIN_TABS.find((entry) => entry.route === route);
-  if (!tab) return focused ? "ellipse" : "ellipse-outline";
-  return focused ? tab.icon.focused : tab.icon.blurred;
+  return tab?.icon ?? "Circle";
 }

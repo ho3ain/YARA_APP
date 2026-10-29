@@ -1,6 +1,7 @@
 import type { AppTheme } from "@/src/theme/types";
 import React, { useCallback, useMemo } from "react";
 import { StyleSheet, View, Pressable } from "react-native";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { SwipePager } from "@/src/components/motion/SwipePager";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -139,21 +140,6 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
         <AppText variant="bodyMd" weight="bold" align="center">
           {monthLabel}
         </AppText>
-        {!isToday ? (
-          <Pressable
-            onPress={onGoToToday}
-            accessibilityRole="button"
-            accessibilityLabel="رفتن به امروز"
-            style={({ pressed }) => [
-              styles.todayButton,
-              pressed && { opacity: theme.motion.pressed.opacity },
-            ]}
-          >
-            <AppText variant="captionMd" color="primary" weight="medium">
-              رفتن به امروز
-            </AppText>
-          </Pressable>
-        ) : null}
       </View>
 
       <SwipePager
@@ -173,6 +159,34 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
         current={renderWeek(0)}
         next={renderWeek(1)}
       />
+
+      {/*
+        BELOW the strip, never above it: the shortcut is a footer of the day
+        picker (a way back to the strip's own default), so it follows the days.
+      */}
+      {!isToday ? (
+        <View style={styles.footer}>
+          <Pressable
+            onPress={onGoToToday}
+            accessibilityRole="button"
+            accessibilityLabel="رفتن به امروز"
+            testID="today-week-return"
+            style={({ pressed }) => [
+              styles.todayButton,
+              pressed && { opacity: theme.motion.pressed.opacity },
+            ]}
+          >
+            <AppIcon
+              name="CalendarCheck"
+              size={theme.icons.sm}
+              color={theme.colors.action.primary}
+            />
+            <AppText variant="captionMd" color="primary" weight="medium">
+              رفتن به امروز
+            </AppText>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -213,7 +227,14 @@ const createStyles = (theme: AppTheme) =>
     dayName: {
       marginBottom: theme.spacing.xs,
     },
+    footer: {
+      alignItems: "center",
+      paddingTop: theme.spacing.xs,
+    },
     todayButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xxs,
       paddingHorizontal: theme.spacing.md,
       borderRadius: theme.radius.pill,

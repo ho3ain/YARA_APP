@@ -103,6 +103,26 @@ describe("PersianWeekCalendar", () => {
     expect(prev.getDate()).toBe(3);
   });
 
+  it("puts «رفتن به امروز» BELOW the strip, never above it", () => {
+    renderStrip();
+
+    // Document order across the whole rendered strip: the swipeable week
+    // comes first, the «رفتن به امروز» shortcut follows it (so it sits below).
+    const order: string[] = [];
+    const walk = (node: unknown): void => {
+      if (!node || typeof node !== "object") return;
+      const el = node as { props?: { testID?: string }; children?: unknown[] };
+      if (el.props?.testID) order.push(el.props.testID);
+      for (const child of el.children ?? []) walk(child);
+    };
+    walk((screen as unknown as { toJSON: () => unknown }).toJSON());
+
+    const stripIndex = order.indexOf("today-week-strip");
+    const returnIndex = order.indexOf("today-week-return");
+    expect(stripIndex).toBeGreaterThanOrEqual(0);
+    expect(returnIndex).toBeGreaterThan(stripIndex);
+  });
+
   it("offers a way back to today only when today is not selected", () => {
     const { onGoToToday } = renderStrip();
     fireEvent.press(screen.getByLabelText("رفتن به امروز"));

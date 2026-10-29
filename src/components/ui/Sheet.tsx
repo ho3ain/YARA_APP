@@ -354,7 +354,13 @@ type Theme = ReturnType<typeof useAppTheme>;
 const handleThemeStyles = (theme: Theme) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    flexEnd: { justifyContent: "flex-end" },
+    /**
+     * The bottom anchor. `flex: 1` is the load-bearing half: without it the
+     * container takes its content's height, `justifyContent: "flex-end"` has no
+     * free space to distribute, and the sheet renders at the TOP of the modal.
+     * (This was the "popup opens at the top of the screen" defect.)
+     */
+    flexEnd: { flex: 1, justifyContent: "flex-end" },
     flexBody: { flexGrow: 1 },
     flexTitle: { flex: 1 },
     body: { flexGrow: 1 },

@@ -46,25 +46,31 @@ describe("MAIN_TABS", () => {
     }
   });
 
-  it("gives every tab its own icon pair", () => {
-    const focused = MAIN_TABS.map((tab) => tab.icon.focused);
-    const blurred = MAIN_TABS.map((tab) => tab.icon.blurred);
-    expect(new Set(focused).size).toBe(MAIN_TABS.length);
-    expect(focused).toEqual(["calendar", "heart", "medical", "person"]);
-    // The blurred variant of each icon is the same glyph, in its outline form.
-    expect(blurred).toEqual(focused.map((name) => `${name}-outline`));
+  it("gives every tab its own icon from the app's one icon library", () => {
+    const icons = MAIN_TABS.map((tab) => tab.icon);
+    expect(new Set(icons).size).toBe(MAIN_TABS.length);
+    // lucide (AppIcon) — one outline family, no filled/outline pair.
+    expect(icons).toEqual(["CalendarDays", "LifeBuoy", "Stethoscope", "UserRound"]);
+  });
+
+  it("marks only the home destination as the brand wordmark", () => {
+    expect(MAIN_TABS.filter((tab) => tab.wordmark).map((tab) => tab.route)).toEqual([
+      Routes.Tabs.Today,
+    ]);
   });
 });
 
 describe("mainTabIcon", () => {
-  it("switches between the filled and outline glyph", () => {
-    expect(mainTabIcon(Routes.Tabs.Profile, true)).toBe("person");
-    expect(mainTabIcon(Routes.Tabs.Profile, false)).toBe("person-outline");
+  it("returns one glyph per destination — the active state is colour, not shape", () => {
+    expect(mainTabIcon(Routes.Tabs.Profile)).toBe("UserRound");
+    expect(mainTabIcon(Routes.Tabs.Treatment)).toBe("Stethoscope");
+    // Same answer twice: nothing about focus can change the icon's geometry.
+    expect(mainTabIcon(Routes.Tabs.Profile)).toBe(mainTabIcon(Routes.Tabs.Profile));
   });
 
-  it("falls back instead of crashing on a route that is not in the bar", () => {
-    expect(mainTabIcon(Routes.Tabs.Today, false)).toBe("calendar-outline");
-    expect(mainTabIcon("Today.Calendar", true)).toBe("ellipse");
+  it("falls back instead of rendering nothing on a route that is not in the bar", () => {
+    expect(mainTabIcon(Routes.Tabs.Today)).toBe("CalendarDays");
+    expect(mainTabIcon("Today.Calendar")).toBe("Circle");
   });
 });
 

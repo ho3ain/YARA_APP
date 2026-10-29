@@ -93,7 +93,10 @@ describe("BottomTabsNavigator", () => {
     const { toJSON } = renderBar();
     const texts = textOrder(toJSON());
 
-    const indices = MAIN_TABS.map((tab) => texts.indexOf(tab.label));
+    // The home destination shows the brand wordmark in place of its label
+    // (`MAIN_TABS[0].wordmark`); every other destination shows its label.
+    const surface = MAIN_TABS.map((tab) => (tab.wordmark ? "یارا" : tab.label));
+    const indices = surface.map((text) => texts.indexOf(text));
     expect(indices.every((index) => index >= 0)).toBe(true);
     expect(indices).toEqual([...indices].sort((a, b) => a - b));
   });
@@ -130,8 +133,9 @@ describe("Today tab unread badge (§28/A)", () => {
   it("carries the unread count on the Today tab when one exists", () => {
     mockUnreadCount = 3;
     const { toJSON } = renderBar();
-    // React Navigation renders the badge as the count text inside the tab.
+    // The badge is Persian numerals, like every other count in the app.
     const texts = textOrder(toJSON());
-    expect(texts).toContain("3");
+    expect(texts).toContain("۳");
+    expect(screen.getByLabelText("امروز، ۳ مورد خوانده‌نشده")).toBeTruthy();
   });
 });
