@@ -1,5 +1,5 @@
 /**
- * The hub's RTL structure.
+ * The account hub's RTL structure.
  *
  * This app has no `I18nManager.forceRTL` — every mirrored layout in it is built
  * by hand, out of `flexDirection: "row-reverse"` plus `ChevronLeft` ("forward"
@@ -8,6 +8,9 @@
  * thing an edit to a card breaks first: a row that quietly becomes a plain `row`
  * (correct only if the whole app were flipped), the avatar losing the leading
  * position, a meter filling from the wrong end, or a disclosure pointing right.
+ *
+ * The treatment summary is no longer part of this page, so its structural checks
+ * live with it in `features/treatment/components/treatmentProgressCard.rtl.test.tsx`.
  */
 
 import React from "react";
@@ -19,11 +22,10 @@ import { lightTheme } from "@/src/theme/light";
 import { useProStore } from "@/src/features/pro";
 
 import { ProfileEntryRow } from "./components/ProfileEntryRow";
+import { ProfileGroup } from "./components/ProfileGroup";
 import { ProfileIdentityCard } from "./components/ProfileIdentityCard";
 import { ProfileProCard } from "./components/ProfileProCard";
-import { ProfileProgressCard } from "./components/ProfileProgressCard";
 import type { ProfileIdentity } from "./hooks/useProfileIdentity";
-import type { ProfileProgressSummary } from "./utils/profileProgressSummary";
 
 // A factory may only close over `mock`-prefixed bindings (babel-plugin-jest-mock-
 // unavailable check), so the theme is reached through one.
@@ -70,25 +72,6 @@ const IDENTITY: ProfileIdentity = {
   memberSince: "۱۱ دی ۱۴۰۴",
 };
 
-const SUMMARY: ProfileProgressSummary = {
-  hasData: true,
-  windowLabel: "۳۰ روز اخیر",
-  adherence: { label: "مصرف‌شده", value: "۶۷ ٪" },
-  adherenceChart: null,
-  doses: { label: "رویداد", value: "۳" },
-  lastEntry: {
-    title: "متفورمین ۵۰۰",
-    when: "دیروز · ۰۹:۰۰",
-    status: { label: "مصرف شد", tone: "positive" },
-  },
-  activity: {
-    entries: 12,
-    monthLabel: "خرداد",
-    comparison: "۲۰٪ بیشتر از ماه پیش",
-    tone: "success",
-  },
-};
-
 /** Parent lookup over the host tree, so "the row this text sits in" is walkable. */
 function treeOf(toJSON: () => unknown) {
   const root = toJSON() as Node;
@@ -108,21 +91,12 @@ function treeOf(toJSON: () => unknown) {
     (StyleSheet.flatten(node?.props?.style as never) ?? {}) as Record<string, unknown>;
   const findText = (text: string) =>
     nodes.find((node) =>
-      (node.children ?? []).some((child) => child === text || child === `\u200e${text}\u200e`),
+      (node.children ?? []).some(
+        (child) => child === text || child === `\u200e${text}\u200e`,
+      ),
     );
 
   return { root, parents, styleOf, nodes, findText };
-}
-
-/** The container the given text is laid out in (`AppText` renders the Text). */
-function rowOf(
-  text: string,
-  helpers: ReturnType<typeof treeOf>,
-): { node: Node; style: Record<string, unknown> } {
-  const found = helpers.findText(text);
-  if (!found) throw new Error(`no node holding "${text}"`);
-  const row = helpers.parents.get(found)!;
-  return { node: row, style: helpers.styleOf(row) };
 }
 
 beforeEach(() => {
@@ -131,34 +105,6 @@ beforeEach(() => {
 });
 
 describe("the hub's mirrored structure", () => {
-  it("mirrors every row the hub itself lays out", () => {
-    const { toJSON } = render(
-      <ProfileProgressCard
-        state="ready"
-        summary={SUMMARY}
-        subjectName={null}
-        errorCopy={null}
-        unavailableReason={null}
-        onOpen={() => {}}
-        onRetry={() => {}}
-        onRecord={() => {}}
-      />,
-    );
-    const helpers = treeOf(toJSON);
-
-    const directions = helpers.nodes
-      .map((node) => helpers.styleOf(node).flexDirection)
-      .filter(Boolean);
-
-    expect(directions.length).toBeGreaterThan(0);
-    // `"row"` is the failure this guards: it would look right in a screenshot of a
-    // globally flipped app and wrong in this one. (Shared `Button`/`Chip` internals
-    // do use `row` for their own contents — that is the DS's business, not the
-    // hub's, which is why this check runs on a card without either.)
-    expect(directions).not.toContain("row");
-    expect(new Set(directions)).toEqual(new Set(["row-reverse"]));
-  });
-
   it("keeps the avatar at the leading (right) edge, before the names", () => {
     const { toJSON } = render(
       <ProfileIdentityCard
@@ -201,64 +147,49 @@ describe("the hub's mirrored structure", () => {
     expect(helpers.styleOf(fill).width).toBe("60%");
   });
 
-  it("keeps a long record string out of a single-line row", () => {
+  it("mirrors a destination row: icon leading, label, chevron at the far end", () => {
     const { toJSON } = render(
-      <ProfileProgressCard
-        state="ready"
-        summary={SUMMARY}
-        subjectName={null}
-        errorCopy={null}
-        unavailableReason={null}
-        onOpen={() => {}}
-        onRetry={() => {}}
-        onRecord={() => {}}
+      <ProfileEntryRow
+        icon="Users"
+        title="مراقبان من"
+        subtitle="افرادی که به اطلاعات درمانی شما دسترسی دارند"
+        onPress={() => {}}
       />,
     );
     const helpers = treeOf(toJSON);
 
-    const directions = helpers.nodes
-      .map((node) => helpers.styleOf(node).flexDirection)
-      .filter(Boolean);
-    expect(new Set(directions)).toEqual(new Set(["row-reverse"]));
+    const title = helpers.findText("مراقبان من");
+    expect(title).toBeTruthy();
+    const textBlock = helpers.parents.get(title!)!;
+    const row = helpers.parents.get(textBlock)!;
 
-    // A truncated sentence is what a 390dp screen would otherwise produce: every
-    // long string here is allowed to wrap, and only labels/values that are short
-    // by construction are pinned to one line.
-    const SUMMARY_TEXTS = [
-      "متفورمین ۵۰",
-      "۲٪ بیشتر از ماه پیش",
-      "در ماه پیش داده‌ای ثبت نشده بود",
-    ];
-    for (const text of SUMMARY_TEXTS) {
-      const found = helpers.findText(text);
-      if (!found) continue;
-      expect((found.props as { numberOfLines?: number })?.numberOfLines ?? 2).toBeGreaterThan(1);
-    }
-
-    // The count rows stay mirrored tables: label leading, number at the far end.
-    const stat = rowOf("رویداد", helpers);
-    expect(stat.style.flexDirection).toBe("row-reverse");
-    expect(stat.style.alignItems).toBe("baseline");
+    expect(helpers.styleOf(row).flexDirection).toBe("row-reverse");
+    // icon chip first (painted at the right), the labels in the middle.
+    expect(JSON.stringify((row.children ?? [])[0])).toContain("icon:Users");
+    expect((row.children ?? [])[1]).toBe(textBlock);
+    expect(JSON.stringify((row.children ?? [])[2])).toContain("icon:ChevronLeft");
   });
 
-  it("names the person whose treatment it is, when that is not the owner", () => {
-    const { getByText } = render(
-      <ProfileProgressCard
-        state="ready"
-        summary={SUMMARY}
-        subjectName="مریم رضایی"
-        errorCopy={null}
-        unavailableReason={null}
-        onOpen={() => {}}
-        onRetry={() => {}}
-        onRecord={() => {}}
-      />,
+  it("groups rows under one caption and one surface", () => {
+    const { toJSON } = render(
+      <ProfileGroup title="مدیریت شخصی" testID="group">
+        <ProfileEntryRow icon="Users" title="مراقبان من" onPress={() => {}} />
+        <ProfileEntryRow icon="Map" title="مسیرهای درمانی من" onPress={() => {}} />
+        <ProfileEntryRow icon="Bookmark" title="مقالات ذخیره‌شده" onPress={() => {}} />
+      </ProfileGroup>,
     );
+    const helpers = treeOf(toJSON);
 
-    expect(getByText("وضعیت درمانِ مریم رضایی")).toBeTruthy();
+    const caption = helpers.findText("مدیریت شخصی");
+    expect(caption).toBeTruthy();
+    // Three rows, two hairlines between them — never a card per row.
+    const hairlines = helpers.nodes.filter(
+      (node) => helpers.styleOf(node).height === StyleSheet.hairlineWidth,
+    );
+    expect(hairlines).toHaveLength(2);
   });
 
-  it("points every disclosure left, across all four sections", () => {
+  it("points every disclosure left, on every door of the page", () => {
     render(
       <>
         <ProfileIdentityCard
@@ -267,29 +198,21 @@ describe("the hub's mirrored structure", () => {
           onComplete={() => {}}
           onDetails={() => {}}
         />
-        <ProfileProgressCard
-          state="ready"
-          summary={SUMMARY}
-          subjectName={null}
-          errorCopy={null}
-          unavailableReason={null}
-          onOpen={() => {}}
-          onRetry={() => {}}
-          onRecord={() => {}}
-        />
-        <ProfileEntryRow
-          icon="Settings"
-          title="تنظیمات"
-          subtitle="تم و ظاهر برنامه"
-          onPress={() => {}}
-        />
+        <ProfileGroup title="مدیریت شخصی">
+          <ProfileEntryRow icon="Users" title="مراقبان من" onPress={() => {}} />
+          <ProfileEntryRow icon="Map" title="مسیرهای درمانی من" onPress={() => {}} />
+          <ProfileEntryRow icon="Bookmark" title="مقالات ذخیره‌شده" onPress={() => {}} />
+        </ProfileGroup>
+        <ProfileGroup title="برنامه">
+          <ProfileEntryRow icon="Settings" title="تنظیمات" onPress={() => {}} />
+        </ProfileGroup>
         <ProfileProCard onOpen={() => {}} />
       </>,
     );
 
-    // Identity details, treatment details, settings, Pro — one chevron each, and
-    // nothing that points right (which reads "back" here).
-    expect(screen.getAllByTestId("icon:ChevronLeft").length).toBeGreaterThanOrEqual(4);
+    // Identity details, four rows, Pro — one chevron each, and nothing that
+    // points right (which reads "back" here).
+    expect(screen.getAllByTestId("icon:ChevronLeft").length).toBeGreaterThanOrEqual(6);
     expect(screen.queryByTestId("icon:ChevronRight")).toBeNull();
     expect(screen.queryByTestId("icon:ArrowRight")).toBeNull();
   });
@@ -297,10 +220,10 @@ describe("the hub's mirrored structure", () => {
 
 describe("both themes keep every signal visible", () => {
   /**
-   * The hub draws two things that are only a colour step on a card: the completion
-   * meter's empty track and the skeletons' ghosts. `background.secondary` *is* the
-   * surface in dark mode, so a component that reaches for it renders invisibly on
-   * one theme only. This is the check that keeps that from coming back.
+   * The card draws the completion meter's empty track and the skeletons' ghosts.
+   * `background.secondary` *is* the surface in dark mode, so a component that
+   * reaches for it renders invisibly on one theme only. This is the check that
+   * keeps that from coming back.
    */
   const visibleInBothThemes = (theme: typeof lightTheme) => {
     mockTheme = theme;
@@ -311,16 +234,6 @@ describe("both themes keep every signal visible", () => {
           onEdit={() => {}}
           onComplete={() => {}}
           onDetails={() => {}}
-        />
-        <ProfileProgressCard
-          state="loading"
-          summary={null}
-          subjectName={null}
-          errorCopy={null}
-          unavailableReason={null}
-          onOpen={() => {}}
-          onRetry={() => {}}
-          onRecord={() => {}}
         />
       </View>,
     );
@@ -341,17 +254,15 @@ describe("both themes keep every signal visible", () => {
           !surfaces.has(style.backgroundColor),
       );
 
-    // The track + ghosts exist, and none of them is painted in the card colour.
     expect(fills.length).toBeGreaterThan(0);
     for (const style of fills) {
       expect(style.backgroundColor).not.toBe(theme.colors.background.surface);
     }
     // Color System v2 §6: in LIGHT mode surface.secondary shares the page
-    // background (#F7F8FB) — tinted blocks separate from the page via
-    // hairline borders, not a different fill. The invariant that matters in
-    // BOTH modes is that tinted fills are distinguishable from the CARD
-    // surface (#FFFFFF light / #101722 dark), so progress tracks and ghosts
-    // never disappear into a card.
+    // background — tinted blocks separate from the page via hairline borders,
+    // not a different fill. The invariant that matters in BOTH modes is that
+    // tinted fills are distinguishable from the CARD surface, so tracks and
+    // ghosts never disappear into a card.
     expect(theme.colors.background.secondary).not.toBe(theme.colors.background.surface);
   };
 
@@ -377,17 +288,15 @@ describe("no text is left to the device locale", () => {
         onDetails={() => {}}
       />
     )],
-    ["treatment", () => (
-      <ProfileProgressCard
-        state="ready"
-        summary={SUMMARY}
-        subjectName={null}
-        errorCopy={null}
-        unavailableReason={null}
-        onOpen={() => {}}
-        onRetry={() => {}}
-        onRecord={() => {}}
-      />
+    ["group", () => (
+      <ProfileGroup title="مدیریت شخصی">
+        <ProfileEntryRow
+          icon="Users"
+          title="مراقبان من"
+          subtitle="افرادی که به اطلاعات درمانی شما دسترسی دارند"
+          onPress={() => {}}
+        />
+      </ProfileGroup>
     )],
     ["pro", () => <ProfileProCard onOpen={() => {}} />],
     ["entry row", () => (

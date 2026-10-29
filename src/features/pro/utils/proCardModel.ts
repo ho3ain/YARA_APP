@@ -29,8 +29,8 @@ const PITCH_BENEFITS = [...PRO_BENEFITS];
  * nothing else does. "تمدید" or "خرید" would promise a payment flow that is not
  * wired in, so the card never uses them.
  */
-const PRO_STATUS_CTA = "مشاهده وضعیت Pro";
-const PRO_PITCH_CTA = "مشاهده Salamat Pro";
+const PRO_STATUS_CTA = "مدیریت اشتراک";
+const PRO_PITCH_CTA = "مشاهده امکانات Pro";
 
 function row(label: string, value: string | null | undefined): ProCardRow[] {
   const text = typeof value === "string" ? value.trim() : "";
@@ -122,7 +122,7 @@ export function buildProCardViewModel(
       // a purchase that does not exist.
       return {
         title: PRO_CARD_TITLE,
-        headline: "برای پیگیری منظم‌ترِ درمان",
+        headline: "تجربهٔ کامل‌تر با یارا پرو",
         detail: "در این نسخه از اپ، خرید اشتراک فعال نیست.",
         // No badge here: the sentence above already says what a "به‌زودی" chip
         // would, and two quiet signals about the same fact read as decoration.

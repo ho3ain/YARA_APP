@@ -15,15 +15,15 @@ import {
 import type { ProgressTabPayload } from "@/src/lib/api/endpoints/progress";
 
 import {
-  buildProfileProgressSummary,
+  buildTreatmentProgressSummary,
   previousMonthKey,
-} from "./profileProgressSummary";
+} from "./treatmentProgressSummary";
 
 const BASE = aggregateResponse();
 
 describe("profile progress summary", () => {
   it("reads the adherence percentage and its label off the published chart", () => {
-    const summary = buildProfileProgressSummary(BASE);
+    const summary = buildTreatmentProgressSummary(BASE);
 
     expect(summary?.adherence).toEqual({
       // Straight from the fixture's chart summary: label «مصرف‌شده», value 67 ٪.
@@ -34,7 +34,7 @@ describe("profile progress summary", () => {
   });
 
   it("prints the dose total with the label the server gave it", () => {
-    const summary = buildProfileProgressSummary(BASE);
+    const summary = buildTreatmentProgressSummary(BASE);
 
     // The daily-status card's own summary is `{label:"رویداد", value:3}` — the hub
     // repeats those words rather than hard-coding «دوز».
@@ -67,7 +67,7 @@ describe("profile progress summary", () => {
       ],
     };
 
-    const summary = buildProfileProgressSummary(
+    const summary = buildTreatmentProgressSummary(
       aggregateResponse({ tabs: { ...BASE.tabs, symptoms } }),
     );
 
@@ -79,7 +79,7 @@ describe("profile progress summary", () => {
   });
 
   it("carries the event's own status, without renaming it", () => {
-    const summary = buildProfileProgressSummary(aggregateResponse());
+    const summary = buildTreatmentProgressSummary(aggregateResponse());
 
     // The fixture's newest event is «متفورمین ۵۰۰» with the backend's own label
     // and tone — the hub colours from the tone and never writes its own verdict.
@@ -88,7 +88,7 @@ describe("profile progress summary", () => {
 
   it("hands the adherence card over as it was published", () => {
     const response = aggregateResponse();
-    const summary = buildProfileProgressSummary(response);
+    const summary = buildTreatmentProgressSummary(response);
 
     // The gauge is drawn by the dashboard's own renderer from this object, so the
     // summary must pass the *same* card through — title, unit and tone included.
@@ -118,7 +118,7 @@ describe("profile progress summary", () => {
         },
       },
     });
-    const summary = buildProfileProgressSummary(response);
+    const summary = buildTreatmentProgressSummary(response);
 
     // `adherence` (the text form) and `adherenceChart` (the drawable form) agree:
     // either both exist or neither does, so the card cannot show a ring of 0٪.
@@ -129,7 +129,7 @@ describe("profile progress summary", () => {
   it("falls back to the first event when every tab shares one instant", () => {
     // The fixture's events all carry the same `at`, so no tab "wins": the hub
     // shows the first one it was given instead of a coin flip it cannot explain.
-    const summary = buildProfileProgressSummary(BASE);
+    const summary = buildTreatmentProgressSummary(BASE);
 
     expect(summary?.lastEntry?.title).toBe(MEDICATION_DAY.events[0].title);
   });
@@ -141,7 +141,7 @@ describe("profile progress summary", () => {
         { month_key: "2026-04", event_count: 4, by_tab: {}, has_data: true },
       ],
     });
-    const summary = buildProfileProgressSummary(response);
+    const summary = buildTreatmentProgressSummary(response);
 
     expect(summary?.activity?.entries).toBe(8);
     expect(summary?.activity?.comparison).toBe("۱۰۰٪ بیشتر از ماه پیش");
@@ -155,7 +155,7 @@ describe("profile progress summary", () => {
         { month_key: "2026-04", event_count: 8, by_tab: {}, has_data: true },
       ],
     });
-    const summary = buildProfileProgressSummary(response);
+    const summary = buildTreatmentProgressSummary(response);
 
     expect(summary?.activity?.comparison).toBe("۷۵٪ کمتر از ماه پیش");
     expect(summary?.activity?.tone).toBe("warning");
@@ -168,7 +168,7 @@ describe("profile progress summary", () => {
         { month_key: "2026-04", event_count: 0, by_tab: {}, has_data: false },
       ],
     });
-    const summary = buildProfileProgressSummary(response);
+    const summary = buildTreatmentProgressSummary(response);
 
     expect(summary?.activity?.comparison).toBe("در ماه پیش داده‌ای ثبت نشده بود");
     expect(summary?.activity?.tone).toBe("neutral");
@@ -185,7 +185,7 @@ describe("profile progress summary", () => {
       },
     });
 
-    const summary = buildProfileProgressSummary(hidden);
+    const summary = buildTreatmentProgressSummary(hidden);
 
     expect(summary?.adherence).toBeNull();
     expect(summary?.doses).toBeNull();
@@ -204,7 +204,7 @@ describe("profile progress summary", () => {
       months: [],
     });
 
-    const summary = buildProfileProgressSummary(empty);
+    const summary = buildTreatmentProgressSummary(empty);
 
     expect(summary?.hasData).toBe(false);
     expect(summary?.lastEntry).toBeNull();
@@ -213,7 +213,7 @@ describe("profile progress summary", () => {
   });
 
   it("says nothing when there is nothing to read", () => {
-    expect(buildProfileProgressSummary(undefined)).toBeNull();
+    expect(buildTreatmentProgressSummary(undefined)).toBeNull();
   });
 });
 

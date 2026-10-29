@@ -85,17 +85,6 @@ jest.mock("@/src/features/account/hooks/useProfileIdentity", () => ({
     retryIdentityLoad: jest.fn(),
   }),
 }));
-jest.mock("@/src/features/account/hooks/useProfileProgressSummary", () => ({
-  useProfileProgressSummary: () => ({
-    state: "ready",
-    summary: null,
-    subjectName: null,
-    errorCopy: null,
-    unavailableReason: null,
-    isRefreshing: false,
-    refetch: jest.fn(),
-  }),
-}));
 
 // navigation is a stub: the hub only navigates away from this test's flow
 jest.mock("@react-navigation/native", () => {

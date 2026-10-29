@@ -10,9 +10,4 @@ export {
   OnboardingScreen,
   ProfileHomeScreen,
 } from "./screens";
-export {
-  ProfileEntryRow,
-  ProfileIdentityCard,
-  ProfileProCard,
-  ProfileProgressCard,
-} from "./components";
+export { ProfileEntryRow, ProfileIdentityCard, ProfileProCard } from "./components";

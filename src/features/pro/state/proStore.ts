@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { ProEntitlement } from "../types";
 
 /**
- * The one and only place the Profile hub learns about Salamat Pro.
+ * The one and only place the account hub learns about Yara Pro.
  *
  * WHY A STORE AND NOT A QUERY
  * There is no subscription backend to query — no table, no endpoint, no payment

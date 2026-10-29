@@ -20,14 +20,19 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { formatPersianNumber } from "@/src/utils/digits";
 
-import type { ProfileProgressState } from "../hooks/useProfileProgressSummary";
-import type { ProfileProgressSummary } from "../utils/profileProgressSummary";
-import { ProfileProgressSkeleton } from "./ProfileSkeleton";
-import { ProfileCardAction, ProfileCardFooter } from "./ProfileCardParts";
+import type { TreatmentProgressState } from "../hooks/useTreatmentProgressSummary";
+import type { TreatmentProgressSummary } from "../utils/treatmentProgressSummary";
+// The skeleton and the footer actions are the account hub's card primitives;
+// this card keeps their look so a summary reads the same wherever it is drawn.
+import {
+  ProfileCardAction,
+  ProfileCardFooter,
+} from "@/src/features/account/components/ProfileCardParts";
+import { ProfileProgressSkeleton } from "@/src/features/account/components/ProfileSkeleton";
 
 type Props = {
-  state: ProfileProgressState;
-  summary: ProfileProgressSummary | null;
+  state: TreatmentProgressState;
+  summary: TreatmentProgressSummary | null;
   /** Set when the numbers belong to someone the account cares for, not the owner. */
   subjectName: string | null;
   errorCopy: string | null;
@@ -61,7 +66,7 @@ type Props = {
  * printed as its summary — and if the server sent no value, there is nothing to
  * print and no zero is invented.
  */
-export function ProfileProgressCard({
+export function TreatmentProgressCard({
   state,
   summary,
   subjectName,

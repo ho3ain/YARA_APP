@@ -41,8 +41,8 @@ describe("the Pro landing page", () => {
   it("says what Pro is, and that nothing can be bought here", () => {
     render(<ProLandingScreen />);
 
-    expect(screen.getByText("Salamat Pro")).toBeTruthy();
-    expect(screen.getByText(/لایهٔ افزودهٔ سالمبا/)).toBeTruthy();
+    expect(screen.getByText("یارا پرو")).toBeTruthy();
+    expect(screen.getByText(/لایهٔ افزودهٔ یارا/)).toBeTruthy();
     expect(screen.getByText("خرید اشتراک در این نسخه فعال نیست")).toBeTruthy();
     // One paragraph, both sentences: the second tells the reader this page is the
     // place the purchase path will appear, so nothing is hidden in a settings menu.
@@ -54,13 +54,13 @@ describe("the Pro landing page", () => {
 
     // The page's only `Button` is the way out. The header's back affordance and
     // the status chip are not calls to buy anything.
-    expect(screen.getAllByText("بازگشت به پروفایل")).toHaveLength(1);
+    expect(screen.getAllByText("بازگشت به حساب کاربری")).toHaveLength(1);
     const rendered = JSON.stringify(screen.toJSON());
     for (const forbidden of ["قیمت", "پرداخت کنید", "تهیه اشتراک", "تومان"]) {
       expect(rendered).not.toContain(forbidden);
     }
 
-    fireEvent.press(screen.getByText("بازگشت به پروفایل"));
+    fireEvent.press(screen.getByText("بازگشت به حساب کاربری"));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
@@ -68,7 +68,7 @@ describe("the Pro landing page", () => {
     render(<ProLandingScreen />);
 
     // Unconfigured: the honest phrase, and no date fields to invent.
-    expect(screen.getByText("برای پیگیری منظم‌ترِ درمان")).toBeTruthy();
+    expect(screen.getByText("تجربهٔ کامل‌تر با یارا پرو")).toBeTruthy();
     expect(screen.queryByText("اعتبار تا")).toBeNull();
 
     useProStore.getState().setEntitlement({
@@ -88,14 +88,14 @@ describe("the Pro landing page", () => {
 
     // ...but it never invents an action for that plan: the page's one button is
     // still the way out, and the hub's pitch is gone.
-    expect(screen.getByText("بازگشت به پروفایل")).toBeTruthy();
-    expect(screen.queryByText("مشاهده Salamat Pro")).toBeNull();
+    expect(screen.getByText("بازگشت به حساب کاربری")).toBeTruthy();
+    expect(screen.queryByText("مشاهده امکانات Pro")).toBeNull();
   });
 
   it("says the same sentence as the hub card", () => {
     // One model, two surfaces: the copy on the page must be the sentence the
     // Profile card shows, or the two drift apart the first time Pro changes. The
-    // card's CTA («مشاهده وضعیت Pro») belongs to the card, so the page keeps its
+    // card's CTA («مدیریت اشتراک») belongs to the card, so the page keeps its
     // own single action — the way back.
     useProStore.getState().setEntitlement({
       status: "expired",
@@ -108,7 +108,7 @@ describe("the Pro landing page", () => {
     expect(screen.getByText("اشتراک Pro منقضی شده است")).toBeTruthy();
     expect(screen.getByText("طرح پیشین: پایهٔ ماهانه")).toBeTruthy();
     expect(screen.queryByText("تمدید اشتراک")).toBeNull();
-    expect(screen.getByText("بازگشت به پروفایل")).toBeTruthy();
+    expect(screen.getByText("بازگشت به حساب کاربری")).toBeTruthy();
   });
 
   it("frames the benefit list as design intent, not as an owned entitlement", () => {

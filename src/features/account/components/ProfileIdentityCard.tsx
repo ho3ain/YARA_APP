@@ -94,7 +94,9 @@ export function ProfileIdentityCard({
           {/* Every text in the hub states its side: the app is mirrored by hand
               (no `forceRTL`), and a `Text` that is wider than its content follows
               the *device locale* when alignment is left to `auto`. */}
-          <AppText variant="headingMd" align="right" numberOfLines={1}>
+          {/* Two lines, not one: a long Persian name is a real name, and
+              ellipsising it is the one thing the card must not do. */}
+          <AppText variant="headingMd" align="right" numberOfLines={2}>
             {identity.displayName}
           </AppText>
 

@@ -1,12 +1,13 @@
 /**
- * The Profile hub's "how is treatment going?" summary.
+ * The Treatment hub's "how is treatment going?" summary.
  *
  * Everything here is *read* from the Progress read model the backend already
  * builds (`GET /progress/aggregate`, the same call the dashboard and the
  * customize screen use). No health metric is computed in the app: the
  * adherence percentage, the dose totals and the per-month counts are the
  * server's own numbers, taken from the chart summaries it publishes. What this
- * file does is pick the fields a hub needs and turn them into Persian text.
+ * file does is pick the fields the treatment hub needs and turn them into
+ * Persian text.
  */
 
 import {
@@ -29,7 +30,7 @@ export const DAILY_STATUS_SECTION_ID = "medication_daily_status";
 
 export type ProfileTone = "success" | "error" | "warning" | "info" | "neutral";
 
-export type ProfileProgressSummary = {
+export type TreatmentProgressSummary = {
   /** `false` → the hub shows the "nothing recorded yet" state. */
   hasData: boolean;
   /** «۳۰ روز اخیر» — the window the numbers below belong to. */
@@ -155,9 +156,9 @@ function lastEventOf(response: ProgressAggregateResponse) {
  * nothing to render yet" (no request result), which the caller shows as loading
  * or as an error — never as zeroes.
  */
-export function buildProfileProgressSummary(
+export function buildTreatmentProgressSummary(
   response: ProgressAggregateResponse | undefined,
-): ProfileProgressSummary | null {
+): TreatmentProgressSummary | null {
   if (!response) return null;
 
   const tabs = response.tabs ?? {};

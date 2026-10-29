@@ -20,6 +20,7 @@ import {
   selectLocalMedicationReminders,
   useLocalMedicationReminderStore,
 } from "@/src/features/reminder/local/localMedicationReminderStore";
+import { navigationRef } from "@/src/navigation";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -31,6 +32,8 @@ import {
 } from "../components/TreatmentAccordionSection";
 import { TreatmentAddSheet } from "../components/TreatmentAddSheet";
 import { TreatmentHomeHeader } from "../components/TreatmentHomeHeader";
+import { TreatmentProgressCard } from "../components/TreatmentProgressCard";
+import { useTreatmentProgressSummary } from "../hooks/useTreatmentProgressSummary";
 import {
   SECTION_ADD_ROUTES,
   SECTION_ICONS,
@@ -81,6 +84,12 @@ export function TreatmentHomeScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<TreatmentHomeNavigationProp>();
+
+  // «وضعیت درمان» lives here, beside the plan it summarises: the account page
+  // is about who you are, this page is about how the treatment is going. The
+  // numbers come from the Progress read model the dashboard already caches —
+  // nothing is fetched twice and nothing is recomputed in the app.
+  const progress = useTreatmentProgressSummary();
 
   const activePerson = useAccountStore((s) => s.activePerson);
   const ownerUserId = useAuthStore((s) => s.user?.user_id);
@@ -222,6 +231,22 @@ export function TreatmentHomeScreen() {
     }));
   }, []);
 
+  // Progress is a root-level flow (`Root.Progress`), not a tab, so it is pushed
+  // over the whole shell; recording lives on the Today tab, which is switched to
+  // rather than pushed. Both go through `navigationRef` because the target is
+  // outside this stack.
+  const openProgress = useCallback(
+    () =>
+      navigationRef.navigate(Routes.Root.Progress, {
+        screen: Routes.Progress.Home,
+      }),
+    [],
+  );
+  const openToday = useCallback(
+    () => navigationRef.navigate(Routes.Tabs.Today, { screen: Routes.Today.Home }),
+    [],
+  );
+
   const goToSectionAdd = useCallback(
     (sectionId: TreatmentSectionId) => {
       setAddSheetVisible(false);
@@ -290,6 +315,18 @@ export function TreatmentHomeScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.body}>
+            <TreatmentProgressCard
+              state={progress.state}
+              summary={progress.summary}
+              subjectName={progress.subjectName}
+              errorCopy={progress.errorCopy}
+              unavailableReason={progress.unavailableReason}
+              isRefreshing={progress.isRefreshing}
+              onOpen={openProgress}
+              onRetry={() => void progress.refetch()}
+              onRecord={openToday}
+            />
+
             {treatmentSections.map((section) => (
               <TreatmentAccordionSection
                 key={section.id}

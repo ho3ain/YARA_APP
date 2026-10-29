@@ -1,11 +1,14 @@
 /**
- * The Profile hub, end to end.
+ * The account page, end to end.
  *
- * Only the transport is stubbed: the stores, the identity hook, the progress
- * summary hook, the layout query, the Pro slot and every card are the real ones.
- * That combination is what the section has to guarantee — a section that fails
- * must not take the hub down, the hub must not ask for anything the app already
- * has, and it must not print a number the backend did not send.
+ * Only the transport is stubbed: the stores, the identity hook, the Pro slot and
+ * every card are the real ones. What this file guarantees:
+ *
+ *   • the page is an *account* page — one centred title, four doors and a Pro
+ *     card, no second dashboard and no health analysis (that summary lives on
+ *     the Treatment hub now, and its own test file pins it),
+ *   • an identity that fails degrades the page without taking it down,
+ *   • the page never asks the API for anything the app already has.
  */
 
 import React from "react";
@@ -14,10 +17,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
-import { aggregateResponse } from "@/src/features/progress/testing/progressFixtures";
-import { progressKeys } from "@/src/features/progress/hooks/useProgress";
+import { PERSONS } from "@/src/features/progress/testing/progressFixtures";
 import { useProgressStore } from "@/src/features/progress/state/progressStore";
-import { PERSONS, SELF } from "@/src/features/progress/testing/progressFixtures";
 import { useProStore } from "@/src/features/pro";
 import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation";
@@ -170,23 +171,14 @@ function renderHub(queryClient = new QueryClient({
   };
 }
 
-async function renderHubReady(queryClient: QueryClient) {
+/**
+ * Renders the page and waits for the identity card to be *real* (the name the
+ * store holds), so an assertion never runs against a skeleton.
+ */
+async function renderReady(queryClient?: QueryClient) {
   mockWithCompletion.mockResolvedValue(profileWithCompletion());
   const tree = renderHub(queryClient);
-  await waitFor(() =>
-    expect(screen.getByText("مشاهده وضعیت کامل درمان")).toBeTruthy(),
-  );
-  return tree;
-}
-
-async function renderReady(
-  response = aggregateResponse(),
-  anchor = "مشاهده وضعیت کامل درمان",
-) {
-  mockAggregate.mockResolvedValue(response);
-  mockWithCompletion.mockResolvedValue(profileWithCompletion());
-  const tree = renderHub();
-  await waitFor(() => expect(screen.getByText(anchor)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("جزئیات حساب")).toBeTruthy());
   return tree;
 }
 
@@ -199,6 +191,10 @@ beforeEach(() => {
   signIn();
   mockPersons.mockResolvedValue(PERSONS);
   useProgressStore.setState({ patientId: null, tab: "medications", mode: null, shareCode: null });
+  // Seeded so that a stray progress read would *succeed* rather than error: the
+  // "nothing is requested" assertion below must fail on a request, not on a mock
+  // that answers nothing.
+  mockPersons.mockResolvedValue(PERSONS);
   useProStore.getState().clearEntitlement();
 });
 
@@ -241,7 +237,6 @@ describe("the identity section", () => {
   });
 
   it("shows the server's completion score as the only reason for «تکمیل پروفایل»", async () => {
-    mockAggregate.mockResolvedValue(aggregateResponse());
     mockWithCompletion.mockResolvedValue(
       profileWithCompletion({
         profile_completion: { percentage: 60, missingFields: ["height_cm"], isComplete: false },
@@ -301,158 +296,112 @@ describe("the identity section", () => {
   });
 });
 
-describe("the treatment section", () => {
-  it("draws the published adherence card with the app's own gauge, not a copy", async () => {
+describe("the page itself", () => {
+  it("is titled «حساب کاربری», and prints no second title", async () => {
     await renderReady();
 
-    // The ring's centre text is what `GaugeRenderer` itself renders from
-    // `summary.value` — the hub never formats a percentage of its own.
-    expect(screen.getByText("۶۷٪")).toBeTruthy();
-    expect(screen.getByText("مصرف‌شده")).toBeTruthy();
-    // The two counts beside the ring carry the read model's own labels, and the
-    // record below them is the event's own title, time and status word.
-    expect(screen.getByText("رویداد")).toBeTruthy();
-    expect(screen.getByText(/^ثبت‌های /)).toBeTruthy();
-    expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
-    expect(screen.getByText("مصرف شد")).toBeTruthy();
-    expect(screen.getByText(/آخرین ورودی · .* · ۰۹:۰۰/)).toBeTruthy();
-    expect(screen.getByText("وضعیت درمان")).toBeTruthy();
-    // The window is stated, not guessed: it is the range the aggregate answered for.
-    expect(screen.getByText("۳۰ روز اخیر")).toBeTruthy();
+    expect(screen.getByText("حساب کاربری")).toBeTruthy();
+    // The old heading was the tab's own word, glued to the top of the page.
+    expect(screen.queryByText("پروفایل")).toBeNull();
+    // One header, and no hamburger/settings duplicate inside it.
+    expect(screen.queryByLabelText("بازگشت")).toBeNull();
   });
 
-  it("opens the real Progress flow, over the whole shell", async () => {
+  it("offers the four doors, in two labelled groups", async () => {
     await renderReady();
 
-    fireEvent.press(screen.getByText("مشاهده وضعیت کامل درمان"));
-    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Progress, {
-      screen: Routes.Progress.Home,
-    });
-  });
-
-  it("falls back to the summary number when the percentage cannot be drawn", async () => {
-    // Same payload, but the adherence card loses its value: `resolveChartRenderer`
-    // decides that no ring can be drawn, and the hub must degrade to text rather
-    // than print a 0٪ ring. Every other published card is left alone.
-    const base = aggregateResponse();
-    const medications = base.tabs.medications!;
-    const noGauge = aggregateResponse({
-      tabs: {
-        ...base.tabs,
-        medications: {
-          ...medications,
-          charts: medications.charts.map((chart) =>
-            chart.type === "progress"
-              ? { ...chart, summary: { ...chart.summary, value: null }, empty: true }
-              : chart,
-          ),
-        },
-      },
-    });
-    await renderReady(noGauge);
-
-    expect(screen.queryByText("۰٪")).toBeNull();
-    expect(screen.queryByText("۰ ٪")).toBeNull();
-    // The rest of the read model still shows: a missing gauge is not an empty card.
-    expect(screen.getByText("رویداد")).toBeTruthy();
-  });
-
-  it("keeps a skeleton in place while the first read is in flight", async () => {
-    mockAggregate.mockReturnValue(new Promise<never>(() => {}));
-    mockWithCompletion.mockResolvedValue(profileWithCompletion());
-    renderHub();
-
-    await waitFor(() =>
-      expect(screen.getByLabelText("در حال بارگذاری وضعیت درمان")).toBeTruthy(),
-    );
-    // No zeroes, no placeholders: nothing pretends to be a measurement.
-    expect(screen.queryByText("۰٪")).toBeNull();
-    expect(screen.queryByText(/٪/)).toBeNull();
-  });
-
-  it("degrades only itself when the read fails, and retries through the cache", async () => {
-    mockAggregate.mockRejectedValue(httpError(500, "مشکلی پیش آمد."));
-    mockWithCompletion.mockResolvedValue(profileWithCompletion());
-    renderHub();
-
-    await waitFor(() => expect(screen.getByText("تلاش دوباره")).toBeTruthy());
-    // The rest of the hub is intact.
-    expect(screen.getByText("سارا محمدی")).toBeTruthy();
+    expect(screen.getByText("مدیریت شخصی")).toBeTruthy();
+    expect(screen.getByText("برنامه")).toBeTruthy();
+    expect(screen.getByText("مراقبان من")).toBeTruthy();
+    expect(screen.getByText("مسیرهای درمانی من")).toBeTruthy();
+    expect(screen.getByText("مقالات ذخیره‌شده")).toBeTruthy();
     expect(screen.getByText("تنظیمات")).toBeTruthy();
-    expect(screen.getByText("Salamat Pro")).toBeTruthy();
-
-    const callsBefore = mockAggregate.mock.calls.length;
-    fireEvent.press(screen.getByText("تلاش دوباره"));
-    await waitFor(() => expect(mockAggregate.mock.calls.length).toBe(callsBefore + 1));
   });
 
-  it("sends the first record to Today when there is nothing to summarize", async () => {
-    const empty = aggregateResponse({
-      tabs: {
-        medications: { event_count: 0, days: [], charts: [] },
-        measurements: { event_count: 0, days: [], charts: [] },
-        activities: { event_count: 0, days: [], charts: [] },
-        symptoms: { event_count: 0, days: [], charts: [] },
-      },
-      months: [],
+  it("sends «مراقبان من» to the care network that already exists", async () => {
+    await renderReady();
+
+    fireEvent.press(screen.getByText("مراقبان من"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.CareNetwork, {
+      screen: Routes.CareNetwork.Home,
     });
-    await renderReady(empty, "هنوز داده‌ای برای نمایش نیست");
+  });
 
-    fireEvent.press(screen.getByText("ثبت در امروز"));
-    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Tabs.Today, {
-      screen: Routes.Today.Home,
+  it("sends the two content rows to the journeys and saved screens", async () => {
+    await renderReady();
+
+    fireEvent.press(screen.getByText("مسیرهای درمانی من"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Content, {
+      screen: Routes.Content.Journeys,
     });
-    // An empty window is not an error: no retry control, no percentage.
-    expect(screen.queryByText("تلاش دوباره")).toBeNull();
-    expect(screen.queryByText(/٪/)).toBeNull();
-  });
 
-  it("names the reason instead of the retry, when there is no subject to read", async () => {
-    mockAggregate.mockRejectedValue(httpError(404, "No accessible patient profile"));
-    mockWithCompletion.mockResolvedValue(profileWithCompletion());
-    renderHub();
-
-    await waitFor(() =>
-      expect(
-        screen.getByText("برای دیدن وضعیت درمان، اول پروفایل سلامت را کامل کنید."),
-      ).toBeTruthy(),
-    );
-    // A 404 is not an outage, so the card does not offer to retry it.
-    expect(screen.queryByText("تلاش دوباره")).toBeNull();
-  });
-
-  it("does not duplicate a persons no-subject 404 with an aggregate request", async () => {
-    mockPersons.mockRejectedValue(httpError(404, "No health subject profile"));
-    mockAggregate.mockResolvedValue(aggregateResponse());
-    mockWithCompletion.mockResolvedValue(profileWithCompletion());
-    renderHub();
-
-    await waitFor(() =>
-      expect(
-        screen.getByText("برای دیدن وضعیت درمان، اول پروفایل سلامت را کامل کنید."),
-      ).toBeTruthy(),
-    );
-    expect(mockAggregate).not.toHaveBeenCalled();
-  });
-
-  it("reads the dashboard's cache instead of firing a second request", async () => {
-    // The hub deliberately hangs off `useProgressLayout` — the key the dashboard
-    // and Customize already use. Seed it the way a visit to Progress would, and
-    // the hub must render from cache with zero requests of its own.
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
+    fireEvent.press(screen.getByText("مقالات ذخیره‌شده"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Content, {
+      screen: Routes.Content.Saved,
     });
-    queryClient.setQueryData(
-      [...progressKeys.all, "layout", SELF.patient_id],
-      aggregateResponse(),
-    );
-    queryClient.setQueryData(progressKeys.persons(), PERSONS);
+  });
 
-    await renderHubReady(queryClient);
+  it("repeats no health analysis and asks the progress API for nothing", async () => {
+    await renderReady();
 
-    expect(screen.getByText("۶۷٪")).toBeTruthy();
+    // «وضعیت درمان» lives on the Treatment hub; the account page must not print a
+    // second copy of it, and must not fetch it either.
+    expect(screen.queryByText("وضعیت درمان")).toBeNull();
+    expect(screen.queryByText(/مشاهده وضعیت کامل درمان/)).toBeNull();
     expect(mockAggregate).not.toHaveBeenCalled();
     expect(mockPersons).not.toHaveBeenCalled();
+  });
+
+  it("draws the mist behind the title, not in a second band under it", async () => {
+    await renderReady();
+
+    // One atmospheric layer, part of the page and hidden from assistive tech —
+    // it is decoration, so it may never be announced as content.
+    const cloud = screen.getByTestId("cloud-background", {
+      includeHiddenElements: true,
+    });
+    expect(cloud.props.accessibilityElementsHidden).toBe(true);
+    expect(cloud.props.pointerEvents).toBe("none");
+  });
+
+  it("gives a long name two lines instead of an ellipsis", async () => {
+    const self = useAccountStore.getState().selfPatient!;
+    useAccountStore.setState({
+      selfPatient: {
+        ...self,
+        first_name: "فاطمه‌زهرا",
+        last_name: "میرزااحمدی‌خوشحال‌طبع",
+        nickname: undefined,
+      },
+    });
+    await renderReady();
+
+    const name = screen.getByText("فاطمه‌زهرا میرزااحمدی‌خوشحال‌طبع");
+    expect(name.props.numberOfLines).toBe(2);
+  });
+
+  it("shows a skeleton, never a name it does not have yet", async () => {
+    signIn(false);
+    mockCaregiverMe.mockReturnValue(new Promise<never>(() => {}));
+    renderHub();
+
+    // The identity is still resolving, so its card is a skeleton: no email is
+    // standing in for the name and no identity action is offered yet. The page
+    // itself does not wait — its doors are already there.
+    expect(screen.queryByText("max@example.com")).toBeNull();
+    expect(screen.queryByText("جزئیات حساب")).toBeNull();
+    expect(screen.getByText("حساب کاربری")).toBeTruthy();
+    expect(screen.getByText("مراقبان من")).toBeTruthy();
+  });
+
+  it("keeps the Pro card below every door, not between them", async () => {
+    const { toJSON } = await renderReady();
+    const tree = JSON.stringify(toJSON() ?? {});
+
+    const settingsAt = tree.indexOf("تنظیمات");
+    const proAt = tree.indexOf("یارا پرو");
+    expect(settingsAt).toBeGreaterThan(-1);
+    expect(proAt).toBeGreaterThan(settingsAt);
   });
 });
 
@@ -462,7 +411,7 @@ describe("settings and Pro", () => {
 
     fireEvent.press(screen.getByText("تنظیمات"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.Settings);
-    expect(screen.getByText("تم و ظاهر برنامه")).toBeTruthy();
+    expect(screen.getByText("نمایش، یادآوری و امنیت حساب")).toBeTruthy();
     // No invented settings: the hub mirrors what `AccountSettingsScreen` holds.
     expect(screen.queryByText("اعلان‌ها")).toBeNull();
   });
@@ -473,11 +422,12 @@ describe("settings and Pro", () => {
     // The card says what is true *in this build* — and it is the model's own line,
     // not the landing page's notice.
     expect(screen.getByText("در این نسخه از اپ، خرید اشتراک فعال نیست.")).toBeTruthy();
+    expect(screen.getByText("تجربهٔ کامل‌تر با یارا پرو")).toBeTruthy();
     expect(screen.getByText("بینش بیشتر دربارهٔ روند درمان")).toBeTruthy();
     expect(screen.getByText("دسترسی زودتر به قابلیت‌های تازه")).toBeTruthy();
     // The card is a glance: the framing sentence belongs to the landing page.
     expect(screen.queryByText("Pro روی این سه محور طراحی می‌شود:")).toBeNull();
-    fireEvent.press(screen.getByText("مشاهده Salamat Pro"));
+    fireEvent.press(screen.getByText("مشاهده امکانات Pro"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Pro.Landing);
     // Nothing may be claimed about a plan this build cannot know about.
     expect(screen.queryByText("اعتبار تا")).toBeNull();
@@ -498,8 +448,8 @@ describe("settings and Pro", () => {
     expect(screen.getByText("اعتبار تا")).toBeTruthy();
     // An account with a plan is shown its data, not the pitch.
     expect(screen.queryByText("بینش بیشتر دربارهٔ روند درمان")).toBeNull();
-    expect(screen.queryByText("مشاهده Salamat Pro")).toBeNull();
-    expect(screen.getByText("مشاهده وضعیت Pro")).toBeTruthy();
+    expect(screen.queryByText("مشاهده امکانات Pro")).toBeNull();
+    expect(screen.getByText("مدیریت اشتراک")).toBeTruthy();
   });
 
   it("reports an expiry it was given and none it was not", async () => {

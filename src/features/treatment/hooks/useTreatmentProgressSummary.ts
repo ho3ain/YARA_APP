@@ -9,10 +9,10 @@ import {
 import { useProgressStore } from "@/src/features/progress/state/progressStore";
 import { progressErrorMessage } from "@/src/lib/api/endpoints/progress";
 
-import { buildProfileProgressSummary } from "../utils/profileProgressSummary";
+import { buildTreatmentProgressSummary } from "../utils/treatmentProgressSummary";
 
 /**
- * The hub's treatment summary, served entirely by the Progress read model.
+ * The treatment hub's progress summary, served entirely by the Progress read model.
  *
  * The subject is resolved with the same hooks the dashboard uses (persons list →
  * the selected person, falling back to the actor's own profile), and the payload
@@ -21,9 +21,9 @@ import { buildProfileProgressSummary } from "../utils/profileProgressSummary";
  * shared cache, so opening Progress right after the hub costs nothing, and
  * nothing here recomputes a health number.
  */
-export type ProfileProgressState = "loading" | "error" | "unavailable" | "empty" | "ready";
+export type TreatmentProgressState = "loading" | "error" | "unavailable" | "empty" | "ready";
 
-export function useProfileProgressSummary() {
+export function useTreatmentProgressSummary() {
   const selectedPatientId = useProgressStore((state) => state.patientId);
   const role = useAccountStore((state) => state.accountInfo?.role);
   const selfPatientStatus = useAccountStore(
@@ -31,7 +31,7 @@ export function useProfileProgressSummary() {
   );
   const selfPatient = useAccountStore((state) => state.selfPatient);
   const activePerson = useAccountStore((state) => state.activePerson);
-  // The Profile hub is an automatic surface, not the Progress discovery
+  // The treatment hub is an automatic surface, not the Progress discovery
   // flow. Once a patient-role account is known to have no self profile and
   // no selected subject, asking /progress/persons again only reproduces the
   // same classified 404 next to the «تکمیل پروفایل» door already on screen.
@@ -54,7 +54,7 @@ export function useProfileProgressSummary() {
   const layout = useProgressLayout(patientId, Boolean(person));
 
   const summary = useMemo(
-    () => buildProfileProgressSummary(layout.data),
+    () => buildTreatmentProgressSummary(layout.data),
     [layout.data],
   );
 
@@ -75,7 +75,7 @@ export function useProfileProgressSummary() {
           ? "no_profile"
           : null;
 
-  const state: ProfileProgressState = knownAbsentSelf
+  const state: TreatmentProgressState = knownAbsentSelf
     ? "unavailable"
     : persons.isPending || layout.isLoading
       ? "loading"

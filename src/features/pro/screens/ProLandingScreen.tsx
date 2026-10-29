@@ -21,7 +21,7 @@ import { buildProCardViewModel } from "../utils/proCardModel";
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Pro.Landing">;
 
 /**
- * What Salamat Pro is, and where this account stands.
+ * What Yara Pro is, and where this account stands.
  *
  * The page is deliberately small. There is no billing system behind Pro yet, so
  * the only honest content is (a) what Pro is being built around, (b) the real

@@ -1,9 +1,8 @@
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Card } from "@/src/components/ui/Card";
 import {
   PRO_CARD_TITLE,
   ProBenefits,
@@ -14,27 +13,25 @@ import {
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
-import { ProfileCardAction, ProfileCardFooter } from "./ProfileCardParts";
-
 type Props = {
   /** The landing page — the only Pro surface that exists in this build. */
   onOpen: () => void;
 };
 
 /**
- * Section D — Salamat Pro.
+ * The Yara Pro card — the one surface on the account page that is about the
+ * product rather than about the person.
  *
- * The card is set apart by the DS's own `outlined` variant — a hairline instead
- * of a shadow, and nothing else. That difference survives both themes (the
- * secondary background is identical to the surface in dark mode), and it says
- * "about the product" rather than "about your account" without a gradient, a
- * tint or a badge.
+ * Its difference is carried by the *ink*, not by an effect: the card sits on the
+ * health ramp's surface (`health.surface` — mint in light, deep teal in dark) with
+ * the ramp's own on-surface step for text, so both themes get the same object at
+ * the same weight. No gradient, no blur, no badge shouting: the page has just
+ * finished asking «who are you», and this block answers «and what else is here».
  *
- * The content is decided by the entitlement, not by a design: `not_configured`
- * has no status to report, so it shows what Pro is being built around; an account
- * with a real plan shows its status and its real dates, and no pitch at all. The
- * landing page renders the same two blocks, so wiring a provider later only
- * changes what `useProStore` is fed.
+ * The content is still decided entirely by the entitlement. `not_configured`
+ * shows what Pro is being built around and a way to read about it; an account
+ * with a real plan shows its status and its real dates and a way to manage it —
+ * never a purchase, never a price, and never a date the provider did not send.
  */
 export function ProfileProCard({ onOpen }: Props) {
   const theme = useAppTheme();
@@ -44,15 +41,15 @@ export function ProfileProCard({ onOpen }: Props) {
   const model = useMemo(() => buildProCardViewModel(entitlement), [entitlement]);
 
   return (
-    <Card variant="outlined" style={styles.card}>
+    <View style={styles.card} testID="profile-pro-card">
       <View style={styles.headRow}>
         <View style={styles.mark}>
           <AppIcon
             name="Sparkles"
             size={theme.icons.sm}
-            color={theme.colors.action.primary}
+            color={theme.colors.health.strong}
           />
-          <AppText variant="labelSm" color="secondary">
+          <AppText variant="labelSm" align="right" style={{ color: theme.colors.health.strong }}>
             {PRO_CARD_TITLE}
           </AppText>
         </View>
@@ -69,21 +66,41 @@ export function ProfileProCard({ onOpen }: Props) {
       ) : null}
 
       {model.ctaLabel ? (
-        <ProfileCardFooter>
-          <ProfileCardAction
-            label={model.ctaLabel}
-            emphasis="primary"
-            onPress={onOpen}
+        <Pressable
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={model.ctaLabel}
+          style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
+        >
+          <AppText
+            variant="labelLg"
+            align="center"
+            numberOfLines={1}
+            style={{ color: theme.colors.health.surface }}
+          >
+            {model.ctaLabel}
+          </AppText>
+          <AppIcon
+            name="ChevronLeft"
+            size={theme.icons.sm}
+            color={theme.colors.health.surface}
           />
-        </ProfileCardFooter>
+        </Pressable>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    card: { gap: theme.spacing.md },
+    card: {
+      gap: theme.spacing.md,
+      padding: theme.spacing.lg,
+      borderRadius: theme.radius.xl,
+      backgroundColor: theme.colors.health.surface,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.health.muted,
+    },
     headRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -97,5 +114,25 @@ function makeStyles(theme: AppTheme) {
     },
     // Tight against the detail line: a list, not another paragraph.
     benefits: { marginTop: -theme.spacing.xxs },
+    /**
+     * The one filled control on the page.
+     *
+     * Background and label are the SAME two tokens in both modes —
+     * `health.primary` (health-500 light / health-300 dark) with
+     * `health.surface` (health-50 light / health-700 dark) on top — because the
+     * ramp flips both ends together: 5.97:1 in light, 5.88:1 in dark. A white
+     * label on brand-500 would have been 3.65:1, i.e. large-text only.
+     */
+    cta: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.sm,
+      minHeight: theme.layout.touchTarget,
+      paddingHorizontal: theme.spacing.lg,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.health.primary,
+    },
+    pressed: { opacity: theme.motion.pressed.opacity },
   });
 }

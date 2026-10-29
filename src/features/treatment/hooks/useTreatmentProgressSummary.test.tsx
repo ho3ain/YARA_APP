@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useProgressStore } from "@/src/features/progress/state/progressStore";
 
-import { useProfileProgressSummary } from "./useProfileProgressSummary";
+import { useTreatmentProgressSummary } from "./useTreatmentProgressSummary";
 
 const mockPersonsHook = jest.fn();
 const mockPersonsRefetch = jest.fn();
@@ -42,7 +42,7 @@ beforeEach(() => {
   }));
 });
 
-describe("useProfileProgressSummary patient context", () => {
+describe("useTreatmentProgressSummary patient context", () => {
   it("does not rediscover a known-absent self profile from the Profile hub", async () => {
     const store = useAccountStore.getState();
     store.setAccountInfo({
@@ -52,7 +52,7 @@ describe("useProfileProgressSummary patient context", () => {
     });
     store.setSelfPatientStatus("absent");
 
-    const { result } = renderHook(() => useProfileProgressSummary());
+    const { result } = renderHook(() => useTreatmentProgressSummary());
 
     expect(mockPersonsHook).toHaveBeenCalledWith(false);
     expect(result.current.state).toBe("unavailable");

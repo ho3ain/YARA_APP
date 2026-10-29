@@ -85,14 +85,6 @@ jest.mock("@/src/features/account/hooks/useProfileIdentity", () => ({
 }));
 
 // ---- the rest of the hub's data + navigation chrome ------------------------
-jest.mock("@/src/features/account/hooks/useProfileProgressSummary", () => ({
-  useProfileProgressSummary: () => ({
-    loading: false,
-    progress: null,
-    reload: jest.fn(),
-  }),
-}));
-
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({
     navigate: jest.fn(),

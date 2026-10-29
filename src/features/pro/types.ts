@@ -1,7 +1,7 @@
 import type { ChipVariant } from "@/src/components/ui/Chip";
 
 /**
- * Salamat Pro — the entitlement contract Profile renders against.
+ * Yara Pro — the entitlement contract the account page renders against.
  *
  * IMPORTANT: this product has no subscription system yet. Neither
  * `salamat_patientApp` nor `salamat_backend` contains a plan, price, purchase,
@@ -63,4 +63,4 @@ export type ProCardViewModel = {
   ctaLabel: string | null;
 };
 
-export const PRO_CARD_TITLE = "Salamat Pro";
+export const PRO_CARD_TITLE = "یارا پرو";

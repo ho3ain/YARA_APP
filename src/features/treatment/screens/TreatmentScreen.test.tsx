@@ -16,6 +16,15 @@ const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
+  // `src/navigation/navigationRef.ts` builds a container ref at import time, and
+  // the summary card's «مشاهده وضعیت کامل درمان» goes through it.
+  createNavigationContainerRef: () => ({
+    isReady: () => true,
+    navigate: jest.fn(),
+    getCurrentRoute: () => undefined,
+    reset: () => {},
+    addListener: () => () => {},
+  }),
 }));
 
 jest.mock("@/src/theme/useAppTheme", () => ({
@@ -79,6 +88,21 @@ const mockUseMedicationPlans = jest.fn((..._args: unknown[]) => mockPlans);
 const mockUseMedicationInventories = jest.fn(
   (..._args: unknown[]) => mockInventories,
 );
+
+// The summary card above the sections is its own contract, with its own file
+// (`treatmentProgressSection.test.tsx`) and its own Progress-read-model mocks.
+// Here it is pinned to a quiet state so these 20 assertions stay about the plan.
+jest.mock("../hooks/useTreatmentProgressSummary", () => ({
+  useTreatmentProgressSummary: () => ({
+    state: "unavailable",
+    unavailableReason: "no_profile",
+    summary: null,
+    subjectName: null,
+    errorCopy: null,
+    isRefreshing: false,
+    refetch: jest.fn(),
+  }),
+}));
 
 jest.mock("../hooks/useMedications", () => ({
   usePatientMedications: (...args: unknown[]) =>

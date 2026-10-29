@@ -1,5 +1,5 @@
 /**
- * Salamat Pro — product copy.
+ * Yara Pro — product copy.
  *
  * Kept in one file on purpose: there is no requirements document for Pro yet, so
  * nothing here claims a benefit that the product has not decided (no invented
@@ -27,14 +27,14 @@ export const PRO_BENEFITS: readonly string[] = [
 export const PRO_BENEFITS_LEAD = "Pro روی این سه محور طراحی می‌شود:";
 
 export const PRO_LANDING_COPY = {
-  title: "Salamat Pro",
+  title: "یارا پرو",
   intro:
-    "Pro لایهٔ افزودهٔ سالمبا است. هر قابلیتی که با Pro باز شود، از همین صفحه و از بخش پروفایل در دسترس شما قرار می‌گیرد.",
+    "Pro لایهٔ افزودهٔ یارا است. هر قابلیتی که با Pro باز شود، از همین صفحه و از بخش پروفایل در دسترس شما قرار می‌گیرد.",
   statusHeading: "وضعیت Pro در حساب شما",
   benefitsHeading: "برای چه چیزی",
   benefitsLead: PRO_BENEFITS_LEAD,
   noticeTitle: "خرید اشتراک در این نسخه فعال نیست",
   noticeBody:
     "در این نسخه از اپ، امکان خرید یا تمدید پرداختی وجود ندارد. به‌محض راه‌اندازی، همین صفحه مسیر آن را نشان می‌دهد.",
-  ctaBack: "بازگشت به پروفایل",
+  ctaBack: "بازگشت به حساب کاربری",
 } as const;

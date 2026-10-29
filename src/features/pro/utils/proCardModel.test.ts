@@ -42,7 +42,7 @@ describe("not_configured — what this build can actually report", () => {
     // not two about the same fact.
     expect(model.badge).toBeNull();
     expect(model.detail).toBe("در این نسخه از اپ، خرید اشتراک فعال نیست.");
-    expect(model.ctaLabel).toBe("مشاهده Salamat Pro");
+    expect(model.ctaLabel).toBe("مشاهده امکانات Pro");
     // No invented fields: nothing to fill in, so nothing is shown.
     expect(model.rows).toEqual([]);
   });
@@ -91,7 +91,7 @@ describe("a real entitlement, once a provider exists", () => {
       entitlement({ status: "active", plan: "پایهٔ سالانه" }),
     );
 
-    expect(model.ctaLabel).toBe("مشاهده وضعیت Pro");
+    expect(model.ctaLabel).toBe("مدیریت اشتراک");
     expect(model.ctaLabel).not.toContain("خرید");
     expect(model.detail).toBeNull();
   });
@@ -116,7 +116,7 @@ describe("a real entitlement, once a provider exists", () => {
     });
     const cancelled = buildProCardViewModel(entitlement({ status: "cancelled" }));
     expect(cancelled.badge?.variant).toBe("neutral");
-    expect(cancelled.ctaLabel).toBe("مشاهده وضعیت Pro");
+    expect(cancelled.ctaLabel).toBe("مدیریت اشتراک");
   });
 
   it("names the previous plan when a subscription expired", () => {
