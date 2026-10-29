@@ -33,7 +33,8 @@ export const treatmentSections: TreatmentSectionViewModel[] = [
   },
   {
     id: "mood",
-    title: "حال روحی و علائم",
+    // Wording fixed by the treatment-hub design: symptoms first, mood second.
+    title: "علائم و حال‌وروحی",
     description: "حال روحی، علائم و تغییرات بدنی خود را ثبت کنید.",
     emptyTitle: "هنوز حال یا علامتی ثبت نشده است",
     emptyDescription:

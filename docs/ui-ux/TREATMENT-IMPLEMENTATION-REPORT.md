@@ -130,3 +130,46 @@ R-3 Details-step content (Reminders prompt) · Today's feedback/truth items (Tod
 - **DESIGN SYSTEM:** canonical-only, zero hardcoded visual values introduced, zero duplicates, zero new exceptions ✅
 - **VISUAL:** Phase-3 language preserved; hierarchy served by content honesty, not decoration ✅
 - **QUALITY:** tsc 0 ✅ · eslint 0e ✅ · lint:ui 0 ✅ · full suite 612/612 ✅ · no test weakened/deleted ✅ · no architecture regression ✅
+
+---
+
+## 25. Redesign — «برنامه درمان» hub (2026-10-29)
+
+**Scope:** visual/interaction redesign of the Treatment home screen only. Backend, APIs, routes, permissions, data models and every downstream flow are untouched (`GET /medication/my`, `/medication/my/plans`, `/medication/my/inventory/:patientMedicationId`, `/measurement/plans` unchanged).
+
+### 25.1 What changed
+
+| Area | Before | After |
+|---|---|---|
+| Header | full `Header` with hamburger + settings icon | `TreatmentHomeHeader` — one small centred title + `minHeight: spacing["6xl"]` band carrying three stacked SVG wave `Path`s at `opacity` 0.05 / 0.08 / 0.12 in `theme.colors.action.primary`. Separation is drawn, not boxed. |
+| Sections | `TreatmentSectionCard` (icon + border + elevated card, 284 lines) | `TreatmentAccordionSection` — borderless, iconless, plain title row with a bottom-left chevron; open/closed is the only affordance. |
+| Sections list | 4 visible with icons | همان چهار بخش: «داروها، اندازه‌گیری‌ها، فعالیت‌ها، علائم و حال‌وروحی» (mood copy updated in `treatmentSections.tsx`). |
+| Empty section | one flat line of copy | `TreatmentEmptyInvite` — dashed box, «هنوز چیزی اضافه نکرده‌اید!» + the section icon, whole box presses into that section's add flow. |
+| Filled medication | `MedicationRow` list | `MedicationSummaryCard` — three lines (name · schedule · remaining stock) with an `AlarmClock` affordance; stock ≤ `refill_threshold` renders in `warning`; no plan → «بدون برنامهٔ مصرف»; no stock → «موجودی نامشخص» (never a fabricated `۰`). |
+| Add | per-section buttons | `TreatmentAddFab` — floating bottom-right `Plus`, `spacing["5xl"]`, `borderWidth: 1.5`, `theme.shadows.md`; opens the canonical `Sheet` with four rows «افزودن در <بخش>». |
+| Deleted | `components/TreatmentSectionCard.tsx` | removed (its only consumer was this screen). |
+
+### 25.2 Read models and the N+1 decision (revisited)
+
+The earlier "do not use plans/inventory" note is superseded: the three-line card is only truthful if it can show schedule and stock, and both already exist as endpoints.
+
+- `useMedicationPlans(patientId, { enabled })` → `medicationKeys.plans` — the plan list, used to derive a schedule label.
+- `useMedicationInventories(patientId, ids, { enabled })` → per-id inventory keys, `retry: 0`, capped at `TREATMENT_INVENTORY_FANOUT_LIMIT = 12`.
+- **Both are enabled only while `hasPatientContext && medicationSectionOpen`** — the medication section opens by default, so the first paint costs the same reads as before; the other three sections never trigger them.
+- Inventory failures are silent by design (no error banner): a missing stock degrades to «موجودی نامشخص» rather than blocking the section.
+
+### 25.3 Formatting helpers (new, pure, unit-tested)
+
+`src/features/treatment/utils/medicationScheduleLabel.ts` — `formatClockFa`, `formatPlanFrequencyFa`, `formatMedicationPlanScheduleFa` (at most 2 times, then «و بیشتر»), `dosageUnitWordFa`, `formatRemainingCountFa`. All Persian digits via `toPersianDigits`/`padPersian`; day-part vocabulary comes from the canonical `dayPartLabelFa` (5–12 صبح، 12–17 بعدازظهر، 17–21 عصر، otherwise شب).
+
+### 25.4 Verification at close (executed, not inferred)
+
+- `npx tsc --noEmit` → **0 errors**
+- `npx eslint` on the six new/rewritten files → **0 errors / 0 warnings**
+- `npm run lint:ui` → **1 violation, pre-existing and unrelated**: `src/features/treatment/screens/medicationManagement/medicationManagementShared.tsx:199` (`gap: 12`). Left untouched on purpose — it belongs to a different screen and fixing it needs an exception note.
+- `npx jest --silent` → **159/159 suites, 1403/1403 tests** (baseline before this work: 157 suites / 1375 tests; the two new suites are `medicationScheduleLabel.test.ts` 10 tests and `TreatmentScreen.test.tsx` 18 tests). No existing test was weakened or deleted.
+- Not executed (cannot be, from here): real-device visual/RTL/ScreenReader pass.
+
+### 25.5 Test contract locked by `TreatmentScreen.test.tsx`
+
+No settings or hamburger control, exactly one centred title · exactly four sections, medication open first · section header toggles open/closed · dashed invite + requested copy when empty, and each invite routes to its own add flow · manual symptom entry stays a real action inside the mood section · three-line card content, plan/stock read only through the real hooks · «موجودی نامشخص» instead of a fake zero · «بدون برنامهٔ مصرف» when no plan came back · card → `ItemDetail`, alarm → `MedicationReminderSettings` (`{localId}` when a local record exists) · spinner while loading, real retry on failure · FAB always present, opens the chooser and starts the chosen flow.

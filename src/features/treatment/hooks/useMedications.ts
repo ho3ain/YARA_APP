@@ -1,4 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQueries,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import {
@@ -15,6 +20,12 @@ export const medicationKeys = {
   catalogSearch: (q: string) => [...medicationKeys.catalogs(), q] as const,
   conditions: () => [...medicationKeys.all, "conditions"] as const,
   conditionSearch: (q: string) => [...medicationKeys.conditions(), q] as const,
+  plans: (patientId?: string) =>
+    [...medicationKeys.all, "plans", patientId] as const,
+  inventories: (patientId?: string) =>
+    [...medicationKeys.all, "inventory", patientId] as const,
+  inventory: (patientId: string | undefined, patientMedicationId: string) =>
+    [...medicationKeys.inventories(patientId), patientMedicationId] as const,
 };
 
 export function usePatientMedications(
@@ -120,6 +131,51 @@ export function usePreviewMedicationSchedule() {
       patientId?: string;
       payload: Parameters<typeof medicationApi.previewMedicationSchedule>[1];
     }) => medicationApi.previewMedicationSchedule(patientId, payload),
+  });
+}
+
+/**
+ * The patient's medication plans: the schedule each medication is taken on.
+ *
+ * Used by the treatment hub to print «روزانه، ۸ صبح» under a medication name.
+ * A medication may legitimately have no plan (created but never scheduled), in
+ * which case the hub says so instead of guessing a schedule.
+ */
+export function useMedicationPlans(
+  patientId?: string,
+  options: { enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: medicationKeys.plans(patientId),
+    queryFn: () => medicationApi.listMedicationPlans(patientId),
+    enabled: options.enabled ?? true,
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * Inventory (remaining count) for several medications at once.
+ *
+ * The backend exposes stock per patient medication, so this fans out one small
+ * read per id through the shared query cache. `enabled` keeps the fan-out tied
+ * to the section actually being open on screen.
+ */
+export function useMedicationInventories(
+  patientId: string | undefined,
+  patientMedicationIds: string[],
+  options: { enabled?: boolean } = {},
+) {
+  return useQueries({
+    queries: patientMedicationIds.map((patientMedicationId) => ({
+      queryKey: medicationKeys.inventory(patientId, patientMedicationId),
+      queryFn: () =>
+        medicationApi.getMedicationInventory(patientId, patientMedicationId),
+      enabled: options.enabled ?? true,
+      staleTime: 30_000,
+      // Stock is decoration on this screen: a failed read must not surface as
+      // an error banner, and must never be retried into a request storm.
+      retry: 0,
+    })),
   });
 }
 
