@@ -36,6 +36,12 @@ export function SelectMeasurementScreen() {
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
   const { data: measurements = [], isLoading, isError } = useMeasurementCatalog(debouncedSearchQuery);
+  // This selection flow always submits reminder_enabled=true. Definitions
+  // whose catalog contract disables reminders belong to non-reminder entry
+  // points, not to a wizard that would only fail at final submission.
+  const reminderMeasurements = measurements.filter(
+    (measurement) => measurement.supports_reminder,
+  );
 
   const handleSelect = useCallback(
     (measurement: MeasurementDefinition) => {
@@ -78,7 +84,7 @@ export function SelectMeasurementScreen() {
         )}
         {!isLoading && !isError && (
           <FlatList
-            data={measurements}
+            data={reminderMeasurements}
             keyExtractor={(item) => item.id}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"

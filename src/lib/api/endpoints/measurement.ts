@@ -10,6 +10,7 @@ export interface MeasurementDefinition {
   default_unit_code: string;
   allowed_unit_codes: string[];
   supports_goal: boolean;
+  supports_reminder: boolean;
 }
 
 export interface CreateMeasurementPlanDto {
