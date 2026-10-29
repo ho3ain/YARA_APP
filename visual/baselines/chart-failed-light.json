@@ -65,7 +65,7 @@
                   },
                   {
                     "color": "#174A46",
-                    "fontFamily": "Estedad-Medium"
+                    "fontFamily": "Vazirmatn-Medium"
                   },
                   null
                 ]
@@ -90,7 +90,7 @@
                   },
                   {
                     "color": "#52665F",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]
@@ -127,7 +127,7 @@
                   },
                   {
                     "color": "#174A46",
-                    "fontFamily": "Estedad-SemiBold"
+                    "fontFamily": "Vazirmatn-SemiBold"
                   },
                   {
                     "color": "#52665F"
@@ -155,7 +155,7 @@
                   {
                     "color": "#52665F",
                     "textAlign": "right",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]
@@ -362,7 +362,7 @@
                   },
                   {
                     "color": "#B9344A",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   {
                     "flex": 1
@@ -389,7 +389,7 @@
                   },
                   {
                     "color": "#39758A",
-                    "fontFamily": "Estedad-Medium"
+                    "fontFamily": "Vazirmatn-Medium"
                   },
                   null
                 ]
@@ -433,7 +433,7 @@
               },
               {
                 "color": "#52665F",
-                "fontFamily": "Estedad"
+                "fontFamily": "Vazirmatn"
               },
               null
             ]
@@ -750,7 +750,7 @@
                   },
                   {
                     "color": "#52665F",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]

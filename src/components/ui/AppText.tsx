@@ -52,7 +52,7 @@ type AppTextProps = TextProps & {
   weight?: AppTextWeight;
   align?: TextStyle["textAlign"];
   /**
-   * Script family. Default `persian` (Estedad — it also carries the app's
+   * Script family. Default `persian` (Vazirmatn — it also carries the app's
    * Latin fallback glyphs). Use `english` (Inter) for explicitly Latin
    * technical contexts; `system` skips the custom families entirely.
    * (P0 §27/§28: explicit semantics over per-render script detection.)
@@ -129,7 +129,7 @@ export function AppText({
   const variantStyle = variantStyleMap[variant];
 
   // Explicit weight prop wins; otherwise the variant's own token weight
-  // decides which registered weight family is used (Estedad-SemiBold…).
+  // decides which registered weight family is used (Vazirmatn-SemiBold…).
   const effectiveWeight =
     weight ??
     (typeof variantStyle.fontWeight === "string"

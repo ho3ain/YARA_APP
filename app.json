@@ -46,10 +46,10 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/Estedad-Regular.ttf",
-            "./assets/fonts/Estedad-Medium.ttf",
-            "./assets/fonts/Estedad-SemiBold.ttf",
-            "./assets/fonts/Estedad-Bold.ttf",
+            "./assets/fonts/Vazirmatn-Regular.ttf",
+            "./assets/fonts/Vazirmatn-Medium.ttf",
+            "./assets/fonts/Vazirmatn-SemiBold.ttf",
+            "./assets/fonts/Vazirmatn-Bold.ttf",
             "./assets/fonts/Inter-Regular.otf",
             "./assets/fonts/Inter-Medium.otf",
             "./assets/fonts/Inter-SemiBold.otf",

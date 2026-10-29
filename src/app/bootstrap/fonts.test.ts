@@ -9,7 +9,7 @@ import { loadFonts } from "./fonts";
 
 /**
  * P0-3 regression guard — the real font contract:
- *  - bootstrap registers Estedad + Inter per weight (400/500/600/700)
+ *  - bootstrap registers Vazirmatn + Inter per weight (400/500/600/700)
  *  - weight→family resolution goes through the single resolver
  *  - a load failure degrades to the system font and never throws
  */
@@ -26,10 +26,10 @@ describe("font registry (constants/fonts)", () => {
   });
 
   it("resolves per-weight families for the Persian slot", () => {
-    expect(resolveFontFamily("persian", "400")).toBe("Estedad");
-    expect(resolveFontFamily("persian", "500")).toBe("Estedad-Medium");
-    expect(resolveFontFamily("persian", "600")).toBe("Estedad-SemiBold");
-    expect(resolveFontFamily("persian", "700")).toBe("Estedad-Bold");
+    expect(resolveFontFamily("persian", "400")).toBe("Vazirmatn");
+    expect(resolveFontFamily("persian", "500")).toBe("Vazirmatn-Medium");
+    expect(resolveFontFamily("persian", "600")).toBe("Vazirmatn-SemiBold");
+    expect(resolveFontFamily("persian", "700")).toBe("Vazirmatn-Bold");
   });
 
   it("resolves per-weight families for the English slot", () => {
@@ -38,7 +38,7 @@ describe("font registry (constants/fonts)", () => {
   });
 
   it("maps an unknown/absent weight to the Regular registration", () => {
-    expect(resolveFontFamily("persian", "900")).toBe("Estedad");
+    expect(resolveFontFamily("persian", "900")).toBe("Vazirmatn");
     expect(resolveFontFamily("english")).toBe("Inter");
   });
 
@@ -58,7 +58,7 @@ describe("bootstrap loadFonts()", () => {
     jest.restoreAllMocks();
   });
 
-  it("registers all eight YARA families (Estedad ×4 + Inter ×4)", async () => {
+  it("registers all eight YARA families (Vazirmatn ×4 + Inter ×4)", async () => {
     mockedLoad.mockResolvedValue(undefined);
 
     await loadFonts();
@@ -66,10 +66,10 @@ describe("bootstrap loadFonts()", () => {
     const families = Object.keys(mockedLoad.mock.calls[0][0]);
     expect(families).toEqual(
       expect.arrayContaining([
-        "Estedad",
-        "Estedad-Medium",
-        "Estedad-SemiBold",
-        "Estedad-Bold",
+        "Vazirmatn",
+        "Vazirmatn-Medium",
+        "Vazirmatn-SemiBold",
+        "Vazirmatn-Bold",
         "Inter",
         "Inter-Medium",
         "Inter-SemiBold",
@@ -91,6 +91,6 @@ describe("bootstrap loadFonts()", () => {
 
     // …and the flag is reversible (e.g. a retry path in tests/dev).
     setCustomFontsAvailable(true);
-    expect(resolveFontFamily("persian", "600")).toBe("Estedad-SemiBold");
+    expect(resolveFontFamily("persian", "600")).toBe("Vazirmatn-SemiBold");
   });
 });

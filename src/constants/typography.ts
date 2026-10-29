@@ -29,7 +29,7 @@
  * 18→28, 16→26, 14→22, 13→20, 12→18, 11→16). Metric Small (22) is not in
  * the map — it interpolates between 20→30 and 24→34 → 32.
  *
- * Fonts: `Estedad` (Persian) and `Inter` (Latin) are registered per-weight
+ * Fonts: `Vazirmatn` (Persian) and `Inter` (Latin) are registered per-weight
  * by the real bootstrap loader (`src/app/bootstrap/fonts.ts`); weight→family
  * resolution lives in `constants/fonts.ts`. If loading fails, text falls
  * back to the system font — never a crash (P0 §21).
@@ -38,7 +38,14 @@
  * tracked 0 by default); RTL alignment stays the consumer's call.
  */
 export const fontFamilies = {
-  persian: "Estedad",
+  /**
+   * Vazirmatn 33.0.3 — the app's bundled Persian face.
+   * Swapped in from Estedad at the design-system layer (this file + the font
+   * registry in `constants/fonts.ts`), so every text surface in the app moves
+   * with one token instead of a screen-by-screen edit.
+   */
+  persian: "Vazirmatn",
+  /** Latin/technical slots (emails, ISO values, numerals in code-ish contexts). */
   english: "Inter",
   system: "System",
 } as const;

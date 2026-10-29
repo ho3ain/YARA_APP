@@ -12,11 +12,13 @@ import { fontFamilies, fontWeights, typography } from "./typography";
  *   Metric XL 32/42·600  Metric 28/38·600  Metric Small 22/32·600
  */
 describe("P0 typography spec — pinned values", () => {
-  it("uses Estedad (Persian) + Inter (Latin) + System only — no Vazirmatn", () => {
-    expect(fontFamilies.persian).toBe("Estedad");
+  it("uses Vazirmatn (Persian) + Inter (Latin) + System only — Estedad is retired", () => {
+    expect(fontFamilies.persian).toBe("Vazirmatn");
     expect(fontFamilies.english).toBe("Inter");
     expect(fontFamilies.system).toBe("System");
-    expect(JSON.stringify(fontFamilies)).not.toContain("Vazirmatn");
+    // The app's Persian face is a design-system decision, not a per-screen one:
+    // no second Persian family may sneak back into the registry.
+    expect(JSON.stringify(fontFamilies)).not.toContain("Estedad");
   });
 
   it("exposes exactly the four production weights", () => {

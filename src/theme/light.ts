@@ -34,6 +34,8 @@ export const lightTheme: AppTheme = {
       surface: colors.neutral[0], // cards #FFFFFF (§15)
       elevated: colors.neutral[0],
       disabled: colors.neutral[100],
+      // The warm secondary well: one step under the page, two under a card.
+      tinted: colors.neutral[100], // #EEEDE6
     },
 
     text: {
@@ -114,13 +116,19 @@ export const lightTheme: AppTheme = {
       info: colors.info[600],
     },
 
-    // §5 — signature lime (light washes use the pale ramp steps).
+    // §5 — signature lime. Light washes use the pale ramp steps; the surface
+    // pair paints the signature step itself, with the app's own ink on it
+    // (8.42:1) and the ramp's 800 step for supporting text (4.85:1).
     accent: {
       primary: colors.accent[300],
       subtle: colors.accent[50],
       soft: colors.accent[100],
       strong: colors.accent[500],
       dark: colors.accent[700],
+      surface: colors.accent[300], // #D6FA65
+      onSurface: colors.neutral[900], // #174A46
+      onSurfaceMuted: colors.accent[800], // #536F14
+      surfaceBorder: colors.accent[600], // #91BB24
     },
 
     /**

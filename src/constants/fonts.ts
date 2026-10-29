@@ -6,10 +6,10 @@
  * family reliably only when each weight is registered as its own family.
  * So bootstrap registers:
  *
- *   "Estedad"          → Estedad-Regular.ttf   (400)
- *   "Estedad-Medium"   → Estedad-Medium.ttf    (500)
- *   "Estedad-SemiBold" → Estedad-SemiBold.ttf  (600)
- *   "Estedad-Bold"     → Estedad-Bold.ttf      (700)
+ *   "Vazirmatn"          → Vazirmatn-Regular.ttf   (400)
+ *   "Vazirmatn-Medium"   → Vazirmatn-Medium.ttf    (500)
+ *   "Vazirmatn-SemiBold" → Vazirmatn-SemiBold.ttf  (600)
+ *   "Vazirmatn-Bold"     → Vazirmatn-Bold.ttf      (700)
  *   "Inter" / "Inter-Medium" / "Inter-SemiBold" / "Inter-Bold"
  *
  * `resolveFontFamily()` is the single resolver every text surface uses
@@ -68,10 +68,10 @@ export function resolveFontFamily(
  */
 export function getFontAssets(): Record<string, number> {
   return {
-    Estedad: require("../../assets/fonts/Estedad-Regular.ttf"),
-    "Estedad-Medium": require("../../assets/fonts/Estedad-Medium.ttf"),
-    "Estedad-SemiBold": require("../../assets/fonts/Estedad-SemiBold.ttf"),
-    "Estedad-Bold": require("../../assets/fonts/Estedad-Bold.ttf"),
+    Vazirmatn: require("../../assets/fonts/Vazirmatn-Regular.ttf"),
+    "Vazirmatn-Medium": require("../../assets/fonts/Vazirmatn-Medium.ttf"),
+    "Vazirmatn-SemiBold": require("../../assets/fonts/Vazirmatn-SemiBold.ttf"),
+    "Vazirmatn-Bold": require("../../assets/fonts/Vazirmatn-Bold.ttf"),
     Inter: require("../../assets/fonts/Inter-Regular.otf"),
     "Inter-Medium": require("../../assets/fonts/Inter-Medium.otf"),
     "Inter-SemiBold": require("../../assets/fonts/Inter-SemiBold.otf"),

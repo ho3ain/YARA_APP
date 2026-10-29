@@ -16,7 +16,7 @@ type Props = {
  * LEGACY «Salamat Coach» mark (dark red, different product), and the panel's
  * `logo512.png` is the untouched Create-React-App atom. Reusing either would
  * put a foreign mark in the navigation. So this is a typographic wordmark —
- * «یارا» in Estedad, the same family the whole app already renders in — not an
+ * «یارا» in Vazirmatn, the same family the whole app already renders in — not an
  * invented symbol: no new glyph, no new geometry, no second palette.
  *
  * When the real logo artwork arrives it replaces this component's body only,

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { buildProfileCompletion } from "../utils/profileCompletion";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
@@ -14,13 +15,12 @@ import {
  *
  * Every field comes from a source the app already has: `authStore` (the signed-in
  * account), `accountStore.selfPatient` (the patient record, hydrated at login) and
- * the existing caregiver-profile query. The only request this adds is the
- * backend's completion score — asked for *only* when a patient profile exists, and
- * deliberately never recomputed here, because "complete" is defined by
- * `ProfileCompletionService` in the API, not by the client.
+ * the existing caregiver-profile query. Account completion is derived separately from the actual required identity names;
+ * the legacy server score is a different, broader measure.
  */
 export type ProfileIdentity = {
   displayName: string;
+  accountCompletion?: import("../utils/profileCompletion").ProfileCompletionState;
   /** Only a nickname that differs from the given name (see `distinctNickname`). */
   nickname: string | null;
   email: string;
@@ -32,10 +32,17 @@ export type ProfileIdentity = {
   /** No record yet → the hub offers «تکمیل پروفایل» into the existing flow. */
   createTarget: "patient" | "caregiver" | null;
   /**
-   * `null` while unknown (no record, or the score could not be read) — the hub
-   * shows no warning in that case rather than inventing one.
+   * The backend's own completion payload (`ProfileCompletionService`), or
+   * `null` while unknown (no record, or the read failed) — the hub shows no
+   * warning in that case rather than inventing one. `missingFields` are the
+   * server's English labels; `utils/profileCompletion` is the only place that
+   * turns them into Persian, and the only place that decides what "left" means.
    */
-  completion: { percentage: number; isComplete: boolean } | null;
+  completion: {
+    percentage: number;
+    isComplete: boolean;
+    missingFields?: string[];
+  } | null;
   avatar: {
     display_name: string;
     profile_picture_url: string | null;
@@ -91,6 +98,7 @@ export function useProfileIdentity(): {
 } {
   const accountInfo = useAccountStore((state) => state.accountInfo);
   const selfPatient = useAccountStore((state) => state.selfPatient);
+  const selfPatientStatus = useAccountStore((state) => state.selfPatientStatus);
   const user = useAuthStore((state) => state.user);
 
   const role = accountInfo?.role ?? user?.role ?? null;
@@ -114,6 +122,7 @@ export function useProfileIdentity(): {
   const identity = useMemo<ProfileIdentity>(
     () => ({
       displayName,
+      accountCompletion: buildProfileCompletion(isPatient ? (selfPatient ?? (selfPatientStatus === "absent" ? {} : null)) : isCaregiver ? (caregiver.data ?? ((caregiver.error as { status?: number } | null)?.status === 404 ? {} : null)) : null),
       nickname: isPatient
         ? distinctNickname(selfPatient?.nickname, selfPatient?.first_name)
         : null,
@@ -138,6 +147,7 @@ export function useProfileIdentity(): {
           ? {
               percentage: completion.data.profile_completion.percentage,
               isComplete: completion.data.profile_completion.isComplete,
+              missingFields: completion.data.profile_completion.missingFields,
             }
           : null,
       avatar: {
@@ -171,6 +181,8 @@ export function useProfileIdentity(): {
       isPatient,
       role,
       selfPatient,
+      selfPatientStatus,
+      caregiver.error,
       user?.created_at,
     ],
   );

@@ -65,7 +65,7 @@
                   },
                   {
                     "color": "#F6F5F0",
-                    "fontFamily": "Estedad-Medium"
+                    "fontFamily": "Vazirmatn-Medium"
                   },
                   null
                 ]
@@ -90,7 +90,7 @@
                   },
                   {
                     "color": "#8FD3B5",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]
@@ -127,7 +127,7 @@
                   },
                   {
                     "color": "#F6F5F0",
-                    "fontFamily": "Estedad-SemiBold"
+                    "fontFamily": "Vazirmatn-SemiBold"
                   },
                   {
                     "color": "#B8E8D4"
@@ -155,7 +155,7 @@
                   {
                     "color": "#8FD3B5",
                     "textAlign": "right",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]
@@ -1254,7 +1254,7 @@
                   },
                   {
                     "color": "#8FD3B5",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]
@@ -1298,7 +1298,7 @@
               },
               {
                 "color": "#8FD3B5",
-                "fontFamily": "Estedad"
+                "fontFamily": "Vazirmatn"
               },
               null
             ]
@@ -1615,7 +1615,7 @@
                   },
                   {
                     "color": "#8FD3B5",
-                    "fontFamily": "Estedad"
+                    "fontFamily": "Vazirmatn"
                   },
                   null
                 ]

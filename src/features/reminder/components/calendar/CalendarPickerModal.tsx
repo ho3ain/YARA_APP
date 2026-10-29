@@ -315,7 +315,7 @@ const createStyles = (theme: AppTheme) =>
 /**
  * Library styling, expressed only with app theme tokens (semantic colors for
  * the *app's* light/dark theme — never the library's own OS-scheme palette)
- * and the registered Estedad families, so the calendar reads as part of the
+ * and the registered Vazirmatn families, so the calendar reads as part of the
  * design system in both appearances.
  */
 const createPickerStyles = (theme: AppTheme): PickerStyles => {

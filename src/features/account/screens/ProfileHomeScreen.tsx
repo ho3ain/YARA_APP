@@ -8,7 +8,6 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { AvatarPickerSheet } from "@/src/components/avatar/AvatarPickerSheet";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import { AppText } from "@/src/components/ui/AppText";
 import { CloudBackground } from "@/src/components/ui/CloudBackground";
 import { celebrate } from "@/src/lib/celebration";
 import { describeApiError } from "@/src/lib/api/errorMessages";
@@ -23,6 +22,7 @@ import Toast from "react-native-toast-message";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import type { PatientProfile } from "@/src/features/account/types/account.types";
 
+import { ProfileCompletionCallout } from "../components/ProfileCompletionCallout";
 import { ProfileEntryRow } from "../components/ProfileEntryRow";
 import { ProfileGroup } from "../components/ProfileGroup";
 import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
@@ -31,46 +31,38 @@ import { ProfileProCard } from "../components/ProfileProCard";
 import { useProfileIdentity } from "../hooks/useProfileIdentity";
 import { useUpdateCaregiverAvatar, useUpdatePatientAvatar } from "../hooks/useAccount";
 
+
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
 
 /**
- * AccountHomeScreen — the account hub and the root of the Profile tab.
+ * The account page — the root of the Profile tab.
  *
- * Four bands, in reading order:
- *   ۱) a centred «حساب کاربری» title over the app's mist background,
- *   ۲) who you are (the identity card — the only way out of an unfinished
- *      profile),
- *   ۳) two labelled groups of doors: the people and things that belong to you
- *      («مراقبان من»، «مسیرهای درمانی من»، «مقالات ذخیره‌شده») and the app
- *      itself («تنظیمات»),
- *   ۴) Yara Pro — about the product, not about the account, so it sits last.
+ * Three bands, in reading order, and no page title: the tab is already named in
+ * the bar below, so a heading here only repeated it and pushed the first real
+ * object down the page.
  *
- * Health trends are deliberately NOT here any more: «وضعیت درمان» moved to the
- * Treatment tab, where the plan it summarises lives. This page stays what its
- * title says — an account page — and the analysis keeps one entrance, not two.
+ *   ۱) the account card on its warm tinted well, over the app's mist — who you
+ *      are, and the one door into your details,
+ *   ۲) the lime completion callout, directly under the card, only while the
+ *      required identity names are missing,
+ *   ۳) the doors (people and content, then the app's own settings) and Pro.
  *
- * The hub owns no flow of its own: every row is a door to a screen that already
- * exists (`Account.Settings`, `Account.Details`, `Account.Edit*`, the Care
- * Network stack, the Content stack and `Pro.Landing`).
+ * Health analysis is deliberately NOT here: «وضعیت درمان» lives on the
+ * Treatment hub, beside the plan it summarises.
  */
 export function ProfileHomeScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const navigation = useNavigation<Nav>();
 
-  const {
-    identity,
-    isResolvingName,
-    identityLoadFailed,
-    retryIdentityLoad,
-  } = useProfileIdentity();
+  const { identity, isResolvingName, identityLoadFailed, retryIdentityLoad } =
+    useProfileIdentity();
 
+  const completion = identity.accountCompletion ?? { status: "unknown" as const };
+  const completionDelay = useStaggerDelay(0);
   // P6 — «تغییر آواتار»: the canonical picker drafts locally; only «تأیید»
-  // reaches the existing patient-profile PATCH. Server-first, honest errors:
-  // the sheet stays open on failure and the toast says what happened.
+  // reaches the existing patient-profile PATCH. Server-first, honest errors.
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
-  // B8 — the avatar sheet is role-aware: the patient saves through the patient
-  // profile PATCH, the caregiver through THEIR OWN (B8) caregiver PATCH.
   const patientAvatarMutation = useUpdatePatientAvatar();
   const caregiverAvatarMutation = useUpdateCaregiverAvatar();
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
@@ -105,7 +97,7 @@ export function ProfileHomeScreen() {
   );
 
   // Doors outside this stack go through `navigationRef` (the tab shell owns
-  // them); the two pages inside the account stack use the stack navigator.
+  // them); the pages inside the account stack use the stack navigator.
   const openCaregivers = useCallback(
     () => navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.Home }),
     [],
@@ -128,31 +120,17 @@ export function ProfileHomeScreen() {
   );
   const openPro = useCallback(() => navigation.navigate(Routes.Pro.Landing), [navigation]);
 
+  // The card's door and the callout's door are the same page on purpose: one
+  // place to see the account, edit it, and finish what is missing.
+  const openCompletion = openDetails;
+
   // `createTarget` = no record yet (the onboarding skip left the account with
-  // nothing to edit); `editTarget` = a record that is simply unfinished. Both
-  // doors open the flow that already exists for that role.
-  const openProfileForm = useCallback(
-    (intent: "create" | "edit") => {
-      const who =
-        intent === "create"
-          ? identity.createTarget ?? identity.editTarget
-          : identity.editTarget;
-      if (who === "patient") {
-        navigation.navigate(
-          intent === "create" && identity.createTarget
-            ? Routes.Account.CreatePatient
-            : Routes.Account.EditPatient,
-        );
-      } else if (who === "caregiver") {
-        navigation.navigate(
-          intent === "create" && identity.createTarget
-            ? Routes.Account.CreateCaregiver
-            : Routes.Account.EditCaregiver,
-        );
-      }
-    },
-    [identity.createTarget, identity.editTarget, navigation],
-  );
+  // nothing to edit). The form that already exists for that role is reused.
+  const openCreateProfile = useCallback(() => {
+    const who = identity.createTarget ?? identity.editTarget;
+    if (who === "patient") navigation.navigate(Routes.Account.CreatePatient);
+    else if (who === "caregiver") navigation.navigate(Routes.Account.CreateCaregiver);
+  }, [identity.createTarget, identity.editTarget, navigation]);
 
   // The hub is the tab root, so normally there is nothing to go back to. It is
   // *also* reached from `Account.Onboarding` while the account has no profile
@@ -161,15 +139,13 @@ export function ProfileHomeScreen() {
 
   return (
     <Screen scrollable contentPadding={0}>
-      {/* The atmosphere is a layer, not a band: it sits behind the title and the
-          top card and scrolls away with them, so scrolling is what dissolves it.
-          It is drawn at the top of the scroll content, which is why it starts at
-          the very top of the page instead of under a header bar. */}
+      {/* The atmosphere is a layer, not a band: it sits behind the account card
+          and scrolls away with it, so scrolling is what dissolves it. */}
       <CloudBackground style={styles.cloudLayer} />
 
-      <View style={styles.hero}>
-        <View style={styles.heroRow}>
-          {canGoBack ? (
+      <View style={styles.body}>
+        {canGoBack ? (
+          <View style={styles.backRow}>
             <Pressable
               onPress={() => navigation.goBack()}
               accessibilityRole="button"
@@ -178,8 +154,8 @@ export function ProfileHomeScreen() {
               style={({ pressed }) => [
                 styles.backButton,
                 {
-                  borderColor: theme.colors.border.secondary,
                   backgroundColor: theme.colors.background.surface,
+                  borderColor: theme.colors.border.secondary,
                   opacity: pressed ? theme.motion.pressed.opacity : 1,
                 },
               ]}
@@ -190,27 +166,9 @@ export function ProfileHomeScreen() {
                 color={theme.colors.text.primary}
               />
             </Pressable>
-          ) : (
-            <View style={styles.backButton} />
-          )}
-
-          {/* Centred on the screen, not on the space left between the edges. */}
-          <View style={styles.titleSlot} pointerEvents="none">
-            <AppText
-              variant="headingSm"
-              align="center"
-              accessibilityRole="header"
-              numberOfLines={1}
-            >
-              حساب کاربری
-            </AppText>
           </View>
+        ) : null}
 
-          <View style={styles.backButton} />
-        </View>
-      </View>
-
-      <View style={styles.body}>
         {isResolvingName ? (
           <ProfileIdentitySkeleton />
         ) : identityLoadFailed ? (
@@ -223,15 +181,27 @@ export function ProfileHomeScreen() {
             onAction={retryIdentityLoad}
           />
         ) : (
-          <ProfileIdentityCard
-            identity={identity}
-            onEdit={identity.editTarget ? () => openProfileForm("edit") : null}
-            onComplete={() => openProfileForm("create")}
-            onDetails={openDetails}
-            onAvatarChange={
-              canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null
-            }
-          />
+          // Card + callout are one block: the callout belongs to the card, so it
+          // sits a step under it (12), not a section away (24).
+          <View style={styles.identityBlock}>
+            <ProfileIdentityCard
+              identity={identity}
+              onOpen={openDetails}
+              onAvatarChange={canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null}
+              onCreate={identity.createTarget ? openCreateProfile : null}
+            />
+
+            {/* Directly under the card — the same object, continued: identity
+                first, "and here is what is left" second. */}
+            {completion.status === "incomplete" ? (
+              <AnimatedView enter="fadeUp" delay={completionDelay}>
+                <ProfileCompletionCallout
+                  completion={completion}
+                  onPress={openCompletion}
+                />
+              </AnimatedView>
+            ) : null}
+          </View>
         )}
 
         <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
@@ -302,38 +272,28 @@ function makeStyles(theme: AppTheme) {
       left: 0,
       right: 0,
     },
-    hero: {
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.md,
-    },
-    heroRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
+    body: {
       paddingHorizontal: theme.spacing.lg,
-      gap: theme.spacing.sm,
-      minHeight: theme.spacing["5xl"],
+      paddingTop: theme.spacing.md,
+      // The shared tab bar is absolutely positioned over the page, so the last
+      // card has to be able to scroll clear of it — the same clearance the
+      // Today and Treatment hubs use, plus the tab bar's own inset.
+      paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
+      gap: theme.spacing.xl,
+    },
+    identityBlock: { gap: theme.spacing.md },
+    backRow: {
+      flexDirection: "row-reverse",
+      minHeight: theme.accessibility.touchTarget,
+      alignItems: "center",
     },
     backButton: {
       width: theme.accessibility.touchTarget,
       height: theme.accessibility.touchTarget,
       borderRadius: theme.radius.pill,
       borderWidth: theme.borders.thin,
-      borderColor: "transparent",
       alignItems: "center",
       justifyContent: "center",
-    },
-    titleSlot: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    body: {
-      paddingHorizontal: theme.spacing.lg,
-      // The shared tab bar is absolutely positioned over the page, so the last
-      // card has to be able to scroll clear of it — the same clearance the
-      // Today and Treatment hubs use.
-      paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
-      gap: theme.spacing.xl,
     },
     proBlock: { marginTop: theme.spacing.xs },
   });

@@ -33,6 +33,16 @@ export type AppTheme = {
       /** Raised surfaces: overlays, floating bars — a step above `surface`. */
       elevated: string;
       disabled: string;
+      /**
+       * A *well*: a surface that must read as secondary in BOTH modes.
+       *
+       * `background.secondary` is documented as equal to the page in light
+       * mode (Color System v2 §6), which makes it unusable for a block that
+       * has to be distinguishable on its own (the account card). `tinted` is
+       * the same role with the light-mode step made real: neutral-100 in
+       * light, dark Level-2 in dark.
+       */
+      tinted: string;
     };
 
     text: {
@@ -141,6 +151,20 @@ export type AppTheme = {
       soft: string;
       strong: string;
       dark: string;
+      /**
+       * The accent as a *surface* — the profile-completion callout, and only
+       * that. Light paints the signature lime itself; dark paints its deep
+       * in-ramp well, because a full-lime block on #0B2623 glares where it
+       * should invite. Paired inks are held on the token set so a caller never
+       * has to guess a readable colour for lime:
+       *   `onSurface`      ≥ 8.4:1 light / 9.2:1 dark
+       *   `onSurfaceMuted` ≥ 4.8:1 light / 8.5:1 dark
+       */
+      surface: string;
+      onSurface: string;
+      onSurfaceMuted: string;
+      /** Edge for the page this block sits on (the lime/page pair is 1.09:1). */
+      surfaceBorder: string;
     };
 
     /** §9 — Health / Wellness (teal), mode-mapped. */

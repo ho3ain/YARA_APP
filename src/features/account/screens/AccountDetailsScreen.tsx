@@ -9,7 +9,6 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { toPersianDigits } from "@/src/utils/digits";
 import { navigationRef, Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -54,12 +53,6 @@ export function AccountDetailsScreen() {
   accountFacts.push({ label: "نقش", value: identity.roleLabel });
   if (identity.memberSince) {
     accountFacts.push({ label: "عضو از", value: identity.memberSince });
-  }
-  if (identity.completion) {
-    accountFacts.push({
-      label: "تکمیل پروفایل",
-      value: `${toPersianDigits(identity.completion.percentage)}٪`,
-    });
   }
 
   const healthFacts: Fact[] = [];
@@ -122,15 +115,24 @@ export function AccountDetailsScreen() {
   return (
     <Screen scrollable contentPadding={0}>
       <Header
-        title="جزئیات حساب"
+        title="اطلاعات حساب کاربری"
         showBack
         onBackPress={() => navigation.goBack()}
       />
 
       <View style={styles.body}>
-        <FactTable caption="حساب کاربری" facts={accountFacts} />
-        {healthFacts.length > 1 ? (
-          <FactTable caption="پروفایل سلامت" facts={healthFacts} />
+        <FactTable caption="اطلاعات حساب" facts={accountFacts} />
+        {(identity.editTarget || identity.createTarget) ? (
+          <Card padding="none">
+            <ProfileEntryRow icon="User" title="ویرایش اطلاعات شخصی" subtitle="نام و اطلاعات شخصی حساب" onPress={() => {
+              const who = identity.editTarget ?? identity.createTarget;
+              if (who === "patient") navigation.navigate(identity.editTarget ? Routes.Account.EditPatient : Routes.Account.CreatePatient);
+              if (who === "caregiver") navigation.navigate(identity.editTarget ? Routes.Account.EditCaregiver : Routes.Account.CreateCaregiver);
+            }} />
+          </Card>
+        ) : null}
+        {healthFacts.length > 0 ? (
+          <FactTable caption="اطلاعات شخصی" facts={healthFacts} />
         ) : null}
 
         {/*

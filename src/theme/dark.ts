@@ -33,7 +33,9 @@ export const darkTheme: AppTheme = {
       primary: colors.darkFoundation.background, // Level 0 #0B2623
       secondary: colors.darkFoundation.surface2, // Level 2 #143F3A — tinted sections/wells read on both Level 0 and cards (Level 1)
       surface: colors.darkFoundation.surface1, // cards #0F3B37 (§16)
-      elevated: colors.darkFoundation.surface2, // Level 2 #143F3A
+      elevated: colors.darkFoundation.surface2,
+      // Same role as light's warm well: Level 2 against the Level 0 page.
+      tinted: colors.darkFoundation.surface2, // #143F3A // Level 2 #143F3A
       disabled: colors.darkFoundation.surface3, // Level 3 #174A46
     },
 
@@ -108,12 +110,18 @@ export const darkTheme: AppTheme = {
 
     // §5 — signature lime on dark: the pale washes would glare, so the
     // soft/subtle roles take the deep ramp steps (in-spec values).
+    // The same accent, inverted instead of dimmed: the deep in-ramp well as the
+    // surface, the pale steps as ink (9.2:1 / 8.5:1 on #35480D).
     accent: {
       primary: colors.accent[300],
       subtle: colors.accent[900],
       soft: colors.accent[800],
       strong: colors.accent[500],
       dark: colors.accent[600],
+      surface: colors.accent[900], // #35480D
+      onSurface: colors.accent[100], // #EFFAC8
+      onSurfaceMuted: colors.accent[300], // #D6FA65
+      surfaceBorder: colors.accent[800], // #536F14
     },
 
     // §9 — health teal on dark: readable text steps go pale, the surface

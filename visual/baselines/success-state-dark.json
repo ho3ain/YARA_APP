@@ -167,7 +167,7 @@
           {
             "color": "#F6F5F0",
             "textAlign": "center",
-            "fontFamily": "Estedad-SemiBold"
+            "fontFamily": "Vazirmatn-SemiBold"
           },
           null
         ]
@@ -192,7 +192,7 @@
           {
             "color": "#B8E8D4",
             "textAlign": "center",
-            "fontFamily": "Estedad"
+            "fontFamily": "Vazirmatn"
           },
           {
             "maxWidth": 320

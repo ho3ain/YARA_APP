@@ -1,191 +1,183 @@
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
-import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
 import { AnimatedView } from "@/src/components/motion/AnimatedView";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { toPersianDigits } from "@/src/utils/digits";
 
 import type { ProfileIdentity } from "../hooks/useProfileIdentity";
-import { ProfileCardAction, ProfileCardFooter } from "./ProfileCardParts";
 
 type Props = {
   identity: ProfileIdentity;
-  /** `null` → this role has no profile editor, so nothing is offered. */
-  onEdit: (() => void) | null;
-  onComplete: () => void;
-  onDetails: () => void;
-  /** P6 — opens the canonical avatar picker (patient role: the record owns
-   * `avatar_color`/`avatar_icon`). `null`/absent → the affordance is hidden,
-   * never rendered disabled: roles without avatar fields see nothing. */
+  /**
+   * The whole card is one door to the account details page. There is no second
+   * "edit" button on it: two controls leading to the same screen is exactly the
+   * ambiguity this card is meant to remove.
+   */
+  onOpen?: () => void;
+  onEdit?: () => void;
+  onComplete?: () => void;
+  onDetails?: () => void;
+  /** P6 — opens the canonical avatar picker. `null`/absent → not rendered. */
   onAvatarChange?: (() => void) | null;
+  /** No profile record yet (onboarding skipped) — one honest way to create it. */
+  onCreate?: (() => void) | null;
 };
 
 /**
- * Section A — who this account belongs to.
+ * The account card — who this account belongs to, and the way into its details.
  *
- * The card is the only one on the screen with a face in it, so it carries the
- * page's weight: avatar first (rightmost in RTL), name at `headingMd`, nickname
- * and role stepping down from there. Nothing else competes — no framed alert for
- * an unfinished profile, just one quiet meter with the server's own percentage
- * and one action that fixes it.
+ * It sits on the *tinted* well (`background.tinted`) rather than a white card:
+ * on the mist background a white block reads as one more panel, while a warm
+ * well one step under the page reads as the page's own header — the thing you
+ * look at first, with everything else stacked beneath it.
  *
- * The avatar is the app's only avatar component (`ProgressAvatar`): it shows
- * `profile_picture_url` when the backend has one, falls back to the stored
- * `avatar_color` / `avatar_icon`, and to initials after that.
+ * What it shows is deliberately short: avatar, name, nickname (only when it
+ * adds something), the account identifier, and a chevron. No percentage, no
+ * badge, no role/member-since table — the completion callout owns progress and
+ * the details page owns metadata. Every value comes from the stores the app
+ * already hydrated; nothing here is fetched or guessed.
+ *
+ * A missing name is a real state, not an error: the card says «پروفایلتان
+ * کامل نشده» in the name's place and offers the create flow, instead of
+ * printing an email where a person's name belongs.
  */
-export function ProfileIdentityCard({
-  identity,
-  onEdit,
-  onComplete,
-  onDetails,
-  onAvatarChange,
-}: Props) {
+export function ProfileIdentityCard({ identity, onOpen, onDetails, onAvatarChange, onCreate }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
-  const completion = identity.completion;
-  const missingRecord = identity.createTarget !== null;
-  const incomplete = missingRecord || (completion !== null && !completion.isComplete);
-
-  const metaLine = identity.memberSince
-    ? `${identity.roleLabel} · عضو از ${identity.memberSince}`
-    : identity.roleLabel;
-
-  const primaryLabel = incomplete ? "تکمیل پروفایل" : "ویرایش پروفایل";
-  const onPrimary = incomplete ? onComplete : (onEdit ?? onDetails);
+  const hasName = Boolean(identity.displayName) && identity.displayName !== "کاربر" && identity.displayName !== identity.email;
+  const identifier = identity.email.trim();
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.topRow}>
-        <View style={styles.avatarColumn}>
-          {/* B3 (§17) — avatar→profile continuity, the light implementation:
-              the 64dp avatar settles in with the canonical `pop` spring, so
-              arriving from the 36dp header avatar reads as ONE avatar growing
-              into place — not a new screen. Deliberately NOT a true
-              shared-element: that needs cross-screen measurement or a new
-              dependency (docs/ui-ux/BUCKET-B.md §B3). Pure entrance = failure-
-              safe (navigation never depends on it); reduced motion → instant. */}
-          <AnimatedView enter="pop" duration="normal">
-            <ProgressAvatar
-              person={identity.avatar}
-              size={64}
-              accessibilityLabel={identity.displayName}
-            />
-          </AnimatedView>
-          {onAvatarChange ? (
-            <AppText
-              variant="labelSm"
-              color="info"
-              accessibilityRole="button"
-              accessibilityLabel="تغییر آواتار"
-              onPress={onAvatarChange}
-            >
-              تغییر آواتار
-            </AppText>
-          ) : null}
-        </View>
-
-        <View style={styles.names}>
-          {/* Every text in the hub states its side: the app is mirrored by hand
-              (no `forceRTL`), and a `Text` that is wider than its content follows
-              the *device locale* when alignment is left to `auto`. */}
-          {/* Two lines, not one: a long Persian name is a real name, and
-              ellipsising it is the one thing the card must not do. */}
-          <AppText variant="headingMd" align="right" numberOfLines={2}>
-            {identity.displayName}
-          </AppText>
-
-          {identity.nickname ? (
-            <AppText variant="bodySm" color="secondary" align="right" numberOfLines={1}>
-              {`«${identity.nickname}»`}
-            </AppText>
-          ) : null}
-
-          <AppText variant="captionMd" color="tertiary" align="right" numberOfLines={1}>
-            {metaLine}
-          </AppText>
-        </View>
-      </View>
-
-      {/* Not an alert box: a state of the record, with the score the backend
-          computed and the one action that changes it. The meter is the same
-          component in both roles — a thin filled track, no badge, no warning
-          colour: an unfinished profile is a to-do, not an error. */}
-      {incomplete ? (
-        <View style={styles.completion}>
-          <AppText variant="bodySm" color="secondary" align="right">
-            {completion && !missingRecord
-              ? `پروفایل شما ${toPersianDigits(completion.percentage)}٪ کامل شده است`
-              : "پروفایل شما هنوز کامل نشده است"}
-          </AppText>
-
-          {completion && !missingRecord ? (
-            <View style={styles.meterTrack}>
-              <View
-                style={[
-                  styles.meterFill,
-                  {
-                    width: `${Math.max(4, Math.min(100, completion.percentage))}%`,
-                    backgroundColor: theme.colors.action.primary,
-                  },
-                ]}
+    <AnimatedView enter="fadeUp">
+      <Pressable
+        onPress={onOpen ?? onDetails}
+        accessibilityRole="button"
+        accessibilityLabel={
+          hasName
+            ? `حساب کاربری ${identity.displayName}. مشاهدهٔ اطلاعات حساب`
+            : "حساب کاربری. مشاهدهٔ اطلاعات حساب"
+        }
+        testID="account-card"
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      >
+        <View style={styles.row}>
+          <View style={styles.avatarColumn}>
+            {/* B3 (§17) — avatar→profile continuity: the 64dp avatar settles in
+                with the canonical `pop` spring, so arriving from the 36dp header
+                avatar reads as ONE avatar growing into place. Pure entrance =
+                failure-safe; reduced motion → instant. */}
+            <AnimatedView enter="pop" duration="normal">
+              <ProgressAvatar
+                person={identity.avatar}
+                size={64}
+                accessibilityLabel={hasName ? identity.displayName : "آواتار حساب"}
               />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+            </AnimatedView>
+            {onAvatarChange ? (
+              <AppText
+                variant="labelSm"
+                color="info"
+                align="center"
+                accessibilityRole="button"
+                accessibilityLabel="تغییر آواتار"
+                onPress={onAvatarChange}
+              >
+                تغییر آواتار
+              </AppText>
+            ) : null}
+          </View>
 
-      <ProfileCardFooter align="leading">
-        {onEdit || incomplete ? (
-          <Button
-            title={primaryLabel}
-            variant="outline"
-            size="sm"
-            onPress={onPrimary}
+          <View style={styles.texts}>
+            {hasName ? (
+              /* Two lines, not one: a long Persian name is a real name, and
+                 ellipsising it is the one thing this card must not do. */
+              <AppText variant="headingMd" align="right" numberOfLines={2}>
+                {identity.displayName}
+              </AppText>
+            ) : (
+              <AppText variant="headingSm" align="right" numberOfLines={2}>
+                پروفایل شما هنوز کامل نشده
+              </AppText>
+            )}
+
+            {identity.nickname ? (
+              <AppText variant="bodySm" color="secondary" align="right" numberOfLines={1}>
+                {`«${identity.nickname}»`}
+              </AppText>
+            ) : null}
+
+            {identifier ? (
+              /* The account email, when available (not a verification claim).
+                 Latin glyphs, so the English family and an explicit end
+                 alignment — never a reversed string. */
+              <AppText
+                variant="captionMd"
+                color="tertiary"
+                align="right"
+                family="english"
+                numberOfLines={1}
+              >
+                {identifier}
+              </AppText>
+            ) : null}
+
+            {!hasName && onCreate ? (
+              <AppText
+                variant="labelMd"
+                color="info"
+                align="right"
+                accessibilityRole="button"
+                accessibilityLabel="ساخت پروفایل"
+                onPress={onCreate}
+                style={styles.createAction}
+              >
+                ساخت پروفایل
+              </AppText>
+            ) : null}
+          </View>
+
+          <AppIcon
+            name="ChevronLeft"
+            size={theme.icons.md}
+            color={theme.colors.text.tertiary}
           />
-        ) : null}
-        <ProfileCardAction
-          label="جزئیات حساب"
-          emphasis="quiet"
-          fill={false}
-          onPress={onDetails}
-        />
-      </ProfileCardFooter>
-    </Card>
+        </View>
+      </Pressable>
+    </AnimatedView>
   );
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    card: { gap: theme.spacing.md },
-    avatarColumn: {
-      alignItems: "center",
-      gap: theme.spacing.xxs,
+    card: {
+      padding: theme.spacing.lg,
+      borderRadius: theme.radius.xl,
+      // The warm secondary well — visible in BOTH modes, unlike
+      // `background.secondary` whose light step equals the page.
+      backgroundColor: theme.colors.background.tinted,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
     },
-    topRow: {
+    pressed: { opacity: theme.motion.pressed.opacity },
+    row: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.md,
     },
-    names: { flex: 1, gap: theme.spacing.xxs },
-    completion: { gap: theme.spacing.sm },
-    // A real reading of a real percentage — 6px tall, one color, no decoration.
-    meterTrack: {
-      flexDirection: "row-reverse",
-      // Explicit, so the bar is a bar whatever the parent's cross-axis alignment.
-      width: "100%",
-      height: 6,
-      borderRadius: theme.radius.pill,
-      // Not `background.secondary`: in dark mode that is the card's own colour and
-      // the empty part of the meter would vanish.
-      backgroundColor: theme.colors.border.primary,
-      overflow: "hidden",
+    avatarColumn: {
+      alignItems: "center",
+      gap: theme.spacing.xs,
     },
-    meterFill: { height: 6, borderRadius: theme.radius.pill },
+    texts: {
+      flex: 1,
+      minWidth: 0,
+      gap: theme.spacing.xxs,
+    },
+    createAction: { marginTop: theme.spacing.xxs },
   });
 }
