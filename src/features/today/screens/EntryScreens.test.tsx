@@ -134,6 +134,29 @@ describe("ActivityEntryScreen", () => {
     });
   });
 
+  it("accepts a quantity value with its template unit", async () => {
+    mockRouteParams = {
+      occurrenceId: "occ-water",
+      patientId: "p1",
+      planId: "plan-water",
+      metadata: { title: "نوشیدن آب", metric_type: "quantity", unit: "میلی‌لیتر" },
+    };
+    mockLogActivity.mockResolvedValue({});
+    render(<ActivityEntryScreen />);
+    fireEvent.changeText(textInputs()[0], "۲۵۰");
+    fireEvent.press(screen.getByText("ثبت و تکمیل"));
+    await waitFor(() => {
+      expect(mockLogActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          record: expect.objectContaining({ value: 250, unit: "میلی‌لیتر" }),
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(mockNav.goBack).toHaveBeenCalled();
+    });
+  });
+
   it("a failed log is visible, classified, and recoverable in place", async () => {
     mockLogActivity.mockRejectedValue(new SalamatError("SERVICE_UNAVAILABLE", "upstream", 503));
     render(<ActivityEntryScreen />);

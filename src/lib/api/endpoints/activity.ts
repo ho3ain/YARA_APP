@@ -7,7 +7,7 @@ export interface ActivityTemplate {
   key: string;
   name: string;
   category: string;
-  metric_type: "completion" | "duration" | "count" | "volume" | "distance" | "steps" | "numeric";
+  metric_type: "completion" | "duration" | "count" | "volume" | "distance" | "steps" | "numeric" | "quantity";
   default_unit: string | null;
   is_system: boolean;
 }
