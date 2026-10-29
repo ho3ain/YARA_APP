@@ -4,6 +4,7 @@ import React from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { WaveHeader } from "@/src/components/ui/WaveHeader";
+import { YaraWordmark } from "@/src/components/brand/YaraWordmark";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { useUnreadCount } from "../../notifications/hooks/useNotifications";
@@ -32,8 +33,9 @@ interface Props {
  * Today's header — the wellness band, flat-edged.
  *
  * Reading right to left, as a Persian reader scans it: the calendar, then the
- * flame with its count beside it, then the centred title «امروز», then the inbox
- * on the far left. The account shortcut is gone from here — it lives in the tab
+ * flame with its count beside it, then the centred YARA wordmark, then the inbox
+ * on the far left. The wordmark replaces the word «امروز» on this surface; the
+ * destination keeps its spoken name through `titleLabel`. The account shortcut is gone from here — it lives in the tab
  * bar, and a header with three jobs does not need a fourth.
  */
 export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props) {
@@ -58,7 +60,9 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
     <WaveHeader
       tone="secondary"
       variant="flat"
-      title="امروز"
+      corners="flare"
+      titleNode={<YaraWordmark color={band.foreground} />}
+      titleLabel="امروز"
       testID="today-header"
       right={
         <View style={styles.rightGroup}>

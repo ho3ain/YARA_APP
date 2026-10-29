@@ -82,17 +82,13 @@ describe("MainTabBar", () => {
       .toMatchObject({ selected: false });
   });
 
-  it("shows the brand wordmark on the home destination instead of its label", () => {
+  it("labels every destination in Persian, including the home one", () => {
     render(<MainTabBar {...buildProps(0)} />);
-    // The word «امروز» is gone from the surface; «یارا» stands in its place…
-    expect(screen.queryByText("امروز")).toBeNull();
-    expect(screen.getByText("یارا")).toBeTruthy();
-    // …while the destination keeps its name for assistive tech.
-    expect(screen.getByLabelText("امروز")).toBeTruthy();
-    // The other three destinations keep icon + Persian label.
-    expect(screen.getByText("درمان")).toBeTruthy();
-    expect(screen.getByText("پشتیبانی")).toBeTruthy();
-    expect(screen.getByText("پروفایل")).toBeTruthy();
+    // The wordmark belongs to the Today HEADER; the bar keeps its own labels.
+    for (const label of ["امروز", "پشتیبانی", "درمان", "پروفایل"]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.queryByText("یارا")).toBeNull();
   });
 
   it("uses one icon size for every destination (no state-driven geometry)", () => {

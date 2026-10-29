@@ -260,14 +260,18 @@ export function Sheet({
   // body scrolls and whole-sheet drag is disabled (P2 §34).
   const bodyScrolls = scrollable || maxSheetHeight !== undefined;
 
+  // A title-less sheet renders NO header strip at all: without this, the grabber
+  // plus its bottom padding pushed the first row down and read as an empty bar.
   const handleZone = (
     <GestureDetector gesture={pan}>
       <View style={styles.handleZone}>
-        <View
-          style={styles.grabber}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
+        {title ? (
+          <View
+            style={styles.grabber}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        ) : null}
         {title ? (
           <View style={styles.titleRow}>
             <AppText variant="headingSm" style={styles.flexTitle}>

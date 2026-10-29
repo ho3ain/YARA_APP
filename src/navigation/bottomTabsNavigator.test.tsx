@@ -93,10 +93,8 @@ describe("BottomTabsNavigator", () => {
     const { toJSON } = renderBar();
     const texts = textOrder(toJSON());
 
-    // The home destination shows the brand wordmark in place of its label
-    // (`MAIN_TABS[0].wordmark`); every other destination shows its label.
-    const surface = MAIN_TABS.map((tab) => (tab.wordmark ? "یارا" : tab.label));
-    const indices = surface.map((text) => texts.indexOf(text));
+    // Every destination renders its own label — the bar never substitutes one.
+    const indices = MAIN_TABS.map((tab) => texts.indexOf(tab.label));
     expect(indices.every((index) => index >= 0)).toBe(true);
     expect(indices).toEqual([...indices].sort((a, b) => a - b));
   });

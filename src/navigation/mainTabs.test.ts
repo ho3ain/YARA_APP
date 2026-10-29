@@ -53,10 +53,10 @@ describe("MAIN_TABS", () => {
     expect(icons).toEqual(["CalendarDays", "LifeBuoy", "Stethoscope", "UserRound"]);
   });
 
-  it("marks only the home destination as the brand wordmark", () => {
-    expect(MAIN_TABS.filter((tab) => tab.wordmark).map((tab) => tab.route)).toEqual([
-      Routes.Tabs.Today,
-    ]);
+  it("keeps every destination's Persian label on the bar itself", () => {
+    // The brand wordmark lives in the Today HEADER, not in the bar: every tab
+    // still renders its own name under its icon.
+    expect(MAIN_TABS.every((tab) => tab.label.length > 0)).toBe(true);
   });
 });
 

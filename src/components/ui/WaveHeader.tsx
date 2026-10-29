@@ -7,15 +7,31 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type WaveTone = "primary" | "secondary";
 
-/** How the band meets the page: a drawn wave, or a flat edge with soft corners. */
+/** How the band meets the page: a drawn wave, or a flat edge. */
 type WaveVariant = "wave" | "flat";
+/**
+ * How a flat band closes at its two bottom corners:
+ *   "flare"  — the corners cut OUT into the page (concave), which reads as a
+ *              sharp, deliberate transition into the content below.
+ *   "rounded" — the classic inward radius.
+ */
+type FlatCorners = "flare" | "rounded";
 
 type Props = {
   /** Which band from the theme: brand teal (primary) or wellness teal (secondary). */
   tone?: WaveTone;
   variant?: WaveVariant;
+  /** Flat variant only. Default: "flare". */
+  corners?: FlatCorners;
   /** Centred title. Omit when the children already carry the header's content. */
   title?: string;
+  /**
+   * Rendered in the centred title slot instead of `title` (e.g. the brand
+   * wordmark). `titleLabel` keeps the spoken/accessible name.
+   */
+  titleNode?: React.ReactNode;
+  /** Accessible name for `titleNode` (the visible mark may not be readable). */
+  titleLabel?: string;
   /** Slot at the physical right edge (first thing a Persian reader meets). */
   right?: React.ReactNode;
   /** Slot at the physical left edge. */
@@ -47,7 +63,10 @@ type Props = {
 export function WaveHeader({
   tone = "primary",
   variant = "wave",
+  corners = "flare",
   title,
+  titleNode,
+  titleLabel,
   right,
   left,
   children,
@@ -60,10 +79,16 @@ export function WaveHeader({
   // Per-tone id: two bands on one tree must not share a gradient definition.
   const gradientId = `yara-wave-header-${tone}`;
   const isWave = variant === "wave";
+  const isFlare = !isWave && corners === "flare";
 
   return (
     <View
-      style={[styles.container, isWave ? styles.waveBox : styles.flatBox, style]}
+      style={[
+        styles.container,
+        isWave ? styles.waveBox : styles.flatBox,
+        !isWave && corners === "rounded" ? styles.flatRounded : null,
+        style,
+      ]}
       testID={testID}
     >
       <Svg
@@ -95,6 +120,25 @@ export function WaveHeader({
             fill={theme.colors.background.primary}
           />
         ) : null}
+
+        {/*
+          Concave bottom corners: two page-coloured bites out of the band. The
+          horizontal/vertical radii differ because the viewBox is stretched with
+          `preserveAspectRatio="none"`; the quadratic curve hides that, so the
+          transition stays smooth at any width.
+        */}
+        {isFlare ? (
+          <>
+            <Path
+              d="M0,104 Q0,140 36,140 L0,140 Z"
+              fill={theme.colors.background.primary}
+            />
+            <Path
+              d="M375,104 Q375,140 339,140 L375,140 Z"
+              fill={theme.colors.background.primary}
+            />
+          </>
+        ) : null}
       </Svg>
 
       <View style={styles.content}>
@@ -105,7 +149,18 @@ export function WaveHeader({
               the slots: the action groups at the edges have different widths, so
               a flex-centred title would visibly drift off-centre.
             */}
-            {title ? (
+            {titleNode ? (
+              <View
+                style={styles.titleOverlay}
+                pointerEvents="none"
+                accessible
+                accessibilityRole="header"
+                accessibilityLabel={titleLabel}
+                testID="wave-header-title"
+              >
+                {titleNode}
+              </View>
+            ) : title ? (
               <View style={styles.titleOverlay} pointerEvents="none">
                 <AppText
                   variant="headingMd"
@@ -114,6 +169,7 @@ export function WaveHeader({
                   accessibilityRole="header"
                   numberOfLines={1}
                   style={{ color: band.foreground }}
+                  testID="wave-header-title"
                 >
                   {title}
                 </AppText>
@@ -145,8 +201,11 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     flatBox: {
       paddingTop: theme.spacing.sm,
       paddingBottom: theme.spacing.xs,
-      // The flat variant closes the band like an iOS title bar: a straight edge
-      // with soft bottom corners instead of a drawn wave.
+      // No radius on the box itself: a flat band's corners are either drawn
+      // (flare, in the SVG above) or set by the caller through `style`.
+      overflow: "hidden",
+    },
+    flatRounded: {
       borderBottomStartRadius: theme.radius.xl,
       borderBottomEndRadius: theme.radius.xl,
     },

@@ -208,3 +208,42 @@ Scope: Today home only. Every reminder, completion, offline-queue, streak and co
 6. **Days run left → right** (Saturday leftmost) by explicit `direction: "ltr"` on the row, so the device's global RTL flag cannot mirror it.
 
 Locks: `PersianWeekCalendar.test.tsx` (8 — caption outside the strip, LTR row, three weeks after layout, no arrows, accessibility paging, day selection) and `TodayScreen.test.tsx` (30 — title, flame-without-number at 0/loading/unavailable, add sheet).
+
+---
+
+## Today — picker rebuild, flare header, wordmark (2026-10-29, pass 3)
+
+### Geometry: the flat band now flares outward
+
+`WaveHeader` gained `corners: "flare" | "rounded"` for the flat variant. Today uses **flare**: the bottom corners are cut *outward* into the page (two page-coloured quadratic bites in the SVG) instead of the previous inward `borderBottomRadius`, which produced the rounded "card" corner the review rejected. Treatment keeps the drawn wave.
+
+### The header shows the YARA wordmark
+
+`WaveHeader` accepts `titleNode` + `titleLabel`. Today passes `YaraWordmark` (so the header reads «یارا») while `titleLabel="امروز"` keeps the accessible name. **Correction from the previous pass:** the wordmark belongs to the Today HEADER, not the bottom bar — the tab bar was reverted to icon + «امروز» for every destination, and `MainTabConfig.wordmark` was removed.
+
+### Day picker (rebuilt)
+
+The hand-rolled gesture pager is gone — it could be cancelled by a few pixels of vertical drift and then silently did nothing, which is the "swipe doesn't change the week" defect. `PersianWeekCalendar` is now a **native `FlatList` with `pagingEnabled`** over three pages (previous / current / next week):
+
+- The platform owns the drag, the snap and the momentum — the swipe commits.
+- At rest the list sits on the middle page; when the day changes the pages recompute and the list recentres with `animated: false`, so the pixels at the centre are exactly the ones just dragged in (no jump, no flash).
+- `onMomentumScrollEnd` maps the settled page to ±7 days; a drag that snaps back is ignored (locked by test).
+- **Two arrows are back** (left/right of the day row) for people who prefer a target to a gesture; they page the same ±7 days.
+- Screen readers keep `increment`/`decrement`.
+- **The picker is its own surface**: `background.surface` card with a `border.secondary` hairline and `radius.lg`, inset from the page — it no longer blends into the body.
+- **The caption is dynamic and louder**: the full selected date («۵ آبان ۱۴۰۵») in `headingSm`/bold, rewritten on every pick.
+- «رفتن به امروز» stays below the strip, under the days.
+
+`components/motion/SwipePager` was deleted: with the native pager in place it had no consumer, and dead motion infrastructure is exactly what the guardrails exist to prevent.
+
+### Body transition on day change
+
+`components/motion/DirectionalReveal` (new): the day's content enters from the side the reader came from — 12pt travel + fade, `decelerate`, `normal` duration, instant under reduced motion. `TodayScreen` keeps a `revealDirection` ("next" | "prev") derived by comparing the newly selected day with the previous one, and keys the wrapper by the day so each change animates exactly once.
+
+### Add sheet: question line and Cancel row removed
+
+`TreatmentAddSheet` is now four option rows and nothing else; `Sheet` no longer renders a grabber when the sheet has no title (the empty header strip it left behind is gone). Dismissal still has its real paths: backdrop tap, Android back, drag down — and the header close button on any titled sheet.
+
+### Verification
+
+`tsc --noEmit` 0 · `eslint --quiet` 0 errors on changed files (the 8 `Sheet.tsx` and 5 `*RecipientScreen` diagnostics are pre-existing at `d8f56cd`) · `lint:ui` unchanged (1 pre-existing, other screen) · **jest 162/162 suites, 1435/1435 tests** — including 12 picker tests (dynamic caption, both arrows, native-paging commit, snap-back ignored, accessibility actions, footer order) and the Today suite at 30. Not executed here: a real-device pass of the pager feel and the flares at multiple widths.

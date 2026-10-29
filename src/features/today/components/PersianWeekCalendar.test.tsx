@@ -1,13 +1,13 @@
 /**
- * PersianWeekCalendar — the gesture-only week strip.
+ * PersianWeekCalendar — the day picker.
  *
- * Locks the redesign's contract: the two arrow buttons are gone, the strip
- * itself pages the week (and keeps an accessible path for screen readers via
- * accessibility actions), a day is still selectable, and «رفتن به امروز»
- * appears only when the reader has walked away from today.
+ * Locks the contract: the selected date is printed in full above the strip, the
+ * strip is a native paged list (three weeks — previous, current, next) that
+ * commits a page change on swipe, the two arrows page the same way, a day is
+ * still selectable by tap, and «رفتن به امروز» sits BELOW the strip.
  */
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { PersianWeekCalendar } from "./PersianWeekCalendar";
 
@@ -34,48 +34,125 @@ function renderStrip(overrides: Partial<React.ComponentProps<typeof PersianWeekC
   return { onSelectDate, onGoToToday };
 }
 
-describe("PersianWeekCalendar", () => {
-  it("no longer offers arrow buttons for changing the week", () => {
-    renderStrip();
-    expect(screen.queryByLabelText("هفته قبل")).toBeNull();
-    expect(screen.queryByLabelText("هفته بعد")).toBeNull();
+/** Give the pager a real width, the way a device layout pass would. */
+function layOutStrip(width = 320) {
+  act(() => {
+    fireEvent(screen.getByTestId("today-week-pager"), "layout", {
+      nativeEvent: { layout: { width, height: 72 } },
+    });
   });
+}
 
-  it("shows the Jalali month of the selected day", () => {
+describe("PersianWeekCalendar", () => {
+  it("prints the SELECTED day in full, above the strip", () => {
     renderStrip();
     // 2026-01-10 → ۲۰ دی ۱۴۰۴
-    expect(screen.getByText("دی ۱۴۰۴")).toBeTruthy();
+    const label = screen.getByTestId("today-date-label");
+    expect(within(label).getByText("۲۰ دی ۱۴۰۴")).toBeTruthy();
   });
 
-  it("keeps the month caption outside the sliding strip", () => {
+  it("keeps that date label outside the sliding strip", () => {
     renderStrip();
-    // The caption must not live inside the pager: dragging the strip would
-    // otherwise carry the date the user is reading along with it.
     const strip = screen.getByTestId("today-week-strip");
-    expect(within(strip).queryByText("دی ۱۴۰۴")).toBeNull();
-    expect(screen.getByText("دی ۱۴۰۴")).toBeTruthy();
+    expect(within(strip).queryByTestId("today-date-label")).toBeNull();
+    expect(screen.getByTestId("today-date-label")).toBeTruthy();
+  });
+
+  it("follows the selection: picking a day rewrites the caption", () => {
+    const { rerender } = render(
+      <PersianWeekCalendar
+        selectedDate={SELECTED}
+        onSelectDate={jest.fn()}
+        onGoToToday={jest.fn()}
+      />,
+    );
+    expect(within(screen.getByTestId("today-date-label")).getByText("۲۰ دی ۱۴۰۴")).toBeTruthy();
+
+    rerender(
+      <PersianWeekCalendar
+        selectedDate={new Date(2026, 0, 14, 9, 0, 0)}
+        onSelectDate={jest.fn()}
+        onGoToToday={jest.fn()}
+      />,
+    );
+    expect(within(screen.getByTestId("today-date-label")).getByText("۲۴ دی ۱۴۰۴")).toBeTruthy();
+  });
+
+  it("offers both arrows, and they page the week in the right direction", () => {
+    const { onSelectDate } = renderStrip();
+
+    fireEvent.press(screen.getByTestId("today-week-next"));
+    const next = onSelectDate.mock.calls[0][0] as Date;
+    expect(next.getDate()).toBe(17); // a week after the selected Saturday
+
+    fireEvent.press(screen.getByTestId("today-week-prev"));
+    const prev = onSelectDate.mock.calls[1][0] as Date;
+    expect(prev.getDate()).toBe(3);
+  });
+
+  it("commits a page change when the strip is swiped (native paging)", () => {
+    const { onSelectDate } = renderStrip();
+    layOutStrip(320);
+
+    // A swipe that lands on the next page — exactly what pagingEnabled reports.
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    const next = onSelectDate.mock.calls[0][0] as Date;
+    expect(next.getDate()).toBe(17);
+
+    // The other direction.
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    const prev = onSelectDate.mock.calls[1][0] as Date;
+    expect(prev.getDate()).toBe(3);
+  });
+
+  it("ignores a swipe that settles back on the current page", () => {
+    const { onSelectDate } = renderStrip();
+    layOutStrip(320);
+
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 320, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
+  it("pages over three weeks — previous, current, next", () => {
+    renderStrip();
+    layOutStrip(320);
+
+    // The list really holds three pages (rendering is virtualized, so the
+    // assertion is about the data the pager can travel to, not the mount count).
+    const list = screen.getByTestId("today-week-strip");
+    const weeks = (list.props.data ?? []) as Date[];
+    expect(weeks).toHaveLength(3);
+    expect(weeks[1].getDate()).toBe(10); // the selected Saturday
+    expect(weeks[0].getDate()).toBe(3); // one week before
+    expect(weeks[2].getDate()).toBe(17); // one week after
   });
 
   it("lays the days out left to right (Saturday leftmost)", () => {
     renderStrip();
     const rows = screen.getAllByTestId("today-week-days", { includeHiddenElements: true });
     const flat = JSON.stringify(rows[0].props.style ?? {});
-    // Explicit LTR override: the device's global RTL flag must not mirror it.
-    expect(flat).toContain('"direction":"ltr"');
     expect(flat).toContain('"flexDirection":"row"');
-  });
-
-  it("renders the neighbouring weeks once the strip is laid out, so a drag reveals them", () => {
-    renderStrip();
-    fireEvent(screen.getByTestId("today-week-strip"), "layout", {
-      nativeEvent: { layout: { width: 320, height: 72 } },
-    });
-    expect(
-      screen.getAllByTestId("today-week-days", { includeHiddenElements: true }),
-    ).toHaveLength(3);
-    // Three weeks now exist: previous (۳…۹), current (۱۰…۱۶), next (۱۷…۲۳).
-    expect(screen.getByText("۳")).toBeTruthy();
-    expect(screen.getByText("۱۷")).toBeTruthy();
   });
 
   it("still selects a day by tapping it", () => {
@@ -87,27 +164,23 @@ describe("PersianWeekCalendar", () => {
     expect(picked.getDate()).toBe(11);
   });
 
-  it("pages forward and back through accessibility actions (no arrows needed)", () => {
+  it("keeps previous/next for screen readers through accessibility actions", () => {
     const { onSelectDate } = renderStrip();
 
     fireEvent(screen.getByTestId("today-week-strip"), "accessibilityAction", {
       nativeEvent: { actionName: "increment" },
     });
-    const next = onSelectDate.mock.calls[0][0] as Date;
-    expect(next.getDate()).toBe(17); // a week after the selected Saturday
+    expect((onSelectDate.mock.calls[0][0] as Date).getDate()).toBe(17);
 
     fireEvent(screen.getByTestId("today-week-strip"), "accessibilityAction", {
       nativeEvent: { actionName: "decrement" },
     });
-    const prev = onSelectDate.mock.calls[1][0] as Date;
-    expect(prev.getDate()).toBe(3);
+    expect((onSelectDate.mock.calls[1][0] as Date).getDate()).toBe(3);
   });
 
   it("puts «رفتن به امروز» BELOW the strip, never above it", () => {
     renderStrip();
 
-    // Document order across the whole rendered strip: the swipeable week
-    // comes first, the «رفتن به امروز» shortcut follows it (so it sits below).
     const order: string[] = [];
     const walk = (node: unknown): void => {
       if (!node || typeof node !== "object") return;

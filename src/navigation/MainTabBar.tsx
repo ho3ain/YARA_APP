@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 
-import { YaraWordmark } from "@/src/components/brand/YaraWordmark";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useUnreadCount } from "@/src/features/notifications/hooks/useNotifications";
@@ -148,46 +147,35 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
               ]}
             >
               <View style={styles.body}>
-                {tab.wordmark ? (
-                  <YaraWordmark
-                    color={
-                      focused ? theme.colors.action.primary : theme.colors.text.tertiary
-                    }
-                    style={styles.wordmark}
-                  />
-                ) : (
-                  <View style={styles.stack}>
-                    <View style={styles.iconSlot}>
-                      <AppIcon
-                        name={mainTabIcon(tab.route)}
-                        size={TAB_ICON_SIZE}
-                        color={
-                          focused
-                            ? theme.colors.action.primary
-                            : theme.colors.text.tertiary
-                        }
-                      />
-                    </View>
-                    <AppText
-                      variant="captionSm"
-                      weight="medium"
-                      align="center"
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={1.3}
-                      style={{
-                        ...styles.label,
-                        color: focused
+                <View style={styles.stack}>
+                  <View style={styles.iconSlot}>
+                    <AppIcon
+                      name={mainTabIcon(tab.route)}
+                      size={TAB_ICON_SIZE}
+                      color={
+                        focused
                           ? theme.colors.action.primary
-                          : theme.colors.text.tertiary,
-                      }}
-                    >
-                      {label}
-                    </AppText>
+                          : theme.colors.text.tertiary
+                      }
+                    />
                   </View>
-                )}
-
-                {/* The badge belongs to the DESTINATION, not to its icon, so the
-                    home tab keeps it while it shows the wordmark instead. */}
+                  <AppText
+                    variant="captionSm"
+                    weight="medium"
+                    align="center"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.3}
+                    style={{
+                      ...styles.label,
+                      color: focused
+                        ? theme.colors.action.primary
+                        : theme.colors.text.tertiary,
+                    }}
+                  >
+                    {label}
+                  </AppText>
+                </View>
+                {/* The badge belongs to the destination, not to its icon. */}
                 {badge ? (
                   <View style={styles.badge}>
                     <AppText variant="captionSm" weight="bold" style={styles.badgeText}>
@@ -237,10 +225,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     label: {
       fontSize: theme.typography.caption.sm.fontSize,
       lineHeight: theme.typography.caption.sm.lineHeight,
-    },
-    wordmark: {
-      // Same vertical centre as the icon+label stack's optical middle.
-      paddingVertical: theme.spacing.xs,
     },
     badge: {
       position: "absolute",

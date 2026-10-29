@@ -25,6 +25,10 @@ import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
 import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
+import {
+  DirectionalReveal,
+  type RevealDirection,
+} from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -81,6 +85,23 @@ export function TodayScreen() {
   // never a silent rollback.
   const [actionFailure, setActionFailure] = useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
+
+  /**
+   * Which way the day changed. The body enters from that side, so a swap reads
+   * as movement through the calendar instead of a silent content replace.
+   */
+  const [revealDirection, setRevealDirection] = useState<RevealDirection>("next");
+
+  const selectDate = useCallback((next: Date) => {
+    setSelectedDate((prev) => {
+      const prevStart = new Date(prev);
+      prevStart.setHours(0, 0, 0, 0);
+      const nextStart = new Date(next);
+      nextStart.setHours(0, 0, 0, 0);
+      setRevealDirection(nextStart.getTime() >= prevStart.getTime() ? "next" : "prev");
+      return next;
+    });
+  }, []);
 
   /**
    * The floating add action opens the same category chooser Treatment uses and
@@ -292,8 +313,8 @@ export function TodayScreen() {
 
       <PersianWeekCalendar
         selectedDate={selectedDate}
-        onSelectDate={setSelectedDate}
-        onGoToToday={() => setSelectedDate(new Date())}
+        onSelectDate={selectDate}
+        onGoToToday={() => selectDate(new Date())}
       />
 
       <ScrollView
@@ -301,6 +322,11 @@ export function TodayScreen() {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
       >
+        <DirectionalReveal
+          key={dateParam}
+          direction={revealDirection}
+          style={styles.reveal}
+        >
         {allDoneToday ? (
           // UX-027: «all done» is its own honest state — the day HAD items and
           // every one of them is completed. Restrained, never celebratory.
@@ -389,6 +415,7 @@ export function TodayScreen() {
           disappears by itself when the backend has nothing — Today stays a utility first.
         */}
         {isToday ? <TodayContentSection /> : null}
+        </DirectionalReveal>
       </ScrollView>
 
         <FloatingAddButton
@@ -411,6 +438,7 @@ export function TodayScreen() {
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     root: { flex: 1 },
+    reveal: { flexGrow: 1 },
     scroll: { flex: 1 },
     scrollContent: {
       padding: theme.spacing.lg,

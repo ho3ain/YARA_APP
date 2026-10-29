@@ -17,13 +17,12 @@ type Props = {
 };
 
 /**
- * The one "what are you adding?" chooser — an iOS-style action sheet.
+ * The one add-chooser: four rounded option rows, nothing else.
  *
- * The visual grammar is the one people already know from the platform: a small
- * muted question, one rounded group of options separated by hairlines, and a
- * separate, bolder Cancel group at the bottom. The canonical `Sheet` still owns
- * the presentation (slide-up, backdrop, drag-to-dismiss, Android back, dialog
- * semantics); this component only owns the content inside it.
+ * No question line and no Cancel button by design — the rows say what they do,
+ * and every dismissal path the `Sheet` already owns (backdrop tap, Android
+ * back, drag down) stays available, plus the header close button once a title
+ * is set. A dedicated Cancel row was redundant chrome on a four-row list.
  *
  * Both entry points into creation — the floating add button and an empty
  * section's invite — funnel through this sheet or straight into a route from the
@@ -36,17 +35,6 @@ export function TreatmentAddSheet({ visible, onClose, onSelectSection }: Props) 
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      {/* iOS action sheets open with the question, not with a navigation bar. */}
-      <AppText
-        variant="labelMd"
-        color="secondary"
-        align="center"
-        style={styles.title}
-        accessibilityRole="header"
-      >
-        چه چیزی را اضافه می‌کنید؟
-      </AppText>
-
       <View
         style={[
           styles.group,
@@ -88,38 +76,12 @@ export function TreatmentAddSheet({ visible, onClose, onSelectSection }: Props) 
         ))}
       </View>
 
-      {/* The platform's own pattern: dismissal gets its own group and weight. */}
-      <Pressable
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="انصراف"
-        style={({ pressed }) => [
-          styles.cancel,
-          {
-            backgroundColor: theme.colors.background.surface,
-            borderColor: theme.colors.border.secondary,
-            opacity: pressed ? theme.motion.pressed.opacity : 1,
-          },
-        ]}
-      >
-        <AppText
-          variant="bodyMd"
-          weight="semibold"
-          style={{ color: theme.colors.action.primary }}
-        >
-          انصراف
-        </AppText>
-      </Pressable>
     </Sheet>
   );
 }
 
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    title: {
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.md,
-    },
     group: {
       borderWidth: theme.borders.thin,
       borderRadius: theme.radius.xl,

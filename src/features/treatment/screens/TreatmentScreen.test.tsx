@@ -383,18 +383,17 @@ describe("TreatmentHub — floating add action", () => {
     expect(screen.getByLabelText("افزودن در علائم و حال‌وروحی")).toBeTruthy();
   });
 
-  it("is an action sheet with the four sections and a cancel row", () => {
+  it("is a four-row chooser with no question line and no cancel row", () => {
     render(<TreatmentHomeScreen />);
 
     fireEvent.press(screen.getByTestId("treatment-add-fab"));
 
-    expect(screen.getByText("چه چیزی را اضافه می‌کنید؟")).toBeTruthy();
     for (const title of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال‌وروحی"]) {
       expect(screen.getAllByText(title).length).toBeGreaterThan(0);
     }
-
-    fireEvent.press(screen.getByLabelText("انصراف"));
+    // Both were removed by the product: the rows are the whole surface.
     expect(screen.queryByText("چه چیزی را اضافه می‌کنید؟")).toBeNull();
+    expect(screen.queryByLabelText("انصراف")).toBeNull();
   });
 
   it("starts the chosen flow and closes the chooser", () => {

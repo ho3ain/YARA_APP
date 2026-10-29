@@ -271,9 +271,12 @@ describe("header band", () => {
     expect(screen.queryByLabelText("پروفایل کاربر")).toBeNull();
   });
 
-  it("centres the title «امروز» in the header", () => {
+  it("centres the YARA wordmark in the header, keeping «امروز» as its name", () => {
     renderToday();
-    expect(screen.getByText("امروز")).toBeTruthy();
+    // The visible mark is the brand wordmark…
+    expect(screen.getByText("یارا")).toBeTruthy();
+    // …while the screen still announces itself as Today for assistive tech.
+    expect(screen.getByLabelText("امروز")).toBeTruthy();
   });
 
   it("renders the band as the screen's own surface", () => {

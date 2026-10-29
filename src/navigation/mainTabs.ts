@@ -22,11 +22,6 @@ export type MainTabConfig = {
   /** Persian label, used under the icon or as the accessible name. */
   label: string;
   icon: IconName;
-  /**
-   * The destination renders the YARA wordmark instead of an icon + label.
-   * Only the home destination does this — it is the app's front door.
-   */
-  wordmark?: boolean;
 };
 
 /**
@@ -49,11 +44,8 @@ export type MainTabConfig = {
 export const MAIN_TABS: readonly MainTabConfig[] = [
   {
     route: Routes.Tabs.Today,
-    // The word is still the destination's name (screen readers, deep links,
-    // dev menus); the bar shows the brand wordmark in its place.
     label: "امروز",
     icon: "CalendarDays",
-    wordmark: true,
   },
   {
     route: Routes.Tabs.Support,
