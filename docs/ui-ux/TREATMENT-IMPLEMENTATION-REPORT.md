@@ -222,3 +222,26 @@ Second pass on the same surface, driven by stakeholder review. Scope again: Trea
 - `npx jest --silent` → **160/160 suites, 1414/1414 tests** (baseline before this pass: 159/1403; +`PersianWeekCalendar.test.tsx` 5, +7 rewritten Today tests)
 - New/updated test contracts: no arrows in the strip; week paging via accessibility actions; dashed invite is a single line; FAB is a labelled capsule; Today header keeps calendar + inbox, drops the profile shortcut; streak hidden at 0/loading/unavailable; FAB opens the shared chooser and routes to `Tabs.Treatment` + the section's creation screen.
 - Still not executed (cannot be, from here): real-device visual/RTL/ScreenReader pass, and the vector render was judged from a static mock of the final geometry, not from the device.
+
+---
+
+## 27. Fix pass — the accordions that never opened, and the iOS action sheet (2026-10-29)
+
+### 27.1 The bug (root cause, not a symptom patch)
+
+Tapping a section header flipped its state, but no body appeared. `Collapse` measured the child with `onLayout` **inside its own 0-height, `overflow: hidden` clip**. The clip is the parent, so the measured height came back as the clip's height (0), and the animated height stayed `0 * progress = 0` forever — the section was "open" and invisible at the same time. The same fault hit the empty invite, which is why «هنوز چیزی اضافه نکرده‌اید!» never showed either.
+
+What changed in `components/motion/Collapse`:
+
+- The child is **in flow until the natural height is known**, and out of flow (absolute) only afterwards — so the first measurement is never constrained by the clip that is waiting for it.
+- **Fail-open**: while no height is known, an open section uses a plain `height: "auto"` style and a closed one `0`. The animated style only ever carries real numbers (an animated `undefined` was evaluated by Reanimated, which is what turned "open" into 0 in the first place).
+- `RotatingChevron` was relying on the whole `useMotion()` object as an effect dependency — that object is recreated on every render, so the effect restarted continuously and the chevron could sit at rest while the prop said `expanded`. Its effect now depends on the resolved duration number. `Collapse` was fixed the same way.
+- Locked by `components/motion/Collapse.test.tsx` (4 tests: closed stays 0, **open is never clipped before measurement**, measurement is taken, pointer/a11y state) plus a `TreatmentScreen` test that opens a section and asserts its body is not 0-high with the invite visible.
+
+### 27.2 The add action is now an iOS-style action sheet
+
+`TreatmentAddSheet` keeps the canonical `Sheet` (slide-up, backdrop, drag-to-dismiss, Android back, dialog semantics) and only changes the content grammar to the platform's: a muted question «چه چیزی را اضافه می‌کنید؟», one rounded group with the four sections separated by hairlines, then a separate, semibold **«انصراف»** group. No fake header bar. It is the same component Today opens, and the rows still route through `SECTION_ADD_ROUTES`.
+
+### 27.3 Verification
+
+`tsc --noEmit` 0 · `eslint` 0/0 on all changed and new files · `lint:ui` unchanged (1 pre-existing, other screen) · `npx jest --silent` **161/161 suites, 1424/1424 tests**.

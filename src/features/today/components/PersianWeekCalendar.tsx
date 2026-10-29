@@ -1,5 +1,5 @@
 import type { AppTheme } from "@/src/theme/types";
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import { StyleSheet, View, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { SwipePager } from "@/src/components/motion/SwipePager";
@@ -12,6 +12,22 @@ const PERSIAN_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 const PERSIAN_DAY_NAMES = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
 
+/** Start of the Persian week (Saturday) containing `d`, at local midnight. */
+function startOfWeek(d: Date): Date {
+  const day = d.getDay();
+  const diff = (day + 1) % 7;
+  const start = new Date(d);
+  start.setDate(d.getDate() - diff);
+  start.setHours(0, 0, 0, 0);
+  return start;
+}
+
+function addDays(d: Date, days: number): Date {
+  const next = new Date(d);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
 interface Props {
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
@@ -21,77 +37,53 @@ interface Props {
 /**
  * The week strip.
  *
- * The two arrow buttons are gone: the strip itself is the control. Dragging it
- * left continues the calendar (the direction reading continues in), dragging
- * right walks back, and a release that does not commit simply settles home
- * (see SwipePager). Screen-reader users keep both directions through
- * accessibility actions on the same element, so removing the arrows removed
- * clutter, not a path.
+ * The two arrow buttons are gone: the strip itself is the control. Three weeks
+ * are laid out side by side — the previous, the current and the next — so a
+ * drag literally shows the incoming week arriving instead of the data swapping
+ * under a snapped-back card (see SwipePager). Screen-reader users keep both
+ * directions through accessibility actions on the same element, so removing
+ * the arrows removed clutter, not a path.
+ *
+ * The month label sits OUTSIDE the pager on purpose: it is a caption for the
+ * strip, not part of the sliding content, so it never travels with the finger.
+ *
+ * Day cells run left → right (Saturday leftmost) as an explicit product choice,
+ * set with an LTR direction override so the device's global RTL flag cannot
+ * mirror the row.
  *
  * It ends with one hairline: the day strip is the last thing that belongs to
  * today's own frame, and the reminders below it are a different list.
  */
 export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }: Props) {
   const theme = useAppTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const getStartOfWeek = (d: Date) => {
-    const day = d.getDay();
-    const diff = (day + 1) % 7;
-    const start = new Date(d);
-    start.setDate(d.getDate() - diff);
-    start.setHours(0, 0, 0, 0);
-    return start;
-  };
-
-  const startOfWeek = getStartOfWeek(selectedDate);
-  const weekDates = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date(startOfWeek);
-    d.setDate(startOfWeek.getDate() + i);
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
     return d;
-  });
-
-  const handlePrevWeek = useCallback(() => {
-    const prev = new Date(selectedDate);
-    prev.setDate(selectedDate.getDate() - 7);
-    onSelectDate(prev);
-  }, [selectedDate, onSelectDate]);
-
-  const handleNextWeek = useCallback(() => {
-    const next = new Date(selectedDate);
-    next.setDate(selectedDate.getDate() + 7);
-    onSelectDate(next);
-  }, [selectedDate, onSelectDate]);
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  }, []);
   const isToday = selectedDate.toDateString() === today.toDateString();
 
+  const weekStart = startOfWeek(selectedDate);
   const currentJalali = toJalaali(selectedDate.getFullYear(), selectedDate.getMonth() + 1, selectedDate.getDate());
   const monthLabel = `${MONTHS[currentJalali.jm - 1]} ${toPersianDigits(currentJalali.jy)}`;
 
-  return (
-    <View style={styles.container}>
-      <SwipePager
-        onNext={handleNextWeek}
-        onPrev={handlePrevWeek}
-        testID="today-week-strip"
-        accessibilityLabel={`هفتهٔ ${monthLabel}`}
-        accessibilityActions={[
-          { name: "decrement", label: "هفته قبل" },
-          { name: "increment", label: "هفته بعد" },
-        ]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "increment") handleNextWeek();
-          if (event.nativeEvent.actionName === "decrement") handlePrevWeek();
-        }}
-      >
-        <AppText variant="bodyMd" weight="bold" align="center" style={styles.monthLabel}>
-          {monthLabel}
-        </AppText>
+  const handlePrevWeek = useCallback(() => {
+    onSelectDate(addDays(selectedDate, -7));
+  }, [selectedDate, onSelectDate]);
 
-        <View style={styles.daysRow}>
-          {weekDates.map((date, i) => {
+  const handleNextWeek = useCallback(() => {
+    onSelectDate(addDays(selectedDate, 7));
+  }, [selectedDate, onSelectDate]);
+
+  const renderWeek = useCallback(
+    (weekOffset: -1 | 0 | 1) => {
+      const first = addDays(weekStart, weekOffset * 7);
+      return (
+        <View style={styles.week} testID="today-week-days">
+          {Array.from({ length: 7 }).map((_, i) => {
+            const date = addDays(first, i);
             const jalali = toJalaali(date.getFullYear(), date.getMonth() + 1, date.getDate());
             const isSelected = date.toDateString() === selectedDate.toDateString();
             const isDateToday = date.toDateString() === today.toDateString();
@@ -105,9 +97,7 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
                 accessibilityState={{ selected: isSelected }}
                 style={({ pressed }) => [
                   styles.dayCol,
-                  isSelected && {
-                    backgroundColor: theme.colors.action.primary,
-                  },
+                  isSelected && { backgroundColor: theme.colors.action.primary },
                   pressed && !isSelected && { opacity: theme.motion.pressed.opacity },
                 ]}
               >
@@ -129,20 +119,60 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
             );
           })}
         </View>
-      </SwipePager>
+      );
+    },
+    [
+      weekStart,
+      selectedDate,
+      today,
+      onSelectDate,
+      styles,
+      theme.colors.action.primary,
+      theme.motion.pressed.opacity,
+    ],
+  );
 
-      {!isToday ? (
-        <Pressable
-          onPress={onGoToToday}
-          accessibilityRole="button"
-          accessibilityLabel="رفتن به امروز"
-          style={styles.todayButton}
-        >
-          <AppText variant="captionMd" color="primary" weight="medium">
-            رفتن به امروز
-          </AppText>
-        </Pressable>
-      ) : null}
+  return (
+    <View style={styles.container}>
+      {/* Fixed caption — never travels with the swipe. */}
+      <View style={styles.monthHeader}>
+        <AppText variant="bodyMd" weight="bold" align="center">
+          {monthLabel}
+        </AppText>
+        {!isToday ? (
+          <Pressable
+            onPress={onGoToToday}
+            accessibilityRole="button"
+            accessibilityLabel="رفتن به امروز"
+            style={({ pressed }) => [
+              styles.todayButton,
+              pressed && { opacity: theme.motion.pressed.opacity },
+            ]}
+          >
+            <AppText variant="captionMd" color="primary" weight="medium">
+              رفتن به امروز
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <SwipePager
+        onNext={handleNextWeek}
+        onPrev={handlePrevWeek}
+        testID="today-week-strip"
+        accessibilityLabel={`هفتهٔ ${monthLabel}`}
+        accessibilityActions={[
+          { name: "decrement", label: "هفته قبل" },
+          { name: "increment", label: "هفته بعد" },
+        ]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "increment") handleNextWeek();
+          if (event.nativeEvent.actionName === "decrement") handlePrevWeek();
+        }}
+        previous={renderWeek(-1)}
+        current={renderWeek(0)}
+        next={renderWeek(1)}
+      />
     </View>
   );
 }
@@ -159,13 +189,17 @@ const createStyles = (theme: AppTheme) =>
       borderBottomColor: theme.colors.border.secondary,
       gap: theme.spacing.md,
     },
-    monthLabel: {
-      marginBottom: theme.spacing.md,
-    },
-    daysRow: {
-      flexDirection: "row-reverse",
+    monthHeader: {
+      minHeight: theme.spacing.xxl,
+      alignItems: "center",
+      justifyContent: "center",
       gap: theme.spacing.xs,
-      width: "100%",
+    },
+    week: {
+      // Left → right regardless of the device's RTL flag (product decision).
+      flexDirection: "row",
+      direction: "ltr",
+      gap: theme.spacing.xs,
     },
     dayCol: {
       flex: 1,
@@ -180,9 +214,8 @@ const createStyles = (theme: AppTheme) =>
       marginBottom: theme.spacing.xs,
     },
     todayButton: {
-      alignSelf: "center",
-      paddingVertical: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.xxs,
+      paddingHorizontal: theme.spacing.md,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.action.primarySoft,
     },

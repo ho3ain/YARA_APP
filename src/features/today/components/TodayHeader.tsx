@@ -12,11 +12,10 @@ import { useFocusEffect } from "@react-navigation/native";
 /**
  * The streak metric's truthful states (TS-TODAY-TRUTH-002 / UX-015).
  *
- * A streak is a motivational metric: rendering a fabricated «۰» while the
- * value is loading reads as "you broke your streak". The header therefore
- * receives the state itself, never a pre-coerced number — and, per the product
- * rule for this surface, anything that is not a real positive count is simply
- * not rendered at all (no zero, no «unavailable» caption, no spinner).
+ * A streak is a motivational metric: a fabricated «۰» reads as "you broke your
+ * streak". The header receives the state itself, never a pre-coerced number,
+ * and draws the count only for a real positive value — while the flame itself
+ * is always present, so the metric never disappears from the header entirely.
  */
 export type StreakState =
   | { state: "loading" }
@@ -30,16 +29,12 @@ interface Props {
 }
 
 /**
- * Today's header — the wellness band.
+ * Today's header — the wellness band, flat-edged.
  *
  * Reading right to left, as a Persian reader scans it: the calendar, then the
- * streak (flame plus its own count, the count sitting immediately beside the
- * glyph it belongs to), then the inbox on the far left. The account shortcut
- * is gone from here — it lives in the tab bar, and a header with three jobs
- * does not need a fourth.
- *
- * The streak is only drawn when the server returned a real value above zero:
- * a hidden metric is honest, a fabricated zero is not.
+ * flame with its count beside it, then the centred title «امروز», then the inbox
+ * on the far left. The account shortcut is gone from here — it lives in the tab
+ * bar, and a header with three jobs does not need a fourth.
  */
 export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props) {
   const theme = useAppTheme();
@@ -56,51 +51,51 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
     }, [refetch])
   );
 
-  const showStreak = streak.state === "ready" && streak.value > 0;
-  const streakLabel = `امتیاز پیوستگی: ${toPersianDigits(
-    streak.state === "ready" ? streak.value : 0
-  )} روز`;
+  const hasStreak = streak.state === "ready" && streak.value > 0;
+  const streakValue = streak.state === "ready" ? streak.value : 0;
 
   return (
-    <WaveHeader tone="secondary" testID="today-header">
-      <View style={styles.row}>
-        <Pressable
-          onPress={onPressCalendar}
-          style={styles.iconButton}
-          hitSlop={theme.accessibility.hitSlop}
-          accessibilityRole="button"
-          accessibilityLabel="تقویم"
-        >
-          <AppIcon
-            name="Calendar"
-            size={theme.icons.md}
-            color={band.foreground}
-          />
-        </Pressable>
+    <WaveHeader
+      tone="secondary"
+      variant="flat"
+      title="امروز"
+      testID="today-header"
+      right={
+        <View style={styles.rightGroup}>
+          <Pressable
+            onPress={onPressCalendar}
+            style={styles.iconButton}
+            hitSlop={theme.accessibility.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="تقویم"
+          >
+            <AppIcon name="Calendar" size={theme.icons.md} color={band.foreground} />
+          </Pressable>
 
-        {showStreak ? (
           <View
             style={styles.streak}
             accessible
-            accessibilityLabel={streakLabel}
+            // No claim is made when there is no real value to report.
+            accessibilityLabel={
+              hasStreak
+                ? `امتیاز پیوستگی: ${toPersianDigits(streakValue)} روز`
+                : "امتیاز پیوستگی"
+            }
           >
-            <AppIcon
-              name="Flame"
-              size={theme.icons.md}
-              color={theme.colors.accent.primary}
-            />
-            <AppText
-              variant="labelLg"
-              weight="bold"
-              style={{ color: band.foreground }}
-            >
-              {toPersianDigits(streak.state === "ready" ? streak.value : 0)}
-            </AppText>
+            <AppIcon name="Flame" size={theme.icons.md} color={theme.colors.accent.primary} />
+            {hasStreak ? (
+              <AppText
+                variant="labelLg"
+                weight="bold"
+                style={{ color: band.foreground }}
+              >
+                {toPersianDigits(streakValue)}
+              </AppText>
+            ) : null}
           </View>
-        ) : null}
-
-        <View style={styles.spacer} />
-
+        </View>
+      }
+      left={
         <Pressable
           onPress={onPressMessages}
           style={styles.iconButton}
@@ -128,16 +123,16 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
             </View>
           ) : null}
         </Pressable>
-      </View>
-    </WaveHeader>
+      }
+    />
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    // row-reverse: the first child sits at the physical right edge.
-    row: {
-      flexDirection: "row-reverse",
+    rightGroup: {
+      flexDirection: "row",
+      direction: "rtl",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
@@ -148,12 +143,11 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
     },
     streak: {
-      flexDirection: "row-reverse",
+      minHeight: theme.accessibility.touchTarget,
+      flexDirection: "row",
+      direction: "rtl",
       alignItems: "center",
       gap: theme.spacing.xs,
-    },
-    spacer: {
-      flex: 1,
     },
     badge: {
       position: "absolute",

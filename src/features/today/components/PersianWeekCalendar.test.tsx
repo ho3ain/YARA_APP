@@ -7,7 +7,7 @@
  * appears only when the reader has walked away from today.
  */
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { PersianWeekCalendar } from "./PersianWeekCalendar";
 
@@ -45,6 +45,37 @@ describe("PersianWeekCalendar", () => {
     renderStrip();
     // 2026-01-10 → ۲۰ دی ۱۴۰۴
     expect(screen.getByText("دی ۱۴۰۴")).toBeTruthy();
+  });
+
+  it("keeps the month caption outside the sliding strip", () => {
+    renderStrip();
+    // The caption must not live inside the pager: dragging the strip would
+    // otherwise carry the date the user is reading along with it.
+    const strip = screen.getByTestId("today-week-strip");
+    expect(within(strip).queryByText("دی ۱۴۰۴")).toBeNull();
+    expect(screen.getByText("دی ۱۴۰۴")).toBeTruthy();
+  });
+
+  it("lays the days out left to right (Saturday leftmost)", () => {
+    renderStrip();
+    const rows = screen.getAllByTestId("today-week-days", { includeHiddenElements: true });
+    const flat = JSON.stringify(rows[0].props.style ?? {});
+    // Explicit LTR override: the device's global RTL flag must not mirror it.
+    expect(flat).toContain('"direction":"ltr"');
+    expect(flat).toContain('"flexDirection":"row"');
+  });
+
+  it("renders the neighbouring weeks once the strip is laid out, so a drag reveals them", () => {
+    renderStrip();
+    fireEvent(screen.getByTestId("today-week-strip"), "layout", {
+      nativeEvent: { layout: { width: 320, height: 72 } },
+    });
+    expect(
+      screen.getAllByTestId("today-week-days", { includeHiddenElements: true }),
+    ).toHaveLength(3);
+    // Three weeks now exist: previous (۳…۹), current (۱۰…۱۶), next (۱۷…۲۳).
+    expect(screen.getByText("۳")).toBeTruthy();
+    expect(screen.getByText("۱۷")).toBeTruthy();
   });
 
   it("still selects a day by tapping it", () => {

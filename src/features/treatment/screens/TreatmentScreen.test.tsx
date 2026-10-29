@@ -8,7 +8,7 @@
  * server has not returned is printed as unknown — never invented.
  */
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { TreatmentHomeScreen } from "./TreatmentScreen";
 
@@ -161,6 +161,24 @@ describe("TreatmentHub — four disclosures", () => {
       screen.getByTestId("treatment-section-medication").children.length,
     ).toBeGreaterThan(1);
     expect(screen.queryByTestId("treatment-empty-activities")).toBeNull();
+  });
+
+  it("an opened section is never left clipped to zero height", () => {
+    render(<TreatmentHomeScreen />);
+
+    fireEvent.press(screen.getByText("فعالیت‌ها"));
+
+    // The regression this locks: the header toggled, the body stayed 0-high.
+    const section = screen.getByTestId("treatment-section-activities");
+    const body = within(section).getByTestId("collapse-body", {
+      includeHiddenElements: true,
+    });
+    const flat = Object.assign(
+      {},
+      ...([body.props.style].flat(3).filter(Boolean) as Record<string, unknown>[]),
+    );
+    expect(flat.height).not.toBe(0);
+    expect(within(section).getByTestId("treatment-empty-activities")).toBeTruthy();
   });
 
   it("opens and closes a section from its header", () => {
@@ -363,6 +381,20 @@ describe("TreatmentHub — floating add action", () => {
     expect(screen.getByLabelText("افزودن در اندازه‌گیری‌ها")).toBeTruthy();
     expect(screen.getByLabelText("افزودن در فعالیت‌ها")).toBeTruthy();
     expect(screen.getByLabelText("افزودن در علائم و حال‌وروحی")).toBeTruthy();
+  });
+
+  it("is an action sheet with the four sections and a cancel row", () => {
+    render(<TreatmentHomeScreen />);
+
+    fireEvent.press(screen.getByTestId("treatment-add-fab"));
+
+    expect(screen.getByText("چه چیزی را اضافه می‌کنید؟")).toBeTruthy();
+    for (const title of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال‌وروحی"]) {
+      expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+    }
+
+    fireEvent.press(screen.getByLabelText("انصراف"));
+    expect(screen.queryByText("چه چیزی را اضافه می‌کنید؟")).toBeNull();
   });
 
   it("starts the chosen flow and closes the chooser", () => {

@@ -6,11 +6,16 @@
  * importing Reanimated themselves (ui-audit `raw-reanimated`).
  *
  * Contract:
- *  - The height is measured, never guessed: the wrapper animates from 0 to the
+ *  - The height is measured, never guessed: the clip animates from 0 to the
  *    child's real height, so long Persian labels and Dynamic Type cannot clip.
- *  - The child stays mounted so a collapse can animate its real content away
- *    and a re-open starts from the height it already knows (no measure pop).
- *    A hidden body is inert: clipped, untouchable and out of the a11y tree.
+ *  - The child is laid out OUT OF FLOW (absolute) while it is measured. That is
+ *    what makes the measurement independent of the clip: a child inside a
+ *    0-height box would otherwise be measured at the box's height, the value
+ *    would stay 0, and the section could never open.
+ *  - FAIL-OPEN, twice over: before the first measurement an open section is
+ *    rendered at its natural height (plain style, no animated `undefined`), so
+ *    a missing or late measurement can never leave a section looking empty. The
+ *    animated style only ever carries real numbers.
  *  - Reduced motion collapses to duration 0 (token-driven via useMotion) — the
  *    content is either fully there or fully gone, never half-rendered.
  *  - Collapsed content is removed from the accessibility tree and stops
@@ -41,6 +46,8 @@ type Props = {
 
 export function Collapse({ expanded, children, style }: Props) {
   const motion = useMotion();
+  // A primitive dependency: `useMotion()` returns a fresh object every render,
+  // so effects must depend on the resolved number, not on the object.
   const duration = motion.duration("normal");
 
   const progress = useSharedValue(expanded ? 1 : 0);
@@ -59,24 +66,41 @@ export function Collapse({ expanded, children, style }: Props) {
     setContentHeight((prev) => (Math.abs(prev - next) > 1 ? next : prev));
   }, []);
 
+  const measured = contentHeight > 0;
+
   const animatedStyle = useAnimatedStyle(() => ({
-    // Until the first measurement the height stays `auto`: a section that is
-    // open on mount (medication, on the hub) must be fully visible on frame
-    // one instead of flashing through a 0-height clip.
-    height: contentHeight > 0 ? contentHeight * progress.value : undefined,
+    height: contentHeight * progress.value,
     // The body settles in rather than appearing at full strength behind a
-    // sliding edge — the fade is what makes the reveal read as one motion.
+    // moving edge — the fade is what makes the reveal read as one motion.
     opacity: 0.6 + 0.4 * progress.value,
   }));
 
   return (
     <Animated.View
-      style={[styles.clip, animatedStyle, style]}
+      style={[
+        styles.clip,
+        // Until the natural height is known the body is simply shown (open) or
+        // hidden (closed) — the animated height starts once there is a number.
+        measured ? animatedStyle : expanded ? styles.open : styles.closed,
+        style,
+      ]}
       pointerEvents={expanded ? "auto" : "none"}
       accessibilityElementsHidden={!expanded}
       importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
+      testID="collapse-body"
     >
-      <View onLayout={handleLayout}>{children}</View>
+      {/*
+        In flow until the natural height is known (so an open section has a real
+        height to measure and to show), out of flow afterwards (so the animated
+        clip can never constrain the next measurement).
+      */}
+      <View
+        style={measured ? styles.measure : undefined}
+        onLayout={handleLayout}
+        testID="collapse-measure"
+      >
+        {children}
+      </View>
     </Animated.View>
   );
 }
@@ -84,5 +108,18 @@ export function Collapse({ expanded, children, style }: Props) {
 const styles = StyleSheet.create({
   clip: {
     overflow: "hidden",
+  },
+  // Fail-open: an open section before its first measurement.
+  open: {
+    height: "auto",
+  },
+  closed: {
+    height: 0,
+  },
+  measure: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
   },
 });

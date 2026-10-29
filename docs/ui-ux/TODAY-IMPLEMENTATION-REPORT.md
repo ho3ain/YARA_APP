@@ -195,3 +195,16 @@ Scope: Today home only. Every reminder, completion, offline-queue, streak and co
 ### Verification
 
 `tsc --noEmit` 0 · `eslint` 0/0 on changed files (5 pre-existing `set-state-in-effect` errors elsewhere) · `lint:ui` unchanged (1 pre-existing, other screen) · full jest **160/160 suites, 1414/1414 tests**, including the rewritten `TodayScreen.test.tsx` (29) and the new `PersianWeekCalendar.test.tsx` (5). Not executed: real-device visual/RTL/ScreenReader pass.
+
+---
+
+## Today — fix pass: header, streaks and the week strip (2026-10-29)
+
+1. **Header is flat, not waved.** `WaveHeader` gained a `variant`: Treatment keeps the drawn wave, Today uses `"flat"` — a straight bottom edge with `radius.xl` bottom corners, the way an iOS title bar closes. Same gradient band, same tokens, no second design language.
+2. **The header title is «امروز»**, centred on the SCREEN. It is drawn in an absolutely-positioned overlay rather than as a flex middle child, because the two edge groups have different widths and a flex-centred title drifted off-centre.
+3. **The flame is always there.** Right (reading first): calendar, then flame with its count immediately beside it. The count is still only the real server value — at zero, loading or unavailable the flame stays and the number is simply absent (the accessibility label says «امتیاز پیوستگی» with no number). Envelope on the far left; the account shortcut stays gone.
+4. **The month caption is fixed.** It now lives outside `SwipePager`, so dragging the strip can never carry the date with it.
+5. **The week change is visible.** `SwipePager` renders three pages — previous, current, next — side by side and slides the track, so the incoming week arrives under the finger instead of the data swapping behind a snapped-back card. Commit and settle are one motion: the host swaps the data at release and the strip springs back to rest, which reads as the new page sliding into place. Reduced motion collapses the settle to 0.
+6. **Days run left → right** (Saturday leftmost) by explicit `direction: "ltr"` on the row, so the device's global RTL flag cannot mirror it.
+
+Locks: `PersianWeekCalendar.test.tsx` (8 — caption outside the strip, LTR row, three weeks after layout, no arrows, accessibility paging, day selection) and `TodayScreen.test.tsx` (30 — title, flame-without-number at 0/loading/unavailable, add sheet).

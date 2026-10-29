@@ -7,12 +7,20 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type WaveTone = "primary" | "secondary";
 
+/** How the band meets the page: a drawn wave, or a flat edge with soft corners. */
+type WaveVariant = "wave" | "flat";
+
 type Props = {
   /** Which band from the theme: brand teal (primary) or wellness teal (secondary). */
   tone?: WaveTone;
+  variant?: WaveVariant;
   /** Centred title. Omit when the children already carry the header's content. */
   title?: string;
-  /** Custom header content (e.g. Today's control row). Replaces the title. */
+  /** Slot at the physical right edge (first thing a Persian reader meets). */
+  right?: React.ReactNode;
+  /** Slot at the physical left edge. */
+  left?: React.ReactNode;
+  /** Custom header content. Replaces the title row entirely. */
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -21,19 +29,27 @@ type Props = {
 /**
  * WaveHeader — the one gradient header surface (Treatment Plan, Today).
  *
- * The band is drawn as a single SVG: a diagonal two-stop gradient from the
- * theme's header tokens, then one shallow organic wave filled with the PAGE
- * background colour, so the gradient reads as flowing into the page instead of
- * being boxed above it. That is also why there is no border, no shadow and no
- * second wave layer — the seam is the design, and a second curve would show it.
+ * The band is one SVG: a diagonal two-stop gradient from the theme's header
+ * tokens. How it meets the page is the only difference between the two screens:
  *
- * Nothing here is a raw colour: the stops, the foreground and the page fill all
- * come from the theme, so dark mode keeps the same silhouette. The wave is
- * decorative and hidden from assistive tech; the title is the real header.
+ *   "wave" — one shallow organic wave filled with the PAGE background colour, so
+ *            the gradient reads as flowing into the page (Treatment Plan).
+ *   "flat" — a straight bottom edge with soft bottom corners, the way an iOS
+ *            large-title bar closes (Today).
+ *
+ * Neither has a border, a shadow or a second decorative curve: the seam IS the
+ * design, and a second curve would advertise it.
+ *
+ * Nothing here is a raw colour: the stops and the foreground come from the
+ * theme, so dark mode keeps the same silhouette. The decoration is hidden from
+ * assistive tech; the title is the real header.
  */
 export function WaveHeader({
   tone = "primary",
+  variant = "wave",
   title,
+  right,
+  left,
   children,
   style,
   testID,
@@ -43,9 +59,13 @@ export function WaveHeader({
   const band = theme.colors.header[tone];
   // Per-tone id: two bands on one tree must not share a gradient definition.
   const gradientId = `yara-wave-header-${tone}`;
+  const isWave = variant === "wave";
 
   return (
-    <View style={[styles.container, style]} testID={testID}>
+    <View
+      style={[styles.container, isWave ? styles.waveBox : styles.flatBox, style]}
+      testID={testID}
+    >
       <Svg
         style={StyleSheet.absoluteFill}
         viewBox="0 0 375 140"
@@ -69,26 +89,44 @@ export function WaveHeader({
           filled with the page colour. Shallow on purpose: a deeper curve reads
           as decoration and starts competing with the content below it.
         */}
-        <Path
-          d="M0,112 C36,103 72,120 112,114 C152,108 190,97 232,103 C274,109 314,120 375,107 L375,140 L0,140 Z"
-          fill={theme.colors.background.primary}
-        />
+        {isWave ? (
+          <Path
+            d="M0,112 C36,103 72,120 112,114 C152,108 190,97 232,103 C274,109 314,120 375,107 L375,140 L0,140 Z"
+            fill={theme.colors.background.primary}
+          />
+        ) : null}
       </Svg>
 
       <View style={styles.content}>
-        {children ??
-          (title ? (
-            <AppText
-              variant="headingMd"
-              weight="bold"
-              align="center"
-              accessibilityRole="header"
-              numberOfLines={1}
-              style={{ color: band.foreground }}
-            >
-              {title}
-            </AppText>
-          ) : null)}
+        {children ?? (
+          <>
+            {/*
+              The title is centred on the SCREEN, not on the space left between
+              the slots: the action groups at the edges have different widths, so
+              a flex-centred title would visibly drift off-centre.
+            */}
+            {title ? (
+              <View style={styles.titleOverlay} pointerEvents="none">
+                <AppText
+                  variant="headingMd"
+                  weight="bold"
+                  align="center"
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  style={{ color: band.foreground }}
+                >
+                  {title}
+                </AppText>
+              </View>
+            ) : null}
+
+            <View style={styles.row}>
+              <View style={styles.slot}>{right}</View>
+              <View style={styles.grow} />
+              <View style={styles.slot}>{left}</View>
+            </View>
+          </>
+        )}
       </View>
     </View>
   );
@@ -97,15 +135,50 @@ export function WaveHeader({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      // 56pt content row + the room the wave needs underneath it. The wave is
-      // drawn inside this box, so it is breathing space, not extra chrome.
+      overflow: "hidden",
+    },
+    waveBox: {
+      // 56pt content row + the room the wave needs underneath it.
       paddingTop: theme.spacing.sm,
       paddingBottom: theme.spacing.xxxl,
-      overflow: "hidden",
+    },
+    flatBox: {
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.xs,
+      // The flat variant closes the band like an iOS title bar: a straight edge
+      // with soft bottom corners instead of a drawn wave.
+      borderBottomStartRadius: theme.radius.xl,
+      borderBottomEndRadius: theme.radius.xl,
     },
     content: {
       minHeight: theme.layout.header.height,
       justifyContent: "center",
       paddingHorizontal: theme.spacing.lg,
+    },
+    titleOverlay: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: "center",
+      justifyContent: "center",
+      // Keeps a long label from running under the edge controls.
+      paddingHorizontal: theme.spacing["5xl"] + theme.spacing.lg,
+    },
+    // direction: rtl + row → the first child sits at the physical right edge,
+    // independent of the device's global RTL flag.
+    row: {
+      flexDirection: "row",
+      direction: "rtl",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    slot: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    grow: {
+      flex: 1,
     },
   });

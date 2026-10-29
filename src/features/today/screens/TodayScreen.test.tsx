@@ -271,7 +271,12 @@ describe("header band", () => {
     expect(screen.queryByLabelText("پروفایل کاربر")).toBeNull();
   });
 
-  it("renders the wave band as the screen's own surface", () => {
+  it("centres the title «امروز» in the header", () => {
+    renderToday();
+    expect(screen.getByText("امروز")).toBeTruthy();
+  });
+
+  it("renders the band as the screen's own surface", () => {
     renderToday();
     expect(screen.getByTestId("today-header")).toBeTruthy();
   });
@@ -284,25 +289,29 @@ describe("streak truthfulness (UX-015)", () => {
     expect(screen.getByLabelText("امتیاز پیوستگی: ۷ روز")).toBeTruthy();
   });
 
-  it("a real zero renders nothing at all — no fabricated ۰", () => {
+  it("a real zero draws the flame but never a fabricated ۰", () => {
     mockStreak = { data: { currentStreak: 0 } };
     renderToday();
     expect(screen.queryByText("۰")).toBeNull();
-    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
+    // The flame itself is always in the header; only the number is withheld.
+    expect(screen.getByLabelText("امتیاز پیوستگی")).toBeTruthy();
+    expect(screen.queryByLabelText(/امتیاز پیوستگی: /)).toBeNull();
   });
 
-  it("an unavailable streak is omitted, never explained with a caption", () => {
+  it("an unavailable streak keeps the flame and explains nothing", () => {
     mockStreak = { isError: true, data: null };
     renderToday();
     expect(screen.queryByText("اطلاعات در دسترس نیست")).toBeNull();
-    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
+    expect(screen.getByLabelText("امتیاز پیوستگی")).toBeTruthy();
+    expect(screen.queryByText("۰")).toBeNull();
   });
 
-  it("loading renders no number", () => {
+  it("loading keeps the flame and renders no number", () => {
     mockStreak = { isPending: true };
     renderToday();
     expect(screen.queryByText("۰")).toBeNull();
-    expect(screen.queryByLabelText(/امتیاز پیوستگی/)).toBeNull();
+    expect(screen.getByLabelText("امتیاز پیوستگی")).toBeTruthy();
+    expect(screen.queryByLabelText(/امتیاز پیوستگی: /)).toBeNull();
   });
 });
 

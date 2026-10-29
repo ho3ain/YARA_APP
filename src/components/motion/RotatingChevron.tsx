@@ -29,15 +29,18 @@ type Props = {
 export function RotatingChevron({ expanded, size = 16, color }: Props) {
   const motion = useMotion();
   const isRTL = I18nManager.getConstants().isRTL === true;
+  // `useMotion()` returns a new object each render — the effect depends on the
+  // resolved duration, otherwise it would restart the animation every render.
+  const duration = motion.duration("fast");
 
   const rotation = useSharedValue(expanded ? 180 : 0);
 
   useEffect(() => {
     rotation.value = withTiming(expanded ? 180 : 0, {
-      duration: motion.duration("fast"),
+      duration,
       easing: easingFor("standard"),
     });
-  }, [expanded, motion, rotation]);
+  }, [expanded, duration, rotation]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${isRTL ? -rotation.value : rotation.value}deg` }],
