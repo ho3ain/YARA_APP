@@ -213,3 +213,103 @@ it("pending save freezes the form: fields disabled, CTA busy+disabled with its t
   expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
   expect(mockUpdateMutate).not.toHaveBeenCalled();
 });
+
+describe("Mood & Symptoms occurrence entry", () => {
+  const symptomReminder = (overrides: Record<string, unknown> = {}) => ({
+    entity_type: "symptom_plan",
+    entity_id: "plan-1",
+    metadata: {
+      title: "یادآوری ثبت علائم",
+      symptoms: [
+        { id: "s1", name: "سردرد" },
+        { id: "s2", name: "تهوع" },
+      ],
+    },
+    ...overrides,
+  });
+
+  it("offers the entry for an actionable symptom occurrence and passes patient/plan/metadata", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-1",
+        status: "PENDING",
+        due_at: "2024-01-01T08:30:00Z",
+        patient_id: "p1",
+        override_time: null,
+        note: null,
+        action_reason: null,
+        reminder: symptomReminder(),
+      },
+    ];
+    render(<ReminderOccurrenceDetailScreen />);
+
+    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+
+    expect(mockNav.navigate).toHaveBeenCalledWith("Today.SymptomEntry", {
+      occurrenceId: "occ-1",
+      metadata: {
+        title: "یادآوری ثبت علائم",
+        symptoms: [
+          { id: "s1", name: "سردرد" },
+          { id: "s2", name: "تهوع" },
+        ],
+      },
+      patientId: "p1",
+      planId: "plan-1",
+    });
+  });
+
+  it("falls back to legacy schedule_config metadata so pre-selected symptoms are not lost", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-1",
+        status: "pending",
+        due_at: "2024-01-01T08:30:00Z",
+        patient_id: "p1",
+        override_time: null,
+        note: null,
+        action_reason: null,
+        reminder: symptomReminder({
+          metadata: null,
+          schedule_config: {
+            metadata: { symptoms: [{ id: "s1", name: "سردرد" }] },
+          },
+        }),
+      },
+    ];
+    render(<ReminderOccurrenceDetailScreen />);
+
+    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+
+    expect(mockNav.navigate).toHaveBeenCalledWith(
+      "Today.SymptomEntry",
+      expect.objectContaining({
+        metadata: { symptoms: [{ id: "s1", name: "سردرد" }] },
+      }),
+    );
+  });
+
+  it("does not offer a new entry for an already-actioned symptom occurrence", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-1",
+        status: "COMPLETED",
+        due_at: "2024-01-01T08:30:00Z",
+        patient_id: "p1",
+        override_time: null,
+        note: null,
+        action_reason: null,
+        reminder: symptomReminder(),
+      },
+    ];
+    render(<ReminderOccurrenceDetailScreen />);
+
+    expect(screen.queryByText("ثبت حال و علائم")).toBeNull();
+    expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
+  });
+
+  it("keeps medication occurrences on the medication contract (no symptom CTA)", () => {
+    render(<ReminderOccurrenceDetailScreen />);
+    expect(screen.queryByText("ثبت حال و علائم")).toBeNull();
+  });
+});

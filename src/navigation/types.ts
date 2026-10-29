@@ -20,6 +20,22 @@ export type AuthStackParamList = {
   [Routes.Auth.ForgotPassword]: undefined;
 };
 
+/**
+ * Mood & Symptoms entry. Every field is optional because the same screen
+ * serves a reminder occurrence and a manual entry: an occurrence supplies
+ * its plan/patient and may pre-select that plan's symptoms, while a manual
+ * entry supplies at most the active patient.
+ */
+export interface SymptomEntryRouteParams {
+  occurrenceId?: string;
+  metadata?: {
+    title?: string;
+    symptoms?: { id: string; name: string }[];
+  } | null;
+  patientId?: string;
+  planId?: string | null;
+}
+
 export type TodayStackParamList = {
   [Routes.Today.Home]: undefined;
 
@@ -42,12 +58,7 @@ export type TodayStackParamList = {
     planId: string;
   };
 
-  [Routes.Today.SymptomEntry]: {
-    occurrenceId: string;
-    metadata: any;
-    patientId: string;
-    planId: string;
-  };
+  [Routes.Today.SymptomEntry]: SymptomEntryRouteParams | undefined;
 
   [Routes.Today.Messages]: undefined;
 };
@@ -188,6 +199,8 @@ export type TreatmentStackParamList = {
   [Routes.Treatment.SymptomRecipient]: {
     symptomDetails: any;
   };
+
+  [Routes.Treatment.SymptomEntry]: SymptomEntryRouteParams | undefined;
 
   /**
    * Reminder Flow Entry

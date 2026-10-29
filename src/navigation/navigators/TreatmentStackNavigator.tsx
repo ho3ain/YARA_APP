@@ -35,6 +35,7 @@ import { SelectActivityScreen } from "@/src/features/treatment/screens/SelectAct
 import { ActivityRecipientScreen } from "@/src/features/treatment/screens/ActivityRecipientScreen";
 import { SelectSymptomScreen } from "@/src/features/treatment/screens/SelectSymptomScreen";
 import { SymptomRecipientScreen } from "@/src/features/treatment/screens/SymptomRecipientScreen";
+import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScreen";
 
 const Stack = createNativeStackNavigator<TreatmentStackParamList>();
 
@@ -125,6 +126,10 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name="Treatment.SymptomRecipient"
         component={SymptomRecipientScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.SymptomEntry}
+        component={SymptomEntryScreen}
       />
 
       <Stack.Screen

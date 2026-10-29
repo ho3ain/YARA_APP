@@ -169,7 +169,7 @@ export function ReminderTimelineItem({ item, onPress, onComplete, onSkip, isLoad
                 <>
                   <Button title="رد کردن" variant="outline" size="sm" onPress={onSkip} style={styles.actionBtn} />
                   <Button
-                    title={isMeasurement ? "ورود مقدار" : isActivity ? "ثبت فعالیت" : isSymptom ? "ثبت علائم" : "مصرف کردم"}
+                    title={isMeasurement ? "ورود مقدار" : isActivity ? "ثبت فعالیت" : isSymptom ? "ثبت حال و علائم" : "مصرف کردم"}
                     variant="primary"
                     size="sm"
                     onPress={onComplete}

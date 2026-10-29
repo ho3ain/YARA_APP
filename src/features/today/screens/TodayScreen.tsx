@@ -133,7 +133,7 @@ export function TodayScreen() {
          navigation.navigate(Routes.Today.ActivityEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
       }
     } else if (item?.reminder?.entity_type === "symptom_plan") {
-      navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+      navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata ?? item.reminder.schedule_config?.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
     } else {
       // Medication dose — direct completion (see the note above).
       celebrate("occurrenceCompleted");

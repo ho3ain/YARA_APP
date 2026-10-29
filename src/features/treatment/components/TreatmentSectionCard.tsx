@@ -16,6 +16,9 @@ type Props = {
   onToggle: () => void;
   onPressAdd: () => void;
   onPressItem: (item: TreatmentItem) => void;
+  /** Optional immediate entry action (manual Mood & Symptoms), distinct from reminder setup. */
+  secondaryActionLabel?: string;
+  onPressSecondary?: () => void;
 };
 
 export function TreatmentSectionCard({
@@ -26,6 +29,8 @@ export function TreatmentSectionCard({
   onToggle,
   onPressAdd,
   onPressItem,
+  secondaryActionLabel,
+  onPressSecondary,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -163,9 +168,36 @@ export function TreatmentSectionCard({
 
           <Spacer size={16} />
 
+          {secondaryActionLabel && onPressSecondary ? (
+            <>
+              <Pressable
+                onPress={onPressSecondary}
+                accessibilityRole="button"
+                accessibilityLabel={secondaryActionLabel}
+                style={({ pressed }) => [
+                  styles.addButton,
+                  {
+                    borderColor: theme.colors.action.primary,
+                    backgroundColor: theme.colors.action.primaryFaint,
+                    opacity: pressed ? theme.motion.pressed.opacity : 1,
+                  },
+                ]}
+              >
+                <AppIcon name="ClipboardPen" size={20} color={theme.colors.action.primary} />
+                <Spacer size={8} horizontal />
+                <AppText variant="bodyMd" weight="medium" style={{ color: theme.colors.action.primary }}>
+                  {secondaryActionLabel}
+                </AppText>
+              </Pressable>
+              <Spacer size={12} />
+            </>
+          ) : null}
+
           {/* دکمه افزودن آیتم جدید */}
           <Pressable
             onPress={onPressAdd}
+            accessibilityRole="button"
+            accessibilityLabel={`افزودن جدید در بخش ${section.title}`}
             style={({ pressed }) => [
               styles.addButton,
               {

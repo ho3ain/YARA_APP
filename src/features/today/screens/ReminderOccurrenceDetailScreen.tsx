@@ -11,6 +11,7 @@ import React, { useState } from "react";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Routes } from "@/src/navigation/routes";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -135,6 +136,23 @@ export function ReminderOccurrenceDetailScreen() {
       </Screen>
     );
   }
+
+  const occurrenceStatus = String(occurrence.status).toUpperCase();
+  const symptomMetadata =
+    occurrence.reminder?.metadata ??
+    occurrence.reminder?.schedule_config?.metadata ??
+    null;
+  const isActionableSymptomOccurrence =
+    occurrence.reminder?.entity_type === "symptom_plan" &&
+    !["COMPLETED", "SKIPPED", "CANCELLED"].includes(occurrenceStatus);
+  const openSymptomEntry = () => {
+    navigation.navigate(Routes.Today.SymptomEntry, {
+      occurrenceId,
+      metadata: symptomMetadata,
+      patientId: occurrence.patient_id,
+      planId: occurrence.reminder?.entity_id,
+    });
+  };
 
   const handleSave = () => {
     setSaveError(null);
@@ -265,6 +283,17 @@ export function ReminderOccurrenceDetailScreen() {
           {`${toPersianDigits(note.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
         </AppText>
 
+        {isActionableSymptomOccurrence ? (
+          <Button
+            title="ثبت حال و علائم"
+            variant="secondary"
+            onPress={openSymptomEntry}
+            fullWidth
+            size="lg"
+            style={styles.symptomEntryBtn}
+          />
+        ) : null}
+
         <Button
           title="ذخیره تغییرات"
           onPress={handleSave}
@@ -272,7 +301,10 @@ export function ReminderOccurrenceDetailScreen() {
           disabled={updateMutation.isPending || note.length > NOTE_MAX_LENGTH}
           fullWidth
           size="lg"
-          style={styles.saveBtn}
+          style={[
+            styles.saveBtn,
+            !isActionableSymptomOccurrence && { marginTop: theme.spacing.xl },
+          ]}
         />
       </ScrollView>
 
@@ -320,5 +352,6 @@ const createStyles = (theme: AppTheme) =>
     readableLine: { marginTop: theme.spacing.sm, textAlign: 'right' },
     noteGap: { height: theme.spacing.lg },
     counter: { marginTop: theme.spacing.xs },
-    saveBtn: { marginTop: theme.spacing.xl },
+    symptomEntryBtn: { marginTop: theme.spacing.xl },
+    saveBtn: { marginTop: theme.spacing.md },
   });

@@ -419,3 +419,71 @@ describe("offline banner", () => {
     expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy();
   });
 });
+
+describe("symptom occurrence entry (Mood & Symptoms)", () => {
+  it("routes a symptom occurrence to the entry screen with its plan and patient", () => {
+    mockReminders = {
+      data: [
+        {
+          occurrence_id: "sym-1",
+          status: "DUE",
+          due_at: "2024-01-01T08:00:00Z",
+          patient_id: "p1",
+          reminder: {
+            entity_type: "symptom_plan",
+            entity_id: "plan-1",
+            metadata: {
+              title: "یادآوری ثبت علائم",
+              symptoms: [{ id: "s1", name: "سردرد" }],
+            },
+          },
+        },
+      ],
+    };
+    renderToday();
+
+    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+
+    expect(mockNav.navigate).toHaveBeenCalledWith("Today.SymptomEntry", {
+      occurrenceId: "sym-1",
+      metadata: {
+        title: "یادآوری ثبت علائم",
+        symptoms: [{ id: "s1", name: "سردرد" }],
+      },
+      patientId: "p1",
+      planId: "plan-1",
+    });
+  });
+
+  it("reads legacy schedule_config metadata when the reminder has none", () => {
+    mockReminders = {
+      data: [
+        {
+          occurrence_id: "sym-legacy",
+          status: "DUE",
+          due_at: "2024-01-01T08:00:00Z",
+          patient_id: "p1",
+          reminder: {
+            entity_type: "symptom_plan",
+            entity_id: "plan-legacy",
+            metadata: null,
+            schedule_config: {
+              metadata: { symptoms: [{ id: "s9", name: "تهوع" }] },
+            },
+          },
+        },
+      ],
+    };
+    renderToday();
+
+    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+
+    expect(mockNav.navigate).toHaveBeenCalledWith(
+      "Today.SymptomEntry",
+      expect.objectContaining({
+        occurrenceId: "sym-legacy",
+        metadata: { symptoms: [{ id: "s9", name: "تهوع" }] },
+      }),
+    );
+  });
+});

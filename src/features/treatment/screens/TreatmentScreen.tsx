@@ -137,6 +137,12 @@ export function TreatmentHomeScreen() {
     [navigation],
   );
 
+  const handleManualSymptomEntry = useCallback(() => {
+    navigation.navigate(Routes.Treatment.SymptomEntry, {
+      patientId: activePerson?.id,
+    });
+  }, [navigation, activePerson?.id]);
+
   const handlePressItem = useCallback(
     (sectionId: TreatmentSectionId, item: TreatmentItem) => {
       navigation.navigate(Routes.Treatment.ItemDetail, {
@@ -209,6 +215,12 @@ export function TreatmentHomeScreen() {
               isExpanded={expandedSections[section.id]}
               onToggle={() => toggleSection(section.id)}
               onPressAdd={() => handlePressAdd(section.id)}
+              secondaryActionLabel={
+                section.id === "mood" ? "ثبت دستی وضعیت" : undefined
+              }
+              onPressSecondary={
+                section.id === "mood" ? handleManualSymptomEntry : undefined
+              }
               onPressItem={(item) => handlePressItem(section.id, item)}
             />
           );

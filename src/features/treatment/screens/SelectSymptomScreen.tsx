@@ -36,7 +36,9 @@ export function SelectSymptomScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 400);
 
-  const { data: symptoms = [], isLoading, isError } = useSymptomCatalog(debouncedSearchQuery);
+  const { data: symptoms = [], isLoading, isError } = useSymptomCatalog({
+    q: debouncedSearchQuery || undefined,
+  });
 
   const handleSelect = useCallback(
     (symptom: Symptom) => {
