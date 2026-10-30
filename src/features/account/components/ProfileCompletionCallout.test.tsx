@@ -9,7 +9,7 @@ let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
 
 describe("compact profile completion action", () => {
-  it.each([lightTheme, darkTheme])("uses one text and a touchable attached surface", (theme) => {
+  it.each([lightTheme, darkTheme])("uses one text and a compact touchable action", (theme) => {
     mockTheme = theme;
     const onPress = jest.fn();
     const { getByTestId, getByText, queryByText } = render(<ProfileCompletionCallout completion={{ status: "incomplete", missing: ["نام"] }} onPress={onPress} />);
@@ -18,8 +18,8 @@ describe("compact profile completion action", () => {
     const action = getByTestId("profile-completion-callout");
     const style = StyleSheet.flatten(action.props.style);
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
-    expect(style.backgroundColor).toBe(theme.colors.accent.surface);
-    expect(style.borderTopLeftRadius ?? 0).toBe(0);
+    expect(style.alignSelf).toBe("center");
+    expect(style.minHeight).toBeGreaterThanOrEqual(theme.accessibility.touchTarget);
     fireEvent.press(action);
     expect(onPress).toHaveBeenCalledTimes(1);
   });

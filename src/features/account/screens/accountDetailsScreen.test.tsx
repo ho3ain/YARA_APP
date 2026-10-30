@@ -142,10 +142,8 @@ describe("the account facts", () => {
     expect(screen.getByText("۳۰ اردیبهشت ۱۳۶۹")).toBeTruthy();
     expect(screen.getByText("فارسی")).toBeTruthy();
     expect(screen.getByText("Asia/Tehran")).toBeTruthy();
-    // The score is the backend's percentage, not a client-side field count — and
-    // it is the only thing on this page that has to be fetched, so it arrives
-    // after everything else.
-    await waitFor(() => expect(screen.getByText("۷۵٪")).toBeTruthy());
+    // The backend's optional-field score must not be presented as required account completion.
+    expect(screen.queryByText("۷۵٪")).toBeNull();
     // …and nothing re-fetched it.
     expect(mockAccountMe).not.toHaveBeenCalled();
   });

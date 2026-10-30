@@ -14,6 +14,8 @@ type Props = {
   onPress: () => void;
   /** `ChevronLeft` points forward in RTL; a destructive row hides it. */
   tone?: "action" | "destructive";
+  /** Compact, subtitle-free profile hub variant; details screens retain their rows. */
+  compact?: boolean;
 };
 
 /**
@@ -29,10 +31,22 @@ export function ProfileEntryRow({
   subtitle,
   onPress,
   tone = "action",
+  compact = false,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const destructive = tone === "destructive";
+
+  if (compact) {
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
+        style={({ pressed }) => [styles.compactRow, pressed && styles.pressed]}>
+        <AppIcon name="ChevronRight" size={theme.icons.sm} color={theme.colors.text.tertiary} />
+        <AppText variant="bodySm" align="right" style={styles.compactText}>{title}</AppText>
+        <AppIcon name={icon} size={theme.icons.md} color={theme.colors.action.primary} />
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -89,6 +103,8 @@ export function ProfileEntryRow({
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    compactRow: { flexDirection: "row-reverse", alignItems: "center", minHeight: theme.accessibility.touchTarget, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, gap: theme.spacing.md },
+    compactText: { flex: 1 },
     row: {
       flexDirection: "row-reverse",
       alignItems: "center",

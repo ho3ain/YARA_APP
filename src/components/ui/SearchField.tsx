@@ -12,6 +12,8 @@ type SearchFieldProps = TextInputProps & {
   /** Called by the trailing cancel affordance when the host screen owns one. */
   onCancel?: () => void;
   cancelLabel?: string;
+  /** Smaller search text for compact selectors; defaults to the shared body size. */
+  inputSize?: "sm" | "md";
   containerStyle?: StyleProp<ViewStyle>;
 };
 
@@ -28,6 +30,7 @@ export function SearchField({
   placeholder = "جستجو...",
   onCancel,
   cancelLabel = "انصراف",
+  inputSize = "md",
   containerStyle,
   onFocus,
   onBlur,
@@ -81,7 +84,7 @@ export function SearchField({
             flex: 1,
             color: theme.colors.text.primary,
             fontFamily: theme.typography.fontFamily.persian,
-            fontSize: theme.typography.body.md.fontSize,
+            fontSize: theme.typography.body[inputSize].fontSize,
             textAlign: "right",
             paddingVertical: theme.spacing.sm,
           }}

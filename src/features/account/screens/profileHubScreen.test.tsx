@@ -178,7 +178,7 @@ function renderHub(queryClient = new QueryClient({
 async function renderReady(queryClient?: QueryClient) {
   mockWithCompletion.mockResolvedValue(profileWithCompletion());
   const tree = renderHub(queryClient);
-  await waitFor(() => expect(screen.getByText("جزئیات حساب")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("مشاهده اطلاعات حساب")).toBeTruthy());
   return tree;
 }
 
@@ -203,7 +203,7 @@ describe("the identity section", () => {
     await renderReady();
 
     expect(screen.getByText("سارا محمدی")).toBeTruthy();
-    expect(screen.getByText(/^بیمار · عضو از /)).toBeTruthy();
+    expect(screen.getByText("sara@example.com")).toBeTruthy();
     // The fixture's nickname is «سارا» — the given name again — so it is not
     // printed a second time under the name.
     expect(screen.queryByText(/«.*»/)).toBeNull();
@@ -212,48 +212,32 @@ describe("the identity section", () => {
     expect(mockAccountMe).not.toHaveBeenCalled();
   });
 
-  it("prints a nickname that actually adds something", async () => {
+  it("does not duplicate a nickname in the compact identity hero", async () => {
     // `selfPatient` is the identity hook's source for a name, so the alternate
     // nickname has to come from the store the same way the API fills it.
     const self = useAccountStore.getState().selfPatient!;
     useAccountStore.setState({ selfPatient: { ...self, nickname: "ساراجان" } });
     await renderReady();
 
-    expect(screen.getByText(/«ساراجان»/)).toBeTruthy();
+    expect(screen.queryByText(/«ساراجان»/)).toBeNull();
   });
 
-  it("offers one primary action to a finished profile, with the details path beside it", async () => {
+  it("offers the existing account details path for a complete profile", async () => {
     await renderReady();
-
-    fireEvent.press(screen.getByText("ویرایش پروفایل"));
-    expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.EditPatient);
-
-    fireEvent.press(screen.getByText("جزئیات حساب"));
+    fireEvent.press(screen.getByText("مشاهده اطلاعات حساب"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.Details);
-
-    // A complete profile gets no warning line and no meter.
-    expect(screen.queryByText(/کامل شده است/)).toBeNull();
-    expect(screen.queryByText("تکمیل پروفایل")).toBeNull();
+    expect(screen.queryByText("تکمیل اطلاعات حساب")).toBeNull();
   });
 
-  it("shows the server's completion score as the only reason for «تکمیل پروفایل»", async () => {
-    mockWithCompletion.mockResolvedValue(
-      profileWithCompletion({
-        profile_completion: { percentage: 60, missingFields: ["height_cm"], isComplete: false },
-      }),
-    );
+  it("offers completion only for missing required names, not the unrelated server score", async () => {
+    const self = useAccountStore.getState().selfPatient!;
+    useAccountStore.setState({ selfPatient: { ...self, first_name: "" } });
+    mockWithCompletion.mockResolvedValue(profileWithCompletion({ profile_completion: { percentage: 60, missingFields: ["height_cm"], isComplete: false } }));
     renderHub();
-    // Wait for the score itself, not for the name (which is already in the store
-    // and would let the assertion run before the request settles).
-    await waitFor(() =>
-      expect(screen.getByText("پروفایل شما ۶۰٪ کامل شده است")).toBeTruthy(),
-    );
-    fireEvent.press(screen.getByText("تکمیل پروفایل"));
+    await waitFor(() => expect(screen.getByText("تکمیل اطلاعات حساب")).toBeTruthy());
+    fireEvent.press(screen.getByText("تکمیل اطلاعات حساب"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.EditPatient);
-    // While the profile is unfinished, «ویرایش پروفایل» is not offered next to it.
-    expect(screen.queryByText("ویرایش پروفایل")).toBeNull();
-    // The percentage is the backend's, not a client-side count of filled fields.
-    expect(mockWithCompletion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("پروفایل شما ۶۰٪ کامل شده است")).toBeNull();
   });
 
   it("sends an account without a profile record into the existing create flow", async () => {
@@ -262,15 +246,16 @@ describe("the identity section", () => {
     useAccountStore.setState({
       accountInfo: { userId: "u-1", email: "sara@example.com", role: "patient" },
       selfPatient: null,
+      selfPatientStatus: "absent",
     });
     mockWithCompletion.mockRejectedValue(httpError(404, "Patient profile not found"));
     mockAggregate.mockRejectedValue(httpError(404, "No accessible patient profile"));
     renderHub();
 
-    await waitFor(() => expect(screen.getByText("پروفایل شما هنوز کامل نشده است")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("نام خود را وارد کنید")).toBeTruthy());
     // No meter without a score to put in it — the line says it plainly instead.
     expect(screen.queryByText(/٪ کامل شده است/)).toBeNull();
-    fireEvent.press(screen.getByText("تکمیل پروفایل"));
+    fireEvent.press(screen.getByText("تکمیل اطلاعات حساب"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.CreatePatient);
   });
 
@@ -287,20 +272,20 @@ describe("the identity section", () => {
     renderHub();
 
     await waitFor(() => expect(screen.getByText("مریم رضایی")).toBeTruthy());
-    expect(screen.getByText("مراقب")).toBeTruthy();
+    expect(screen.getByText("max@example.com")).toBeTruthy();
     // A caregiver has no patient profile to score, so the endpoint is not called.
     expect(mockWithCompletion).not.toHaveBeenCalled();
     // ...and the hub still routes to the account page.
-    fireEvent.press(screen.getByText("جزئیات حساب"));
+    fireEvent.press(screen.getByText("مشاهده اطلاعات حساب"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.Details);
   });
 });
 
 describe("the page itself", () => {
-  it("is titled «حساب کاربری», and prints no second title", async () => {
+  it("does not repeat a page title in the identity hero", async () => {
     await renderReady();
 
-    expect(screen.getByText("حساب کاربری")).toBeTruthy();
+    expect(screen.queryByText("حساب کاربری")).toBeNull();
     // The old heading was the tab's own word, glued to the top of the page.
     expect(screen.queryByText("پروفایل")).toBeNull();
     // One header, and no hamburger/settings duplicate inside it.
@@ -352,12 +337,12 @@ describe("the page itself", () => {
     expect(mockPersons).not.toHaveBeenCalled();
   });
 
-  it("draws the mist behind the title, not in a second band under it", async () => {
+  it("draws a decorative mint circle behind the identity", async () => {
     await renderReady();
 
     // One atmospheric layer, part of the page and hidden from assistive tech —
     // it is decoration, so it may never be announced as content.
-    const cloud = screen.getByTestId("cloud-background", {
+    const cloud = screen.getByTestId("profile-halo", {
       includeHiddenElements: true,
     });
     expect(cloud.props.accessibilityElementsHidden).toBe(true);
@@ -390,7 +375,7 @@ describe("the page itself", () => {
     // itself does not wait — its doors are already there.
     expect(screen.queryByText("max@example.com")).toBeNull();
     expect(screen.queryByText("جزئیات حساب")).toBeNull();
-    expect(screen.getByText("حساب کاربری")).toBeTruthy();
+    expect(screen.queryByText("حساب کاربری")).toBeNull();
     expect(screen.getByText("مراقبان من")).toBeTruthy();
   });
 
@@ -411,7 +396,7 @@ describe("settings and Pro", () => {
 
     fireEvent.press(screen.getByText("تنظیمات"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.Settings);
-    expect(screen.getByText("نمایش، یادآوری و امنیت حساب")).toBeTruthy();
+    expect(screen.queryByText("نمایش، یادآوری و امنیت حساب")).toBeNull();
     // No invented settings: the hub mirrors what `AccountSettingsScreen` holds.
     expect(screen.queryByText("اعلان‌ها")).toBeNull();
   });
@@ -505,7 +490,7 @@ describe("identity load failure (TS-ACCOUNT-STATE-001)", () => {
     // Wait for the SETTLED state (the no-record card), not for the banner's
     // absence — which is trivially true before the query resolves at all.
     await waitFor(
-      () => expect(screen.getByText("تکمیل پروفایل")).toBeTruthy(),
+      () => expect(screen.getByText("تکمیل اطلاعات حساب")).toBeTruthy(),
       { timeout: 8000 },
     );
     expect(screen.queryByText(/بارگذاری اطلاعات حساب ناموفق بود/)).toBeNull();

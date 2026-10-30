@@ -1,211 +1,106 @@
-import { SearchField } from "@/src/components/ui/SearchField";
-import { Spinner } from "@/src/components/ui/Spinner";
-import type { AppTheme } from "@/src/theme/types";
-import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import React, { useCallback, useEffect, useState } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  FlatList,
-  StyleSheet,
-  View,
-} from "react-native";
-
+import { Screen } from "@/src/components/layout/Screen";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Spacer } from "@/src/components/ui/Spacer";
+import { SearchField } from "@/src/components/ui/SearchField";
+import { Spinner } from "@/src/components/ui/Spinner";
+import type { CatalogMedication } from "@/src/lib/api/endpoints/medication";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
+import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-
 import { CreateCustomMedicationCard } from "../components/CreateCustomMedicationCard";
 import { MedicationSearchItem } from "../components/MedicationSearchItem";
 import { useMedicationCatalog } from "../hooks/useMedications";
-import type { CatalogMedication } from "@/src/lib/api/endpoints/medication";
 
-type SelectMedicationNavigationProp =
-  NativeStackNavigationProp<TreatmentStackParamList>;
-
-// Debounce hook
+type Nav = NativeStackNavigationProp<TreatmentStackParamList>;
 function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
+  const [debounced, setDebounced] = useState(value);
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-    return () => {
-      clearTimeout(handler);
-    };
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
   }, [value, delay]);
-  return debouncedValue;
+  return debounced;
 }
 
 export function SelectMedicationScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const navigation = useNavigation<SelectMedicationNavigationProp>();
+  const navigation = useNavigation<Nav>();
   const [searchQuery, setSearchQuery] = useState("");
-  const debouncedSearchQuery = useDebounce(searchQuery, 400);
-
-  const { data, isLoading, isError } = useMedicationCatalog(debouncedSearchQuery);
-  const medications = data?.items || [];
-
-  const handleSelectMedication = useCallback(
-    (medication: CatalogMedication) => {
-      navigation.navigate(Routes.Treatment.MedicationRecipient, {
-        medicationId: medication.medication_id,
-        medicationName: medication.name,
-        isCustom: false,
-      });
-    },
-    [navigation]
-  );
-
-  const handleSelectCustomMedication = useCallback(() => {
-    if (!searchQuery.trim()) return;
+  const query = searchQuery.trim();
+  const debounced = useDebounce(query, 400);
+  const { data, isLoading, isError } = useMedicationCatalog(debounced);
+  const medications = data?.items ?? [];
+  const waiting = Boolean(query) && (query !== debounced || isLoading);
+  const select = useCallback((medication: CatalogMedication) => {
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
-      medicationId: undefined, // undefined implies custom
-      medicationName: searchQuery.trim(),
-      isCustom: true,
+      medicationId: medication.medication_id, medicationName: medication.name, isCustom: false,
     });
-  }, [navigation, searchQuery]);
-
-  // P5-34 — stable renderItem: with the memoized row above, keeping this
-  // identity means rows re-render only when their real inputs change.
-  const renderMedicationItem = useCallback(
-    ({ item }: { item: CatalogMedication }) => (
-      <MedicationSearchItem
-        item={item}
-        searchQuery={debouncedSearchQuery}
-        onPress={handleSelectMedication}
-      />
-    ),
-    [debouncedSearchQuery, handleSelectMedication],
-  );
+  }, [navigation]);
+  const createCustom = useCallback(() => {
+    if (!query) return;
+    navigation.navigate(Routes.Treatment.MedicationRecipient, {
+      medicationId: undefined, medicationName: query, isCustom: true,
+    });
+  }, [navigation, query]);
+  const renderItem = useCallback(({ item, index }: { item: CatalogMedication; index: number }) => (
+    <MedicationSearchItem item={item} searchQuery={debounced} alternate={index % 2 === 1} onPress={select} />
+  ), [debounced, select]);
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
       <View style={styles.header}>
-        <SearchField
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="نام دارو را جستجو کنید..."
-          onCancel={navigation.goBack}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
+        <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="بازگشت" style={styles.back}>
+          <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.primary} />
+        </Pressable>
+        <AppText variant="headingSm" align="center" style={styles.title}>انتخاب دارو</AppText>
+        <View style={styles.back} />
       </View>
-
-      {debouncedSearchQuery.length > 0 ? (
-        <View style={styles.content}>
-          {isLoading && (
-            <View style={styles.centerContainer}>
-              <Spinner size="large"/>
-            </View>
-          )}
-
-          {!isLoading && isError && (
-            <View style={styles.centerContainer}>
-              <AppText color="error">خطایی در جستجو رخ داد.</AppText>
-              {/* A catalog/network failure must not remove the established
-                  manual-entry path for the name the user already typed. */}
-              <CreateCustomMedicationCard
-                searchQuery={searchQuery}
-                onPress={handleSelectCustomMedication}
-              />
-            </View>
-          )}
-
-          {!isLoading && !isError && (
-            <FlatList
-              data={medications}
-              keyExtractor={(item) => item.medication_id}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              renderItem={renderMedicationItem}
-              ListFooterComponent={
-                <View style={styles.listFooter}>
-                  <CreateCustomMedicationCard
-                    searchQuery={searchQuery}
-                    onPress={handleSelectCustomMedication}
-                  />
-                  <Spacer size={32} />
-                </View>
-              }
-            />
-          )}
+      <View style={styles.search}>
+        <SearchField value={searchQuery} onChangeText={setSearchQuery} placeholder="نام دارو را جست‌وجو کنید"
+          inputSize="sm" autoFocus autoCorrect={false} returnKeyType="search" />
+      </View>
+      {!query ? (
+        <View style={styles.center}>
+          <AppIcon name="Search" size={theme.icons.xl} color={theme.colors.text.tertiary} />
+          <AppText variant="bodySm" color="secondary" align="center">برای یافتن دارو شروع به تایپ کنید</AppText>
+        </View>
+      ) : waiting ? (
+        <View style={styles.center}><Spinner size="large" /></View>
+      ) : isError ? (
+        <View style={styles.center}>
+          <AppText variant="bodySm" color="error" align="center">خطایی در جست‌وجو رخ داد. اتصال خود را بررسی کنید.</AppText>
+          <CreateCustomMedicationCard searchQuery={query} onPress={createCustom} />
+        </View>
+      ) : medications.length === 0 ? (
+        <View style={styles.center}>
+          {/* Reserved space for a future approved illustration; no fabricated asset. */}
+          <View testID="medication-empty-illustration-slot" style={styles.illustrationSlot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <AppText variant="bodyMd" weight="medium" align="center">{`«${debounced}» پیدا نشد`}</AppText>
+          <CreateCustomMedicationCard standalone searchQuery={query} onPress={createCustom} />
         </View>
       ) : (
-        <View style={styles.emptyContainer}>
-          <AppIcon
-            name="Search"
-            size={48}
-            color={theme.colors.text.tertiary}
-            style={styles.emptyIcon}
-          />
-          <AppText
-            variant="bodyLg"
-            weight="medium"
-            color="secondary"
-            align="center"
-          >
-            برای یافتن دارو شروع به تایپ کنید
-          </AppText>
-          <Spacer size={8} />
-          <AppText variant="bodySm" color="tertiary" align="center">
-            می‌توانید نام فارسی یا انگلیسی دارو را جستجو کنید
-          </AppText>
-        </View>
+        <FlatList data={medications} keyExtractor={(item) => item.medication_id}
+          contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          renderItem={renderItem}
+          ListHeaderComponent={<CreateCustomMedicationCard searchQuery={query} onPress={createCustom} />} />
       )}
     </Screen>
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-    },
-    searchContainer: {
-      flex: 1,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      height: 48,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-    },
-    searchInput: {
-      flex: 1,
-      height: "100%",
-      fontSize: theme.typography.body.md.fontSize,
-      marginEnd: theme.spacing.sm,
-      textAlign: "right",
-    },
-
-
-    content: {
-      flex: 1,
-    },
-    centerContainer: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    listFooter: {
-      paddingBottom: theme.spacing.xxl,
-    },
-    emptyContainer: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: theme.spacing.xxxl,
-    },
-    emptyIcon: {
-      marginBottom: theme.spacing.lg,
-      opacity: 0.5,
-    },
+function createStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    header: { flexDirection: "row", alignItems: "center", paddingHorizontal: theme.spacing.md, minHeight: theme.layout.header.height },
+    back: { width: theme.accessibility.touchTarget, minHeight: theme.accessibility.touchTarget, alignItems: "center", justifyContent: "center" },
+    title: { flex: 1 },
+    search: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: theme.spacing.xl, gap: theme.spacing.md },
+    illustrationSlot: { width: 120, height: 120, borderRadius: theme.radius.xl, backgroundColor: theme.colors.background.secondary },
+    list: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing["6xl"] },
   });
+}

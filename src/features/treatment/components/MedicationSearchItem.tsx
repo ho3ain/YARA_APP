@@ -1,124 +1,43 @@
-import type { AppTheme } from "@/src/theme/types";
-import { AppIcon } from "@/src/components/ui/AppIcon";
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { useAppTheme } from "@/src/theme/useAppTheme";
-
 import type { CatalogMedication } from "@/src/lib/api/endpoints/medication";
-import { HighlightedText } from "./HighlightedText";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+import { presentMedicationForm } from "../utils/medicationCatalogPresentation";
 
-type MedicationSearchItemProps = {
-  item: CatalogMedication;
-  searchQuery: string;
-  onPress: (item: CatalogMedication) => void;
-};
+type Props = { item: CatalogMedication; searchQuery: string; onPress: (item: CatalogMedication) => void; alternate?: boolean };
 
-/**
- * Memoized (P5-34): the catalog search can show long result lists; a memo
- * keeps unrelated parent state changes (menu open, fetch flags) from
- * re-rendering every visible row. Typing still updates rows by design —
- * `searchQuery` is a real prop (the highlight).
- */
-export const MedicationSearchItem = React.memo(function MedicationSearchItem({
-  item,
-  searchQuery,
-  onPress,
-}: MedicationSearchItemProps) {
+/** Identity details are taken verbatim from the catalogue, never inferred. */
+export const MedicationSearchItem = React.memo(function MedicationSearchItem({ item, onPress, alternate = false }: Props) {
   const theme = useAppTheme();
-  const styles = createStyles(theme);
-  // Catalog entries commonly share the same display/generic name. Strength
-  // and dosage form are the identity details that let the user choose the
-  // intended entry, so they must not be hidden behind the generic name.
-  const details = [
-    item.strength,
-    item.dosage_form,
-    item.generic_name,
-    item.brand_name,
-  ]
-    .filter((value): value is string => Boolean(value?.trim()))
-    .join(" • ");
-
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const form = presentMedicationForm(item.dosage_form);
+  const details = [item.name, form.label, item.strength?.trim()].filter(Boolean).join(" · ");
+  const generic = item.generic_name?.trim();
+  const english = generic && /[A-Za-z]/.test(generic) && generic.toLocaleLowerCase() !== item.name.trim().toLocaleLowerCase() ? generic : null;
   return (
-    <Pressable
-      onPress={() => onPress(item)}
-      style={({ pressed }) => [
-        styles.container,
-        {
-          backgroundColor: pressed
-            ? theme.colors.background.secondary
-            : theme.colors.background.primary,
-          borderBottomColor: theme.colors.border.secondary,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.iconContainer,
-          {
-            backgroundColor: theme.colors.background.secondary,
-          },
-        ]}
-      >
-        <AppIcon
-          name="Stethoscope"
-          size={22}
-          color={theme.colors.action.primary}
-        />
+    <Pressable onPress={() => onPress(item)} accessibilityRole="button"
+      accessibilityLabel={[details, english].filter(Boolean).join("، ")}
+      style={({ pressed }) => [styles.row, alternate && styles.alternate, pressed && styles.pressed]}>
+      <AppIcon name="ChevronRight" size={theme.icons.sm} color={theme.colors.text.tertiary} />
+      <View style={styles.texts}>
+        <AppText variant="bodySm" weight="medium" align="right">{details}</AppText>
+        {english ? <AppText variant="captionMd" color="tertiary" align="right" family="english">{english}</AppText> : null}
       </View>
-
-      <View style={styles.textContainer}>
-        <HighlightedText
-          text={item.name}
-          highlight={searchQuery}
-          variant="bodyMd"
-          weight="medium"
-        />
-
-        <AppText
-          variant="bodySm"
-          color="tertiary"
-          style={styles.subtitle}
-          numberOfLines={2}
-        >
-          {details || "دارو"}
-        </AppText>
-      </View>
-
-      <AppIcon
-        name="ChevronLeft"
-        size={20}
-        color={theme.colors.text.tertiary}
-      />
+      <AppIcon name={form.icon} size={theme.icons.md} color={theme.colors.action.primary} />
     </Pressable>
   );
 });
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      minHeight: 72,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      paddingHorizontal: theme.spacing.xl,
-      paddingVertical: theme.spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-    },
-    iconContainer: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.lg,
-      alignItems: "center",
-      justifyContent: "center",
-      marginStart: theme.spacing.md,
-    },
-    textContainer: {
-      flex: 1,
-      alignItems: "flex-end",
-    },
-    subtitle: {
-      marginTop: theme.spacing.xs,
-    },
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    row: { flexDirection: "row-reverse", alignItems: "center", minHeight: theme.accessibility.touchTarget,
+      paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, gap: theme.spacing.md,
+      marginBottom: theme.spacing.xs, borderRadius: theme.radius.md, borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary, backgroundColor: theme.colors.background.surface },
+    alternate: { backgroundColor: theme.colors.background.tinted },
+    pressed: { opacity: theme.motion.pressed.opacity },
+    texts: { flex: 1, minWidth: 0, gap: theme.spacing.xxs },
   });
-
+}

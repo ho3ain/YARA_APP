@@ -1,0 +1,39 @@
+import type { IconName } from "@/src/components/ui/AppIcon";
+
+/** Known catalogue form vocabulary. Unknown strings stay unchanged: do not
+ * silently discard release characteristics or guess a route of administration. */
+const FORM_WORDS: Record<string, string> = {
+  TABLET: "قرص", CAPSULE: "کپسول", INJECTION: "تزریقی", INJECTABLE: "تزریقی",
+  SOLUTION: "محلول", SUSPENSION: "سوسپانسیون", CREAM: "کرم", OINTMENT: "پماد",
+  GEL: "ژل", SYRUP: "شربت", DROPS: "قطره", SPRAY: "اسپری", POWDER: "پودر",
+  "FOR SOLUTION": "برای محلول", "FOR SUSPENSION": "برای سوسپانسیون",
+  "EXTENDED RELEASE": "آهسته‌رهش", "DELAYED RELEASE": "دیررهش", CHEWABLE: "جویدنی",
+  "ORALLY DISINTEGRATING": "دهان‌گشا", EFFERVESCENT: "جوشان", SOLUBLE: "حل‌شونده",
+  COATED: "روکش‌دار", "FILM COATED": "روکش‌دار", "GELATIN COATED": "با روکش ژلاتینی",
+  "LIQUID FILLED": "حاوی مایع", CONCENTRATE: "کنسانتره", LYOPHILIZED: "لیوفیلیزه",
+  EMULSION: "امولسیون", AEROSOL: "آئروسل", METERED: "دوزسنج‌دار", FOAM: "فوم",
+  SUPPOSITORY: "شیاف", LOTION: "لوسیون", INHALANT: "استنشاقی", SHAMPOO: "شامپو",
+  ENEMA: "تنقیه", PATCH: "چسب پوستی", ELIXIR: "اکسیر", TINCTURE: "تنتور",
+  SOAP: "صابون", GAS: "گاز", MOUTHWASH: "دهان‌شویه", GRANULE: "گرانول",
+  IMPLANT: "ایمپلنت", DISC: "دیسک", LIQUID: "مایع", STICK: "استیک", PLASTER: "پلاستر",
+  LIPOSOMAL: "لیپوزومال", PASTE: "خمیر", "GUM": "آدامس", "CHEWING": "جویدنی",
+  INSERT: "اینسرت", DOUCHE: "دوش", "NAIL LACQUER": "لاک ناخن",
+  "DELAYED RELEASE PELLETS": "گرانول دیررهش",
+};
+
+export function presentMedicationForm(form?: string | null): { label: string | null; icon: IconName } {
+  const raw = form?.trim();
+  if (!raw) return { label: null, icon: "Package" };
+  const upper = raw.toUpperCase();
+  const parts = upper.split(",").map((part) => part.trim());
+  const translated = parts.map((part) => FORM_WORDS[part]);
+  const label = translated.every(Boolean) ? translated.join("، ") : raw;
+  let icon: IconName = "Package";
+  if (/INJECT|تزریق/.test(upper)) icon = "Syringe";
+  else if (parts.some((part) => ["CREAM", "OINTMENT", "LOTION", "GEL", "PASTE", "کرم", "پماد", "ژل"].includes(part))) icon = "TubeLotion";
+  else if (/DROPS|قطره/.test(upper)) icon = "Droplet";
+  else if (/SPRAY|AEROSOL|INHALANT|اسپری/.test(upper)) icon = "SprayCan";
+  else if (/SYRUP|SOLUTION|SUSPENSION|ELIXIR|شربت|محلول/.test(upper)) icon = "FlaskConical";
+  else if (/TABLET|CAPSULE|قرص|کپسول/.test(upper)) icon = "Pill";
+  return { label, icon };
+}

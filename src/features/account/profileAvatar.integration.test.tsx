@@ -77,9 +77,11 @@ const mockIdentity = {
   },
   memberSince: "۱۲ خرداد ۱۴۰۴",
 };
+let mockCompletion: { status: "unknown" } | { status: "incomplete"; missing: string[] } = { status: "unknown" };
+const mockStackNavigate = jest.fn();
 jest.mock("@/src/features/account/hooks/useProfileIdentity", () => ({
   useProfileIdentity: () => ({
-    identity: mockIdentity,
+    identity: { ...mockIdentity, accountCompletion: mockCompletion },
     isResolvingName: false,
     identityLoadFailed: false,
     retryIdentityLoad: jest.fn(),
@@ -91,18 +93,20 @@ jest.mock("@react-navigation/native", () => {
   const actual = jest.requireActual("@react-navigation/native");
   return {
     ...actual,
-    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), getState: () => ({ index: 0 }) }),
+    useNavigation: () => ({ navigate: mockStackNavigate, goBack: jest.fn(), getState: () => ({ index: 0 }) }),
   };
 });
 jest.mock("@/src/navigation", () => ({
   navigationRef: { navigate: jest.fn() },
   Routes: {
     Root: { Content: "Root.Content", Progress: "Root.Progress" },
-    Account: { Settings: "Account.Settings", Details: "Account.Details" },
+    Account: { Settings: "Account.Settings", Details: "Account.Details", EditPatient: "Account.EditPatient" },
   },
 }));
 
 beforeEach(() => {
+  mockCompletion = { status: "unknown" };
+  mockStackNavigate.mockClear();
   mockMutate.mockClear();
   mockSetSelfPatient.mockClear();
   mockCelebrate.mockClear();
@@ -110,6 +114,13 @@ beforeEach(() => {
 });
 
 describe("Profile ↔ Avatar integration (P6 §20/§22/§24/§25)", () => {
+  it("opens the existing patient editor for genuinely incomplete identity", () => {
+    mockCompletion = { status: "incomplete", missing: ["نام"] };
+    render(<ProfileHomeScreen />);
+    fireEvent.press(screen.getByTestId("profile-completion-callout"));
+    expect(mockStackNavigate).toHaveBeenCalledWith("Account.EditPatient");
+  });
+
   it("«تغییر آواتار» opens the canonical sheet; confirming mutates and syncs state", async () => {
     render(<ProfileHomeScreen />);
 

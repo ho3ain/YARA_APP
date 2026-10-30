@@ -1,17 +1,5 @@
-/**
- * The account hub's RTL structure.
- *
- * This app has no `I18nManager.forceRTL` — every mirrored layout in it is built
- * by hand, out of `flexDirection: "row-reverse"` plus `ChevronLeft` ("forward"
- * points left here). A unit test cannot prove that pixels landed on the right side
- * of a real screen, and this file does not claim to. What it does pin is the
- * thing an edit to a card breaks first: a row that quietly becomes a plain `row`
- * (correct only if the whole app were flipped), the avatar losing the leading
- * position, a meter filling from the wrong end, or a disclosure pointing right.
- *
- * The treatment summary is no longer part of this page, so its structural checks
- * live with it in `features/treatment/components/treatmentProgressCard.rtl.test.tsx`.
- */
+/** Structural checks for the centered profile hero, legacy details rows,
+ * grouped navigation and readable RTL text. Pixel layout still needs device QA. */
 
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -105,46 +93,20 @@ beforeEach(() => {
 });
 
 describe("the hub's mirrored structure", () => {
-  it("keeps the avatar at the leading (right) edge, before the names", () => {
-    const { toJSON } = render(
-      <ProfileIdentityCard
-        identity={IDENTITY}
-        onEdit={() => {}}
-        onComplete={() => {}}
-        onDetails={() => {}}
-      />,
-    );
+  it("centres the avatar above the name", () => {
+    const { toJSON } = render(<ProfileIdentityCard identity={IDENTITY} onDetails={() => {}} />);
     const helpers = treeOf(toJSON);
-    const names = helpers.findText("سارا محمدی");
-    const namesBlock = helpers.parents.get(names!)!;
-    const row = helpers.parents.get(namesBlock)!;
-
-    // `row-reverse` paints the FIRST child at the right edge: avatar first.
-    expect(helpers.styleOf(row).flexDirection).toBe("row-reverse");
-    expect((row.children ?? [])[0]).not.toBe(namesBlock);
-    expect((row.children ?? [])[1]).toBe(namesBlock);
-    expect(JSON.stringify((row.children ?? [])[0])).toContain("سم");
+    const hero = helpers.nodes.find((node) => node.props?.testID === "account-card");
+    expect(hero).toBeTruthy();
+    expect(helpers.styleOf(hero).alignItems).toBe("center");
+    expect(JSON.stringify((hero!.children ?? [])[0])).toContain("سم");
+    expect(JSON.stringify((hero!.children ?? [])[1])).toContain("سارا محمدی");
   });
 
-  it("fills the completion meter from the right, with the server's percentage", () => {
-    const { toJSON } = render(
-      <ProfileIdentityCard
-        identity={IDENTITY}
-        onEdit={() => {}}
-        onComplete={() => {}}
-        onDetails={() => {}}
-      />,
-    );
-    const helpers = treeOf(toJSON);
-
-    const track = helpers.nodes.find((node) => {
-      const style = helpers.styleOf(node);
-      return style.height === 6 && style.flexDirection === "row-reverse";
-    });
-    expect(track).toBeTruthy();
-
-    const fill = (track!.children ?? [])[0] as Node;
-    expect(helpers.styleOf(fill).width).toBe("60%");
+  it("does not show an unrelated server percentage in the identity hero", () => {
+    render(<ProfileIdentityCard identity={IDENTITY} onDetails={() => {}} />);
+    expect(screen.queryByText(/۶۰٪/)).toBeNull();
+    expect(screen.getByText("مشاهده اطلاعات حساب")).toBeTruthy();
   });
 
   it("mirrors a destination row: icon leading, label, chevron at the far end", () => {
@@ -210,60 +172,25 @@ describe("the hub's mirrored structure", () => {
       </>,
     );
 
-    // Identity details, four rows, Pro — one chevron each, and nothing that
-    // points right (which reads "back" here).
-    expect(screen.getAllByTestId("icon:ChevronLeft").length).toBeGreaterThanOrEqual(6);
+    // Four default detail rows and Pro use the existing left-facing affordance.
+    // The compact profile-only variant has its own right-chevron test.
+    expect(screen.getAllByTestId("icon:ChevronLeft").length).toBeGreaterThanOrEqual(5);
     expect(screen.queryByTestId("icon:ChevronRight")).toBeNull();
     expect(screen.queryByTestId("icon:ArrowRight")).toBeNull();
   });
 });
 
 describe("both themes keep every signal visible", () => {
-  /**
-   * The card draws the completion meter's empty track and the skeletons' ghosts.
-   * `background.secondary` *is* the surface in dark mode, so a component that
-   * reaches for it renders invisibly on one theme only. This is the check that
-   * keeps that from coming back.
-   */
+  /** The avatar ring and details control remain bordered in both themes. */
   const visibleInBothThemes = (theme: typeof lightTheme) => {
     mockTheme = theme;
-    const { toJSON } = render(
-      <View>
-        <ProfileIdentityCard
-          identity={IDENTITY}
-          onEdit={() => {}}
-          onComplete={() => {}}
-          onDetails={() => {}}
-        />
-      </View>,
-    );
+    const { toJSON } = render(<ProfileIdentityCard identity={IDENTITY} onDetails={() => {}} />);
     const helpers = treeOf(toJSON);
-    const surfaces = new Set(
-      helpers.nodes
-        .map((node) => helpers.styleOf(node))
-        .filter((style) => style.borderRadius === theme.radius.xl)
-        .map((style) => style.backgroundColor),
+    const borderedSurfaces = helpers.nodes.map((node) => helpers.styleOf(node)).filter(
+      (style) => style.backgroundColor === theme.colors.background.surface && style.borderWidth === theme.borders.thin,
     );
-
-    const fills = helpers.nodes
-      .map((node) => helpers.styleOf(node))
-      .filter(
-        (style) =>
-          typeof style.backgroundColor === "string" &&
-          style.backgroundColor !== "transparent" &&
-          !surfaces.has(style.backgroundColor),
-      );
-
-    expect(fills.length).toBeGreaterThan(0);
-    for (const style of fills) {
-      expect(style.backgroundColor).not.toBe(theme.colors.background.surface);
-    }
-    // Color System v2 §6: in LIGHT mode surface.secondary shares the page
-    // background — tinted blocks separate from the page via hairline borders,
-    // not a different fill. The invariant that matters in BOTH modes is that
-    // tinted fills are distinguishable from the CARD surface, so tracks and
-    // ghosts never disappear into a card.
-    expect(theme.colors.background.secondary).not.toBe(theme.colors.background.surface);
+    expect(borderedSurfaces.length).toBeGreaterThanOrEqual(2);
+    expect(borderedSurfaces.every((style) => typeof style.borderColor === "string")).toBe(true);
   };
 
   it("in light theme", () => visibleInBothThemes(lightTheme));
