@@ -178,6 +178,13 @@ export const colors = {
    *   violet → categorical violet #7358E8 (person color, NOT a brand token)
    *   pink   → special.plum #85586F
    */
+  /** Pastel avatar illustrations, decorative only; dark ink ensures legibility. */
+  avatarPastel: {
+    mint: "#DCEFE6", sky: "#DDECF2", peach: "#F3E3DA",
+    lavender: "#E9E3F2", sand: "#F0ECD7", face: "#F6E7DC",
+    hairSoft: "#879B92", ink: "#174A46",
+  },
+
   category: {
     blue: "#39758A",
     green: "#39665D",

@@ -13,7 +13,7 @@ export function CreateCustomMedicationCard({ searchQuery, onPress, standalone = 
     <View style={styles.container}>
       {!standalone ? <AppText variant="captionMd" color="secondary" align="center">دارو را پیدا نکردید؟</AppText> : null}
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="ثبت با نام دلخواه" style={styles.action}>
-        <AppText variant="labelSm" align="center" style={{ color: theme.colors.action.primary }}>ثبت با نام دلخواه</AppText>
+        <AppText variant="labelLg" weight="bold" align="center" style={{ color: theme.colors.health.strong }}>ثبت با نام دلخواه</AppText>
       </Pressable>
     </View>
   );
@@ -21,6 +21,6 @@ export function CreateCustomMedicationCard({ searchQuery, onPress, standalone = 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: { flexDirection: "row-reverse", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: theme.spacing.xs },
-    action: { minHeight: theme.accessibility.touchTarget, justifyContent: "center" },
+    action: { minHeight: theme.accessibility.touchTarget, justifyContent: "center", paddingHorizontal: theme.spacing.md, backgroundColor: theme.colors.action.primarySoft, borderRadius: theme.radius.md, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary },
   });
 }

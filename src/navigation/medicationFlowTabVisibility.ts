@@ -1,0 +1,9 @@
+import { getFocusedRouteNameFromRoute, type Route } from "@react-navigation/native";
+import { Routes } from "./routes";
+
+/** Hide the medication selection and care-recipient creation steps; normal routes keep the tab bar. */
+export function hidesTabBarForMedicationStep(route: Route<string> | undefined): boolean {
+  if (!route || route.name !== Routes.Tabs.Treatment) return false;
+  const active = getFocusedRouteNameFromRoute(route);
+  return active === Routes.Treatment.SelectMedication || active === Routes.Treatment.MedicationRecipient || active === Routes.Treatment.AddCareRecipient;
+}

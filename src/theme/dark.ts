@@ -154,6 +154,8 @@ export const darkTheme: AppTheme = {
     },
 
     // §10 — warm/human (decorative, mode-independent).
+    avatar: { ...colors.avatarPastel },
+
     warm: {
       yellow: "#E8E085",
       gold: "#FFD369",

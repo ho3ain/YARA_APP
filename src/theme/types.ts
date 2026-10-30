@@ -181,6 +181,9 @@ export type AppTheme = {
      * are mid/light tones that read on both appearances and are never used
      * as a primary or as text.
      */
+    /** Decorative care-recipient avatar palette, with dark illustration ink. */
+    avatar: { mint: string; sky: string; peach: string; lavender: string; sand: string; face: string; hairSoft: string; ink: string };
+
     warm: {
       yellow: string;
       gold: string;

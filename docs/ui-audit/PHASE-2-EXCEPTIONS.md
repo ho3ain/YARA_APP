@@ -153,3 +153,10 @@ Inline code markers (`ui-audit:allow(<rule>)`) reference the rule ids of
 - **Enforcement:** inline `ui-audit:allow(raw-reanimated)` marker on the
   import; any second slider-like control must reuse this primitive instead of
   re-importing Reanimated.
+
+## E18 — Care avatar sheet bottom inset
+- **Where:** `src/features/treatment/components/CareAvatarPickerSheet.tsx`.
+- **Why:** the modal sheet is outside the screen shell; its bottom row must clear
+  the system gesture area. Only the inset hook is used; the canonical Sheet
+  continues to own the modal, gesture, backdrop and surface.
+- **Enforcement:** inline `ui-audit:allow(safearea-import)` marker.

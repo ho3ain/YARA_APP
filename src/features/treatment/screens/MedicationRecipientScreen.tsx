@@ -1,7 +1,5 @@
-import { colors } from "@/src/constants/colors";
 import { Button } from "@/src/components/ui/Button";
 import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import {
   NativeStackNavigationProp,
@@ -10,7 +8,6 @@ import {
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -23,6 +20,7 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import {
   CareRecipient,
   CareRecipientSelector,
@@ -40,16 +38,15 @@ type MedicationRecipientNavigationProp = NativeStackNavigationProp<
 
 function getInitialRecipients(
   selfPatientName: string | null,
+  avatarColor: string,
 ): CareRecipient[] {
   // V1: only Self is available.
   // V1.1+: This will be replaced with useConnections() data.
   return [
     {
       id: "me",
-      name: selfPatientName || "من",
-      subtitle: "من",
-      initials: selfPatientName?.charAt(0) || "م",
-      avatarColor: colors.category.blue,
+      name: selfPatientName || "حساب کاربری",
+      avatarColor,
       isMe: true,
     },
   ];
@@ -68,12 +65,14 @@ export function MedicationRecipientScreen() {
   const activePerson = useAccountStore((s) => s.activePerson);
 
   const [recipients, setRecipients] = useState<CareRecipient[]>(() =>
-    getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null),
+    getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null, theme.colors.action.primarySoft),
   );
 
   const [selectedRecipientId, setSelectedRecipientId] = useState(() => {
-    const initial = getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null);
-    return activePerson?.id || initial[0]?.id || "";
+    // The list uses "me", whereas the active self context uses the patient UUID.
+    // Preserve a different active person (do not silently redirect their care to self).
+    if (!activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id) return "me";
+    return activePerson.id;
   });
 
   useEffect(() => {
@@ -100,9 +99,19 @@ export function MedicationRecipientScreen() {
     });
   }, [navigation, newRecipient]);
 
-  const selectedRecipient = recipients.find(
-    (recipient) => recipient.id === selectedRecipientId,
-  );
+  const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
+  // Hydration/profile updates must be reflected without resetting a selection.
+  const visibleRecipients = recipients.map((recipient) => recipient.isMe
+    ? { ...recipient, name: selfName || "حساب کاربری" }
+    : recipient);
+  const selectedRecipient = visibleRecipients.find((recipient) => recipient.id === selectedRecipientId);
+  const selfAvatar = selfPatient ? {
+    display_name: selfName,
+    profile_picture_url: selfPatient.profile_picture_url ?? null,
+    avatar_color: selfPatient.avatar_color ?? null,
+    avatar_icon: selfPatient.avatar_icon ?? null,
+    is_self: true,
+  } : null;
 
   const handleAddCareRecipient = () => {
     navigation.navigate(Routes.Treatment.AddCareRecipient, {
@@ -142,24 +151,7 @@ export function MedicationRecipientScreen() {
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
 
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <AppIcon
-            name="ChevronLeft"
-            size={theme.icons.lg}
-            color={theme.colors.text.primary}
-          />
-        </Pressable>
-      </View>
+      <MedicationSelectionHeader title="انتخاب دریافت کننده" onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.scrollView}
@@ -181,7 +173,8 @@ export function MedicationRecipientScreen() {
         </View>
 
         <CareRecipientSelector
-          recipients={recipients}
+          recipients={visibleRecipients}
+          selfAvatar={selfAvatar}
           selectedRecipientId={selectedRecipientId}
           onSelectRecipient={setSelectedRecipientId}
           onAddRecipientPress={handleAddCareRecipient}
@@ -202,21 +195,6 @@ export function MedicationRecipientScreen() {
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-
-    header: {
-      height: 56,
-      justifyContent: "center",
-      alignItems: "flex-start",
-      paddingHorizontal: theme.spacing.md,
-    },
-
-    backButton: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
 
     scrollView: {
       flex: 1,
@@ -258,7 +236,4 @@ const createStyles = (theme: AppTheme) =>
         Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
     },
 
-    pressed: {
-      opacity: 0.7,
-    },
   });

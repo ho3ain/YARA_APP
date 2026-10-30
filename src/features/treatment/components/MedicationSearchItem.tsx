@@ -23,7 +23,7 @@ export const MedicationSearchItem = React.memo(function MedicationSearchItem({ i
       style={({ pressed }) => [styles.row, alternate && styles.alternate, pressed && styles.pressed]}>
       <AppIcon name="ChevronRight" size={theme.icons.sm} color={theme.colors.text.tertiary} />
       <View style={styles.texts}>
-        <AppText variant="bodySm" weight="medium" align="right">{details}</AppText>
+        <AppText variant="bodyMd" weight="medium" align="right">{details}</AppText>
         {english ? <AppText variant="captionMd" color="tertiary" align="right" family="english">{english}</AppText> : null}
       </View>
       <AppIcon name={form.icon} size={theme.icons.md} color={theme.colors.action.primary} />

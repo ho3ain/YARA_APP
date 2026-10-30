@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
@@ -14,6 +14,7 @@ import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { CreateCustomMedicationCard } from "../components/CreateCustomMedicationCard";
 import { MedicationSearchItem } from "../components/MedicationSearchItem";
+import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import { useMedicationCatalog } from "../hooks/useMedications";
 
 type Nav = NativeStackNavigationProp<TreatmentStackParamList>;
@@ -53,13 +54,7 @@ export function SelectMedicationScreen() {
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="بازگشت" style={styles.back}>
-          <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.primary} />
-        </Pressable>
-        <AppText variant="headingSm" align="center" style={styles.title}>انتخاب دارو</AppText>
-        <View style={styles.back} />
-      </View>
+      <MedicationSelectionHeader title="انتخاب دارو" onBack={() => navigation.goBack()} />
       <View style={styles.search}>
         <SearchField value={searchQuery} onChangeText={setSearchQuery} placeholder="نام دارو را جست‌وجو کنید"
           inputSize="sm" autoFocus autoCorrect={false} returnKeyType="search" />
@@ -80,7 +75,7 @@ export function SelectMedicationScreen() {
         <View style={styles.center}>
           {/* Reserved space for a future approved illustration; no fabricated asset. */}
           <View testID="medication-empty-illustration-slot" style={styles.illustrationSlot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          <AppText variant="bodyMd" weight="medium" align="center">{`«${debounced}» پیدا نشد`}</AppText>
+          <AppText variant="headingSm" weight="semibold" align="center">{`«${debounced}» پیدا نشد`}</AppText>
           <CreateCustomMedicationCard standalone searchQuery={query} onPress={createCustom} />
         </View>
       ) : (
@@ -95,11 +90,8 @@ export function SelectMedicationScreen() {
 
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
-    header: { flexDirection: "row", alignItems: "center", paddingHorizontal: theme.spacing.md, minHeight: theme.layout.header.height },
-    back: { width: theme.accessibility.touchTarget, minHeight: theme.accessibility.touchTarget, alignItems: "center", justifyContent: "center" },
-    title: { flex: 1 },
     search: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm },
-    center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: theme.spacing.xl, gap: theme.spacing.md },
+    center: { flex: 1, alignItems: "center", justifyContent: "flex-start", paddingTop: theme.spacing["6xl"], paddingHorizontal: theme.spacing.xl, gap: theme.spacing.md },
     illustrationSlot: { width: 120, height: 120, borderRadius: theme.radius.xl, backgroundColor: theme.colors.background.secondary },
     list: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing["6xl"] },
   });
