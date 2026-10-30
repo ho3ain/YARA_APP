@@ -23,7 +23,7 @@ describe("catalogue dosage form presentation", () => {
 
 
 describe("unitForCatalogForm", () => {
-  it.each([["TABLET, FILM COATED", "قرص"], ["CAPSULE", "کپسول"], ["GEL", "ژل"], ["INJECTION", undefined], ["SOLUTION", undefined], ["unknown", undefined], [null, undefined]])("maps only known forms without guessing injection or liquid units", (form, expected) => {
+  it.each([["TABLET, FILM COATED", "قرص"], ["CAPSULE", "کپسول"], ["GEL", "ژل"], ["INJECTION", "تزریقی"], ["SOLUTION", "محلول"], ["SOLUTION, DROPS", "قطره"], ["SYRUP", "شربت"], ["unknown", "UNKNOWN"], [null, undefined]])("uses the catalogue form without guessing a package or volume", (form, expected) => {
     expect(unitForCatalogForm(form)).toBe(expected);
   });
 });
@@ -31,6 +31,6 @@ describe("unitForCatalogForm", () => {
 it("respects typed routes without guessing injection or syrup packaging", () => {
   expect(unitForMedicationType("pill")).toBe("قرص");
   expect(unitForMedicationType("capsule")).toBe("کپسول");
-  expect(unitForMedicationType("injection")).toBeUndefined();
-  expect(unitForMedicationType("syrup")).toBeUndefined();
+  expect(unitForMedicationType("injection")).toBe("تزریقی");
+  expect(unitForMedicationType("syrup")).toBe("شربت");
 });

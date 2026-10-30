@@ -144,6 +144,7 @@ import {
   MedicationWizardDraft,
 } from "../../types/medicationWizard.types";
 import { PERSIAN_WEEK } from "../../engine/medicationWizardValidation";
+import { doseString } from "../../engine/medicationPlanMapper";
 import { MedicationWizardFrequencyScreen } from "./MedicationWizardFrequencyScreen";
 import { MedicationWizardAdvancedScreen } from "./MedicationWizardAdvancedScreen";
 import { MedicationWizardDetailsScreen } from "./MedicationWizardDetailsScreen";
@@ -377,47 +378,42 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
     expect(screen.getByLabelText("کم کردن مقدار دوز").props.accessibilityState.disabled).toBe(true);
     fireEvent.press(screen.getByLabelText("زیاد کردن مقدار دوز"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(1);
-    fireEvent.press(screen.getByText("انصراف"));
+    fireEvent.press(screen.getByLabelText("لغو"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(1);
     fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ قرص"));
     for (let i = 0; i < 12; i++) fireEvent.press(screen.getByLabelText("زیاد کردن مقدار دوز"));
     expect(screen.getByLabelText("زیاد کردن مقدار دوز").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByText("تأیید مقدار"));
+    fireEvent.press(screen.getByLabelText("تأیید مقدار"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(10);
     expect(screen.getByLabelText("مقدار هر دوز: ۱۰ قرص")).toBeTruthy();
   });
 
-  it("shows today's start and 08:00 for a new once-daily draft, but does not invent a dose", () => {
+  it("stores the visible defaults and continues without a separate confirmation", () => {
     seedWizard({ frequencyMode: "onceDaily", times: [], startDate: null,
       medication: { medicationName: "آزمایش", isCustom: true, unitLabel: "آمپول" } });
     render(<MedicationWizardDetailsScreen />);
     expect(screen.getByText("آزمایش")).toBeTruthy();
-    expect(screen.getByText("چه زمانی می‌خواهید به شما یادآوری شود؟")).toBeTruthy();
     expect(screen.getByLabelText(/تاریخ شروع:/)).toBeTruthy();
     expect(screen.getByLabelText("ساعت هر روز: ۰۸:۰۰")).toBeTruthy();
-    expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBeUndefined();
-    expect(screen.getByLabelText("مقدار هر دوز: ۱ آمپول")).toBeTruthy();
-    fireEvent.press(screen.getByText("ادامه"));
-    expect(mockNav.navigate).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ آمپول"));
-    fireEvent.press(screen.getByText("تأیید مقدار"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(1);
+    expect(doseString(useMedicationWizardStore.getState().draft)).toBe("1 آمپول");
+    expect(screen.getByLabelText("مقدار هر دوز: ۱ آمپول")).toBeTruthy();
+    expect(screen.getByLabelText("ادامه").props.accessibilityState.disabled).toBe(false);
     fireEvent.press(screen.getByText("ادامه"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.Inventory");
   });
 
-  it("requires an explicit unit for an unknown form and stores it only with the confirmed dose", () => {
+  it("uses a generic unit when the catalog has no form, without a unit picker", () => {
     seedWizard({ frequencyMode: "onceDaily", times: ["08:00"],
       medication: { medicationName: "داروی دلخواه", isCustom: true } });
     render(<MedicationWizardDetailsScreen />);
-    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ · انتخاب واحد"));
-    expect(screen.getByLabelText("تأیید مقدار").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByText("انتخاب واحد دارو"));
-    fireEvent.press(screen.getByLabelText("ژل"));
-    expect(useMedicationWizardStore.getState().draft.medication?.unitLabel).toBeUndefined();
-    fireEvent.press(screen.getByText("تأیید مقدار"));
-    expect(useMedicationWizardStore.getState().draft.medication).toEqual(expect.objectContaining({ unitLabel: "ژل", doseQuantity: 1 }));
-    expect(screen.getByLabelText("مقدار هر دوز: ۱ ژل")).toBeTruthy();
+    expect(useMedicationWizardStore.getState().draft.medication).toEqual(expect.objectContaining({ unitLabel: "واحد", doseQuantity: 1 }));
+    expect(screen.getByLabelText("مقدار هر دوز: ۱ واحد")).toBeTruthy();
+    expect(screen.getByLabelText("ادامه").props.accessibilityState.disabled).toBe(false);
+    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ واحد"));
+    expect(screen.queryByText("انتخاب واحد دارو")).toBeNull();
+    expect(screen.getByLabelText("تأیید مقدار")).toBeTruthy();
+    expect(screen.getByLabelText("لغو")).toBeTruthy();
   });
 
   it("preserves a legacy fractional draft without allowing continuation until corrected", () => {
@@ -428,7 +424,7 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
     fireEvent.press(screen.getByText("ادامه"));
     expect(mockNav.navigate).not.toHaveBeenCalled();
     fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۰.۵ قرص"));
-    fireEvent.press(screen.getByText("تأیید مقدار"));
+    fireEvent.press(screen.getByLabelText("تأیید مقدار"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(1);
   });
 

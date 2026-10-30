@@ -317,13 +317,13 @@ export function validateStep4(draft: MedicationWizardDraft): WizardStepErrors {
     }
   }
 
-  // The current wizard accepts only explicitly confirmed whole-unit doses.
+  // The current wizard accepts whole-unit doses, including its visible default.
   // Legacy fractional drafts remain intact but must be corrected before submission.
   const dose = draft.medication?.doseQuantity;
   if (!draft.medication?.unitLabel?.trim()) {
-    errors.dose = "واحد دارو را انتخاب کنید";
+    errors.dose = "فرم دارو در دسترس نیست";
   } else if (dose == null) {
-    errors.dose = "مقدار هر دوز را تأیید کنید";
+    errors.dose = "مقدار هر دوز را مشخص کنید";
   } else if (!Number.isInteger(dose) || dose < 1 || dose > 10) {
     errors.dose = "مقدار هر دوز باید یک عدد صحیح بین ۱ تا ۱۰ باشد";
   }
