@@ -317,14 +317,13 @@ export function validateStep4(draft: MedicationWizardDraft): WizardStepErrors {
     }
   }
 
+  // The current wizard accepts only explicitly confirmed whole-unit doses.
+  // Legacy fractional drafts remain intact but must be corrected before submission.
   const dose = draft.medication?.doseQuantity;
-  if (dose !== undefined && dose !== null) {
-    if (dose <= 0 || !Number.isFinite(dose)) {
-      errors.dose = "مقدار دوز باید بزرگ‌تر از صفر باشد";
-    } else if (dose > 10000) {
-      // Mirrors the backend's shared dose validator.
-      errors.dose = "مقدار دوز بیش از حد مجاز است";
-    }
+  if (dose == null) {
+    errors.dose = "مقدار هر دوز را تأیید کنید";
+  } else if (!Number.isInteger(dose) || dose < 1 || dose > 10) {
+    errors.dose = "مقدار هر دوز باید یک عدد صحیح بین ۱ تا ۱۰ باشد";
   }
   return errors;
 }

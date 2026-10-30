@@ -8,12 +8,12 @@ function treatmentRoute(screen: string): Route<string> {
   } as unknown as Route<string>;
 }
 describe("medication step tab visibility", () => {
-  it.each([Routes.Treatment.SelectMedication, Routes.Treatment.MedicationRecipient, Routes.Treatment.AddCareRecipient, Routes.Reminder.Frequency])("hides on %s", (screen) => {
+  it.each([Routes.Treatment.SelectMedication, Routes.Treatment.MedicationRecipient, Routes.Treatment.AddCareRecipient, Routes.Reminder.Frequency, Routes.Reminder.MedicationDetails])("hides on %s", (screen) => {
     expect(hidesTabBarForMedicationStep(treatmentRoute(screen))).toBe(true);
   });
   it("restores the bar when navigating back or entering another screen", () => {
     expect(hidesTabBarForMedicationStep(treatmentRoute(Routes.Treatment.Home))).toBe(false);
-    expect(hidesTabBarForMedicationStep(treatmentRoute(Routes.Reminder.MedicationDetails))).toBe(false);
+    expect(hidesTabBarForMedicationStep(treatmentRoute(Routes.Reminder.Inventory))).toBe(false);
     expect(hidesTabBarForMedicationStep({ key: "today", name: Routes.Tabs.Today })).toBe(false);
     expect(hidesTabBarForMedicationStep(undefined)).toBe(false);
   });

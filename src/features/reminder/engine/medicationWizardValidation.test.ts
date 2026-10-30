@@ -344,6 +344,18 @@ describe("validateStep4 (details)", () => {
     expect(validateStep4(d).dose).toBeDefined();
   });
 
+  it("requires a confirmed whole-unit dose between 1 and 10", () => {
+    const d = draft({ frequencyMode: "onceDaily", times: ["08:00"] });
+    for (const quantity of [undefined, 0, 0.5, 1.5, 11, Infinity]) {
+      d.medication = { ...d.medication!, doseQuantity: quantity };
+      expect(validateStep4(d).dose).toBeDefined();
+    }
+    for (const quantity of [1, 10]) {
+      d.medication = { ...d.medication!, doseQuantity: quantity };
+      expect(validateStep4(d).dose).toBeUndefined();
+    }
+  });
+
   it("validates the optional end date against the start date", () => {
     expect(
       validateStep4(

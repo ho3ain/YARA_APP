@@ -90,7 +90,7 @@ describe("editing a dose time", () => {
     seed({ frequencyMode: "onceDaily", times: ["08:00"] });
     render(<MedicationWizardDetailsScreen />);
 
-    fireEvent.press(screen.getByLabelText(/دوز ۱: ۰۸:۰۰/));
+    fireEvent.press(screen.getByLabelText(/ساعت هر روز: ۰۸:۰۰/));
     fireEvent.press(screen.getByLabelText("ساعت ۲۳"));
     fireEvent.press(screen.getByLabelText("دقیقهٔ ۳۰"));
     fireEvent.press(screen.getByLabelText("تأیید ساعت"));
@@ -102,7 +102,7 @@ describe("editing a dose time", () => {
   it("survives a theme switch while open", () => {
     seed({ frequencyMode: "onceDaily", times: ["08:00"] });
     const view = render(<MedicationWizardDetailsScreen />);
-    fireEvent.press(screen.getByLabelText(/دوز ۱: ۰۸:۰۰/));
+    fireEvent.press(screen.getByLabelText(/ساعت هر روز: ۰۸:۰۰/));
     act(() => {
       mockCurrentTheme = darkTheme;
     });
