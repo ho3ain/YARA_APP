@@ -1,0 +1,6 @@
+# Medication frequency selection refinement
+
+- The frequency route hides the bottom tab bar, restoring it on other routes; it uses the same back/title header, medication name/question typography and fixed action footer as the recipient step.
+- Four single-line RTL radio cards use design-system spacing and theme colors. Their radio and surface selection transition is owned by a motion primitive with tokenized timing and reduced-motion support. The entire card is a radio target, with its selected state exposed to assistive technology.
+- Selection updates the existing wizard draft and stays on the screen. Continue is disabled until a choice is made; it preserves the existing advanced-to-step-3 and simple/PRN-to-step-4 routing and store behavior. Selection remains available on back-navigation.
+- Validation: TypeScript, targeted wizard/navigation tests (including all four paths, dark theme, reduced motion and larger type), changed-code ESLint, `git diff --check`, and full Jest (174 suites, 1,508 tests) passed. `lint:ui` reports only the existing spacing violation in `medicationManagementShared.tsx:199`. Physical-device appearance, animation, screen-reader, and gesture behavior were not tested.

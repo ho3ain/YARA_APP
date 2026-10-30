@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act, waitFor } from "@testing-library/react-
 
 import { lightTheme } from "@/src/theme/light";
 import { darkTheme } from "@/src/theme/dark";
+import { applyDisplayPresets } from "@/src/theme/displayPresets";
 
 // ---- controlled environment ---------------------------------------------
 const mockNav = {
@@ -214,18 +215,57 @@ describe("MedicationWizardFrequencyScreen (step 2 — exactly 4 options)", () =>
     expect(screen.queryByText("فاصله زمانی")).toBeNull(); // not a step-2 option
   });
 
-  it("selecting 'advanced' navigates to the advanced screen; simple modes go to details", () => {
+  it("shows medication context, the shared back header and four radio choices without subtitles", () => {
     seedWizard({ frequencyMode: null });
     render(<MedicationWizardFrequencyScreen />);
+    expect(screen.getByText("متفورمین")).toBeTruthy();
+    expect(screen.getByText("این دارو را هر چند وقت یک‌بار مصرف می‌کنید؟")).toBeTruthy();
+    expect(screen.queryByText("یک دوز در هر روز، در ساعت مشخص")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getByLabelText("روزی یک بار").props.accessibilityState.checked).toBe(false);
+    fireEvent.press(screen.getByLabelText("بازگشت"));
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  });
 
-    fireEvent.press(screen.getByText("نیاز به برنامه بیشتر"));
-    expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.Advanced");
+  it.each([
+    ["روزی یک بار", "onceDaily", "Reminder.MedicationDetails", 4],
+    ["روزی دو بار", "twiceDaily", "Reminder.MedicationDetails", 4],
+    ["در صورت نیاز", "asNeeded", "Reminder.MedicationDetails", 4],
+    ["نیاز به برنامه بیشتر", "advanced", "Reminder.Advanced", 3],
+  ] as const)("selects %s without navigation and continues to the correct step", (label, mode, route, step) => {
+    seedWizard({ frequencyMode: null });
+    render(<MedicationWizardFrequencyScreen />);
+    fireEvent.press(screen.getByText("ادامه"));
+    expect(mockNav.navigate).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText(label));
+    expect(screen.getByLabelText(label).props.accessibilityState.checked).toBe(true);
+    expect(useMedicationWizardStore.getState().draft.frequencyMode).toBe(mode);
+    expect(mockNav.navigate).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("ادامه"));
+    expect(mockNav.navigate).toHaveBeenCalledWith(route);
+    expect(useMedicationWizardStore.getState().draft.step).toBe(step);
+  });
 
-    mockNav.navigate.mockClear();
-    fireEvent.press(screen.getByText("در صورت نیاز"));
-    expect(mockNav.navigate).toHaveBeenCalledWith(
-      "Reminder.MedicationDetails",
-    );
+  it("updates radio state on reselection and retains the draft on return", () => {
+    seedWizard({ frequencyMode: null });
+    const { unmount } = render(<MedicationWizardFrequencyScreen />);
+    fireEvent.press(screen.getByLabelText("روزی یک بار"));
+    fireEvent.press(screen.getByLabelText("روزی دو بار"));
+    expect(screen.getByLabelText("روزی یک بار").props.accessibilityState.checked).toBe(false);
+    expect(screen.getByLabelText("روزی دو بار").props.accessibilityState.checked).toBe(true);
+    unmount();
+    render(<MedicationWizardFrequencyScreen />);
+    expect(screen.getByLabelText("روزی دو بار").props.accessibilityState.checked).toBe(true);
+  });
+
+  it("keeps selection usable with reduced motion and larger text", () => {
+    seedWizard({ frequencyMode: null });
+    mockCurrentTheme = applyDisplayPresets(lightTheme, { yaraTheme: "senior", reduceMotion: true, highContrast: false, largeTouchTargets: true });
+    render(<MedicationWizardFrequencyScreen />);
+    fireEvent.press(screen.getByLabelText("در صورت نیاز"));
+    expect(screen.getByLabelText("در صورت نیاز").props.accessibilityState.checked).toBe(true);
+    fireEvent.press(screen.getByText("ادامه"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.MedicationDetails");
   });
 
   it("renders in both light and dark themes", () => {

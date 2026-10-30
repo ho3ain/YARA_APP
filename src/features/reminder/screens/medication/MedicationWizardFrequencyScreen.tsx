@@ -1,141 +1,73 @@
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-
+import { Screen } from "@/src/components/layout/Screen";
+import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
 import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { AppTheme } from "@/src/theme/types";
+import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-
-import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useMemo } from "react";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
 import type { WizardFrequencyMode } from "../../types/medicationWizard.types";
 
-type NavigationProp = NativeStackNavigationProp<
-  TreatmentStackParamList,
-  typeof Routes.Reminder.Frequency
->;
-
-interface Option {
-  mode: WizardFrequencyMode;
-  title: string;
-  subtitle: string;
-}
-
-/**
- * Step 2 — exactly four repetition options (task spec):
- * روزی یک بار / روزی دو بار / در صورت نیاز (PRN) / نیاز به برنامه بیشتر
- */
-const OPTIONS: Option[] = [
-  {
-    mode: "onceDaily",
-    title: "روزی یک بار",
-    subtitle: "یک دوز در هر روز، در ساعت مشخص",
-  },
-  {
-    mode: "twiceDaily",
-    title: "روزی دو بار",
-    subtitle: "دو دوز در روز (مثلاً صبح و شب)",
-  },
-  {
-    mode: "asNeeded",
-    title: "در صورت نیاز",
-    subtitle: "بدون زمان‌بندی — فقط در صورت نیاز مصرف می‌شود",
-  },
-  {
-    mode: "advanced",
-    title: "نیاز به برنامه بیشتر",
-    subtitle: "فاصله‌ای، چندین بار در روز، روزهای هفته یا چرخه‌ای",
-  },
+type NavigationProp = NativeStackNavigationProp<TreatmentStackParamList, typeof Routes.Reminder.Frequency>;
+const OPTIONS: { mode: WizardFrequencyMode; title: string }[] = [
+  { mode: "onceDaily", title: "روزی یک بار" },
+  { mode: "twiceDaily", title: "روزی دو بار" },
+  { mode: "asNeeded", title: "در صورت نیاز" },
+  { mode: "advanced", title: "نیاز به برنامه بیشتر" },
 ];
 
 export function MedicationWizardFrequencyScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
   const { draft, setFrequencyMode, goToStep } = useMedicationWizardStore();
-
-  const handleSelect = (mode: WizardFrequencyMode) => {
-    setFrequencyMode(mode);
-    if (mode === "advanced") {
-      // step 3 — the advanced schedule screen
+  const handleContinue = () => {
+    if (!draft.frequencyMode) return;
+    if (draft.frequencyMode === "advanced") {
       goToStep(3);
       navigation.navigate(Routes.Reminder.Advanced);
     } else {
-      // onceDaily / twiceDaily / asNeeded skip the advanced step (step 4)
       goToStep(4);
       navigation.navigate(Routes.Reminder.MedicationDetails);
     }
   };
-
   return (
-    <ReminderScreenLayout onBack={() => navigation.goBack()}>
-      <View style={styles.header}>
-        <AppText variant="headingMd">
-          الگوی تکرار
-        </AppText>
-        <AppText variant="bodyMd" color="secondary">
-          {draft.medication?.medicationName
-            ? `برای «${draft.medication.medicationName}»`
-            : ""}
-          {" "}
-          چه زمانی تکرار شود؟
-        </AppText>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+      <MedicationSelectionHeader title="الگوی تکرار" onBack={() => navigation.goBack()} />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.titleSection}>
+          {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
+          <AppText variant="headingMd" weight="bold" style={styles.title}>این دارو را هر چند وقت یک‌بار مصرف می‌کنید؟</AppText>
+        </View>
+        <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="گزینه‌های الگوی تکرار">
+          {OPTIONS.map((option) => <AnimatedSelectionCard key={option.mode} title={option.title}
+            selected={draft.frequencyMode === option.mode} onPress={() => {
+              if (draft.frequencyMode !== option.mode) setFrequencyMode(option.mode);
+            }} />)}
+        </View>
+      </ScrollView>
+      <View style={styles.footer}>
+        <Button title="ادامه" onPress={handleContinue} disabled={!draft.frequencyMode} fullWidth />
       </View>
-
-      <View style={styles.list} accessibilityLabel="گزینه‌های الگوی تکرار">
-        {OPTIONS.map((option) => (
-          <Pressable
-            key={option.mode}
-            accessibilityRole="button"
-            accessibilityState={{
-              selected: draft.frequencyMode === option.mode,
-            }}
-            onPress={() => handleSelect(option.mode)}
-            style={({ pressed }) => [
-              styles.card,
-              draft.frequencyMode === option.mode && styles.cardSelected,
-              pressed && { opacity: theme.motion.pressed.opacity },
-            ]}
-          >
-            <AppText variant="bodyLg" style={styles.cardTitle}>
-              {option.title}
-            </AppText>
-            <AppText variant="bodySm" color="secondary">
-              {option.subtitle}
-            </AppText>
-          </Pressable>
-        ))}
-      </View>
-    </ReminderScreenLayout>
+    </Screen>
   );
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: {
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
-    },
-    list: {
-      gap: theme.spacing.sm,
-    },
-    card: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
-    },
-    cardSelected: {
-      borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    cardTitle: {
-      color: theme.colors.text.primary,
-    },
+function createStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    scroll: { flex: 1 },
+    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
+    titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
+    medicationName: { color: theme.colors.text.tertiary, textAlign: "right" },
+    title: { color: theme.colors.text.primary, textAlign: "right" },
+    list: { gap: theme.spacing.md },
+    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary,
+      borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
   });
+}
