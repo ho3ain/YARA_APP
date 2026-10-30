@@ -1,3 +1,6 @@
+import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
+import { Collapse } from "@/src/components/motion/Collapse";
+import { MEDICATION_UNIT_OPTIONS } from "@/src/features/treatment/constants/medicationUnits";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -13,7 +16,7 @@ import { toPersianDigits } from "@/src/utils/digits";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { CalendarPickerModal } from "../../components/calendar";
 import { ReminderTimePickerModal } from "../../components/time-picker/ReminderTimePickerModal";
 import { requiredTimeCount, validateStep4, weekendOverrideSupported } from "../../engine/medicationWizardValidation";
@@ -39,12 +42,14 @@ export function MedicationWizardDetailsScreen() {
   const [timeField, setTimeField] = useState<{ kind: "regular" | "weekend"; index: number } | null>(null);
   const [doseOpen, setDoseOpen] = useState(false);
   const [doseDraft, setDoseDraft] = useState(1);
+  const [unitDraft, setUnitDraft] = useState<string | undefined>();
+  const [choosingUnit, setChoosingUnit] = useState(false);
   const required = requiredTimeCount(draft);
   const weekendSupported = weekendOverrideSupported(draft);
   const weekend = draft.weekendOverride;
   const weekendCount = weekend?.timesCount ?? 0;
   const dose = draft.medication?.doseQuantity;
-  const unit = draft.medication?.unitLabel?.trim() || "واحد";
+  const unit = draft.medication?.unitLabel?.trim();
 
   // Only new, once-daily drafts get the explicitly requested 08:00 default.
   // Never fill multi-dose slots or overwrite an existing/edited schedule.
@@ -77,10 +82,13 @@ export function MedicationWizardDetailsScreen() {
   };
   const openDose = () => {
     setDoseDraft(Number.isInteger(dose) && dose! >= 1 && dose! <= 10 ? dose! : 1);
+    setUnitDraft(unit);
+    setChoosingUnit(false);
     setDoseOpen(true);
   };
   const confirmDose = () => {
-    if (draft.medication) setMedication({ ...draft.medication, doseQuantity: doseDraft });
+    if (!unitDraft) return;
+    if (draft.medication) setMedication({ ...draft.medication, doseQuantity: doseDraft, unitLabel: unitDraft });
     setDoseOpen(false);
   };
   const showTimeError = Boolean(errors.times) && draft.times.length === required && draft.times.every(Boolean);
@@ -99,11 +107,10 @@ export function MedicationWizardDetailsScreen() {
           <View style={styles.separator} />
           <View style={styles.row}>
             <AppText variant="bodyMd" weight="medium" style={styles.rowLabel}>تاریخ پایان دارد</AppText>
-            <Switch accessibilityLabel="تاریخ پایان دارد" value={Boolean(draft.endDate)}
-              onValueChange={(enabled) => setEndDate(enabled ? draft.startDate ?? todayLocal() : null)}
-              trackColor={{ false: theme.colors.border.strong, true: theme.colors.action.primary }} />
+            <AnimatedSwitch label="تاریخ پایان دارد" value={Boolean(draft.endDate)}
+              onValueChange={(enabled) => setEndDate(enabled ? draft.startDate ?? todayLocal() : null)} />
           </View>
-          {draft.endDate ? <><View style={styles.separator} /><ActionRow label="تاریخ پایان" value={toPersianDigits(formatJalaliDisplayDate(isoDateToCalendarDate(draft.endDate)))} onPress={() => setDateField("end")} /></> : null}
+          <Collapse expanded={Boolean(draft.endDate)}><View style={styles.separator} /><ActionRow label="تاریخ پایان" value={toPersianDigits(formatJalaliDisplayDate(isoDateToCalendarDate(draft.endDate ?? draft.startDate ?? todayLocal())))} onPress={() => setDateField("end")} /></Collapse>
         </View>
         {required > 0 ? <View style={styles.group}>
           {Array.from({ length: required }).map((_, i) => {
@@ -114,16 +121,15 @@ export function MedicationWizardDetailsScreen() {
           })}
         </View> : <AppText variant="bodySm" color="secondary" align="right">این برنامه «در صورت نیاز» است — ساعتی تعیین نمی‌شود.</AppText>}
         <View style={styles.group}>
-          <ActionRow label="مقدار هر دوز" value={dose == null ? `${toPersianDigits(1)} ${unit} · تأیید مقدار` : `${toPersianDigits(dose)} ${unit}`} onPress={openDose} />
+          <ActionRow label="مقدار هر دوز" value={`${toPersianDigits(dose ?? 1)}${unit ? ` ${unit}` : " · انتخاب واحد"}`} hint={dose == null || !unit ? "برای تأیید مقدار و واحد دارو لمس کنید" : undefined} onPress={openDose} />
         </View>
         {errors.dose && dose != null ? <AppText variant="bodySm" color="error" align="right">{errors.dose}</AppText> : null}
         {weekendSupported ? <View style={styles.group}>
           <View style={styles.row}>
             <AppText variant="bodyMd" weight="medium" style={styles.rowLabel}>ساعت متفاوت در روزهای آخرهفته</AppText>
-            <Switch accessibilityLabel="ساعت متفاوت در روزهای آخرهفته" value={Boolean(weekend?.enabled)} onValueChange={toggleWeekend}
-              trackColor={{ false: theme.colors.border.strong, true: theme.colors.action.primary }} />
+            <AnimatedSwitch label="ساعت متفاوت در روزهای آخرهفته" value={Boolean(weekend?.enabled)} onValueChange={toggleWeekend} />
           </View>
-          {weekend?.enabled ? <View style={styles.weekendDetails}>
+          <Collapse expanded={Boolean(weekend?.enabled)}>{weekend ? <View style={styles.weekendDetails}>
             <AppText variant="labelLg" align="right">روزهای آخرهفته</AppText>
             <View style={styles.chipRow}>{WEEKDAY_OPTIONS.map((option) => {
               const selected = weekend.days.includes(option.iso);
@@ -141,7 +147,7 @@ export function MedicationWizardDetailsScreen() {
               </View>
             </View>
             {Array.from({ length: weekendCount }).map((_, i) => <ActionRow key={i} label={`دوز ${toPersianDigits(i + 1)} در آخرهفته`} value={draft.weekendTimes?.[i] ? toPersianDigits(draft.weekendTimes[i]) : "انتخاب ساعت"} onPress={() => setTimeField({ kind: "weekend", index: i })} />)}
-          </View> : null}
+          </View> : null}</Collapse>
         </View> : weekend?.enabled ? <View style={styles.warning}>
           <AppText variant="bodySm" color="error">ساعت متفاوت آخرهفته برای این الگوی برنامه قابل اعمال نیست.</AppText>
           <Pressable accessibilityRole="button" accessibilityLabel="خاموش کردن ساعت متفاوت آخرهفته" onPress={() => toggleWeekend(false)}><AppText variant="bodyMd" color="primary">خاموش کردن ساعت متفاوت آخرهفته</AppText></Pressable>
@@ -161,28 +167,39 @@ export function MedicationWizardDetailsScreen() {
           else if (timeField?.kind === "weekend") setWeekendTimeAt(timeField.index, timeValueToString(value));
           setTimeField(null);
         }} />
-      <Dialog visible={doseOpen} onClose={() => setDoseOpen(false)} title="مقدار هر دوز">
-        <View style={styles.dialogBody}>
+      <Dialog visible={doseOpen} onClose={() => setDoseOpen(false)} title={choosingUnit ? "انتخاب واحد دارو" : "مقدار هر دوز"}>
+        {choosingUnit ? <View style={styles.dialogBody}>
+          <ScrollView style={styles.unitList} keyboardShouldPersistTaps="handled">
+            {MEDICATION_UNIT_OPTIONS.map((option) => <Pressable key={option.id} accessibilityRole="radio"
+              accessibilityLabel={option.label} accessibilityState={{ checked: unitDraft === option.label }}
+              onPress={() => { setUnitDraft(option.label); setChoosingUnit(false); }} style={styles.unitOption}>
+              <AppText variant="bodyMd" align="right" style={styles.unitOptionText}>{option.label}</AppText>
+              {unitDraft === option.label ? <AppIcon name="Check" size={theme.icons.sm} color={theme.colors.action.primary} /> : null}
+            </Pressable>)}
+          </ScrollView>
+          <Button title="بازگشت" variant="ghost" onPress={() => setChoosingUnit(false)} fullWidth />
+        </View> : <View style={styles.dialogBody}>
           <View style={styles.doseCounter}>
             <Pressable style={[styles.doseButton, doseDraft <= 1 && styles.muted]} accessibilityRole="button" accessibilityLabel="کم کردن مقدار دوز" accessibilityState={{ disabled: doseDraft <= 1 }} onPress={() => setDoseDraft((v) => Math.max(1, v - 1))}><AppIcon name="Minus" size={theme.icons.md} color={theme.colors.action.primary} /></Pressable>
-            <AppText variant="headingMd" accessibilityRole="text">{toPersianDigits(doseDraft)} {unit}</AppText>
+            <AppText variant="headingMd" accessibilityRole="text">{toPersianDigits(doseDraft)}{unitDraft ? ` ${unitDraft}` : ""}</AppText>
             <Pressable style={[styles.doseButton, doseDraft >= 10 && styles.muted]} accessibilityRole="button" accessibilityLabel="زیاد کردن مقدار دوز" accessibilityState={{ disabled: doseDraft >= 10 }} onPress={() => setDoseDraft((v) => Math.min(10, v + 1))}><AppIcon name="Plus" size={theme.icons.md} color={theme.colors.action.primary} /></Pressable>
           </View>
-          <Button title="تأیید مقدار" onPress={confirmDose} fullWidth />
+          <Button title={unitDraft ? `واحد دارو: ${unitDraft}` : "انتخاب واحد دارو"} variant="ghost" onPress={() => setChoosingUnit(true)} fullWidth />
+          <Button title="تأیید مقدار" onPress={confirmDose} disabled={!unitDraft} fullWidth />
           <Button title="انصراف" variant="ghost" onPress={() => setDoseOpen(false)} fullWidth />
-        </View>
+        </View>}
       </Dialog>
     </Screen>
   );
 }
 
-function ActionRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+function ActionRow({ label, value, hint, onPress }: { label: string; value: string; hint?: string; onPress: () => void }) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   return <View style={styles.row}>
     <AppText variant="bodyMd" weight="medium" style={styles.rowLabel}>{label}</AppText>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={({ pressed }) => [styles.valueButton, pressed && styles.pressed]}>
-      <AppText variant="bodyMd" weight="medium" style={styles.valueText}>{value}</AppText>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} accessibilityHint={hint} onPress={onPress} style={({ pressed }) => [styles.valueButton, pressed && styles.pressed]}>
+      <AppText variant="bodyMd" weight="bold" style={styles.valueText}>{value}</AppText>
       <AppIcon name="ChevronLeft" size={theme.icons.sm} color={theme.colors.action.primary} />
     </Pressable>
   </View>;
@@ -194,8 +211,8 @@ function createStyles(theme: AppTheme) {
     titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm, gap: theme.spacing.xs },
     medicationName: { color: theme.colors.text.tertiary, textAlign: "right" },
     question: { color: theme.colors.text.primary, textAlign: "right" },
-    group: { backgroundColor: theme.colors.background.surface, borderRadius: theme.radius.lg, borderWidth: theme.borders.thin, borderColor: theme.colors.border.secondary, overflow: "hidden" },
-    row: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm, minHeight: theme.spacing[64], paddingHorizontal: theme.spacing.md },
+    group: { overflow: "hidden" },
+    row: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm, minHeight: theme.spacing[64], paddingHorizontal: theme.spacing.xs },
     rowLabel: { flex: 1, textAlign: "right" },
     valueButton: { minHeight: theme.accessibility.touchTarget, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.xxs, paddingHorizontal: theme.spacing.xs, flexShrink: 1 },
     valueText: { color: theme.colors.action.primary, textAlign: "left", flexShrink: 1 },
@@ -208,6 +225,9 @@ function createStyles(theme: AppTheme) {
     counterButton: { width: theme.accessibility.touchTarget, height: theme.accessibility.touchTarget, borderRadius: theme.radius.md, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.secondary },
     warning: { gap: theme.spacing.sm, padding: theme.spacing.md },
     footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
+    unitList: { maxHeight: theme.spacing[64] * 4 },
+    unitOption: { minHeight: theme.accessibility.touchTarget, flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: theme.spacing.sm },
+    unitOptionText: { flex: 1 },
     dialogBody: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md, gap: theme.spacing.sm },
     doseCounter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: theme.spacing.xl },
     doseButton: { width: theme.accessibility.touchTarget, height: theme.accessibility.touchTarget, borderRadius: theme.radius.pill, backgroundColor: theme.colors.action.primarySoft, alignItems: "center", justifyContent: "center" },

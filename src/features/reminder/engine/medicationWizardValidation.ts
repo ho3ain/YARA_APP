@@ -320,7 +320,9 @@ export function validateStep4(draft: MedicationWizardDraft): WizardStepErrors {
   // The current wizard accepts only explicitly confirmed whole-unit doses.
   // Legacy fractional drafts remain intact but must be corrected before submission.
   const dose = draft.medication?.doseQuantity;
-  if (dose == null) {
+  if (!draft.medication?.unitLabel?.trim()) {
+    errors.dose = "واحد دارو را انتخاب کنید";
+  } else if (dose == null) {
     errors.dose = "مقدار هر دوز را تأیید کنید";
   } else if (!Number.isInteger(dose) || dose < 1 || dose > 10) {
     errors.dose = "مقدار هر دوز باید یک عدد صحیح بین ۱ تا ۱۰ باشد";

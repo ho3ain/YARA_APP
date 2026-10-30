@@ -1,0 +1,8 @@
+# Medication details polish
+
+- Removes the backgrounds/borders from the details row groups. Left-side values use the brand action color and a stronger type weight; labels remain primary text.
+- Uses a token-based animated switch with accessible checked state, reduced-motion support and the established toggle haptic. End-date and weekend details use the existing measured Collapse motion primitive. Native switches in unrelated screens are untouched.
+- Removes the visible dose-confirmation suffix from the row. The existing safety rule still requires confirmation before a suggested dose is saved. A missing unit is clearly marked for selection and is not sent as a fabricated unit.
+- Catalogue form is carried into the wizard only for unambiguous known form labels (e.g. tablet, capsule, gel); an explicit previously selected unit takes precedence on typed routes. Injectable and liquid forms do not imply a specific ampoule, vial or volume: the user chooses the unit in the dose dialog. The dose and unit are committed together on confirmation; cancel does not persist either. Gel was added to the existing unit vocabulary.
+- The wizard now validates that the unit is present as well as the confirmed integer dose. This does not change backend API validation; it still accepts fractional values from other clients.
+- Validation: TypeScript, changed-feature ESLint, targeted flow/unit/switch tests, and full Jest (175 suites, 1,527 tests before the final missing-unit text refinement; the screen suite passed again afterward). `lint:ui` retains the unrelated existing medicationManagementShared.tsx:199 spacing violation. No device/screenshot/screen-reader/staging verification was performed.

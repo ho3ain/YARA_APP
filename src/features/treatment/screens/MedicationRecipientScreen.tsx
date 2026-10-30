@@ -20,6 +20,7 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import { unitForMedicationType } from "../utils/medicationCatalogPresentation";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import {
   CareRecipient,
@@ -137,7 +138,7 @@ export function MedicationRecipientScreen() {
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
       isCustom: route.params.medicationId === undefined, // Using undefined as isCustom indicator from SelectMedication
-      unitLabel: route.params.medicationUnitLabel,
+      unitLabel: route.params.medicationUnitLabel ?? unitForMedicationType(route.params.medicationType),
     });
     setRecipient({
       patientId: selectedRecipient.isMe ? undefined : selectedRecipient.id,

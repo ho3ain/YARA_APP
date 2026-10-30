@@ -1,4 +1,4 @@
-import { presentMedicationForm } from "./medicationCatalogPresentation";
+import { presentMedicationForm, unitForCatalogForm, unitForMedicationType } from "./medicationCatalogPresentation";
 
 describe("catalogue dosage form presentation", () => {
   it.each([
@@ -19,4 +19,18 @@ describe("catalogue dosage form presentation", () => {
     expect(presentMedicationForm("UNKNOWN FORM")).toEqual({ label: "UNKNOWN FORM", icon: "Package" });
     expect(presentMedicationForm("TABLET, NEW KIND").label).toBe("TABLET, NEW KIND");
   });
+});
+
+
+describe("unitForCatalogForm", () => {
+  it.each([["TABLET, FILM COATED", "قرص"], ["CAPSULE", "کپسول"], ["GEL", "ژل"], ["INJECTION", undefined], ["SOLUTION", undefined], ["unknown", undefined], [null, undefined]])("maps only known forms without guessing injection or liquid units", (form, expected) => {
+    expect(unitForCatalogForm(form)).toBe(expected);
+  });
+});
+
+it("respects typed routes without guessing injection or syrup packaging", () => {
+  expect(unitForMedicationType("pill")).toBe("قرص");
+  expect(unitForMedicationType("capsule")).toBe("کپسول");
+  expect(unitForMedicationType("injection")).toBeUndefined();
+  expect(unitForMedicationType("syrup")).toBeUndefined();
 });

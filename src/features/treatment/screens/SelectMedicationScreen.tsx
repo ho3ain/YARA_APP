@@ -15,6 +15,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { CreateCustomMedicationCard } from "../components/CreateCustomMedicationCard";
 import { MedicationSearchItem } from "../components/MedicationSearchItem";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
+import { unitForCatalogForm } from "../utils/medicationCatalogPresentation";
 import { useMedicationCatalog } from "../hooks/useMedications";
 
 type Nav = NativeStackNavigationProp<TreatmentStackParamList>;
@@ -40,6 +41,7 @@ export function SelectMedicationScreen() {
   const select = useCallback((medication: CatalogMedication) => {
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: medication.medication_id, medicationName: medication.name, isCustom: false,
+      medicationUnitLabel: unitForCatalogForm(medication.dosage_form),
     });
   }, [navigation]);
   const createCustom = useCallback(() => {

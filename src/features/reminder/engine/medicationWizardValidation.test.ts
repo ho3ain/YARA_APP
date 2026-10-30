@@ -344,6 +344,12 @@ describe("validateStep4 (details)", () => {
     expect(validateStep4(d).dose).toBeDefined();
   });
 
+  it("does not allow a dose with no known unit", () => {
+    const d = draft({ frequencyMode: "onceDaily", times: ["08:00"] });
+    d.medication = { ...d.medication!, unitLabel: undefined };
+    expect(validateStep4(d).dose).toBe("واحد دارو را انتخاب کنید");
+  });
+
   it("requires a confirmed whole-unit dose between 1 and 10", () => {
     const d = draft({ frequencyMode: "onceDaily", times: ["08:00"] });
     for (const quantity of [undefined, 0, 0.5, 1.5, 11, Infinity]) {

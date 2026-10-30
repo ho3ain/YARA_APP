@@ -16,6 +16,7 @@ export const MEDICATION_UNIT_OPTIONS: MedicationUnitOption[] = [
   { id: "spray", label: "اسپری", value: "spray" },
   { id: "ampoule", label: "آمپول", value: "ampoule" },
   { id: "vial", label: "ویال", value: "vial" },
+  { id: "gel", label: "ژل", value: "gel" },
   { id: "cream", label: "کرم", value: "cream" },
   { id: "ointment", label: "پماد", value: "ointment" },
   { id: "patch", label: "پچ", value: "patch" },

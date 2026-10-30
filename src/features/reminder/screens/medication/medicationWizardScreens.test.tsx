@@ -396,14 +396,28 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
     expect(screen.getByLabelText(/تاریخ شروع:/)).toBeTruthy();
     expect(screen.getByLabelText("ساعت هر روز: ۰۸:۰۰")).toBeTruthy();
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBeUndefined();
-    expect(screen.getByLabelText("مقدار هر دوز: ۱ آمپول · تأیید مقدار")).toBeTruthy();
+    expect(screen.getByLabelText("مقدار هر دوز: ۱ آمپول")).toBeTruthy();
     fireEvent.press(screen.getByText("ادامه"));
     expect(mockNav.navigate).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ آمپول · تأیید مقدار"));
+    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ آمپول"));
     fireEvent.press(screen.getByText("تأیید مقدار"));
     expect(useMedicationWizardStore.getState().draft.medication?.doseQuantity).toBe(1);
     fireEvent.press(screen.getByText("ادامه"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.Inventory");
+  });
+
+  it("requires an explicit unit for an unknown form and stores it only with the confirmed dose", () => {
+    seedWizard({ frequencyMode: "onceDaily", times: ["08:00"],
+      medication: { medicationName: "داروی دلخواه", isCustom: true } });
+    render(<MedicationWizardDetailsScreen />);
+    fireEvent.press(screen.getByLabelText("مقدار هر دوز: ۱ · انتخاب واحد"));
+    expect(screen.getByLabelText("تأیید مقدار").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByText("انتخاب واحد دارو"));
+    fireEvent.press(screen.getByLabelText("ژل"));
+    expect(useMedicationWizardStore.getState().draft.medication?.unitLabel).toBeUndefined();
+    fireEvent.press(screen.getByText("تأیید مقدار"));
+    expect(useMedicationWizardStore.getState().draft.medication).toEqual(expect.objectContaining({ unitLabel: "ژل", doseQuantity: 1 }));
+    expect(screen.getByLabelText("مقدار هر دوز: ۱ ژل")).toBeTruthy();
   });
 
   it("preserves a legacy fractional draft without allowing continuation until corrected", () => {
@@ -436,10 +450,10 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
     expect(useMedicationWizardStore.getState().draft.startDate).toBe("2026-09-01");
     fireEvent.press(screen.getByLabelText("تأیید تاریخ"));
     expect(useMedicationWizardStore.getState().draft.startDate).toBe("2026-09-02");
-    fireEvent(screen.getByLabelText("تاریخ پایان دارد"), "valueChange", true);
+    fireEvent.press(screen.getByLabelText("تاریخ پایان دارد"));
     expect(useMedicationWizardStore.getState().draft.endDate).toBe("2026-09-02");
     expect(screen.getByLabelText(/تاریخ پایان:/)).toBeTruthy();
-    fireEvent(screen.getByLabelText("تاریخ پایان دارد"), "valueChange", false);
+    fireEvent.press(screen.getByLabelText("تاریخ پایان دارد"));
     expect(useMedicationWizardStore.getState().draft.endDate).toBeNull();
   });
 
@@ -457,7 +471,7 @@ describe("MedicationWizardDetailsScreen (step 4)", () => {
   it("preserves explicit weekend day and time configuration", () => {
     seedWizard({ frequencyMode: "onceDaily", times: ["08:00"] });
     render(<MedicationWizardDetailsScreen />);
-    fireEvent(screen.getByLabelText("ساعت متفاوت در روزهای آخرهفته"), "valueChange", true);
+    fireEvent.press(screen.getByLabelText("ساعت متفاوت در روزهای آخرهفته"));
     expect(useMedicationWizardStore.getState().draft.weekendOverride?.days).toEqual([]);
     fireEvent.press(screen.getByLabelText("جمعه"));
     fireEvent.press(screen.getByLabelText("دوز ۱ در آخرهفته: انتخاب ساعت"));

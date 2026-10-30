@@ -37,3 +37,24 @@ export function presentMedicationForm(form?: string | null): { label: string | n
   else if (/TABLET|CAPSULE|قرص|کپسول/.test(upper)) icon = "Pill";
   return { label, icon };
 }
+
+/** Only unambiguous catalogue forms can supply a default label. Injectable,
+ * liquid and unknown forms require an explicit user choice; a form is not
+ * evidence of a particular vial, ampoule or volume. */
+export function unitForCatalogForm(form?: string | null): string | undefined {
+  const first = form?.split(",")[0]?.trim().toUpperCase();
+  if (!first) return undefined;
+  const known: Record<string, string> = {
+    TABLET: "قرص", "قرص": "قرص", CAPSULE: "کپسول", "کپسول": "کپسول",
+    GEL: "ژل", "ژل": "ژل", CREAM: "کرم", "کرم": "کرم",
+    OINTMENT: "پماد", "پماد": "پماد", SUPPOSITORY: "شیاف", "شیاف": "شیاف",
+    PATCH: "پچ", "پچ": "پچ", SPRAY: "اسپری", "اسپری": "اسپری",
+  };
+  return known[first];
+}
+
+/** Legacy typed routes use "pill" rather than the catalogue's "TABLET". */
+export function unitForMedicationType(type?: string): string | undefined {
+  const known: Record<string, string> = { pill: "قرص", capsule: "کپسول", drop: "قطره", cream: "کرم" };
+  return type ? known[type] : undefined;
+}
