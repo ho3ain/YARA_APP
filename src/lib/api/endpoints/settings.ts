@@ -14,6 +14,7 @@
  */
 
 import { apiClient } from "../client";
+import { parseConsentResponse } from "./consentContract";
 import type {
   NotificationSettings,
   ServerSettings,
@@ -138,13 +139,13 @@ export const settingsApi = {
       .then((r) => r.data.preferences),
 
   /** GET /account/consents */
-  consents: () => apiClient.get<ConsentEntry[]>("/account/consents").then((r) => r.data),
+  consents: () => apiClient.get<unknown>("/account/consents").then((r) => parseConsentResponse(r.data)),
 
   /** PUT /account/consents */
   updateConsents: (
     changes: { purpose: ConsentPurpose; granted: boolean; policy_version: string }[],
     source: "settings" | "onboarding" = "settings",
-  ) => apiClient.put<ConsentEntry[]>("/account/consents", { changes, source }).then((r) => r.data),
+  ) => apiClient.put<unknown>("/account/consents", { changes, source }).then((r) => parseConsentResponse(r.data)),
 
   /** GET /account/export/status */
   exportStatus: (headers?: Record<string, string>) =>

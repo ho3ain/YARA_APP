@@ -59,7 +59,6 @@ export function ProfileHomeScreen() {
     useProfileIdentity();
 
   const completion = identity.accountCompletion ?? { status: "unknown" as const };
-  const completionDelay = useStaggerDelay(0);
   // P6 — «تغییر آواتار»: the canonical picker drafts locally; only «تأیید»
   // reaches the existing patient-profile PATCH. Server-first, honest errors.
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
@@ -181,11 +180,11 @@ export function ProfileHomeScreen() {
             onAction={retryIdentityLoad}
           />
         ) : (
-          // Card + callout are one block: the callout belongs to the card, so it
-          // sits a step under it (12), not a section away (24).
+          // The completion action is attached to the bottom of the card.
           <View style={styles.identityBlock}>
             <ProfileIdentityCard
               identity={identity}
+              hasAttachedCallout={completion.status === "incomplete"}
               onOpen={openDetails}
               onAvatarChange={canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null}
               onCreate={identity.createTarget ? openCreateProfile : null}
@@ -194,12 +193,10 @@ export function ProfileHomeScreen() {
             {/* Directly under the card — the same object, continued: identity
                 first, "and here is what is left" second. */}
             {completion.status === "incomplete" ? (
-              <AnimatedView enter="fadeUp" delay={completionDelay}>
-                <ProfileCompletionCallout
-                  completion={completion}
-                  onPress={openCompletion}
-                />
-              </AnimatedView>
+              <ProfileCompletionCallout
+                completion={completion}
+                onPress={openCompletion}
+              />
             ) : null}
           </View>
         )}
@@ -281,7 +278,7 @@ function makeStyles(theme: AppTheme) {
       paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
       gap: theme.spacing.xl,
     },
-    identityBlock: { gap: theme.spacing.md },
+    identityBlock: { gap: 0 },
     backRow: {
       flexDirection: "row-reverse",
       minHeight: theme.accessibility.touchTarget,

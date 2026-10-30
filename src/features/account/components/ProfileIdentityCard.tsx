@@ -25,6 +25,7 @@ type Props = {
   onAvatarChange?: (() => void) | null;
   /** No profile record yet (onboarding skipped) — one honest way to create it. */
   onCreate?: (() => void) | null;
+  hasAttachedCallout?: boolean;
 };
 
 /**
@@ -45,7 +46,7 @@ type Props = {
  * کامل نشده» in the name's place and offers the create flow, instead of
  * printing an email where a person's name belongs.
  */
-export function ProfileIdentityCard({ identity, onOpen, onDetails, onAvatarChange, onCreate }: Props) {
+export function ProfileIdentityCard({ identity, onOpen, onDetails, onAvatarChange, onCreate, hasAttachedCallout = false }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -63,7 +64,7 @@ export function ProfileIdentityCard({ identity, onOpen, onDetails, onAvatarChang
             : "حساب کاربری. مشاهدهٔ اطلاعات حساب"
         }
         testID="account-card"
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.card, hasAttachedCallout && styles.attached, pressed && styles.pressed]}
       >
         <View style={styles.row}>
           <View style={styles.avatarColumn}>
@@ -163,6 +164,7 @@ function makeStyles(theme: AppTheme) {
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
     },
+    attached: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
     pressed: { opacity: theme.motion.pressed.opacity },
     row: {
       flexDirection: "row-reverse",

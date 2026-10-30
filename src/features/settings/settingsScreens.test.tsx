@@ -15,6 +15,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 
 import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
+import { parseConsentResponse } from "@/src/lib/api/endpoints/consentContract";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { usePinStore } from "@/src/app/state/pinStore";
 import { lightTheme } from "@/src/theme/light";
@@ -385,6 +386,24 @@ describe("SecuritySettingsScreen", () => {
 });
 
 describe("ConsentSettingsScreen", () => {
+  it("renders the real backend envelope after the API adapter unwraps it", async () => {
+    api.consents.mockResolvedValueOnce(parseConsentResponse({ policy_version: "v1.1", consents: [
+      { purpose: "essential", granted: true, user_controlled: false, policy_version: "v1.1", changed_at: null, source: null, needs_reask: false },
+      { purpose: "survey", granted: false, user_controlled: true, policy_version: "v1.1", changed_at: null, source: null, needs_reask: false },
+    ] }));
+    renderScreen(<ConsentSettingsScreen />);
+    await waitFor(() => expect(screen.getByText("نظرسنجی")).toBeTruthy());
+    expect(screen.getByText("ضروری")).toBeTruthy();
+    expect(screen.getByTestId("switch-consent-survey")).toBeTruthy();
+  });
+
+  it("shows a recoverable error when the consent response cannot be read", async () => {
+    api.consents.mockRejectedValueOnce(new Error("bad response"));
+    renderScreen(<ConsentSettingsScreen />);
+    await waitFor(() => expect(screen.getByText(/دریافت وضعیت رضایت‌نامه‌ها ممکن نشد/)).toBeTruthy());
+    expect(screen.getByText("بارگذاری دوباره")).toBeTruthy();
+  });
+
   it("renders the granted-by-default essential purpose without a switch", async () => {
     renderScreen(<ConsentSettingsScreen />);
 

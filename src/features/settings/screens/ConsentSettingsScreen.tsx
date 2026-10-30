@@ -62,7 +62,7 @@ export function ConsentSettingsScreen() {
       setEntries(await settingsApi.consents());
       setError(null);
     } catch {
-      setError("دریافت وضعیت رضایت‌نامه‌ها ممکن نشد (اتصال یا ورود به حساب لازم است).");
+      setError("دریافت وضعیت رضایت‌نامه‌ها ممکن نشد. اتصال و نسخهٔ برنامه را بررسی و دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }
@@ -87,7 +87,7 @@ export function ConsentSettingsScreen() {
       setEntries(next);
       setError(null);
     } catch {
-      setError("ذخیرهٔ رضایت ممکن نشد؛ وضعیت قبلی باقی مانده است.");
+      setError("نتیجهٔ ذخیره مشخص نیست؛ برای دیدن وضعیت فعلی دوباره بارگذاری کنید.");
     } finally {
       setSaving(null);
     }
@@ -109,7 +109,12 @@ export function ConsentSettingsScreen() {
           </SettingsNote>
         ) : null}
 
-        {error ? <SettingsNote tone="warn">{error}</SettingsNote> : null}
+        {error ? (
+          <>
+            <SettingsNote tone="warn">{error}</SettingsNote>
+            <Button title="بارگذاری دوباره" variant="outline" onPress={() => void load()} disabled={loading || saving !== null} />
+          </>
+        ) : null}
         {loading && entries.length === 0 ? (
           <AppText variant="bodyMd" color="secondary" align="right">
             در حال بارگذاری…
@@ -161,7 +166,7 @@ export function ConsentSettingsScreen() {
               value={entry.granted}
               onValueChange={(next) => void write(entry, next)}
               testId={`switch-consent-${entry.purpose}`}
-              disabled={saving === entry.purpose}
+              disabled={saving !== null || loading}
               last={index === controlled.length - 1}
             />
           ))}
@@ -212,8 +217,9 @@ export function ConsentSettingsScreen() {
 
 /**
  * The version the client is showing text for. The server rejects a write whose
- * version does not match its own, which is what stops an outdated build from
- * recording consent against text the user never saw.
+ * version does not match this client's reviewed copy, the response adapter
+ * refuses to enable consent controls. The server should also enforce this on
+ * writes to protect against a policy change between loading and submission.
  */
 const CURRENT_POLICY_VERSION = "v1.1";
 
