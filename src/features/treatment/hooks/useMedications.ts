@@ -74,6 +74,16 @@ export function useMedicationCatalog(q: string) {
   });
 }
 
+/** Server-curated indications only; custom medication names are never guessed. */
+export function useCatalogMedicationIndications(medicationId?: string) {
+  return useQuery({
+    queryKey: [...medicationKeys.catalogs(), "indications", medicationId],
+    queryFn: () => medicationApi.listCatalogIndications(medicationId!),
+    enabled: !!medicationId,
+    staleTime: 60000,
+  });
+}
+
 export function useMedicalConditions(q: string) {
   return useQuery({
     queryKey: medicationKeys.conditionSearch(q),

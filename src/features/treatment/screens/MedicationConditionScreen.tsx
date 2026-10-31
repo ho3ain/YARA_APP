@@ -1,393 +1,93 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Keyboard, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Screen } from "@/src/components/layout/Screen";
+import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { Input } from "@/src/components/ui/Input";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { Spinner } from "@/src/components/ui/Spinner";
-import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import {
-  NativeStackNavigationProp,
-  NativeStackScreenProps,
-} from "@react-navigation/native-stack";
-import React, { useEffect, useState, useMemo } from "react";
-import {
-  FlatList,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-
-import { AppText } from "@/src/components/ui/AppText";
+import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import type { WizardConditionState } from "@/src/features/reminder/types/medicationWizard.types";
+import type { MedicalCondition } from "@/src/lib/api/endpoints/medication";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { useMedicalConditions } from "../hooks/useMedications";
-import type {
-  MedicalCondition,
-  MedicationConditionState,
-} from "@/src/lib/api/endpoints/medication";
-import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
-import type { WizardConditionState } from "@/src/features/reminder/types/medicationWizard.types";
+import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
+import { useCatalogMedicationIndications } from "../hooks/useMedications";
 
-type MedicationConditionRouteProp = NativeStackScreenProps<
-  TreatmentStackParamList,
-  typeof Routes.Treatment.MedicationCondition
->["route"];
-
-type MedicationConditionNavigationProp = NativeStackNavigationProp<
-  TreatmentStackParamList,
-  typeof Routes.Treatment.MedicationCondition
->;
-
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-  return debouncedValue;
-}
+type Navigation = NativeStackNavigationProp<TreatmentStackParamList, typeof Routes.Treatment.MedicationCondition>;
 
 export function MedicationConditionScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const navigation = useNavigation<MedicationConditionNavigationProp>();
-  const route = useRoute<MedicationConditionRouteProp>();
-  const [searchQuery, setSearchQuery] = useState("");
-  const debouncedSearchQuery = useDebounce(searchQuery, 400);
-
-  const [selectedState, setSelectedState] = useState<
-    MedicationConditionState | null
-  >(null);
-  const [selectedCondition, setSelectedCondition] =
-    useState<MedicalCondition | null>(null);
-  const [customCondition, setCustomCondition] = useState("");
-
-  const { data, isLoading, isError } =
-    useMedicalConditions(debouncedSearchQuery);
-  const conditions = data || [];
-
-  const handleSelectCondition = (condition: MedicalCondition) => {
-    setSelectedState("CATALOG");
-    setSelectedCondition(condition);
-    setSearchQuery(condition.name);
-    Keyboard.dismiss();
-  };
-
-  const handleSelectPreferNotToSay = () => {
-    setSelectedState("PREFER_NOT_TO_SAY");
-    setSelectedCondition(null);
-    setCustomCondition("");
-    setSearchQuery("");
-    Keyboard.dismiss();
-  };
-
-  const handleSelectOther = () => {
-    setSelectedState("OTHER");
-    setSelectedCondition(null);
-    setSearchQuery("");
-  };
-
-  const isContinueEnabled =
-    selectedState === "CATALOG" && selectedCondition !== null ||
-    selectedState === "PREFER_NOT_TO_SAY" ||
-    (selectedState === "OTHER" && customCondition.trim().length > 0);
-
-  const { setCondition, goToStep } = useMedicationWizardStore();
-
-  const handleContinue = () => {
-    if (!isContinueEnabled) return;
-
-    // Wizard step 6 → step 7 (review). The condition is written into the
-    // wizard store; the review screen reads everything from the store.
-    setCondition({
-      state: selectedState as WizardConditionState,
-      conditionId: selectedCondition?.condition_id,
-      conditionCustom: customCondition.trim() || undefined,
-    });
-    goToStep(7);
-    navigation.navigate(Routes.Reminder.MedicationReview);
-  };
-
-  return (
-    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
-
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <AppIcon
-            name="ChevronLeft"
-            size={theme.icons.lg}
-            color={theme.colors.text.primary}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.titleSection}>
-        <AppText variant="headingMd" weight="bold" style={styles.title}>
-          این دارو را برای چه شرایطی مصرف می‌کنید؟
-        </AppText>
-      </View>
-
-      <View style={styles.content}>
-        <SearchField
-          value={searchQuery}
-          onChangeText={(text) => {
-            setSearchQuery(text);
-            if (selectedState === "CATALOG") {
-              setSelectedState(null);
-              setSelectedCondition(null);
-            }
-          }}
-          placeholder="جستجوی بیماری یا شرایط..."
-          autoCorrect={false}
-          containerStyle={styles.searchField}
-        />
-
-        {debouncedSearchQuery.length > 0 && selectedState !== "CATALOG" ? (
-          <View style={styles.resultsContainer}>
-            {isLoading && (
-              <View style={styles.centerContainer}>
-                <Spinner size="large"/>
-              </View>
-            )}
-
-            {!isLoading && isError && (
-              <View style={styles.centerContainer}>
-                <AppText color="error">خطایی در جستجو رخ داد.</AppText>
-              </View>
-            )}
-
-            {!isLoading && !isError && (
-              <FlatList
-                data={conditions}
-                keyExtractor={(item) => item.condition_id}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                renderItem={({ item }) => (
-                  <Pressable
-                    onPress={() => handleSelectCondition(item)}
-                    style={({ pressed }) => [
-                      styles.resultItem,
-                      {
-                        backgroundColor: pressed
-                          ? theme.colors.background.secondary
-                          : theme.colors.background.primary,
-                        borderBottomColor: theme.colors.border.secondary,
-                      },
-                    ]}
-                  >
-                    <AppText variant="bodyMd" weight="medium">
-                      {item.name}
-                    </AppText>
-                    {item.category && (
-                      <AppText variant="bodySm" color="tertiary">
-                        {item.category}
-                      </AppText>
-                    )}
-                  </Pressable>
-                )}
-                ListEmptyComponent={
-                  <View style={styles.emptyContainer}>
-                    <AppText variant="bodySm" color="tertiary" align="center">
-                      موردی یافت نشد. می‌توانید از گزینه سایر استفاده کنید.
-                    </AppText>
-                  </View>
-                }
-              />
-            )}
-          </View>
-        ) : (
-          <View style={styles.staticOptionsContainer}>
-            <Pressable
-              style={[
-                styles.optionRow,
-                { borderBottomColor: theme.colors.border.secondary },
-              ]}
-              onPress={handleSelectPreferNotToSay}
-            >
-              <View
-                style={[
-                  styles.radio,
-                  { borderColor: theme.colors.border.primary },
-                  selectedState === "PREFER_NOT_TO_SAY" && {
-                    borderColor: theme.colors.action.primary,
-                    borderWidth: 6,
-                  },
-                ]}
-              />
-              <AppText variant="bodyMd">تمایلی به گفتن ندارم</AppText>
-            </Pressable>
-
-            <Pressable
-              style={styles.optionRow}
-              onPress={handleSelectOther}
-            >
-              <View
-                style={[
-                  styles.radio,
-                  { borderColor: theme.colors.border.primary },
-                  selectedState === "OTHER" && {
-                    borderColor: theme.colors.action.primary,
-                    borderWidth: 6,
-                  },
-                ]}
-              />
-              <AppText variant="bodyMd">سایر</AppText>
-            </Pressable>
-
-            {selectedState === "OTHER" && (
-              <TextInput
-                style={[
-                  styles.customInput,
-                  {
-                    color: theme.colors.text.primary,
-                    borderColor: theme.colors.border.primary,
-                    backgroundColor: theme.colors.background.secondary,
-                    fontFamily: theme.typography.fontFamily.persian,
-                  },
-                ]}
-                placeholder="لطفا بنویسید..."
-                placeholderTextColor={theme.colors.text.tertiary}
-                value={customCondition}
-                onChangeText={setCustomCondition}
-                autoFocus
-              />
-            )}
-          </View>
-        )}
-      </View>
-
-      <View style={styles.footer}>
-        <Pressable
-          onPress={handleContinue}
-          disabled={!isContinueEnabled}
-          style={({ pressed }) => [
-            styles.continueButton,
-            pressed && styles.continueButtonPressed,
-            !isContinueEnabled && styles.continueButtonDisabled,
-          ]}
-        >
-          <AppText
-            variant="bodyMd"
-            weight="bold"
-            style={styles.continueButtonText}
-          >
-            ادامه
-          </AppText>
-        </Pressable>
-      </View>
-    </Screen>
+  const navigation = useNavigation<Navigation>();
+  const { draft, setCondition, goToStep, editingLocalReminderId } = useMedicationWizardStore();
+  const existing = draft.condition;
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setDebounced(query.trim()), 400); return () => clearTimeout(timer); }, [query]);
+  const [selectedState, setSelectedState] = useState<WizardConditionState | null>(
+    existing.state !== "PREFER_NOT_TO_SAY" || editingLocalReminderId ? existing.state : null,
   );
+  const [selectedCondition, setSelectedCondition] = useState<MedicalCondition | null>(
+    existing.state === "CATALOG" && existing.conditionId ? { condition_id: existing.conditionId, name: existing.conditionName ?? "علت انتخاب‌شده" } : null,
+  );
+  const [custom, setCustom] = useState(existing.state === "OTHER" ? existing.conditionCustom ?? "" : "");
+  const medicationId = draft.medication?.isCustom ? undefined : draft.medication?.medicationId;
+  const { data, isLoading, isError } = useCatalogMedicationIndications(medicationId);
+  const valid = (selectedState === "CATALOG" && selectedCondition !== null) || selectedState === "PREFER_NOT_TO_SAY" || (selectedState === "OTHER" && custom.trim().length > 0);
+  const advance = () => { Keyboard.dismiss(); goToStep(7); navigation.navigate(Routes.Reminder.MedicationReview); };
+  const add = () => {
+    if (!valid || !selectedState) return;
+    setCondition({ state: selectedState, conditionId: selectedState === "CATALOG" ? selectedCondition?.condition_id : undefined,
+      conditionName: selectedState === "CATALOG" ? selectedCondition?.name : undefined,
+      conditionCustom: selectedState === "OTHER" ? custom.trim() : undefined });
+    advance();
+  };
+  const select = (item: MedicalCondition) => {
+    if (selectedState === "CATALOG" && selectedCondition?.condition_id === item.condition_id) { setSelectedState(null); setSelectedCondition(null); }
+    else { setSelectedState("CATALOG"); setSelectedCondition(item); }
+    Keyboard.dismiss();
+  };
+  const normalize = (text: string) => text.toLocaleLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک").trim();
+  const results = (data ?? []).filter((item) => normalize(item.name).includes(normalize(debounced)));
+  const ready = !medicationId || (!isLoading && !isError);
+  const selectedVisible = selectedState === "CATALOG" && selectedCondition && !(ready && debounced === query.trim() && results.some((item) => item.condition_id === selectedCondition.condition_id));
+  return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+    <MedicationSelectionHeader title="علت مصرف دارو" onBack={() => navigation.goBack()} onSkip={advance} />
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <View style={styles.titleSection}>
+        {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
+        <AppText variant="headingMd" weight="bold" style={styles.title}>این دارو را برای چه شرایطی مصرف می‌کنید؟</AppText>
+      </View>
+      <SearchField value={query} onChangeText={setQuery} placeholder="جستجوی بیماری یا شرایط..." inputSize="sm" autoCorrect={false} />
+      <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="علت مصرف">
+        {selectedVisible ? <AnimatedSelectionCard title={selectedCondition.name} selected onPress={() => { setSelectedCondition(null); setSelectedState(null); }} /> : null}
+        {medicationId && isLoading ? <Spinner /> : null}
+        {medicationId && isError ? <AppText color="error" align="center">دریافت علت‌های مرتبط ممکن نشد. اتصال را بررسی کنید.</AppText> : null}
+        {ready && debounced === query.trim() ? results.map((item) => <AnimatedSelectionCard key={item.condition_id} title={item.name} selected={selectedState === "CATALOG" && selectedCondition?.condition_id === item.condition_id} onPress={() => select(item)} />) : null}
+        {ready && debounced === query.trim() && results.length === 0 ? <AppText color="secondary" align="center">{query.trim() ? "موردی یافت نشد." : "علت تأییدشده‌ای برای این دارو در کاتالوگ موجود نیست."}</AppText> : null}
+        <AnimatedSelectionCard title="تمایلی به گفتن ندارم" selected={selectedState === "PREFER_NOT_TO_SAY"} onPress={() => { setSelectedState("PREFER_NOT_TO_SAY"); setSelectedCondition(null); Keyboard.dismiss(); }} />
+        <AnimatedSelectionCard title="سایر" selected={selectedState === "OTHER"} onPress={() => { setSelectedState("OTHER"); setSelectedCondition(null); }} />
+        {selectedState === "OTHER" ? <Input value={custom} onChangeText={setCustom} placeholder="علت مصرف را بنویسید" accessibilityLabel="علت مصرف دیگر" maxLength={255} inputStyle={styles.customInput} /> : null}
+      </View>
+    </ScrollView>
+    <View style={styles.footer}><Button title="افزودن" onPress={add} disabled={!valid} fullWidth /></View>
+  </Screen>;
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: {
-      height: 56,
-      justifyContent: "center",
-      alignItems: "flex-start",
-      paddingHorizontal: theme.spacing.md,
-    },
-    backButton: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    titleSection: {
-      paddingHorizontal: theme.spacing.lg,
-      marginBottom: theme.spacing.xl,
-    },
-    title: {
-      color: theme.colors.text.primary,
-      textAlign: "right",
-    },
-    content: {
-      flex: 1,
-      paddingHorizontal: theme.spacing.lg,
-    },
-    searchField: {
-      marginBottom: theme.spacing.lg,
-    },
-
-
-    resultsContainer: {
-      flex: 1,
-    },
-    resultItem: {
-      paddingVertical: theme.spacing.md,
-      paddingHorizontal: theme.spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      alignItems: "flex-end",
-    },
-    staticOptionsContainer: {
-      marginTop: theme.spacing.sm,
-    },
-    optionRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      paddingVertical: theme.spacing.lg,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-    },
-    radio: {
-      width: 22,
-      height: 22,
-      borderRadius: theme.radius.md,
-      borderWidth: 2,
-      marginStart: theme.spacing.md,
-    },
-    customInput: {
-      marginTop: theme.spacing.md,
-      height: 48,
-      borderRadius: theme.radius.sm,
-      borderWidth: 1,
-      paddingHorizontal: theme.spacing.md,
-      textAlign: "right",
-    },
-    centerContainer: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingTop: theme.spacing.xxxl,
-    },
-    emptyContainer: {
-      paddingTop: theme.spacing.xxxl,
-    },
-    footer: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
-      paddingBottom:
-        Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border.secondary,
-    },
-    continueButton: {
-      height: 56,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    continueButtonPressed: {
-      backgroundColor: theme.colors.action.primaryPressed,
-    },
-    continueButtonDisabled: {
-      opacity: 0.5,
-    },
-    continueButtonText: {
-      color: theme.colors.text.inverse,
-    },
-    pressed: {
-      opacity: 0.7,
-    },
+function createStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    scroll: { flex: 1 },
+    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
+    titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
+    medicationName: { color: theme.colors.text.tertiary, textAlign: "right" },
+    title: { color: theme.colors.text.primary, textAlign: "right" },
+    list: { gap: theme.spacing.md, marginTop: theme.spacing.lg },
+    customInput: { textAlign: "right" },
+    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
   });
+}

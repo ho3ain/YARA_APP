@@ -97,6 +97,8 @@ export type WizardConditionState =
 export interface WizardConditionConfig {
   state: WizardConditionState;
   conditionId?: string;
+  /** Display name selected from catalog; older drafts may not have it. */
+  conditionName?: string;
   conditionCustom?: string;
 }
 
@@ -176,8 +178,8 @@ export function createInitialWizardDraft(): MedicationWizardDraft {
     weekendTimes: [],
     inventory: {
       enabled: false,
-      currentQuantity: 0,
-      lowStockThreshold: 0,
+      currentQuantity: 30,
+      lowStockThreshold: 7,
     },
     condition: { state: "PREFER_NOT_TO_SAY" },
   };

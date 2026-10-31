@@ -452,7 +452,7 @@ export function MedicationWizardReviewScreen() {
             </AppText>
             <AppText variant="bodyMd">
               {draft.condition.state === "CATALOG"
-                ? "گزینه فهرست"
+                ? draft.condition.conditionName ?? "گزینه فهرست"
                 : draft.condition.state === "OTHER"
                   ? draft.condition.conditionCustom
                   : "خواستم نگویم"}

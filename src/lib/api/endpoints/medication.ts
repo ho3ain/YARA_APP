@@ -186,6 +186,9 @@ export const medicationApi = {
    * Search Medical Conditions
    * GET /conditions
    */
+  listCatalogIndications: (medicationId: string) =>
+    apiClient.get<MedicalCondition[]>(`${MEDICATION_PREFIX}/catalog/${encodeURIComponent(medicationId)}/conditions`).then((r) => r.data),
+
   searchConditions: (q: string, limit = 20) =>
     apiClient
       .get<MedicalCondition[]>(`/conditions`, { params: { q, limit } })
