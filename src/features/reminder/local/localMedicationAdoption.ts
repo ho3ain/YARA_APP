@@ -533,6 +533,13 @@ export async function refreshLocalMedicationFromServer(
     inventory,
   );
   if (!draft) return "skipped_unsupported";
+  // Per-unit values are device-side editing preferences, not a server plan.
+  // Keep inactive units across clean refreshes, while the server's current
+  // interval remains authoritative if it changed on another device.
+  draft.intervalValues = {
+    ...record.draft.intervalValues,
+    ...(draft.interval ? { [draft.interval.unit]: draft.interval.value } : {}),
+  };
   const submission = buildMedicationWizardSubmission(draft, {
     patientMedicationClientId: record.patientMedicationClientId,
     planClientId: record.planClientId,

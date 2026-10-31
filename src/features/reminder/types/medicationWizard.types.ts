@@ -131,6 +131,8 @@ export interface MedicationWizardDraft {
   /** Step 3 selection (null unless frequencyMode === "advanced"). */
   advancedKind: WizardAdvancedKind | null;
   interval: WizardIntervalConfig | null;
+  /** Per-unit inputs kept across back-navigation and draft persistence. */
+  intervalValues?: Partial<Record<WizardIntervalUnit, number>>;
   multipleTimes: WizardMultipleTimesConfig | null;
   specificDays: WizardSpecificDaysConfig | null;
   cyclic: WizardCyclicConfig | null;
@@ -168,6 +170,7 @@ export function createInitialWizardDraft(): MedicationWizardDraft {
     frequencyMode: null,
     advancedKind: null,
     interval: null,
+    intervalValues: {},
     multipleTimes: null,
     specificDays: null,
     cyclic: null,

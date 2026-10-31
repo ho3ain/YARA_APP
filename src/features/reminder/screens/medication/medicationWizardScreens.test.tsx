@@ -144,7 +144,7 @@ import {
   MedicationWizardDraft,
 } from "../../types/medicationWizard.types";
 import { PERSIAN_WEEK } from "../../engine/medicationWizardValidation";
-import { doseString } from "../../engine/medicationPlanMapper";
+import { buildSchedulePayload, doseString } from "../../engine/medicationPlanMapper";
 import { MedicationWizardFrequencyScreen } from "./MedicationWizardFrequencyScreen";
 import { MedicationWizardAdvancedScreen } from "./MedicationWizardAdvancedScreen";
 import { MedicationWizardDetailsScreen } from "./MedicationWizardDetailsScreen";
@@ -320,21 +320,31 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     expect(useMedicationWizardStore.getState().draft.multipleTimes).toEqual({ timesCount: 3 });
   });
 
-  it("requires confirmation of a new interval unit, preserves the old config on cancel and shows no inline errors", () => {
+  it("persists distinct interval defaults and user values across unit changes and remount", () => {
     seedWizard({ frequencyMode: "advanced", advancedKind: "interval", interval: { unit: "hour", value: 8 } });
-    render(<MedicationWizardAdvancedScreen />);
-    expect(screen.getByText("متفورمین")).toBeTruthy();
+    const first = render(<MedicationWizardAdvancedScreen />);
     fireEvent.press(screen.getByLabelText("هر چند روز"));
-    expect(screen.getByLabelText("ادامه").props.accessibilityState.disabled).toBe(true);
-    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 8 });
-    expect(screen.queryByText("فاصله را مشخص کنید")).toBeNull();
-    fireEvent.press(screen.getByLabelText("فاصله تکرار: انتخاب مقدار"));
-    fireEvent.press(screen.getByLabelText("لغو"));
-    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 8 });
-    fireEvent.press(screen.getByLabelText("فاصله تکرار: انتخاب مقدار"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "day", value: 3 });
+    fireEvent.press(screen.getByLabelText("فاصله تکرار: هر ۳ روز"));
     fireEvent.changeText(screen.getByLabelText("مقدار فاصله زمانی"), "2");
     fireEvent.press(screen.getByLabelText("تأیید فاصله زمانی"));
+    fireEvent.press(screen.getByLabelText("هر چند ماه"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "month", value: 1 });
+    fireEvent.press(screen.getByLabelText("هر چند ساعت"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 8 });
+    first.unmount(); render(<MedicationWizardAdvancedScreen />);
+    fireEvent.press(screen.getByLabelText("هر چند روز"));
     expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "day", value: 2 });
+    expect(screen.queryByText("فاصله را مشخص کنید")).toBeNull();
+  });
+
+  it("sets the requested six-hour default on first explicit unit selection", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: null });
+    render(<MedicationWizardAdvancedScreen />);
+    fireEvent.press(screen.getByLabelText("فاصله زمانی"));
+    fireEvent.press(screen.getByLabelText("هر چند ساعت"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 6 });
+    expect(buildSchedulePayload(useMedicationWizardStore.getState().draft)).toMatchObject({ plan_type: "interval", frequency_count: 6, frequency_unit: "hour" });
     expect(screen.getByLabelText("ادامه").props.accessibilityState.disabled).toBe(false);
   });
 
@@ -349,53 +359,52 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     second.unmount();
   });
 
-  it("renders the 7 weekday boxes شنبه→جمعه in one row", () => {
-    seedWizard({ frequencyMode: "advanced", advancedKind: "specificDays" });
+  it("renders complete weekday names and stores the requested defaults", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: null });
     render(<MedicationWizardAdvancedScreen />);
-
-    // the card is open (advancedKind preset); boxes render label.slice(0,3)
-    for (const w of PERSIAN_WEEK) {
-      expect(screen.queryByText(w.label.slice(0, 3))).toBeTruthy();
-    }
+    fireEvent.press(screen.getByLabelText("روزهای مشخص هفته"));
+    expect(useMedicationWizardStore.getState().draft.specificDays?.days).toEqual(["6", "1", "3"]);
+    expect(buildSchedulePayload(useMedicationWizardStore.getState().draft)).toMatchObject({ plan_type: "specific_days", specific_days: ["1", "3", "6"] });
+    for (const w of PERSIAN_WEEK) expect(screen.getByText(w.label)).toBeTruthy();
+    expect(screen.getByLabelText("شنبه").props.accessibilityState.checked).toBe(true);
+    fireEvent.press(screen.getByLabelText("شنبه"));
+    expect(useMedicationWizardStore.getState().draft.specificDays?.days).toEqual(["1", "3"]);
   });
 
-  it("cyclic ON and OFF cells edit their own field (21/7 -> 5/2, never derived)", () => {
-    seedWizard({
-      frequencyMode: "advanced",
-      advancedKind: "cyclic",
-      cyclic: { onDays: 21, offDays: 7 },
-    });
+  it("cycle defaults are persisted, and both wheels save independently with cancel support", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: null });
     render(<MedicationWizardAdvancedScreen />);
-
-    expect(screen.getByText("طول چرخه: ۲۸ روز")).toBeTruthy();
-
-    fireEvent.press(screen.getByLabelText("روزهای روشن: ۲۱ روز"));
-    fireEvent.changeText(screen.getByLabelText("مقدار روزهای مصرف"), "5");
-    fireEvent.press(screen.getByText("تأیید"));
-    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({
-      onDays: 5,
-      offDays: 7,
-    });
-
-    fireEvent.press(screen.getByLabelText("روزهای خاموش: ۷ روز"));
-    fireEvent.changeText(screen.getByLabelText("مقدار روزهای استراحت"), "2");
-    fireEvent.press(screen.getByText("تأیید"));
-    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({
-      onDays: 5,
-      offDays: 2,
-    });
-    expect(screen.getByText("طول چرخه: ۷ روز")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("چرخه‌ای"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({ onDays: 21, offDays: 7 });
+    fireEvent.press(screen.getByLabelText("چرخهٔ مصرف: ۲۱ روز مصرف، ۷ روز استراحت"));
+    fireEvent.scroll(screen.getByLabelText("روزهای مصرف"), { nativeEvent: { contentOffset: { y: 4 * lightTheme.accessibility.touchTarget, x: 0 }, layoutMeasurement: { width: 150, height: 132 }, contentSize: { width: 150, height: 16100 } } });
+    fireEvent.press(screen.getByLabelText("لغو"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({ onDays: 21, offDays: 7 });
+    fireEvent.press(screen.getByLabelText("چرخهٔ مصرف: ۲۱ روز مصرف، ۷ روز استراحت"));
+    fireEvent.scroll(screen.getByLabelText("روزهای مصرف"), { nativeEvent: { contentOffset: { y: 4 * lightTheme.accessibility.touchTarget, x: 0 }, layoutMeasurement: { width: 150, height: 132 }, contentSize: { width: 150, height: 16100 } } });
+    fireEvent.scroll(screen.getByLabelText("روزهای استراحت"), { nativeEvent: { contentOffset: { y: 1 * lightTheme.accessibility.touchTarget, x: 0 }, layoutMeasurement: { width: 150, height: 132 }, contentSize: { width: 150, height: 16100 } } });
+    fireEvent.press(screen.getByLabelText("تأیید چرخه"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({ onDays: 5, offDays: 2 });
+    expect(screen.getByText("۵ روز مصرف، ۲ روز استراحت")).toBeTruthy();
+    expect(buildSchedulePayload(useMedicationWizardStore.getState().draft)).toMatchObject({ plan_type: "cyclic", cycle_on_days: 5, cycle_off_days: 2 });
   });
 
-  it("specific days can carry more than one daily time", () => {
-    seedWizard({
-      frequencyMode: "advanced",
-      advancedKind: "specificDays",
-      specificDays: { days: ["1", "3"], timesCount: 2 },
-    });
+  it("never silently replaces a legacy cycle over the new 365-day limit", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: "cyclic", cyclic: { onDays: 500, offDays: 7 } });
     render(<MedicationWizardAdvancedScreen />);
-    expect(screen.getByText("۲ بار در روز انتخاب‌شده")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("چرخهٔ مصرف: ۵۰۰ روز مصرف، ۷ روز استراحت"));
+    expect(screen.getByLabelText("تأیید چرخه").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("لغو"));
+    expect(useMedicationWizardStore.getState().draft.cyclic).toEqual({ onDays: 500, offDays: 7 });
   });
+
+  it("retains an existing multi-time weekly plan without exposing the removed control", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: "specificDays", specificDays: { days: ["1", "3"], timesCount: 2 } });
+    render(<MedicationWizardAdvancedScreen />);
+    expect(useMedicationWizardStore.getState().draft.specificDays?.timesCount).toBe(2);
+    expect(screen.queryByText("۲ بار در روز انتخاب‌شده")).toBeNull();
+  });
+
 });
 
 describe("MedicationWizardDetailsScreen (step 4)", () => {

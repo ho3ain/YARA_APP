@@ -180,6 +180,11 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
           frequencyMode: "advanced",
           advancedKind: "interval",
           interval,
+          intervalValues: {
+            ...state.draft.intervalValues,
+            ...(state.draft.interval ? { [state.draft.interval.unit]: state.draft.interval.value } : {}),
+            [interval.unit]: interval.value,
+          },
         }),
       })),
 

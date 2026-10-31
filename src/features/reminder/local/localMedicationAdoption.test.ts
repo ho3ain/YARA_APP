@@ -274,6 +274,18 @@ describe("refreshLocalMedicationFromServer", () => {
     );
   });
 
+  it("retains inactive interval preferences while server current interval wins", async () => {
+    const outcome = await adoptServerMedication({ pm: PM, patientId: "patient-1", ownerUserId: "user-1", recipient: { name: "من", isSelf: true }, api: fakeApi() });
+    if (outcome.status !== "adopted") throw new Error("adoption failed");
+    await useLocalMedicationReminderStore.getState().updateRecord(outcome.record.localId, current => ({ ...current, draft: { ...current.draft, intervalValues: { hour: 8, day: 4, month: 2 } } }));
+    const changed = { ...PLAN, plan_type: "interval", frequency_unit: "hour", frequency_count: 12, time_of_day: ["09:00:00"], weekend_days: null, weekend_time_of_day: null } as MedicationPlanResponse;
+    const result = await refreshLocalMedicationFromServer(outcome.record.localId, fakeApi({ listMedicationPlans: jest.fn(async () => [changed]) }));
+    expect(result).toBe("refreshed");
+    const after = useLocalMedicationReminderStore.getState().records[0];
+    expect(after.draft.interval).toEqual({ unit: "hour", value: 12 });
+    expect(after.draft.intervalValues).toEqual({ hour: 12, day: 4, month: 2 });
+  });
+
   it("refreshes server truth into a clean synced record", async () => {
     const outcome = await adoptServerMedication({
       pm: PM,
