@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { AppText } from "@/src/components/ui/AppText";
 import { useMotion } from "@/src/lib/motion/accessibility";
@@ -9,7 +9,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AnimatedPressable } from "./AnimatedPressable";
 
 /** Radio card: selection transition and press feedback respect reduced motion. */
-export function AnimatedSelectionCard({ title, selected, onPress }: { title: string; selected: boolean; onPress: () => void }) {
+export function AnimatedSelectionCard({ title, selected, onPress, leading }: { title: string; selected: boolean; onPress: () => void; leading?: React.ReactNode }) {
   const theme = useAppTheme();
   const motion = useMotion();
   const styles = createStyles(theme);
@@ -31,6 +31,7 @@ export function AnimatedSelectionCard({ title, selected, onPress }: { title: str
   return (
     <AnimatedPressable onPress={onPress} scaleOnPress accessibilityRole="radio" accessibilityLabel={title} accessibilityState={{ checked: selected }}>
       <Animated.View style={[styles.card, cardStyle]}>
+        {leading ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{leading}</View> : null}
         <AppText variant="bodyMd" weight="medium" style={styles.title}>{title}</AppText>
         <Animated.View style={[styles.radio, radioStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Animated.View style={[styles.dot, dotStyle]} />

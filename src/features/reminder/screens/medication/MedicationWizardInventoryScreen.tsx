@@ -1,216 +1,82 @@
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo } from "react";
-import { StyleSheet, Switch, TextInput, View } from "react-native";
-
+import { Screen } from "@/src/components/layout/Screen";
+import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
+import { Collapse } from "@/src/components/motion/Collapse";
 import { AppText } from "@/src/components/ui/AppText";
-import { fontWeights } from "@/src/constants/typography";
+import { Button } from "@/src/components/ui/Button";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { AppTheme } from "@/src/theme/types";
+import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-
+import { toPersianDigits } from "@/src/utils/digits";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import React, { useMemo, useState } from "react";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { MedicationDetailRow } from "../../components/medication/MedicationDetailRow";
+import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
+import { validateStep5 } from "../../engine/medicationWizardValidation";
 import { getLocalMedicationManagement } from "../../local/localMedicationManagement";
 import { useLocalMedicationReminderStore } from "../../local/localMedicationReminderStore";
-import { validateStep5 } from "../../engine/medicationWizardValidation";
-import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
 
-type NavigationProp = NativeStackNavigationProp<
-  TreatmentStackParamList,
-  typeof Routes.Reminder.Inventory
->;
+type NavigationProp = NativeStackNavigationProp<TreatmentStackParamList, typeof Routes.Reminder.Inventory>;
+type QuantityKey = "currentQuantity" | "lowStockThreshold";
 
-/**
- * Step 5 — "یادآوری کم شدن موجودی" (low-stock reminder).
- * Toggle + current quantity + threshold, both >= 0, persisted through the
- * existing medication inventory model at submit time.
- */
 export function MedicationWizardInventoryScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const { draft, setInventory, goToStep, editingLocalReminderId } =
-    useMedicationWizardStore();
+  const { draft, setInventory, goToStep, editingLocalReminderId } = useMedicationWizardStore();
   const localRecords = useLocalMedicationReminderStore((s) => s.records);
-  // When an already-managed medication is being edited, its counted stock
-  // lives in the inventory ledger. This step must not overwrite it with the
-  // creation quantity — only the focused inventory editor changes stock,
-  // as a traceable event.
-  const editingRecord = editingLocalReminderId
-    ? localRecords.find((r) => r.localId === editingLocalReminderId)
-    : undefined;
-  const hasManagedInventory = editingRecord
-    ? Boolean(getLocalMedicationManagement(editingRecord).inventory)
-    : false;
-
+  const editingRecord = editingLocalReminderId ? localRecords.find((r) => r.localId === editingLocalReminderId) : undefined;
+  const managedInventory = editingRecord ? getLocalMedicationManagement(editingRecord).inventory : null;
+  const hasManagedInventory = Boolean(managedInventory);
+  const [field, setField] = useState<QuantityKey | null>(null);
   const errors = validateStep5(draft);
-  const unit = draft.medication?.unitLabel ?? "";
-
-  const setNumeric = (
-    key: "currentQuantity" | "lowStockThreshold",
-    raw: string,
-  ) => {
-    const cleaned = raw.replace(/[^\d]/g, "");
-    setInventory({
-      ...draft.inventory,
-      [key]: cleaned === "" ? 0 : Number(cleaned),
-    });
-  };
-
-  const handleContinue = () => {
-    goToStep(6);
-    navigation.navigate(Routes.Treatment.MedicationCondition, {});
-  };
-
-  return (
-    <ReminderScreenLayout
-      onBack={() => navigation.goBack()}
-      onSubmit={handleContinue}
-      submitLabel="ادامه"
-      submitDisabled={Object.keys(errors).length > 0}
-    >
-      <View style={styles.header}>
-        <AppText variant="headingMd">
-          موجودی دارو
-        </AppText>
-        <AppText variant="bodyMd" color="secondary">
-          می‌خواهید وقتی دارو کم می‌شود، هشدار بگیرید؟
-        </AppText>
+  const label = field === "currentQuantity" ? "موجودی فعلی" : "هشدار زمانی که ماند";
+  const unit = draft.medication?.unitLabel?.trim();
+  const current = managedInventory?.remainingCount ?? draft.inventory.currentQuantity;
+  const display = (value: number) => `${toPersianDigits(value)}${unit ? ` ${unit}` : ""}`;
+  return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+    <MedicationSelectionHeader title="موجودی دارو" onBack={() => navigation.goBack()} />
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <View style={styles.titleSection}>
+        {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
+        <AppText variant="headingMd" weight="bold" style={styles.title}>می‌خواهید برای تهیهٔ دوبارهٔ دارو به شما یادآوری شود؟</AppText>
       </View>
-
-      <View style={styles.container}>
-        <View style={styles.toggleRow}>
-          <AppText variant="bodyMd">
-            یادآوری کم شدن موجودی
-          </AppText>
-          <Switch
-            value={draft.inventory.enabled}
-            disabled={hasManagedInventory}
-            onValueChange={(enabled) =>
-              setInventory({ ...draft.inventory, enabled })
-            }
-            trackColor={{
-              false: theme.colors.background.disabled,
-              true: theme.colors.action.primarySoft,
-            }}
-            thumbColor={
-              draft.inventory.enabled
-                ? theme.colors.action.primary
-                : theme.colors.text.tertiary
-            }
-          />
+      <View style={styles.switchRow}>
+        <AppText variant="bodyMd" weight="medium" style={styles.rowLabel}>یادآوری کم شدن موجودی</AppText>
+        <AnimatedSwitch label="یادآوری کم شدن موجودی" value={draft.inventory.enabled} disabled={hasManagedInventory} onValueChange={(enabled) => setInventory({ ...draft.inventory, enabled })} />
+      </View>
+      <Collapse expanded={draft.inventory.enabled}>
+        <View style={styles.fields}>
+          <View style={styles.separator} />
+          <MedicationDetailRow label="موجودی فعلی" value={display(current)} disabled={hasManagedInventory} onPress={() => setField("currentQuantity")} />
+          <View style={styles.separator} />
+          <MedicationDetailRow label="هشدار زمانی که ماند" value={display(draft.inventory.lowStockThreshold)} onPress={() => setField("lowStockThreshold")} />
+          {hasManagedInventory ? <AppText variant="bodySm" color="secondary" align="right">موجودی این دارو از بخش «موجودی» در جزئیات دارو مدیریت می‌شود تا هر تغییر آن قابل ردیابی باشد؛ در این گام فقط حد هشدار قابل تغییر است.</AppText> : null}
         </View>
-
-        {draft.inventory.enabled && (
-          <View style={styles.fields}>
-            <View style={styles.fieldRow}>
-              <AppText variant="bodyMd">موجودی فعلی</AppText>
-              <TextInput
-                style={[
-                  styles.numInput,
-                  {
-                    color: theme.colors.text.primary,
-                    borderColor: theme.colors.border.primary,
-                    backgroundColor: theme.colors.background.surface,
-                  },
-                ]}
-                value={
-                  draft.inventory.currentQuantity
-                    ? String(draft.inventory.currentQuantity)
-                    : "0"
-                }
-                onChangeText={(v) => setNumeric("currentQuantity", v)}
-                keyboardType="number-pad"
-                editable={!hasManagedInventory}
-              />
-            </View>
-            <AppText variant="bodySm" color="secondary">
-              {unit ? `مقدار فعلی شما (${unit})` : "مقدار فعلی شما"}
-            </AppText>
-
-            <View style={styles.fieldRow}>
-              <AppText variant="bodyMd">هشدار زمانی که ماند:</AppText>
-              <TextInput
-                style={[
-                  styles.numInput,
-                  {
-                    color: theme.colors.text.primary,
-                    borderColor: theme.colors.border.primary,
-                    backgroundColor: theme.colors.background.surface,
-                  },
-                ]}
-                value={
-                  draft.inventory.lowStockThreshold
-                    ? String(draft.inventory.lowStockThreshold)
-                    : "0"
-                }
-                onChangeText={(v) => setNumeric("lowStockThreshold", v)}
-                keyboardType="number-pad"
-              />
-            </View>
-            <AppText variant="bodySm" color="tertiary">
-              هر دو عدد باید صفر یا بزرگ‌تر باشند
-            </AppText>
-            {hasManagedInventory ? (
-              <AppText variant="bodySm" color="secondary">
-                موجودی این دارو از بخش «موجودی» در جزئیات دارو مدیریت می‌شود
-                تا هر تغییر آن قابل ردیابی باشد؛ در این گام فقط حد هشدار
-                قابل تغییر است.
-              </AppText>
-            ) : null}
-          </View>
-        )}
-
-        {Object.entries(errors).map(([key, msg]) => (
-          <AppText key={key} color="error" variant="bodySm">
-            {msg}
-          </AppText>
-        ))}
-      </View>
-    </ReminderScreenLayout>
-  );
+      </Collapse>
+      {Object.entries(errors).map(([key, message]) => <AppText key={key} variant="bodySm" color="error" align="right">{message}</AppText>)}
+    </ScrollView>
+    <View style={styles.footer}><Button title="ادامه" disabled={Object.keys(errors).length > 0} fullWidth onPress={() => { goToStep(6); navigation.navigate(Routes.Treatment.MedicationCondition, {}); }} /></View>
+    <MedicationQuantityDialog visible={field !== null} title={label} value={field ? draft.inventory[field] : 0} minimum={0} allowInput unit={unit} onClose={() => setField(null)} onConfirm={(value) => {
+      if (field && !(field === "currentQuantity" && hasManagedInventory)) setInventory({ ...draft.inventory, [field]: value });
+      setField(null);
+    }} />
+  </Screen>;
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: {
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
-    },
-    container: {
-      gap: theme.spacing.md,
-    },
-    toggleRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
-    },
-    fields: {
-      gap: theme.spacing.sm,
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
-    },
-    fieldRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    numInput: {
-      width: 110,
-      height: 44,
-      borderWidth: 1,
-      borderRadius: theme.radius.md,
-      textAlign: "center",
-      fontSize: theme.typography.body.md.fontSize,
-      fontFamily: theme.typography.fontFamily.persian,
-      fontWeight: fontWeights.semibold,
-      paddingVertical: 0,
-    },
+function createStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    scroll: { flex: 1 },
+    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
+    titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
+    medicationName: { color: theme.colors.text.tertiary, textAlign: "right" }, title: { color: theme.colors.text.primary, textAlign: "right" },
+    switchRow: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm, minHeight: theme.spacing[64], paddingHorizontal: theme.spacing.xs },
+    rowLabel: { flex: 1, textAlign: "right" },
+    separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary, marginHorizontal: theme.spacing.md },
+    fields: { gap: theme.spacing.xs },
+    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
   });
+}

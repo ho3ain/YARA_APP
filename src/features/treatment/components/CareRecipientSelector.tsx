@@ -2,6 +2,7 @@ import type { CareAvatarId } from "../avatar/careAvatar";
 import { CareAvatarIllustration } from "./CareAvatarIllustration";
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
@@ -45,15 +46,8 @@ export function CareRecipientSelector({ recipients, selectedRecipientId, onSelec
           };
           const label = recipient.isMe ? `${recipient.name} (خودم)` : recipient.name;
           return (
-            <Pressable key={recipient.id} onPress={() => onSelectRecipient(recipient.id)}
-              accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected }}
-              style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && styles.pressed]}>
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {recipient.avatarPersona && !recipient.isMe ? <View style={[styles.localAvatar, { backgroundColor: recipient.avatarColor }]}><CareAvatarIllustration persona={recipient.avatarPersona} size={theme.spacing.xxl} /></View> : <ProgressAvatar person={person} size={40} />}
-              </View>
-              <AppText variant="bodyMd" weight="medium" align="right" style={styles.name}>{label}</AppText>
-              <View style={[styles.radio, selected && styles.radioSelected]}>{selected ? <View style={styles.radioDot} /> : null}</View>
-            </Pressable>
+            <AnimatedSelectionCard key={recipient.id} title={label} selected={selected} onPress={() => onSelectRecipient(recipient.id)}
+              leading={recipient.avatarPersona && !recipient.isMe ? <View style={[styles.localAvatar, { backgroundColor: recipient.avatarColor }]}><CareAvatarIllustration persona={recipient.avatarPersona} size={theme.spacing.xxl} /></View> : <ProgressAvatar person={person} size={40} />} />
           );
         })}
       </View>
@@ -69,17 +63,7 @@ function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: { gap: theme.spacing.xl },
     list: { gap: theme.spacing.sm },
-    card: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md,
-      borderRadius: theme.radius.lg, backgroundColor: theme.colors.background.surface,
-      borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary,
-      paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, minHeight: theme.accessibility.touchTarget },
-    cardSelected: { borderColor: theme.colors.action.primary, backgroundColor: theme.colors.action.primarySoft },
     localAvatar: { width: theme.spacing[32], height: theme.spacing[32], borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-    name: { flex: 1 },
-    radio: { width: 22, height: 22, borderRadius: theme.radius.pill, borderWidth: theme.borders.medium,
-      borderColor: theme.colors.border.primary, alignItems: "center", justifyContent: "center" },
-    radioSelected: { borderColor: theme.colors.action.primary },
-    radioDot: { width: 10, height: 10, borderRadius: theme.radius.pill, backgroundColor: theme.colors.action.primary },
     addButton: { alignSelf: "center", flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.xs,
       paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md, minHeight: theme.accessibility.touchTarget, borderRadius: theme.radius.pill },
     addButtonText: { color: theme.colors.action.primary, textAlign: "center" },

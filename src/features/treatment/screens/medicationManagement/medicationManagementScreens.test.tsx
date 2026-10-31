@@ -321,8 +321,14 @@ describe("MedicationWizardInventoryScreen — managed-inventory guard", () => {
     expect(
       await screen.findByText(/موجودی این دارو از بخش «موجودی»/),
     ).toBeTruthy();
-    expect(screen.getByRole("switch").props.disabled).toBe(true);
-    expect(screen.getByDisplayValue("30").props.editable).toBe(false);
-    expect(screen.getByDisplayValue("5").props.editable).not.toBe(false);
+    expect(screen.getByRole("switch").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByLabelText("موجودی فعلی: ۳۰ قرص").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۳۰ قرص"));
+    expect(screen.queryByLabelText("مقدار موجودی فعلی")).toBeNull();
+    fireEvent.press(screen.getByLabelText("هشدار زمانی که ماند: ۵ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار هشدار زمانی که ماند"), "6");
+    fireEvent.press(screen.getByLabelText("تأیید هشدار زمانی که ماند"));
+    expect(useMedicationWizardStore.getState().draft.inventory.lowStockThreshold).toBe(6);
+    expect(getLocalMedicationManagement(current()).inventory?.remainingCount).toBe(30);
   });
 });

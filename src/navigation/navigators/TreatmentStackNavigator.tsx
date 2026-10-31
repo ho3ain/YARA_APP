@@ -25,7 +25,7 @@ import { SettingsHubScreen } from "@/src/features/settings";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "../routes";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import type { TreatmentStackParamList } from "../types";
 
 import { SelectMeasurementScreen } from "@/src/features/treatment/screens/SelectMeasurementScreen";
@@ -40,6 +40,7 @@ import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScr
 const Stack = createNativeStackNavigator<TreatmentStackParamList>();
 
 export function TreatmentStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   const theme = useAppTheme();
 
   return (

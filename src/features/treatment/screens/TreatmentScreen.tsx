@@ -32,7 +32,7 @@ import {
 } from "../components/TreatmentAccordionSection";
 import { TreatmentAddSheet } from "../components/TreatmentAddSheet";
 import { TreatmentHomeHeader } from "../components/TreatmentHomeHeader";
-import { TreatmentProgressCard } from "../components/TreatmentProgressCard";
+import { TreatmentProgressBanner } from "../components/TreatmentProgressBanner";
 import { useTreatmentProgressSummary } from "../hooks/useTreatmentProgressSummary";
 import {
   SECTION_ADD_ROUTES,
@@ -315,17 +315,7 @@ export function TreatmentHomeScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.body}>
-            <TreatmentProgressCard
-              state={progress.state}
-              summary={progress.summary}
-              subjectName={progress.subjectName}
-              errorCopy={progress.errorCopy}
-              unavailableReason={progress.unavailableReason}
-              isRefreshing={progress.isRefreshing}
-              onOpen={openProgress}
-              onRetry={() => void progress.refetch()}
-              onRecord={openToday}
-            />
+
 
             {treatmentSections.map((section) => (
               <TreatmentAccordionSection
@@ -387,6 +377,18 @@ export function TreatmentHomeScreen() {
                 )}
               </TreatmentAccordionSection>
             ))}
+
+            <TreatmentProgressBanner
+              state={progress.state}
+              summary={progress.summary}
+              subjectName={progress.subjectName}
+              errorCopy={progress.errorCopy}
+              unavailableReason={progress.unavailableReason}
+              isRefreshing={progress.isRefreshing}
+              onOpen={openProgress}
+              onRetry={() => void progress.refetch()}
+              onRecord={openToday}
+            />
           </View>
         </ScrollView>
 

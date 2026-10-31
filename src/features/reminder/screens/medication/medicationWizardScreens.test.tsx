@@ -231,7 +231,7 @@ describe("MedicationWizardFrequencyScreen (step 2 — exactly 4 options)", () =>
   it.each([
     ["روزی یک بار", "onceDaily", "Reminder.MedicationDetails", 4],
     ["روزی دو بار", "twiceDaily", "Reminder.MedicationDetails", 4],
-    ["در صورت نیاز", "asNeeded", "Reminder.MedicationDetails", 4],
+    ["در صورت نیاز", "asNeeded", "Reminder.Inventory", 5],
     ["نیاز به برنامه بیشتر", "advanced", "Reminder.Advanced", 3],
   ] as const)("selects %s without navigation and continues to the correct step", (label, mode, route, step) => {
     seedWizard({ frequencyMode: null });
@@ -266,7 +266,7 @@ describe("MedicationWizardFrequencyScreen (step 2 — exactly 4 options)", () =>
     fireEvent.press(screen.getByLabelText("در صورت نیاز"));
     expect(screen.getByLabelText("در صورت نیاز").props.accessibilityState.checked).toBe(true);
     fireEvent.press(screen.getByText("ادامه"));
-    expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.MedicationDetails");
+    expect(mockNav.navigate).toHaveBeenCalledWith("Reminder.Inventory");
   });
 
   it("renders in both light and dark themes", () => {
@@ -510,7 +510,7 @@ describe("MedicationWizardInventoryScreen (step 5)", () => {
 
     expect(screen.getByText("یادآوری کم شدن موجودی")).toBeTruthy();
     expect(screen.queryByText("موجودی فعلی")).toBeNull(); // collapsed
-    expect(screen.queryByText("هشدار زمانی که ماند:")).toBeNull();
+    expect(screen.queryByText("هشدار زمانی که ماند")).toBeNull();
     unmount();
 
     // enabled -> both numeric fields appear
@@ -519,8 +519,44 @@ describe("MedicationWizardInventoryScreen (step 5)", () => {
     });
     render(<MedicationWizardInventoryScreen />);
     expect(screen.getByText("موجودی فعلی")).toBeTruthy();
-    expect(screen.getByText("هشدار زمانی که ماند:")).toBeTruthy();
-    expect(screen.getByText("هر دو عدد باید صفر یا بزرگ‌تر باشند")).toBeTruthy();
+    expect(screen.getByText("هشدار زمانی که ماند")).toBeTruthy();
+    expect(screen.getByLabelText("هشدار زمانی که ماند: ۰ قرص")).toBeTruthy();
+  });
+
+  it("updates inventory via the shared dialog, supports large counts, and cancels without changes", () => {
+    seedWizard({ inventory: { enabled: false, currentQuantity: 0, lowStockThreshold: 0 } });
+    render(<MedicationWizardInventoryScreen />);
+    expect(screen.getByText("متفورمین")).toBeTruthy();
+    expect(screen.getByText("می‌خواهید برای تهیهٔ دوبارهٔ دارو به شما یادآوری شود؟")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("یادآوری کم شدن موجودی"));
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۰ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۱۲۵");
+    expect(useMedicationWizardStore.getState().draft.inventory.currentQuantity).toBe(0);
+    fireEvent.press(screen.getByLabelText("لغو"));
+    expect(useMedicationWizardStore.getState().draft.inventory.currentQuantity).toBe(0);
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۰ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۱۲۵");
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    expect(useMedicationWizardStore.getState().draft.inventory.currentQuantity).toBe(125);
+    fireEvent.press(screen.getByLabelText("هشدار زمانی که ماند: ۰ قرص"));
+    fireEvent.press(screen.getByLabelText("زیاد کردن هشدار زمانی که ماند"));
+    fireEvent.press(screen.getByLabelText("تأیید هشدار زمانی که ماند"));
+    expect(useMedicationWizardStore.getState().draft.inventory.lowStockThreshold).toBe(1);
+    fireEvent.press(screen.getByText("ادامه"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("Treatment.MedicationCondition", {});
+  });
+
+  it("never lets this wizard overwrite the managed stock ledger", () => {
+    seedWizard({ inventory: { enabled: true, currentQuantity: 12, lowStockThreshold: 3 } });
+    mockLocalRecords = [{ localId: "managed", submission: { patientMedication: {}, inventory: null }, server: {}, revision: 1, syncedRevision: 0,
+      management: { inventory: { remainingCount: 7, initialCount: 12, refillThreshold: 3, events: [] } } }];
+    act(() => { const state = useMedicationWizardStore.getState(); state.loadDraftForLocalReminder("managed", state.draft); });
+    render(<MedicationWizardInventoryScreen />);
+    expect(screen.getByLabelText("موجودی فعلی: ۷ قرص").props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByLabelText("یادآوری کم شدن موجودی").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۷ قرص"));
+    expect(screen.queryByLabelText("مقدار موجودی فعلی")).toBeNull();
+    expect(useMedicationWizardStore.getState().draft.inventory.currentQuantity).toBe(12);
   });
 
   it("keeps state when toggled off (values preserved for re-enable)", () => {

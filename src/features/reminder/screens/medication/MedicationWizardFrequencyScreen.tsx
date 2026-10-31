@@ -29,7 +29,10 @@ export function MedicationWizardFrequencyScreen() {
   const { draft, setFrequencyMode, goToStep } = useMedicationWizardStore();
   const handleContinue = () => {
     if (!draft.frequencyMode) return;
-    if (draft.frequencyMode === "advanced") {
+    if (draft.frequencyMode === "asNeeded") {
+      goToStep(5);
+      navigation.navigate(Routes.Reminder.Inventory);
+    } else if (draft.frequencyMode === "advanced") {
       goToStep(3);
       navigation.navigate(Routes.Reminder.Advanced);
     } else {

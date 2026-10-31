@@ -139,15 +139,14 @@ function signInAsPatient() {
 
 function renderHub(queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 }, mutations: { retry: false } },
-})) {
-  return {
-    queryClient,
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <TreatmentHomeScreen />
-      </QueryClientProvider>,
-    ),
-  };
+}), expand = true) {
+  const tree = render(
+    <QueryClientProvider client={queryClient}>
+      <TreatmentHomeScreen />
+    </QueryClientProvider>,
+  );
+  if (expand) fireEvent.press(screen.getByLabelText("نمایش جزئیات وضعیت درمان"));
+  return { queryClient, ...tree };
 }
 
 async function renderReady(
@@ -172,6 +171,21 @@ beforeEach(() => {
 });
 
 describe("the treatment summary", () => {
+  it("places the banner after all plan sections and keeps details collapsed until tapped", async () => {
+    mockAggregate.mockResolvedValue(aggregateResponse());
+    const tree = renderHub(undefined, false);
+    const ids: string[] = [];
+    const visit = (node: any) => {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (node && typeof node === "object") { if (node.props?.testID) ids.push(node.props.testID); visit(node.children); }
+    };
+    visit(tree.toJSON());
+    expect(ids.indexOf("treatment-progress-banner")).toBeGreaterThan(ids.indexOf("treatment-section-mood"));
+    expect(screen.queryByText("مشاهده وضعیت کامل درمان")).toBeNull();
+    fireEvent.press(screen.getByLabelText("نمایش جزئیات وضعیت درمان"));
+    await waitFor(() => expect(screen.getByText("مشاهده وضعیت کامل درمان")).toBeTruthy());
+  });
+
   it("draws the published adherence card with the app's own gauge, not a copy", async () => {
     await renderReady();
 
@@ -184,12 +198,12 @@ describe("the treatment summary", () => {
     expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
     expect(screen.getByText("مصرف شد")).toBeTruthy();
     expect(screen.getByText(/آخرین ورودی · .* · ۰۹:۰۰/)).toBeTruthy();
-    expect(screen.getByText("وضعیت درمان")).toBeTruthy();
+    expect(screen.getAllByText("وضعیت درمان").length).toBeGreaterThan(0);
     // The window is stated, not guessed: the range the aggregate answered for.
     expect(screen.getByText("۳۰ روز اخیر")).toBeTruthy();
   });
 
-  it("sits above the plan it summarises", async () => {
+  it("is available after the plan it summarises", async () => {
     await renderReady();
 
     // Both are on this page now — that is the whole point of the move.

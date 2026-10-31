@@ -1,5 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -16,6 +16,7 @@ import { CreateTicketScreen } from "@/src/features/support/screens/CreateTicketS
 const Stack = createNativeStackNavigator<SupportStackParamList>();
 
 export function SupportStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
     <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Support.Home} component={SupportScreen} />

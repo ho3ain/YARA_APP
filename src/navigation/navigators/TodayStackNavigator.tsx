@@ -1,6 +1,6 @@
 // src/navigation/navigators/TodayStackNavigator.tsx
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { TodayStackParamList } from "../types";
@@ -16,6 +16,7 @@ import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScr
 const Stack = createNativeStackNavigator<TodayStackParamList>();
 
 export function TodayStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
     <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Today.Home} component={TodayScreen} />

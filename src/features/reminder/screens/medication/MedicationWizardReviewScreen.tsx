@@ -378,7 +378,7 @@ export function MedicationWizardReviewScreen() {
             </AppText>
             <AppText variant="bodyMd">{frequencySummary(draft)}</AppText>
           </View>
-          {draft.startDate && (
+          {draft.startDate && (!isPrn || draft.endDate) && (
             <View style={styles.row}>
               <AppText variant="bodySm" color="secondary">
                 شروع
@@ -400,7 +400,7 @@ export function MedicationWizardReviewScreen() {
               </AppText>
             </View>
           ) : null}
-          {draft.times.length > 0 && (
+          {!isPrn && draft.times.length > 0 && (
             <View style={styles.row}>
               <AppText variant="bodySm" color="secondary">
                 ساعت‌ها
@@ -410,7 +410,7 @@ export function MedicationWizardReviewScreen() {
               </AppText>
             </View>
           )}
-          {draft.weekendOverride?.enabled ? (
+          {!isPrn && draft.weekendOverride?.enabled ? (
             <View style={styles.row}>
               <AppText variant="bodySm" color="secondary">
                 آخرهفته

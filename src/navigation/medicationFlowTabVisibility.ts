@@ -1,9 +1,9 @@
 import { getFocusedRouteNameFromRoute, type Route } from "@react-navigation/native";
 import { Routes } from "./routes";
 
-/** Hide the medication selection, care-recipient creation frequency and details steps; normal routes keep the tab bar. */
+/** Hide the medication selection, care-recipient creation, frequency, details and inventory steps; normal routes keep the tab bar. */
 export function hidesTabBarForMedicationStep(route: Route<string> | undefined): boolean {
   if (!route || route.name !== Routes.Tabs.Treatment) return false;
   const active = getFocusedRouteNameFromRoute(route);
-  return active === Routes.Treatment.SelectMedication || active === Routes.Treatment.MedicationRecipient || active === Routes.Treatment.AddCareRecipient || active === Routes.Reminder.Frequency || active === Routes.Reminder.MedicationDetails;
+  return active === Routes.Treatment.SelectMedication || active === Routes.Treatment.MedicationRecipient || active === Routes.Treatment.AddCareRecipient || active === Routes.Reminder.Frequency || active === Routes.Reminder.MedicationDetails || active === Routes.Reminder.Inventory;
 }

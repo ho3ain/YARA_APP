@@ -61,7 +61,7 @@ export function AddCareRecipientScreen() {
         </AppText>
         <Input label="نام مستعار" accessibilityLabel="نام مستعار" value={nickname} onChangeText={setNickname}
           placeholder="مثلاً مادر" autoCorrect={false} returnKeyType="done" maxLength={100}
-          containerStyle={styles.input} inputStyle={styles.inputText} />
+          containerStyle={styles.input} labelStyle={styles.inputText} inputStyle={styles.inputText} />
       </ScrollView>
       <View style={styles.footer}><Button title="ادامه" size="lg" fullWidth onPress={handleContinue} disabled={!nickname.trim()} /></View>
       <CareAvatarPickerSheet visible={pickerVisible} onClose={() => setPickerVisible(false)} persona={persona} color={color} onPersona={setPersona} onColor={setColor} />

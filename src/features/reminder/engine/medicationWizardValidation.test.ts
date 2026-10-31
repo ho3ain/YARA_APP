@@ -553,3 +553,11 @@ describe("canSubmitWizard", () => {
     expect(canSubmitWizard(complete)).toEqual({});
   });
 });
+
+
+describe("PRN without schedule details", () => {
+  it("does not require a start date, times or weekend schedule", () => {
+    const value = draft({ frequencyMode: "asNeeded", startDate: null, times: [], weekendOverride: { enabled: true, days: [] }, weekendTimes: [] });
+    expect(canSubmitWizard(value)).toEqual({});
+  });
+});

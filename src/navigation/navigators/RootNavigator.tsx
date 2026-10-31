@@ -46,7 +46,7 @@ import { PinScreen } from "@/src/features/auth/screens/PinScreen";
 import { IntroScreen } from "@/src/features/onboarding/screens/IntroScreen";
 import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import { Routes } from "../routes";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import type { RootStackParamList } from "../types";
 import { AccountStackNavigator } from "./AccountStackNavigator";
 import { AuthNavigator } from "./AuthNavigator";
@@ -58,6 +58,7 @@ import { ProgressStackNavigator } from "./ProgressStackNavigator";
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   const status = useAuthStore((s) => s.status);
   const onboardingCompleted = useAccountStore((s) => s.onboardingCompleted);
   const isOnboarding = useAccountStore((s) => s.isOnboarding);

@@ -1,5 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { AuthStackParamList } from "../types";
@@ -8,6 +8,7 @@ import { ForgotPasswordScreen, LoginScreen, RegisterScreen } from "@/src/feature
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 export function AuthNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
     <Stack.Navigator
       initialRouteName={Routes.Auth.Login}

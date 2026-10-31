@@ -1,6 +1,6 @@
 // src/navigation/navigators/ContentStackNavigator.tsx
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import React from "react";
 import { Routes } from "../routes";
 import type { ContentStackParamList } from "../types";
@@ -28,6 +28,7 @@ import { SavedScreen } from "@/src/features/content/screens/SavedScreen";
 const Stack = createNativeStackNavigator<ContentStackParamList>();
 
 export function ContentStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
     <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Content.ForYou} component={ForYouScreen} />

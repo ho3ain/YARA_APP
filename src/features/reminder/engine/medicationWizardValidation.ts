@@ -363,7 +363,7 @@ export function canSubmitWizard(draft: MedicationWizardDraft): WizardStepErrors 
     ...validateStep1(draft),
     ...validateStep2(draft),
     ...validateStep3(draft),
-    ...validateStep4(draft),
+    ...(draft.frequencyMode === "asNeeded" ? {} : validateStep4(draft)),
     ...validateStep5(draft),
     ...validateStep6(draft),
   };

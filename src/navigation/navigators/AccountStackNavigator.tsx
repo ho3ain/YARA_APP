@@ -16,7 +16,7 @@
  */
 
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { nativeStackScreenOptions } from "../screenOptions";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import React from "react";
 
 import {
@@ -47,6 +47,7 @@ import type { AccountStackParamList } from "../types";
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
 export function AccountStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
     <Stack.Navigator
       initialRouteName={Routes.Account.Home}

@@ -1,10 +1,8 @@
 import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
 import { Collapse } from "@/src/components/motion/Collapse";
 import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Dialog } from "@/src/components/ui/Dialog";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -16,6 +14,8 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { MedicationDetailRow as ActionRow } from "../../components/medication/MedicationDetailRow";
+import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
 import { CalendarPickerModal } from "../../components/calendar";
 import { ReminderTimePickerModal } from "../../components/time-picker/ReminderTimePickerModal";
 import { requiredTimeCount, validateStep4, weekendOverrideSupported } from "../../engine/medicationWizardValidation";
@@ -40,7 +40,6 @@ export function MedicationWizardDetailsScreen() {
   const [dateField, setDateField] = useState<"start" | "end" | null>(null);
   const [timeField, setTimeField] = useState<{ kind: "regular" | "weekend"; index: number } | null>(null);
   const [doseOpen, setDoseOpen] = useState(false);
-  const [doseDraft, setDoseDraft] = useState(1);
   const required = requiredTimeCount(draft);
   const weekendSupported = weekendOverrideSupported(draft);
   const weekend = draft.weekendOverride;
@@ -81,11 +80,10 @@ export function MedicationWizardDetailsScreen() {
     setWeekendTimes(next);
   };
   const openDose = () => {
-    setDoseDraft(Number.isInteger(dose) && dose! >= 1 && dose! <= 10 ? dose! : 1);
     setDoseOpen(true);
   };
-  const confirmDose = () => {
-    if (draft.medication) setMedication({ ...draft.medication, doseQuantity: doseDraft });
+  const confirmDose = (next: number) => {
+    if (draft.medication) setMedication({ ...draft.medication, doseQuantity: next });
     setDoseOpen(false);
   };
   const showTimeError = Boolean(errors.times) && draft.times.length === required && draft.times.every(Boolean);
@@ -164,38 +162,11 @@ export function MedicationWizardDetailsScreen() {
           else if (timeField?.kind === "weekend") setWeekendTimeAt(timeField.index, timeValueToString(value));
           setTimeField(null);
         }} />
-      <Dialog visible={doseOpen} onClose={() => setDoseOpen(false)} title="مقدار هر دوز">
-        <View style={styles.dialogBody}>
-          <View style={styles.doseCounter}>
-            <Pressable style={[styles.doseButton, doseDraft <= 1 && styles.muted]} accessibilityRole="button" accessibilityLabel="کم کردن مقدار دوز" accessibilityState={{ disabled: doseDraft <= 1 }} onPress={() => setDoseDraft((v) => Math.max(1, v - 1))}><AppIcon name="Minus" size={theme.icons.md} color={theme.colors.action.primary} /></Pressable>
-            <AppText variant="headingMd" accessibilityRole="text">{toPersianDigits(doseDraft)} {unit}</AppText>
-            <Pressable style={[styles.doseButton, doseDraft >= 10 && styles.muted]} accessibilityRole="button" accessibilityLabel="زیاد کردن مقدار دوز" accessibilityState={{ disabled: doseDraft >= 10 }} onPress={() => setDoseDraft((v) => Math.min(10, v + 1))}><AppIcon name="Plus" size={theme.icons.md} color={theme.colors.action.primary} /></Pressable>
-          </View>
-          <View style={styles.dialogFooter}>
-            <Pressable onPress={() => setDoseOpen(false)} accessibilityRole="button" accessibilityLabel="لغو" hitSlop={theme.accessibility.hitSlop} style={({ pressed }) => pressed && styles.pressed}>
-              <AppText color="error" style={styles.footerText}>لغو</AppText>
-            </Pressable>
-            <Pressable onPress={confirmDose} accessibilityRole="button" accessibilityLabel="تأیید مقدار" hitSlop={theme.accessibility.hitSlop} style={({ pressed }) => pressed && styles.pressed}>
-              <AppText weight="semibold" style={[styles.footerText, styles.confirmText]}>تأیید</AppText>
-            </Pressable>
-          </View>
-        </View>
-      </Dialog>
+      <MedicationQuantityDialog visible={doseOpen} title="مقدار هر دوز" value={Number.isInteger(dose) && dose! >= 1 && dose! <= 10 ? dose! : 1} minimum={1} maximum={10} unit={unit} decreaseLabel="کم کردن مقدار دوز" increaseLabel="زیاد کردن مقدار دوز" confirmLabel="تأیید مقدار" onClose={() => setDoseOpen(false)} onConfirm={confirmDose} />
     </Screen>
   );
 }
 
-function ActionRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  return <View style={styles.row}>
-    <AppText variant="bodyMd" weight="medium" style={styles.rowLabel}>{label}</AppText>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={({ pressed }) => [styles.valueButton, pressed && styles.pressed]}>
-      <AppText variant="bodyMd" weight="bold" style={styles.valueText}>{value}</AppText>
-      <AppIcon name="ChevronDown" size={theme.icons.sm} color={theme.colors.action.primary} />
-    </Pressable>
-  </View>;
-}
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     scroll: { flex: 1 },
@@ -206,8 +177,6 @@ function createStyles(theme: AppTheme) {
     group: { overflow: "hidden" },
     row: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm, minHeight: theme.spacing[64], paddingHorizontal: theme.spacing.xs },
     rowLabel: { flex: 1, textAlign: "right" },
-    valueButton: { minHeight: theme.accessibility.touchTarget, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.xxs, paddingHorizontal: theme.spacing.xs, flexShrink: 1 },
-    valueText: { color: theme.colors.action.primary, textAlign: "left", flexShrink: 1 },
     separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary, marginHorizontal: theme.spacing.md },
     weekendDetails: { gap: theme.spacing.md, padding: theme.spacing.md },
     chipRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.xs },
@@ -217,13 +186,5 @@ function createStyles(theme: AppTheme) {
     counterButton: { width: theme.accessibility.touchTarget, height: theme.accessibility.touchTarget, borderRadius: theme.radius.md, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.secondary },
     warning: { gap: theme.spacing.sm, padding: theme.spacing.md },
     footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
-    dialogBody: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md, gap: theme.spacing.sm },
-    dialogFooter: { flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing.lg, marginTop: theme.spacing.sm, padding: theme.spacing.md },
-    footerText: { marginHorizontal: theme.spacing.sm },
-    confirmText: { color: theme.colors.action.primary },
-    doseCounter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: theme.spacing.xl },
-    doseButton: { width: theme.accessibility.touchTarget, height: theme.accessibility.touchTarget, borderRadius: theme.radius.pill, backgroundColor: theme.colors.action.primarySoft, alignItems: "center", justifyContent: "center" },
-    muted: { opacity: theme.motion.pressed.opacity },
-    pressed: { opacity: theme.motion.pressed.opacity },
   });
 }

@@ -40,6 +40,7 @@ type InputProps = TextInputProps & {
   containerStyle?: StyleProp<ViewStyle>;
   inputContainerStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 };
 
 export function Input({
@@ -55,6 +56,7 @@ export function Input({
   containerStyle,
   inputContainerStyle,
   inputStyle,
+  labelStyle,
   style,
   editable = true,
   multiline = false,
@@ -84,7 +86,7 @@ export function Input({
         <AppText
           variant="labelLg"
           color={isDisabled ? "disabled" : "primary"}
-          style={{ marginBottom: theme.spacing[8] }}
+          style={labelStyle ? [{ marginBottom: theme.spacing[8] }, labelStyle] : { marginBottom: theme.spacing[8] }}
         >
           {label}
         </AppText>
