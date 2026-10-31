@@ -295,6 +295,17 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     expect(screen.queryByText(/۳۰ روزه/)).toBeNull();
   });
 
+  it("selects exactly one advanced pattern while retaining previous configuration", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: null });
+    render(<MedicationWizardAdvancedScreen />);
+    fireEvent.press(screen.getByLabelText("فاصله زمانی"));
+    expect(screen.getByLabelText("فاصله زمانی").props.accessibilityState.checked).toBe(true);
+    fireEvent.press(screen.getByLabelText("چرخه‌ای"));
+    expect(screen.getByLabelText("فاصله زمانی").props.accessibilityState.checked).toBe(false);
+    expect(screen.getByLabelText("چرخه‌ای").props.accessibilityState.checked).toBe(true);
+    expect(useMedicationWizardStore.getState().draft.advancedKind).toBe("cyclic");
+  });
+
   it("renders in both light and dark themes", () => {
     seedWizard({ frequencyMode: "advanced", advancedKind: null });
     const first = render(<MedicationWizardAdvancedScreen />);

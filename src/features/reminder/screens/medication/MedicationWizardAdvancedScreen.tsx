@@ -8,6 +8,8 @@ import {
   View,
 } from "react-native";
 
+import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
+import { Collapse } from "@/src/components/motion/Collapse";
 import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";
@@ -166,33 +168,15 @@ export function MedicationWizardAdvancedScreen() {
     title: string,
     body: React.ReactNode,
   ) => (
-    <Pressable
-      key={kind}
-      accessibilityRole="button"
-      accessibilityState={{
-        expanded: openCard === kind,
-        selected: draft.advancedKind === kind,
-      }}
-      onPress={() => {
-        const opening = openCard !== kind;
-        setOpenCard(opening ? kind : null);
-        // Opening a card makes it the one active mode; its saved config (if
-        // any) is preserved, and its own validation explains what is missing.
-        if (opening) setAdvancedKind(kind);
-      }}
-      style={[
-        styles.card,
-        draft.advancedKind === kind && styles.cardActive,
-      ]}
-    >
-      <View style={styles.cardHeader}>
-        <AppText variant="bodyLg">
-          {title}
-        </AppText>
-        <AppText color="tertiary">{openCard === kind ? "▲" : "▼"}</AppText>
-      </View>
-      {openCard === kind && <View style={styles.cardBody}>{body}</View>}
-    </Pressable>
+    <View key={kind}>
+      <AnimatedSelectionCard title={title} selected={draft.advancedKind === kind} onPress={() => {
+        setOpenCard(kind);
+        setAdvancedKind(kind);
+      }} />
+      <Collapse expanded={openCard === kind}>
+        <View style={styles.cardBody}>{body}</View>
+      </Collapse>
+    </View>
   );
 
   const intervalLimits = INTERVAL_LIMITS[draft.interval?.unit ?? "hour"];
@@ -200,14 +184,13 @@ export function MedicationWizardAdvancedScreen() {
   return (
     <ReminderScreenLayout
       onBack={() => navigation.goBack()}
+      title="برنامه پیشرفته"
       onSubmit={handleContinue}
       submitLabel="ادامه"
       submitDisabled={Object.keys(errors).length > 0}
     >
       <View style={styles.header}>
-        <AppText variant="headingMd">
-          برنامه پیشرفته
-        </AppText>
+
         <AppText variant="bodyMd" color="secondary">
           دقیقاً یکی از کارت‌ها را انتخاب و تکمیل کنید
         </AppText>

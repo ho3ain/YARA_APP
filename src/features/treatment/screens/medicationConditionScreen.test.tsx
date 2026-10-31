@@ -23,25 +23,32 @@ it("starts disabled, offers skip and does not invent a condition", () => {
   expect(mockNavigate).toHaveBeenCalledWith(Routes.Reminder.MedicationReview);
   expect(useMedicationWizardStore.getState().draft.condition).toEqual({ state: "PREFER_NOT_TO_SAY" });
 });
-it("searches, persists selection on add, and restores it after return", () => {
+it("shows medication indications without a search field and keeps a selected condition", () => {
   const rendered = render(<MedicationConditionScreen />);
-  fireEvent.changeText(screen.getByPlaceholderText("جستجوی بیماری یا شرایط..."), "سر");
-  act(() => { jest.advanceTimersByTime(400); });
+  expect(screen.queryByPlaceholderText("جستجوی بیماری یا شرایط...")).toBeNull();
+  expect(screen.getByTestId("condition-image-slot", { includeHiddenElements: true })).toBeTruthy();
   fireEvent.press(screen.getByLabelText("سردرد"));
   expect(screen.getByLabelText("سردرد").props.accessibilityState.checked).toBe(true);
   fireEvent.press(screen.getByText("افزودن"));
   expect(useMedicationWizardStore.getState().draft.condition).toMatchObject({ state: "CATALOG", conditionId: "id-1", conditionName: "سردرد" });
-  rendered.unmount();
-  render(<MedicationConditionScreen />);
+  rendered.unmount(); render(<MedicationConditionScreen />);
   expect(screen.getByLabelText("سردرد").props.accessibilityState.checked).toBe(true);
 });
-it("requires text for other, preserves existing data on skip, and works in dark mode", () => {
+it("opens a separate search screen and preserves skip semantics in dark mode", () => {
   mockTheme = darkTheme;
-  act(() => useMedicationWizardStore.getState().setCondition({ state: "OTHER", conditionCustom: "قدیمی" }));
   render(<MedicationConditionScreen />);
-  fireEvent.changeText(screen.getByLabelText("علت مصرف دیگر"), "");
-  fireEvent.press(screen.getByText("افزودن"));
-  expect(mockNavigate).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText("سایر"));
+  expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MedicationConditionSearch);
   fireEvent.press(screen.getByLabelText("رد کردن"));
-  expect(useMedicationWizardStore.getState().draft.condition.conditionCustom).toBe("قدیمی");
+  expect(useMedicationWizardStore.getState().draft.condition).toEqual({ state: "PREFER_NOT_TO_SAY" });
+});
+it("skipping an edit restores the previously saved condition", () => {
+  act(() => {
+    const state = useMedicationWizardStore.getState();
+    state.loadDraftForLocalReminder("saved", { ...state.draft, condition: { state: "OTHER", conditionCustom: "ثبت‌شده" } });
+  });
+  render(<MedicationConditionScreen />);
+  fireEvent.press(screen.getByLabelText("سردرد"));
+  fireEvent.press(screen.getByLabelText("رد کردن"));
+  expect(useMedicationWizardStore.getState().draft.condition).toEqual({ state: "OTHER", conditionCustom: "ثبت‌شده" });
 });

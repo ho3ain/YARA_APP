@@ -19,6 +19,7 @@ import { MedicationReminderSettingsScreen } from "@/src/features/treatment/scree
 import { MedicationRecipientScreen } from "@/src/features/treatment/screens/MedicationRecipientScreen";
 import { SelectMedicationScreen } from "@/src/features/treatment/screens/SelectMedicationScreen";
 import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
+import { MedicationConditionSearchScreen } from "@/src/features/treatment/screens/MedicationConditionSearchScreen";
 import { MedicationConditionScreen } from "@/src/features/treatment/screens/MedicationConditionScreen";
 import { TreatmentHomeScreen } from "@/src/features/treatment/screens/TreatmentScreen";
 import { SettingsHubScreen } from "@/src/features/settings";
@@ -152,6 +153,8 @@ export function TreatmentStackNavigator() {
         name={Routes.Treatment.MedicationCondition}
         component={MedicationConditionScreen}
       />
+
+      <Stack.Screen name={Routes.Treatment.MedicationConditionSearch} component={MedicationConditionSearchScreen} />
 
       {/* ========================= */}
       {/* REMINDER FLOW (NEW CORE) */}

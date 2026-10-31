@@ -15,7 +15,7 @@ export function MedicationSelectionHeader({ title, onBack, onSkip }: { title: st
         <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.primary} />
       </Pressable>
       <AppText variant="headingSm" align="center" style={styles.title}>{title}</AppText>
-      {onSkip ? <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="رد کردن" style={[styles.side, styles.sideWide]}><AppText variant="bodySm" color="primary" weight="medium">رد کردن</AppText></Pressable> : <View style={styles.side} />}
+      {onSkip ? <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="رد کردن" style={[styles.side, styles.sideWide]}><AppText variant="bodySm" weight="bold" style={{ color: theme.colors.action.primary }}>رد کردن</AppText></Pressable> : <View style={styles.side} />}
     </View>
   );
 }

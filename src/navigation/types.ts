@@ -173,6 +173,8 @@ export type TreatmentStackParamList = {
     recipientName?: string;
   };
 
+  [Routes.Treatment.MedicationConditionSearch]: undefined;
+
   [Routes.Treatment.SelectMeasurement]: undefined;
 
   [Routes.Treatment.MeasurementConfiguration]: {

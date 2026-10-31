@@ -1,3 +1,4 @@
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import React, { ReactNode, useMemo } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -9,6 +10,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type Props = {
   onBack?: () => void;
+  title?: string;
   children: ReactNode;
   footer?: ReactNode;
   onSubmit?: () => void;
@@ -24,6 +26,7 @@ type Props = {
 
 export function ReminderScreenLayout({
   onBack,
+  title,
   children,
   footer,
   onSubmit,
@@ -36,7 +39,7 @@ export function ReminderScreenLayout({
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
-      <View style={styles.header}>
+      {title && onBack ? <MedicationSelectionHeader title={title} onBack={onBack} /> : <View style={styles.header}>
         {onBack && (
           <Pressable onPress={onBack} hitSlop={theme.accessibility.hitSlop} accessibilityRole="button" accessibilityLabel="بازگشت">
             <AppIcon
@@ -46,7 +49,7 @@ export function ReminderScreenLayout({
             />
           </Pressable>
         )}
-      </View>
+      </View>}
 
       <ScrollView
         style={{ flex: 1 }}

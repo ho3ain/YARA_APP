@@ -138,6 +138,7 @@ export const Routes = {
     AddCareRecipient: "Treatment.AddCareRecipient",
     SelectMedicationUnit: "Treatment.SelectMedicationUnit",
     MedicationCondition: "Treatment.MedicationCondition",
+    MedicationConditionSearch: "Treatment.MedicationConditionSearch",
 
     SelectMeasurement: "Treatment.SelectMeasurement",
     MeasurementConfiguration: "Treatment.MeasurementConfiguration",
