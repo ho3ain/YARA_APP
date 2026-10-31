@@ -73,6 +73,11 @@ const PLAN: MedicationPlanResponse = {
   updated_at: "2026-09-01T00:00:00Z",
 };
 
+test("adopts a thirty-minute server plan as half an hour without changing it", () => {
+  const plan = { ...PLAN, plan_type: "interval", frequency_count: 30, frequency_unit: "minute", time_of_day: ["09:00:00"], weekend_days: null, weekend_time_of_day: null } as MedicationPlanResponse;
+  expect(buildDraftFromServerMedication(PM, plan, { name: "خودم", isSelf: true }, null)?.interval).toEqual({ unit: "hour", value: 0.5 });
+});
+
 function fakeApi(
   overrides: Partial<MedicationAdoptionApi> = {},
 ): MedicationAdoptionApi {

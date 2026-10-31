@@ -20,8 +20,8 @@ function CycleSession({ onDays, offDays, onClose, onConfirm }: Omit<Props, "visi
   const [off, setOff] = useState<number | null>(() => valid(offDays));
   return <View style={styles.body}>
     <View style={styles.wheels}>
-      <Wheel title="روزهای مصرف" value={on} onChange={setOn} />
-      <Wheel title="روزهای استراحت" value={off} onChange={setOff} />
+      <MedicationValueWheel title="روزهای مصرف" values={DAYS} value={on} onChange={setOn} unit="روز" />
+      <MedicationValueWheel title="روزهای استراحت" values={DAYS} value={off} onChange={setOff} unit="روز" />
     </View>
     {on === null || off === null ? <AppText variant="bodySm" color="secondary" align="center">برای تغییر مقدار قبلی، یک عدد بین ۱ تا ۳۶۵ انتخاب کنید.</AppText> : null}
     <View style={styles.footer}>
@@ -30,21 +30,21 @@ function CycleSession({ onDays, offDays, onClose, onConfirm }: Omit<Props, "visi
     </View>
   </View>;
 }
-function Wheel({ title, value, onChange }: { title: string; value: number | null; onChange: (value: number) => void }) {
+export function MedicationValueWheel({ title, values, value, onChange, unit }: { title: string; values: number[]; value: number | null; onChange: (value: number) => void; unit: string }) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
   const list = useRef<FlatList<number>>(null);
   const interacted = useRef(false);
   const height = theme.accessibility.touchTarget;
-  const choose = (number: number) => { const next = Math.max(1, Math.min(365, number)); onChange(next); list.current?.scrollToOffset({ offset: (next - 1) * height, animated: (theme.motion.normal as number) !== 0 }); };
+  const choose = (index: number) => { const i = Math.max(0, Math.min(values.length - 1, index)); onChange(values[i]); list.current?.scrollToOffset({ offset: i * height, animated: (theme.motion.normal as number) !== 0 }); };
   return <View style={styles.wheelColumn}>
     <AppText variant="bodySm" weight="semibold" align="center">{title}</AppText>
     <View style={[styles.wheelFrame, { height: height * 3 }]}>
       <View pointerEvents="none" style={[styles.highlight, { top: height, height }]} />
-      <FlatList ref={list} data={DAYS} keyExtractor={item => String(item)} initialScrollIndex={(value ?? 1) - 1} getItemLayout={(_, index) => ({ length: height, offset: height * index, index })} showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast" contentContainerStyle={{ paddingVertical: height }}
-        onScrollBeginDrag={() => { interacted.current = true; }} onScroll={event => { if (value === null && !interacted.current) return; const next = Math.max(1, Math.min(365, Math.round(event.nativeEvent.contentOffset.y / height) + 1)); if (next !== value) onChange(next); }} scrollEventThrottle={16}
-        accessibilityRole="adjustable" accessibilityLabel={title} accessibilityValue={{ min: 1, max: 365, now: value ?? undefined, text: value === null ? "انتخاب نشده" : `${toPersianDigits(value)} روز` }} accessibilityActions={[{ name: "increment", label: "افزایش" }, { name: "decrement", label: "کاهش" }]} onAccessibilityAction={event => { if (event.nativeEvent.actionName === "increment") choose((value ?? 0) + 1); if (event.nativeEvent.actionName === "decrement") choose((value ?? 2) - 1); }}
-        renderItem={({ item }) => <Pressable onPress={() => choose(item)} style={[styles.wheelItem, { height }]} accessibilityLabel={`${title}: ${toPersianDigits(item)} روز`}><AppText variant={item === value ? "headingLg" : "bodyMd"} color={item === value ? "primary" : "tertiary"} align="center">{toPersianDigits(item)}</AppText></Pressable>} />
+      <FlatList ref={list} data={values} keyExtractor={item => String(item)} initialScrollIndex={Math.max(0, values.indexOf(value ?? values[0]))} getItemLayout={(_, index) => ({ length: height, offset: height * index, index })} showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast" contentContainerStyle={{ paddingVertical: height }}
+        onScrollBeginDrag={() => { interacted.current = true; }} onScroll={event => { if (value === null && !interacted.current) return; const next = values[Math.max(0, Math.min(values.length - 1, Math.round(event.nativeEvent.contentOffset.y / height)))]; if (next !== value) onChange(next); }} scrollEventThrottle={16}
+        accessibilityRole="adjustable" accessibilityLabel={title} accessibilityValue={{ min: values[0], max: values[values.length - 1], now: value ?? undefined, text: value === null ? "انتخاب نشده" : `${toPersianDigits(value)} ${unit}` }} accessibilityActions={[{ name: "increment", label: "افزایش" }, { name: "decrement", label: "کاهش" }]} onAccessibilityAction={event => { const index = values.indexOf(value ?? values[0]); if (event.nativeEvent.actionName === "increment") choose(index + 1); if (event.nativeEvent.actionName === "decrement") choose(index - 1); }}
+        renderItem={({ item, index }) => <Pressable onPress={() => choose(index)} style={[styles.wheelItem, { height }]} accessibilityLabel={`${title}: ${toPersianDigits(item)} ${unit}`}><AppText variant={item === value ? "headingLg" : "bodyMd"} color={item === value ? "primary" : "tertiary"} align="center">{toPersianDigits(item)}</AppText></Pressable>} />
     </View>
   </View>;
 }

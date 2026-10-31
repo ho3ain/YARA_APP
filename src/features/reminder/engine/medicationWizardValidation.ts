@@ -175,7 +175,7 @@ export function validateStep3(draft: MedicationWizardDraft): WizardStepErrors {
     const limits = INTERVAL_LIMITS[cfg.unit];
     if (!limits) {
       errors.interval = "واحد فاصله معتبر نیست";
-    } else if (!Number.isInteger(cfg.value) || cfg.value < limits.min || cfg.value > limits.max) {
+    } else if (!(cfg.unit === "hour" && cfg.value === 0.5) && (!Number.isInteger(cfg.value) || cfg.value < limits.min || cfg.value > limits.max)) {
       errors.interval = `فاصله باید عدد صحیح بین ${limits.min} تا ${limits.max} ${limits.unitLabel} باشد`;
     }
   } else if (draft.advancedKind === "multipleTimes") {

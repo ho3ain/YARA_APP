@@ -235,7 +235,8 @@ export function buildDraftFromServerMedication(
       draft.times = times;
       break;
     case "interval": {
-      const unit = plan.frequency_unit;
+      const unit = plan.frequency_unit === "minute" && plan.frequency_count === 30 ? "hour" : plan.frequency_unit;
+      const value = plan.frequency_unit === "minute" && plan.frequency_count === 30 ? 0.5 : plan.frequency_count;
       if (
         !plan.frequency_count ||
         plan.frequency_count < 1 ||
@@ -246,7 +247,7 @@ export function buildDraftFromServerMedication(
       }
       draft.frequencyMode = "advanced";
       draft.advancedKind = "interval";
-      draft.interval = { unit, value: plan.frequency_count };
+      draft.interval = { unit, value: value! };
       draft.times = times;
       break;
     }

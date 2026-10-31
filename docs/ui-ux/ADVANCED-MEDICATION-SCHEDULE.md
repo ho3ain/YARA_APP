@@ -7,3 +7,11 @@
 - The multiple-times option retains its three-times-daily default; existing configured values are not overwritten. Quantity dialogs use a larger number and a soft surface. Existing validators, mapping, API and reminders remain in place.
 - Prior unresolved multi-condition and PRN manual-intake limitations remain outside this task.
 - Verification: TypeScript and changed-source ESLint passed; full Jest 177 suites / 1550 tests passed. UI guardrail still reports the pre-existing `medicationManagementShared.tsx:199` spacing violation. Wheel gestures, layout, and dark mode were not verified on physical devices.
+
+## Wheel intervals and review (2026-10-31)
+
+The advanced interval wheel offers half an hour and whole hours 1–12, days 1–365, months 1–12. Existing hour values above 12 are retained unless the patient explicitly chooses a replacement. The daily-count and cycle controls use the same accessible wheel pattern. The review uses the patient's actual preview local date/time, formats a Jalali date and Persian clock, and preserves the local-first preview fallback.
+
+Half an hour is stored in the wizard as 0.5 hour but transmitted and persisted as integer 30 with unit `minute`. Deploy the accompanying backend contract change before distributing this app; older servers reject it, and older clients cannot safely adopt/edit it. This is an interval, not a fractional dose. The existing OS notification budget is shared and finite; the UI warns that continuous delivery is not guaranteed, particularly offline. Confirm actual device scheduling, server/database integration, rollout compatibility and delivery before release; none was exercised here.
+
+Verification: targeted UI/local/adoption/navigation tests passed (82 tests), backend contract/mapper tests passed (23 tests), TypeScript app and backend build checks passed. A full app run had one unrelated progress-dashboard timing failure; the same suite passed when rerun alone. UI guardrails report only the pre-existing medicationManagementShared.tsx spacing issue. Review screen ESLint still reports its pre-existing synchronous-effect-state rule. No device, staging or screenshot verification was performed.

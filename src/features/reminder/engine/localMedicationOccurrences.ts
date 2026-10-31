@@ -251,8 +251,8 @@ function generateInterval(
   if (effectiveFrom.getTime() > to.getTime()) return [];
 
   let step = 0;
-  if (unit === "hour") {
-    const intervalMs = count * 60 * 60 * 1000;
+  if (unit === "hour" || unit === "minute") {
+    const intervalMs = count * (unit === "minute" ? 60 * 1000 : 60 * 60 * 1000);
     step = Math.max(
       0,
       Math.floor((effectiveFrom.getTime() - anchor.getTime()) / intervalMs),
@@ -271,8 +271,8 @@ function generateInterval(
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
     const amount = count * step;
     let candidate: Date;
-    if (unit === "hour") {
-      candidate = new Date(anchor.getTime() + amount * 60 * 60 * 1000);
+    if (unit === "hour" || unit === "minute") {
+      candidate = new Date(anchor.getTime() + amount * (unit === "minute" ? 60 * 1000 : 60 * 60 * 1000));
     } else if (unit === "day") {
       candidate = zonedWallTimeToUtc(
         { ...addDays(startDate, amount), ...anchorTime },

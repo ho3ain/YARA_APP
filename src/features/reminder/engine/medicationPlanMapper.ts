@@ -26,7 +26,7 @@ export type MedicationPlanTypeValue =
   | "specific_days"
   | "cyclic";
 
-export type MedicationIntervalUnitValue = "hour" | "day" | "month";
+export type MedicationIntervalUnitValue = "minute" | "hour" | "day" | "month";
 
 /** Payload for POST /medication/my/plans/schedule-preview. */
 export interface MedicationSchedulePreviewRequest {
@@ -169,8 +169,9 @@ export function buildSchedulePayload(
       case "interval": {
         if (!draft.interval) return null;
         base.plan_type = "interval";
-        base.frequency_count = draft.interval.value;
-        base.frequency_unit = draft.interval.unit;
+        const isHalfHour = draft.interval.unit === "hour" && draft.interval.value === 0.5;
+        base.frequency_count = isHalfHour ? 30 : draft.interval.value;
+        base.frequency_unit = isHalfHour ? "minute" : draft.interval.unit;
         return base;
       }
       case "multipleTimes": {

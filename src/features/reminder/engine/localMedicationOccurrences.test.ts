@@ -27,6 +27,11 @@ function gen(
   ).map((date) => date.toISOString());
 }
 
+test("half-hour intervals generate true thirty-minute local occurrences", () => {
+  const results = nextLocalMedicationOccurrences({ plan_type: "interval", start_date: "2026-09-01", time_of_day: ["08:00"], frequency_count: 30, frequency_unit: "minute" }, "Asia/Tehran", new Date("2026-09-01T04:30:00Z"), 3);
+  expect(results.map(d => d.toISOString())).toEqual(["2026-09-01T04:30:00.000Z", "2026-09-01T05:00:00.000Z", "2026-09-01T05:30:00.000Z"]);
+});
+
 describe("generateLocalMedicationOccurrences", () => {
   it("once daily keeps the exact Tehran wall time", () => {
     expect(

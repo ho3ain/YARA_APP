@@ -326,7 +326,7 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     fireEvent.press(screen.getByLabelText("هر چند روز"));
     expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "day", value: 3 });
     fireEvent.press(screen.getByLabelText("فاصله تکرار: هر ۳ روز"));
-    fireEvent.changeText(screen.getByLabelText("مقدار فاصله زمانی"), "2");
+    fireEvent.scroll(screen.getAllByLabelText("فاصله زمانی").find(node => node.props.accessibilityRole === "adjustable")!, { nativeEvent: { contentOffset: { y: lightTheme.accessibility.touchTarget, x: 0 }, layoutMeasurement: { width: 150, height: 132 }, contentSize: { width: 150, height: 16100 } } });
     fireEvent.press(screen.getByLabelText("تأیید فاصله زمانی"));
     fireEvent.press(screen.getByLabelText("هر چند ماه"));
     expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "month", value: 1 });
@@ -336,6 +336,26 @@ describe("MedicationWizardAdvancedScreen (step 3 — one of 4 cards)", () => {
     fireEvent.press(screen.getByLabelText("هر چند روز"));
     expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "day", value: 2 });
     expect(screen.queryByText("فاصله را مشخص کنید")).toBeNull();
+  });
+
+  it("selects half an hour and sends an integer thirty-minute schedule", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: "interval", interval: { unit: "hour", value: 6 } });
+    render(<MedicationWizardAdvancedScreen />);
+    fireEvent.press(screen.getByLabelText("فاصله تکرار: هر ۶ ساعت"));
+    fireEvent.scroll(screen.getAllByLabelText("فاصله زمانی").find(node => node.props.accessibilityRole === "adjustable")!, { nativeEvent: { contentOffset: { y: 0, x: 0 }, layoutMeasurement: { width: 150, height: 132 }, contentSize: { width: 150, height: 700 } } });
+    fireEvent.press(screen.getByLabelText("تأیید فاصله زمانی"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 0.5 });
+    expect(buildSchedulePayload(useMedicationWizardStore.getState().draft)).toMatchObject({ frequency_count: 30, frequency_unit: "minute" });
+    expect(screen.getByLabelText("ادامه").props.accessibilityState.disabled).toBe(false);
+  });
+
+  it("does not overwrite a legacy interval outside the new wheel range", () => {
+    seedWizard({ frequencyMode: "advanced", advancedKind: "interval", interval: { unit: "hour", value: 24 } });
+    render(<MedicationWizardAdvancedScreen />);
+    fireEvent.press(screen.getByLabelText("فاصله تکرار: هر ۲۴ ساعت"));
+    expect(screen.getByLabelText("تأیید فاصله زمانی").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("لغو"));
+    expect(useMedicationWizardStore.getState().draft.interval).toEqual({ unit: "hour", value: 24 });
   });
 
   it("sets the requested six-hour default on first explicit unit selection", () => {
@@ -677,7 +697,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
       ).toBeTruthy(),
     );
     await waitFor(() =>
-      expect(screen.getByText(/2026-09-01 — 09:00/)).toBeTruthy(),
+      expect(screen.getByText(/سه‌شنبه ۱۰ شهریور ۱۴۰۵ - ۰۹:۰۰/)).toBeTruthy(),
     );
     expect(screen.getByText("تایم‌زون: Asia/Tehran")).toBeTruthy();
     unmount();
@@ -686,7 +706,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     (medicationApi.previewMedicationSchedule as jest.Mock).mockClear();
     render(<MedicationWizardReviewScreen />);
     await waitFor(() =>
-      expect(screen.getByText(/2026-09-01 — 21:00/)).toBeTruthy(),
+      expect(screen.getByText(/سه‌شنبه ۱۰ شهریور ۱۴۰۵ - ۲۱:۰۰/)).toBeTruthy(),
     );
   });
 

@@ -11,8 +11,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
 import { MedicationDetailRow } from "../../components/medication/MedicationDetailRow";
-import { MedicationCycleDialog } from "../../components/medication/MedicationCycleDialog";
-import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
+import { Dialog } from "@/src/components/ui/Dialog";
+import { MedicationCycleDialog, MedicationValueWheel } from "../../components/medication/MedicationCycleDialog";
 import { INTERVAL_LIMITS, MULTIPLE_TIMES_MAX, MULTIPLE_TIMES_MIN, PERSIAN_WEEK, validateStep3 } from "../../engine/medicationWizardValidation";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
 import type { WizardAdvancedKind, WizardIntervalUnit } from "../../types/medicationWizard.types";
@@ -46,8 +46,7 @@ export function MedicationWizardAdvancedScreen() {
   const limits = intervalUnit ? INTERVAL_LIMITS[intervalUnit] : INTERVAL_LIMITS.hour;
   const title = field === "interval" ? "فاصله زمانی" : "تعداد دفعات روزانه";
   const value = field === "interval" ? cfg?.value ?? limits.min : draft.multipleTimes?.timesCount ?? MULTIPLE_TIMES_MIN;
-  const min = field === "multiple" ? MULTIPLE_TIMES_MIN : 1;
-  const max = field === "interval" ? limits.max : MULTIPLE_TIMES_MAX;
+  const choices = field === "multiple" ? Array.from({ length: MULTIPLE_TIMES_MAX - MULTIPLE_TIMES_MIN + 1 }, (_, i) => i + MULTIPLE_TIMES_MIN) : intervalUnit === "hour" ? [0.5, ...Array.from({ length: 12 }, (_, i) => i + 1)] : Array.from({ length: intervalUnit === "month" ? 12 : 365 }, (_, i) => i + 1);
   const confirm = (number: number) => {
     if (field === "interval" && intervalUnit) setInterval({ unit: intervalUnit, value: number });
     else if (field === "multiple") setMultipleTimes({ timesCount: number });
@@ -65,6 +64,7 @@ export function MedicationWizardAdvancedScreen() {
           {(["hour", "day", "month"] as const).map(unit => <Pressable key={unit} accessibilityRole="radio" accessibilityLabel={labels[unit]} accessibilityState={{ checked: intervalUnit === unit }} onPress={() => { const prior = draft.intervalValues?.[unit] ?? (cfg?.unit === unit ? cfg.value : INTERVAL_DEFAULTS[unit]); setInterval({ unit, value: prior }); }} style={[styles.unitChip, intervalUnit === unit && styles.unitChipActive]}><AppText variant="bodySm" weight="medium" style={intervalUnit === unit ? styles.unitTextActive : styles.unitText}>{labels[unit]}</AppText></Pressable>)}
         </View>
         {intervalUnit ? <MedicationDetailRow label="فاصله تکرار" value={`هر ${toPersianDigits(cfg!.value)} ${limits.unitLabel}`} onPress={() => setField("interval")} /> : null}
+        {intervalUnit === "hour" && cfg?.value === 0.5 ? <AppText variant="bodySm" color="secondary" align="right">به‌دلیل محدودیت تعداد اعلان‌های دستگاه، دریافت همهٔ یادآورها در فاصله‌های طولانی بدون باز کردن برنامه تضمین نمی‌شود.</AppText> : null}
       </>)}
       {card("multipleTimes", "چندین بار در روز", "مصرف دارو چند مرتبه در هر روز", <MedicationDetailRow label="تعداد دفعات" value={`${toPersianDigits(draft.multipleTimes?.timesCount ?? MULTIPLE_TIMES_MIN)} بار در روز`} onPress={() => setField("multiple")} />)}
       {card("specificDays", "روزهای مشخص هفته", "مصرف دارو در روزهای انتخابی هفته", <>
@@ -74,9 +74,24 @@ export function MedicationWizardAdvancedScreen() {
         <MedicationDetailRow label="چرخهٔ مصرف" value={draft.cyclic?.onDays != null && draft.cyclic?.offDays != null ? `${toPersianDigits(draft.cyclic.onDays)} روز مصرف، ${toPersianDigits(draft.cyclic.offDays)} روز استراحت` : "تنظیم چرخه"} onPress={() => setCycleOpen(true)} />
       </>)}
     </View>
-    <MedicationQuantityDialog visible={field !== null} title={title} value={value} minimum={min} maximum={max} unit={field === "interval" ? limits.unitLabel : "بار"} allowInput onClose={() => setField(null)} onConfirm={confirm} />
+    <AdvancedWheelDialog visible={field !== null} title={title} value={value} choices={choices} unit={field === "interval" ? limits.unitLabel : "بار"} onClose={() => setField(null)} onConfirm={confirm} />
     <MedicationCycleDialog visible={cycleOpen} onDays={draft.cyclic?.onDays} offDays={draft.cyclic?.offDays} onClose={() => setCycleOpen(false)} onConfirm={(onDays, offDays) => { setCyclic({ ...(draft.cyclic ?? {}), onDays, offDays }); setCycleOpen(false); }} />
   </ReminderScreenLayout>;
+}
+function AdvancedWheelDialog({ visible, title, value, choices, unit, onClose, onConfirm }: { visible: boolean; title: string; value: number; choices: number[]; unit: string; onClose: () => void; onConfirm: (value: number) => void }) {
+  return <Dialog visible={visible} title={title} onClose={onClose}>{visible ? <AdvancedWheelSession title={title} value={value} choices={choices} unit={unit} onClose={onClose} onConfirm={onConfirm} /> : null}</Dialog>;
+}
+function AdvancedWheelSession({ title, value, choices, unit, onClose, onConfirm }: { title: string; value: number; choices: number[]; unit: string; onClose: () => void; onConfirm: (value: number) => void }) {
+  const theme = useAppTheme();
+  const [selected, setSelected] = useState<number | null>(() => choices.includes(value) ? value : null);
+  return <View style={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md, gap: theme.spacing.md }}>
+    <MedicationValueWheel title={title} values={choices} value={selected} onChange={setSelected} unit={unit} />
+    {selected === null ? <AppText variant="bodySm" color="secondary" align="center">برای تغییر مقدار قبلی، یک مقدار جدید انتخاب کنید.</AppText> : null}
+    <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing.xl, padding: theme.spacing.md }}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="لغو"><AppText color="error" weight="semibold">لغو</AppText></Pressable>
+      <Pressable onPress={() => { if (selected !== null) onConfirm(selected); }} accessibilityRole="button" accessibilityLabel={`تأیید ${title}`} accessibilityState={{ disabled: selected === null }}><AppText weight="semibold" style={{ color: selected === null ? theme.colors.text.disabled : theme.colors.action.primary }}>تأیید</AppText></Pressable>
+    </View>
+  </View>;
 }
 function createStyles(theme: AppTheme) { return StyleSheet.create({
   heading: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.lg, gap: theme.spacing.xs },
@@ -85,5 +100,5 @@ function createStyles(theme: AppTheme) { return StyleSheet.create({
   unitChip: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: theme.accessibility.touchTarget, padding: theme.spacing.xs, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary, borderRadius: theme.radius.md, backgroundColor: theme.colors.background.surface },
   unitChipActive: { borderColor: theme.colors.action.primary, backgroundColor: theme.colors.action.primary },
   unitText: { color: theme.colors.text.primary, textAlign: "center" }, unitTextActive: { color: theme.colors.text.inverse, textAlign: "center" },
-  weekRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.xs }, weekBox: { width: "23%", minHeight: theme.accessibility.touchTarget, borderRadius: theme.radius.sm, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.surface }, weekBoxSelected: { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary },
+  weekRow: { alignItems: "center", gap: theme.spacing.xs }, weekBox: { width: "100%", minHeight: theme.accessibility.touchTarget, borderRadius: theme.radius.sm, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.surface }, weekBoxSelected: { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary },
 }); }

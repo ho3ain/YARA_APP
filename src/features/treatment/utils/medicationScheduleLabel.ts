@@ -12,6 +12,7 @@ import { padPersian, toPersianDigits } from "@/src/utils/digits";
  */
 
 const FREQUENCY_UNIT_LABELS: Record<string, string> = {
+  MINUTE: "دقیقه",
   HOUR: "ساعت",
   DAY: "روز",
   WEEK: "هفته",

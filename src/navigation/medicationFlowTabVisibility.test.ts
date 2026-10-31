@@ -8,7 +8,7 @@ function treatmentRoute(screen: string): Route<string> {
   } as unknown as Route<string>;
 }
 describe("medication step tab visibility", () => {
-  it.each([Routes.Treatment.SelectMedication, Routes.Treatment.MedicationRecipient, Routes.Treatment.AddCareRecipient, Routes.Reminder.Frequency, Routes.Reminder.Advanced, Routes.Reminder.MedicationDetails, Routes.Reminder.Inventory, Routes.Treatment.MedicationCondition, Routes.Treatment.MedicationConditionSearch])("hides on %s", (screen) => {
+  it.each([Routes.Treatment.SelectMedication, Routes.Treatment.MedicationRecipient, Routes.Treatment.AddCareRecipient, Routes.Reminder.Frequency, Routes.Reminder.Advanced, Routes.Reminder.MedicationReview, Routes.Reminder.MedicationDetails, Routes.Reminder.Inventory, Routes.Treatment.MedicationCondition, Routes.Treatment.MedicationConditionSearch])("hides on %s", (screen) => {
     expect(hidesTabBarForMedicationStep(treatmentRoute(screen))).toBe(true);
   });
   it("restores the bar when navigating back or entering another screen", () => {

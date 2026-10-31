@@ -5,12 +5,13 @@ import { useNavigation } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { toPersianDigits } from "@/src/utils/digits";
 
 import { AppText } from "@/src/components/ui/AppText";
 import {
-  formatJalaliDisplayDate,
-  isoDateToCalendarDate,
+  formatJalaliDayFa,
 } from "@/src/shared/calendar/jalaliDate";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -83,12 +84,12 @@ function frequencySummary(draft: ReturnType<typeof useMedicationWizardStore.getS
           const label =
             unit === "hour" ? "ساعت" : unit === "day" ? "روز" : "ماه";
           return draft.interval
-            ? `هر ${draft.interval.value} ${label} یک بار`
+            ? `هر ${toPersianDigits(draft.interval.value)} ${label} یک بار`
             : "فاصله زمانی";
         }
         case "multipleTimes":
           return draft.multipleTimes
-            ? `${draft.multipleTimes.timesCount} بار در روز`
+            ? `${toPersianDigits(draft.multipleTimes.timesCount)} بار در روز`
             : "چندین بار در روز";
         case "specificDays": {
           const days = draft.specificDays?.days ?? [];
@@ -100,7 +101,7 @@ function frequencySummary(draft: ReturnType<typeof useMedicationWizardStore.getS
         case "cyclic":
           return draft.cyclic?.onDays !== undefined &&
             draft.cyclic?.offDays !== undefined
-            ? `چرخه ${draft.cyclic.onDays} روز روشن / ${draft.cyclic.offDays} روز خاموش`
+            ? `چرخه ${toPersianDigits(draft.cyclic.onDays)} روز روشن / ${toPersianDigits(draft.cyclic.offDays)} روز خاموش`
             : "چرخه‌ای";
         default:
           return "برنامه پیشرفته";
@@ -125,6 +126,7 @@ export function MedicationWizardReviewScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const { height: windowHeight } = useWindowDimensions();
 
   const { draft, resetWizard, editingLocalReminderId } =
     useMedicationWizardStore();
@@ -325,6 +327,7 @@ export function MedicationWizardReviewScreen() {
   return (
     <ReminderScreenLayout
       onBack={() => navigation.goBack()}
+      title="مرور برنامه"
       footer={
         <View style={styles.footer}>
           {submitError && (
@@ -341,6 +344,7 @@ export function MedicationWizardReviewScreen() {
                 ? "ذخیرهٔ ویرایش برنامه دارویی"
                 : "ثبت برنامه دارویی"
             }
+            variant="secondary"
             loading={submitting}
             disabled={!canSubmit}
             onPress={handleSubmit}
@@ -350,16 +354,20 @@ export function MedicationWizardReviewScreen() {
       }
     >
       <View style={styles.scroll}>
-        <AppText variant="headingMd" style={styles.title}>
-          مرور برنامه
-        </AppText>
+        <View style={[styles.sea, { height: windowHeight * 0.3 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Svg width="100%" height="100%" viewBox="0 0 400 240" preserveAspectRatio="none">
+            <Path d="M0 0 H400 V152 C320 112 250 200 160 160 C90 128 45 160 0 145 Z" fill={theme.colors.header.primary.from} />
+            <Path d="M0 0 H400 V115 C310 180 240 95 150 130 C90 155 45 95 0 115 Z" fill={theme.colors.header.primary.to} />
+            <Path d="M0 0 H400 V72 C320 40 250 110 165 75 C100 48 40 100 0 68 Z" fill={theme.colors.header.secondary.to} />
+          </Svg>
+        </View>
 
         <View style={styles.card}>
           <View style={styles.row}>
             <AppText variant="bodySm" color="secondary">
               دارو
             </AppText>
-            <AppText variant="bodyMd">
+            <AppText variant="bodyMd" style={styles.rowValue}>
               {med?.medicationName ?? "—"}
               {dose ? ` — هر دوز ${dose}` : ""}
             </AppText>
@@ -368,7 +376,7 @@ export function MedicationWizardReviewScreen() {
             <AppText variant="bodySm" color="secondary">
               گیرنده
             </AppText>
-            <AppText variant="bodyMd">
+            <AppText variant="bodyMd" style={styles.rowValue}>
               {draft.recipient?.name ?? "—"}
             </AppText>
           </View>
@@ -376,17 +384,15 @@ export function MedicationWizardReviewScreen() {
             <AppText variant="bodySm" color="secondary">
               الگو
             </AppText>
-            <AppText variant="bodyMd">{frequencySummary(draft)}</AppText>
+            <AppText variant="bodyMd" style={styles.rowValue}>{frequencySummary(draft)}</AppText>
           </View>
           {draft.startDate && (!isPrn || draft.endDate) && (
             <View style={styles.row}>
               <AppText variant="bodySm" color="secondary">
                 شروع
               </AppText>
-              <AppText variant="bodyMd">
-                {formatJalaliDisplayDate(
-                  draft.startDate ? isoDateToCalendarDate(draft.startDate) : undefined,
-                )}
+              <AppText variant="bodyMd" style={styles.rowValue}>
+                {formatJalaliDayFa(draft.startDate)}
               </AppText>
             </View>
           )}
@@ -395,8 +401,8 @@ export function MedicationWizardReviewScreen() {
               <AppText variant="bodySm" color="secondary">
                 پایان
               </AppText>
-              <AppText variant="bodyMd">
-                {formatJalaliDisplayDate(isoDateToCalendarDate(draft.endDate))}
+              <AppText variant="bodyMd" style={styles.rowValue}>
+                {formatJalaliDayFa(draft.endDate)}
               </AppText>
             </View>
           ) : null}
@@ -405,8 +411,8 @@ export function MedicationWizardReviewScreen() {
               <AppText variant="bodySm" color="secondary">
                 ساعت‌ها
               </AppText>
-              <AppText variant="bodyMd">
-                {[...draft.times].sort().join("، ")}
+              <AppText variant="bodyMd" style={styles.rowValue}>
+                {toPersianDigits([...draft.times].sort().join("، "))}
               </AppText>
             </View>
           )}
@@ -415,7 +421,7 @@ export function MedicationWizardReviewScreen() {
               <AppText variant="bodySm" color="secondary">
                 آخرهفته
               </AppText>
-              <AppText variant="bodyMd">
+              <AppText variant="bodyMd" style={styles.rowValue}>
                 {draft.weekendOverride.days
                   .map(
                     (day) =>
@@ -440,9 +446,9 @@ export function MedicationWizardReviewScreen() {
             <AppText variant="bodySm" color="secondary">
               موجودی
             </AppText>
-            <AppText variant="bodyMd">
+            <AppText variant="bodyMd" style={styles.rowValue}>
               {draft.inventory.enabled
-                ? `موجودی ${draft.inventory.currentQuantity} — هشدار زیر ${draft.inventory.lowStockThreshold}`
+                ? `موجودی ${toPersianDigits(draft.inventory.currentQuantity)} — هشدار زیر ${toPersianDigits(draft.inventory.lowStockThreshold)}`
                 : "پیگیری نمی‌شود"}
             </AppText>
           </View>
@@ -450,7 +456,7 @@ export function MedicationWizardReviewScreen() {
             <AppText variant="bodySm" color="secondary">
               دلیل مصرف
             </AppText>
-            <AppText variant="bodyMd">
+            <AppText variant="bodyMd" style={styles.rowValue}>
               {draft.condition.state === "CATALOG"
                 ? draft.condition.conditionName ?? "گزینه فهرست"
                 : draft.condition.state === "OTHER"
@@ -501,19 +507,14 @@ export function MedicationWizardReviewScreen() {
                     { borderColor: theme.colors.border.secondary },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.doseIndex,
-                      { backgroundColor: theme.colors.action.primarySoft },
-                    ]}
-                  >
-                    <AppText style={{ color: theme.colors.action.primary }}>
-                      {d.sequence}
+                  <View style={styles.doseIndex}>
+                    <AppText variant="captionSm" color="secondary">
+                      {toPersianDigits(d.sequence)}
                     </AppText>
                   </View>
                   <View style={styles.doseText}>
                     <AppText variant="bodyMd">
-                      {d.weekday} {d.local_date} — {d.local_time.slice(0, 5)}
+                      {formatPreviewDoseDate(d.local_date, d.local_time)}
                     </AppText>
                     {d.dose && (
                       <AppText variant="bodySm" color="secondary">
@@ -534,26 +535,32 @@ export function MedicationWizardReviewScreen() {
   );
 }
 
+export function formatPreviewDoseDate(localDate: string, localTime: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate);
+  if (!parts) return "—";
+  const weekday = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"][new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))).getUTCDay()];
+  return `${weekday} ${formatJalaliDayFa(localDate) ?? "—"} - ${toPersianDigits(localTime.slice(0, 5))}`;
+}
+
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     scroll: {
       gap: theme.spacing.md,
       padding: theme.spacing.md,
     },
-    title: {
-      color: theme.colors.text.primary,
-    },
+    sea: { overflow: "hidden", borderRadius: theme.radius.lg },
     card: {
-      backgroundColor: theme.colors.background.secondary,
+      backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
       padding: theme.spacing.md,
       gap: theme.spacing.sm,
     },
     row: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       gap: theme.spacing.md,
     },
+    rowValue: { flexShrink: 1, textAlign: "left" },
     previewTitle: {
       color: theme.colors.text.primary,
     },
@@ -562,17 +569,14 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
     },
     doseRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
-      borderWidth: 1,
-      borderRadius: theme.radius.md,
+      borderBottomWidth: theme.borders.thin,
       padding: theme.spacing.sm,
     },
     doseIndex: {
-      width: 28,
-      height: 28,
-      borderRadius: theme.radius.lg,
+      width: theme.spacing.xl,
       alignItems: "center",
       justifyContent: "center",
     },
