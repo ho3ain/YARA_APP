@@ -1,607 +1,93 @@
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-
-import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
-import { Collapse } from "@/src/components/motion/Collapse";
-import { Dialog } from "@/src/components/ui/Dialog";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { AnimatedSwitchCard } from "@/src/components/motion/AnimatedSwitchCard";
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { AppTheme } from "@/src/theme/types";
+import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-
+import { toPersianDigits } from "@/src/utils/digits";
 import { ReminderScreenLayout } from "../../forms/ui/layout/ReminderScreenLayout";
-import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
-import {
-  CYCLIC_PHASE_MAX_DAYS,
-  INTERVAL_LIMITS,
-  MULTIPLE_TIMES_MAX,
-  MULTIPLE_TIMES_MIN,
-  PERSIAN_WEEK,
-  validateStep3,
-} from "../../engine/medicationWizardValidation";
+import { MedicationDetailRow } from "../../components/medication/MedicationDetailRow";
+import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
+import { CYCLIC_PHASE_MAX_DAYS, INTERVAL_LIMITS, MULTIPLE_TIMES_MAX, MULTIPLE_TIMES_MIN, PERSIAN_WEEK, validateStep3 } from "../../engine/medicationWizardValidation";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
-import {
-  WizardAdvancedKind,
-  WizardIntervalUnit,
-} from "../../types/medicationWizard.types";
+import type { WizardAdvancedKind, WizardIntervalUnit } from "../../types/medicationWizard.types";
 
-type NavigationProp = NativeStackNavigationProp<
-  TreatmentStackParamList,
-  typeof Routes.Reminder.Advanced
->;
+type NavigationProp = NativeStackNavigationProp<TreatmentStackParamList, typeof Routes.Reminder.Advanced>;
+type Field = "interval" | "multiple" | "specificTimes" | "onDays" | "offDays" | "cyclicTimes";
 
-type ModalKind =
-  | "interval"
-  | "multipleTimes"
-  | "cyclic"
-  | "specificDaysTimes"
-  | "cyclicTimes"
-  | null;
-
-type CyclicField = "onDays" | "offDays";
-
-/**
- * Step 3 — advanced schedule. Exactly ONE of the four cards is active:
- *  - INTERVAL: every X hours/days/months (X via modal)
- *  - MULTIPLE TIMES DAILY: 3..10 administrations (count via modal)
- *  - SPECIFIC DAYS: 7 weekday boxes in one row (شنبه → جمعه), 1..7,
- *    with 1..10 explicit times on each selected day
- *  - CYCLIC: ON and OFF phases entered independently (no fixed total;
- *    21/7 is a 28-day cycle), with 1..10 explicit times on each ON day
- */
 export function MedicationWizardAdvancedScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-
-  const { draft, setAdvancedKind, setInterval, setMultipleTimes, setSpecificDays, setCyclic, goToStep } =
-    useMedicationWizardStore();
-
-  const [openCard, setOpenCard] = useState<WizardAdvancedKind | null>(
-    draft.advancedKind,
-  );
-  const [modal, setModal] = useState<ModalKind>(null);
-  const [cyclicField, setCyclicField] = useState<CyclicField>("onDays");
-  const [numericInput, setNumericInput] = useState("");
-  const [numericError, setNumericError] = useState<string | null>(null);
-
-  const errors = validateStep3(draft);
-
-  const openNumericModal = (
-    kind: Exclude<ModalKind, null>,
-    current: number | undefined,
-    field?: CyclicField,
-  ) => {
-    if (field) setCyclicField(field);
-    setNumericInput(current !== undefined ? String(current) : "");
-    setNumericError(null);
-    setModal(kind);
+  const { draft, setAdvancedKind, clearAdvancedKind, setInterval, setMultipleTimes, setSpecificDays, setCyclic, goToStep } = useMedicationWizardStore();
+  const [intervalUnit, setIntervalUnit] = useState<WizardIntervalUnit | null>(draft.interval?.unit ?? null);
+  const [pendingUnit, setPendingUnit] = useState(false);
+  const [field, setField] = useState<Field | null>(null);
+  const cfg = draft.interval;
+  const currentUnit = intervalUnit && cfg?.unit === intervalUnit && !pendingUnit ? cfg : null;
+  const select = (kind: WizardAdvancedKind, enabled: boolean) => {
+    if (!enabled) { if (draft.advancedKind === kind) clearAdvancedKind(); return; }
+    if (kind === "multipleTimes" && !draft.multipleTimes) setMultipleTimes({ timesCount: MULTIPLE_TIMES_MIN });
+    else setAdvancedKind(kind);
   };
-
-  const confirmNumericModal = () => {
-    const value = Number(toLatinDigits(numericInput.trim()));
-    if (!Number.isInteger(value)) {
-      setNumericError("یک عدد صحیح وارد کنید");
-      return;
-    }
-    if (modal === "interval") {
-      const unit = draft.interval?.unit ?? "hour";
-      const limits = INTERVAL_LIMITS[unit];
-      if (value < limits.min || value > limits.max) {
-        setNumericError(
-          `فاصله باید بین ${toPersianDigits(limits.min)} تا ${toPersianDigits(limits.max)} ${limits.unitLabel} باشد`,
-        );
-        return;
-      }
-      setInterval({ unit, value });
-    } else if (modal === "multipleTimes") {
-      if (value < MULTIPLE_TIMES_MIN || value > MULTIPLE_TIMES_MAX) {
-        setNumericError(
-          `تعداد بارها باید بین ${toPersianDigits(MULTIPLE_TIMES_MIN)} تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
-        );
-        return;
-      }
-      setMultipleTimes({ timesCount: value });
-    } else if (modal === "specificDaysTimes") {
-      if (value < 1 || value > MULTIPLE_TIMES_MAX) {
-        setNumericError(
-          `تعداد بارها باید بین ۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
-        );
-        return;
-      }
-      setSpecificDays({
-        days: draft.specificDays?.days ?? [],
-        timesCount: value,
-      });
-    } else if (modal === "cyclicTimes") {
-      if (value < 1 || value > MULTIPLE_TIMES_MAX) {
-        setNumericError(
-          `تعداد بارها باید بین ۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)} باشد`,
-        );
-        return;
-      }
-      setCyclic({ ...(draft.cyclic ?? {}), timesCount: value });
-    } else if (modal === "cyclic") {
-      if (value < 1 || value > CYCLIC_PHASE_MAX_DAYS) {
-        setNumericError(
-          `این بازه باید بین ۱ تا ${toPersianDigits(CYCLIC_PHASE_MAX_DAYS)} روز باشد`,
-        );
-        return;
-      }
-      // The tapped cell determines the field. The other phase is preserved
-      // exactly as entered (or left explicitly incomplete) — never derived
-      // from a fixed total.
-      setCyclic({
-        ...(draft.cyclic ?? {}),
-        [cyclicField]: value,
-      });
-    }
-    setModal(null);
+  const toggleDay = (day: string) => {
+    const days = draft.specificDays?.days ?? [];
+    setSpecificDays({ days: days.includes(day) ? days.filter(value => value !== day) : [...days, day], timesCount: draft.specificDays?.timesCount });
   };
-
-  const toggleWeekday = (iso: string) => {
-    const current = draft.specificDays?.days ?? [];
-    const next = current.includes(iso)
-      ? current.filter((d) => d !== iso)
-      : [...current, iso];
-    setSpecificDays({
-      days: next,
-      timesCount: draft.specificDays?.timesCount,
-    });
+  const hasErrors = Object.keys(validateStep3(draft)).length > 0 || (draft.advancedKind === "interval" && pendingUnit);
+  const labels: Record<WizardIntervalUnit, string> = { hour: "هر چند ساعت", day: "هر چند روز", month: "هر چند ماه" };
+  const limits = intervalUnit ? INTERVAL_LIMITS[intervalUnit] : INTERVAL_LIMITS.hour;
+  const title = field === "interval" ? "فاصله زمانی" : field === "multiple" ? "تعداد دفعات روزانه" : field === "specificTimes" ? "تعداد دفعات در روز انتخاب‌شده" : field === "onDays" ? "روزهای مصرف" : field === "offDays" ? "روزهای استراحت" : "تعداد دفعات در روز مصرف";
+  const value = field === "interval" ? currentUnit?.value ?? limits.min : field === "multiple" ? draft.multipleTimes?.timesCount ?? MULTIPLE_TIMES_MIN : field === "specificTimes" ? draft.specificDays?.timesCount ?? 1 : field === "onDays" ? draft.cyclic?.onDays ?? 1 : field === "offDays" ? draft.cyclic?.offDays ?? 1 : draft.cyclic?.timesCount ?? 1;
+  const min = field === "multiple" ? MULTIPLE_TIMES_MIN : 1;
+  const max = field === "interval" ? limits.max : field === "onDays" || field === "offDays" ? CYCLIC_PHASE_MAX_DAYS : MULTIPLE_TIMES_MAX;
+  const confirm = (number: number) => {
+    if (field === "interval" && intervalUnit) { setInterval({ unit: intervalUnit, value: number }); setPendingUnit(false); }
+    else if (field === "multiple") setMultipleTimes({ timesCount: number });
+    else if (field === "specificTimes") setSpecificDays({ days: draft.specificDays?.days ?? [], timesCount: number });
+    else if (field === "onDays") setCyclic({ ...(draft.cyclic ?? {}), onDays: number });
+    else if (field === "offDays") setCyclic({ ...(draft.cyclic ?? {}), offDays: number });
+    else if (field === "cyclicTimes") setCyclic({ ...(draft.cyclic ?? {}), timesCount: number });
+    setField(null);
   };
-
-  const handleContinue = () => {
-    goToStep(4);
-    navigation.navigate(Routes.Reminder.MedicationDetails);
-  };
-
-  const card = (
-    kind: WizardAdvancedKind,
-    title: string,
-    body: React.ReactNode,
-  ) => (
-    <View key={kind}>
-      <AnimatedSelectionCard title={title} selected={draft.advancedKind === kind} onPress={() => {
-        setOpenCard(kind);
-        setAdvancedKind(kind);
-      }} />
-      <Collapse expanded={openCard === kind}>
-        <View style={styles.cardBody}>{body}</View>
-      </Collapse>
+  const card = (kind: WizardAdvancedKind, label: string, subtitle: string, body: React.ReactNode) => <AnimatedSwitchCard key={kind} title={label} subtitle={subtitle} selected={draft.advancedKind === kind} onChange={value => select(kind, value)}>{body}</AnimatedSwitchCard>;
+  return <ReminderScreenLayout title="برنامه پیشرفته" onBack={() => navigation.goBack()} onSubmit={() => { if (!hasErrors) { goToStep(4); navigation.navigate(Routes.Reminder.MedicationDetails); } }} submitLabel="ادامه" submitDisabled={hasErrors}>
+    <View style={styles.heading}>
+      {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
+      <AppText variant="headingMd" weight="bold" style={styles.title}>کدام‌یک از این گزینه‌ها با برنامهٔ مصرف داروی شما هماهنگ است؟</AppText>
     </View>
-  );
-
-  const intervalLimits = INTERVAL_LIMITS[draft.interval?.unit ?? "hour"];
-
-  return (
-    <ReminderScreenLayout
-      onBack={() => navigation.goBack()}
-      title="برنامه پیشرفته"
-      onSubmit={handleContinue}
-      submitLabel="ادامه"
-      submitDisabled={Object.keys(errors).length > 0}
-    >
-      <View style={styles.header}>
-
-        <AppText variant="bodyMd" color="secondary">
-          دقیقاً یکی از کارت‌ها را انتخاب و تکمیل کنید
-        </AppText>
-      </View>
-
-      <View style={styles.list}>
-        {card(
-          "interval",
-          "فاصله زمانی",
-          <>
-            <View style={styles.unitRow}>
-              {(Object.keys(INTERVAL_LIMITS) as WizardIntervalUnit[]).map(
-                (unit) => (
-                  <Pressable
-                    key={unit}
-                    onPress={() => {
-                      const value = draft.interval?.value;
-                      setAdvancedKind("interval");
-                      setInterval({
-                        unit,
-                        value:
-                          value &&
-                          value >= INTERVAL_LIMITS[unit].min &&
-                          value <= INTERVAL_LIMITS[unit].max
-                        ? value
-                        : INTERVAL_LIMITS[unit].min,
-                      });
-                    }}
-                    style={[
-                      styles.unitChip,
-                      (draft.interval?.unit ?? "hour") === unit &&
-                        styles.unitChipActive,
-                    ]}
-                  >
-                    <AppText>{INTERVAL_LIMITS[unit].unitLabel}</AppText>
-                  </Pressable>
-                ),
-              )}
-            </View>
-            <Pressable
-              style={styles.inputTrigger}
-              onPress={() =>
-                openNumericModal(
-                  "interval",
-                  draft.interval?.value,
-                )
-              }
-            >
-              <AppText>
-                {draft.interval?.value
-                  ? `هر ${draft.interval.value} ${intervalLimits.unitLabel}`
-                  : "انتخاب فاصله"}
-              </AppText>
-            </Pressable>
-            <AppText variant="bodySm" color="tertiary">
-              {intervalLimits.min} تا {intervalLimits.max}{" "}
-              {intervalLimits.unitLabel}
-            </AppText>
-            {errors.interval && (
-              <AppText color="error" variant="bodySm">
-                {errors.interval}
-              </AppText>
-            )}
-          </>,
-        )}
-
-        {card(
-          "multipleTimes",
-          "چندین بار در روز",
-          <>
-            <Pressable
-              style={styles.inputTrigger}
-              onPress={() =>
-                openNumericModal("multipleTimes", draft.multipleTimes?.timesCount)
-              }
-            >
-              <AppText>
-                {draft.multipleTimes?.timesCount
-                  ? `${draft.multipleTimes.timesCount} بار در روز`
-                  : "انتخاب تعداد"}
-              </AppText>
-            </Pressable>
-            <AppText variant="bodySm" color="tertiary">
-              {MULTIPLE_TIMES_MIN} تا {MULTIPLE_TIMES_MAX} بار در روز —
-              ساعت هر بار در مرحله بعد مشخص می‌شود
-            </AppText>
-            {errors.multiple && (
-              <AppText color="error" variant="bodySm">
-                {errors.multiple}
-              </AppText>
-            )}
-          </>,
-        )}
-
-        {card(
-          "specificDays",
-          "روزهای مشخص هفته",
-          <>
-            <View style={styles.weekRow}>
-              {PERSIAN_WEEK.map(({ iso, label }) => {
-                const selected = (draft.specificDays?.days ?? []).includes(
-                  iso,
-                );
-                return (
-                  <Pressable
-                    key={iso}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => {
-                      setAdvancedKind("specificDays");
-                      toggleWeekday(iso);
-                    }}
-                    style={[
-                      styles.weekBox,
-                      selected && styles.weekBoxSelected,
-                    ]}
-                  >
-                    <AppText variant="captionSm">
-                      {label.slice(0, 3)}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Pressable
-              style={styles.inputTrigger}
-              accessibilityRole="button"
-              accessibilityLabel="تعداد بار در هر روز انتخاب‌شده"
-              onPress={() =>
-                openNumericModal(
-                  "specificDaysTimes",
-                  draft.specificDays?.timesCount ?? 1,
-                )
-              }
-            >
-              <AppText>
-                {`${toPersianDigits(draft.specificDays?.timesCount ?? 1)} بار در هر روز انتخاب‌شده`}
-              </AppText>
-            </Pressable>
-            <AppText variant="bodySm" color="tertiary">
-              {draft.specificDays?.days.length
-                ? `${draft.specificDays.days.length} روز انتخاب شده — ساعت هر بار در مرحله بعد مشخص می‌شود`
-                : "حداقل یک روز"}
-            </AppText>
-            {errors.days && (
-              <AppText color="error" variant="bodySm">
-                {errors.days}
-              </AppText>
-            )}
-          </>,
-        )}
-
-        {card(
-          "cyclic",
-          "چرخه‌ای",
-          <>
-            <View style={styles.cycleRow}>
-              <Pressable
-                style={styles.cycleCell}
-                accessibilityRole="button"
-                accessibilityLabel="روزهای روشن"
-                onPress={() =>
-                  openNumericModal(
-                    "cyclic",
-                    draft.cyclic?.onDays,
-                    "onDays",
-                  )
-                }
-              >
-                <AppText variant="bodySm" color="secondary">
-                  روزهای روشن
-                </AppText>
-                <AppText>
-                  {draft.cyclic?.onDays ?? "—"}
-                </AppText>
-              </Pressable>
-              <Pressable
-                style={styles.cycleCell}
-                accessibilityRole="button"
-                accessibilityLabel="روزهای خاموش"
-                onPress={() =>
-                  openNumericModal(
-                    "cyclic",
-                    draft.cyclic?.offDays,
-                    "offDays",
-                  )
-                }
-              >
-                <AppText variant="bodySm" color="secondary">
-                  روزهای خاموش
-                </AppText>
-                <AppText>
-                  {draft.cyclic?.offDays ?? "—"}
-                </AppText>
-              </Pressable>
-            </View>
-            <Pressable
-              style={styles.inputTrigger}
-              accessibilityRole="button"
-              accessibilityLabel="تعداد بار در هر روز روشن"
-              onPress={() =>
-                openNumericModal("cyclicTimes", draft.cyclic?.timesCount ?? 1)
-              }
-            >
-              <AppText>
-                {`${toPersianDigits(draft.cyclic?.timesCount ?? 1)} بار در هر روز روشن`}
-              </AppText>
-            </Pressable>
-            <AppText variant="bodySm" color="tertiary">
-              {draft.cyclic?.onDays !== undefined &&
-              draft.cyclic?.offDays !== undefined
-                ? `طول چرخه: ${toPersianDigits(draft.cyclic.onDays + draft.cyclic.offDays)} روز`
-                : "هر دو بازه را جداگانه وارد کنید؛ مجموع آن‌ها طول چرخه است"}
-            </AppText>
-            {errors.cyclic && (
-              <AppText color="error" variant="bodySm">
-                {errors.cyclic}
-              </AppText>
-            )}
-          </>,
-        )}
-      </View>
-
-      {errors.kind && (
-        <AppText color="error" variant="bodySm">
-          {errors.kind}
-        </AppText>
-      )}
-
-      {/* Numeric modal (interval value / multiple count / cyclic days) */}
-      <Dialog
-        visible={modal !== null}
-        onClose={() => setModal(null)}
-        title={
-          modal === "interval"
-            ? "فاصله"
-            : modal === "multipleTimes" ||
-                modal === "specificDaysTimes" ||
-                modal === "cyclicTimes"
-              ? "تعداد بار در روز"
-              : modal === "cyclic"
-                ? cyclicField === "onDays"
-                  ? "روزهای روشن"
-                  : "روزهای خاموش"
-                : undefined
-        }
-      >
-          <View style={styles.dialogBody}>
-            <TextInput
-              style={styles.modalInput}
-              keyboardType="number-pad"
-              value={numericInput}
-              onChangeText={(text) => {
-                setNumericInput(text);
-                setNumericError(null);
-              }}
-              placeholder={
-                modal === "cyclic"
-                  ? `۱ تا ${toPersianDigits(CYCLIC_PHASE_MAX_DAYS)}`
-                  : modal === "multipleTimes"
-                    ? `${toPersianDigits(MULTIPLE_TIMES_MIN)} تا ${toPersianDigits(MULTIPLE_TIMES_MAX)}`
-                    : modal === "specificDaysTimes" || modal === "cyclicTimes"
-                      ? `۱ تا ${toPersianDigits(MULTIPLE_TIMES_MAX)}`
-                      : `۱ تا ${toPersianDigits(intervalLimits.max)}`
-              }
-              placeholderTextColor={theme.colors.text.tertiary}
-            />
-            {numericError ? (
-              <AppText color="error" variant="bodySm">
-                {numericError}
-              </AppText>
-            ) : null}
-            <View style={styles.modalActions}>
-              <Pressable style={[styles.modalBtn, styles.modalBtnCancel]} onPress={() => setModal(null)}>
-                <AppText color="secondary">انصراف</AppText>
-              </Pressable>
-              <Pressable
-                style={[styles.modalBtn, styles.modalBtnConfirm]}
-                onPress={confirmNumericModal}
-              >
-                <AppText color="inverse">
-                  تأیید
-                </AppText>
-              </Pressable>
-            </View>
-          </View>
-      </Dialog>
-    </ReminderScreenLayout>
-  );
+    <View style={styles.list}>
+      {card("interval", "فاصله زمانی", "مثلاً یک روز در میان، هر ۸ ساعت یا هر سه ماه یک‌بار", <>
+        <View style={styles.unitRow}>
+          {(["hour", "day", "month"] as const).map(unit => <Pressable key={unit} accessibilityRole="radio" accessibilityLabel={labels[unit]} accessibilityState={{ checked: intervalUnit === unit }} onPress={() => { setIntervalUnit(unit); setPendingUnit(cfg?.unit !== unit || !cfg); }} style={[styles.unitChip, intervalUnit === unit && styles.unitChipActive]}><AppText variant="bodySm" weight="medium" style={intervalUnit === unit ? styles.unitTextActive : styles.unitText}>{labels[unit]}</AppText></Pressable>)}
+        </View>
+        {intervalUnit ? <MedicationDetailRow label="فاصله تکرار" value={currentUnit ? `هر ${toPersianDigits(currentUnit.value)} ${limits.unitLabel}` : "انتخاب مقدار"} onPress={() => setField("interval")} /> : null}
+      </>)}
+      {card("multipleTimes", "چندین بار در روز", "مصرف دارو چند مرتبه در هر روز", <MedicationDetailRow label="تعداد دفعات" value={`${toPersianDigits(draft.multipleTimes?.timesCount ?? MULTIPLE_TIMES_MIN)} بار در روز`} onPress={() => setField("multiple")} />)}
+      {card("specificDays", "روزهای مشخص هفته", "مصرف دارو در روزهای انتخابی هفته", <>
+        <View style={styles.weekRow}>{PERSIAN_WEEK.map(({ iso, label }) => { const selected = (draft.specificDays?.days ?? []).includes(iso); return <Pressable key={iso} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={() => toggleDay(iso)} style={[styles.weekBox, selected && styles.weekBoxSelected]}><AppText variant="captionSm" style={selected ? styles.unitTextActive : styles.unitText}>{label.slice(0, 3)}</AppText></Pressable>; })}</View>
+        <MedicationDetailRow label="تعداد دفعات" value={`${toPersianDigits(draft.specificDays?.timesCount ?? 1)} بار در روز انتخاب‌شده`} onPress={() => setField("specificTimes")} />
+      </>)}
+      {card("cyclic", "چرخه‌ای", "چند روز مصرف و سپس چند روز استراحت، به‌صورت تکراری", <>
+        <MedicationDetailRow label="روزهای روشن" value={draft.cyclic?.onDays != null ? `${toPersianDigits(draft.cyclic.onDays)} روز` : "انتخاب مقدار"} onPress={() => setField("onDays")} />
+        <MedicationDetailRow label="روزهای خاموش" value={draft.cyclic?.offDays != null ? `${toPersianDigits(draft.cyclic.offDays)} روز` : "انتخاب مقدار"} onPress={() => setField("offDays")} />
+        <MedicationDetailRow label="تعداد دفعات" value={`${toPersianDigits(draft.cyclic?.timesCount ?? 1)} بار در روز مصرف`} onPress={() => setField("cyclicTimes")} />
+        {draft.cyclic?.onDays != null && draft.cyclic?.offDays != null ? <AppText variant="bodySm" color="secondary" align="right">{`طول چرخه: ${toPersianDigits(draft.cyclic.onDays + draft.cyclic.offDays)} روز`}</AppText> : null}
+      </>)}
+    </View>
+    <MedicationQuantityDialog visible={field !== null} title={title} value={value} minimum={min} maximum={max} unit={field === "interval" ? limits.unitLabel : field === "onDays" || field === "offDays" ? "روز" : "بار"} allowInput onClose={() => setField(null)} onConfirm={confirm} />
+  </ReminderScreenLayout>;
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: {
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
-    },
-    list: {
-      gap: theme.spacing.sm,
-    },
-    card: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
-      padding: theme.spacing.md,
-    },
-    cardActive: {
-      borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    cardHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    cardBody: {
-      marginTop: theme.spacing.sm,
-      gap: theme.spacing.sm,
-    },
-    unitRow: {
-      flexDirection: "row",
-      gap: theme.spacing.xs,
-    },
-    unitChip: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      borderRadius: theme.radius.full ?? 999,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-    },
-    unitChipActive: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    inputTrigger: {
-      minHeight: 48,
-      borderRadius: theme.radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.colors.background.surface,
-    },
-    weekRow: {
-      flexDirection: "row",
-      gap: theme.spacing.xs,
-    },
-    weekBox: {
-      flex: 1,
-      aspectRatio: 1,
-      borderRadius: theme.radius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.colors.background.surface,
-    },
-    weekBoxSelected: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    cycleRow: {
-      flexDirection: "row",
-      gap: theme.spacing.sm,
-    },
-    cycleCell: {
-      flex: 1,
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.surface,
-    },
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: theme.colors.overlay.backdrop,
-      alignItems: "center",
-      justifyContent: "center",
-      padding: theme.spacing.lg,
-    },
-    dialogBody: {
-      gap: theme.spacing.md,
-    },
-    modalInput: {
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      color: theme.colors.text.primary,
-      fontSize: theme.typography.heading.sm.fontSize,
-      textAlign: "center",
-      backgroundColor: theme.colors.background.surface,
-    },
-    modalActions: {
-      flexDirection: "row",
-      gap: theme.spacing.sm,
-    },
-    modalBtn: {
-      flex: 1,
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.md,
-      alignItems: "center",
-      backgroundColor: theme.colors.background.surface,
-    },
-    modalBtnCancel: {},
-    modalBtnConfirm: {
-      backgroundColor: theme.colors.action.primary,
-    },
-  });
+function createStyles(theme: AppTheme) { return StyleSheet.create({
+  heading: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.lg, gap: theme.spacing.xs },
+  medicationName: { color: theme.colors.text.tertiary, textAlign: "right" }, title: { textAlign: "right" },
+  list: { gap: theme.spacing.md }, unitRow: { flexDirection: "row-reverse", gap: theme.spacing.xs },
+  unitChip: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: theme.accessibility.touchTarget, padding: theme.spacing.xs, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary, borderRadius: theme.radius.md, backgroundColor: theme.colors.background.surface },
+  unitChipActive: { borderColor: theme.colors.action.primary, backgroundColor: theme.colors.action.primary },
+  unitText: { color: theme.colors.text.primary, textAlign: "center" }, unitTextActive: { color: theme.colors.text.inverse, textAlign: "center" },
+  weekRow: { flexDirection: "row-reverse", gap: theme.spacing.xs }, weekBox: { flex: 1, minHeight: theme.accessibility.touchTarget, borderRadius: theme.radius.sm, borderWidth: theme.borders.thin, borderColor: theme.colors.border.primary, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.surface }, weekBoxSelected: { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary },
+}); }

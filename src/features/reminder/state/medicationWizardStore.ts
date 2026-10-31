@@ -59,6 +59,7 @@ type MedicationWizardState = {
   setFrequencyMode: (mode: WizardFrequencyMode) => void;
 
   setAdvancedKind: (kind: WizardAdvancedKind) => void;
+  clearAdvancedKind: () => void;
 
   setInterval: (config: WizardIntervalConfig) => void;
 
@@ -165,6 +166,9 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
           advancedKind,
         }),
       })),
+
+    clearAdvancedKind: () =>
+      set((state) => ({ draft: { ...state.draft, advancedKind: null } })),
 
     // Writing a card's config also selects that card. Every advanced
     // control now has the same state semantics; a filled-but-unselected
