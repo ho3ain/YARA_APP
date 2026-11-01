@@ -60,7 +60,7 @@ export function validateReminderDraft(
   ) {
     const times = draft.schedule.times ?? [];
     const expected =
-      draft.pattern === "twiceDaily" ? 2 : draft.pattern === "onceDaily" || draft.pattern === "everyXDays" ? 1 : null;
+      draft.pattern === "twiceDaily" ? 2 : draft.pattern === "onceDaily" ? 1 : null;
     const keys = times.map((t) => `${t?.hour}:${t?.minute}`);
     const malformed = times.some(
       (t) =>
@@ -75,6 +75,7 @@ export function validateReminderDraft(
     if (
       (expected !== null && times.length !== expected) ||
       (expected === null && times.length < 1) ||
+      (draft.targetType === "measurement" && times.length > 24) ||
       malformed ||
       new Set(keys).size !== keys.length
     ) {
@@ -82,6 +83,7 @@ export function validateReminderDraft(
     }
   }
 
+  if (draft.pattern === "none" && draft.targetType !== "measurement") errors.push("pattern_unsupported");
   if (draft.pattern === "everyXDays" && (!Number.isInteger(draft.schedule?.everyXDays) || (draft.schedule?.everyXDays ?? 0) < 2 || (draft.schedule?.everyXDays ?? 0) > 365 || draft.targetType !== "measurement")) {
     errors.push("interval_days_invalid");
   }

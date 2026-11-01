@@ -14,5 +14,5 @@ it("shows the catalog default, offers no unit selector, and preserves an entered
   expect(screen.getByText("kg")).toBeTruthy(); expect(screen.queryByText("lb")).toBeNull();
   fireEvent.changeText(screen.getByPlaceholderText("مقدار هدف..."), "60");
   fireEvent.press(screen.getByText("ادامه"));
-  expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: "muscle", displayName: "توده عضلانی", valueType: "single", unitCode: "kg", targetConfig: { value: "60" } } });
+  expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: "muscle", displayName: "توده عضلانی", valueType: "single", unitCode: "kg", allowedUnitCodes: ["kg", "lb"], targetConfig: { value: "60" } } });
 });

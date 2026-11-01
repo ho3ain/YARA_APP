@@ -21,6 +21,7 @@ export function MeasurementConfigurationScreen() {
     displayName,
     valueType,
     defaultUnitCode,
+    allowedUnitCodes,
     supportsGoal,
   } = route.params;
 
@@ -44,6 +45,7 @@ export function MeasurementConfigurationScreen() {
         displayName,
         valueType,
         unitCode: defaultUnitCode,
+        allowedUnitCodes,
         targetConfig,
       }
     });

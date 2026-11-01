@@ -84,7 +84,7 @@ describe("SelectMeasurementScreen", () => {
   it("skips the configuration page when no target is supported, preserving the default unit", () => {
     render(<SelectMeasurementScreen />);
     fireEvent.press(screen.getByLabelText("توده بدن"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: "body-id", displayName: "توده بدن", valueType: "single", unitCode: "kg" } });
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: "body-id", displayName: "توده بدن", valueType: "single", unitCode: "kg", allowedUnitCodes: ["kg", "lb"] } });
   });
 
   it("keeps optional target configuration for a single-unit item", () => {

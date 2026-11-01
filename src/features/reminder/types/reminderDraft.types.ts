@@ -57,6 +57,7 @@ export type MeasurementDraftDetails = {
   displayName: string;
   valueType: string;
   unitCode: string;
+  allowedUnitCodes?: string[];
   targetConfig?: Record<string, unknown>;
 };
 

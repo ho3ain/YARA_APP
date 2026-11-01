@@ -13,7 +13,13 @@ it("sends the actual day interval and one explicit anchor time", () => {
   const draft: ReminderDraft = { ...base, pattern: "everyXDays", schedule: { everyXDays: 7, times: [{ hour: 8, minute: 0 }] } };
   expect(validateReminderDraft(draft).valid).toBe(true);
   expect(buildMeasurementPlanPayload(draft, "2026-11-01")).toMatchObject({ frequency_type: "every_x_days", every_x_days: 7, times_of_day: ["08:00:00"] });
-  expect(validateReminderDraft({ ...draft, schedule: { ...draft.schedule, times: [{ hour: 8, minute: 0 }, { hour: 9, minute: 0 }] } }).valid).toBe(false);
+  expect(validateReminderDraft({ ...draft, schedule: { ...draft.schedule, times: [{ hour: 8, minute: 0 }, { hour: 9, minute: 0 }] } }).valid).toBe(true);
+});
+it("writes an as-needed plan without a reminder", () => {
+  const draft: ReminderDraft = { ...base, pattern: "none", schedule: {} };
+  expect(validateReminderDraft(draft).valid).toBe(true);
+  expect(buildMeasurementPlanPayload(draft, "2026-11-01")).toMatchObject({ frequency_type: "as_needed", reminder_enabled: false });
+  expect(buildMeasurementPlanPayload(draft, "2026-11-01").times_of_day).toBeUndefined();
 });
 it("refuses unsupported patterns instead of silently making them daily", () => {
   expect(() => buildMeasurementPlanPayload({ ...base, pattern: "interval" }, "2026-11-01")).toThrow();

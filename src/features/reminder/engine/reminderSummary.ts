@@ -24,6 +24,9 @@ export function buildReminderSummary(draft: ReminderDraft): string {
       : "";
 
   switch (draft.pattern) {
+    case "none":
+      return "در صورت نیاز، بدون یادآور";
+
     case "daily":
       return `هر روز${timeSuffix}`;
 

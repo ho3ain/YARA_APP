@@ -22,7 +22,7 @@ export function SelectMeasurementScreen() {
       return;
     }
     if (!item.supports_goal) {
-      navigation.navigate(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, unitCode: item.default_unit_code } });
+      navigation.navigate(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, unitCode: item.default_unit_code, allowedUnitCodes: item.allowed_unit_codes } });
       return;
     }
     navigation.navigate(Routes.Treatment.MeasurementConfiguration, { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, defaultUnitCode: item.default_unit_code, allowedUnitCodes: item.allowed_unit_codes, supportsGoal: item.supports_goal });

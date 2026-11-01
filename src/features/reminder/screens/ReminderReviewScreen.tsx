@@ -2,7 +2,12 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { Button } from "@/src/components/ui/Button";
+import { toPersianDigits } from "@/src/utils/digits";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 import Toast from "react-native-toast-message";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -35,6 +40,7 @@ export function ReminderReviewScreen() {
   >();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const { width, height } = useWindowDimensions();
 
   const { draft, finalizeDraft, resetDraft } = useReminderDraftStore();
 
@@ -228,121 +234,47 @@ export function ReminderReviewScreen() {
     }
   };
 
+  const name = draft.measurementDetails?.displayName ?? draft.activityDetails?.displayName ?? draft.symptomDetails?.displayName ?? medication?.medicationName ?? "—";
+  const kind = draft.targetType === "measurement" ? "شاخص سلامت" : draft.targetType === "activity" ? "فعالیت" : draft.targetType === "mood" ? "حال روحی" : "دارو";
+  const icon: IconName = draft.targetType === "measurement" ? "HeartPulse" : draft.targetType === "activity" ? "Activity" : draft.targetType === "mood" ? "Smile" : "Pill";
+  const scheduleOnly = buildReminderSummary({ ...draft, schedule: { ...draft.schedule, times: [] } });
+  const times = draft.pattern === "none" ? [] : draft.schedule?.times ?? [];
+  const target = draft.measurementDetails?.targetConfig;
+  const rows: { label: string; value: string }[] = [
+    { label: kind, value: name },
+    { label: "گیرنده", value: draft.recipient?.name ?? "—" },
+    { label: "الگو", value: scheduleOnly || summaryText || "—" },
+    ...(draft.startDate ? [{ label: "شروع", value: formatJalaliDayFa(draft.startDate) ?? draft.startDate }] : []),
+    ...(times.length ? [{ label: "ساعت‌ها", value: toPersianDigits(times.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`).sort().join("، ")) }] : []),
+    ...(draft.measurementDetails?.unitCode ? [{ label: "واحد اندازه‌گیری", value: draft.measurementDetails.unitCode }] : []),
+    ...(target && Object.keys(target).length ? [{ label: "هدف", value: Object.entries(target).map(([key, value]) => `${key === "value" ? "مقدار" : key === "min" ? "کمینه" : key === "max" ? "بیشینه" : key}: ${toPersianDigits(String(value))}`).join("، ") }] : []),
+    ...(medication?.genericName ? [{ label: "نام ژنریک", value: medication.genericName }] : []),
+    ...(medication?.perReminderQuantity !== undefined ? [{ label: "مقدار هر یادآوری", value: `${toPersianDigits(medication.perReminderQuantity)} ${medication.unitLabel ?? ""}` }] : []),
+    ...(medication?.dose !== undefined ? [{ label: "دوز", value: `${toPersianDigits(medication.dose)} ${medication.unitLabel ?? ""}` }] : []),
+    ...(medication?.currentStock !== undefined ? [{ label: "موجودی", value: toPersianDigits(medication.currentStock) }] : []),
+    ...(medication?.lowStockThreshold !== undefined ? [{ label: "هشدار موجودی", value: toPersianDigits(medication.lowStockThreshold) }] : []),
+  ];
   return (
     <ReminderScreenLayout
       onBack={() => navigation.goBack()}
-      title="مرور یادآور"
+      title="مرور برنامه"
+      topDecoration={<View style={styles.wave} pointerEvents="none"><Svg width={width} height={height * 0.3} viewBox="0 0 400 180" preserveAspectRatio="none"><Path opacity={0.25} d="M0 0 H400 V125 C320 90 240 150 150 130 C90 155 45 95 0 115 Z" fill={theme.colors.header.primary.to} /><Path opacity={0.25} d="M0 0 H400 V72 C320 40 250 110 165 75 C100 48 40 100 0 68 Z" fill={theme.colors.header.secondary.to} /></Svg></View>}
       wizardStep={draft.targetType === "measurement" ? 3 : 4}
       wizardTotal={draft.targetType === "measurement" ? 3 : 4}
       wizardLabel="پیشرفت ثبت یادآور"
-      onSubmit={handleConfirm}
-      submitLabel="تایید و ثبت نهایی"
-      submitLoading={isSubmitting}
-      submitDisabled={!validation.valid || isSubmitting}
+      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={handleConfirm} loading={isSubmitting} disabled={!validation.valid || isSubmitting} fullWidth /></View>}
     >
-      {submitError ? (
-        <ErrorBanner
-          message={submitError}
-          onDismiss={() => setSubmitError(null)}
-        />
-      ) : null}
-      <View style={styles.section}>
-        <AppText variant="headingMd" weight="bold" style={styles.title}>
-          مرور و تأیید یادآور
-        </AppText>
-
-        <AppText color="secondary" style={styles.summary}>
-          {summaryText}
-        </AppText>
-      </View>
-
-      {/* Schedule Summary */}
-      <View style={styles.card}>
-        <AppText variant="bodyMd" weight="medium">
-          برنامه زمانی
-        </AppText>
-
-        <AppText color="secondary" style={styles.summary}>
-          {summaryText}
-        </AppText>
-      </View>
-
-      {/* Start Date */}
-      <View style={styles.detailsGroup}>
-        <AppText variant="bodySm" color="secondary">
-          تاریخ شروع: {draft.startDate || "ثبت نشده"}
-        </AppText>
-      </View>
-
-      {/* Medication Section */}
-      {medication?.medicationName && (
-        <View style={styles.card}>
-          <AppText variant="bodyMd" weight="medium">
-            اطلاعات دارو
-          </AppText>
-
-          <AppText variant="bodySm">دارو: {medication.medicationName}</AppText>
-
-          {medication.genericName && (
-            <AppText variant="bodySm" color="secondary">
-              {medication.genericName}
-            </AppText>
-          )}
-
-          {medication.dose !== undefined && (
-            <AppText variant="bodySm">
-              دوز: {medication.dose} {medication.unitLabel || ""}
-            </AppText>
-          )}
-
-          {medication.perReminderQuantity !== undefined && (
-            <AppText variant="bodySm">
-              مقدار در هر یادآوری: {medication.perReminderQuantity}{" "}
-              {medication.unitLabel || ""}
-            </AppText>
-          )}
-
-          {medication.currentStock !== undefined && (
-            <AppText variant="bodySm">
-              موجودی فعلی: {medication.currentStock}
-            </AppText>
-          )}
-
-          {medication.lowStockThreshold !== undefined && (
-            <AppText variant="bodySm" color="secondary">
-              هشدار کمبود در کمتر از {medication.lowStockThreshold}
-            </AppText>
-          )}
-        </View>
-      )}
+      <View style={styles.hero}><View style={styles.icon}><AppIcon name={icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View><AppText variant="headingLg" weight="medium" align="center">برنامهٔ شما برای <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{name}</AppText> آمادهٔ ثبت است.</AppText></View>
+      <View style={styles.card}>{rows.map(row => <View key={row.label} style={styles.row}><AppText variant="bodySm" color="secondary">{row.label}</AppText><AppText variant="bodyMd" style={styles.rowValue}>{row.value}</AppText></View>)}</View>
     </ReminderScreenLayout>
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    section: {
-      gap: theme.spacing.md,
-    },
-
-    title: {
-      marginBottom: theme.spacing.xs,
-    },
-
-    card: {
-      backgroundColor: theme.colors.background.secondary,
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.md,
-      gap: theme.spacing.xs,
-    },
-
-    summary: {
-      fontSize: theme.typography.body.md.fontSize,
-      lineHeight: 24,
-    },
-
-    detailsGroup: {
-      gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.xs,
-    },
-  });
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  wave: { position: "absolute", top: 0, left: 0, right: 0 },
+  hero: { alignItems: "center", justifyContent: "center", gap: theme.spacing.md, minHeight: theme.spacing[64] + theme.spacing[64], paddingVertical: theme.spacing.xl },
+  icon: { width: theme.spacing[64], height: theme.spacing[64], borderRadius: theme.radius.pill, backgroundColor: theme.colors.action.primarySoft, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: theme.colors.background.surface, borderRadius: theme.radius.lg, padding: theme.spacing.md, gap: theme.spacing.sm },
+  row: { flexDirection: "row-reverse", justifyContent: "space-between", gap: theme.spacing.md },
+  rowValue: { flexShrink: 1, textAlign: "left" }, footer: { gap: theme.spacing.sm },
+});
