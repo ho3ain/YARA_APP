@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { Alert } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
@@ -16,6 +17,14 @@ export function SelectMeasurementScreen() {
   return <CatalogSearchScreen title="انتخاب شاخص سلامت" placeholder="نام شاخص سلامت را جست‌وجو کنید" query={query} onQuery={setQuery} onBack={() => navigation.goBack()} entries={entries} isLoading={isLoading} isError={isError} unavailableCustom onSelect={id => {
     const item = data.find(definition => definition.id === id);
     if (!item?.supports_reminder) return;
+    if (!item.default_unit_code || !Array.isArray(item.allowed_unit_codes) || !item.allowed_unit_codes.includes(item.default_unit_code)) {
+      Alert.alert("واحد نامعتبر", "واحد پیش‌فرض این شاخص در کاتالوگ معتبر نیست. لطفاً بعداً دوباره تلاش کنید.");
+      return;
+    }
+    if (!item.supports_goal) {
+      navigation.navigate(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, unitCode: item.default_unit_code } });
+      return;
+    }
     navigation.navigate(Routes.Treatment.MeasurementConfiguration, { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, defaultUnitCode: item.default_unit_code, allowedUnitCodes: item.allowed_unit_codes, supportsGoal: item.supports_goal });
   }} />;
 }

@@ -9,7 +9,7 @@ import React, { useState } from "react";
 import { View, StyleSheet, Pressable, TextInput, ScrollView, Platform } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { Routes } from "@/src/navigation";
+import { Routes } from "@/src/navigation/routes";
 
 export function MeasurementConfigurationScreen() {
   const theme = useAppTheme();
@@ -21,11 +21,9 @@ export function MeasurementConfigurationScreen() {
     displayName,
     valueType,
     defaultUnitCode,
-    allowedUnitCodes,
     supportsGoal,
   } = route.params;
 
-  const [unit, setUnit] = useState(defaultUnitCode);
   const [targetMin, setTargetMin] = useState("");
   const [targetMax, setTargetMax] = useState("");
   const [targetValue, setTargetValue] = useState("");
@@ -45,7 +43,7 @@ export function MeasurementConfigurationScreen() {
         definitionId,
         displayName,
         valueType,
-        unitCode: unit,
+        unitCode: defaultUnitCode,
         targetConfig,
       }
     });
@@ -64,21 +62,9 @@ export function MeasurementConfigurationScreen() {
           پیکربندی {displayName}
         </AppText>
         
-        <AppText variant="bodyMd" weight="medium" style={styles.label}>واحد اندازه‌گیری</AppText>
-        <View style={styles.unitsRow}>
-          {allowedUnitCodes.map((u: string) => (
-            <Pressable
-              key={u}
-              style={[
-                styles.unitChip,
-                { borderColor: theme.colors.border.secondary },
-                unit === u && { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary }
-              ]}
-              onPress={() => setUnit(u)}
-            >
-              <AppText variant="bodySm" color={unit === u ? "inverse" : "primary"}>{u}</AppText>
-            </Pressable>
-          ))}
+        <View style={styles.unitRow}>
+          <AppText variant="bodyMd" color="secondary" style={styles.label}>واحد اندازه‌گیری</AppText>
+          <AppText variant="bodyMd" weight="medium" align="left">{defaultUnitCode}</AppText>
         </View>
 
         {supportsGoal && (
@@ -135,8 +121,7 @@ const createStyles = (theme: AppTheme) =>
     content: { paddingHorizontal: theme.spacing.xxl, paddingTop: theme.spacing.lg, paddingBottom: theme.layout.footerClearance },
     title: { textAlign: "right", marginBottom: theme.spacing.xxxl },
     label: { textAlign: "right", marginBottom: theme.spacing.md },
-    unitsRow: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.sm, marginBottom: theme.spacing.xxxl },
-    unitChip: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, borderRadius: theme.radius.lg, borderWidth: 1 },
+    unitRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: theme.spacing.xxxl },
     targetSection: {},
     input: { height: 48, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.lg, textAlign: "right" },
     compoundRow: { flexDirection: "row-reverse" },
