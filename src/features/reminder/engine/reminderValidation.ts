@@ -52,13 +52,15 @@ export function validateReminderDraft(
   if (!draft.schedule) {
     errors.push("schedule_required");
   } else if (
+    draft.pattern === "daily" ||
+    draft.pattern === "everyXDays" ||
     draft.pattern === "onceDaily" ||
     draft.pattern === "twiceDaily" ||
     draft.pattern === "weekly"
   ) {
     const times = draft.schedule.times ?? [];
     const expected =
-      draft.pattern === "twiceDaily" ? 2 : draft.pattern === "onceDaily" ? 1 : null;
+      draft.pattern === "twiceDaily" ? 2 : draft.pattern === "onceDaily" || draft.pattern === "everyXDays" ? 1 : null;
     const keys = times.map((t) => `${t?.hour}:${t?.minute}`);
     const malformed = times.some(
       (t) =>
@@ -78,6 +80,10 @@ export function validateReminderDraft(
     ) {
       errors.push("times_invalid");
     }
+  }
+
+  if (draft.pattern === "everyXDays" && (!Number.isInteger(draft.schedule?.everyXDays) || (draft.schedule?.everyXDays ?? 0) < 2 || (draft.schedule?.everyXDays ?? 0) > 365 || draft.targetType !== "measurement")) {
+    errors.push("interval_days_invalid");
   }
 
   if (draft.pattern === "weekly") {

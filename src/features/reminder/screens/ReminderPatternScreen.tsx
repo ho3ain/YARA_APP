@@ -9,6 +9,8 @@ import { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { MeasurementScheduleScreen } from "./MeasurementScheduleScreen";
+import { MedicationWizardProgress } from "../components/medication/MedicationWizardProgress";
 import { ReminderPatternCard } from "../forms/ui/cards/ReminderPatternCard";
 import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
@@ -51,6 +53,8 @@ const PATTERN_OPTIONS: ReminderPatternType[] = [
 ];
 
 const PATTERN_LABELS: Record<ReminderPatternType, string> = {
+  daily: "هر روز",
+  everyXDays: "هر چند روز",
   onceDaily: "روزی یکبار",
   twiceDaily: "روزی دوبار",
   interval: "فاصله زمانی",
@@ -62,6 +66,8 @@ const PATTERN_LABELS: Record<ReminderPatternType, string> = {
 // Short human descriptions — the pattern cards previously carried titles only
 // (UX-038).
 const PATTERN_DESCRIPTIONS: Record<ReminderPatternType, string> = {
+  daily: "هر روز در ساعت‌های مشخص",
+  everyXDays: "با فاصلهٔ مشخص روزانه",
   onceDaily: "هر روز در یک ساعت مشخص",
   twiceDaily: "هر روز در دو ساعت مشخص",
   interval: "هر چند ساعت یکبار",
@@ -116,7 +122,7 @@ export function ReminderPatternScreen() {
     } else if (route.params?.targetType === "mood" && route.params?.symptomDetails) {
       setSymptomDetails(route.params.symptomDetails);
     }
-  }, [route.params]);
+  }, [route.params, setActivityDetails, setMeasurementDetails, setMedicationDetails, setRecipient, setSymptomDetails, startDraft]);
 
   // route.params is the entry truth for this flow instance; the effect above
   // mirrors it into the draft store.
@@ -127,8 +133,11 @@ export function ReminderPatternScreen() {
     navigation.navigate(Routes.Reminder.Details);
   };
 
+  if (targetType === "measurement") return <MeasurementScheduleScreen onBack={() => navigation.goBack()} onContinue={() => navigation.navigate(Routes.Reminder.Review)} />;
+
   return (
-    <ReminderScreenLayout onBack={() => navigation.goBack()}>
+    <ReminderScreenLayout title="الگوی تکرار" onBack={() => navigation.goBack()}>
+      <MedicationWizardProgress step={2} total={4} label="پیشرفت ثبت یادآور" />
       <View style={styles.header}>
         <AppText variant="headingMd" weight="bold">
           الگوی یادآوری

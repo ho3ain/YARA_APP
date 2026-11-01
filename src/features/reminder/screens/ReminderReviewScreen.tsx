@@ -13,6 +13,7 @@ import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { buildMeasurementPlanPayload } from "../engine/measurementPlanPayload";
 import { buildReminderSummary } from "../engine/reminderSummary";
 import { validateReminderDraft } from "../engine/reminderValidation";
 import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
@@ -138,35 +139,11 @@ export function ReminderReviewScreen() {
         // second client-created reminder would duplicate every dose.
 
       } else if (finalDraft.targetType === "measurement" && finalDraft.measurementDetails) {
-        const measurement = finalDraft.measurementDetails;
-        
-        // Maps Pattern to the measurement contract (PD-08). onceDaily and
-        // twiceDaily both persist as a "daily" frequency with a times list.
-        // weekly maps to the contract's explicit weekday list (`week_days`);
-        // the frequency value follows the repo's established
-        // "specific_weekdays" vocabulary (typed string on this DTO —
-        // value flagged for backend confirmation in the report).
-        let freq = "daily";
-        let weekDays: number[] | undefined;
-        if (finalDraft.pattern === "weekly") {
-          freq = "specific_weekdays";
-          weekDays = finalDraft.schedule?.daysOfWeek;
-        }
-
-        const planPayload = {
-          measurement_definition_id: measurement.definitionId,
-          selected_unit_code: measurement.unitCode,
-          frequency_type: freq,
-          times_of_day: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`),
-          ...(weekDays ? { week_days: weekDays } : {}),
-          target_config: measurement.targetConfig,
-          reminder_enabled: true,
-          start_date: planStartDate,
-        };
+        const planPayload = buildMeasurementPlanPayload(finalDraft, planStartDate);
 
         await createMeasurementPlan({
           patientId: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
-          payload: planPayload as any,
+          payload: planPayload,
           idempotencyKey: `${attemptKey}-measurement-plan`,
         });
         submitted = true;
@@ -203,7 +180,7 @@ export function ReminderReviewScreen() {
         if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "DAILY";
 
         const planPayload = {
-          patient_id: finalDraft.recipient?.id,
+          patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
           frequency_type: freq as any,
           // B-FIX — real contract: the backend's CreateSymptomPlanDto expects
           // items ({ symptom_id }), not bare uuid strings. Bare strings made
@@ -254,6 +231,10 @@ export function ReminderReviewScreen() {
   return (
     <ReminderScreenLayout
       onBack={() => navigation.goBack()}
+      title="مرور یادآور"
+      wizardStep={draft.targetType === "measurement" ? 3 : 4}
+      wizardTotal={draft.targetType === "measurement" ? 3 : 4}
+      wizardLabel="پیشرفت ثبت یادآور"
       onSubmit={handleConfirm}
       submitLabel="تایید و ثبت نهایی"
       submitLoading={isSubmitting}

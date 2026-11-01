@@ -12,6 +12,8 @@ import { MedicationWizardProgress } from "@/src/features/reminder/components/med
 
 type Props = {
   wizardStep?: number;
+  wizardTotal?: number;
+  wizardLabel?: string;
   topDecoration?: ReactNode;
   onBack?: () => void;
   title?: string;
@@ -31,6 +33,8 @@ type Props = {
 export function ReminderScreenLayout({
   onBack,
   wizardStep,
+  wizardTotal,
+  wizardLabel,
   topDecoration,
   title,
   children,
@@ -67,7 +71,7 @@ export function ReminderScreenLayout({
       </ScrollView>
 
       {footer ? (
-        <View style={styles.footer}>{footer}{wizardStep ? <MedicationWizardProgress step={wizardStep} /> : null}</View>
+        <View style={styles.footer}>{footer}{wizardStep ? <MedicationWizardProgress step={wizardStep} total={wizardTotal} label={wizardLabel} /> : null}</View>
       ) : onSubmit ? (
         <View style={styles.footer}>
           <Button
@@ -77,7 +81,7 @@ export function ReminderScreenLayout({
             disabled={submitDisabled}
             fullWidth
           />
-          {wizardStep ? <MedicationWizardProgress step={wizardStep} /> : null}
+          {wizardStep ? <MedicationWizardProgress step={wizardStep} total={wizardTotal} label={wizardLabel} /> : null}
         </View>
       ) : null}
     </Screen>

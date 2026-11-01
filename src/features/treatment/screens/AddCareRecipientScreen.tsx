@@ -38,6 +38,18 @@ export function AddCareRecipientScreen() {
       name, subtitle: "فرد تحت مراقبت", avatarColor: theme.colors.avatar[color],
       avatarIconName: "User" as const, avatarPersona: persona, isMe: false,
     };
+    if (route.params?.returnFlow === "measurement") {
+      navigation.navigate(Routes.Treatment.MeasurementRecipient, { measurementDetails: route.params.measurementDetails, newRecipient });
+      return;
+    }
+    if (route.params?.returnFlow === "activity") {
+      navigation.navigate(Routes.Treatment.ActivityRecipient, { activityDetails: route.params.activityDetails, newRecipient });
+      return;
+    }
+    if (route.params?.returnFlow === "mood") {
+      navigation.navigate(Routes.Treatment.SymptomRecipient, { symptomDetails: route.params.symptomDetails, newRecipient });
+      return;
+    }
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: route.params?.medicationId, medicationName: route.params?.medicationName ?? "",
       medicationType: route.params?.medicationType, isCustom: route.params?.isCustom ?? false,

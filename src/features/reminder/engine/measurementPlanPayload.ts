@@ -1,0 +1,21 @@
+import type { CreateMeasurementPlanDto } from "@/src/lib/api/endpoints/measurement";
+import type { ReminderDraft } from "../types/reminderDraft.types";
+
+/** Translate only the schedules the measurement API actually supports. */
+export function buildMeasurementPlanPayload(draft: ReminderDraft, startDate: string): CreateMeasurementPlanDto {
+  const measurement = draft.measurementDetails;
+  if (draft.targetType !== "measurement" || !measurement) throw new Error("measurement details required");
+  const frequency = draft.pattern === "weekly" ? "specific_weekdays" : draft.pattern === "everyXDays" ? "every_x_days" : draft.pattern === "daily" || draft.pattern === "onceDaily" || draft.pattern === "twiceDaily" ? "daily" : null;
+  if (!frequency) throw new Error("unsupported measurement pattern");
+  return {
+    measurement_definition_id: measurement.definitionId,
+    selected_unit_code: measurement.unitCode,
+    frequency_type: frequency,
+    times_of_day: draft.schedule?.times?.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}:00`),
+    ...(frequency === "specific_weekdays" ? { week_days: draft.schedule?.daysOfWeek } : {}),
+    ...(frequency === "every_x_days" ? { every_x_days: draft.schedule?.everyXDays } : {}),
+    target_config: measurement.targetConfig,
+    reminder_enabled: true,
+    start_date: startDate,
+  };
+}

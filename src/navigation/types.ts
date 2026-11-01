@@ -150,12 +150,16 @@ export type TreatmentStackParamList = {
 
   [Routes.Treatment.AddCareRecipient]: {
     medicationId?: string;
-    medicationName: string;
+    medicationName?: string;
     medicationType?: MedicationType;
-    isCustom: boolean;
+    isCustom?: boolean;
     medicationUnit?: string;
     medicationUnitLabel?: string;
     medicationDosageForm?: string | null;
+    returnFlow?: "measurement" | "activity" | "mood";
+    measurementDetails?: any;
+    activityDetails?: any;
+    symptomDetails?: any;
   };
 
   [Routes.Treatment.SelectMedicationUnit]: {
@@ -190,18 +194,21 @@ export type TreatmentStackParamList = {
 
   [Routes.Treatment.MeasurementRecipient]: {
     measurementDetails: any;
+    newRecipient?: CareRecipient;
   };
 
   [Routes.Treatment.SelectActivity]: undefined;
 
   [Routes.Treatment.ActivityRecipient]: {
     activityDetails: any;
+    newRecipient?: CareRecipient;
   };
 
   [Routes.Treatment.SelectSymptom]: undefined;
 
   [Routes.Treatment.SymptomRecipient]: {
     symptomDetails: any;
+    newRecipient?: CareRecipient;
   };
 
   [Routes.Treatment.SymptomEntry]: SymptomEntryRouteParams | undefined;

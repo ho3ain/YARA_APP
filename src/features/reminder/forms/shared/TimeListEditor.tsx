@@ -15,6 +15,7 @@ type Props = {
   onChange: (times: string[]) => void;
   maxTimes?: number;
   label?: string;
+  itemLabel?: string;
 };
 
 /**
@@ -25,7 +26,7 @@ type Props = {
  * `onEdit` was wired to a no-op, so a wrong time could only be fixed by
  * deleting the whole schedule.
  */
-export function TimeListEditor({ times, onChange, maxTimes = 6, label = "ساعت‌های مصرف" }: Props) {
+export function TimeListEditor({ times, onChange, maxTimes = 6, label = "ساعت‌های مصرف", itemLabel = "ساعت مصرف" }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -43,7 +44,7 @@ export function TimeListEditor({ times, onChange, maxTimes = 6, label = "ساع�
       {times.length === 0 ? (
         <View style={styles.empty}>
           <AppText variant="bodySm" color="tertiary" align="center">
-            هنوز ساعتی انتخاب نشده است. حداقل یک ساعت مصرف لازم است.
+            هنوز ساعتی انتخاب نشده است. حداقل یک ساعت لازم است.
           </AppText>
         </View>
       ) : (
@@ -52,7 +53,7 @@ export function TimeListEditor({ times, onChange, maxTimes = 6, label = "ساع�
             <View style={styles.rowField}>
               <TimePickerField
                 value={time}
-                label={times.length > 1 ? `ساعت مصرف ${toPersianDigits(index + 1)}` : undefined}
+                label={times.length > 1 ? `${itemLabel} ${toPersianDigits(index + 1)}` : undefined}
                 onChange={(next) => {
                   const updated = [...times];
                   updated[index] = next;

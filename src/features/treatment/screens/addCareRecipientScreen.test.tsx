@@ -9,10 +9,11 @@ import { darkTheme } from "@/src/theme/dark";
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 let mockTheme = lightTheme;
+let mockParams: any;
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
 jest.mock("@react-navigation/native", () => {
   const actual = jest.requireActual("@react-navigation/native");
-  return { ...actual, useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }), useRoute: () => ({ params: { medicationId: "m1", medicationName: "دارو", isCustom: false, medicationUnit: "tablet", medicationUnitLabel: "قرص" } }) };
+  return { ...actual, useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }), useRoute: () => ({ params: mockParams }) };
 });
 jest.mock("@/src/components/ui/Sheet", () => {
   const ReactLocal = require("react");
@@ -24,7 +25,7 @@ jest.mock("react-native-safe-area-context", () => {
   return { ...actual, useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }), SafeAreaView: require("react-native").View };
 });
 
-beforeEach(() => { jest.clearAllMocks(); mockTheme = lightTheme; });
+beforeEach(() => { jest.clearAllMocks(); mockTheme = lightTheme; mockParams = { medicationId: "m1", medicationName: "دارو", isCustom: false, medicationUnit: "tablet", medicationUnitLabel: "قرص" }; });
 
 describe("care recipient creation", () => {
   it("offers twelve labelled distinct choices, immediately updates the draft, and carries it without API work", () => {
@@ -61,4 +62,18 @@ describe("care recipient creation", () => {
     render(<AddCareRecipientScreen />);
     expect(screen.getByLabelText("خرگوش")).toBeTruthy();
   });
+  it.each([
+    ["measurement", "measurementDetails", Routes.Treatment.MeasurementRecipient],
+    ["activity", "activityDetails", Routes.Treatment.ActivityRecipient],
+    ["mood", "symptomDetails", Routes.Treatment.SymptomRecipient],
+  ] as const)("returns a new %s recipient to its own wizard with details intact", (flow, key, destination) => {
+    const details = { displayName: "مورد انتخاب‌شده", id: "target" };
+    mockParams = { returnFlow: flow, [key]: details };
+    render(<AddCareRecipientScreen />);
+    fireEvent.press(screen.getByLabelText("بستن شیت"));
+    fireEvent.changeText(screen.getByLabelText("نام مستعار"), "مریم");
+    fireEvent.press(screen.getByText("ادامه"));
+    expect(mockNavigate).toHaveBeenCalledWith(destination, { [key]: details, newRecipient: expect.objectContaining({ name: "مریم" }) });
+  });
+
 });

@@ -24,6 +24,12 @@ export function buildReminderSummary(draft: ReminderDraft): string {
       : "";
 
   switch (draft.pattern) {
+    case "daily":
+      return `هر روز${timeSuffix}`;
+
+    case "everyXDays":
+      return `هر ${toPersianDigits(draft.schedule?.everyXDays ?? 0)} روز${timeSuffix}`;
+
     case "onceDaily":
       return `روزی یکبار${timeSuffix}`;
 

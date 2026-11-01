@@ -6,6 +6,8 @@ export type ReminderTargetType =
 
 export type ReminderPatternType =
   | "none"
+  | "daily"
+  | "everyXDays"
   | "onceDaily"
   | "twiceDaily"
   | "interval"
@@ -46,6 +48,7 @@ export type MedicationDetails = {
 export type ReminderSchedule = {
   times?: TimeOfDay[];
   intervalHours?: number;
+  everyXDays?: number;
   daysOfWeek?: number[];
 };
 

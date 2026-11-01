@@ -29,6 +29,8 @@ type NavigationProp = NativeStackNavigationProp<
 >;
 
 const PATTERN_LABELS: Record<ReminderPatternType, string> = {
+  daily: "هر روز",
+  everyXDays: "هر چند روز",
   onceDaily: "روزی یکبار",
   twiceDaily: "روزی دوبار",
   weekly: "روزهای مشخص هفته",
@@ -147,6 +149,10 @@ export function ReminderDetailsScreen() {
   return (
     <ReminderScreenLayout
       onBack={() => navigation.goBack()}
+      title="انتخاب زمان"
+      wizardStep={3}
+      wizardTotal={4}
+      wizardLabel="پیشرفت ثبت یادآور"
       onSubmit={handleSubmit}
       submitLabel="ادامه"
       submitDisabled={!formValid}

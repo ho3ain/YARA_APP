@@ -17,6 +17,7 @@ export interface MeasurementDefinition {
 }
 
 export interface CreateMeasurementPlanDto {
+  patient_id?: string;
   measurement_definition_id: string;
   frequency_type: string;
   every_x_days?: number;
@@ -59,8 +60,7 @@ export const measurementApi = {
 
   createPlan: (patientId: string | undefined, payload: CreateMeasurementPlanDto, idempotencyKey?: string) =>
     apiClient
-      .post(`${MEASUREMENT_PREFIX}/plans`, payload, {
-        params: { patient_id: patientId },
+      .post(`${MEASUREMENT_PREFIX}/plans`, { ...payload, patient_id: patientId ?? payload.patient_id }, {
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       })
       .then((r) => r.data),
