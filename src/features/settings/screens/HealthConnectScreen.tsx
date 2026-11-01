@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -86,8 +86,8 @@ export function HealthConnectScreen() {
   };
 
   return (
-    <Screen scrollable>
-      <Header title="اتصال‌های سلامت" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="اتصال‌های سلامت" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <SettingsNote>

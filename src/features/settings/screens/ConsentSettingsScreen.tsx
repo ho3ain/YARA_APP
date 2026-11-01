@@ -7,8 +7,6 @@ import { env } from "@/src/config/env";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 
-const LEGAL_DOCUMENT_KEYS = Object.keys(LEGAL_DOCUMENT_LABELS) as LegalDocumentKey[];
-
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import {
@@ -16,7 +14,7 @@ import {
   Pressable,
 } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -27,6 +25,8 @@ import {
   SettingsSwitchRow,
 } from "@/src/components/ui/SettingsControls";
 import { settingsApi, type ConsentEntry } from "@/src/lib/api/endpoints/settings";
+
+const LEGAL_DOCUMENT_KEYS = Object.keys(LEGAL_DOCUMENT_LABELS) as LegalDocumentKey[];
 
 /**
  * «حریم خصوصی و رضایت‌نامه‌ها» — the consent matrix, read from the server.
@@ -98,8 +98,8 @@ export function ConsentSettingsScreen() {
   const locked = entries.filter((entry) => !entry.user_controlled);
 
   return (
-    <Screen scrollable>
-      <Header title="حریم خصوصی و رضایت‌نامه‌ها" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="حریم خصوصی و رضایت‌نامه‌ها" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         {reask ? (

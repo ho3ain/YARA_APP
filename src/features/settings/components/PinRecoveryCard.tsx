@@ -4,9 +4,8 @@ import { View } from "react-native";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { Input } from "@/src/components/ui/Input";
-import { SettingsNote } from "@/src/components/ui/SettingsControls";
+import { SettingsNote, SettingsSurface } from "@/src/components/ui/SettingsControls";
 import { usePinStore } from "@/src/app/state/pinStore";
 import { toLatinDigits } from "@/src/utils/digits";
 
@@ -42,7 +41,7 @@ export function PinRecoveryCard({
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
-    <Card variant="default" padding="md" style={{ marginBottom: theme.spacing[24] }}>
+    <SettingsSurface style={{ padding: theme.spacing.lg, marginBottom: theme.spacing[24] }}>
       <AppText variant="headingSm" align="right">
         بازنشانی پین
       </AppText>
@@ -139,6 +138,6 @@ export function PinRecoveryCard({
           style={{ marginTop: theme.spacing[4] }}
         />
       ) : null}
-    </Card>
+    </SettingsSurface>
   );
 }

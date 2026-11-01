@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -117,8 +117,8 @@ export function DataExportScreen() {
   };
 
   return (
-    <Screen scrollable>
-      <Header title="حساب و داده‌های من" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="حساب و داده‌های من" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         {notice ? <SettingsNote tone="warn">{notice}</SettingsNote> : null}
@@ -173,7 +173,7 @@ export function DataExportScreen() {
               hint={
                 status && !status.allowed
                   ? status.reason === "cooldown"
-                    ? `پس از ${new Date(status.retry_after ?? Date.now()).toLocaleTimeString("fa-IR")} دوباره تلاش کنید.`
+                    ? status.retry_after ? `پس از ${new Date(status.retry_after).toLocaleTimeString("fa-IR")} دوباره تلاش کنید.` : "بعداً دوباره تلاش کنید."
                     : "سهم این بازه تمام شده است."
                   : undefined
               }

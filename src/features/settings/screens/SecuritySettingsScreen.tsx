@@ -2,17 +2,17 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { AppText } from "@/src/components/ui/AppText";
-import { Card } from "@/src/components/ui/Card";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { usePinStore } from "@/src/app/state/pinStore";
 import {
   SettingsGroup,
+  SettingsSurface,
   SettingsNote,
   SettingsStateRow,
   SettingsSwitchRow,
@@ -83,8 +83,8 @@ export function SecuritySettingsScreen() {
   };
 
   return (
-    <Screen scrollable>
-      <Header title="امنیت و ورود" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="امنیت و ورود" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         {cooldown > 0 ? (
@@ -138,7 +138,7 @@ export function SecuritySettingsScreen() {
         </SettingsGroup>
 
         {mode === "enroll" ? (
-          <Card variant="default" padding="md" style={{ marginBottom: theme.spacing[24] }}>
+          <SettingsSurface style={{ padding: theme.spacing.lg, marginBottom: theme.spacing[24] }}>
             <AppText variant="headingSm" align="right">
               پین جدید
             </AppText>
@@ -170,11 +170,11 @@ export function SecuritySettingsScreen() {
               />
               <Button title="انصراف" variant="ghost" onPress={() => setMode(undefined)} />
             </View>
-          </Card>
+          </SettingsSurface>
         ) : null}
 
         {mode === "disable" ? (
-          <Card variant="default" padding="md" style={{ marginBottom: theme.spacing[24] }}>
+          <SettingsSurface style={{ padding: theme.spacing.lg, marginBottom: theme.spacing[24] }}>
             <AppText variant="headingSm" align="right">
               برای خاموش کردن، پین فعلی را وارد کنید
             </AppText>
@@ -201,7 +201,7 @@ export function SecuritySettingsScreen() {
               />
               <Button title="انصراف" variant="ghost" onPress={() => setMode(undefined)} />
             </View>
-          </Card>
+          </SettingsSurface>
         ) : null}
 
         {mode === "recover" ? (

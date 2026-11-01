@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, Share, StyleSheet } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
@@ -66,8 +66,8 @@ export function SettingsHubScreen() {
   };
 
   return (
-    <Screen scrollable>
-      <Header title="تنظیمات" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="تنظیمات" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <SettingsGroup title="نمایش">

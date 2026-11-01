@@ -2,15 +2,15 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "../components/SettingsHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
-import { Card } from "@/src/components/ui/Card";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
 import {
   SettingsGroup,
+  SettingsSurface,
   SettingsNote,
   SettingsSelectRow,
   SettingsStateRow,
@@ -125,8 +125,8 @@ export function NotificationSettingsScreen() {
   };
 
   return (
-    <Screen scrollable>
-      <Header title="اعلان‌ها و یادآور‌ها" showBack onBackPress={() => navigation.goBack()} />
+    <Screen contentPadding={0}>
+      <SettingsHeader title="اعلان‌ها و یادآور‌ها" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <SettingsGroup
@@ -304,7 +304,7 @@ export function NotificationSettingsScreen() {
           />
         </SettingsGroup>
 
-        <Card variant="default" padding="md">
+        <SettingsSurface style={{ padding: theme.spacing.lg }}>
           <AppText variant="bodyMd" align="right">
             یک ازمون برای اطمینان از رسیدن اعلان‌ها
           </AppText>
@@ -336,7 +336,7 @@ export function NotificationSettingsScreen() {
               );
             }}
           />
-        </Card>
+        </SettingsSurface>
       </ScrollView>
     </Screen>
   );

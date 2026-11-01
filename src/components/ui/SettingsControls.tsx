@@ -6,6 +6,7 @@ import {
   Switch,
   View,
   type ViewStyle,
+  type StyleProp,
 } from "react-native";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -14,7 +15,6 @@ import type { AppTheme } from "@/src/theme/types";
 
 import { AppIcon, type IconName } from "./AppIcon";
 import { AppText } from "./AppText";
-import { Card } from "./Card";
 
 /**
  * The shared row vocabulary for every settings screen.
@@ -47,13 +47,12 @@ function RowShell({ children, onPress, disabled, last }: RowShellProps) {
     minHeight: Math.max(minTarget, 52),
     paddingVertical: theme.spacing[12],
     paddingHorizontal: theme.spacing[16],
-    borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border.secondary,
     opacity: disabled ? 0.55 : 1,
   };
 
+  const content = <>{children}{!last ? <View pointerEvents="none" style={{ position: "absolute", bottom: 0, start: theme.spacing.lg, end: theme.spacing.lg, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary }} /> : null}</>;
   if (!onPress) {
-    return <View style={style}>{children}</View>;
+    return <View style={style}>{content}</View>;
   }
 
   return (
@@ -64,9 +63,15 @@ function RowShell({ children, onPress, disabled, last }: RowShellProps) {
       onPress={onPress}
       style={({ pressed }) => [style, pressed ? { opacity: theme.motion.pressed.opacity } : null]}
     >
-      {children}
+      {content}
     </Pressable>
   );
+}
+
+/** The same quiet, outlined surface used by the profile groups. */
+export function SettingsSurface({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const theme = useAppTheme();
+  return <View testID="settings-surface" style={[{ borderRadius: theme.radius.lg, borderWidth: theme.borders.thin, borderColor: theme.colors.border.secondary, backgroundColor: theme.colors.background.surface, overflow: "hidden" }, style]}>{children}</View>;
 }
 
 export function SettingsGroup({
@@ -83,21 +88,19 @@ export function SettingsGroup({
     <View style={{ marginBottom: theme.spacing[24] }}>
       {title ? (
         <AppText
-          variant="bodySm"
-          color="secondary"
+          variant="labelSm"
+          color="tertiary"
           style={{
             marginHorizontal: theme.spacing[4],
             marginBottom: theme.spacing[8],
-            fontWeight: theme.typography.body.sm.fontWeight,
           }}
           align="right"
+          accessibilityRole="header"
         >
           {title}
         </AppText>
       ) : null}
-      <Card variant="default" padding="none">
-        <View>{children}</View>
-      </Card>
+      <SettingsSurface>{children}</SettingsSurface>
       {footer ? (
         <View style={{ marginTop: theme.spacing[8], paddingHorizontal: theme.spacing[4] }}>
           {footer}
@@ -131,10 +134,10 @@ export function SettingsRow({
 
   return (
     <RowShell onPress={onPress} last={last}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
         {icon ? (
-          <View style={{ width: 32, alignItems: "center", marginEnd: theme.spacing[8] }}>
-            <AppIcon name={icon} size={theme.icons.md} color={color} />
+          <View style={{ width: theme.spacing[40], height: theme.spacing[40], borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: destructive ? theme.colors.status.errorSoft : theme.colors.action.primaryFaint }}>
+            <AppIcon name={icon} size={theme.icons.sm} color={destructive ? theme.colors.status.error : theme.colors.action.primary} />
           </View>
         ) : null}
 
@@ -150,7 +153,7 @@ export function SettingsRow({
         </View>
 
         {value || badge ? (
-          <View style={{ marginStart: theme.spacing[8], alignItems: "flex-end" }}>
+          <View style={{ flexShrink: 1, alignItems: "flex-start" }}>
             {value ? (
               <AppText variant="bodySm" color="secondary" align="left">
                 {value}
@@ -175,7 +178,7 @@ export function SettingsRow({
         ) : null}
 
         {onPress ? (
-          <View style={{ marginStart: theme.spacing[8] }}>
+          <View>
             <AppIcon
               name="ChevronLeft"
               size={theme.icons.sm}
@@ -213,8 +216,8 @@ export function SettingsSwitchRow({
 
   return (
     <RowShell disabled={disabled} last={last}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1, marginEnd: theme.spacing[12] }}>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+        <View style={{ flex: 1 }}>
           <AppText variant="bodyMd" align="right">
             {label}
           </AppText>
@@ -364,8 +367,8 @@ export function SettingsStateRow({
 
   return (
     <RowShell last={last}>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1, marginEnd: theme.spacing[12] }}>
+      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+        <View style={{ flex: 1 }}>
           <AppText variant="bodyMd" align="right">
             {label}
           </AppText>
