@@ -18,6 +18,7 @@ import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { useNotificationPermissionGate } from "../components/permissions/useNotificationPermissionGate";
 import { buildMeasurementPlanPayload } from "../engine/measurementPlanPayload";
 import { buildReminderSummary } from "../engine/reminderSummary";
 import { validateReminderDraft } from "../engine/reminderValidation";
@@ -57,6 +58,7 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createSymptomPlan } = useCreateSymptomPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { requirePermission, permissionGate, checkingPermission } = useNotificationPermissionGate();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const attemptKeyRef = useRef<string | null>(null);
   const attemptSignatureRef = useRef<string | null>(null);
@@ -262,8 +264,9 @@ export function ReminderReviewScreen() {
       wizardStep={draft.targetType === "measurement" ? 3 : 4}
       wizardTotal={draft.targetType === "measurement" ? 3 : 4}
       wizardLabel="پیشرفت ثبت یادآور"
-      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={handleConfirm} loading={isSubmitting} disabled={!validation.valid || isSubmitting} fullWidth /></View>}
+      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={() => { if (draft.targetType === "measurement" && draft.pattern !== "none") void requirePermission(() => void handleConfirm()); else void handleConfirm(); }} loading={isSubmitting || checkingPermission} disabled={!validation.valid || isSubmitting || checkingPermission} fullWidth /></View>}
     >
+      {permissionGate}
       <View style={styles.hero}><View style={styles.icon}><AppIcon name={icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View><AppText variant="headingLg" weight="medium" align="center">برنامهٔ شما برای <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{name}</AppText> آمادهٔ ثبت است.</AppText></View>
       <View style={styles.card}>{rows.map(row => <View key={row.label} style={styles.row}><AppText variant="bodySm" color="secondary">{row.label}</AppText><AppText variant="bodyMd" style={styles.rowValue}>{row.value}</AppText></View>)}</View>
     </ReminderScreenLayout>
