@@ -49,11 +49,14 @@ beforeEach(() => {
 });
 
 describe("SelectMeasurementScreen", () => {
-  it("only offers definitions that support reminders in the reminder wizard", () => {
+  it("shows all definitions while disabling those without reminder support", () => {
     render(<SelectMeasurementScreen />);
 
     expect(screen.getByText("وزن بدن")).toBeTruthy();
-    expect(screen.queryByText("قد")).toBeNull();
+    expect(screen.getByText("قد")).toBeTruthy();
+    expect(screen.getByLabelText("قد").props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(screen.getByLabelText("قد"));
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("passes the selected reminder-supported Definition to configuration", () => {

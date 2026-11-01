@@ -67,6 +67,11 @@ describe("validateReminderDraft (shared flow truthfulness)", () => {
     ).toContain("activity_required");
   });
 
+  it("accepts a named custom activity but never an empty activity", () => {
+    expect(validateReminderDraft(draft({ targetType: "activity", activityDetails: { customName: "پیاده‌روی شخصی", displayName: "پیاده‌روی شخصی", metricType: "completion", unitCode: null } })).valid).toBe(true);
+    expect(validateReminderDraft(draft({ targetType: "activity", activityDetails: { customName: "  ", displayName: "", metricType: "completion", unitCode: null } })).errors).toContain("activity_required");
+  });
+
   it("rejects malformed or duplicated times", () => {
     expect(
       validateReminderDraft(

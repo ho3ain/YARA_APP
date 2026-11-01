@@ -1,126 +1,21 @@
-import { SearchField } from "@/src/components/ui/SearchField";
-import { Spinner } from "@/src/components/ui/Spinner";
-import type { AppTheme } from "@/src/theme/types";
-import { Screen } from "@/src/components/layout/Screen";
+import React, { useMemo, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  FlatList,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
-
-import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import { useAppTheme } from "@/src/theme/useAppTheme";
+import { CatalogSearchScreen } from "../components/CatalogSearchScreen";
 import { useMeasurementCatalog } from "../hooks/useMeasurements";
-import type { MeasurementDefinition } from "@/src/lib/api/endpoints/measurement";
-
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-  return debouncedValue;
-}
+import { catalogMatches, measurementCategoryIcon } from "../utils/catalogSearchPresentation";
 
 export function SelectMeasurementScreen() {
-  const theme = useAppTheme();
-  const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
-  const [searchQuery, setSearchQuery] = useState("");
-  const debouncedSearchQuery = useDebounce(searchQuery, 400);
-
-  const { data: measurements = [], isLoading, isError } = useMeasurementCatalog(debouncedSearchQuery);
-  // This selection flow always submits reminder_enabled=true. Definitions
-  // whose catalog contract disables reminders belong to non-reminder entry
-  // points, not to a wizard that would only fail at final submission.
-  const reminderMeasurements = measurements.filter(
-    (measurement) => measurement.supports_reminder,
-  );
-
-  const handleSelect = useCallback(
-    (measurement: MeasurementDefinition) => {
-      navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
-        definitionId: measurement.id,
-        displayName: measurement.display_name,
-        valueType: measurement.value_type,
-        defaultUnitCode: measurement.default_unit_code,
-        allowedUnitCodes: measurement.allowed_unit_codes,
-        supportsGoal: measurement.supports_goal,
-      });
-    },
-    [navigation]
-  );
-
-  return (
-    <Screen contentPadding={0} edges={["top"]}>
-      <View style={styles.header}>
-        <SearchField
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="جستجوی شاخص سلامت..."
-          onCancel={navigation.goBack}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-      </View>
-
-      <View style={styles.content}>
-        {isLoading && (
-          <View style={styles.centerContainer}>
-            <Spinner size="large"/>
-          </View>
-        )}
-        {!isLoading && isError && (
-          <View style={styles.centerContainer}>
-            <AppText color="error">خطایی رخ داد.</AppText>
-          </View>
-        )}
-        {!isLoading && !isError && (
-          <FlatList
-            data={reminderMeasurements}
-            keyExtractor={(item) => item.id}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => handleSelect(item)}
-                style={({ pressed }) => [
-                  styles.resultItem,
-                  {
-                    backgroundColor: pressed ? theme.colors.background.secondary : theme.colors.background.primary,
-                    borderBottomColor: theme.colors.border.secondary,
-                  },
-                ]}
-              >
-                <AppText variant="bodyMd" weight="medium">{item.display_name}</AppText>
-                {item.description && (
-                  <AppText variant="captionMd" color="tertiary" numberOfLines={1}>{item.description}</AppText>
-                )}
-              </Pressable>
-            )}
-            ListEmptyComponent={
-              <View style={styles.centerContainer}>
-                <AppText color="secondary">موردی یافت نشد.</AppText>
-              </View>
-            }
-          />
-        )}
-      </View>
-    </Screen>
-  );
+  const [query, setQuery] = useState("");
+  // Fetch the authoritative catalog once; search does not issue extra requests.
+  const { data = [], isLoading, isError } = useMeasurementCatalog("");
+  const entries = useMemo(() => data.filter(item => catalogMatches(query, item.display_name, item.description, item.slug, ...(item.search_keywords ?? []))).map(item => ({ id: item.id, name: item.display_name, subtitle: item.description, icon: measurementCategoryIcon(item.category), disabled: !item.supports_reminder })), [data, query]);
+  return <CatalogSearchScreen title="انتخاب شاخص سلامت" placeholder="نام شاخص سلامت را جست‌وجو کنید" query={query} onQuery={setQuery} onBack={() => navigation.goBack()} entries={entries} isLoading={isLoading} isError={isError} unavailableCustom onSelect={id => {
+    const item = data.find(definition => definition.id === id);
+    if (!item?.supports_reminder) return;
+    navigation.navigate(Routes.Treatment.MeasurementConfiguration, { definitionId: item.id, displayName: item.display_name, valueType: item.value_type, defaultUnitCode: item.default_unit_code, allowedUnitCodes: item.allowed_unit_codes, supportsGoal: item.supports_goal });
+  }} />;
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    header: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md },
-    content: { flex: 1 },
-    centerContainer: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: theme.spacing.xxxl },
-    resultItem: { paddingVertical: theme.spacing.lg, paddingHorizontal: theme.spacing.xl, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-end" },
-  });

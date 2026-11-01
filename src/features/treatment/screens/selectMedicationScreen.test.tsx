@@ -56,7 +56,7 @@ describe("medication picker", () => {
     expect(texts.indexOf("ثبت با نام دلخواه")).toBeGreaterThanOrEqual(0);
     expect(texts.indexOf("ثبت با نام دلخواه")).toBeLessThan(texts.indexOf("استامینوفن · قرص · 500 mg"));
     fireEvent.press(screen.getByLabelText(/استامینوفن.*قرص.*500 mg/));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MedicationRecipient, { medicationId: "a", medicationName: "استامینوفن", isCustom: false, medicationUnitLabel: "قرص" });
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MedicationRecipient, { medicationId: "a", medicationName: "استامینوفن", isCustom: false, medicationUnitLabel: "قرص", medicationDosageForm: "TABLET" });
     fireEvent.press(screen.getByLabelText("ثبت با نام دلخواه"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MedicationRecipient, { medicationId: undefined, medicationName: "استامینوفن", isCustom: true });
   });

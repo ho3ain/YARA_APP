@@ -5,5 +5,5 @@ import { Routes } from "./routes";
 export function hidesTabBarForMedicationStep(route: Route<string> | undefined): boolean {
   if (!route || route.name !== Routes.Tabs.Treatment) return false;
   const active = getFocusedRouteNameFromRoute(route);
-  return active === Routes.Treatment.SelectMedication || active === Routes.Treatment.MedicationRecipient || active === Routes.Treatment.AddCareRecipient || active === Routes.Reminder.Frequency || active === Routes.Reminder.Advanced || active === Routes.Reminder.MedicationReview || active === Routes.Reminder.MedicationDetails || active === Routes.Reminder.Inventory || active === Routes.Treatment.MedicationCondition || active === Routes.Treatment.MedicationConditionSearch;
+  return active === Routes.Treatment.SelectMeasurement || active === Routes.Treatment.SelectActivity || active === Routes.Treatment.SelectMedication || active === Routes.Treatment.MedicationRecipient || active === Routes.Treatment.AddCareRecipient || active === Routes.Reminder.Frequency || active === Routes.Reminder.Advanced || active === Routes.Reminder.MedicationReview || active === Routes.Reminder.MedicationDetails || active === Routes.Reminder.Inventory || active === Routes.Treatment.MedicationCondition || active === Routes.Treatment.MedicationConditionSearch;
 }

@@ -352,7 +352,7 @@ export function MedicationWizardReviewScreen() {
                 ? "ذخیرهٔ ویرایش برنامه دارویی"
                 : "ثبت برنامه دارویی"
             }
-            variant="secondary"
+            variant="outline"
             loading={submitting}
             disabled={!canSubmit}
             onPress={handleSubmit}
@@ -363,8 +363,8 @@ export function MedicationWizardReviewScreen() {
     >
       <View style={styles.scroll}>
         <View style={[styles.hero, { minHeight: Math.max(theme.spacing[64], windowHeight * 0.3 - theme.layout.header.height - theme.spacing.lg) }]}>
-          <AppIcon name={presentMedicationForm(med?.dosageForm).icon} size={theme.icons.xl} color={theme.colors.action.primary} />
-          <AppText variant="headingLg" weight="bold" align="center">برنامه مصرف شما برای داروی <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{med?.medicationName ?? "—"}</AppText> {editingLocalReminderId ? "آمادهٔ بررسی است." : "آمادهٔ ثبت است."}</AppText>
+          <View style={styles.medicationIcon}><AppIcon name={presentMedicationForm(med?.dosageForm).icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View>
+          <AppText variant="headingLg" weight="medium" align="center">برنامه مصرف شما برای داروی <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{med?.medicationName ?? "—"}</AppText> {editingLocalReminderId ? "آمادهٔ بررسی است." : "آمادهٔ ثبت است."}</AppText>
         </View>
 
         <View style={styles.card}>
@@ -544,6 +544,7 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.md,
       padding: theme.spacing.md,
     },
+    medicationIcon: { width: theme.spacing[64], height: theme.spacing[64], borderRadius: theme.radius.pill, backgroundColor: theme.colors.action.primarySoft, alignItems: "center", justifyContent: "center" },
     hero: { alignItems: "center", justifyContent: "center", gap: theme.spacing.md },
     card: {
       backgroundColor: theme.colors.background.surface,

@@ -5,7 +5,10 @@ const MEASUREMENT_PREFIX = "/measurement";
 export interface MeasurementDefinition {
   id: string;
   display_name: string;
-  description?: string;
+  description?: string | null;
+  category?: string;
+  slug?: string;
+  search_keywords?: string[] | null;
   value_type: "single" | "compound";
   default_unit_code: string;
   allowed_unit_codes: string[];

@@ -32,7 +32,7 @@ export function validateReminderDraft(
       errors.push("measurement_required");
     }
   } else if (draft.targetType === "activity") {
-    if (!draft.activityDetails?.templateId) {
+    if (!draft.activityDetails?.templateId && !draft.activityDetails?.customName?.trim()) {
       errors.push("activity_required");
     }
   } else if (draft.targetType === "mood") {

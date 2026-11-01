@@ -58,7 +58,8 @@ export type MeasurementDraftDetails = {
 };
 
 export type ActivityDraftDetails = {
-  templateId: string;
+  templateId?: string;
+  customName?: string;
   displayName: string;
   metricType: string;
   unitCode: string | null;

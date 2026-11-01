@@ -165,7 +165,7 @@ export function ReminderReviewScreen() {
         };
 
         await createMeasurementPlan({
-          patientId: finalDraft.recipient?.id,
+          patientId: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
           payload: planPayload as any,
           idempotencyKey: `${attemptKey}-measurement-plan`,
         });
@@ -179,8 +179,9 @@ export function ReminderReviewScreen() {
         if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
 
         const planPayload = {
-          patient_id: finalDraft.recipient?.id,
+          patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
           template_id: activity.templateId,
+          custom_name: activity.customName?.trim() || undefined,
           frequency_type: freq as any,
           frequency_config: {
             reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
