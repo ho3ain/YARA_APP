@@ -150,6 +150,7 @@ export function buildDraftFromServerMedication(
   const dose = parseQuantityPerDose(plan.quantity_per_dose);
   draft.medication = {
     medicationId: pm.medication_id ?? undefined,
+    dosageForm: pm.medication?.dosage_form,
     medicationName:
       pm.custom_name || pm.medication?.name || "داروی نامشخص",
     genericName: pm.medication?.generic_name ?? null,

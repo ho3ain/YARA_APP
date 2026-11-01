@@ -1,3 +1,4 @@
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import React, { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -57,7 +58,7 @@ export function MedicationConditionScreen() {
         <AnimatedSelectionCard compact role="button" title="سایر" selected={false} onPress={() => navigation.navigate(Routes.Treatment.MedicationConditionSearch)} />
       </View>
     </ScrollView>
-    <View style={styles.footer}><Button title="افزودن" onPress={advance} disabled={!valid} fullWidth /></View>
+    <View style={styles.footer}><Button title="افزودن" onPress={advance} disabled={!valid} fullWidth /><MedicationWizardProgress step={6} /></View>
   </Screen>;
 }
 function createStyles(theme: AppTheme) { return StyleSheet.create({

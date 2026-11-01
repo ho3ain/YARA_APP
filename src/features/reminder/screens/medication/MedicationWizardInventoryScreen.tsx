@@ -1,3 +1,4 @@
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { Screen } from "@/src/components/layout/Screen";
 import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
 import { Collapse } from "@/src/components/motion/Collapse";
@@ -60,7 +61,7 @@ export function MedicationWizardInventoryScreen() {
       </Collapse>
       {Object.entries(errors).map(([key, message]) => <AppText key={key} variant="bodySm" color="error" align="right">{message}</AppText>)}
     </ScrollView>
-    <View style={styles.footer}><Button title="ادامه" disabled={Object.keys(errors).length > 0} fullWidth onPress={() => { goToStep(6); navigation.navigate(Routes.Treatment.MedicationCondition, {}); }} /></View>
+    <View style={styles.footer}><Button title="ادامه" disabled={Object.keys(errors).length > 0} fullWidth onPress={() => { goToStep(6); navigation.navigate(Routes.Treatment.MedicationCondition, {}); }} /><MedicationWizardProgress step={5} /></View>
     <MedicationQuantityDialog visible={field !== null} title={label} value={field ? draft.inventory[field] : 0} minimum={0} allowInput unit={unit} onClose={() => setField(null)} onConfirm={(value) => {
       if (field && !(field === "currentQuantity" && hasManagedInventory)) setInventory({ ...draft.inventory, [field]: value });
       setField(null);

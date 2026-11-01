@@ -10,6 +10,8 @@ import Svg, { Path } from "react-native-svg";
 import { toPersianDigits } from "@/src/utils/digits";
 
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { presentMedicationForm } from "@/src/features/treatment/utils/medicationCatalogPresentation";
 import {
   formatJalaliDayFa,
 } from "@/src/shared/calendar/jalaliDate";
@@ -326,6 +328,12 @@ export function MedicationWizardReviewScreen() {
 
   return (
     <ReminderScreenLayout
+      wizardStep={7}
+      topDecoration={<View style={{ height: windowHeight * 0.3, opacity: 0.18 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Svg width="100%" height="100%" viewBox="0 0 400 240" preserveAspectRatio="none">
+        <Path d="M0 0 H400 V152 C320 112 250 200 160 160 C90 128 45 160 0 145 Z" fill={theme.colors.action.primary} />
+        <Path d="M0 0 H400 V115 C310 180 240 95 150 130 C90 155 45 95 0 115 Z" fill={theme.colors.header.primary.to} />
+        <Path d="M0 0 H400 V72 C320 40 250 110 165 75 C100 48 40 100 0 68 Z" fill={theme.colors.header.secondary.to} />
+      </Svg></View>}
       onBack={() => navigation.goBack()}
       title="مرور برنامه"
       footer={
@@ -354,12 +362,9 @@ export function MedicationWizardReviewScreen() {
       }
     >
       <View style={styles.scroll}>
-        <View style={[styles.sea, { height: windowHeight * 0.3 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Svg width="100%" height="100%" viewBox="0 0 400 240" preserveAspectRatio="none">
-            <Path d="M0 0 H400 V152 C320 112 250 200 160 160 C90 128 45 160 0 145 Z" fill={theme.colors.header.primary.from} />
-            <Path d="M0 0 H400 V115 C310 180 240 95 150 130 C90 155 45 95 0 115 Z" fill={theme.colors.header.primary.to} />
-            <Path d="M0 0 H400 V72 C320 40 250 110 165 75 C100 48 40 100 0 68 Z" fill={theme.colors.header.secondary.to} />
-          </Svg>
+        <View style={[styles.hero, { minHeight: Math.max(theme.spacing[64], windowHeight * 0.3 - theme.layout.header.height - theme.spacing.lg) }]}>
+          <AppIcon name={presentMedicationForm(med?.dosageForm).icon} size={theme.icons.xl} color={theme.colors.action.primary} />
+          <AppText variant="headingLg" weight="bold" align="center">برنامه مصرف شما برای داروی <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{med?.medicationName ?? "—"}</AppText> {editingLocalReminderId ? "آمادهٔ بررسی است." : "آمادهٔ ثبت است."}</AppText>
         </View>
 
         <View style={styles.card}>
@@ -452,6 +457,7 @@ export function MedicationWizardReviewScreen() {
                 : "پیگیری نمی‌شود"}
             </AppText>
           </View>
+          {displayPreview?.timezone ? <View style={styles.row}><AppText variant="bodySm" color="secondary">منطقهٔ زمانی</AppText><AppText variant="bodyMd" style={styles.rowValue}>{displayPreview.timezone}</AppText></View> : null}
           <View style={styles.row}>
             <AppText variant="bodySm" color="secondary">
               دلیل مصرف
@@ -469,9 +475,7 @@ export function MedicationWizardReviewScreen() {
         {/* NEXT 5 REAL doses — backend preview, not FE math */}
         <View style={styles.card}>
           <AppText variant="headingSm" style={styles.previewTitle}>
-            {preview
-              ? "۵ دوز بعدی (محاسبه‌شده توسط سرور)"
-              : "۵ دوز بعدی (محاسبه‌شده روی این دستگاه)"}
+            ۵ دوز بعدی
           </AppText>
 
           {previewLoading && (
@@ -516,17 +520,9 @@ export function MedicationWizardReviewScreen() {
                     <AppText variant="bodyMd">
                       {formatPreviewDoseDate(d.local_date, d.local_time)}
                     </AppText>
-                    {d.dose && (
-                      <AppText variant="bodySm" color="secondary">
-                        {d.dose}
-                      </AppText>
-                    )}
                   </View>
                 </View>
               ))}
-              <AppText variant="captionSm" color="tertiary">
-                تایم‌زون: {displayPreview.timezone}
-              </AppText>
             </View>
           )}
         </View>
@@ -548,7 +544,7 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.md,
       padding: theme.spacing.md,
     },
-    sea: { overflow: "hidden", borderRadius: theme.radius.lg },
+    hero: { alignItems: "center", justifyContent: "center", gap: theme.spacing.md },
     card: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
@@ -563,6 +559,7 @@ const createStyles = (theme: AppTheme) =>
     rowValue: { flexShrink: 1, textAlign: "left" },
     previewTitle: {
       color: theme.colors.text.primary,
+      textAlign: "right",
     },
     previewLoading: {
       paddingVertical: theme.spacing.md,

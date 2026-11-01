@@ -53,7 +53,7 @@ export function MedicationWizardAdvancedScreen() {
     setField(null);
   };
   const card = (kind: WizardAdvancedKind, label: string, subtitle: string, body: React.ReactNode) => <AnimatedSwitchCard key={kind} title={label} subtitle={subtitle} selected={draft.advancedKind === kind} onChange={value => select(kind, value)}>{body}</AnimatedSwitchCard>;
-  return <ReminderScreenLayout title="برنامه پیشرفته" onBack={() => navigation.goBack()} onSubmit={() => { if (!hasErrors) { goToStep(4); navigation.navigate(Routes.Reminder.MedicationDetails); } }} submitLabel="ادامه" submitDisabled={hasErrors}>
+  return <ReminderScreenLayout wizardStep={3} title="برنامه پیشرفته" onBack={() => navigation.goBack()} onSubmit={() => { if (!hasErrors) { goToStep(4); navigation.navigate(Routes.Reminder.MedicationDetails); } }} submitLabel="ادامه" submitDisabled={hasErrors}>
     <View style={styles.heading}>
       {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
       <AppText variant="headingMd" weight="bold" style={styles.title}>کدام‌یک از این گزینه‌ها با برنامهٔ مصرف داروی شما هماهنگ است؟</AppText>
@@ -85,7 +85,7 @@ function AdvancedWheelSession({ title, value, choices, unit, onClose, onConfirm 
   const theme = useAppTheme();
   const [selected, setSelected] = useState<number | null>(() => choices.includes(value) ? value : null);
   return <View style={{ paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md, gap: theme.spacing.md }}>
-    <MedicationValueWheel title={title} values={choices} value={selected} onChange={setSelected} unit={unit} />
+    <MedicationValueWheel standalone title={title} values={choices} value={selected} onChange={setSelected} unit={unit} />
     {selected === null ? <AppText variant="bodySm" color="secondary" align="center">برای تغییر مقدار قبلی، یک مقدار جدید انتخاب کنید.</AppText> : null}
     <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing.xl, padding: theme.spacing.md }}>
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="لغو"><AppText color="error" weight="semibold">لغو</AppText></Pressable>

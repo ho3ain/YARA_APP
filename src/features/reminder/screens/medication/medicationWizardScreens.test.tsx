@@ -693,13 +693,13 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     expect(screen.getByText("مرور برنامه")).toBeTruthy();
     await waitFor(() =>
       expect(
-        screen.getByText("۵ دوز بعدی (محاسبه‌شده توسط سرور)"),
+        screen.getByText("۵ دوز بعدی"),
       ).toBeTruthy(),
     );
     await waitFor(() =>
       expect(screen.getByText(/سه‌شنبه ۱۰ شهریور ۱۴۰۵ - ۰۹:۰۰/)).toBeTruthy(),
     );
-    expect(screen.getByText("تایم‌زون: Asia/Tehran")).toBeTruthy();
+    expect(screen.getByText("Asia/Tehran")).toBeTruthy();
     unmount();
 
     mockCurrentTheme = darkTheme;
@@ -723,7 +723,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     ).not.toHaveBeenCalled();
   });
 
-  it("offline: preview failure falls back to the labelled on-device preview", async () => {
+  it("offline: preview failure falls back to the on-device preview", async () => {
     (medicationApi.previewMedicationSchedule as jest.Mock).mockRejectedValue(
       new Error("network down"),
     );
@@ -731,7 +731,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
     await waitFor(() =>
       expect(
-        screen.getByText("۵ دوز بعدی (محاسبه‌شده روی این دستگاه)"),
+        screen.getByText("۵ دوز بعدی"),
       ).toBeTruthy(),
     );
     expect(

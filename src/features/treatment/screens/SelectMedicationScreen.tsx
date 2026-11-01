@@ -41,7 +41,7 @@ export function SelectMedicationScreen() {
   const select = useCallback((medication: CatalogMedication) => {
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: medication.medication_id, medicationName: medication.name, isCustom: false,
-      medicationUnitLabel: unitForCatalogForm(medication.dosage_form),
+      medicationUnitLabel: unitForCatalogForm(medication.dosage_form), medicationDosageForm: medication.dosage_form,
     });
   }, [navigation]);
   const createCustom = useCallback(() => {

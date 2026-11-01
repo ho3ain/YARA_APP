@@ -1,3 +1,4 @@
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
 import { Collapse } from "@/src/components/motion/Collapse";
 import { Screen } from "@/src/components/layout/Screen";
@@ -149,7 +150,7 @@ export function MedicationWizardDetailsScreen() {
         </View> : null}
         {visibleErrors.map(([key, msg]) => <AppText key={key} color="error" variant="bodySm" align="right">{msg}</AppText>)}
       </ScrollView>
-      <View style={styles.footer}><Button title="ادامه" onPress={() => { goToStep(5); navigation.navigate(Routes.Reminder.Inventory); }} disabled={Object.keys(errors).length > 0} fullWidth /></View>
+      <View style={styles.footer}><Button title="ادامه" onPress={() => { goToStep(5); navigation.navigate(Routes.Reminder.Inventory); }} disabled={Object.keys(errors).length > 0} fullWidth /><MedicationWizardProgress step={4} /></View>
       <CalendarPickerModal visible={dateField !== null} value={dateValue ? isoDateToCalendarDate(dateValue) : undefined} onCancel={() => setDateField(null)} onConfirm={(date) => {
         if (dateField === "start") setStartDate(calendarDateToIsoDate(date));
         else if (dateField === "end") setEndDate(calendarDateToIsoDate(date));

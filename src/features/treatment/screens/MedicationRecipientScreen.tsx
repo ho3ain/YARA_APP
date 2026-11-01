@@ -1,3 +1,4 @@
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { Button } from "@/src/components/ui/Button";
 import { Screen } from "@/src/components/layout/Screen";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -122,6 +123,7 @@ export function MedicationRecipientScreen() {
       isCustom: route.params.isCustom,
       medicationUnit: route.params.medicationUnit,
       medicationUnitLabel: route.params.medicationUnitLabel,
+      medicationDosageForm: route.params.medicationDosageForm,
     });
   };
 
@@ -137,6 +139,7 @@ export function MedicationRecipientScreen() {
     startWizard({
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
+      dosageForm: route.params.medicationDosageForm,
       isCustom: route.params.medicationId === undefined, // Using undefined as isCustom indicator from SelectMedication
       unitLabel: route.params.medicationUnitLabel ?? unitForMedicationType(route.params.medicationType),
     });
@@ -189,6 +192,7 @@ export function MedicationRecipientScreen() {
           disabled={!selectedRecipient}
           fullWidth
         />
+        <MedicationWizardProgress step={1} />
       </View>
     </Screen>
   );

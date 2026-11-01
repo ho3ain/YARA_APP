@@ -108,6 +108,7 @@ export interface WizardMedication {
   medicationId?: string;
   medicationName: string;
   genericName?: string | null;
+  dosageForm?: string | null;
   isCustom: boolean;
   /** Dose quantity per administration (e.g. 1). */
   doseQuantity?: number;

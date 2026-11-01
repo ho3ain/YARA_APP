@@ -42,6 +42,7 @@ export function AddCareRecipientScreen() {
       medicationId: route.params?.medicationId, medicationName: route.params?.medicationName ?? "",
       medicationType: route.params?.medicationType, isCustom: route.params?.isCustom ?? false,
       medicationUnit: route.params?.medicationUnit, medicationUnitLabel: route.params?.medicationUnitLabel,
+      medicationDosageForm: route.params?.medicationDosageForm,
       newRecipient,
     });
   };

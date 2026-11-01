@@ -1,3 +1,4 @@
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { Screen } from "@/src/components/layout/Screen";
 import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
 import { AppText } from "@/src/components/ui/AppText";
@@ -56,7 +57,7 @@ export function MedicationWizardFrequencyScreen() {
         </View>
       </ScrollView>
       <View style={styles.footer}>
-        <Button title="ادامه" onPress={handleContinue} disabled={!draft.frequencyMode} fullWidth />
+        <Button title="ادامه" onPress={handleContinue} disabled={!draft.frequencyMode} fullWidth /><MedicationWizardProgress step={2} />
       </View>
     </Screen>
   );

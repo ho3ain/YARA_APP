@@ -8,7 +8,11 @@ import { Button } from "@/src/components/ui/Button";
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
+
 type Props = {
+  wizardStep?: number;
+  topDecoration?: ReactNode;
   onBack?: () => void;
   title?: string;
   children: ReactNode;
@@ -26,6 +30,8 @@ type Props = {
 
 export function ReminderScreenLayout({
   onBack,
+  wizardStep,
+  topDecoration,
   title,
   children,
   footer,
@@ -39,6 +45,7 @@ export function ReminderScreenLayout({
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+      {topDecoration ? <View pointerEvents="none" style={styles.decoration}>{topDecoration}</View> : null}
       {title && onBack ? <MedicationSelectionHeader title={title} onBack={onBack} /> : <View style={styles.header}>
         {onBack && (
           <Pressable onPress={onBack} hitSlop={theme.accessibility.hitSlop} accessibilityRole="button" accessibilityLabel="بازگشت">
@@ -60,7 +67,7 @@ export function ReminderScreenLayout({
       </ScrollView>
 
       {footer ? (
-        <View style={styles.footer}>{footer}</View>
+        <View style={styles.footer}>{footer}{wizardStep ? <MedicationWizardProgress step={wizardStep} /> : null}</View>
       ) : onSubmit ? (
         <View style={styles.footer}>
           <Button
@@ -70,6 +77,7 @@ export function ReminderScreenLayout({
             disabled={submitDisabled}
             fullWidth
           />
+          {wizardStep ? <MedicationWizardProgress step={wizardStep} /> : null}
         </View>
       ) : null}
     </Screen>
@@ -78,6 +86,7 @@ export function ReminderScreenLayout({
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
+    decoration: { position: "absolute", top: 0, left: 0, right: 0 },
     header: {
       height: 48,
       justifyContent: "center",

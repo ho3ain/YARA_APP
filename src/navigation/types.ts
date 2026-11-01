@@ -143,6 +143,7 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
     medicationUnit?: string;
     medicationUnitLabel?: string;
+    medicationDosageForm?: string | null;
     /** Set when returning from AddCareRecipient with a fresh recipient. */
     newRecipient?: CareRecipient;
   };
@@ -154,6 +155,7 @@ export type TreatmentStackParamList = {
     isCustom: boolean;
     medicationUnit?: string;
     medicationUnitLabel?: string;
+    medicationDosageForm?: string | null;
   };
 
   [Routes.Treatment.SelectMedicationUnit]: {
