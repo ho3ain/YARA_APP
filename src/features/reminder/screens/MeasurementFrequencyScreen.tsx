@@ -21,12 +21,12 @@ const OPTIONS: { id: MeasurementMode; title: string; subtitle: string }[] = [
   { id: "weekdays", title: "روزهای مشخص هفته", subtitle: "فقط در روزهای انتخابی" },
   { id: "demand", title: "در صورت نیاز", subtitle: "بدون یادآور زمان‌بندی‌شده" },
 ];
-export function MeasurementFrequencyScreen({ visible, value, onCancel, onConfirm }: { visible: boolean; value: MeasurementFrequency; onCancel: () => void; onConfirm: (next: MeasurementFrequency) => void }) {
+export function MeasurementFrequencyScreen({ visible, value, onCancel, onConfirm, heading = "این شاخص را چه زمانی ثبت می‌کنید؟" }: { visible: boolean; value: MeasurementFrequency; onCancel: () => void; onConfirm: (next: MeasurementFrequency) => void; heading?: string }) {
   return <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
-    {visible ? <FrequencySession value={value} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+    {visible ? <FrequencySession value={value} onCancel={onCancel} onConfirm={onConfirm} heading={heading} /> : null}
   </Modal>;
 }
-function FrequencySession({ value, onCancel, onConfirm }: { value: MeasurementFrequency; onCancel: () => void; onConfirm: (next: MeasurementFrequency) => void }) {
+function FrequencySession({ value, onCancel, onConfirm, heading }: { value: MeasurementFrequency; onCancel: () => void; onConfirm: (next: MeasurementFrequency) => void; heading: string }) {
   const theme = useAppTheme(); const styles = useMemo(() => createStyles(theme), [theme]);
   const [mode, setMode] = useState(value.mode);
   const [dayCount, setDayCount] = useState(value.dayCount);
@@ -34,7 +34,7 @@ function FrequencySession({ value, onCancel, onConfirm }: { value: MeasurementFr
   const [wheelOpen, setWheelOpen] = useState(false);
   const [wheelValue, setWheelValue] = useState(value.dayCount);
   return <ReminderScreenLayout title="انتخاب الگوی تکرار" onBack={onCancel} onSubmit={() => onConfirm({ mode, dayCount, days })} submitLabel="تأیید" submitDisabled={mode === "weekdays" && days.length === 0} wizardStep={2} wizardTotal={3} wizardLabel="پیشرفت ثبت یادآور">
-    <View style={styles.heading}><AppText variant="headingMd" weight="bold" align="right">این شاخص را چه زمانی ثبت می‌کنید؟</AppText></View>
+    <View style={styles.heading}><AppText variant="headingMd" weight="bold" align="right">{heading}</AppText></View>
     <View style={styles.list}>{OPTIONS.map(option => <AnimatedSwitchCard key={option.id} title={option.title} subtitle={option.subtitle} selected={mode === option.id} onChange={enabled => { if (enabled) setMode(option.id); }}>
       {option.id === "interval" ? <MedicationDetailRow label="فاصلهٔ تکرار" value={`هر ${toPersianDigits(dayCount)} روز`} onPress={() => { setWheelValue(dayCount); setWheelOpen(true); }} /> : option.id === "weekdays" ? <View style={styles.row}>{WEEKDAYS.map(day => <Pressable key={day.id} accessibilityRole="checkbox" accessibilityLabel={`روز ${WEEKDAY_NAMES[day.id]}`} accessibilityState={{ checked: days.includes(day.id) }} onPress={() => setDays(previous => previous.includes(day.id) ? previous.filter(id => id !== day.id) : [...previous, day.id])} style={[styles.dayChip, days.includes(day.id) && styles.chipSelected]}><AppText variant="bodySm" weight="medium" style={days.includes(day.id) ? styles.selectedText : undefined}>{day.label}</AppText></Pressable>)}</View> : null}
     </AnimatedSwitchCard>)}</View>

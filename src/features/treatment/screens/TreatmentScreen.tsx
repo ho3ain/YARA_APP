@@ -1,12 +1,10 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
-import { AppText } from "@/src/components/ui/AppText";
 import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useAccountStore } from "@/src/app/state/accountStore";
@@ -255,13 +253,6 @@ export function TreatmentHomeScreen() {
     [navigation],
   );
 
-  const goToManualSymptomEntry = useCallback(() => {
-    setAddSheetVisible(false);
-    navigation.navigate(Routes.Treatment.SymptomEntry, {
-      patientId: activePerson?.id,
-    });
-  }, [navigation, activePerson?.id]);
-
   const openMedicationDetail = useCallback(
     (row: MedicationRow) => {
       navigation.navigate(Routes.Treatment.ItemDetail, {
@@ -346,33 +337,7 @@ export function TreatmentHomeScreen() {
                       accessibilityLabel={`افزودن مورد به ${section.title}`}
                       testID={`treatment-empty-${section.id}`}
                     />
-                    {section.id === "mood" ? (
-                      <Pressable
-                        onPress={goToManualSymptomEntry}
-                        accessibilityRole="button"
-                        accessibilityLabel="ثبت دستی حال و علائم"
-                        style={({ pressed }) => [
-                          styles.secondaryAction,
-                          {
-                            opacity: pressed
-                              ? theme.motion.pressed.opacity
-                              : 1,
-                          },
-                        ]}
-                      >
-                        <AppIcon
-                          name="ClipboardPen"
-                          size={16}
-                          color={theme.colors.action.primary}
-                        />
-                        <AppText
-                          variant="labelMd"
-                          style={{ color: theme.colors.action.primary }}
-                        >
-                          ثبت دستی حال و علائم
-                        </AppText>
-                      </Pressable>
-                    ) : null}
+
                   </>
                 )}
               </TreatmentAccordionSection>
@@ -501,13 +466,5 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       // Gap from the wave's edge to the first section title — the header has
       // already given the band its own bottom room, this is the body's own.
       paddingTop: theme.spacing.lg,
-    },
-    secondaryAction: {
-      minHeight: theme.accessibility.touchTarget,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.sm,
     },
   });

@@ -33,3 +33,9 @@ it("explains that a locally added recipient cannot yet be submitted to the serve
   expect(screen.getByText(/فقط در این دستگاه ساخته شده/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "ادامه" }).props.accessibilityState.disabled).toBe(true);
 });
+it("starts the general mood flow without requiring a selected symptom", () => {
+  mockRoute = { params: undefined };
+  render(<ReminderRecipientScreen flow="mood" />);
+  fireEvent.press(screen.getByText("ادامه"));
+  expect(mockNavigate).toHaveBeenCalledWith(Routes.Reminder.Pattern, { targetType: "mood", symptomDetails: undefined, recipientId: "me", recipientName: "سارا محمدی" });
+});

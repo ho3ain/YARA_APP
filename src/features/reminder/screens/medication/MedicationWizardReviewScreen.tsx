@@ -1,4 +1,5 @@
 import { Button } from "@/src/components/ui/Button";
+import { useNotificationPermissionGate } from "../../components/permissions/useNotificationPermissionGate";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
@@ -134,6 +135,7 @@ export function MedicationWizardReviewScreen() {
     useMedicationWizardStore();
 
   const [submitting, setSubmitting] = useState(false);
+  const { requirePermission, permissionGate, checkingPermission } = useNotificationPermissionGate();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const netInfo = useNetInfo();
 
@@ -311,8 +313,8 @@ export function MedicationWizardReviewScreen() {
         text1: "روی این دستگاه ذخیره شد",
         text2:
           syncState === "permanent_failure" || syncState === "conflict"
-            ? "یادآور روی دستگاه فعال است؛ ثبت سرور نیازمند بررسی از جزئیات دارو است."
-            : "یادآور روی دستگاه فعال است و پس از برقراری اتصال خودکار همگام‌سازی می‌شود.",
+            ? "برنامه ذخیره شد؛ ثبت سرور نیازمند بررسی از جزئیات دارو است."
+            : "برنامه روی دستگاه ذخیره شد و پس از برقراری اتصال همگام‌سازی می‌شود. وضعیت اعلان را در جزئیات بررسی کنید.",
       });
     }
     resetWizard();
@@ -338,6 +340,7 @@ export function MedicationWizardReviewScreen() {
       title="مرور برنامه"
       footer={
         <View style={styles.footer}>
+          {permissionGate}
           {submitError && (
             <AppText color="error" variant="bodySm" style={styles.errorText}>
               {submitError}
@@ -353,9 +356,9 @@ export function MedicationWizardReviewScreen() {
                 : "ثبت برنامه دارویی"
             }
             variant="outline"
-            loading={submitting}
-            disabled={!canSubmit}
-            onPress={handleSubmit}
+            loading={submitting || checkingPermission}
+            disabled={!canSubmit || checkingPermission}
+            onPress={() => { if (isPrn) void handleSubmit(); else void requirePermission(() => void handleSubmit()); }}
             fullWidth
           />
         </View>

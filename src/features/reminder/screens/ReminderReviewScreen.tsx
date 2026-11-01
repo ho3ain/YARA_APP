@@ -160,16 +160,16 @@ export function ReminderReviewScreen() {
       } else if (finalDraft.targetType === "activity" && finalDraft.activityDetails) {
         const activity = finalDraft.activityDetails;
         
-        let freq = "daily";
-        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "daily";
-
+        const freq = finalDraft.pattern === "none" ? "as_needed" : finalDraft.pattern === "weekly" ? "specific_weekdays" : finalDraft.pattern === "everyXDays" ? "every_x_days" : "daily";
         const planPayload = {
           patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
           template_id: activity.templateId,
           custom_name: activity.customName?.trim() || undefined,
-          frequency_type: freq as any,
-          frequency_config: {
-            reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+          frequency_type: freq,
+          frequency_config: finalDraft.pattern === "none" ? {} : {
+            reminder_times: finalDraft.schedule?.times?.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}:00`),
+            ...(finalDraft.pattern === "weekly" ? { days_of_week: finalDraft.schedule?.daysOfWeek?.map(day => day === 0 ? 7 : day) } : {}),
+            ...(finalDraft.pattern === "everyXDays" ? { interval_days: finalDraft.schedule?.everyXDays, schedule_version: 2 } : {}),
           },
           start_date: planStartDate,
         };
@@ -181,11 +181,9 @@ export function ReminderReviewScreen() {
         submitted = true;
         
         // Note: NO createReminder call here. Backend creates it automatically for activities!
-      } else if (finalDraft.targetType === "mood" && finalDraft.symptomDetails) {
+      } else if (finalDraft.targetType === "mood") {
         const symptom = finalDraft.symptomDetails;
-
-        let freq = "DAILY";
-        if (finalDraft.pattern === "onceDaily" || finalDraft.pattern === "twiceDaily") freq = "DAILY";
+        const freq = finalDraft.pattern === "none" ? "AS_NEEDED" : finalDraft.pattern === "weekly" ? "WEEKLY_DAYS" : finalDraft.pattern === "everyXDays" ? "EVERY_X_DAYS" : "DAILY";
 
         const planPayload = {
           patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
@@ -194,10 +192,12 @@ export function ReminderReviewScreen() {
           // items ({ symptom_id }), not bare uuid strings. Bare strings made
           // EVERY symptom-plan creation a guaranteed 400
           // («must be either object or array»).
-          symptoms: [{ symptom_id: symptom.symptomId }],
+          symptoms: symptom?.symptomId ? [{ symptom_id: symptom.symptomId }] : [],
           start_date: planStartDate,
           frequency_config: {
-            reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`)
+            reminder_times: finalDraft.schedule?.times?.map(t => `${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}:00`),
+            ...(finalDraft.pattern === "weekly" ? { days_of_week: finalDraft.schedule?.daysOfWeek?.map(day => day === 0 ? 7 : day) } : {}),
+            ...(finalDraft.pattern === "everyXDays" ? { interval_days: finalDraft.schedule?.everyXDays, schedule_version: 2 } : {}),
           }
         };
 
@@ -236,7 +236,7 @@ export function ReminderReviewScreen() {
     }
   };
 
-  const name = draft.measurementDetails?.displayName ?? draft.activityDetails?.displayName ?? draft.symptomDetails?.displayName ?? medication?.medicationName ?? "—";
+  const name = draft.measurementDetails?.displayName ?? draft.activityDetails?.displayName ?? draft.symptomDetails?.displayName ?? (draft.targetType === "mood" ? "حال و علائم" : undefined) ?? medication?.medicationName ?? "—";
   const kind = draft.targetType === "measurement" ? "شاخص سلامت" : draft.targetType === "activity" ? "فعالیت" : draft.targetType === "mood" ? "حال روحی" : "دارو";
   const icon: IconName = draft.targetType === "measurement" ? "HeartPulse" : draft.targetType === "activity" ? "Activity" : draft.targetType === "mood" ? "Smile" : "Pill";
   const scheduleOnly = buildReminderSummary({ ...draft, schedule: { ...draft.schedule, times: [] } });
@@ -261,10 +261,10 @@ export function ReminderReviewScreen() {
       onBack={() => navigation.goBack()}
       title="مرور برنامه"
       topDecoration={<View style={styles.wave} pointerEvents="none"><Svg width={width} height={height * 0.3} viewBox="0 0 400 180" preserveAspectRatio="none"><Path opacity={0.25} d="M0 0 H400 V125 C320 90 240 150 150 130 C90 155 45 95 0 115 Z" fill={theme.colors.header.primary.to} /><Path opacity={0.25} d="M0 0 H400 V72 C320 40 250 110 165 75 C100 48 40 100 0 68 Z" fill={theme.colors.header.secondary.to} /></Svg></View>}
-      wizardStep={draft.targetType === "measurement" ? 3 : 4}
-      wizardTotal={draft.targetType === "measurement" ? 3 : 4}
+      wizardStep={draft.targetType === "medication" ? 4 : 3}
+      wizardTotal={draft.targetType === "medication" ? 4 : 3}
       wizardLabel="پیشرفت ثبت یادآور"
-      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={() => { if (draft.targetType === "measurement" && draft.pattern !== "none") void requirePermission(() => void handleConfirm()); else void handleConfirm(); }} loading={isSubmitting || checkingPermission} disabled={!validation.valid || isSubmitting || checkingPermission} fullWidth /></View>}
+      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={() => { if (draft.pattern !== "none") void requirePermission(() => void handleConfirm()); else void handleConfirm(); }} loading={isSubmitting || checkingPermission} disabled={!validation.valid || isSubmitting || checkingPermission} fullWidth /></View>}
     >
       {permissionGate}
       <View style={styles.hero}><View style={styles.icon}><AppIcon name={icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View><AppText variant="headingLg" weight="medium" align="center">برنامهٔ شما برای <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{name}</AppText> آمادهٔ ثبت است.</AppText></View>

@@ -15,6 +15,15 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ reset: jest.fn(), goBack: jest.fn(), navigate: jest.fn() }),
 }));
 
+// The OS boundary is simulated; the real permission gate still runs.
+const mockNotificationPermission = jest.fn(async () => ({ readable: true, granted: true, canAsk: true }));
+jest.mock("@/src/lib/settings/notificationChannel", () => ({
+  readNotificationPermission: () => mockNotificationPermission(),
+}));
+jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
+  loadNotificationsModule: () => ({ requestPermissionsAsync: jest.fn() }),
+}));
+
 jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
 }));
@@ -25,7 +34,7 @@ jest.mock("@/src/app/offline/offlineQueue", () => ({
 
 jest.mock("@/src/lib/api/endpoints/medication", () => ({
   medicationApi: {
-    previewMedicationSchedule: jest.fn().mockResolvedValue({ items: [] }),
+    previewMedicationSchedule: jest.fn().mockResolvedValue({ timezone: "Asia/Tehran", doses: [] }),
     createPatientMedication: jest.fn(),
     createMedicationPlan: jest.fn(),
     createMedicationInventory: jest.fn(),
@@ -157,6 +166,24 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     });
     // The Review screen writes locally first; it never submits directly.
     expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
+  });
+
+  it("does not persist a timed medication when OS permission is denied", async () => {
+    seedReviewWizard();
+    mockNotificationPermission.mockResolvedValueOnce({ readable: true, granted: false, canAsk: false });
+    const { getByText } = render(<MedicationWizardReviewScreen />);
+    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    await waitFor(() => expect(getByText("باز کردن تنظیمات")).toBeTruthy());
+    expect(mockSyncLocal).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for notification permission for an as-needed plan", async () => {
+    seedReviewWizard();
+    act(() => useMedicationWizardStore.getState().setFrequencyMode("asNeeded"));
+    const { getByText } = render(<MedicationWizardReviewScreen />);
+    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
+    expect(mockNotificationPermission).not.toHaveBeenCalled();
   });
 
   it("a failed sync does NOT fire the success haptic or notifyIcon claim a cloud save", async () => {

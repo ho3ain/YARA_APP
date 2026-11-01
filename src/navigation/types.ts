@@ -207,7 +207,7 @@ export type TreatmentStackParamList = {
   [Routes.Treatment.SelectSymptom]: undefined;
 
   [Routes.Treatment.SymptomRecipient]: {
-    symptomDetails: any;
+    symptomDetails?: any;
     newRecipient?: CareRecipient;
   };
 

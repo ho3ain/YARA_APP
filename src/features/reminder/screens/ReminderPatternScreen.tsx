@@ -133,7 +133,7 @@ export function ReminderPatternScreen() {
     navigation.navigate(Routes.Reminder.Details);
   };
 
-  if (targetType === "measurement") return <MeasurementScheduleScreen onBack={() => navigation.goBack()} onContinue={() => navigation.navigate(Routes.Reminder.Review)} />;
+  if (targetType === "measurement" || targetType === "activity" || targetType === "mood") return <MeasurementScheduleScreen targetType={targetType} onBack={() => navigation.goBack()} onContinue={() => navigation.navigate(Routes.Reminder.Review)} />;
 
   return (
     <ReminderScreenLayout title="الگوی تکرار" onBack={() => navigation.goBack()}>

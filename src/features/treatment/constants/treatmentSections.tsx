@@ -75,5 +75,5 @@ export const SECTION_ADD_ROUTES: Record<
   medication: Routes.Treatment.SelectMedication,
   measurement: Routes.Treatment.SelectMeasurement,
   activities: Routes.Treatment.SelectActivity,
-  mood: Routes.Treatment.SelectSymptom,
+  mood: Routes.Treatment.SymptomRecipient,
 };

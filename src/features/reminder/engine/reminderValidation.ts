@@ -35,10 +35,6 @@ export function validateReminderDraft(
     if (!draft.activityDetails?.templateId && !draft.activityDetails?.customName?.trim()) {
       errors.push("activity_required");
     }
-  } else if (draft.targetType === "mood") {
-    if (!draft.symptomDetails?.symptomId) {
-      errors.push("symptom_required");
-    }
   }
 
   if (!draft.pattern) {
@@ -75,7 +71,7 @@ export function validateReminderDraft(
     if (
       (expected !== null && times.length !== expected) ||
       (expected === null && times.length < 1) ||
-      (draft.targetType === "measurement" && times.length > 24) ||
+      (times.length > 24) ||
       malformed ||
       new Set(keys).size !== keys.length
     ) {
@@ -83,8 +79,8 @@ export function validateReminderDraft(
     }
   }
 
-  if (draft.pattern === "none" && draft.targetType !== "measurement") errors.push("pattern_unsupported");
-  if (draft.pattern === "everyXDays" && (!Number.isInteger(draft.schedule?.everyXDays) || (draft.schedule?.everyXDays ?? 0) < 2 || (draft.schedule?.everyXDays ?? 0) > 365 || draft.targetType !== "measurement")) {
+  if (draft.pattern === "none" && draft.targetType === "medication") errors.push("pattern_unsupported");
+  if (draft.pattern === "everyXDays" && (!Number.isInteger(draft.schedule?.everyXDays) || (draft.schedule?.everyXDays ?? 0) < 2 || (draft.schedule?.everyXDays ?? 0) > 365)) {
     errors.push("interval_days_invalid");
   }
 

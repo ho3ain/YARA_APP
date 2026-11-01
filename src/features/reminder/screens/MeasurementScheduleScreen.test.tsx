@@ -151,3 +151,21 @@ it("does not require notification permission for an on-demand plan", () => {
   expect(mockNext).toHaveBeenCalledTimes(1);
   expect(mockPermission).not.toHaveBeenCalled();
 });
+
+it.each(["activity", "mood"] as const)("uses the same 24-time schedule for %s", async (type) => {
+  useReminderDraftStore.getState().startDraft(type);
+  if (type === "activity") useReminderDraftStore.getState().setActivityDetails({ templateId: "activity", displayName: "پیاده‌روی", metricType: "completion", unitCode: null });
+  useReminderDraftStore.getState().setRecipient({ id: "me", name: "من" });
+  render(<MeasurementScheduleScreen targetType={type} onBack={jest.fn()} onContinue={mockNext} />);
+  expect(screen.queryByText("واحد اندازه‌گیری")).toBeNull();
+  for (let index = 1; index < 24; index++) fireEvent.press(screen.getByLabelText("افزودن ساعت یادآوری"));
+  expect(screen.getByLabelText("افزودن ساعت یادآوری").props.accessibilityState.disabled).toBe(true);
+  fireEvent.press(screen.getByLabelText("الگوی تکرار: هر روز"));
+  fireEvent.press(screen.getByLabelText("هر چند روز یک‌بار؛ غیرفعال"));
+  fireEvent.press(screen.getByText("تأیید"));
+  fireEvent.press(screen.getByText("ادامه"));
+  await waitFor(() => expect(mockNext).toHaveBeenCalled());
+  expect(useReminderDraftStore.getState().draft).toMatchObject({ pattern: "everyXDays", schedule: { everyXDays: 3 } });
+  expect(useReminderDraftStore.getState().draft.schedule?.times).toHaveLength(24);
+  expect(validateReminderDraft(useReminderDraftStore.getState().draft).valid).toBe(true);
+});

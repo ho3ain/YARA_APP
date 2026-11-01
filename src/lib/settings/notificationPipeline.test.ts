@@ -204,6 +204,34 @@ describe("scheduling", () => {
     ]);
   });
 
+  it("serializes overlapping reconciliations and the logout privacy sweep", async () => {
+    const notifications = jest.requireMock("expo-notifications");
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    const getAll = notifications.getAllScheduledNotificationsAsync as jest.Mock;
+    getAll.mockImplementationOnce(async () => { await blocked; return []; });
+    getAll.mockImplementationOnce(async () => []);
+    getAll.mockImplementationOnce(async () => mockScheduled);
+    const initialCalls = getAll.mock.calls.length;
+    const first = reconcileLocalNotifications([occurrence()]);
+    const second = reconcileLocalNotifications([]);
+    const logout = cancelAllLocalReminderNotifications();
+    await Promise.resolve();
+    expect(getAll.mock.calls.length - initialCalls).toBe(1);
+    release();
+    await Promise.all([first, second, logout]);
+    expect(getAll.mock.calls.length - initialCalls).toBe(3);
+    expect(mockScheduled.map((item) => item.identifier)).toContain("salamat-reminder-o1");
+    expect(mockCancelled).toContain("salamat-reminder-o1");
+  });
+
+  it("continues to reconcile after an OS read error", async () => {
+    const getAll = jest.requireMock("expo-notifications").getAllScheduledNotificationsAsync as jest.Mock;
+    getAll.mockRejectedValueOnce(new Error("native failure"));
+    await expect(reconcileLocalNotifications([])).rejects.toThrow("native failure");
+    await expect(reconcileLocalNotifications([occurrence()])).resolves.toEqual({ armedOccurrenceIds: ["o1"] });
+  });
+
   it("sweeps a nudge whose reminder is no longer coming", async () => {
     mockAlreadyScheduled = [{ identifier: "salamat-reminder-nudge-stale" }];
     await reconcileLocalNotifications([]);

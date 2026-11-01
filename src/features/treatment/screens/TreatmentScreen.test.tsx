@@ -246,18 +246,13 @@ describe("TreatmentHub — empty state", () => {
 
     fireEvent.press(screen.getByText("علائم و حال‌وروحی"));
     fireEvent.press(screen.getByLabelText("افزودن مورد به علائم و حال‌وروحی"));
-    expect(mockNav.navigate).toHaveBeenLastCalledWith("Treatment.SelectSymptom");
+    expect(mockNav.navigate).toHaveBeenLastCalledWith("Treatment.SymptomRecipient");
   });
 
-  it("keeps the manual symptom entry as a real action inside the mood section", () => {
+  it("does not offer manual symptom entry in the treatment section", () => {
     render(<TreatmentHomeScreen />);
-
     fireEvent.press(screen.getByText("علائم و حال‌وروحی"));
-    fireEvent.press(screen.getByLabelText("ثبت دستی حال و علائم"));
-
-    expect(mockNav.navigate).toHaveBeenCalledWith("Treatment.SymptomEntry", {
-      patientId: "patient-1",
-    });
+    expect(screen.queryByLabelText("ثبت دستی حال و علائم")).toBeNull();
   });
 });
 

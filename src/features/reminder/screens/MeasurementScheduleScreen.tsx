@@ -17,7 +17,7 @@ import { MeasurementFrequencyScreen, measurementFrequencyLabel, type Measurement
 import { useNotificationPermissionGate } from "../components/permissions/useNotificationPermissionGate";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
 
-export function MeasurementScheduleScreen({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+export function MeasurementScheduleScreen({ onBack, onContinue, targetType = "measurement" }: { onBack: () => void; onContinue: () => void; targetType?: "measurement" | "activity" | "mood" }) {
   const theme = useAppTheme(); const styles = useMemo(() => createStyles(theme), [theme]);
   const { draft, setPattern, setSchedule, setStartDate, setMeasurementDetails } = useReminderDraftStore();
   const [frequency, setFrequency] = useState<MeasurementFrequency>({ mode: "daily", dayCount: 3, days: [6, 1, 3] });
@@ -35,7 +35,7 @@ export function MeasurementScheduleScreen({ onBack, onContinue }: { onBack: () =
   const unit = selectedUnit || details?.unitCode || "";
   const units = details?.allowedUnitCodes?.length ? details.allowedUnitCodes : details?.unitCode ? [details.unitCode] : [];
   const parsed = times.map(timeStringToTimeOfDay);
-  const valid = !!unit && (mode === "demand" || (times.length > 0 && times.length <= 24 && (mode !== "weekdays" || days.length > 0) && parsed.every(Boolean) && new Set(times).size === times.length));
+  const valid = (targetType !== "measurement" || !!unit) && (mode === "demand" || (times.length > 0 && times.length <= 24 && (mode !== "weekdays" || days.length > 0) && parsed.every(Boolean) && new Set(times).size === times.length));
   const chooseUnit = (next: string) => {
     if (next === unit) { setUnitOpen(false); return; }
     const apply = () => { setSelectedUnit(next); setClearTarget(true); setUnitOpen(false); };
@@ -43,27 +43,29 @@ export function MeasurementScheduleScreen({ onBack, onContinue }: { onBack: () =
     else apply();
   };
   const submit = () => {
-    if (!valid || !details) return;
-    setMeasurementDetails({ ...details, unitCode: unit, targetConfig: clearTarget ? undefined : details.targetConfig });
+    if (!valid || (targetType === "measurement" && !details)) return;
+    if (targetType === "measurement" && details) setMeasurementDetails({ ...details, unitCode: unit, targetConfig: clearTarget ? undefined : details.targetConfig });
     setPattern(mode === "demand" ? "none" : mode === "weekdays" ? "weekly" : mode === "interval" && dayCount > 1 ? "everyXDays" : "daily");
     setSchedule(mode === "demand" ? {} : { times: parsed.filter((t): t is NonNullable<typeof t> => t !== null), ...(mode === "weekdays" ? { daysOfWeek: days } : mode === "interval" && dayCount > 1 ? { everyXDays: dayCount } : {}) });
     setStartDate(draft.startDate ?? localTodayKey());
     onContinue();
   };
   const handleContinue = () => { if (mode === "demand") submit(); else void requirePermission(submit); };
+  const heading = targetType === "measurement" ? "این شاخص را چه زمانی ثبت می‌کنید؟" : targetType === "activity" ? "این فعالیت را چه زمانی انجام می‌دهید؟" : "چه زمانی حال و علائم خود را ثبت می‌کنید؟";
+  const displayName = targetType === "measurement" ? details?.displayName : targetType === "activity" ? draft.activityDetails?.displayName : "حال و علائم";
   return <ReminderScreenLayout title="الگوی تکرار" onBack={onBack} onSubmit={handleContinue} submitDisabled={!valid || checkingPermission} submitLabel="ادامه" wizardStep={2} wizardTotal={3} wizardLabel="پیشرفت ثبت یادآور">
-    <View style={styles.heading}><AppText variant="captionMd" color="tertiary" align="right">{details?.displayName}</AppText><AppText variant="headingMd" weight="bold" align="right">این شاخص را چه زمانی ثبت می‌کنید؟</AppText></View>
+    <View style={styles.heading}><AppText variant="captionMd" color="tertiary" align="right">{displayName}</AppText><AppText variant="headingMd" weight="bold" align="right">{heading}</AppText></View>
     <View style={styles.section}><MedicationDetailRow label="الگوی تکرار" value={measurementFrequencyLabel(frequency)} onPress={() => setFrequencyOpen(true)} /></View>
     <View style={styles.details}><AppText variant="headingSm" weight="bold" align="right">جزئیات یادآور</AppText>
       {mode !== "demand" ? <><AppText variant="bodySm" color="secondary" align="right">ساعت‌های یادآوری</AppText>
         {times.map((time, index) => <View key={index} style={styles.entry}><View style={styles.entryField}><MedicationDetailRow compact label={`نوبت ${toPersianDigits(index + 1)}`} value={toPersianDigits(time)} onPress={() => setTimeIndex(index)} /></View><View style={styles.deleteSlot}>{times.length > 1 ? <Pressable accessibilityRole="button" accessibilityLabel={`حذف نوبت ${toPersianDigits(index + 1)}`} onPress={() => setTimes(previous => previous.filter((_, i) => i !== index))} style={styles.delete}><AppIcon name="Trash2" size={theme.icons.md} color={theme.colors.status.error} /></Pressable> : null}</View></View>)}
         <Pressable accessibilityRole="button" accessibilityLabel="افزودن ساعت یادآوری" accessibilityState={{ disabled: times.length >= 24 }} disabled={times.length >= 24} onPress={() => setTimes(previous => [...previous, nextMeasurementEntryTime(previous)])} style={styles.add}><AppText variant="bodyMd" weight="bold" style={styles.addText}>افزودن ساعت یادآوری</AppText></Pressable>
         {new Set(times).size !== times.length ? <AppText variant="bodySm" color="error" align="right">ساعت‌های تکراری را تغییر دهید.</AppText> : null}
-      </> : <AppText variant="bodySm" color="secondary" align="right">برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود. مسیر ثبت دستی این برنامه در اپ هنوز در دسترس نیست.</AppText>}
-      <MedicationDetailRow label="واحد اندازه‌گیری" value={unit || "—"} disabled={units.length <= 1} onPress={() => setUnitOpen(true)} />
+      </> : <AppText variant="bodySm" color="secondary" align="right">{targetType === "measurement" ? "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود. مسیر ثبت دستی این برنامه در اپ هنوز در دسترس نیست." : "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود."}</AppText>}
+      {targetType === "measurement" ? <MedicationDetailRow label="واحد اندازه‌گیری" value={unit || "—"} disabled={units.length <= 1} onPress={() => setUnitOpen(true)} /> : null}
       {clearTarget ? <AppText variant="captionMd" color="secondary" align="right">هدف قبلی به‌دلیل تغییر واحد حذف خواهد شد.</AppText> : null}
     </View>
-    <MeasurementFrequencyScreen visible={frequencyOpen} value={frequency} onCancel={() => setFrequencyOpen(false)} onConfirm={value => { setFrequency(value); setFrequencyOpen(false); }} />
+    <MeasurementFrequencyScreen visible={frequencyOpen} heading={heading} value={frequency} onCancel={() => setFrequencyOpen(false)} onConfirm={value => { setFrequency(value); setFrequencyOpen(false); }} />
     {permissionGate}
     <Dialog visible={unitOpen} title="انتخاب واحد" onClose={() => setUnitOpen(false)}><View style={styles.wheel}>{units.map(code => <Pressable key={code} accessibilityRole="radio" accessibilityLabel={code} accessibilityState={{ checked: code === unit }} onPress={() => chooseUnit(code)} style={styles.unitOption}><AppText variant="bodyMd" weight={code === unit ? "bold" : "regular"}>{code}</AppText>{code === unit ? <AppIcon name="Check" size={theme.icons.md} color={theme.colors.action.primary} /> : null}</Pressable>)}</View></Dialog>
     <ReminderTimePickerModal visible={timeIndex !== null} value={timeIndex === null ? undefined : times[timeIndex]} title="ساعت یادآوری" onCancel={() => setTimeIndex(null)} onConfirm={value => { if (timeIndex !== null) setTimes(previous => previous.map((time, i) => i === timeIndex ? timeValueToString(value) : time)); setTimeIndex(null); }} />

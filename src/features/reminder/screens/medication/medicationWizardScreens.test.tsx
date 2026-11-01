@@ -39,6 +39,15 @@ const mockSyncLocal = jest.fn(
   }),
 );
 
+// The OS boundary is simulated; the real permission gate still runs.
+const mockNotificationPermission = jest.fn(async () => ({ readable: true, granted: true, canAsk: true }));
+jest.mock("@/src/lib/settings/notificationChannel", () => ({
+  readNotificationPermission: () => mockNotificationPermission(),
+}));
+jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
+  loadNotificationsModule: () => ({ requestPermissionsAsync: jest.fn() }),
+}));
+
 jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => ({
     isConnected: mockIsConnected,

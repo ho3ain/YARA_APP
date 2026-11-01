@@ -424,7 +424,11 @@ async function syncRepeatingNudge(occurrence: ReminderOccurrence, firstDue: Date
  * account no longer signed in on a shared device. A later sign-in rebuilds
  * the schedule from the account's server + local records.
  */
-export async function cancelAllLocalReminderNotifications(): Promise<void> {
+export function cancelAllLocalReminderNotifications(): Promise<void> {
+  return serializeReconciliation(cancelAllLocalReminderNotificationsUnlocked);
+}
+
+async function cancelAllLocalReminderNotificationsUnlocked(): Promise<void> {
   if (!areLocalNotificationsActive()) return;
   const Notifications = loadNotificationsModule();
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -436,7 +440,11 @@ export async function cancelAllLocalReminderNotifications(): Promise<void> {
   }
 }
 
-export async function cancelLocalNotificationForOccurrence(occurrenceId: string) {
+export function cancelLocalNotificationForOccurrence(occurrenceId: string): Promise<void> {
+  return serializeReconciliation(() => cancelLocalNotificationForOccurrenceUnlocked(occurrenceId));
+}
+
+async function cancelLocalNotificationForOccurrenceUnlocked(occurrenceId: string): Promise<void> {
   // TEMPORARILY DISABLED (Expo Go) — nothing is scheduled while the runtime
   // gate is closed, so there is nothing to cancel.
   if (!areLocalNotificationsActive()) return;
@@ -644,7 +652,25 @@ export async function getLocalNotificationAvailability(): Promise<LocalNotificat
   }
 }
 
-export async function reconcileLocalNotifications(
+// Reconciliations read and mutate the same OS schedule. Serialize them so a
+// stale, slower pass cannot finish after a later edit and re-arm old requests.
+let reconciliationTail: Promise<void> = Promise.resolve();
+function serializeReconciliation<T>(work: () => Promise<T>): Promise<T> {
+  const operation = reconciliationTail.then(work);
+  // A failed pass must not poison subsequent recovery/retry passes.
+  reconciliationTail = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+export function reconcileLocalNotifications(
+  occurrences: ReminderOccurrence[],
+  options: ReconcileLocalNotificationsOptions = {},
+): Promise<{ armedOccurrenceIds: string[] }> {
+  return serializeReconciliation(() =>
+    reconcileLocalNotificationsUnlocked(occurrences, options),
+  );
+}
+
+async function reconcileLocalNotificationsUnlocked(
   occurrences: ReminderOccurrence[],
   options: ReconcileLocalNotificationsOptions = {},
 ): Promise<{ armedOccurrenceIds: string[] }> {
@@ -744,7 +770,7 @@ export async function reconcileLocalNotifications(
         scheduledIds.has(snooze) ||
         scheduledIds.has(retry)
       ) {
-        await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
+        await cancelLocalNotificationForOccurrenceUnlocked(occurrence.occurrence_id);
       }
       continue;
     }
@@ -788,7 +814,7 @@ export async function reconcileLocalNotifications(
       heldPresentationDiffers(scheduledByIdentifier.get(identifier), occurrence);
 
     if (drifted) {
-      await cancelLocalNotificationForOccurrence(occurrence.occurrence_id);
+      await cancelLocalNotificationForOccurrenceUnlocked(occurrence.occurrence_id);
       await scheduleLocalNotificationForOccurrence(occurrence);
     } else if (isSymptom) {
       // A correct primary with a missing/drifted bounded retry (app update,

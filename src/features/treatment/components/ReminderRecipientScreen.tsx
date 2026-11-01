@@ -24,8 +24,8 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<any>();
-  const details = route.params[keys[flow]];
-  const newRecipient: CareRecipient | undefined = route.params.newRecipient;
+  const details = route.params?.[keys[flow]];
+  const newRecipient: CareRecipient | undefined = route.params?.newRecipient;
   const selfPatient = useAccountStore(s => s.selfPatient);
   const activePerson = useAccountStore(s => s.activePerson);
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
@@ -54,7 +54,7 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
       <CareRecipientSelector recipients={visibleRecipients} selfAvatar={selfAvatar} selectedRecipientId={selectedId} onSelectRecipient={setSelectedId} onAddRecipientPress={add} />
       {localOnlyRecipient ? <AppText variant="bodySm" color="secondary" align="right">این فرد فقط در این دستگاه ساخته شده و هنوز حساب قابل ثبت در سرور ندارد. برای ادامه حساب خودتان را انتخاب کنید.</AppText> : null}
     </ScrollView>
-    <View style={styles.footer}><Button title="ادامه" onPress={next} disabled={!selected || localOnlyRecipient} fullWidth /><MedicationWizardProgress step={1} total={flow === "measurement" ? 3 : 4} label="پیشرفت ثبت یادآور" /></View>
+    <View style={styles.footer}><Button title="ادامه" onPress={next} disabled={!selected || localOnlyRecipient} fullWidth /><MedicationWizardProgress step={1} total={3} label="پیشرفت ثبت یادآور" /></View>
   </Screen>;
 }
 function createStyles(theme: AppTheme) { return StyleSheet.create({
