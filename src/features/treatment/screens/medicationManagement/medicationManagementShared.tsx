@@ -13,6 +13,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import React, { useEffect, useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Screen } from "@/src/components/layout/Screen";
+import { spacing } from "@/src/constants";
 
 import { useAuthStore } from "@/src/app/state/authStore";
 import { Header } from "@/src/components/layout/Header";
@@ -196,7 +197,7 @@ export const managementStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: spacing.md,
   },
   flex1: {
     flex: 1,

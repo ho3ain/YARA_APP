@@ -57,6 +57,7 @@ jest.mock("@/src/features/treatment/hooks/useMedications", () => ({
 
 const removeOperation = jest.fn();
 const incrementRetry = jest.fn();
+const blockOperation = jest.fn();
 const setLastSyncTime = jest.fn();
 let queue: OfflineOperation[] = [];
 
@@ -126,6 +127,7 @@ beforeEach(() => {
     queue,
     removeOperation,
     incrementRetry,
+    blockOperation,
     setLastSyncTime,
   }));
   (useOfflineQueue as unknown as { getState: () => unknown }).getState =
@@ -133,6 +135,7 @@ beforeEach(() => {
       queue,
       removeOperation,
       incrementRetry,
+      blockOperation,
       setLastSyncTime,
     });
 });
@@ -174,7 +177,7 @@ describe("useOfflineSync — medication wizard creation replay", () => {
     await act(async () => {});
 
     expect(removeOperation).not.toHaveBeenCalled();
-    expect(incrementRetry).toHaveBeenCalledWith("op-1");
+    expect(blockOperation).toHaveBeenCalledWith("op-1", 400);
   });
 });
 
@@ -203,7 +206,7 @@ describe("useOfflineSync — owner/auth and normalized replay failures", () => {
     expect(incrementRetry).not.toHaveBeenCalled();
   });
 
-  it("discards a deterministic SalamatError 404 instead of retrying it forever", async () => {
+  it("retains and blocks a deterministic SalamatError 404 for review", async () => {
     queue = [occurrenceOp()];
     (reminderApi.completeOccurrence as jest.Mock).mockRejectedValue(
       new SalamatError("NOT_FOUND", "missing", 404),
@@ -212,8 +215,20 @@ describe("useOfflineSync — owner/auth and normalized replay failures", () => {
     renderHook(() => useOfflineSync(), { wrapper });
     await act(async () => {});
 
-    expect(removeOperation).toHaveBeenCalledWith("op-occurrence");
+    expect(removeOperation).not.toHaveBeenCalled();
+    expect(blockOperation).toHaveBeenCalledWith("op-occurrence", 404);
     expect(incrementRetry).not.toHaveBeenCalled();
+  });
+
+  it("does not automatically replay a blocked operation and allows an explicit retry", async () => {
+    queue = [{ ...occurrenceOp(), blockedStatus: 404, retryCount: 1 }];
+    (reminderApi.completeOccurrence as jest.Mock).mockResolvedValue({});
+    const { result } = renderHook(() => useOfflineSync(), { wrapper });
+    await act(async () => {});
+    expect(reminderApi.completeOccurrence).not.toHaveBeenCalled();
+    await act(async () => { await result.current.processQueue({ retryBlocked: true }); });
+    expect(reminderApi.completeOccurrence).toHaveBeenCalledTimes(1);
+    expect(removeOperation).toHaveBeenCalledWith("op-occurrence");
   });
 
   it("keeps a transport failure queued for a later owner replay", async () => {

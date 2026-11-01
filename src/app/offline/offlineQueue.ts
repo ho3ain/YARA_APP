@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import * as SecureStore from 'expo-secure-store';
 import { v4 as uuidv4 } from 'uuid';
+import { serializeStorage } from './serializedStorage';
 
 export interface OfflineOperation {
   operationId: string;
@@ -28,6 +29,8 @@ export interface OfflineOperation {
   payload: any;
   createdAt: number;
   retryCount: number;
+  /** Deterministic server rejection; retained for review, never silently discarded. */
+  blockedStatus?: number;
   idempotencyKey: string;
 }
 
@@ -48,10 +51,11 @@ interface OfflineQueueState {
   removeOperation: (operationId: string) => void;
   clearQueue: () => void;
   incrementRetry: (operationId: string) => void;
+  blockOperation: (operationId: string, status: number) => void;
 }
 
 // Ensure the queue (which may contain notes with PII) is stored securely
-const secureStorage = {
+const secureStorage = serializeStorage({
   getItem: async (name: string): Promise<string | null> => {
     return (await SecureStore.getItemAsync(name)) || null;
   },
@@ -61,7 +65,7 @@ const secureStorage = {
   removeItem: async (name: string): Promise<void> => {
     await SecureStore.deleteItemAsync(name);
   },
-};
+});
 
 export const useOfflineQueue = create<OfflineQueueState>()(
   persist(
@@ -81,10 +85,15 @@ export const useOfflineQueue = create<OfflineQueueState>()(
         queue: state.queue.filter(op => op.operationId !== operationId)
       })),
       clearQueue: () => set({ queue: [] }),
+      blockOperation: (operationId, status) => set((state) => ({
+        queue: state.queue.map(op => op.operationId === operationId
+          ? { ...op, retryCount: op.retryCount + 1, blockedStatus: status }
+          : op),
+      })),
       incrementRetry: (operationId) => set((state) => ({
-        queue: state.queue.map(op => 
-          op.operationId === operationId 
-            ? { ...op, retryCount: op.retryCount + 1 } 
+        queue: state.queue.map(op =>
+          op.operationId === operationId
+            ? { ...op, retryCount: op.retryCount + 1, blockedStatus: undefined }
             : op
         )
       }))

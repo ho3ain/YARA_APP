@@ -176,10 +176,16 @@ export function ensureSymptomNotificationCategory(): Promise<void> {
  * metadata by both producers (server read model and the local-first view).
  * Anything other than an explicit true is a standard reminder.
  */
+function occurrenceEntityType(occurrence: ReminderOccurrence): string {
+  const entity = occurrence.reminder?.entity_type;
+  if (entity === "activity_plan" || entity === "measurement_plan" || entity === "symptom_plan") return entity;
+  return "medication";
+}
+
 export function isCriticalReminderOccurrence(
   occurrence: ReminderOccurrence,
 ): boolean {
-  return occurrence.reminder?.metadata?.critical_reminder_enabled === true;
+  return occurrenceEntityType(occurrence) === "medication" && occurrence.reminder?.metadata?.critical_reminder_enabled === true;
 }
 
 function channelIdForOccurrence(occurrence: ReminderOccurrence): string {
@@ -218,15 +224,16 @@ function notificationDataForOccurrence(
     };
   }
 
+  const type = occurrenceEntityType(occurrence);
   return {
-    entity_type: "medication",
+    entity_type: type,
     occurrence_id: occurrence.occurrence_id,
     deep_link: `salamat://today/reminder/${occurrence.occurrence_id}`,
     medication_plan_id:
-      occurrence.reminder?.entity_id ??
-      (typeof metadata.medication_plan_id === "string"
-        ? metadata.medication_plan_id
-        : undefined),
+      type === "medication"
+        ? occurrence.reminder?.entity_id ??
+          (typeof metadata.medication_plan_id === "string" ? metadata.medication_plan_id : undefined)
+        : undefined,
     local_reminder_id:
       typeof metadata.local_reminder_id === "string"
         ? metadata.local_reminder_id
@@ -250,6 +257,13 @@ export function buildReminderContent(occurrence: ReminderOccurrence, hideName: b
     };
   }
 
+  const type = occurrenceEntityType(occurrence);
+  if (type === "measurement_plan" || type === "activity_plan") {
+    return {
+      title: type === "measurement_plan" ? "یادآوری اندازه‌گیری" : "یادآوری فعالیت",
+      body: "زمان انجام برنامه فرا رسیده است. برای مشاهده جزئیات برنامه را باز کنید.",
+    };
+  }
   const medicationName = occurrence.reminder?.entity?.custom_name ?? null;
 
   if (hideName || !medicationName) {
@@ -432,12 +446,18 @@ async function cancelAllLocalReminderNotificationsUnlocked(): Promise<void> {
   if (!areLocalNotificationsActive()) return;
   const Notifications = loadNotificationsModule();
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  let failed = false;
   for (const item of scheduled) {
     if (!item.identifier.startsWith(REMINDER_ID_PREFIX)) continue;
-    await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
-      () => undefined,
-    );
+    try {
+      await Notifications.cancelScheduledNotificationAsync(item.identifier);
+    } catch {
+      // Continue sweeping the other requests, but never report a successful
+      // privacy sweep if any known scheduled request could not be removed.
+      failed = true;
+    }
   }
+  if (failed) throw new Error("reminder_notification_cancellation_failed");
 }
 
 export function cancelLocalNotificationForOccurrence(occurrenceId: string): Promise<void> {
@@ -522,6 +542,8 @@ function heldPresentationDiffers(
   if (content?.data?.critical_reminder_enabled !== desiredCritical) {
     return true;
   }
+  const type = occurrenceEntityType(occurrence);
+  if ((type === "activity_plan" || type === "measurement_plan") && content?.data?.entity_type !== type) return true;
   if (isSymptomReminderOccurrence(occurrence)) {
     // A symptom request armed before the action category existed has the
     // right instant but no Snooze/Dismiss buttons and a medication payload.
@@ -857,9 +879,9 @@ async function reconcileLocalNotificationsUnlocked(
         }
       }
       if (item.identifier.startsWith(REMINDER_ID_PREFIX) && !kept.has(item.identifier)) {
-        await Notifications.cancelScheduledNotificationAsync(item.identifier).catch(
-          () => undefined,
-        );
+        // This identifier came from the OS pending list. A failed prune is a
+        // failed reconciliation, not an armed/clean state.
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
       }
     }
   }

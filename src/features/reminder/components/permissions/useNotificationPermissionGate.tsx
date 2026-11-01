@@ -48,16 +48,19 @@ export function useNotificationPermissionGate() {
     } finally { inFlight.current = false; setBusy(false); }
   };
   const activate = async () => {
-    if (!permission?.readable || busy) return;
+    if (!permission?.readable || !permission.canAsk || busy) return;
     setBusy(true); setError(null);
     try {
-      if (permission.canAsk) {
-        await loadNotificationsModule().requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } });
-        await check();
-      } else {
-        await Linking.openSettings();
-      }
-    } catch { setError("باز کردن تنظیمات یا بررسی مجوز ممکن نشد. دوباره تلاش کنید."); }
+      await loadNotificationsModule().requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } });
+      await check();
+    } catch { setError("درخواست مجوز ممکن نشد. از تنظیمات دستگاه استفاده کنید."); }
+    finally { setBusy(false); }
+  };
+  const openSettings = async () => {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try { await Linking.openSettings(); }
+    catch { setError("باز کردن تنظیمات ممکن نشد. تنظیمات برنامه را در دستگاه باز کنید."); }
     finally { setBusy(false); }
   };
   const retry = async () => {
@@ -76,13 +79,15 @@ export function useNotificationPermissionGate() {
       <MedicationSelectionHeader title="مجوز اعلان" onBack={close} />
       <View style={styles.body}><View style={styles.icon}><AppIcon name="Bell" size={theme.icons.xl} color={theme.colors.action.primary} /></View>
         <AppText variant="headingMd" weight="bold" align="center">اجازهٔ اعلان‌ها را فعال کنید</AppText>
-        <AppText variant="bodyMd" color="secondary" align="center">برای ادامهٔ ساخت یادآور زمان‌بندی‌شده، اجازهٔ اعلان را در دستگاه فعال کنید.</AppText>
+        <AppText variant="bodyMd" color="secondary" align="center">برای ادامهٔ ساخت یادآور زمان‌بندی‌شده، اجازهٔ اعلان را در دستگاه فعال کنید. در تنظیمات برنامه وارد بخش اعلان‌ها شوید و گزینهٔ اجازهٔ اعلان‌ها را روشن کنید.</AppText>
         {!permission?.readable ? <AppText variant="bodySm" color="secondary" align="center">بررسی مجوز در این نسخه یا دستگاه در دسترس نیست. از نسخهٔ نصب‌شدهٔ سازگار استفاده کنید.</AppText> : null}
         {error ? <AppText variant="bodySm" color="error" align="center">{error}</AppText> : null}
       </View>
       <View style={styles.footer}>
-        {permission?.readable && !permission.granted ? <Button title={permission.canAsk ? "فعال‌سازی اعلان‌ها" : "باز کردن تنظیمات"} loading={busy} disabled={busy} onPress={() => void activate()} fullWidth /> : null}
-        {permission?.readable ? <Button title={permission.granted ? "ادامه" : "بررسی دوباره"} variant={permission.granted ? "primary" : "outline"} loading={busy} disabled={busy} onPress={() => void retry()} fullWidth /> : <Button title="بازگشت" variant="outline" onPress={close} fullWidth />}
+        {permission?.readable && !permission.granted && permission.canAsk ? <Button title="فعال‌سازی اعلان‌ها" loading={busy} disabled={busy} onPress={() => void activate()} fullWidth /> : null}
+        {!permission?.granted ? <Button title="باز کردن تنظیمات" variant={permission?.canAsk && permission.readable ? "outline" : "primary"} loading={busy} disabled={busy} onPress={() => void openSettings()} fullWidth /> : null}
+        <Button title={permission?.granted ? "ادامه" : "بررسی دوباره"} variant={permission?.granted ? "primary" : "outline"} loading={busy} disabled={busy} onPress={() => void retry()} fullWidth />
+
       </View>
     </Screen>
   </Modal>;

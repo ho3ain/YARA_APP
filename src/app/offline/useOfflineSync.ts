@@ -65,7 +65,7 @@ export function useOfflineSync() {
 
   const isConnected = !!netInfo.isConnected && !!netInfo.isInternetReachable;
 
-  const processQueue = async () => {
+  const processQueue = async (options: { retryBlocked?: boolean } = {}) => {
     if (!isConnected || offlineSyncInFlight) return;
 
     const auth = useAuthStore.getState();
@@ -86,7 +86,7 @@ export function useOfflineSync() {
     try {
     let successCount = 0;
     const queueState = useOfflineQueue.getState();
-    const { removeOperation, incrementRetry, setLastSyncTime } = queueState;
+    const { removeOperation, incrementRetry, blockOperation, setLastSyncTime } = queueState;
     const ownedQueue = selectOfflineOperationsForOwner(
       queueState.queue,
       ownerUserId,
@@ -104,6 +104,7 @@ export function useOfflineSync() {
 
     // Process sequentially to maintain deterministic order (sorted by createdAt via the push order)
     for (const op of ownedQueue) {
+      if (op.blockedStatus && !options.retryBlocked) continue;
       try {
         if (op.action === "COMPLETE") {
           await reminderApi.completeOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
@@ -155,21 +156,13 @@ export function useOfflineSync() {
           });
         }
 
-        // 409 Conflict: Backend state changed. Discard our client attempt to let the client fetch the fresh server state.
-        // The same applies to other deterministic 4xx verdicts (400/403/404/
-        // 422): replaying the identical operation cannot change them. The
-        // API client normalizes these to SalamatError, so checking an Axios
-        // `error.response` here previously let them retry forever.
-        // A queued medication-plan creation is the exception: silently
-        // discarding it would lose a medication schedule the user confirmed,
-        // so it stays pending and visible in the queued count for retry.
-        if (
-          op.action !== "CREATE_MEDICATION_WIZARD_PLAN" &&
-          isDeterministicOfflineReplayFailure(error)
-        ) {
-          removeOperation(op.operationId);
+        // Keep every rejected record: a 4xx may represent a conflict or a
+        // partially completed multi-step write. Stop automatic retries and
+        // expose the failure instead of silently losing confirmed user data.
+        const status = offlineReplayFailureStatus(error);
+        if (isDeterministicOfflineReplayFailure(error) && status !== undefined) {
+          blockOperation(op.operationId, status);
         } else {
-          // Auth expiry, network errors, 408/429, or 5xx: keep in queue.
           incrementRetry(op.operationId);
         }
       }

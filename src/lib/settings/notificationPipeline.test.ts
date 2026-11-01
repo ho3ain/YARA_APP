@@ -204,6 +204,21 @@ describe("scheduling", () => {
     ]);
   });
 
+  it("reports a failed logout sweep while still attempting the remaining removals", async () => {
+    mockAlreadyScheduled = [{ identifier: "salamat-reminder-first" }, { identifier: "salamat-reminder-second" }];
+    const cancel = jest.requireMock("expo-notifications").cancelScheduledNotificationAsync as jest.Mock;
+    cancel.mockRejectedValueOnce(new Error("native failure"));
+    await expect(cancelAllLocalReminderNotifications()).rejects.toThrow("reminder_notification_cancellation_failed");
+    expect(mockCancelled).toContain("salamat-reminder-second");
+  });
+
+  it("does not report a successful reconciliation when a stale OS request cannot be pruned", async () => {
+    mockAlreadyScheduled = [{ identifier: "salamat-reminder-stale" }];
+    const cancel = jest.requireMock("expo-notifications").cancelScheduledNotificationAsync as jest.Mock;
+    cancel.mockRejectedValueOnce(new Error("native failure"));
+    await expect(reconcileLocalNotifications([])).rejects.toThrow("native failure");
+  });
+
   it("serializes overlapping reconciliations and the logout privacy sweep", async () => {
     const notifications = jest.requireMock("expo-notifications");
     let release!: () => void;
@@ -253,6 +268,14 @@ describe("scheduling", () => {
     expect(identifiers).toContain("salamat-reminder-occ-0");
     expect(identifiers).toContain("salamat-reminder-occ-59");
     expect(identifiers).not.toContain("salamat-reminder-occ-60");
+  });
+
+  it.each([10, 60, 100, 500])("caps %i future requests without duplicating identifiers", async (count) => {
+    const many = Array.from({ length: count }, (_, i) => occurrence({ occurrence_id: `capacity-${i}`, due_at: new Date(Date.now() + (i + 1) * 60_000).toISOString() })).reverse();
+    const result = await reconcileLocalNotifications(many);
+    expect(result.armedOccurrenceIds).toHaveLength(Math.min(count, 60));
+    expect(new Set(mockScheduled.map(item => item.identifier)).size).toBe(Math.min(count, 60));
+    expect(mockScheduled).toHaveLength(Math.min(count, 60));
   });
 
   it("a local-only pass reserves requests already held for server reminders", async () => {
@@ -307,6 +330,19 @@ describe("scheduling", () => {
     expect(String((first!.content.data as Record<string, unknown>).deep_link)).toContain(
       "salamat://today/reminder/o1",
     );
+  });
+
+  it.each(["measurement_plan", "activity_plan"])("keeps %s distinct from medication", async (entityType) => {
+    await scheduleLocalNotificationForOccurrence(occurrence({ reminder: {
+      entity_type: entityType, entity_id: "other-plan", entity: { custom_name: "private" },
+      metadata: { critical_reminder_enabled: true },
+    } }));
+    const content = mockScheduled[0]!.content;
+    expect(content.data).toMatchObject({ entity_type: entityType, occurrence_id: "o1" });
+    expect((content.data as Record<string, unknown>).medication_plan_id).toBeUndefined();
+    expect((content.data as Record<string, unknown>).critical_reminder_enabled).toBe(false);
+    expect(JSON.stringify(content)).not.toContain("private");
+    expect(String(content.body)).not.toContain("دارویی");
   });
 
   it("adds a repeating nudge only when an interval is chosen", async () => {

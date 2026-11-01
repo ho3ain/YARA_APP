@@ -288,12 +288,12 @@ export function TodayScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
-          onPress={() => void processQueue()}
+          onPress={() => void processQueue({ retryBlocked: true })}
           style={[styles.offlineBanner, styles.failedSyncBanner, { backgroundColor: theme.colors.status.warningSoft }]}
         >
           <AppIcon name="RefreshCw" size={theme.icons.sm} color={theme.colors.status.warningText} />
           <AppText variant="captionMd" color="secondary" weight="medium" style={styles.failedSyncText}>
-            {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ با اتصال پایدار دوباره تلاش می‌کنیم.`}
+            {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
           </AppText>
         </Pressable>
       )}
