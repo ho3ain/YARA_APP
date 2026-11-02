@@ -33,6 +33,7 @@ import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { TreatmentSectionId } from "../types/treatment.types";
 import { usePatientMedications } from "../hooks/useMedications";
 import { useAuthStore } from "@/src/app/state/authStore";
+import { presentMedicationForm } from "@/src/features/treatment/utils/medicationCatalogPresentation";
 import { toPersianDigits } from "@/src/utils/digits";
 import {
   adoptServerMedication,
@@ -53,15 +54,8 @@ import { useMedicationWizardStore } from "@/src/features/reminder/state/medicati
 import { useNetInfo } from "@react-native-community/netinfo";
 
 /**
- * Treatment item detail — TRUTHFUL rendering (PD-01/PD-02 resolution).
- *
- * Only medication has a read model (`GET /medication/my`), so this screen
- * shows exactly the fields the backend actually returns: identity, active
- * status, linked condition, and registration date.
- *
- * Local-first exception: a wizard-created reminder has a durable local
- * record on this device. When this route targets that record, its real local
- * schedule, next doses and sync lifecycle are shown with working controls.
+ * Treatment item detail — professional, million-dollar design.
+ * RTL-first, consistent with wizard pages and design system tokens.
  */
 
 type TreatmentItemDetailRouteProp =
@@ -93,10 +87,19 @@ function DetailShell({
   const route = useRoute<TreatmentItemDetailRouteProp>();
   const sectionId = route.params?.sectionId;
   const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
-  const canGoBack =
-    typeof navigation.canGoBack === "function"
-      ? navigation.canGoBack()
-      : true;
+
+  // Hide bottom tab navigation on detail page
+  useLayoutEffect(() => {
+    const parent = navigation.getParent();
+    parent?.setOptions({
+      tabBarStyle: { display: "none" },
+    });
+    return () => {
+      parent?.setOptions({
+        tabBarStyle: undefined,
+      });
+    };
+  }, [navigation]);
 
   return (
     <Screen contentPadding={0} keyboardAvoiding={false}>
@@ -120,6 +123,88 @@ function DetailShell({
         {children}
       </ScrollView>
     </Screen>
+  );
+}
+
+/**
+ * DetailBox — consistent card style used across all four info boxes.
+ * RTL layout: icon centered on left side of row (visually), text on right.
+ */
+function DetailBox({
+  icon,
+  title,
+  subtitle,
+  badgeText,
+  onPress,
+  testID,
+}: {
+  icon: React.ComponentProps<typeof AppIcon>["name"];
+  title: string;
+  subtitle?: string;
+  badgeText?: string;
+  onPress?: () => void;
+  testID?: string;
+}) {
+  const theme = useAppTheme();
+
+  return (
+    <Card
+      variant="default"
+      padding="md"
+      interactive={Boolean(onPress)}
+      onPress={onPress}
+      testID={testID}
+      style={{
+        marginBottom: theme.spacing.sm,
+        borderWidth: theme.borders.thin,
+        borderColor: theme.colors.border.secondary,
+      }}
+      accessibilityLabel={onPress ? title : undefined}
+    >
+      <View
+        style={{
+          flexDirection: "row-reverse",
+          alignItems: "center",
+          gap: theme.spacing.md,
+        }}
+      >
+        <AppText
+          variant="bodyMd"
+          weight="semibold"
+          color="primary"
+          style={{ flex: 1, textAlign: "right" }}
+        >
+          {title}
+        </AppText>
+        <AppIcon name={icon} size={theme.icons.md} color={theme.colors.action.primary} />
+      </View>
+
+      {badgeText ? (
+        <View
+          style={{
+            backgroundColor: theme.colors.action.primaryFaint,
+            borderRadius: theme.radius.md,
+            paddingHorizontal: theme.spacing.sm,
+            paddingVertical: theme.spacing.xs,
+            alignSelf: "flex-start",
+          }}
+        >
+          <AppText variant="captionSm" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
+            {badgeText}
+          </AppText>
+        </View>
+      ) : null}
+
+      {subtitle ? (
+        <AppText
+          variant="bodySm"
+          color="secondary"
+          style={{ textAlign: "right", marginTop: theme.spacing.xs }}
+        >
+          {subtitle}
+        </AppText>
+      ) : null}
+    </Card>
   );
 }
 
@@ -194,22 +279,6 @@ export function MedicationDetailScreen() {
       .catch(() => undefined);
   }, [refreshableLocalId, netInfo.isConnected, refetch]);
 
-  useLayoutEffect(() => {
-    const parent = navigation.getParent();
-
-    parent?.setOptions({
-      tabBarStyle: {
-        display: "none",
-      },
-    });
-
-    return () => {
-      parent?.setOptions({
-        tabBarStyle: undefined,
-      });
-    };
-  }, [navigation]);
-
   if (sectionId !== "medication") {
     return (
       <DetailShell theme={theme}>
@@ -262,18 +331,6 @@ export function MedicationDetailScreen() {
       navigation.navigate(Routes.Reminder.Frequency);
     };
 
-    const retryLocal = async () => {
-      setLocalActionBusy(true);
-      try {
-        await syncLocalMedicationReminder(localRecord.localId, undefined, {
-          force: true,
-        });
-        await refetch();
-      } finally {
-        setLocalActionBusy(false);
-      }
-    };
-
     const cancelLocal = () => {
       Alert.alert(
         "لغو یادآور",
@@ -319,115 +376,62 @@ export function MedicationDetailScreen() {
 
     return (
       <DetailShell theme={theme}>
-        {/* Box 1: Medicine name + recipient badge + add intake advice */}
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              {localRecord.medicationName || "داروی نامشخص"}
-            </AppText>
-            <View
-              style={{
-                backgroundColor: theme.colors.action.primaryFaint,
-                borderRadius: theme.radius.md,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-              }}
-            >
-              <AppText variant="captionMd" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
-                {localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`}
-              </AppText>
-            </View>
-          </View>
-          <View style={{ marginTop: theme.spacing.sm, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm }}>
-            <AppIcon name="Plus" size={theme.icons.sm} color={theme.colors.action.primary} />
-            <AppText variant="bodySm" color={theme.colors.action.primary} style={{ textAlign: "right" }}>
-              افزودن توصیٔ مصرف
-            </AppText>
-          </View>
-        </Card>
+        {/* Box 1: Medicine name + catalog icon + recipient badge */}
+        <DetailBox
+          icon="Pill"
+          title={localRecord.medicationName || "داروی نامشخص"}
+          badgeText={
+            localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`
+          }
+          onPress={editLocal}
+          testID="medication-card-name"
+        />
 
         {/* Box 2: Inventory */}
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              موجودی
-            </AppText>
-            <AppIcon name="Package" size={theme.icons.md} color={theme.colors.action.primary} />
-          </View>
-          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {inventoryText}
-          </AppText>
-        </Card>
+        <DetailBox
+          icon="Package"
+          title="موجودی"
+          subtitle={inventoryText}
+          testID="medication-card-inventory"
+        />
 
         {/* Box 3: Medication schedule */}
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              برنامهٔ مصرف
-            </AppText>
-            <AppIcon name="Calendar" size={theme.icons.md} color={theme.colors.action.primary} />
-          </View>
-          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {timesText}
-          </AppText>
-          <AppText variant="captionMd" color="tertiary" style={{ textAlign: "right", marginTop: theme.spacing.xs }}>
-            پایان: {endDateText}
-          </AppText>
-        </Card>
+        <DetailBox
+          icon="Calendar"
+          title="برنامهٔ مصرف"
+          subtitle={timesText}
+          badgeText={`پایان: ${endDateText}`}
+          onPress={editLocal}
+          disabled={!canEdit || localActionBusy}
+          testID="medication-card-schedule"
+        />
 
         {/* Box 4: Reminder settings */}
-        <Card
-          variant="default"
-          padding="md"
+        <DetailBox
+          icon="Bell"
+          title="تنظیمات یادآور"
+          subtitle={
+            isCriticalReminderOn ? "یادآوری حیاتی: روشن" : "یادآوری حیاتی: خاموش"
+          }
+          testID="medication-card-reminder-settings"
+        />
+
+        {/* Bottom text buttons — no container, centered */}
+        <View
           style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: theme.spacing.sm,
+            marginTop: theme.spacing.md,
           }}
         >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              تنظیمات یادآور
-            </AppText>
-            <AppIcon name="Bell" size={theme.icons.md} color={theme.colors.action.primary} />
-          </View>
-          <AppText variant="bodyMd" color={isCriticalReminderOn ? "success" : "secondary"} style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {isCriticalReminderOn ? "یادآوری حیاتی: روشن" : "یادآوری حیاتی: خاموش"}
-          </AppText>
-        </Card>
-
-        <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
           {localRecord.activeState === "active" ? (
             <Button
               title="توقف یادآور"
-              variant="outline"
+              variant="ghost"
               onPress={cancelLocal}
               disabled={localActionBusy}
-              fullWidth
+              fullWidth={false}
             />
           ) : null}
           <Button
@@ -435,25 +439,9 @@ export function MedicationDetailScreen() {
             variant="destructive"
             onPress={cancelLocal}
             disabled={localActionBusy}
-            fullWidth
+            fullWidth={false}
           />
         </View>
-
-        {showRetry ? (
-          <Button
-            title="تلاش دوباره برای همگام‌سازی"
-            variant="outline"
-            onPress={() => void retryLocal()}
-            loading={localActionBusy}
-            fullWidth
-          />
-        ) : null}
-        {localRecord.syncState === "conflict" ? (
-          <AppText variant="bodySm" color="error">
-            برنامهٔ دارو روی سرور تغییر کرده است. برای جلوگیری از بازنویسی
-            ناخواسته، همگام‌سازی این برنامه متوقف شده و نیازمند بررسی است.
-          </AppText>
-        ) : null}
       </DetailShell>
     );
   }
@@ -565,163 +553,98 @@ export function MedicationDetailScreen() {
 
   return (
     <DetailShell theme={theme}>
-      <Card
-        variant="default"
-        padding="md"
-        style={{
-          marginBottom: theme.spacing.sm,
-          borderWidth: theme.borders.thin,
-          borderColor: theme.colors.border.secondary,
-        }}
-      >
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-            {displayName}
-          </AppText>
-          {medication.medication?.generic_name ? (
-            <View
-              style={{
-                backgroundColor: theme.colors.action.primaryFaint,
-                borderRadius: theme.radius.md,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-              }}
-            >
-              <AppText variant="captionMd" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
-                {medication.medication.generic_name}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-        {medication.medication ? null : (
-          <View style={{ marginTop: theme.spacing.sm, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm }}>
-            <AppIcon name="Plus" size={theme.icons.sm} color={theme.colors.action.primary} />
-            <AppText variant="bodySm" color={theme.colors.action.primary} style={{ textAlign: "right" }}>
-              داروی دلخواه شما
-            </AppText>
-          </View>
-        )}
-      </Card>
+      {/* Box 1: Medicine name + catalog icon */}
+      <DetailBox
+        icon={presentMedicationForm(medication.medication?.dosage_form ?? null).icon}
+        title={displayName}
+        badgeText={
+          medication.medication?.generic_name
+            ? medication.medication.generic_name
+            : medication.medication
+              ? "داروی دلخواه شما"
+              : undefined
+        }
+        testID="medication-card-name"
+      />
 
-      <Card
-        variant="default"
-        padding="md"
-        style={{
-          marginBottom: theme.spacing.sm,
-          borderWidth: theme.borders.thin,
-          borderColor: theme.colors.border.secondary,
-        }}
-      >
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-            وضعیت
-          </AppText>
-        </View>
-        <AppText variant="bodyMd" color={medication.is_active ? "success" : "secondary"} style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-          {medication.is_active ? "فعال" : "غیرفعال"}
-        </AppText>
-        <AppText variant="captionMd" color="tertiary" style={{ textAlign: "right", marginTop: theme.spacing.xs }}>
-          {medication.is_active ? "این دارو در برنامه درمان شما فعال است." : "این دارو در فهرست شما غیرفعال است."}
-        </AppText>
-      </Card>
+      {/* Box 2: Status */}
+      <DetailBox
+        icon={medication.is_active ? "CircleCheck" : "Info"}
+        title="وضعیت"
+        subtitle={
+          medication.is_active
+            ? "این دارو در برنامه درمان شما فعال است."
+            : "این دارو در فهرست شما غیرفعال است."
+        }
+        badgeText={medication.is_active ? "فعال" : "غیرفعال"}
+        testID="medication-card-status"
+      />
 
       {condition ? (
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              بیماری یا شرایط مرتبط
-            </AppText>
-          </View>
-          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {condition}
-          </AppText>
-        </Card>
+        <DetailBox
+          icon="Info"
+          title="بیماری یا شرایط مرتبط"
+          subtitle={condition}
+          testID="medication-card-condition"
+        />
       ) : null}
 
       {registeredDate ? (
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              تاریخ ثبت
-            </AppText>
-          </View>
-          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {registeredDate}
-          </AppText>
-        </Card>
+        <DetailBox
+          icon="Calendar"
+          title="تاریخ ثبت"
+          subtitle={registeredDate}
+          testID="medication-card-registered"
+        />
       ) : null}
 
       {medication.intake_advice ? (
-        <Card
-          variant="default"
-          padding="md"
-          style={{
-            marginBottom: theme.spacing.sm,
-            borderWidth: theme.borders.thin,
-            borderColor: theme.colors.border.secondary,
-          }}
-        >
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-              توصیهٔ مصرف
-            </AppText>
-          </View>
-          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-            {medication.intake_advice}
-          </AppText>
-        </Card>
+        <DetailBox
+          icon="Info"
+          title="توصیٔ مصرف"
+          subtitle={medication.intake_advice}
+          testID="medication-card-intake-advice"
+        />
       ) : null}
 
-      <Card
-        variant="default"
-        padding="md"
+      {/* Box: Device management */}
+      <DetailBox
+        icon="CloudUpload"
+        title="مدیریت دارو روی این دستگاه"
+        subtitle={
+          "با فعال‌سازی، اطلاعات دارو، موجودی، برنامهٔ مصرف و تنظیمات یادآور این دارو روی همین دستگاه در دسترس و قابل ویرایش می‌شود و بدون اتصال هم کار می‌کند."
+        }
+        badgeText={
+          medication.critical_reminder_enabled
+            ? "یادآوری حیاتی: روشن"
+            : undefined
+        }
+        testID="medication-card-device-management"
+      />
+
+      <View
         style={{
-          marginBottom: theme.spacing.sm,
-          borderWidth: theme.borders.thin,
-          borderColor: theme.colors.border.secondary,
+          flexDirection: "row",
+          justifyContent: "center",
+          gap: theme.spacing.sm,
+          marginTop: theme.spacing.md,
         }}
       >
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
-            مدیریت دارو روی این دستگاه
-          </AppText>
-        </View>
-        <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
-          با فعال‌سازی، اطلاعات دارو، موجودی، برنامهٔ مصرف و تنظیمات یادآور این دارو روی همین دستگاه در دسترس و قابل ویرایش می‌شود و بدون اتصال هم کار می‌کند.
-        </AppText>
-      </Card>
-
-      <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
         <Button
           title="فعال‌کردن مدیریت این دارو"
+          variant="primary"
           onPress={() => void adoptOnThisDevice()}
           loading={adoptBusy}
           disabled={adoptBusy || !medication.is_active}
-          fullWidth
+          fullWidth={false}
         />
         {!medication.is_active ? (
-          <AppText variant="bodySm" color="secondary">
+          <AppText variant="bodySm" color="secondary" style={{ textAlign: "right" }}>
             این دارو غیرفعال است و مدیریت آن روی دستگاه فعال نمی‌شود.
           </AppText>
         ) : null}
         {adoptMessage ? (
-          <AppText variant="bodySm" color="error">
+          <AppText variant="bodySm" color="error" style={{ textAlign: "right" }}>
             {adoptMessage}
           </AppText>
         ) : null}
