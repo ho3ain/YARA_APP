@@ -53,8 +53,8 @@ import { useMedicationWizardStore } from "@/src/features/reminder/state/medicati
 import { useNetInfo } from "@react-native-community/netinfo";
 
 /**
- * Treatment item detail — 12-column grid design.
- * RTL: 3 right columns = icon (centered), 9 left columns = text (right-aligned, stacked).
+ * Treatment item detail — 12-column grid RTL design.
+ * Every box: 3 right columns = centered icon, 9 left columns = stacked right-aligned text.
  * Bottom tab navigation hidden.
  */
 
@@ -76,9 +76,11 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
 };
 
 /**
- * DetailBox — 12-column grid layout.
- *   - Icon column: 3/12 width, icon centered.
- *   - Text column: 9/12 width, text right-aligned and stacked vertically.
+ * DetailBox — 12-column grid.
+ *   - Icon column: width 25% (3/12), centered vertically + horizontally.
+ *   - Text column: width 75% (9/12), right-aligned, stacked vertically with gap.
+ * Box 1 renders 3 lines: title, badge (recipient), intake advice.
+ * Other boxes render title + optional badge + optional subtitle.
  */
 function DetailBox({
   icon,
@@ -87,6 +89,8 @@ function DetailBox({
   badgeText,
   onPress,
   testID,
+  box1Recipient,
+  box1IntakeAdvice,
 }: {
   icon: React.ComponentProps<typeof AppIcon>["name"];
   title: string;
@@ -94,6 +98,10 @@ function DetailBox({
   badgeText?: string;
   onPress?: () => void;
   testID?: string;
+  /** Box 1 only: recipient line with distinct background. */
+  box1Recipient?: string;
+  /** Box 1 only: intake advice line. */
+  box1IntakeAdvice?: string;
 }) {
   const theme = useAppTheme();
 
@@ -111,7 +119,7 @@ function DetailBox({
       }}
       accessibilityLabel={onPress ? title : undefined}
     >
-      {/* 12-column grid: icon (3 cols) + text (9 cols) */}
+      {/* 12-column grid row */}
       <View
         style={{
           flexDirection: "row-reverse",
@@ -135,7 +143,8 @@ function DetailBox({
         </View>
 
         {/* Text column — 9/12 width, right-aligned, stacked */}
-        <View style={{ width: "75%", alignItems: "flex-start" }}>
+        <View style={{ width: "75%", alignItems: "flex-start", gap: theme.spacing.xs }}>
+          {/* Line 1: Title */}
           <AppText
             variant="bodyMd"
             weight="semibold"
@@ -145,7 +154,8 @@ function DetailBox({
             {title}
           </AppText>
 
-          {badgeText ? (
+          {box1Recipient ? (
+            {/* Box 1 line 2: recipient with distinct background */}
             <View
               style={{
                 backgroundColor: theme.colors.action.primaryFaint,
@@ -153,7 +163,24 @@ function DetailBox({
                 paddingHorizontal: theme.spacing.sm,
                 paddingVertical: theme.spacing.xs,
                 alignSelf: "flex-start",
-                marginTop: theme.spacing.xs,
+              }}
+            >
+              <AppText
+                variant="captionSm"
+                color={theme.colors.action.primary}
+                style={{ textAlign: "center" }}
+              >
+                {box1Recipient}
+              </AppText>
+            </View>
+          ) : badgeText ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.action.primaryFaint,
+                borderRadius: theme.radius.md,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing.xs,
+                alignSelf: "flex-start",
               }}
             >
               <AppText
@@ -166,11 +193,20 @@ function DetailBox({
             </View>
           ) : null}
 
-          {subtitle ? (
+          {/* Box 1 line 3: intake advice */}
+          {box1IntakeAdvice ? (
             <AppText
               variant="bodySm"
               color="secondary"
-              style={{ textAlign: "right", marginTop: theme.spacing.xs }}
+              style={{ textAlign: "right" }}
+            >
+              {box1IntakeAdvice}
+            </AppText>
+          ) : subtitle ? (
+            <AppText
+              variant="bodySm"
+              color="secondary"
+              style={{ textAlign: "right" }}
             >
               {subtitle}
             </AppText>
@@ -349,23 +385,22 @@ export function MedicationDetailScreen() {
 
     return (
       <DetailShell theme={theme}>
-        {/* Box 1: Medicine name */}
+        {/* Box 1: Medicine name + recipient badge + intake advice */}
         <DetailBox
           icon="Pill"
           title={localRecord.medicationName || "داروی نامشخص"}
+          box1Recipient={
+            localRecord.isSelfRecipient
+              ? "برای خود شما"
+              : `برای ${localRecord.recipientName}`
+          }
+          box1IntakeAdvice={
+            management.intakeAdvice ?? "توصیه مصرف اضافه کنید"
+          }
           testID="medication-card-name"
         />
 
-        {/* Box 2: Recipient */}
-        <DetailBox
-          icon="User"
-          title={
-            localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`
-          }
-          testID="medication-card-recipient"
-        />
-
-        {/* Box 3: Inventory */}
+        {/* Box 2: Inventory */}
         <DetailBox
           icon="Package"
           title="موجودی"
@@ -373,7 +408,7 @@ export function MedicationDetailScreen() {
           testID="medication-card-inventory"
         />
 
-        {/* Box 4: Medication schedule */}
+        {/* Box 3: Medication schedule */}
         <DetailBox
           icon="Calendar"
           title="برنامهٔ مصرف"
@@ -382,7 +417,7 @@ export function MedicationDetailScreen() {
           testID="medication-card-schedule"
         />
 
-        {/* Box 5: Reminder settings */}
+        {/* Box 4: Reminder settings */}
         <DetailBox
           icon="Bell"
           title="تنظیمات یادآور"
@@ -403,12 +438,7 @@ export function MedicationDetailScreen() {
               fullWidth={false}
             />
           ) : null}
-          <View
-            style={{
-              alignItems: "center",
-              marginTop: theme.spacing.xs,
-            }}
-          >
+          <View style={{ alignItems: "center", marginTop: theme.spacing.xs }}>
             <AppText
               variant="bodySm"
               color="error"
@@ -534,6 +564,16 @@ export function MedicationDetailScreen() {
       <DetailBox
         icon="Pill"
         title={displayName}
+        box1Recipient={
+          medication.medication?.generic_name
+            ? medication.medication.generic_name
+            : medication.medication
+              ? "داروی دلخواه شما"
+              : undefined
+        }
+        box1IntakeAdvice={
+          medication.intake_advice ?? "توصیه مصرف اضافه کنید"
+        }
         testID="medication-card-name"
       />
 
