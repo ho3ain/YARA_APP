@@ -77,15 +77,19 @@ type SheetProps = {
   title?: string;
   description?: string;
   children: React.ReactNode;
+  /** Extra content pinned above the scroll body (e.g. a live preview). */
+  header?: React.ReactNode;
   /** Extra content pinned below the body (e.g. a sticky action row). */
   footer?: React.ReactNode;
+  /** Show the drag handle even when there is no text title. */
+  showGrabber?: boolean;
   style?: ViewStyle;
   /**
    * Semantic ceiling for tall content (P2 §30). Content-height by default;
-   * "medium" caps at 50% of screen height, "expanded" at 85%, and the body
-   * scrolls the rest.
+   * "medium" caps at 50%, "expanded" at 85%, and "full" fills 96% of the
+   * screen. The body scrolls independently of any pinned header and footer.
    */
-  maxHeight?: "medium" | "expanded";
+  maxHeight?: "medium" | "expanded" | "full";
   /**
    * The body is scrollable: whole-sheet drag is disabled so scrolling and
    * dismissal never compete (P2 §34) — dismissal happens from the
@@ -100,7 +104,9 @@ export function Sheet({
   title,
   description,
   children,
+  header,
   footer,
+  showGrabber = false,
   style,
   maxHeight,
   scrollable = false,
@@ -247,7 +253,9 @@ export function Sheet({
       ? screenHeight * 0.5
       : maxHeight === "expanded"
         ? screenHeight * 0.85
-        : undefined;
+        : maxHeight === "full"
+          ? screenHeight * 0.96
+          : undefined;
   // P4-28 — a full-width phone sheet is absurd on a tablet: cap at the
   // semantic measure and center (no-op on phones).
   const sheetWidthStyle = {
@@ -265,7 +273,7 @@ export function Sheet({
   const handleZone = (
     <GestureDetector gesture={pan}>
       <View style={styles.handleZone}>
-        {title ? (
+        {title || showGrabber ? (
           <View
             style={styles.grabber}
             accessibilityElementsHidden
@@ -322,18 +330,22 @@ export function Sheet({
               style={[
                 styles.sheet,
                 sheetWidthStyle,
-                maxSheetHeight ? { maxHeight: maxSheetHeight } : null,
+                maxSheetHeight ? {
+                  maxHeight: maxSheetHeight,
+                  ...(maxHeight === "full" ? { height: maxSheetHeight } : {}),
+                } : null,
                 style,
               ]}
               accessibilityViewIsModal
             >
               {handleZone}
+              {header}
 
               {bodyScrolls ? (
                 <ScrollView
                   bounces={false}
                   keyboardShouldPersistTaps="handled"
-                  style={styles.flexBody}
+                  style={[styles.flexBody, maxHeight === "full" ? { flex: 1, minHeight: 0 } : null]}
                   contentContainerStyle={styles.bodyContent}
                 >
                   {body}

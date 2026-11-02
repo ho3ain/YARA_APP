@@ -3,9 +3,13 @@
 This change is a **partial release**. Medication appearance, intake advice and
 inventory management use the existing local-first medication record and sync
 with the server. The backend must be deployed first and the migration
-`AddMedicationAppearance1799000000000` must be applied before publishing the
-new app. Run the project's usual migration and deployment checks; deploying the
-app alone does not apply a database migration.
+`AddMedicationAppearance1799000000000` and the additive
+`ExpandMedicationAppearanceChoices1799100000000` must be applied before
+publishing the new app. The second migration preserves the original tokens;
+rollback is deliberately blocked while any of the new choices is in use, so an
+operator must explicitly migrate those choices rather than losing them. Run the
+project's usual migration and deployment checks; deploying the app alone does
+not apply a database migration.
 
 ## Recipient changes
 

@@ -8,6 +8,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type MedicationDetailBoxProps = {
   icon: React.ComponentProps<typeof AppIcon>["name"];
+  /** Optional custom medication glyph; other cards continue to use AppIcon. */
+  iconNode?: React.ReactNode;
   iconBackgroundColor?: string;
   iconColor?: string;
   title: string;
@@ -29,6 +31,7 @@ type MedicationDetailBoxProps = {
  */
 export function MedicationDetailBox({
   icon,
+  iconNode,
   iconBackgroundColor,
   iconColor,
   title,
@@ -126,10 +129,10 @@ export function MedicationDetailBox({
               borderRadius: theme.radius.pill, backgroundColor: iconBackgroundColor,
               alignItems: "center", justifyContent: "center",
             }}>
-              <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
+              {iconNode ?? <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />}
             </View>
           ) : (
-            <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
+            iconNode ?? <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
           )}
         </View>
 

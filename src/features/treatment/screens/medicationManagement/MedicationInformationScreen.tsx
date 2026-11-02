@@ -37,11 +37,13 @@ import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/l
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { medicationApi } from "@/src/lib/api/endpoints/medication";
 import {
-  MEDICATION_COLORS,
-  MEDICATION_ICONS,
   medicationAppearanceColor,
-  medicationAppearanceIcon,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import { MedicationAppearanceSheet } from "@/src/features/treatment/components/MedicationAppearanceSheet";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -164,10 +166,6 @@ function MedicationInformationEditor({
   const editable =
     record.activeState === "active" && record.syncState !== "conflict";
   const recipientEditable = editable && canCorrectLocalRecipient(record);
-  const selectedIcon = medicationAppearanceIcon(
-    form.icon,
-    record.draft.medication?.dosageForm,
-  );
   const appearanceColor = medicationAppearanceColor(theme, form.color);
   const customInvalid =
     form.advice === "custom" &&
@@ -365,10 +363,13 @@ function MedicationInformationEditor({
               backgroundColor: appearanceColor,
             }}
           >
-            <AppIcon
-              name={selectedIcon}
-              size={theme.icons.xl}
-              color={theme.colors.avatar.ink}
+            <MedicationAppearanceGlyph
+              icon={form.icon}
+              dosageForm={record.draft.medication?.dosageForm}
+              size={theme.spacing[64]}
+              color={medicationAppearanceInk(theme, form.color)}
+              fill={medicationAppearanceFill(theme, form.color)}
+              fallbackColor={medicationAppearanceFallbackInk(theme, form.color)}
             />
             <View
               style={{
@@ -544,111 +545,15 @@ function MedicationInformationEditor({
           </Pressable>
         ))}
       </Sheet>
-      <Sheet
+      <MedicationAppearanceSheet
         visible={sheet === "appearance"}
+        icon={form.icon}
+        color={form.color}
+        dosageForm={record.draft.medication?.dosageForm}
+        onSelectIcon={(icon) => setForm((current) => ({ ...current, icon }))}
+        onSelectColor={(color) => setForm((current) => ({ ...current, color }))}
         onClose={() => setSheet(null)}
-        title="رنگ و آیکن دارو"
-        maxHeight="expanded"
-        scrollable
-      >
-        <AppText variant="labelLg" align="right">
-          رنگ
-        </AppText>
-        <View
-          style={{
-            flexDirection: "row-reverse",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            marginVertical: theme.spacing.md,
-          }}
-        >
-          {MEDICATION_COLORS.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={`رنگ ${item.label}`}
-              accessibilityState={{
-                selected: (form.color ?? "mint") === item.id,
-              }}
-              onPress={() => setForm((f) => ({ ...f, color: item.id }))}
-              style={{
-                width: 48,
-                height: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: theme.radius.pill,
-                  backgroundColor: medicationAppearanceColor(theme, item.id),
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth:
-                    (form.color ?? "mint") === item.id
-                      ? theme.borders.medium
-                      : 0,
-                  borderColor: theme.colors.avatar.ink,
-                }}
-              >
-                {(form.color ?? "mint") === item.id ? (
-                  <AppIcon
-                    name="Check"
-                    color={theme.colors.avatar.ink}
-                    size={theme.icons.sm}
-                  />
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
-        </View>
-        <AppText variant="labelLg" align="right">
-          آیکن
-        </AppText>
-        <View
-          style={{
-            flexDirection: "row-reverse",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            marginVertical: theme.spacing.md,
-          }}
-        >
-          {MEDICATION_ICONS.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={`آیکن ${item.label}`}
-              accessibilityState={{ selected: selectedIcon === item.id }}
-              onPress={() => setForm((f) => ({ ...f, icon: item.id }))}
-              style={{
-                width: 64,
-                height: 64,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: theme.radius.md,
-                borderWidth:
-                  selectedIcon === item.id
-                    ? theme.borders.medium
-                    : theme.borders.thin,
-                borderColor:
-                  selectedIcon === item.id
-                    ? theme.colors.action.primary
-                    : theme.colors.border.secondary,
-                margin: theme.spacing.xs,
-              }}
-            >
-              <AppIcon
-                name={item.id}
-                size={theme.icons.md}
-                color={theme.colors.text.primary}
-              />
-            </Pressable>
-          ))}
-        </View>
-        <Button title="انجام شد" fullWidth onPress={() => setSheet(null)} />
-      </Sheet>
+      />
     </Screen>
   );
 }

@@ -1,4 +1,11 @@
-import { medicationAppearanceColor, medicationAppearanceIcon } from "@/src/features/treatment/utils/medicationAppearance";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceIcon,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
@@ -261,8 +268,17 @@ export function MedicationDetailScreen() {
         {/* Box 1: Medicine name + recipient badge + intake advice */}
         <MedicationDetailBox
           icon={medicationAppearanceIcon(management.appearanceIcon, localRecord.draft.medication?.dosageForm)}
+          iconNode={
+            <MedicationAppearanceGlyph
+              icon={management.appearanceIcon}
+              dosageForm={localRecord.draft.medication?.dosageForm}
+              size={theme.icons.xl}
+              color={medicationAppearanceInk(theme, management.appearanceColor)}
+              fill={medicationAppearanceFill(theme, management.appearanceColor)}
+              fallbackColor={medicationAppearanceFallbackInk(theme, management.appearanceColor)}
+            />
+          }
           iconBackgroundColor={medicationAppearanceColor(theme, management.appearanceColor)}
-          iconColor={theme.colors.avatar.ink}
           title={localRecord.medicationName || "داروی نامشخص"}
           box1Recipient={
             localRecord.isSelfRecipient
@@ -458,8 +474,17 @@ export function MedicationDetailScreen() {
       {/* Box 1: Medicine name */}
       <MedicationDetailBox
         icon={medicationAppearanceIcon(medication.appearance_icon, medication.medication?.dosage_form)}
+        iconNode={
+          <MedicationAppearanceGlyph
+            icon={medication.appearance_icon}
+            dosageForm={medication.medication?.dosage_form}
+            size={theme.icons.xl}
+            color={medicationAppearanceInk(theme, medication.appearance_color)}
+            fill={medicationAppearanceFill(theme, medication.appearance_color)}
+            fallbackColor={medicationAppearanceFallbackInk(theme, medication.appearance_color)}
+          />
+        }
         iconBackgroundColor={medicationAppearanceColor(theme, medication.appearance_color)}
-        iconColor={theme.colors.avatar.ink}
         title={displayName}
         box1Recipient={
           medication.medication?.generic_name

@@ -205,6 +205,21 @@ describe("syncLocalMedicationReminder", () => {
     expect(api.createPatientMedication).toHaveBeenCalledWith("patient-1", expect.objectContaining({ appearance_icon: "Droplet", appearance_color: "sky" }), expect.any(String));
   });
 
+  it("syncs new reference-palette shape and color identifiers without converting them", async () => {
+    const record = await seed();
+    await useLocalMedicationReminderStore.getState().applyManagementUpdate(record.localId, (currentRecord) => ({
+      ...currentRecord,
+      management: { ...getLocalMedicationManagement(currentRecord), appearanceIcon: "tablet_heart", appearanceColor: "orange" },
+    }));
+    const api = fakeApi();
+    expect((await syncLocalMedicationReminder(record.localId, api))?.state).toBe("synced");
+    expect(api.createPatientMedication).toHaveBeenCalledWith(
+      "patient-1",
+      expect.objectContaining({ appearance_icon: "tablet_heart", appearance_color: "orange" }),
+      expect.any(String),
+    );
+  });
+
   it("syncs a wizard-valid zero-stock inventory (quantity 0, threshold above stock)", async () => {
     // Regression: the frozen wizard allows quantity 0 and any threshold
     // >= 0, while the backend used to require initial_count >= 1 and
@@ -255,6 +270,23 @@ describe("syncLocalMedicationReminder", () => {
     api.getPatientMedication = jest.fn(async (patientId, medicationId) => ({ ...(await oldGet(patientId, medicationId)), client_id: null }));
     expect((await syncLocalMedicationReminder(record.localId, api))?.state).toBe("synced");
     expect(api.updatePatientMedication).toHaveBeenCalledWith("patient-1", "pm-1", expect.objectContaining({ appearance_icon: "Droplet", appearance_color: "sky" }), expect.any(String));
+  });
+
+  it("PATCHes new shape and explicit no-color on an already synced medication", async () => {
+    const record = await seed();
+    const api = fakeApi();
+    expect((await syncLocalMedicationReminder(record.localId, api))?.state).toBe("synced");
+    await useLocalMedicationReminderStore.getState().applyManagementUpdate(record.localId, (currentRecord) => ({
+      ...currentRecord,
+      management: { ...getLocalMedicationManagement(currentRecord), appearanceIcon: "other_leaf", appearanceColor: "no_color" },
+    }));
+    expect((await syncLocalMedicationReminder(record.localId, api))?.state).toBe("synced");
+    expect(api.updatePatientMedication).toHaveBeenCalledWith(
+      "patient-1",
+      "pm-1",
+      expect.objectContaining({ appearance_icon: "other_leaf", appearance_color: "no_color" }),
+      expect.any(String),
+    );
   });
 
   it("a newer local edit made while a sync response is in flight is preserved and stays pending", async () => {

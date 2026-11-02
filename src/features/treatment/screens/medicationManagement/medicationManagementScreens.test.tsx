@@ -450,8 +450,9 @@ describe("MedicationInformationScreen", () => {
     expect(await screen.findByRole("header", { name: "متفورمین" })).toBeTruthy();
     fireEvent.press(screen.getByLabelText("ویرایش رنگ و آیکن دارو"));
     fireEvent.press(await screen.findByLabelText("رنگ آبی"));
-    fireEvent.press(screen.getByLabelText("آیکن تزریقی"));
-    fireEvent.press(screen.getByText("انجام شد"));
+    fireEvent.press(screen.getByLabelText("شکل قرص قلبی"));
+    expect(screen.getByLabelText("پیش‌نمایش دارو، قرص قلبی، آبی")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("بستن انتخاب ظاهر دارو"));
     fireEvent.press(screen.getByLabelText("توصیهٔ مصرف: هیچ‌کدام"));
     fireEvent.press(await screen.findByLabelText("متن دلخواه"));
     const advice = screen.getByLabelText("متن دلخواه توصیهٔ مصرف");
@@ -459,7 +460,7 @@ describe("MedicationInformationScreen", () => {
     fireEvent.changeText(advice, "همراه صبحانه");
     expect(mockPreventEnabled).toBe(true);
     fireEvent.press(screen.getByText("ذخیره"));
-    await waitFor(() => expect(getLocalMedicationManagement(current())).toMatchObject({ appearanceColor: "sky", appearanceIcon: "Syringe", intakeAdvice: "همراه صبحانه" }));
+    await waitFor(() => expect(getLocalMedicationManagement(current())).toMatchObject({ appearanceColor: "blue", appearanceIcon: "tablet_heart", intakeAdvice: "همراه صبحانه" }));
     expect(mockNav.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
   });
 

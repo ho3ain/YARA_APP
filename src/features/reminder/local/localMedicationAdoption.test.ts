@@ -201,6 +201,22 @@ describe("adoptServerMedication", () => {
     ).toHaveLength(1);
   });
 
+  it("recreates new saved appearance choices on another device", async () => {
+    const outcome = await adoptServerMedication({
+      pm: { ...PM, appearance_icon: "other_leaf", appearance_color: "no_color" },
+      patientId: "patient-1",
+      ownerUserId: "user-1",
+      recipient: { name: "من", isSelf: true },
+      api: fakeApi(),
+    });
+    expect(outcome.status).toBe("adopted");
+    if (outcome.status !== "adopted") throw new Error("adoption failed");
+    expect(getLocalMedicationManagement(outcome.record)).toMatchObject({
+      appearanceIcon: "other_leaf",
+      appearanceColor: "no_color",
+    });
+  });
+
   it("refuses to guess among multiple plans and persists nothing", async () => {
     const outcome = await adoptServerMedication({
       pm: PM,
