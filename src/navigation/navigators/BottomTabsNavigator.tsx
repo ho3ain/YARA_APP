@@ -14,6 +14,7 @@ import { TodayStackNavigator } from "./TodayStackNavigator";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
 import { MainTabBar } from "../MainTabBar";
 import { hidesTabBarForMedicationStep } from "../medicationFlowTabVisibility";
+import { hidesTabBarForSettings } from "../settingsTabVisibility";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -63,7 +64,12 @@ export function BottomTabsNavigator() {
     <Tab.Navigator
       initialRouteName={Routes.Tabs.Today}
       screenOptions={screenOptions}
-      tabBar={(props) => hidesTabBarForMedicationStep(props.state.routes[props.state.index]) ? null : <MainTabBar {...props} />}
+      tabBar={(props) => {
+        const route = props.state.routes[props.state.index];
+        return hidesTabBarForMedicationStep(route) || hidesTabBarForSettings(route)
+          ? null
+          : <MainTabBar {...props} />;
+      }}
     >
       {MAIN_TABS.map((tab) => (
         <Tab.Screen

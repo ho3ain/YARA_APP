@@ -10,6 +10,8 @@ type Props = {
   title: string;
   children: React.ReactNode;
   testID?: string;
+  /** Lock physical separator insets for a manually laid-out settings group. */
+  fixedDirection?: boolean;
 };
 
 /**
@@ -20,7 +22,7 @@ type Props = {
  * no row needs its own border or card. That is what keeps four destinations
  * from reading as four more cards stacked under the identity card.
  */
-export function ProfileGroup({ title, children, testID }: Props) {
+export function ProfileGroup({ title, children, testID, fixedDirection = false }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -40,7 +42,7 @@ export function ProfileGroup({ title, children, testID }: Props) {
         {title}
       </AppText>
 
-      <View style={styles.surface}>
+      <View style={fixedDirection ? [styles.surface, styles.fixedDirection] : styles.surface}>
         {rows.map((row, index) => (
           <View key={index}>
             {index > 0 ? <View style={styles.separator} /> : null}
@@ -65,6 +67,7 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.surface,
       overflow: "hidden",
     },
+    fixedDirection: { direction: "ltr" },
     separator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: theme.colors.border.secondary,

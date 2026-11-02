@@ -86,7 +86,7 @@ export function HealthConnectScreen() {
   };
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="اتصال‌های سلامت" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -192,5 +192,9 @@ export function HealthConnectScreen() {
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[48] },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
+    },
   });

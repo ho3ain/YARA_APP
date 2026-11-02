@@ -119,6 +119,14 @@ export type TreatmentStackParamList = {
   [Routes.Treatment.Home]: undefined;
 
   [Routes.Treatment.Settings]: undefined;
+  // The treatment settings hub opens these same destinations within its stack.
+  [Routes.Settings.Appearance]: undefined;
+  [Routes.Settings.Preferences]: undefined;
+  [Routes.Settings.Notifications]: undefined;
+  [Routes.Settings.Security]: undefined;
+  [Routes.Settings.Consents]: undefined;
+  [Routes.Settings.Data]: undefined;
+  [Routes.Settings.Health]: undefined;
 
   [Routes.Treatment.ItemDetail]: {
     sectionId: TreatmentSectionId;

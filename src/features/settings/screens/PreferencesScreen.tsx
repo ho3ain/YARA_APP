@@ -84,10 +84,11 @@ export function PreferencesScreen() {
   }, [hydrated, pull]);
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="تنظیمات برنامه" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
+        {sync === "syncing" ? <SettingsNote>در حال همگام‌سازی…</SettingsNote> : null}
         {lastError === "settings_changed_elsewhere" ? (
           <SettingsNote tone="warn">
             این مقادیر روی دستگاه دیگری تغییر کرده بودند؛ نسخهٔ فعلی حساب نمایش داده
@@ -220,5 +221,9 @@ export function PreferencesScreen() {
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[48] },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
+    },
   });

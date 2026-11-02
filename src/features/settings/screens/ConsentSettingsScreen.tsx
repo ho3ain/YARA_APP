@@ -5,13 +5,11 @@ import {
 } from "@/src/config/support.config";
 import { env } from "@/src/config/env";
 import { toPersianDigits } from "@/src/lib/settings/format";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import {
   Linking, ScrollView, StyleSheet, View,
-  Pressable,
 } from "react-native";
 
 import { SettingsHeader } from "../components/SettingsHeader";
@@ -22,6 +20,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import {
   SettingsGroup,
   SettingsNote,
+  SettingsRow,
+  SettingsStateRow,
   SettingsSwitchRow,
 } from "@/src/components/ui/SettingsControls";
 import { settingsApi, type ConsentEntry } from "@/src/lib/api/endpoints/settings";
@@ -96,9 +96,11 @@ export function ConsentSettingsScreen() {
   const reask = entries.some((entry) => entry.needs_reask);
   const controlled = entries.filter((entry) => entry.user_controlled);
   const locked = entries.filter((entry) => !entry.user_controlled);
+  const legalDocuments = LEGAL_DOCUMENT_KEYS.map((key) => ({ key, url: resolveLegalDocumentUrl(key) }))
+    .filter((document): document is { key: LegalDocumentKey; url: string } => !!document.url);
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="حریم خصوصی و رضایت‌نامه‌ها" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -122,47 +124,46 @@ export function ConsentSettingsScreen() {
         ) : null}
 
         <SettingsGroup title="دربارهٔ برنامه و متون حقوقی">
-          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}>
-            <AppIcon name="ShieldCheck" size={34} color={theme.colors.text.primary} />
-            <View style={{ flex: 1 }}>
-              <AppText variant="labelLg" align="right">{env.appName}</AppText>
-              <AppText variant="captionMd" color="tertiary" align="right">
-                {`نسخه ${toPersianDigits(env.appVersion)}`}
-              </AppText>
-            </View>
-          </View>
-          {LEGAL_DOCUMENT_KEYS.map((key) => {
-            const url = resolveLegalDocumentUrl(key);
-            if (!url) return null;
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="link"
-                accessibilityLabel={LEGAL_DOCUMENT_LABELS[key]}
-                onPress={() => void Linking.openURL(url).catch(() => undefined)}
-                style={{ paddingVertical: 14 }}
-              >
-                <AppText variant="bodyMd" align="right">{LEGAL_DOCUMENT_LABELS[key]}</AppText>
-              </Pressable>
-            );
-          })}
+          <SettingsRow
+            icon="ShieldCheck"
+            label={env.appName}
+            value={`نسخه ${toPersianDigits(env.appVersion)}`}
+            last={legalDocuments.length === 0}
+          />
+          {legalDocuments.map(({ key, url }, index) => (
+            <SettingsRow
+              key={key}
+              icon="FileText"
+              label={LEGAL_DOCUMENT_LABELS[key]}
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              last={index === legalDocuments.length - 1}
+            />
+          ))}
         </SettingsGroup>
 
         <SettingsGroup
           title="رضایت‌های قابل انتخاب"
           footer={
-            <AppText variant="captionMd" color="tertiary" align="right">
-              خاموش‌کردن هر مورد، همان چیزی را که برای آن رضایت گرفته شده متوقف
-              می‌کند: «پرسش‌نامه‌ها و پیام‌های سفارشی» ارسال‌های تبلیغاتی را می‌بندد،
-              «دادهٔ سلامت» ساخت کد اشتراک و اتصال همگام‌سازی را.
-            </AppText>
+            <View style={{ gap: theme.spacing.sm }}>
+              <AppText variant="captionMd" color="tertiary" align="right">
+                خاموش‌کردن هر مورد، همان چیزی را که برای آن رضایت گرفته شده متوقف
+                می‌کند: «پرسش‌نامه‌ها و پیام‌های سفارشی» ارسال‌های تبلیغاتی را می‌بندد،
+                «دادهٔ سلامت» ساخت کد اشتراک و اتصال همگام‌سازی را.
+              </AppText>
+              {controlled.map((entry) => (
+                <AppText key={entry.purpose} variant="captionMd" color="tertiary" align="right">
+                  {`${entry.title}: ${entry.description}`}
+                </AppText>
+              ))}
+            </View>
           }
         >
           {controlled.map((entry, index) => (
             <SettingsSwitchRow
               key={entry.purpose}
               label={entry.title}
-              hint={entry.granted && !entry.needs_reask ? "فعال است" : entry.description}
+              hint={entry.description}
               value={entry.granted}
               onValueChange={(next) => void write(entry, next)}
               testId={`switch-consent-${entry.purpose}`}
@@ -173,29 +174,25 @@ export function ConsentSettingsScreen() {
         </SettingsGroup>
 
         {locked.length > 0 ? (
-          <SettingsGroup title="موارد لازم برای عملکرد برنامه">
-            {locked.map((entry, index) => (
-              <View key={entry.purpose}>
-                <View style={styles.lockedRow}>
-                  <AppText variant="bodyMd" align="right" style={{ flex: 1 }}>
-                    {entry.title}
+          <SettingsGroup
+            title="موارد لازم برای عملکرد برنامه"
+            footer={
+              <View style={{ gap: theme.spacing.sm }}>
+                {locked.map((entry) => (
+                  <AppText key={entry.purpose} variant="captionMd" color="tertiary" align="right">
+                    {`${entry.title}: ${entry.description}`}
                   </AppText>
-                  <AppText variant="captionMd" color="tertiary" align="left">
-                    همیشه لازم
-                  </AppText>
-                </View>
-                <AppText
-                  variant="captionMd"
-                  color="tertiary"
-                  style={{ marginBottom: theme.spacing[12] }}
-                  align="right"
-                >
-                  {entry.description}
-                </AppText>
-                {index < locked.length - 1 ? (
-                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary }} />
-                ) : null}
+                ))}
               </View>
+            }
+          >
+            {locked.map((entry, index) => (
+              <SettingsStateRow
+                key={entry.purpose}
+                label={entry.title}
+                state="همیشه لازم"
+                last={index === locked.length - 1}
+              />
             ))}
           </SettingsGroup>
         ) : null}
@@ -225,11 +222,9 @@ const CURRENT_POLICY_VERSION = "v1.1";
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[48] },
-    lockedRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingTop: theme.spacing[12],
-      paddingHorizontal: theme.spacing[16],
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
     },
   });

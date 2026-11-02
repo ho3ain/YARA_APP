@@ -15,6 +15,7 @@ import { toPersianDigits } from "@/src/lib/settings/format";
 import { referralShareMessage, resolveReferralLink } from "@/src/config/referral.config";
 import { Routes } from "@/src/navigation";
 import type { AccountStackParamList } from "@/src/navigation/types";
+import type { SettingsDetailRoute } from "@/src/navigation/settingsTabVisibility";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList>;
 
@@ -45,7 +46,7 @@ export function SettingsHubScreen() {
 
   // Do not expose a share action unless the deployment supplied a real link.
   const referralLink = useMemo(() => resolveReferralLink(), []);
-  const go = (screen: string) => navigation.navigate(screen as never);
+  const go = (screen: SettingsDetailRoute) => navigation.navigate(screen);
 
   const shareReferral = async () => {
     if (!referralLink) return;
@@ -53,15 +54,15 @@ export function SettingsHubScreen() {
   };
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="تنظیمات" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <ProfileGroup title="نمایش" testID="settings-group-display">
-          <ProfileEntryRow compact compactIconOnRight icon="Sun" title="تم و ظاهر" onPress={() => go(Routes.Settings.Appearance)} />
+        <ProfileGroup fixedDirection title="نمایش" testID="settings-group-display">
+          <ProfileEntryRow compact compactFixedDirection icon="Sun" title="تم و ظاهر" onPress={() => go(Routes.Settings.Appearance)} />
           <ProfileEntryRow
             compact
-            compactIconOnRight
+            compactFixedDirection
             icon="Settings"
             title="تنظیمات برنامه"
             accessibilityHint={sync === "error" ? "تنظیمات همگام نشد" : undefined}
@@ -69,14 +70,14 @@ export function SettingsHubScreen() {
           />
         </ProfileGroup>
 
-        <ProfileGroup title="یادآوری" testID="settings-group-reminders">
-          <ProfileEntryRow compact compactIconOnRight icon="Bell" title="اعلان‌ها و یادآور‌ها" onPress={() => go(Routes.Settings.Notifications)} />
+        <ProfileGroup fixedDirection title="یادآوری" testID="settings-group-reminders">
+          <ProfileEntryRow compact compactFixedDirection icon="Bell" title="اعلان‌ها و یادآور‌ها" onPress={() => go(Routes.Settings.Notifications)} />
         </ProfileGroup>
 
-        <ProfileGroup title="حساب و امنیت" testID="settings-group-account">
+        <ProfileGroup fixedDirection title="حساب و امنیت" testID="settings-group-account">
           <ProfileEntryRow
             compact
-            compactIconOnRight
+            compactFixedDirection
             icon="LockKeyhole"
             title="امنیت و ورود"
             accessibilityHint={pinEnabled ? "قفل برنامه فعال است" : "قفل برنامه خاموش است"}
@@ -84,7 +85,7 @@ export function SettingsHubScreen() {
           />
           <ProfileEntryRow
             compact
-            compactIconOnRight
+            compactFixedDirection
             icon="Database"
             title="حساب و داده‌های من"
             accessibilityHint={exportStatus ? `${toPersianDigits(exportStatus.remaining)} خروجی باقی مانده است` : undefined}
@@ -92,11 +93,11 @@ export function SettingsHubScreen() {
           />
         </ProfileGroup>
 
-        <ProfileGroup title="دسترسی‌ها و اتصال‌ها" testID="settings-group-access">
-          <ProfileEntryRow compact compactIconOnRight icon="ShieldCheck" title="حریم خصوصی و رضایت‌نامه‌ها" onPress={() => go(Routes.Settings.Consents)} />
+        <ProfileGroup fixedDirection title="دسترسی‌ها و اتصال‌ها" testID="settings-group-access">
+          <ProfileEntryRow compact compactFixedDirection icon="ShieldCheck" title="حریم خصوصی و رضایت‌نامه‌ها" onPress={() => go(Routes.Settings.Consents)} />
           <ProfileEntryRow
             compact
-            compactIconOnRight
+            compactFixedDirection
             icon="HeartPulse"
             title="اتصال‌های سلامت"
             accessibilityHint={device.healthConnectorAvailable ? undefined : "در این نسخه غیرفعال است"}
@@ -105,8 +106,8 @@ export function SettingsHubScreen() {
         </ProfileGroup>
 
         {referralLink ? (
-          <ProfileGroup title="معرفی" testID="settings-group-referral">
-            <ProfileEntryRow compact compactIconOnRight icon="Share" title="معرفی YARA به یک دوست" onPress={shareReferral} />
+          <ProfileGroup fixedDirection title="معرفی" testID="settings-group-referral">
+            <ProfileEntryRow compact compactFixedDirection icon="Share" title="معرفی YARA به یک دوست" onPress={shareReferral} />
           </ProfileGroup>
         ) : null}
       </ScrollView>

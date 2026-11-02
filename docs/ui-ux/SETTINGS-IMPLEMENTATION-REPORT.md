@@ -1,8 +1,16 @@
 # SETTINGS — IMPLEMENTATION REPORT (Prompt 13)
 
-## Update — 2026-11-02
+## Update — 2026-11-02 (current UI)
 
-The settings hub now uses the profile hub's compact group surface and row dimensions, with a destination icon on the right and a left-pointing chevron and title at the left. Hub subtitles and visual status badges were removed to keep the destinations uniform; lock, quota and unsupported-health details remain on their destination screens and are also exposed as accessibility hints on the hub. The notification settings screen reports the actual device state but temporarily does not request notification permission. The historical descriptions below predate this update.
+- Settings uses the compact profile surfaces and consistent rows throughout. Destination icons/controls are **physically left**, while Persian labels and right-pointing disclosures are **physically right**, including when the device layout is RTL. The settings-only fixed direction does not change the profile hub.
+- The hub and all seven detail pages use `MedicationSelectionHeader`, the same header and back control as medication selection and the reminder wizard. Every settings switch reuses the wizard's `AnimatedSwitch`, including its checked/disabled semantics, haptics, reduced motion and minimum touch target.
+- Decorative row subtitles are omitted. Selected values and device states remain visible beside their labels; important consent descriptions, biometric unavailability, notification delivery limits and other warnings remain visible as group notes, footers or state rows. Descriptions are also available to screen readers.
+- The app tab bar is hidden on the settings hub and its detail screens when entered from either Profile or Treatment, and returns on leaving settings. Both stacks host the shared details so the treatment entry can navigate without changing tabs; screens retain the device's bottom safe area.
+- Appearance preferences remain device-local and persisted. Senior mode still enables larger targets and reduced motion; its preview is non-interactive rather than a no-op button.
+- The notification screen still reports the actual device state but does **not** request notification permission during development; reminder creation remains independent of permission. See `docs/TEMP_DISABLED_NOTIFICATIONS.md`.
+- Layout and navigation are covered structurally in light/dark themes and simulated RTL/LTR, including real nested stack transitions. Real-device visual, screen-reader, dynamic-type and OS-notification checks are still required.
+
+The historical descriptions and test counts below predate this update and do not override it.
 
 Refinement of the existing (healthy) Settings surface. Mandate: preserve the architecture,
 resolve **PD-10** (HealthConnect capability truth), improve clarity/hierarchy/truthfulness.

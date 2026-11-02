@@ -83,7 +83,7 @@ export function SecuritySettingsScreen() {
   };
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="امنیت و ورود" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -96,11 +96,18 @@ export function SecuritySettingsScreen() {
         <SettingsGroup
           title="قفل برنامه"
           footer={
-            <AppText variant="captionMd" color="tertiary" align="right">
-              پین در حافظهٔ امن همین گوشی هش می‌شود (PBKDF2 + نمک تصادفی) و به سرور
-              فرستاده نمی‌شود. شمارش تلاش‌های ناموفق و قفل موقت روی حساب نگه داشته
-              می‌شود، پس پاک کردن برنامه آن را صفر نمی‌کند.
-            </AppText>
+            <View style={{ gap: theme.spacing.sm }}>
+              <AppText variant="captionMd" color="tertiary" align="right">
+                پین در حافظهٔ امن همین گوشی هش می‌شود (PBKDF2 + نمک تصادفی) و به سرور
+                فرستاده نمی‌شود. شمارش تلاش‌های ناموفق و قفل موقت روی حساب نگه داشته
+                می‌شود، پس پاک کردن برنامه آن را صفر نمی‌کند.
+              </AppText>
+              {!device.biometricAvailable ? (
+                <AppText variant="captionMd" color="tertiary" align="right">
+                  {describeDeviceLimitation("biometricAvailable")}
+                </AppText>
+              ) : null}
+            </View>
           }
         >
           <SettingsSwitchRow
@@ -274,5 +281,9 @@ export function SecuritySettingsScreen() {
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[48] },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
+    },
   });

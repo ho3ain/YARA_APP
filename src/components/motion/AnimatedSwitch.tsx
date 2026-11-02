@@ -6,8 +6,24 @@ import { useMotion } from "@/src/lib/motion/accessibility";
 import { easingFor } from "@/src/lib/motion/easing";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+type AnimatedSwitchProps = {
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  testID?: string;
+  accessibilityHint?: string;
+};
+
 /** Token-based switch with accessible state and reduced-motion support. */
-export function AnimatedSwitch({ label, value, onValueChange, disabled = false }: { label: string; value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean }) {
+export function AnimatedSwitch({
+  label,
+  value,
+  onValueChange,
+  disabled = false,
+  testID,
+  accessibilityHint,
+}: AnimatedSwitchProps) {
   const theme = useAppTheme();
   const motion = useMotion();
   const progress = useSharedValue(value ? 1 : 0);
@@ -25,8 +41,24 @@ export function AnimatedSwitch({ label, value, onValueChange, disabled = false }
     track: { width: theme.spacing[48], height: theme.spacing[24], borderRadius: theme.radius.pill, justifyContent: "center", direction: "ltr", paddingHorizontal: theme.spacing[2] },
     thumb: { width: theme.spacing[20], height: theme.spacing[20], borderRadius: theme.radius.pill, backgroundColor: theme.colors.raw.white },
   });
-  return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} disabled={disabled}
-    onPress={() => { haptics.toggle(); onValueChange(!value); }} style={[styles.touch, disabled && { opacity: theme.motion.pressed.opacity }]}>
-    <Animated.View style={[styles.track, track]}><Animated.View style={[styles.thumb, thumb]} /></Animated.View>
-  </Pressable>;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      onPress={() => {
+        if (disabled) return;
+        haptics.toggle();
+        onValueChange(!value);
+      }}
+      style={[styles.touch, disabled && { opacity: theme.motion.pressed.opacity }]}
+    >
+      <Animated.View style={[styles.track, track]}>
+        <Animated.View style={[styles.thumb, thumb]} />
+      </Animated.View>
+    </Pressable>
+  );
 }

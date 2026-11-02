@@ -183,10 +183,9 @@ export const Routes = {
   },
 
   /**
-   * Settings surfaces (SET-001..014). Mounted in `AccountStackNavigator` — the
-   * same stack the Profile tab is — because they are account screens, not a
-   * separate flow; `Treatment.Settings` also lands on the hub rather than on the
-   * placeholder that used to be there.
+   * Settings surfaces (SET-001..014). The profile and treatment stacks both
+   * host the details: their shared hub can open a page without changing tabs,
+   * and returning from it stays in the stack where settings was entered.
    */
   Settings: {
     Hub: "Settings.Hub",

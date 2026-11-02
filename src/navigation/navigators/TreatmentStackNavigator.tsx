@@ -22,7 +22,16 @@ import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/Sel
 import { MedicationConditionSearchScreen } from "@/src/features/treatment/screens/MedicationConditionSearchScreen";
 import { MedicationConditionScreen } from "@/src/features/treatment/screens/MedicationConditionScreen";
 import { TreatmentHomeScreen } from "@/src/features/treatment/screens/TreatmentScreen";
-import { SettingsHubScreen } from "@/src/features/settings";
+import {
+  AppearanceScreen,
+  ConsentSettingsScreen,
+  DataExportScreen,
+  HealthConnectScreen,
+  NotificationSettingsScreen,
+  PreferencesScreen,
+  SecuritySettingsScreen,
+  SettingsHubScreen,
+} from "@/src/features/settings";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "../routes";
@@ -71,6 +80,15 @@ export function TreatmentStackNavigator() {
         name={Routes.Treatment.Settings}
         component={SettingsHubScreen}
       />
+      {/* The same hub is reachable from treatment; its destinations must live
+          in this stack too so back navigation returns to the treatment flow. */}
+      <Stack.Screen name={Routes.Settings.Appearance} component={AppearanceScreen} />
+      <Stack.Screen name={Routes.Settings.Preferences} component={PreferencesScreen} />
+      <Stack.Screen name={Routes.Settings.Notifications} component={NotificationSettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Security} component={SecuritySettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Consents} component={ConsentSettingsScreen} />
+      <Stack.Screen name={Routes.Settings.Data} component={DataExportScreen} />
+      <Stack.Screen name={Routes.Settings.Health} component={HealthConnectScreen} />
 
       <Stack.Screen
         name={Routes.Treatment.ItemDetail}

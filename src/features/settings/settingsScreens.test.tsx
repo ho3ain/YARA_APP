@@ -11,7 +11,8 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Linking } from "react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
@@ -20,6 +21,7 @@ import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { usePinStore } from "@/src/app/state/pinStore";
 import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation";
+import { Screen } from "@/src/components/layout/Screen";
 
 import { SettingsHubScreen } from "./screens/SettingsHubScreen";
 import { AppearanceScreen } from "./screens/AppearanceScreen";
@@ -27,8 +29,11 @@ import { NotificationSettingsScreen } from "./screens/NotificationSettingsScreen
 import { SecuritySettingsScreen } from "./screens/SecuritySettingsScreen";
 import { ConsentSettingsScreen } from "./screens/ConsentSettingsScreen";
 import { PreferencesScreen } from "./screens/PreferencesScreen";
+import { DataExportScreen } from "./screens/DataExportScreen";
+import { HealthConnectScreen } from "./screens/HealthConnectScreen";
 
 const mockNavigate = jest.fn((..._args: unknown[]) => undefined);
+const mockGoBack = jest.fn();
 let mockTheme = lightTheme;
 
 jest.mock("@/src/theme/useAppTheme", () => ({
@@ -47,13 +52,15 @@ jest.mock("@react-navigation/native", () => ({
   }),
   useNavigation: () => ({
     navigate: (...args: unknown[]) => mockNavigate(...args),
-    goBack: jest.fn(),
+    goBack: mockGoBack,
     setOptions: jest.fn(),
   }),
   // A jest.mock factory cannot close over the module-scope React import, so it
   // reads the real module through Jest itself.
   useFocusEffect: (effect: () => void) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
+
+jest.mock("@/src/lib/settings/installPrincipal", () => ({ getInstallPrincipalHeaders: jest.fn(async () => null) }));
 
 const mockAsyncSet = jest.fn(async (..._args: unknown[]) => undefined);
 jest.mock("@react-native-async-storage/async-storage", () => ({
@@ -105,6 +112,8 @@ jest.mock("@/src/lib/api/endpoints/settings", () => ({
       retry_after: null,
       requires_registration: false,
     })),
+    dataManifest: jest.fn(async () => ({ tables: [] })),
+    healthConnectors: jest.fn(async () => ({ connectors: [] })),
     consents: jest.fn(async () => [
       {
         purpose: "essential",
@@ -218,6 +227,29 @@ beforeEach(() => {
   });
 });
 
+describe("shared header on every settings page", () => {
+  it.each([
+    ["تنظیمات", SettingsHubScreen],
+    ["تم و ظاهر", AppearanceScreen],
+    ["تنظیمات برنامه", PreferencesScreen],
+    ["اعلان‌ها و یادآور‌ها", NotificationSettingsScreen],
+    ["امنیت و ورود", SecuritySettingsScreen],
+    ["حریم خصوصی و رضایت‌نامه‌ها", ConsentSettingsScreen],
+    ["حساب و داده‌های من", DataExportScreen],
+    ["اتصال‌های سلامت", HealthConnectScreen],
+  ])("uses the medication header and a safe bottom inset for %s", async (title, Component) => {
+    const view = renderScreen(<Component />);
+    const header = screen.getByTestId("medication-selection-header");
+    expect(within(header).getByRole("header")).toHaveTextContent(title);
+    expect(view.UNSAFE_getByType(Screen).props.edges).toEqual(["top", "bottom", "left", "right"]);
+    fireEvent.press(within(header).getByRole("button", { name: "بازگشت" }));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    // Let each screen's initial device/API read settle before it is unmounted.
+    if (Component === ConsentSettingsScreen) await waitFor(() => expect(api.consents).toHaveBeenCalled());
+    if (Component === HealthConnectScreen) await waitFor(() => expect(api.healthConnectors).toHaveBeenCalled());
+  });
+});
+
 describe("SettingsHubScreen", () => {
   it("uses single-line destinations while retaining status as accessible context", async () => {
     renderScreen(<SettingsHubScreen />);
@@ -282,6 +314,32 @@ describe("health-connection state on the compact hub", () => {
 });
 
 describe("AppearanceScreen", () => {
+  it("keeps its rows subtitle-free and its live preview non-interactive", () => {
+    renderScreen(<AppearanceScreen />);
+    expect(screen.queryByText("جلوها از انیمیشن‌ها و جابه‌جایی‌های نرم")).toBeNull();
+    expect(screen.queryByText("متن‌های کم‌رنگ و خط‌های جداکننده پررنگ‌تر می‌شوند")).toBeNull();
+    expect(screen.queryByText("ارتفاع ردیف‌ها و دکمه‌ها بیشتر می‌شود")).toBeNull();
+    expect(screen.queryByRole("button", { name: "انجام شد" })).toBeNull();
+    expect(screen.getByText("یادآور دارو — ساعت ۰۹:۰۰")).toBeTruthy();
+  });
+
+  it.each([
+    ["کاهش حرکت‌های انیمیشنی", "reduceMotion"],
+    ["کنتراست بالا", "highContrast"],
+    ["هدف لمسی بزرگ‌تر", "largeTouchTargets"],
+    ["لرزش (هپتیک)", "hapticsEnabled"],
+  ] as const)("persists the actual on/off state for %s", async (label, key) => {
+    renderScreen(<AppearanceScreen />);
+    const before = useSettingsStore.getState().local[key];
+    expect(screen.getByRole("switch", { name: label }).props.accessibilityState.checked).toBe(before);
+    fireEvent.press(screen.getByRole("switch", { name: label }));
+    await waitFor(() => expect(useSettingsStore.getState().local[key]).toBe(!before));
+    expect(screen.getByRole("switch", { name: label }).props.accessibilityState.checked).toBe(!before);
+    expect(JSON.parse(String(mockAsyncSet.mock.calls.at(-1)?.[1])).local[key]).toBe(!before);
+    fireEvent.press(screen.getByRole("switch", { name: label }));
+    await waitFor(() => expect(useSettingsStore.getState().local[key]).toBe(before));
+  });
+
   it("persists the chosen theme mode instead of keeping it in component state", async () => {
     renderScreen(<AppearanceScreen />);
 
@@ -319,13 +377,19 @@ describe("NotificationSettingsScreen", () => {
   it("writes a category switch to the server, keyed by the column dispatch reads", async () => {
     renderScreen(<NotificationSettingsScreen />);
 
-    fireEvent(screen.getByTestId("switch-category_offers"), "valueChange", false);
+    fireEvent.press(screen.getByTestId("switch-category_offers"));
 
     await waitFor(() => {
       expect(api.updateNotificationPreferences).toHaveBeenCalledWith({
         category_offers: false,
       });
     });
+  });
+
+  it("keeps delivery limitations visible outside the compact rows", () => {
+    renderScreen(<NotificationSettingsScreen />);
+    expect(screen.getByText(/فرستندهٔ پیامک پیکربندی نشده است/)).toBeTruthy();
+    expect(screen.getByText(/فایل صدای اختصاصی در این نسخه بسته‌بندی نشده است/)).toBeTruthy();
   });
 
   it("keeps an unreadable OS fact as state plus an action, never as a switch", () => {
@@ -357,7 +421,7 @@ describe("SecuritySettingsScreen", () => {
   it("refuses a weak PIN before it can be stored anywhere", async () => {
     renderScreen(<SecuritySettingsScreen />);
 
-    fireEvent(screen.getByTestId("switch-app-lock"), "valueChange", true);
+    fireEvent.press(screen.getByTestId("switch-app-lock"));
 
     const inputs = screen.getAllByDisplayValue("");
     fireEvent.changeText(inputs[0], "1234");
@@ -374,7 +438,7 @@ describe("SecuritySettingsScreen", () => {
 
   it("stores only a hash, and records the enablement on the account", async () => {
     renderScreen(<SecuritySettingsScreen />);
-    fireEvent(screen.getByTestId("switch-app-lock"), "valueChange", true);
+    fireEvent.press(screen.getByTestId("switch-app-lock"));
 
     const inputs = screen.getAllByDisplayValue("");
     fireEvent.changeText(inputs[0], "4815");
@@ -397,11 +461,30 @@ describe("SecuritySettingsScreen", () => {
     // Disabled *and* explained: the row exists so the user learns why it does
     // nothing, instead of discovering it by tapping.
     expect(screen.getByText(/ماژول native نصب نشده است/)).toBeTruthy();
+    const biometric = screen.getByRole("switch", { name: "باز کردن با اثر انگشت" });
+    expect(biometric.props.accessibilityState.disabled).toBe(true);
+    expect(biometric.props.accessibilityHint).toMatch(/ماژول native نصب نشده است/);
     expect(screen.getByTestId("switch-app-lock")).toBeTruthy();
   });
 });
 
 describe("ConsentSettingsScreen", () => {
+  it("keeps a configured legal document as an accessible working link", async () => {
+    const previous = process.env.EXPO_PUBLIC_TERMS_URL;
+    process.env.EXPO_PUBLIC_TERMS_URL = "https://example.test/terms";
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    try {
+      renderScreen(<ConsentSettingsScreen />);
+      fireEvent.press(screen.getByRole("link", { name: "شرایط استفاده" }));
+      expect(open).toHaveBeenCalledWith("https://example.test/terms");
+      await waitFor(() => expect(api.consents).toHaveBeenCalled());
+    } finally {
+      open.mockRestore();
+      if (previous === undefined) delete process.env.EXPO_PUBLIC_TERMS_URL;
+      else process.env.EXPO_PUBLIC_TERMS_URL = previous;
+    }
+  });
+
   it("renders the real backend envelope after the API adapter unwraps it", async () => {
     api.consents.mockResolvedValueOnce(parseConsentResponse({ policy_version: "v1.1", consents: [
       { purpose: "essential", granted: true, user_controlled: false, policy_version: "v1.1", changed_at: null, source: null, needs_reask: false },
@@ -428,13 +511,16 @@ describe("ConsentSettingsScreen", () => {
     });
     expect(screen.getByText("همیشه لازم")).toBeTruthy();
     expect(screen.getByText("پرسش‌نامه‌ها و پیام‌های سفارشی")).toBeTruthy();
+    expect(screen.getByText(/لازم برای درمان: ذخیرهٔ داده‌های موردنیاز برنامه/)).toBeTruthy();
+    expect(screen.getByText(/پرسش‌نامه‌ها و پیام‌های سفارشی: ارسال پرسش‌نامه و پیام‌های غیرضروری/)).toBeTruthy();
+    expect(screen.getByTestId("switch-consent-survey").props.accessibilityHint).toBe("ارسال پرسش‌نامه و پیام‌های غیرضروری");
   });
 
   it("sends the policy version the user was actually shown", async () => {
     renderScreen(<ConsentSettingsScreen />);
 
     await waitFor(() => expect(api.consents).toHaveBeenCalled());
-    fireEvent(screen.getByTestId("switch-consent-survey"), "valueChange", true);
+    fireEvent.press(screen.getByTestId("switch-consent-survey"));
 
     await waitFor(() => {
       // One sparse change, carrying the version the row was rendered against — a

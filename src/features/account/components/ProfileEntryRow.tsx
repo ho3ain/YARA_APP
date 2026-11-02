@@ -16,8 +16,8 @@ type Props = {
   tone?: "action" | "destructive";
   /** Compact, subtitle-free profile hub variant; details screens retain their rows. */
   compact?: boolean;
-  /** Mirror the compact row for hubs that put the destination icon on the right. */
-  compactIconOnRight?: boolean;
+  /** Keep the compact icon physically left and disclosure physically right in RTL too. */
+  compactFixedDirection?: boolean;
   /** Optional non-visual context for state that is shown on the destination screen. */
   accessibilityHint?: string;
 };
@@ -36,7 +36,7 @@ export function ProfileEntryRow({
   onPress,
   tone = "action",
   compact = false,
-  compactIconOnRight = false,
+  compactFixedDirection = false,
   accessibilityHint,
 }: Props) {
   const theme = useAppTheme();
@@ -52,22 +52,22 @@ export function ProfileEntryRow({
         accessibilityHint={accessibilityHint}
         style={({ pressed }) => [
           styles.compactRow,
-          compactIconOnRight && styles.fixedDirection,
+          compactFixedDirection && styles.fixedDirection,
           pressed && styles.pressed,
         ]}
       >
         <AppIcon
-          name={compactIconOnRight ? icon : "ChevronRight"}
-          size={compactIconOnRight ? theme.icons.md : theme.icons.sm}
-          color={compactIconOnRight ? theme.colors.action.primary : theme.colors.text.tertiary}
+          name="ChevronRight"
+          size={theme.icons.sm}
+          color={theme.colors.text.tertiary}
         />
-        <AppText variant="bodySm" align={compactIconOnRight ? "left" : "right"} style={styles.compactText}>
+        <AppText variant="bodySm" align="right" style={styles.compactText}>
           {title}
         </AppText>
         <AppIcon
-          name={compactIconOnRight ? "ChevronLeft" : icon}
-          size={compactIconOnRight ? theme.icons.sm : theme.icons.md}
-          color={compactIconOnRight ? theme.colors.text.tertiary : theme.colors.action.primary}
+          name={icon}
+          size={theme.icons.md}
+          color={theme.colors.action.primary}
         />
       </Pressable>
     );

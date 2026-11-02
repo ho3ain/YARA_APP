@@ -123,7 +123,7 @@ export function NotificationSettingsScreen() {
   };
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
       <SettingsHeader title="اعلان‌ها و یادآور‌ها" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -178,7 +178,7 @@ export function NotificationSettingsScreen() {
           footer={
             <AppText variant="captionMd" color="tertiary" align="right">
               بستن همهٔ کانال‌ها یادآورهای درمان را هم خاموش می‌کند؛ دسته‌بندی‌های
-              پایین چنین اثری ندارند.
+              پایین چنین اثری ندارند. در این نسخه فرستندهٔ پیامک پیکربندی نشده است.
             </AppText>
           }
         >
@@ -229,7 +229,8 @@ export function NotificationSettingsScreen() {
           footer={
             <AppText variant="captionMd" color="tertiary" align="right">
               «مخفی کردن نام دارو» هم عنوان و متن اعلان را بی‌نام می‌کند و هم نمایش
-              آن را در صفحهٔ قفل محدود می‌کند.
+              آن را در صفحهٔ قفل محدود می‌کند. فقط صدای پیش‌فرض و بی‌صدا در دسترس‌اند؛
+              فایل صدای اختصاصی در این نسخه بسته‌بندی نشده است.
             </AppText>
           }
         >
@@ -322,5 +323,9 @@ export function NotificationSettingsScreen() {
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[48] },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
+    },
   });

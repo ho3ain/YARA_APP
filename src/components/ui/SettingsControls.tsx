@@ -1,67 +1,93 @@
-import { Dialog } from "@/src/components/ui/Dialog";
 import React, { useState } from "react";
 import {
   Pressable,
   StyleSheet,
-  Switch,
   View,
-  type ViewStyle,
   type StyleProp,
+  type ViewStyle,
 } from "react-native";
 
+import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
+import { Dialog } from "@/src/components/ui/Dialog";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { haptics } from "@/src/lib/haptics";
 import type { AppTheme } from "@/src/theme/types";
 
 import { AppIcon, type IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
 /**
- * The shared row vocabulary for every settings screen.
- *
- * One place, on purpose: six settings screens each rendering their own "label +
- * switch" markup is how a settings area ends up with four different paddings,
- * two accessibility heights and one screen whose switch is 38pt tall. These rows
- * are all at least `theme.accessibility.touchTarget` tall, which display presets
- * raise — so the senior/high-contrast modes apply to the settings app itself too.
- *
- * `disabledReason` is not decoration. A row the app cannot honour in this build
- * (biometric unlock with no native module, exact-alarm state Android does not
- * expose) stays visible, is not interactive, and says why. Hiding it would make
- * the product look feature-complete-but-missing; showing a live switch would make
- * it look broken the first time it did nothing.
+ * Shared settings rows. Their physical layout is intentionally fixed: controls
+ * and destination icons are on the left, Persian labels and disclosures on the
+ * right, whether or not the OS itself is in RTL mode. Important limitations and
+ * security/consent explanations belong in visible group footers or notes rather
+ * than decorative row subtitles; hints are also available to screen readers.
  */
-
 type RowShellProps = {
   children: React.ReactNode;
   onPress?: () => void;
   disabled?: boolean;
   last?: boolean;
+  switchRow?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  accessibilityValue?: string;
+  accessibilityRole?: "button" | "link";
 };
 
-function RowShell({ children, onPress, disabled, last }: RowShellProps) {
+function RowShell({
+  children,
+  onPress,
+  disabled,
+  last,
+  switchRow,
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityValue,
+  accessibilityRole = "button",
+}: RowShellProps) {
   const theme = useAppTheme();
-  const minTarget = theme.accessibility.touchTarget as number;
-
   const style: ViewStyle = {
-    minHeight: Math.max(minTarget, 52),
-    paddingVertical: theme.spacing[12],
-    paddingHorizontal: theme.spacing[16],
-    opacity: disabled ? 0.55 : 1,
+    direction: "ltr",
+    minHeight: theme.accessibility.touchTarget,
+    paddingVertical: switchRow ? 0 : theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
   };
 
-  const content = <>{children}{!last ? <View pointerEvents="none" style={{ position: "absolute", bottom: 0, start: theme.spacing.lg, end: theme.spacing.lg, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary }} /> : null}</>;
-  if (!onPress) {
-    return <View style={style}>{content}</View>;
-  }
+  const content = (
+    <>
+      {children}
+      {!last ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: theme.spacing["4xl"],
+            right: theme.spacing.lg,
+            height: StyleSheet.hairlineWidth,
+            backgroundColor: theme.colors.border.secondary,
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (!onPress) return <View style={style}>{content}</View>;
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityValue={accessibilityValue ? { text: accessibilityValue } : undefined}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [style, pressed ? { opacity: theme.motion.pressed.opacity } : null]}
+      style={({ pressed }) => [
+        style,
+        disabled ? { opacity: theme.motion.pressed.opacity } : null,
+        pressed && !disabled ? { opacity: theme.motion.pressed.opacity } : null,
+      ]}
     >
       {content}
     </Pressable>
@@ -71,7 +97,23 @@ function RowShell({ children, onPress, disabled, last }: RowShellProps) {
 /** The same quiet, outlined surface used by the profile groups. */
 export function SettingsSurface({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useAppTheme();
-  return <View testID="settings-surface" style={[{ borderRadius: theme.radius.lg, borderWidth: theme.borders.thin, borderColor: theme.colors.border.secondary, backgroundColor: theme.colors.background.surface, overflow: "hidden" }, style]}>{children}</View>;
+  return (
+    <View
+      testID="settings-surface"
+      style={[
+        {
+          borderRadius: theme.radius.lg,
+          borderWidth: theme.borders.thin,
+          borderColor: theme.colors.border.secondary,
+          backgroundColor: theme.colors.background.surface,
+          overflow: "hidden",
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
 export function SettingsGroup({
@@ -90,10 +132,7 @@ export function SettingsGroup({
         <AppText
           variant="labelSm"
           color="tertiary"
-          style={{
-            marginHorizontal: theme.spacing[4],
-            marginBottom: theme.spacing[8],
-          }}
+          style={{ marginHorizontal: theme.spacing[4], marginBottom: theme.spacing[8] }}
           align="right"
           accessibilityRole="header"
         >
@@ -117,8 +156,10 @@ export function SettingsRow({
   value,
   badge,
   onPress,
+  disabled,
   destructive,
   last,
+  accessibilityRole,
 }: {
   icon?: IconName;
   label: string;
@@ -126,66 +167,40 @@ export function SettingsRow({
   value?: string;
   badge?: string;
   onPress?: () => void;
+  disabled?: boolean;
   destructive?: boolean;
   last?: boolean;
+  accessibilityRole?: "button" | "link";
 }) {
   const theme = useAppTheme();
   const color = destructive ? theme.colors.status.error : theme.colors.text.primary;
 
   return (
-    <RowShell onPress={onPress} last={last}>
-      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-        {icon ? (
-          <View style={{ width: theme.spacing[40], height: theme.spacing[40], borderRadius: theme.radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: destructive ? theme.colors.status.errorSoft : theme.colors.action.primaryFaint }}>
-            <AppIcon name={icon} size={theme.icons.sm} color={destructive ? theme.colors.status.error : theme.colors.action.primary} />
-          </View>
-        ) : null}
-
-        <View style={{ flex: 1 }}>
-          <AppText variant="bodyMd" style={{ color }} align="right">
-            {label}
-          </AppText>
-          {hint ? (
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xxs }} align="right">
-              {hint}
-            </AppText>
-          ) : null}
-        </View>
-
+    <RowShell
+      onPress={onPress}
+      disabled={disabled}
+      last={last}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityValue={value ?? badge}
+    >
+      <View style={{ direction: "ltr", flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+        {onPress ? <AppIcon name="ChevronRight" size={theme.icons.sm} color={theme.colors.text.tertiary} /> : null}
+        <AppText variant="bodySm" style={{ color, flex: 1 }} align="right">
+          {label}
+        </AppText>
         {value || badge ? (
-          <View style={{ flexShrink: 1, alignItems: "flex-start" }}>
-            {value ? (
-              <AppText variant="bodySm" color="secondary" align="left">
-                {value}
-              </AppText>
-            ) : null}
+          <View style={{ flexShrink: 1, maxWidth: "45%", alignItems: "flex-start" }}>
+            {value ? <AppText variant="bodySm" color="secondary" align="right">{value}</AppText> : null}
             {badge ? (
-              <View
-                style={{
-                  backgroundColor: theme.colors.action.primarySoft,
-                  borderRadius: theme.radius.sm,
-                  paddingHorizontal: theme.spacing[8],
-                  paddingVertical: theme.spacing.xxs,
-                  marginTop: value ? 2 : 0,
-                }}
-              >
-                <AppText variant="captionMd" style={{ color: theme.colors.action.primary }}>
-                  {badge}
-                </AppText>
+              <View style={{ backgroundColor: theme.colors.action.primarySoft, borderRadius: theme.radius.sm, paddingHorizontal: theme.spacing[8], paddingVertical: theme.spacing.xxs, marginTop: value ? 2 : 0 }}>
+                <AppText variant="captionMd" style={{ color: theme.colors.action.primary }} align="right">{badge}</AppText>
               </View>
             ) : null}
           </View>
         ) : null}
-
-        {onPress ? (
-          <View>
-            <AppIcon
-              name="ChevronLeft"
-              size={theme.icons.sm}
-              color={theme.colors.text.tertiary}
-            />
-          </View>
-        ) : null}
+        {icon ? <AppIcon name={icon} size={theme.icons.md} color={destructive ? theme.colors.status.error : theme.colors.action.primary} /> : null}
       </View>
     </RowShell>
   );
@@ -206,50 +221,25 @@ export function SettingsSwitchRow({
   value: boolean;
   onValueChange: (next: boolean) => void;
   disabled?: boolean;
+  /** Also show important reasons in a visible group footer or note. */
   disabledReason?: string;
   last?: boolean;
-  /** Stable id for the control itself, so a test (and a screen reader script)
-   *  targets the switch and not its label. */
   testId?: string;
 }) {
   const theme = useAppTheme();
+  const accessibilityHint = [disabled && disabledReason, hint].filter(Boolean).join(". ") || undefined;
 
   return (
-    <RowShell disabled={disabled} last={last}>
-      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="bodyMd" align="right">
-            {label}
-          </AppText>
-          {hint ? (
-            <AppText variant="captionMd" color="tertiary" style={{ marginTop: theme.spacing.xxs }} align="right">
-              {hint}
-            </AppText>
-          ) : null}
-          {disabled && disabledReason ? (
-            <AppText
-              variant="captionMd"
-              style={{ marginTop: theme.spacing.xs, color: theme.colors.status.warning }}
-              align="right"
-            >
-              {disabledReason}
-            </AppText>
-          ) : null}
-        </View>
-
-        <Switch
+    <RowShell last={last} switchRow>
+      <View style={{ direction: "ltr", flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+        <AppText variant="bodySm" align="right" style={{ flex: 1 }}>{label}</AppText>
+        <AnimatedSwitch
           testID={testId}
-          accessibilityLabel={label}
+          label={label}
+          accessibilityHint={accessibilityHint}
           value={value}
           disabled={disabled}
-          onValueChange={(next) => {
-            // P2-16 — selection-class tactile feedback at the control
-            // boundary (P2 §39). The layer enforces hapticsEnabled + safety.
-            haptics.toggle();
-            onValueChange(next);
-          }}
-          trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primary }}
-          thumbColor={theme.colors.background.surface}
+          onValueChange={onValueChange}
         />
       </View>
     </RowShell>
@@ -263,6 +253,7 @@ export type Choice<T extends string | number> = {
 };
 
 export function SettingsSelectRow<T extends string | number>({
+  icon,
   label,
   hint,
   value,
@@ -272,6 +263,7 @@ export function SettingsSelectRow<T extends string | number>({
   disabledReason,
   last,
 }: {
+  icon?: IconName;
   label: string;
   hint?: string;
   value: T;
@@ -288,54 +280,50 @@ export function SettingsSelectRow<T extends string | number>({
   return (
     <>
       <SettingsRow
+        icon={icon}
         label={label}
-        hint={hint ?? disabledReason}
+        hint={[disabled && disabledReason, hint].filter(Boolean).join(". ") || undefined}
         value={selected?.label}
-        onPress={disabled ? undefined : () => setOpen(true)}
+        onPress={() => setOpen(true)}
+        disabled={disabled}
         last={last}
       />
 
       <Dialog visible={open} onClose={() => setOpen(false)} title={label}>
-
-            {options.map((option, index) => {
-              const active = option.value === value;
-              return (
-                <Pressable
-                  key={String(option.value)}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    onChange(option.value);
-                    setOpen(false);
-                  }}
-                  style={({ pressed }) => ({
-                    minHeight: theme.accessibility.touchTarget as number,
-                    paddingHorizontal: theme.spacing[16],
-                    paddingVertical: theme.spacing[12],
-                    flexDirection: "row",
-                    alignItems: "center",
-                    backgroundColor: pressed
-                      ? theme.colors.background.secondary
-                      : "transparent",
-                    borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-                    borderTopColor: theme.colors.border.secondary,
-                  })}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="bodyMd" align="right">
-                      {option.label}
-                    </AppText>
-                    {option.hint ? (
-                      <AppText variant="captionMd" color="tertiary" align="right">
-                        {option.hint}
-                      </AppText>
-                    ) : null}
-                  </View>
-                  {active ? (
-                    <AppIcon name="Check" size={theme.icons.md} color={theme.colors.action.primary} />
-                  ) : null}
-                </Pressable>
-              );
-            })}
+        {options.map((option, index) => {
+          const active = option.value === value;
+          return (
+            <Pressable
+              key={String(option.value)}
+              accessibilityRole="button"
+              accessibilityLabel={option.label}
+              accessibilityHint={option.hint}
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+              style={({ pressed }) => ({
+                minHeight: theme.accessibility.touchTarget,
+                paddingHorizontal: theme.spacing[16],
+                paddingVertical: theme.spacing[12],
+                direction: "ltr",
+                flexDirection: "row-reverse",
+                alignItems: "center",
+                gap: theme.spacing.sm,
+                backgroundColor: pressed ? theme.colors.background.secondary : "transparent",
+                borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
+                borderTopColor: theme.colors.border.secondary,
+              })}
+            >
+              {active ? <AppIcon name="Check" size={theme.icons.md} color={theme.colors.action.primary} /> : null}
+              <View style={{ flex: 1 }}>
+                <AppText variant="bodyMd" align="right">{option.label}</AppText>
+                {option.hint ? <AppText variant="captionMd" color="tertiary" align="right">{option.hint}</AppText> : null}
+              </View>
+            </Pressable>
+          );
+        })}
       </Dialog>
     </>
   );
@@ -360,29 +348,28 @@ export function SettingsStateRow({
   const theme = useAppTheme();
   const color = {
     neutral: theme.colors.text.secondary,
-    ok: theme.colors.status.success,
-    warn: theme.colors.status.warning,
-    bad: theme.colors.status.error,
+    ok: theme.colors.status.successText,
+    warn: theme.colors.status.warningText,
+    bad: theme.colors.status.errorText,
   }[tone];
 
   return (
     <RowShell last={last}>
-      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="bodyMd" align="right">
-            {label}
-          </AppText>
-          <AppText variant="captionMd" style={{ marginTop: theme.spacing.xxs, color }} align="right">
-            {state}
-          </AppText>
+      <View style={{ direction: "ltr", flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+        <AppText variant="bodySm" align="right" style={{ flex: 1 }}>{label}</AppText>
+        <View style={{ flexShrink: 1, maxWidth: "55%", alignItems: "flex-start" }}>
+          <AppText variant="captionMd" style={{ color }} align="right">{state}</AppText>
+          {actionLabel && onAction ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${actionLabel}، ${label}`}
+              onPress={onAction}
+              style={{ minHeight: theme.accessibility.touchTarget, justifyContent: "center" }}
+            >
+              <AppText variant="bodySm" style={{ color: theme.colors.action.primary }} align="right">{actionLabel}</AppText>
+            </Pressable>
+          ) : null}
         </View>
-        {actionLabel && onAction ? (
-          <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
-            <AppText variant="bodySm" style={{ color: theme.colors.action.primary }} align="left">
-              {actionLabel}
-            </AppText>
-          </Pressable>
-        ) : null}
       </View>
     </RowShell>
   );
@@ -396,19 +383,11 @@ export function SettingsNote({
   children: React.ReactNode;
 }) {
   const theme = useAppTheme();
-  const background =
-    tone === "warn" ? theme.colors.status.warningSoft : theme.colors.status.infoSoft;
+  const background = tone === "warn" ? theme.colors.status.warningSoft : theme.colors.status.infoSoft;
   const ink = tone === "warn" ? theme.colors.status.warning : theme.colors.status.info;
 
   return (
-    <View
-      style={{
-        backgroundColor: background,
-        borderRadius: theme.radius.md,
-        padding: theme.spacing[12],
-        marginBottom: theme.spacing[16],
-      }}
-    >
+    <View style={{ backgroundColor: background, borderRadius: theme.radius.md, padding: theme.spacing[12], marginBottom: theme.spacing[16] }}>
       <AppText variant="captionMd" style={{ color: ink, lineHeight: theme.typography.caption.md.lineHeight }} align="right">
         {children}
       </AppText>
