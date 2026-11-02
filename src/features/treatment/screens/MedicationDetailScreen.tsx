@@ -33,9 +33,7 @@ import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { TreatmentSectionId } from "../types/treatment.types";
 import { usePatientMedications } from "../hooks/useMedications";
 import { useAuthStore } from "@/src/app/state/authStore";
-import { doseString } from "@/src/features/reminder/engine/medicationPlanMapper";
-import { nextLocalMedicationOccurrences } from "@/src/features/reminder/engine/localMedicationOccurrences";
-import { localScheduleSummary } from "@/src/features/reminder/local/localMedicationReminderLabels";
+import { toPersianDigits } from "@/src/utils/digits";
 import {
   adoptServerMedication,
   refreshLocalMedicationFromServer,
@@ -59,19 +57,11 @@ import { useNetInfo } from "@react-native-community/netinfo";
  *
  * Only medication has a read model (`GET /medication/my`), so this screen
  * shows exactly the fields the backend actually returns: identity, active
- * status, linked condition, and registration date. The previous version
- * rendered one hardcoded story (a specific drug, a specific stock count, a
- * specific schedule, active reminders) for every item of every section —
- * fabricated clinical content. Those fabricated boxes are gone until real
- * read endpoints exist, and so are the pause/delete buttons: the backend has
- * no such endpoints yet, and a visible control that does nothing is a defect
- * (Target-State §6.5 TS-TREATMENT-TRUTH-001/002, UX-001/UX-003/UX-032).
+ * status, linked condition, and registration date.
  *
  * Local-first exception: a wizard-created reminder has a durable local
- * record on this device. When this route targets that record (directly or
- * through its reconciled server PatientMedication id), its real local
- * schedule, next doses and sync lifecycle are shown with working
- * edit/retry/cancel controls — including before any server sync.
+ * record on this device. When this route targets that record, its real local
+ * schedule, next doses and sync lifecycle are shown with working controls.
  */
 
 type TreatmentItemDetailRouteProp =
@@ -91,168 +81,46 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
   mood: "جزئیات حال روحی",
 };
 
-type DetailBox = {
-  icon: React.ComponentProps<typeof AppIcon>["name"];
-  title: string;
-  badgeText?: string;
-  description?: string;
-  /** When set, the box is one of the four management hub cards. */
-  onPress?: () => void;
-  disabled?: boolean;
-  testID?: string;
-};
-
-function TreatmentDetailBox({
-  icon,
-  title,
-  badgeText,
-  description,
-  onPress,
-  disabled,
-  testID,
-}: DetailBox) {
-  const theme = useAppTheme();
+function DetailShell({
+  theme,
+  children,
+}: {
+  theme: AppTheme;
+  children: React.ReactNode;
+}) {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<TreatmentItemDetailRouteProp>();
+  const sectionId = route.params?.sectionId;
+  const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
+  const canGoBack =
+    typeof navigation.canGoBack === "function"
+      ? navigation.canGoBack()
+      : true;
 
   return (
-    <Card
-      variant="default"
-      padding="none"
-      interactive={Boolean(onPress)}
-      onPress={onPress}
-      disabled={disabled}
-      testID={testID}
-      accessibilityLabel={onPress ? title : undefined}
-      style={{
-        marginBottom: 10,
-        overflow: "hidden",
-        opacity: disabled ? 0.55 : 1,
-      }}
-    >
-      <View
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <ScrollView
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingVertical: theme.spacing.md,
-          paddingHorizontal: theme.spacing.md,
-          minHeight: 82,
+          flex: 1,
+          backgroundColor: theme.colors.background.primary,
+          direction: "rtl",
         }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing[16],
+          paddingTop: theme.spacing.md,
+          paddingBottom: theme.spacing[32],
+        }}
+        showsVerticalScrollIndicator={false}
       >
-        <View
-          style={{
-            width: "15%",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: theme.radius.lg,
-              backgroundColor: theme.colors.background.secondary,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AppIcon
-              name={icon}
-              size={21}
-              color={theme.colors.action.primary}
-            />
-          </View>
-        </View>
-
-        <View
-          style={{
-            width: "80%",
-            alignItems: "flex-start",
-            justifyContent: "center",
-          }}
-        >
-          <AppText
-            variant="headingMd"
-            color="primary"
-            style={{
-              width: "100%",
-              textAlign: "left",
-              writingDirection: "rtl",
-              paddingEnd: 9,
-            }}
-          >
-            {title}
-          </AppText>
-
-          {badgeText ? (
-            <View
-              style={{
-                alignSelf: "flex-start",
-                paddingHorizontal: 9,
-                paddingVertical: theme.spacing.xs,
-                borderRadius: theme.radius.md,
-                backgroundColor: theme.colors.background.secondary,
-              }}
-            >
-              <AppText
-                variant="captionMd"
-                color="secondary"
-                style={{
-                  textAlign: "left",
-                  writingDirection: "rtl",
-                }}
-              >
-                {badgeText}
-              </AppText>
-            </View>
-          ) : null}
-
-          {description ? (
-            <AppText
-              variant="captionMd"
-              color="secondary"
-              style={{
-                width: "100%",
-                marginTop: 0,
-                marginHorizontal: 9,
-                textAlign: "left",
-                writingDirection: "rtl",
-                lineHeight: 20,
-              }}
-            >
-              {description}
-            </AppText>
-          ) : null}
-        </View>
-
-        {onPress ? (
-          <View
-            style={{
-              width: "5%",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AppIcon
-              name="ChevronLeft"
-              size={18}
-              color={theme.colors.text.secondary}
-            />
-          </View>
-        ) : null}
-      </View>
-    </Card>
+        <MedicationSelectionHeader
+          title={title}
+          onBack={() => navigation.goBack()}
+        />
+        {children}
+      </ScrollView>
+    </Screen>
   );
-}
-
-/** Truthful condition label — only rendered when we actually have one. */
-function conditionBadge(
-  state: "CATALOG" | "PREFER_NOT_TO_SAY" | "OTHER",
-  conditionName: string | null | undefined,
-  conditionCustom: string | null | undefined,
-): string | null {
-  if (state === "CATALOG" && conditionName) return conditionName;
-  if (state === "OTHER" && conditionCustom) return conditionCustom;
-  if (state === "PREFER_NOT_TO_SAY") return "ترجیح داده نشده بیان شود";
-  return null;
 }
 
 export function MedicationDetailScreen() {
@@ -301,11 +169,6 @@ export function MedicationDetailScreen() {
     isError,
     refetch,
   } = usePatientMedications(activePerson?.id, {
-    // The server list is only a read model for a server medication route.
-    // Non-medication sections have no such model, a `local:` route is fully
-    // answered by the durable device record, and once a server id has been
-    // matched to that record the local hub below is authoritative. The
-    // returned refetch remains available for explicit post-sync refreshes.
     enabled:
       sectionId === "medication" &&
       !itemId.startsWith("local:") &&
@@ -317,9 +180,6 @@ export function MedicationDetailScreen() {
       ? medications?.find((pm) => pm.patient_medication_id === itemId)
       : undefined;
 
-  // A clean synced record re-reads server truth when its detail opens
-  // (e.g. inventory consumption recorded on another path). Pending local
-  // work is never overwritten — the refresh helper itself enforces that.
   const refreshableLocalId =
     localRecord && localRecord.syncState === "synced"
       ? localRecord.localId
@@ -350,14 +210,40 @@ export function MedicationDetailScreen() {
     };
   }, [navigation]);
 
-  // Sections without a read model never have list items anymore, so this
-  // route is medication-only in practice — but if it is ever reached for
-  // another section, say so honestly instead of rendering a generic story.
   if (sectionId !== "medication") {
-        const inventoryCount = management.inventory?.remainingCount;
-    const inventoryUnit = "واحد";
+    return (
+      <DetailShell theme={theme}>
+        <EmptyState
+          icon="Info"
+          title="جزئیات این بخش هنوز قابل نمایش نیست"
+          message="نمایش جزئیات این بخش پس از تکمیل زیرساخت آن اضافه می‌شود."
+        />
+      </DetailShell>
+    );
+  }
+
+  if (itemId.startsWith("local:") && !localHydrated) {
+    return (
+      <DetailShell theme={theme}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            marginTop: theme.spacing["5xl"],
+          }}
+        >
+          <Spinner size="large" />
+        </View>
+      </DetailShell>
+    );
+  }
+
+  if (localRecord) {
+    const management = getLocalMedicationManagement(localRecord);
+    const inventoryCount = management.inventory?.remainingCount;
     const inventoryText = inventoryCount != null
-      ? \`${toPersianDigits(inventoryCount)} ${inventoryUnit} باقی‌مانده\`
+      ? `${toPersianDigits(inventoryCount)} واحد باقی‌مانده`
       : "موجودی مشخص نشده است";
 
     const timesText =
@@ -370,6 +256,66 @@ export function MedicationDetailScreen() {
       : "بدون تاریخ پایان";
 
     const isCriticalReminderOn = management.criticalReminderEnabled;
+
+    const editLocal = () => {
+      loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
+      navigation.navigate(Routes.Reminder.Frequency);
+    };
+
+    const retryLocal = async () => {
+      setLocalActionBusy(true);
+      try {
+        await syncLocalMedicationReminder(localRecord.localId, undefined, {
+          force: true,
+        });
+        await refetch();
+      } finally {
+        setLocalActionBusy(false);
+      }
+    };
+
+    const cancelLocal = () => {
+      Alert.alert(
+        "لغو یادآور",
+        "این یادآور روی این دستگاه متوقف می‌شود و اعلان‌های آیندهٔ آن حذف می‌شوند. ادامه می‌دهید؟",
+        [
+          { text: "انصراف", style: "cancel" },
+          {
+            text: "لغو یادآور",
+            style: "destructive",
+            onPress: () => {
+              void (async () => {
+                setLocalActionBusy(true);
+                try {
+                  await cancelLocalRecord(localRecord.localId);
+                  const records =
+                    useLocalMedicationReminderStore.getState().records;
+                  await reconcileLocalMedicationNotifications(records);
+                  if (netInfo.isConnected !== false) {
+                    await syncLocalMedicationReminder(
+                      localRecord.localId,
+                      undefined,
+                      { force: true },
+                    );
+                  }
+                  await refetch();
+                } finally {
+                  setLocalActionBusy(false);
+                }
+              })();
+            },
+          },
+        ],
+      );
+    };
+
+    const canEdit =
+      localRecord.activeState === "active" &&
+      localRecord.syncState !== "conflict";
+    const showRetry =
+      (hasPendingServerWork(localRecord) ||
+        hasPendingManagementWork(localRecord)) &&
+      localRecord.syncState !== "conflict";
 
     return (
       <DetailShell theme={theme}>
@@ -396,7 +342,7 @@ export function MedicationDetailScreen() {
               }}
             >
               <AppText variant="captionMd" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
-                {localRecord.isSelfRecipient ? "برای خود شما" : \`برای ${localRecord.recipientName}\`}
+                {localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`}
               </AppText>
             </View>
           </View>
@@ -492,9 +438,24 @@ export function MedicationDetailScreen() {
             fullWidth
           />
         </View>
+
+        {showRetry ? (
+          <Button
+            title="تلاش دوباره برای همگام‌سازی"
+            variant="outline"
+            onPress={() => void retryLocal()}
+            loading={localActionBusy}
+            fullWidth
+          />
+        ) : null}
+        {localRecord.syncState === "conflict" ? (
+          <AppText variant="bodySm" color="error">
+            برنامهٔ دارو روی سرور تغییر کرده است. برای جلوگیری از بازنویسی
+            ناخواسته، همگام‌سازی این برنامه متوقف شده و نیازمند بررسی است.
+          </AppText>
+        ) : null}
       </DetailShell>
     );
-  }    );
   }
 
   if (itemId.startsWith("local:")) {
@@ -557,11 +518,14 @@ export function MedicationDetailScreen() {
   const displayName =
     medication.custom_name || medication.medication?.name || "داروی نامشخص";
   const registeredDate = formatJalaliDayFa(medication.created_at);
-  const condition = conditionBadge(
-    medication.condition_state,
-    medication.condition?.name,
-    medication.condition_custom,
-  );
+  const condition =
+    medication.condition_state === "CATALOG" && medication.condition?.name
+      ? medication.condition.name
+      : medication.condition_state === "OTHER" && medication.condition_custom
+        ? medication.condition_custom
+        : medication.condition_state === "PREFER_NOT_TO_SAY"
+          ? "ترجیح داده نشده بیان شود"
+          : null;
 
   const adoptOnThisDevice = async () => {
     if (!ownerUserId || adoptBusy) return;
@@ -590,8 +554,6 @@ export function MedicationDetailScreen() {
           "برنامهٔ مصرف این دارو شکلی دارد که ویرایشگر فعلی نمی‌تواند بدون تغییر آن را بازسازی کند؛ مدیریت روی این دستگاه فعال نشد و چیزی تغییر نکرد.",
         );
       }
-      // adopted / already_adopted: the durable local record now matches this
-      // PatientMedication, so the management hub renders on the next pass.
     } catch {
       setAdoptMessage(
         "دریافت برنامهٔ دارو از سرور انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید. چیزی روی دستگاه ذخیره نشده است.",
@@ -603,59 +565,149 @@ export function MedicationDetailScreen() {
 
   return (
     <DetailShell theme={theme}>
-      <TreatmentDetailBox
-        icon="Pill"
-        title={displayName}
-        badgeText={medication.medication?.generic_name || undefined}
-        description={medication.medication ? undefined : "داروی دلخواه شما"}
-      />
+      <Card
+        variant="default"
+        padding="md"
+        style={{
+          marginBottom: theme.spacing.sm,
+          borderWidth: theme.borders.thin,
+          borderColor: theme.colors.border.secondary,
+        }}
+      >
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+            {displayName}
+          </AppText>
+          {medication.medication?.generic_name ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.action.primaryFaint,
+                borderRadius: theme.radius.md,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing.xs,
+              }}
+            >
+              <AppText variant="captionMd" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
+                {medication.medication.generic_name}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+        {medication.medication ? null : (
+          <View style={{ marginTop: theme.spacing.sm, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm }}>
+            <AppIcon name="Plus" size={theme.icons.sm} color={theme.colors.action.primary} />
+            <AppText variant="bodySm" color={theme.colors.action.primary} style={{ textAlign: "right" }}>
+              داروی دلخواه شما
+            </AppText>
+          </View>
+        )}
+      </Card>
 
-      <TreatmentDetailBox
-        icon={medication.is_active ? "CircleCheck" : "Info"}
-        title="وضعیت"
-        badgeText={medication.is_active ? "فعال" : "غیرفعال"}
-        description={
-          medication.is_active
-            ? "این دارو در برنامه درمان شما فعال است."
-            : "این دارو در فهرست شما غیرفعال است."
-        }
-      />
+      <Card
+        variant="default"
+        padding="md"
+        style={{
+          marginBottom: theme.spacing.sm,
+          borderWidth: theme.borders.thin,
+          borderColor: theme.colors.border.secondary,
+        }}
+      >
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+            وضعیت
+          </AppText>
+        </View>
+        <AppText variant="bodyMd" color={medication.is_active ? "success" : "secondary"} style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
+          {medication.is_active ? "فعال" : "غیرفعال"}
+        </AppText>
+        <AppText variant="captionMd" color="tertiary" style={{ textAlign: "right", marginTop: theme.spacing.xs }}>
+          {medication.is_active ? "این دارو در برنامه درمان شما فعال است." : "این دارو در فهرست شما غیرفعال است."}
+        </AppText>
+      </Card>
 
       {condition ? (
-        <TreatmentDetailBox
-          icon="Info"
-          title="بیماری یا شرایط مرتبط"
-          badgeText={condition}
-        />
+        <Card
+          variant="default"
+          padding="md"
+          style={{
+            marginBottom: theme.spacing.sm,
+            borderWidth: theme.borders.thin,
+            borderColor: theme.colors.border.secondary,
+          }}
+        >
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+              بیماری یا شرایط مرتبط
+            </AppText>
+          </View>
+          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
+            {condition}
+          </AppText>
+        </Card>
       ) : null}
 
       {registeredDate ? (
-        <TreatmentDetailBox
-          icon="Calendar"
-          title="تاریخ ثبت"
-          badgeText={registeredDate}
-        />
+        <Card
+          variant="default"
+          padding="md"
+          style={{
+            marginBottom: theme.spacing.sm,
+            borderWidth: theme.borders.thin,
+            borderColor: theme.colors.border.secondary,
+          }}
+        >
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+              تاریخ ثبت
+            </AppText>
+          </View>
+          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
+            {registeredDate}
+          </AppText>
+        </Card>
       ) : null}
 
       {medication.intake_advice ? (
-        <TreatmentDetailBox
-          icon="Info"
-          title="توصیهٔ مصرف"
-          description={medication.intake_advice}
-        />
+        <Card
+          variant="default"
+          padding="md"
+          style={{
+            marginBottom: theme.spacing.sm,
+            borderWidth: theme.borders.thin,
+            borderColor: theme.colors.border.secondary,
+          }}
+        >
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+            <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+              توصیهٔ مصرف
+            </AppText>
+          </View>
+          <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
+            {medication.intake_advice}
+          </AppText>
+        </Card>
       ) : null}
 
-      <TreatmentDetailBox
-        icon="CloudUpload"
-        title="مدیریت دارو روی این دستگاه"
-        badgeText={
-          medication.critical_reminder_enabled
-            ? "یادآوری حیاتی: روشن"
-            : undefined
-        }
-        description="با فعال‌سازی، اطلاعات دارو، موجودی، برنامهٔ مصرف و تنظیمات یادآور این دارو روی همین دستگاه در دسترس و قابل ویرایش می‌شود و بدون اتصال هم کار می‌کند."
-      />
-      <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.sm }}>
+      <Card
+        variant="default"
+        padding="md"
+        style={{
+          marginBottom: theme.spacing.sm,
+          borderWidth: theme.borders.thin,
+          borderColor: theme.colors.border.secondary,
+        }}
+      >
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.md }}>
+          <AppText variant="headingMd" weight="semibold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+            مدیریت دارو روی این دستگاه
+          </AppText>
+        </View>
+        <AppText variant="bodyMd" color="secondary" style={{ textAlign: "right", marginTop: theme.spacing.sm }}>
+          با فعال‌سازی، اطلاعات دارو، موجودی، برنامهٔ مصرف و تنظیمات یادآور این دارو روی همین دستگاه در دسترس و قابل ویرایش می‌شود و بدون اتصال هم کار می‌کند.
+        </AppText>
+      </Card>
+
+      <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
         <Button
           title="فعال‌کردن مدیریت این دارو"
           onPress={() => void adoptOnThisDevice()}
@@ -675,47 +727,5 @@ export function MedicationDetailScreen() {
         ) : null}
       </View>
     </DetailShell>
-  );
-}
-
-function DetailShell({
-  theme,
-  children,
-}: {
-  theme: AppTheme;
-  children: React.ReactNode;
-}) {
-  const navigation =
-    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
-  const route = useRoute<TreatmentItemDetailRouteProp>();
-  const sectionId = route.params?.sectionId;
-  const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
-  const canGoBack =
-    typeof navigation.canGoBack === "function"
-      ? navigation.canGoBack()
-      : true;
-
-  return (
-    <Screen contentPadding={0} keyboardAvoiding={false}>
-      <ScrollView
-        style={{
-          flex: 1,
-          backgroundColor: theme.colors.background.primary,
-          direction: "rtl",
-        }}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[16],
-          paddingTop: theme.spacing.md,
-          paddingBottom: theme.spacing[32],
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <MedicationSelectionHeader
-          title={title}
-          onBack={() => navigation.goBack()}
-        />
-        {children}
-      </ScrollView>
-    </Screen>
   );
 }
