@@ -563,7 +563,7 @@ export function MedicationWizardReviewScreen() {
           />
           <AppText
             variant="labelLg"
-            color={theme.colors.text.inverse}
+            color="inverse"
             style={{ textAlign: "center" }}
           >
             یادآور شما با موفقیت ایجاد شد

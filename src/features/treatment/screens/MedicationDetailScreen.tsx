@@ -18,11 +18,10 @@ import React, {
 import { Alert, ScrollView, View } from "react-native";
 import { Screen } from "@/src/components/layout/Screen";
 
+import { MedicationDetailBox } from "@/src/features/treatment/components/MedicationDetailBox";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -38,16 +37,10 @@ import {
   adoptServerMedication,
   refreshLocalMedicationFromServer,
 } from "@/src/features/reminder/local/localMedicationAdoption";
-import {
-  getLocalMedicationManagement,
-  hasPendingManagementWork,
-} from "@/src/features/reminder/local/localMedicationManagement";
+import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
 import { reconcileLocalMedicationNotifications } from "@/src/features/reminder/local/localMedicationNotifications";
 import { syncLocalMedicationReminder } from "@/src/features/reminder/local/localMedicationReminderSync";
-import {
-  hasPendingServerWork,
-  type LocalMedicationReminderRecord,
-} from "@/src/features/reminder/local/localMedicationReminder.types";
+import type { LocalMedicationReminderRecord } from "@/src/features/reminder/local/localMedicationReminder.types";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -74,152 +67,6 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
   activities: "جزئیات فعالیت",
   mood: "جزئیات حال روحی",
 };
-
-/**
- * DetailBox — 12-column grid.
- *   - Icon column: width 25% (3/12), centered vertically + horizontally.
- *   - Text column: width 75% (9/12), right-aligned, stacked vertically with gap.
- */
-function DetailBox({
-  icon,
-  title,
-  subtitle,
-  badgeText,
-  onPress,
-  testID,
-  box1Recipient,
-  box1IntakeAdvice,
-}: {
-  icon: React.ComponentProps<typeof AppIcon>["name"];
-  title: string;
-  subtitle?: string;
-  badgeText?: string;
-  onPress?: () => void;
-  testID?: string;
-  /** Box 1 only: recipient line with distinct background. */
-  box1Recipient?: string;
-  /** Box 1 only: intake advice line. */
-  box1IntakeAdvice?: string;
-}) {
-  const theme = useAppTheme();
-
-  // Pre-compute which secondary line to show (avoid complex ternary in JSX)
-  const showRecipient = !!box1Recipient;
-  const showBadge = !!badgeText && !showRecipient;
-  const showIntake = !!box1IntakeAdvice;
-  const showSubtitle = !!subtitle && !showIntake;
-
-  return (
-    <Card
-      variant="default"
-      padding="md"
-      interactive={Boolean(onPress)}
-      onPress={onPress}
-      testID={testID}
-      style={{
-        marginBottom: theme.spacing.sm,
-        borderWidth: theme.borders.thin,
-        borderColor: theme.colors.border.secondary,
-      }}
-      accessibilityLabel={onPress ? title : undefined}
-    >
-      {/* 12-column grid row */}
-      <View
-        style={{
-          flexDirection: "row-reverse",
-          alignItems: "center",
-          gap: theme.spacing.md,
-        }}
-      >
-        {/* Icon column — 3/12 width, centered */}
-        <View
-          style={{
-            width: "25%",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <AppIcon
-            name={icon}
-            size={theme.icons.md}
-            color={theme.colors.action.primary}
-          />
-        </View>
-
-        {/* Text column — 9/12 width, right-aligned, stacked */}
-        <View style={{ width: "75%", alignItems: "flex-start", gap: theme.spacing.xs }}>
-          {/* Line 1: Title */}
-          <AppText
-            variant="bodyMd"
-            weight="semibold"
-            color="primary"
-            style={{ textAlign: "right" }}
-          >
-            {title}
-          </AppText>
-
-          {showRecipient ? (
-            <View
-              style={{
-                backgroundColor: theme.colors.action.primaryFaint,
-                borderRadius: theme.radius.md,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-                alignSelf: "flex-start",
-              }}
-            >
-              <AppText
-                variant="captionSm"
-                color={theme.colors.action.primary}
-                style={{ textAlign: "center" }}
-              >
-                {box1Recipient}
-              </AppText>
-            </View>
-          ) : null}
-
-          {showBadge ? (
-            <View
-              style={{
-                backgroundColor: theme.colors.action.primaryFaint,
-                borderRadius: theme.radius.md,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-                alignSelf: "flex-start",
-              }}
-            >
-              <AppText
-                variant="captionSm"
-                color={theme.colors.action.primary}
-                style={{ textAlign: "center" }}
-              >
-                {badgeText}
-              </AppText>
-            </View>
-          ) : null}
-
-          {showIntake ? (
-            <AppText
-              variant="bodySm"
-              color="secondary"
-              style={{ textAlign: "right" }}
-            >
-              {box1IntakeAdvice}
-            </AppText>
-          ) : showSubtitle ? (
-            <AppText
-              variant="bodySm"
-              color="secondary"
-              style={{ textAlign: "right" }}
-            >
-              {subtitle}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-    </Card>
-  );
-}
 
 export function MedicationDetailScreen() {
   const theme = useAppTheme();
@@ -351,6 +198,15 @@ export function MedicationDetailScreen() {
       : "بدون تاریخ پایان";
 
     const isCriticalReminderOn = management.criticalReminderEnabled;
+    const canEditSchedule =
+      localRecord.activeState === "active" &&
+      localRecord.syncState !== "conflict" &&
+      !localActionBusy;
+
+    const editLocalSchedule = () => {
+      loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
+      navigation.navigate(Routes.Reminder.Frequency);
+    };
 
     const cancelLocal = () => {
       Alert.alert(
@@ -390,7 +246,7 @@ export function MedicationDetailScreen() {
     return (
       <DetailShell theme={theme}>
         {/* Box 1: Medicine name + recipient badge + intake advice */}
-        <DetailBox
+        <MedicationDetailBox
           icon="Pill"
           title={localRecord.medicationName || "داروی نامشخص"}
           box1Recipient={
@@ -401,34 +257,52 @@ export function MedicationDetailScreen() {
           box1IntakeAdvice={
             management.intakeAdvice ?? "توصیه مصرف اضافه کنید"
           }
-          testID="medication-card-name"
+          testID="medication-card-information"
+          titleTestID="medication-card-name"
+          onPress={() =>
+            navigation.navigate(Routes.Treatment.MedicationInformation, {
+              localId: localRecord.localId,
+            })
+          }
         />
 
         {/* Box 2: Inventory */}
-        <DetailBox
+        <MedicationDetailBox
           icon="Package"
           title="موجودی"
           subtitle={inventoryText}
           testID="medication-card-inventory"
+          onPress={() =>
+            navigation.navigate(Routes.Treatment.MedicationInventoryManagement, {
+              localId: localRecord.localId,
+            })
+          }
         />
 
         {/* Box 3: Medication schedule */}
-        <DetailBox
+        <MedicationDetailBox
           icon="Calendar"
           title="برنامهٔ مصرف"
           subtitle={timesText}
           badgeText={`پایان: ${endDateText}`}
           testID="medication-card-schedule"
+          onPress={editLocalSchedule}
+          disabled={!canEditSchedule}
         />
 
         {/* Box 4: Reminder settings */}
-        <DetailBox
+        <MedicationDetailBox
           icon="Bell"
           title="تنظیمات یادآور"
           subtitle={
             isCriticalReminderOn ? "یادآوری حیاتی: روشن" : "یادآوری حیاتی: خاموش"
           }
           testID="medication-card-reminder-settings"
+          onPress={() =>
+            navigation.navigate(Routes.Treatment.MedicationReminderSettings, {
+              localId: localRecord.localId,
+            })
+          }
         />
 
         {/* Bottom text buttons — stacked vertically, centered */}
@@ -565,7 +439,7 @@ export function MedicationDetailScreen() {
   return (
     <DetailShell theme={theme}>
       {/* Box 1: Medicine name */}
-      <DetailBox
+      <MedicationDetailBox
         icon="Pill"
         title={displayName}
         box1Recipient={
@@ -582,7 +456,7 @@ export function MedicationDetailScreen() {
       />
 
       {/* Box 2: Status */}
-      <DetailBox
+      <MedicationDetailBox
         icon={medication.is_active ? "CircleCheck" : "Info"}
         title="وضعیت"
         subtitle={
@@ -595,7 +469,7 @@ export function MedicationDetailScreen() {
       />
 
       {condition ? (
-        <DetailBox
+        <MedicationDetailBox
           icon="Info"
           title="بیماری یا شرایط مرتبط"
           subtitle={condition}
@@ -604,7 +478,7 @@ export function MedicationDetailScreen() {
       ) : null}
 
       {registeredDate ? (
-        <DetailBox
+        <MedicationDetailBox
           icon="Calendar"
           title="تاریخ ثبت"
           subtitle={registeredDate}
@@ -613,7 +487,7 @@ export function MedicationDetailScreen() {
       ) : null}
 
       {medication.intake_advice ? (
-        <DetailBox
+        <MedicationDetailBox
           icon="Info"
           title="توصیٔ مصرف"
           subtitle={medication.intake_advice}
@@ -622,7 +496,7 @@ export function MedicationDetailScreen() {
       ) : null}
 
       {/* Box: Device management */}
-      <DetailBox
+      <MedicationDetailBox
         icon="CloudUpload"
         title="مدیریت دارو روی این دستگاه"
         subtitle={

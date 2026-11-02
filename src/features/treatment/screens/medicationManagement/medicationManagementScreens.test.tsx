@@ -10,7 +10,9 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import React from "react";
+import { StyleSheet } from "react-native";
 
+import type { PatientMedicationResponse } from "@/src/lib/api/endpoints/medication";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
@@ -42,6 +44,7 @@ const mockNav = {
   canGoBack: () => true,
 };
 let mockRouteParams: Record<string, unknown> = { localId: LOCAL_ID };
+let mockPatientMedications: PatientMedicationResponse[] = [];
 
 jest.mock("@react-navigation/native", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -106,7 +109,7 @@ jest.mock("@/src/features/reminder/local/localMedicationNotifications", () => ({
 
 jest.mock("../../hooks/useMedications", () => ({
   usePatientMedications: () => ({
-    data: [],
+    data: mockPatientMedications,
     isLoading: false,
     isError: false,
     refetch: jest.fn(),
@@ -166,8 +169,10 @@ const current = () =>
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockPatientMedications = [];
   setLocalMedicationReminderStorageForTests(memoryStorage());
   useLocalMedicationReminderStore.getState().resetInMemoryForTests();
+  useMedicationWizardStore.getState().resetWizard();
   useAuthStore.setState({ user: { user_id: "user-1" } } as never);
   useAccountStore.setState({
     selfPatient: { patient_id: "patient-1" },
@@ -178,6 +183,16 @@ beforeEach(async () => {
 });
 
 afterAll(() => setLocalMedicationReminderStorageForTests(null));
+
+function expectDetailGrid(id: string) {
+  const grid = StyleSheet.flatten(screen.getByTestId(`${id}-grid`).props.style);
+  const icon = StyleSheet.flatten(screen.getByTestId(`${id}-icon-column`).props.style);
+  const text = StyleSheet.flatten(screen.getByTestId(`${id}-text-column`).props.style);
+  expect(grid).toMatchObject({ direction: "ltr", flexDirection: "row-reverse", width: "100%" });
+  expect(grid.gap ?? 0).toBe(0);
+  expect(icon.width).toBe("25%");
+  expect(text).toMatchObject({ width: "75%", minWidth: 0, alignItems: "stretch" });
+}
 
 describe("MedicationDetailScreen — four management cards", () => {
   it("renders exactly the four cards in order and navigates to focused editors", async () => {
@@ -216,6 +231,113 @@ describe("MedicationDetailScreen — four management cards", () => {
       Routes.Treatment.MedicationReminderSettings,
       { localId: LOCAL_ID },
     );
+
+    fireEvent.press(screen.getByTestId("medication-card-schedule"));
+    expect(mockNav.navigate).toHaveBeenCalledWith(Routes.Reminder.Frequency);
+    expect(useMedicationWizardStore.getState().editingLocalReminderId).toBe(LOCAL_ID);
+    expect(useMedicationWizardStore.getState().draft.times).toEqual(["09:00"]);
+  });
+
+  it("uses the 3/9 grid for all four local cards", async () => {
+    mockRouteParams = { sectionId: "medication", itemId: `local:${LOCAL_ID}` };
+    render(<MedicationDetailScreen />);
+    await screen.findByTestId("medication-card-information");
+    for (const id of [
+      "medication-card-information",
+      "medication-card-inventory",
+      "medication-card-schedule",
+      "medication-card-reminder-settings",
+    ]) {
+      expectDetailGrid(id);
+    }
+    expect(screen.getByTestId("medication-card-name").props.children).toBe("متفورمین");
+  });
+
+  it.each(["conflict", "cancelled"] as const)(
+    "keeps schedule editing disabled when local state is %s",
+    async (state) => {
+      useLocalMedicationReminderStore.setState({
+        records: [{
+          ...current(),
+          ...(state === "conflict" ? { syncState: "conflict" as const } : { activeState: "cancelled" as const }),
+        }],
+      });
+      mockRouteParams = { sectionId: "medication", itemId: `local:${LOCAL_ID}` };
+      render(<MedicationDetailScreen />);
+      const schedule = await screen.findByTestId("medication-card-schedule");
+      expect(schedule.props.accessibilityState.disabled).toBe(true);
+      expect(StyleSheet.flatten(schedule.props.style).opacity).toBe(1);
+      fireEvent.press(schedule);
+      expect(mockNav.navigate).not.toHaveBeenCalledWith(Routes.Reminder.Frequency);
+      expect(useMedicationWizardStore.getState().editingLocalReminderId).toBeNull();
+      expectDetailGrid("medication-card-schedule");
+    },
+  );
+});
+
+describe("MedicationDetailScreen — server medication boxes", () => {
+  const advice = "این دارو را طبق دستور پزشک و بعد از وعدهٔ غذایی مصرف کنید. ".repeat(5);
+  const serverMedication: PatientMedicationResponse = {
+    patient_medication_id: "server-medication-1",
+    patient_id: "patient-1",
+    medication_id: "catalog-1",
+    custom_name: null,
+    is_active: true,
+    condition_state: "OTHER",
+    condition_id: null,
+    condition_custom: "دیابت نوع دو",
+    intake_advice: advice,
+    critical_reminder_enabled: true,
+    medication: {
+      medication_id: "catalog-1",
+      name: "نام بسیار طولانی یک دارو برای بررسی شکست متن و چیدمان",
+      generic_name: "متفورمین",
+    },
+    created_at: "2026-10-02T12:00:00Z",
+    updated_at: "2026-10-02T12:00:00Z",
+  };
+
+  it.each([true, false])("uses the same grid for every server card when active=%s", async (isActive) => {
+    mockPatientMedications = [{ ...serverMedication, is_active: isActive }];
+    mockRouteParams = { sectionId: "medication", itemId: "server-medication-1" };
+    render(<MedicationDetailScreen />);
+    await screen.findByTestId("medication-card-name");
+    for (const id of [
+      "medication-card-name",
+      "medication-card-status",
+      "medication-card-condition",
+      "medication-card-registered",
+      "medication-card-intake-advice",
+      "medication-card-device-management",
+    ]) {
+      expectDetailGrid(id);
+    }
+    expect(screen.getByText(isActive ? "فعال" : "غیرفعال")).toBeTruthy();
+    expect(screen.getAllByText(advice)).toHaveLength(2);
+    for (const line of screen.getAllByText(advice)) {
+      expect(line.props.numberOfLines).toBeUndefined();
+      expect(StyleSheet.flatten(line.props.style).textAlign).toBe("right");
+    }
+  });
+
+  it("keeps the grid intact when optional server fields are absent", async () => {
+    mockPatientMedications = [{
+      ...serverMedication,
+      condition_state: "CATALOG",
+      condition_custom: null,
+      intake_advice: null,
+      critical_reminder_enabled: false,
+      created_at: "",
+    }];
+    mockRouteParams = { sectionId: "medication", itemId: "server-medication-1" };
+    render(<MedicationDetailScreen />);
+    await screen.findByTestId("medication-card-name");
+    for (const id of ["medication-card-name", "medication-card-status", "medication-card-device-management"]) {
+      expectDetailGrid(id);
+    }
+    expect(screen.queryByTestId("medication-card-condition")).toBeNull();
+    expect(screen.queryByTestId("medication-card-registered")).toBeNull();
+    expect(screen.queryByTestId("medication-card-intake-advice")).toBeNull();
   });
 });
 
