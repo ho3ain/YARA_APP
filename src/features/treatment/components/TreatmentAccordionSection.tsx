@@ -203,7 +203,7 @@ export function MedicationSummaryCard({
         >
           <AppIcon
             name="Pill"
-            size={theme.icons.md}
+            size={theme.icons.lg}
             color={theme.colors.action.primary}
           />
         </View>
@@ -306,16 +306,17 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingHorizontal: theme.spacing.xl,
       paddingVertical: theme.spacing.lg,
       gap: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
     },
     medicationTopRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.md,
     },
     medicationGlyph: {
-      width: theme.spacing[20],
-      height: theme.spacing[20],
-      borderRadius: theme.radius.md,
+      width: theme.spacing[24],
+      height: theme.spacing[24],
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -323,7 +324,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
     },
     medicationBottomRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       marginTop: theme.spacing.sm,

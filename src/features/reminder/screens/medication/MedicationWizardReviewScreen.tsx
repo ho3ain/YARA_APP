@@ -136,6 +136,7 @@ export function MedicationWizardReviewScreen() {
   const [submitting, setSubmitting] = useState(false);
   const submitInFlightRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const netInfo = useNetInfo();
 
   const [preview, setPreview] = useState<
@@ -298,30 +299,16 @@ export function MedicationWizardReviewScreen() {
 
     if (syncState === "synced") {
       celebrate("medicationPlanSubmitted");
-      Toast.show({
-        type: "success",
-        text1: editingLocalReminderId
-          ? "برنامهٔ دارویی به‌روزرسانی شد"
-          : "برنامه دارویی ثبت شد",
-        text2: isPrn
-          ? "به فهرست درمان شما اضافه شد و همگام‌سازی شده است."
-          : "برنامه همگام شد؛ نمایش اعلان به مجوز و تنظیمات دستگاه بستگی دارد.",
-      });
-    } else {
-      Toast.show({
-        type: "success",
-        text1: "یادآور شما با موفقیت ایجاد شد",
-        text2:
-          syncState === "permanent_failure" || syncState === "conflict"
-            ? "برنامه ذخیره شد؛ ثبت سرور نیازمند بررسی از جزئیات دارو است."
-            : "برنامه روی دستگاه ذخیره شد و پس از برقراری اتصال همگام‌سازی می‌شود. وضعیت اعلان را در جزئیات بررسی کنید.",
-      });
     }
-    resetWizard();
-    navigation.reset({
-      index: 0,
-      routes: [{ name: Routes.Treatment.Home }],
-    });
+    setShowSuccessPopup(true);
+    // نمایش پاپاپ موفقیت برای ۲ ثانیه سپس chuyển به صفحه درمان
+    setTimeout(() => {
+      resetWizard();
+      navigation.reset({
+        index: 0,
+        routes: [{ name: Routes.Treatment.Home }],
+      });
+    }, 2000);
   };
 
   const handleSubmit = async () => {
@@ -538,6 +525,51 @@ export function MedicationWizardReviewScreen() {
         </View>
       </View>
     </ReminderScreenLayout>
+
+    {/* Custom success popup — green card, white text, icon on right */}
+    {showSuccessPopup && (
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: "rgba(0, 0, 0, 0.4)",
+          zIndex: 1000,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: theme.colors.action.primary,
+            borderRadius: theme.radius.lg,
+            paddingHorizontal: theme.spacing.lg,
+            paddingVertical: theme.spacing.md,
+            minWidth: "75%",
+            alignItems: "center",
+            justifyContent: "center",
+            flexDirection: "row-reverse",
+            gap: theme.spacing.md,
+            ...theme.shadows.lg,
+          }}
+        >
+          <AppIcon
+            name="CircleCheck"
+            size={theme.icons.lg}
+            color={theme.colors.text.inverse}
+          />
+          <AppText
+            variant="labelLg"
+            color={theme.colors.text.inverse}
+            style={{ textAlign: "center" }}
+          >
+            یادآور شما با موفقیت ایجاد شد
+          </AppText>
+        </View>
+      </View>
+    )}
   );
 }
 
