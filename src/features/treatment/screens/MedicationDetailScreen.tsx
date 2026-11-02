@@ -79,8 +79,6 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
  * DetailBox — 12-column grid.
  *   - Icon column: width 25% (3/12), centered vertically + horizontally.
  *   - Text column: width 75% (9/12), right-aligned, stacked vertically with gap.
- * Box 1 renders 3 lines: title, badge (recipient), intake advice.
- * Other boxes render title + optional badge + optional subtitle.
  */
 function DetailBox({
   icon,
@@ -104,6 +102,12 @@ function DetailBox({
   box1IntakeAdvice?: string;
 }) {
   const theme = useAppTheme();
+
+  // Pre-compute which secondary line to show (avoid complex ternary in JSX)
+  const showRecipient = !!box1Recipient;
+  const showBadge = !!badgeText && !showRecipient;
+  const showIntake = !!box1IntakeAdvice;
+  const showSubtitle = !!subtitle && !showIntake;
 
   return (
     <Card
@@ -154,8 +158,7 @@ function DetailBox({
             {title}
           </AppText>
 
-          {box1Recipient ? (
-            {/* Box 1 line 2: recipient with distinct background */}
+          {showRecipient ? (
             <View
               style={{
                 backgroundColor: theme.colors.action.primaryFaint,
@@ -173,7 +176,9 @@ function DetailBox({
                 {box1Recipient}
               </AppText>
             </View>
-          ) : badgeText ? (
+          ) : null}
+
+          {showBadge ? (
             <View
               style={{
                 backgroundColor: theme.colors.action.primaryFaint,
@@ -193,8 +198,7 @@ function DetailBox({
             </View>
           ) : null}
 
-          {/* Box 1 line 3: intake advice */}
-          {box1IntakeAdvice ? (
+          {showIntake ? (
             <AppText
               variant="bodySm"
               color="secondary"
@@ -202,7 +206,7 @@ function DetailBox({
             >
               {box1IntakeAdvice}
             </AppText>
-          ) : subtitle ? (
+          ) : showSubtitle ? (
             <AppText
               variant="bodySm"
               color="secondary"
