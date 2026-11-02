@@ -175,14 +175,22 @@ export function MedicationSummaryCard({
       accessibilityRole="button"
       accessibilityLabel={`${name}، ${
         scheduleLabel ?? "بدون برنامهٔ مصرف"
-      }، ${remainingLabel ?? "موجودی نامشخص"}`}
+      }${remainingLabel ? `، ${remainingLabel}` : ""}`}
       testID={testID}
       style={({ pressed }) => [
         styles.medicationCard,
         {
-          borderColor: theme.colors.border.secondary,
-          backgroundColor: theme.colors.background.surface,
-          opacity: pressed ? theme.motion.pressed.opacity : 1,
+          borderColor: pressed
+            ? theme.colors.action.primary
+            : theme.colors.border.secondary,
+          backgroundColor: pressed
+            ? theme.colors.action.primaryFaint
+            : theme.colors.background.surface,
+          transform: [
+            {
+              scale: pressed ? 0.985 : 1,
+            },
+          ],
         },
       ]}
     >
@@ -195,12 +203,12 @@ export function MedicationSummaryCard({
         >
           <AppIcon
             name="Pill"
-            size={theme.icons.sm}
+            size={theme.icons.md}
             color={theme.colors.action.primary}
           />
         </View>
         <AppText
-          variant="bodyMd"
+          variant="labelLg"
           weight="semibold"
           color="primary"
           numberOfLines={1}
@@ -210,38 +218,42 @@ export function MedicationSummaryCard({
         </AppText>
       </View>
 
-      <AppText variant="captionMd" color="secondary" align="right">
+      <AppText variant="bodySm" color="secondary" align="right">
         {scheduleLabel ?? "بدون برنامهٔ مصرف"}
       </AppText>
 
       <View style={styles.medicationBottomRow}>
         <Pressable
           onPress={onPressReminder}
-          hitSlop={8}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={`یادآور ${name}`}
           style={({ pressed }) => [
             styles.reminderButton,
             {
-              borderColor: theme.colors.border.secondary,
+              borderColor: pressed
+                ? theme.colors.action.primary
+                : theme.colors.border.secondary,
               opacity: pressed ? theme.motion.pressed.opacity : 1,
             },
           ]}
         >
           <AppIcon
             name="AlarmClock"
-            size={theme.icons.sm}
+            size={theme.icons.md}
             color={theme.colors.action.primary}
           />
         </Pressable>
 
-        <AppText
-          variant="captionMd"
-          color={lowStock ? "warning" : "tertiary"}
-          align="left"
-        >
-          {remainingLabel ?? "موجودی نامشخص"}
-        </AppText>
+        {remainingLabel ? (
+          <AppText
+            variant="bodySm"
+            color={lowStock ? "warning" : "tertiary"}
+            align="left"
+          >
+            {remainingLabel}
+          </AppText>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -291,19 +303,19 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     medicationCard: {
       borderWidth: theme.borders.thin,
       borderRadius: theme.radius.lg,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-      gap: theme.spacing.xs,
-    },
-    medicationTopRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
+      paddingHorizontal: theme.spacing.xl,
+      paddingVertical: theme.spacing.lg,
       gap: theme.spacing.sm,
     },
+    medicationTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.md,
+    },
     medicationGlyph: {
-      width: theme.spacing.xxl,
-      height: theme.spacing.xxl,
-      borderRadius: theme.radius.sm,
+      width: theme.spacing[20],
+      height: theme.spacing[20],
+      borderRadius: theme.radius.md,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -311,10 +323,10 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
     },
     medicationBottomRow: {
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: theme.spacing.xxs,
+      marginTop: theme.spacing.sm,
     },
     reminderButton: {
       width: theme.accessibility.touchTarget,

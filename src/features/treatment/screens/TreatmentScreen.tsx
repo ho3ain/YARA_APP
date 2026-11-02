@@ -9,10 +9,7 @@ import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
-import {
-  localScheduleSummary,
-  localSyncStateLabel,
-} from "@/src/features/reminder/local/localMedicationReminderLabels";
+import { localScheduleSummary } from "@/src/features/reminder/local/localMedicationReminderLabels";
 import { nextLocalOccurrence } from "@/src/features/reminder/local/localMedicationOccurrenceView";
 import {
   selectLocalMedicationReminders,
@@ -161,8 +158,7 @@ export function TreatmentHomeScreen() {
           scheduleLabel:
             [localScheduleSummary(record), nextLabel]
               .filter(Boolean)
-              .join("، ") +
-            ` — ${localSyncStateLabel(record)}`,
+              .join("، "),
           createdAt: record.createdAt,
         };
       });

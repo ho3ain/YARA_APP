@@ -309,8 +309,8 @@ export function MedicationWizardReviewScreen() {
       });
     } else {
       Toast.show({
-        type: "info",
-        text1: "روی این دستگاه ذخیره شد",
+        type: "success",
+        text1: "یادآور شما با موفقیت ایجاد شد",
         text2:
           syncState === "permanent_failure" || syncState === "conflict"
             ? "برنامه ذخیره شد؛ ثبت سرور نیازمند بررسی از جزئیات دارو است."
@@ -361,12 +361,8 @@ export function MedicationWizardReviewScreen() {
               (no width jump), busy+disabled are announced, duplicate submit
               is impossible. Replaces the pre-P1 raw Pressable. */}
           <Button
-            title={
-              editingLocalReminderId
-                ? "ذخیرهٔ ویرایش برنامه دارویی"
-                : "ثبت برنامه دارویی"
-            }
-            variant="outline"
+            title="تایید"
+            variant="primary"
             loading={submitting}
             disabled={!canSubmit}
             onPress={() => void handleSubmit()}
@@ -574,7 +570,8 @@ const createStyles = (theme: AppTheme) =>
     rowValue: { flexShrink: 1, textAlign: "left" },
     previewTitle: {
       color: theme.colors.text.primary,
-      textAlign: "right",
+      textAlign: "center",
+      marginBottom: theme.spacing.md,
     },
     previewLoading: {
       paddingVertical: theme.spacing.md,
@@ -585,7 +582,8 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
       gap: theme.spacing.sm,
       borderBottomWidth: theme.borders.thin,
-      padding: theme.spacing.sm,
+      padding: theme.spacing.md,
+      minHeight: theme.spacing[16],
     },
     doseIndex: {
       width: theme.spacing.xl,
