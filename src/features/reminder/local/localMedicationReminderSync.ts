@@ -360,9 +360,12 @@ async function patchManagement(
 
 function serverPatientMedicationSignature(
   server: PatientMedicationResponse,
+  localClientId?: string,
 ): string {
   return canonicalMedicationSignature({
-    client_id: server.client_id ?? undefined,
+    // Older server records can predate client_id. Adoption assigns a stable
+    // local reconciliation id but the update API cannot alter server identity.
+    client_id: server.client_id ?? localClientId ?? undefined,
     medication_id: server.medication_id ?? undefined,
     custom_name: server.custom_name ?? undefined,
     is_active: server.is_active,
@@ -370,6 +373,8 @@ function serverPatientMedicationSignature(
     condition_id: server.condition_id ?? undefined,
     condition_custom: server.condition_custom ?? undefined,
     intake_advice: server.intake_advice ?? null,
+    appearance_icon: server.appearance_icon ?? null,
+    appearance_color: server.appearance_color ?? null,
     critical_reminder_enabled: server.critical_reminder_enabled ?? false,
   });
 }
@@ -556,6 +561,7 @@ async function syncCreateOrUpdateStages(
       }
       const serverSignature = serverPatientMedicationSignature(
         serverPatientMedication,
+        snapshot.patientMedicationClientId,
       );
       if (serverSignature === desiredPatientMedicationSignature) {
         working =

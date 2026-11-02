@@ -84,6 +84,9 @@ export interface CreatePatientMedicationPayload {
   condition_custom?: string;
   /** Patient-entered intake advice owned by the PatientMedication. */
   intake_advice?: string | null;
+  /** Null means use the medication form/default palette. */
+  appearance_icon?: string | null;
+  appearance_color?: string | null;
   /** Per-medication high-importance reminder opt-in. */
   critical_reminder_enabled?: boolean;
 }

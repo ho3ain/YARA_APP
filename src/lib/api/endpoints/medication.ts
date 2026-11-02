@@ -40,6 +40,8 @@ export interface CreatePatientMedicationRequest {
   condition_id?: string;
   condition_custom?: string;
   intake_advice?: string | null;
+  appearance_icon?: string | null;
+  appearance_color?: string | null;
   critical_reminder_enabled?: boolean;
 }
 
@@ -54,6 +56,8 @@ export interface PatientMedicationResponse {
   condition_id: string | null;
   condition_custom: string | null;
   intake_advice?: string | null;
+  appearance_icon?: string | null;
+  appearance_color?: string | null;
   critical_reminder_enabled?: boolean;
   medication?: CatalogMedication | null;
   condition?: MedicalCondition | null;
@@ -264,6 +268,14 @@ export const medicationApi = {
       .post<
         import("@/src/features/reminder/engine/medicationPlanMapper").SchedulePreviewResponse
       >(`${MEDICATION_PREFIX}/my/plans/schedule-preview`, payload, {
+        params: { patient_id: patientId } as PatientContextParams,
+      })
+      .then((r) => r.data),
+
+  /** Actual scheduling timezone, after the backend verifies edit access. */
+  getMedicationEffectiveTimezone: (patientId: string) =>
+    apiClient
+      .get<{ timezone: string }>(`${MEDICATION_PREFIX}/my/plans/effective-timezone`, {
         params: { patient_id: patientId } as PatientContextParams,
       })
       .then((r) => r.data),

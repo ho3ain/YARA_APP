@@ -304,6 +304,8 @@ describe("refreshLocalMedicationFromServer", () => {
       getPatientMedication: jest.fn(async () => ({
         ...PM,
         intake_advice: "بعد از غذا",
+        appearance_icon: "Syringe",
+        appearance_color: "sky",
         updated_at: "2026-09-05T00:00:00Z",
       })),
     });
@@ -314,6 +316,7 @@ describe("refreshLocalMedicationFromServer", () => {
     expect(result).toBe("refreshed");
     const after = useLocalMedicationReminderStore.getState().records[0];
     expect(getLocalMedicationManagement(after).intakeAdvice).toBe("بعد از غذا");
+    expect(getLocalMedicationManagement(after)).toMatchObject({ appearanceIcon: "Syringe", appearanceColor: "sky" });
     expect(after.syncState).toBe("synced");
   });
 });

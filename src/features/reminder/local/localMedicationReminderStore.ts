@@ -321,6 +321,13 @@ export const useLocalMedicationReminderStore =
       });
       if (!builtSubmission) return null;
       return get().updateRecord(localId, (record) => {
+        // A schedule edit is never a recipient transfer. The information
+        // screen owns that operation, so an older open wizard must not move
+        // a record back to its stale recipient (or bypass transfer guards).
+        if (
+          (draft.recipient?.patientId ?? null) !== (record.draft.recipient?.patientId ?? null) ||
+          (draft.recipient?.isSelf ?? false) !== (record.draft.recipient?.isSelf ?? false)
+        ) throw new Error("recipient_changed_during_edit");
         const now = new Date();
         let management = managementAfterScheduleEdit(
           record,
@@ -328,6 +335,13 @@ export const useLocalMedicationReminderStore =
           now,
         );
         const existingInventory = management.inventory;
+        if (
+          existingInventory &&
+          draft.inventory.lowStockThresholdWasEdited === true &&
+          draft.inventory.lowStockThresholdBaseline !== undefined &&
+          existingInventory.refillThreshold !== draft.inventory.lowStockThresholdBaseline &&
+          existingInventory.refillThreshold !== draft.inventory.lowStockThreshold
+        ) throw new Error("inventory_changed_during_edit");
         if (
           existingInventory &&
           !existingInventory.serverBaselineCreated &&
@@ -345,15 +359,17 @@ export const useLocalMedicationReminderStore =
                 builtSubmission.inventory.remaining_count,
               initialCount: builtSubmission.inventory.initial_count,
               remainingCount: builtSubmission.inventory.remaining_count,
-              refillThreshold: builtSubmission.inventory.refill_threshold,
-              refillReminderEnabled:
-                builtSubmission.inventory.refill_reminder_enabled ?? true,
+              refillThreshold: draft.inventory.lowStockThresholdWasEdited
+                ? builtSubmission.inventory.refill_threshold
+                : existingInventory.refillThreshold,
+              // The wizard's switch is read-only when inventory is managed.
+              refillReminderEnabled: existingInventory.refillReminderEnabled,
             },
           };
         } else if (
           existingInventory &&
           draft.inventory.enabled &&
-          draft.inventory.lowStockThreshold <= existingInventory.initialCount &&
+          draft.inventory.lowStockThresholdWasEdited === true &&
           draft.inventory.lowStockThreshold !== existingInventory.refillThreshold
         ) {
           // The wizard's quantity is creation stock, never a current-stock

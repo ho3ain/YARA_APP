@@ -10,9 +10,9 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Alert, StyleSheet } from "react-native";
 
-import type { PatientMedicationResponse } from "@/src/lib/api/endpoints/medication";
+import { medicationApi, type PatientMedicationResponse } from "@/src/lib/api/endpoints/medication";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
@@ -31,26 +31,38 @@ import {
 import { Routes } from "@/src/navigation/routes";
 
 import { MedicationDetailScreen } from "../MedicationDetailScreen";
+import { MedicationInformationScreen } from "./MedicationInformationScreen";
 import { MedicationIntakeAdviceScreen } from "./MedicationIntakeAdviceScreen";
 import { MedicationInventoryManagementScreen } from "./MedicationInventoryManagementScreen";
 import { MedicationReminderSettingsScreen } from "./MedicationReminderSettingsScreen";
+
+const mockEffectiveTimezone = jest.spyOn(medicationApi, "getMedicationEffectiveTimezone");
 
 const LOCAL_ID = "11111111-1111-4111-8111-111111111111";
 const mockNav = {
   navigate: jest.fn(),
   goBack: jest.fn(),
+  dispatch: jest.fn(),
   setOptions: jest.fn(),
   getParent: () => ({ setOptions: jest.fn() }),
   canGoBack: () => true,
 };
 let mockRouteParams: Record<string, unknown> = { localId: LOCAL_ID };
 let mockPatientMedications: PatientMedicationResponse[] = [];
+let mockPreventRemove: ((event: { data: { action: { type: string } } }) => void) | null = null;
+let mockPreventEnabled = false;
+let mockPersons = [
+  { patient_id: "patient-1", display_name: "من", is_self: true, timezone: "Asia/Tehran", permitted_tabs: ["medications"] },
+  { patient_id: "patient-2", display_name: "مریم", is_self: false, timezone: "Asia/Tehran", permitted_tabs: ["medications"] },
+];
 
 jest.mock("@react-navigation/native", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactLib = require("react");
   return {
     useNavigation: () => mockNav,
+    usePreventRemove: (enabled: boolean, callback: typeof mockPreventRemove) => { mockPreventEnabled = enabled; mockPreventRemove = callback; },
+    CommonActions: { goBack: () => ({ type: "GO_BACK" }) },
     useRoute: () => ({ params: mockRouteParams }),
     useFocusEffect: (cb: () => void | (() => void)) => {
       ReactLib.useEffect(() => cb(), []);
@@ -63,6 +75,10 @@ jest.mock("@react-navigation/native", () => {
     }),
   };
 });
+
+jest.mock("@/src/features/progress/hooks/useProgress", () => ({
+  useProgressPersons: () => ({ data: mockPersons, isLoading: false, isError: false, refetch: jest.fn() }),
+}));
 
 jest.mock("@/src/theme/useAppTheme", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -169,7 +185,13 @@ const current = () =>
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockEffectiveTimezone.mockReset().mockResolvedValue({ timezone: "Asia/Tehran" });
   mockPatientMedications = [];
+  mockPersons = [
+    { patient_id: "patient-1", display_name: "من", is_self: true, timezone: "Asia/Tehran", permitted_tabs: ["medications"] },
+    { patient_id: "patient-2", display_name: "مریم", is_self: false, timezone: "Asia/Tehran", permitted_tabs: ["medications"] },
+  ];
+  mockPreventRemove = null; mockPreventEnabled = false;
   setLocalMedicationReminderStorageForTests(memoryStorage());
   useLocalMedicationReminderStore.getState().resetInMemoryForTests();
   useMedicationWizardStore.getState().resetWizard();
@@ -360,57 +382,214 @@ describe("MedicationIntakeAdviceScreen", () => {
   });
 });
 
-describe("MedicationInventoryManagementScreen", () => {
+describe("MedicationInventoryManagementScreen — popup ledger", () => {
   it("adds a package as a traceable pending event and updates stock immediately", async () => {
     render(<MedicationInventoryManagementScreen />);
-    fireEvent.changeText(
-      await screen.findByTestId("inventory-package-quantity"),
-      "20",
-    );
-    fireEvent.press(screen.getByText("افزودن به موجودی"));
+    fireEvent.press(await screen.findByLabelText("افزودن بستهٔ جدید: افزودن"));
+    fireEvent.changeText(screen.getByLabelText("مقدار افزودن بستهٔ جدید"), "۲۰");
+    fireEvent.press(screen.getByLabelText("تأیید افزودن بستهٔ جدید"));
     await waitFor(() => {
       const inventory = getLocalMedicationManagement(current()).inventory;
       expect(inventory?.remainingCount).toBe(50);
-      expect(inventory?.events.at(-1)).toMatchObject({
-        type: "package_added",
-        deltaCount: 20,
-        syncStatus: "pending",
-      });
+      expect(inventory?.events.at(-1)).toMatchObject({ type: "package_added", deltaCount: 20, syncStatus: "pending" });
     });
   });
 
-  it("rejects a no-change manual correction without touching stock", async () => {
+  it("treats a no-change manual correction as a no-op", async () => {
     render(<MedicationInventoryManagementScreen />);
-    fireEvent.changeText(
-      await screen.findByTestId("inventory-correction-target"),
-      "30",
-    );
-    fireEvent.press(screen.getByText("ثبت اصلاح موجودی"));
-    expect(
-      await screen.findByText(
-        "موجودی شمرده‌شده با موجودی فعلی برابر است؛ تغییری برای ثبت وجود ندارد.",
-      ),
-    ).toBeTruthy();
-    expect(
-      getLocalMedicationManagement(current()).inventory?.remainingCount,
-    ).toBe(30);
-    expect(
-      getLocalMedicationManagement(current()).inventory?.events,
-    ).toHaveLength(0);
+    fireEvent.press(await screen.findByLabelText("موجودی فعلی: ۳۰ قرص"));
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    await waitFor(() => expect(screen.queryByLabelText("مقدار موجودی فعلی")).toBeNull());
+    expect(getLocalMedicationManagement(current()).inventory?.remainingCount).toBe(30);
+    expect(getLocalMedicationManagement(current()).inventory?.events).toHaveLength(0);
   });
 
-  it("parses Persian digits in quantities", async () => {
+  it("parses Persian digits in a manual stock correction", async () => {
     render(<MedicationInventoryManagementScreen />);
-    fireEvent.changeText(
-      await screen.findByTestId("inventory-package-quantity"),
-      "۱۰",
-    );
-    fireEvent.press(screen.getByText("افزودن به موجودی"));
-    await waitFor(() => {
-      expect(
-        getLocalMedicationManagement(current()).inventory?.remainingCount,
-      ).toBe(40);
+    fireEvent.press(await screen.findByLabelText("موجودی فعلی: ۳۰ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۱۰");
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    await waitFor(() => expect(getLocalMedicationManagement(current()).inventory?.remainingCount).toBe(10));
+    expect(getLocalMedicationManagement(current()).inventory?.events.at(-1)).toMatchObject({ type: "manual_adjustment", deltaCount: -20 });
+  });
+
+  it("keeps the existing reminder switch and stock history available", async () => {
+    render(<MedicationInventoryManagementScreen />);
+    fireEvent.press(await screen.findByLabelText("تنظیمات و سوابق مخزن"));
+    const toggle = screen.getByLabelText("یادآوری کمبود موجودی");
+    fireEvent(toggle, "valueChange", false);
+    await waitFor(() => expect(getLocalMedicationManagement(current()).inventory?.refillReminderEnabled).toBe(false));
+    expect(screen.getByText("رویدادی ثبت نشده است.")).toBeTruthy();
+  });
+
+  it("preserves a saved threshold after consumption even if remaining is lower", async () => {
+    await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => {
+      const management = getLocalMedicationManagement(record);
+      return { ...record, management: { ...management, inventory: { ...management.inventory!, remainingCount: 3, refillThreshold: 7 } } };
     });
+    render(<MedicationInventoryManagementScreen />);
+    expect(await screen.findByLabelText("موجودی فعلی: ۳ قرص")).toBeTruthy();
+    expect(screen.getByLabelText("یادآوری در: ۷ قرص")).toBeTruthy();
+    expect(screen.getByText("موجودی به حد یادآوری رسیده است.")).toBeTruthy();
+  });
+
+  it("clamps only the initial default threshold when tracking starts below seven", async () => {
+    await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => ({ ...record, submission: { ...record.submission, inventory: null }, management: undefined }));
+    render(<MedicationInventoryManagementScreen />);
+    fireEvent.press(await screen.findByLabelText("موجودی فعلی: ثبت نشده"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۴");
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    await waitFor(() => expect(getLocalMedicationManagement(current()).inventory?.refillThreshold).toBe(4));
+    expect(screen.getByLabelText("یادآوری در: ۴ قرص")).toBeTruthy();
+  });
+});
+
+describe("MedicationInformationScreen", () => {
+  it("shows the selected medication name and persists the icon, color and custom advice offline", async () => {
+    render(<MedicationInformationScreen />);
+    expect(await screen.findByRole("header", { name: "متفورمین" })).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("ویرایش رنگ و آیکن دارو"));
+    fireEvent.press(await screen.findByLabelText("رنگ آبی"));
+    fireEvent.press(screen.getByLabelText("آیکن تزریقی"));
+    fireEvent.press(screen.getByText("انجام شد"));
+    fireEvent.press(screen.getByLabelText("توصیهٔ مصرف: هیچ‌کدام"));
+    fireEvent.press(await screen.findByLabelText("متن دلخواه"));
+    const advice = screen.getByLabelText("متن دلخواه توصیهٔ مصرف");
+    expect(advice.props.maxLength).toBe(100);
+    fireEvent.changeText(advice, "همراه صبحانه");
+    expect(mockPreventEnabled).toBe(true);
+    fireEvent.press(screen.getByText("ذخیره"));
+    await waitFor(() => expect(getLocalMedicationManagement(current())).toMatchObject({ appearanceColor: "sky", appearanceIcon: "Syringe", intakeAdvice: "همراه صبحانه" }));
+    expect(mockNav.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+  });
+
+  it("clears existing advice when selecting none", async () => {
+    await useLocalMedicationReminderStore.getState().applyManagementUpdate(LOCAL_ID, (record) => ({ ...record, management: { ...getLocalMedicationManagement(record), intakeAdvice: "همراه غذا" } }));
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("توصیهٔ مصرف: همراه غذا"));
+    fireEvent.press(await screen.findByLabelText("هیچ‌کدام"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    await waitFor(() => expect(getLocalMedicationManagement(current()).intakeAdvice).toBeNull());
+    expect(current().submission.patientMedication.intake_advice).toBeNull();
+  });
+
+  it("moves a never-synced record and its local history to a real listed person", async () => {
+    await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => ({ ...record, occurrenceActions: { "2026-09-01T05:30:00Z": { status: "completed", syncState: "pending" } } as never }));
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("دارو برای: خودم"));
+    fireEvent.press(await screen.findByLabelText("انتخاب مریم"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    await waitFor(() => expect(current().subjectPatientId).toBe("patient-2"));
+    expect(current().draft.recipient?.name).toBe("مریم");
+    expect(current().submission.patientId).toBe("patient-2");
+    expect(Object.keys(current().occurrenceActions)).toHaveLength(1);
+  });
+
+  it("does not silently move a synced record locally", async () => {
+    await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => ({ ...record, server: { ...record.server, patientMedicationId: "server-id" }, lastSyncAttemptAt: "2026-09-01T00:00:00Z" }));
+    render(<MedicationInformationScreen />);
+    const recipient = await screen.findByLabelText("دارو برای: خودم");
+    expect(recipient.props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByText(/انتقال گیرنده برای دارویی که همگام‌سازی آن شروع شده/)).toBeTruthy();
+    fireEvent.press(recipient);
+    expect(screen.queryByLabelText("انتخاب مریم")).toBeNull();
+    expect(current().subjectPatientId).toBe("patient-1");
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a local transfer across different timezones without altering the history", async () => {
+    // Profile says Tehran, but the linked account's actual scheduling zone differs.
+    mockEffectiveTimezone.mockImplementation(async (patientId) => ({ timezone: patientId === "patient-2" ? "Europe/Berlin" : "Asia/Tehran" }));
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("دارو برای: خودم"));
+    fireEvent.press(await screen.findByLabelText("انتخاب مریم"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    expect(await screen.findByText(/منطقهٔ زمانی مبدأ یا مقصد/)).toBeTruthy();
+    expect(current().subjectPatientId).toBe("patient-1");
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("preserves the form and history if destination permission or timezone cannot be verified", async () => {
+    mockEffectiveTimezone.mockRejectedValueOnce(new Error("offline or forbidden"));
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("دارو برای: خودم"));
+    fireEvent.press(await screen.findByLabelText("انتخاب مریم"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    expect(await screen.findByText(/بررسی دسترسی و منطقهٔ زمانی مبدأ و مقصد ممکن نشد/)).toBeTruthy();
+    expect(current().subjectPatientId).toBe("patient-1");
+    expect(screen.getByLabelText("دارو برای: مریم")).toBeTruthy();
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("does not transfer if the actor no longer has edit access to the source", async () => {
+    mockEffectiveTimezone.mockImplementation(async (patientId) => {
+      if (patientId === "patient-1") throw new Error("forbidden");
+      return { timezone: "Asia/Tehran" };
+    });
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("دارو برای: خودم"));
+    fireEvent.press(await screen.findByLabelText("انتخاب مریم"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    expect(await screen.findByText(/بررسی دسترسی و منطقهٔ زمانی مبدأ و مقصد ممکن نشد/)).toBeTruthy();
+    expect(current().subjectPatientId).toBe("patient-1");
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the source timezone after asynchronous destination verification", async () => {
+    let resolveZone!: (value: { timezone: string }) => void;
+    mockEffectiveTimezone.mockImplementation((patientId) => patientId === "patient-2"
+      ? new Promise((resolve) => { resolveZone = resolve; })
+      : Promise.resolve({ timezone: "Asia/Tehran" }));
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("دارو برای: خودم"));
+    fireEvent.press(await screen.findByLabelText("انتخاب مریم"));
+    fireEvent.press(screen.getByText("ذخیره"));
+    await waitFor(() => expect(mockEffectiveTimezone).toHaveBeenCalledWith("patient-2"));
+    await act(async () => {
+      await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => ({ ...record, timezone: "Europe/Berlin" }));
+      resolveZone({ timezone: "Asia/Tehran" });
+    });
+    expect(await screen.findByText(/منطقهٔ زمانی مبدأ یا مقصد/)).toBeTruthy();
+    expect(current().subjectPatientId).toBe("patient-1");
+  });
+
+  it("refuses to overwrite a new server refresh while a local edit is open", async () => {
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("توصیهٔ مصرف: هیچ‌کدام"));
+    fireEvent.press(await screen.findByLabelText("پیش از غذا"));
+    await act(async () => {
+      await useLocalMedicationReminderStore.getState().updateRecord(LOCAL_ID, (record) => ({ ...record, management: { ...getLocalMedicationManagement(record), appearanceColor: "sky" } }));
+    });
+    fireEvent.press(screen.getByText("ذخیره"));
+    expect(await screen.findByText(/اطلاعات دارو هم‌زمان در جای دیگری تغییر کرده/)).toBeTruthy();
+    expect(getLocalMedicationManagement(current()).intakeAdvice).toBeNull();
+    expect(getLocalMedicationManagement(current()).appearanceColor).toBe("sky");
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("offers save or discard when the user tries to leave dirty", async () => {
+    const alert = jest.spyOn(Alert, "alert");
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("توصیهٔ مصرف: هیچ‌کدام"));
+    fireEvent.press(await screen.findByLabelText("پیش از غذا"));
+    expect(mockPreventEnabled).toBe(true);
+    act(() => mockPreventRemove?.({ data: { action: { type: "GO_BACK" } } }));
+    expect(alert).toHaveBeenCalledWith("تغییرات ذخیره نشده", expect.any(String), expect.arrayContaining([expect.objectContaining({ text: "ذخیره" }), expect.objectContaining({ text: "بدون ذخیره" })]));
+    alert.mockRestore();
+  });
+
+  it("discarding an unsaved edit leaves the record unchanged and dispatches navigation", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    render(<MedicationInformationScreen />);
+    fireEvent.press(await screen.findByLabelText("توصیهٔ مصرف: هیچ‌کدام"));
+    fireEvent.press(await screen.findByLabelText("همراه غذا"));
+    act(() => mockPreventRemove?.({ data: { action: { type: "GO_BACK" } } }));
+    const choices = alert.mock.calls[0][2];
+    const discard = choices?.find((option) => option.text === "بدون ذخیره");
+    act(() => discard?.onPress?.());
+    await waitFor(() => expect(mockNav.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" }));
+    expect(getLocalMedicationManagement(current()).intakeAdvice).toBeNull();
+    alert.mockRestore();
   });
 });
 

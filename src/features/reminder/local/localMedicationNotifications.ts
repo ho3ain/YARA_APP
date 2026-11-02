@@ -110,6 +110,9 @@ export function localNotificationSignature(
   return JSON.stringify(
     records.map((record) => ({
       id: record.localId,
+      // A recipient transfer leaves the dose instant and local occurrence id
+      // unchanged, but its device payload still has to be re-reconciled.
+      patientId: record.subjectPatientId ?? record.submission.patientId ?? null,
       active: record.activeState,
       sync: record.syncState,
       plan: record.server.planId ?? null,

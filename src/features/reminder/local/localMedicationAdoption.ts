@@ -434,6 +434,8 @@ export async function adoptServerMedication(input: {
       patientMedication: {
         ...built.submission.patientMedication,
         intake_advice: input.pm.intake_advice ?? null,
+        appearance_icon: input.pm.appearance_icon ?? null,
+        appearance_color: input.pm.appearance_color ?? null,
         critical_reminder_enabled:
           input.pm.critical_reminder_enabled ?? false,
       },
@@ -456,6 +458,8 @@ export async function adoptServerMedication(input: {
   const management = {
     ...getLocalMedicationManagement(withManagement),
     intakeAdvice: input.pm.intake_advice ?? null,
+    appearanceIcon: input.pm.appearance_icon ?? null,
+    appearanceColor: input.pm.appearance_color ?? null,
     criticalReminderEnabled: input.pm.critical_reminder_enabled ?? false,
     inventory: inventory
       ? inventoryStateFromServer(inventory, events)
@@ -554,6 +558,8 @@ export async function refreshLocalMedicationFromServer(
     patientMedication: {
       ...submission.patientMedication,
       intake_advice: pm.intake_advice ?? null,
+      appearance_icon: pm.appearance_icon ?? null,
+      appearance_color: pm.appearance_color ?? null,
       critical_reminder_enabled: pm.critical_reminder_enabled ?? false,
     },
   };
@@ -571,6 +577,8 @@ export async function refreshLocalMedicationFromServer(
   const nextManagement = {
     ...baseManagement,
     intakeAdvice: pm.intake_advice ?? null,
+    appearanceIcon: pm.appearance_icon ?? null,
+    appearanceColor: pm.appearance_color ?? null,
     criticalReminderEnabled: pm.critical_reminder_enabled ?? false,
     inventory: inventory
       ? inventoryStateFromServer(inventory, events)

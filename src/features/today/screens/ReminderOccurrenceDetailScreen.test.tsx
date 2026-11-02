@@ -12,15 +12,24 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
 
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
+let mockRouteParams: { occurrenceId: string; patientId?: string } = { occurrenceId: "occ-1" };
+let mockLocalRecords: { localId: string; ownerUserId: string; subjectPatientId: string; submission: { patientId: string } }[] = [];
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
-  useRoute: () => ({ params: { occurrenceId: "occ-1" } }),
+  useRoute: () => ({ params: mockRouteParams }),
+}));
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: (selector: (state: { user: { user_id: string } }) => unknown) => selector({ user: { user_id: "user-1" } }),
+}));
+jest.mock("@/src/features/reminder/local/localMedicationReminderStore", () => ({
+  useLocalMedicationReminderStore: (selector: (state: { records: typeof mockLocalRecords }) => unknown) => selector({ records: mockLocalRecords }),
 }));
 
 const mockUpdateMutate = jest.fn();
 let mockUpdatePending = false;
+const mockTodayReminders = jest.fn((_patientId?: string, _date?: string) => ({ data: mockRemindersData }));
 jest.mock("../hooks/useReminders", () => ({
-  useTodayReminders: () => ({ data: mockRemindersData }),
+  useTodayReminders: (patientId?: string, date?: string) => mockTodayReminders(patientId, date),
   useUpdateOccurrence: () => ({
     mutate: mockUpdateMutate,
     isPending: mockUpdatePending,
@@ -75,6 +84,8 @@ import { ReminderOccurrenceDetailScreen } from "./ReminderOccurrenceDetailScreen
 beforeEach(() => {
   jest.clearAllMocks();
   mockUpdatePending = false;
+  mockRouteParams = { occurrenceId: "occ-1" };
+  mockLocalRecords = [];
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
@@ -93,6 +104,26 @@ function textInputs() {
   const { TextInput } = require("react-native");
   return screen.UNSAFE_queryAllByType(TextInput);
 }
+
+it("opens a previously armed local notification in the record's current recipient context", () => {
+  const due = new Date("2026-09-01T05:30:00Z");
+  const id = `local-11111111-1111-4111-8111-111111111111-${due.getTime()}`;
+  mockRouteParams = { occurrenceId: id, patientId: "old-patient" };
+  mockLocalRecords = [{ localId: "11111111-1111-4111-8111-111111111111", ownerUserId: "user-1", subjectPatientId: "new-patient", submission: { patientId: "new-patient" } }];
+  mockRemindersData = [{ occurrence_id: id, status: "DUE", due_at: due.toISOString(), patient_id: "new-patient", reminder: { entity: { custom_name: "آهن" } } }];
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(mockTodayReminders).toHaveBeenCalledWith("new-patient", expect.any(String));
+  expect(screen.getByText("زمان مصرف")).toBeTruthy();
+});
+
+it("never uses another account's local record or the stale payload as its patient context", () => {
+  const due = new Date("2026-09-01T05:30:00Z");
+  mockRouteParams = { occurrenceId: `local-11111111-1111-4111-8111-111111111111-${due.getTime()}`, patientId: "old-patient" };
+  mockLocalRecords = [{ localId: "11111111-1111-4111-8111-111111111111", ownerUserId: "other-user", subjectPatientId: "private-patient", submission: { patientId: "private-patient" } }];
+  mockRemindersData = [];
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(mockTodayReminders).toHaveBeenCalledWith(undefined, expect.any(String));
+});
 
 it("opens the canonical clock picker from the time field and seeds the current time", () => {
   render(<ReminderOccurrenceDetailScreen />);

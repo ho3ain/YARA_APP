@@ -41,6 +41,8 @@ export function buildManagedPatientMedicationPayload(
   return {
     ...record.submission.patientMedication,
     intake_advice: management.intakeAdvice,
+    appearance_icon: management.appearanceIcon ?? null,
+    appearance_color: management.appearanceColor ?? null,
     critical_reminder_enabled: management.criticalReminderEnabled,
   };
 }
@@ -86,16 +88,38 @@ function deriveInventory(
  * derive safe defaults; fully synced old records also derive their synced
  * signatures so opening the new UI cannot manufacture a spurious PATCH.
  */
+function normalizeLegacyMedicationSignature(signature?: string): string | undefined {
+  if (!signature) return signature;
+  try {
+    const payload: unknown = JSON.parse(signature);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return signature;
+    const value = payload as Record<string, unknown>;
+    return canonicalMedicationSignature({ appearance_icon: null, appearance_color: null, ...value });
+  } catch {
+    return signature;
+  }
+}
+
 export function getLocalMedicationManagement(
   record: LocalMedicationReminderRecord,
 ): LocalMedicationManagement {
   const existing = record.management;
   const inventory = existing?.inventory ?? deriveInventory(record);
   const base: LocalMedicationManagement = {
+    // Explicit null means the user cleared the setting. Only a missing
+    // legacy property should fall back to the older submission snapshot.
     intakeAdvice:
-      existing?.intakeAdvice ??
-      record.submission.patientMedication.intake_advice ??
-      null,
+      existing && Object.prototype.hasOwnProperty.call(existing, "intakeAdvice")
+        ? existing.intakeAdvice ?? null
+        : record.submission.patientMedication.intake_advice ?? null,
+    appearanceIcon:
+      existing && Object.prototype.hasOwnProperty.call(existing, "appearanceIcon")
+        ? existing.appearanceIcon ?? null
+        : record.submission.patientMedication.appearance_icon ?? null,
+    appearanceColor:
+      existing && Object.prototype.hasOwnProperty.call(existing, "appearanceColor")
+        ? existing.appearanceColor ?? null
+        : record.submission.patientMedication.appearance_color ?? null,
     criticalReminderEnabled:
       existing?.criticalReminderEnabled ??
       record.submission.patientMedication.critical_reminder_enabled ??
@@ -111,7 +135,7 @@ export function getLocalMedicationManagement(
     serverMedicationPlanUpdatedAt:
       existing?.serverMedicationPlanUpdatedAt ?? record.serverPlanUpdatedAt,
     syncedPatientMedicationSignature:
-      existing?.syncedPatientMedicationSignature,
+      normalizeLegacyMedicationSignature(existing?.syncedPatientMedicationSignature),
     syncedMedicationPlanSignature: existing?.syncedMedicationPlanSignature,
   };
 
@@ -164,8 +188,9 @@ export function canCorrectLocalRecipient(
     !record.server.patientMedicationId &&
     !record.server.planId &&
     record.syncedRevision === 0 &&
-    record.syncAttemptCount === 0 &&
-    Object.keys(record.occurrenceActions).length === 0
+    record.syncState !== "syncing" &&
+    !record.lastSyncAttemptAt &&
+    record.syncAttemptCount === 0
   );
 }
 

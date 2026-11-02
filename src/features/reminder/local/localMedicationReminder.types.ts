@@ -127,6 +127,9 @@ export interface LocalMedicationScheduleHistoryEntry {
  */
 export interface LocalMedicationManagement {
   intakeAdvice: string | null;
+  /** Optional patient-specific appearance; absent on legacy records. */
+  appearanceIcon?: string | null;
+  appearanceColor?: string | null;
   criticalReminderEnabled: boolean;
   previousCriticalReminderEnabled?: boolean;
   notificationEffectiveFrom?: string;

@@ -228,7 +228,8 @@ function notificationDataForOccurrence(
   return {
     entity_type: type,
     occurrence_id: occurrence.occurrence_id,
-    deep_link: `salamat://today/reminder/${occurrence.occurrence_id}`,
+    patient_id: occurrence.patient_id || undefined,
+    deep_link: `salamat://today/reminder/${encodeURIComponent(occurrence.occurrence_id)}${occurrence.patient_id ? `?patientId=${encodeURIComponent(occurrence.patient_id)}` : ""}`,
     medication_plan_id:
       type === "medication"
         ? occurrence.reminder?.entity_id ??
@@ -534,6 +535,7 @@ function heldPresentationDiffers(
         categoryIdentifier?: unknown;
         data?: {
           critical_reminder_enabled?: unknown;
+          patient_id?: unknown;
           entity_type?: unknown;
           notification_kind?: unknown;
         };
@@ -543,6 +545,7 @@ function heldPresentationDiffers(
     return true;
   }
   const type = occurrenceEntityType(occurrence);
+  if (type === "medication" && (content?.data?.patient_id ?? null) !== (occurrence.patient_id || null)) return true;
   if ((type === "activity_plan" || type === "measurement_plan") && content?.data?.entity_type !== type) return true;
   if (isSymptomReminderOccurrence(occurrence)) {
     // A symptom request armed before the action category existed has the

@@ -193,3 +193,16 @@ it("does not give a static card a button role", () => {
   render(<MedicationDetailBox {...props} />);
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+it("renders an optional circular medication background inside the unchanged icon column", () => {
+  render(<MedicationDetailBox {...props} iconBackgroundColor={lightTheme.colors.avatar.sky} iconColor={lightTheme.colors.avatar.ink} />);
+  const iconColumn = screen.getByTestId("box-icon-column");
+  const circle = within(iconColumn).getByTestId("box-icon-circle");
+  expect(StyleSheet.flatten(circle.props.style)).toMatchObject({
+    width: lightTheme.spacing[48], height: lightTheme.spacing[48],
+    borderRadius: lightTheme.radius.pill, backgroundColor: lightTheme.colors.avatar.sky,
+  });
+  expect(within(circle).getByTestId("icon-Pill")).toBeTruthy();
+  expect(StyleSheet.flatten(iconColumn.props.style).width).toBe("25%");
+  expect(StyleSheet.flatten(screen.getByTestId("box-text-column").props.style).width).toBe("75%");
+});

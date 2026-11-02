@@ -2,7 +2,6 @@ import { Button } from "@/src/components/ui/Button";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
-import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -135,19 +134,35 @@ export function MedicationWizardReviewScreen() {
 
   const [submitting, setSubmitting] = useState(false);
   const submitInFlightRef = useRef(false);
+  const saveCompletedRef = useRef(false);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const netInfo = useNetInfo();
 
-  const [preview, setPreview] = useState<
-    { timezone: string; doses: { sequence: number; local_date: string; local_time: string; weekday: string; dose: string | null }[] } | null
-  >(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+  }, []);
 
   const patientId = draft.recipient?.patientId;
   const isPrn = draft.frequencyMode === "asNeeded";
   const schedulePayload = useMemo(() => buildSchedulePayload(draft), [draft]);
+  // Tie an asynchronous preview to the exact request that produced it. This
+  // prevents a result for a previous schedule or recipient being displayed
+  // (or used as the new record's timezone) while another request is pending.
+  const previewRequest = useMemo(
+    () => schedulePayload && !isPrn ? { patientId, schedulePayload } : null,
+    [schedulePayload, patientId, isPrn],
+  );
+  const [previewState, setPreviewState] = useState<{
+    request: NonNullable<typeof previewRequest>;
+    value: { timezone: string; doses: { sequence: number; local_date: string; local_time: string; weekday: string; dose: string | null }[] } | null;
+    error: string | null;
+  } | null>(null);
+  const currentPreview = previewState?.request === previewRequest ? previewState : null;
+  const preview = currentPreview?.value ?? null;
+  const previewLoading = Boolean(previewRequest && !currentPreview);
+  const previewError = currentPreview?.error ?? null;
   const submission = useMemo(
     () => buildMedicationWizardSubmission(draft),
     [draft],
@@ -156,6 +171,7 @@ export function MedicationWizardReviewScreen() {
   const canSubmit =
     Object.keys(errors).length === 0 &&
     !submitting &&
+    !showSuccessPopup &&
     schedulePayload !== null &&
     submission !== null;
 
@@ -197,31 +213,22 @@ export function MedicationWizardReviewScreen() {
   // real generation). Re-fetch when the payload changes. PRN has no
   // scheduled reminders, so there is nothing to preview.
   useEffect(() => {
-    if (!schedulePayload || isPrn) {
-      setPreview(null);
-      return;
-    }
+    if (!previewRequest) return;
     let cancelled = false;
-    setPreviewLoading(true);
-    setPreviewError(null);
     medicationApi
-      .previewMedicationSchedule(patientId, schedulePayload)
-      .then((res) => {
-        if (!cancelled) setPreview(res);
+      .previewMedicationSchedule(previewRequest.patientId, previewRequest.schedulePayload)
+      .then((value) => {
+        if (!cancelled) setPreviewState({ request: previewRequest, value, error: null });
       })
       .catch(() => {
-        if (!cancelled)
-          setPreviewError(
-            "دریافت پیش‌نمایش دوزها ناموفق بود — اتصال را بررسی کنید",
-          );
-      })
-      .finally(() => {
-        if (!cancelled) setPreviewLoading(false);
+        if (!cancelled) setPreviewState({
+          request: previewRequest,
+          value: null,
+          error: "دریافت پیش‌نمایش دوزها ناموفق بود — اتصال را بررسی کنید",
+        });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [schedulePayload, patientId, isPrn]);
+    return () => { cancelled = true; };
+  }, [previewRequest]);
 
   const submitPlan = async () => {
     if (!canSubmit || !submission) return;
@@ -268,17 +275,23 @@ export function MedicationWizardReviewScreen() {
           }),
         );
       }
-    } catch {
+    } catch (error) {
       // The one failure that must keep the user here: without a durable
       // local write there is no saved reminder to navigate to.
       setSubmitError(
-        "ذخیرهٔ برنامه روی این دستگاه ناموفق بود — برنامه ثبت نشد. فضای دستگاه را بررسی و دوباره تلاش کنید.",
+        error instanceof Error && error.message === "recipient_changed_during_edit"
+          ? "دریافت‌کننده هنگام ویرایش تغییر کرده است. برای جلوگیری از جابه‌جایی اشتباه سوابق، برنامه ذخیره نشد؛ صفحه را دوباره باز کنید."
+          : error instanceof Error && error.message === "inventory_changed_during_edit"
+            ? "آستانهٔ مخزن هنگام ویرایش تغییر کرده است. برای جلوگیری از بازنویسی، برنامه ذخیره نشد؛ صفحه را دوباره باز کنید."
+            : "ذخیرهٔ برنامه روی این دستگاه ناموفق بود — برنامه ثبت نشد. فضای دستگاه را بررسی و دوباره تلاش کنید.",
       );
       return;
     }
 
-    // The local reminder is real from this point. Notifications and sync
-    // are reconciled around it; neither failure may roll it back.
+    // The local reminder is real from this point. Prevent another save even
+    // after the async work completes but before the success popup closes.
+    // Notifications and sync cannot roll the durable local write back.
+    saveCompletedRef.current = true;
     try {
       await reconcileLocalMedicationNotifications(
         useLocalMedicationReminderStore.getState().records,
@@ -301,8 +314,8 @@ export function MedicationWizardReviewScreen() {
       celebrate("medicationPlanSubmitted");
     }
     setShowSuccessPopup(true);
-    // نمایش پاپاپ موفقیت برای ۲ ثانیه سپس chuyển به صفحه درمان
-    setTimeout(() => {
+    // Show the local-save confirmation briefly, then return to treatment.
+    successTimerRef.current = setTimeout(() => {
       resetWizard();
       navigation.reset({
         index: 0,
@@ -314,7 +327,7 @@ export function MedicationWizardReviewScreen() {
   const handleSubmit = async () => {
     // Preserve single-flight saves after removing the permission gate: two
     // rapid taps must not create two local medication records.
-    if (submitInFlightRef.current) return;
+    if (submitInFlightRef.current || saveCompletedRef.current) return;
     submitInFlightRef.current = true;
     try {
       await submitPlan();
@@ -455,7 +468,6 @@ export function MedicationWizardReviewScreen() {
                 : "پیگیری نمی‌شود"}
             </AppText>
           </View>
-          {displayPreview?.timezone ? <View style={styles.row}><AppText variant="bodySm" color="secondary">منطقهٔ زمانی</AppText><AppText variant="bodyMd" style={styles.rowValue}>{displayPreview.timezone}</AppText></View> : null}
           <View style={styles.row}>
             <AppText variant="bodySm" color="secondary">
               دلیل مصرف

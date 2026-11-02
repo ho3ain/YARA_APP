@@ -160,7 +160,7 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     seedReviewWizard();
 
     const { getByText } = render(<MedicationWizardReviewScreen />);
-    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    fireEvent.press(getByText("تایید"));
     await waitFor(() => {
       expect(mockSyncLocal).toHaveBeenCalledTimes(1);
     });
@@ -178,15 +178,15 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     seedReviewWizard();
     mockNotificationPermission.mockResolvedValueOnce(permission);
     const { getByText, queryByText } = render(<MedicationWizardReviewScreen />);
-    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    fireEvent.press(getByText("تایید"));
     await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
     expect(mockLocalCreate).toHaveBeenCalledTimes(1);
     expect(queryByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeNull();
     expect(mockNotificationPermission).not.toHaveBeenCalled();
     expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
-    await waitFor(() => expect(mockToastShow).toHaveBeenCalledWith(expect.objectContaining({
-      text2: expect.stringContaining("نمایش اعلان به مجوز"),
-    })));
+    // Permission handling is deliberately deferred; don't replace the OS
+    // prompt with a misleading permission toast during this save flow.
+    expect(mockToastShow).not.toHaveBeenCalled();
   });
 
   it("saves only one local reminder when submit is tapped twice before the first save finishes", async () => {
@@ -197,19 +197,30 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     }));
     const { getByText } = render(<MedicationWizardReviewScreen />);
     act(() => {
-      fireEvent.press(getByText("ثبت برنامه دارویی"));
-      fireEvent.press(getByText("ثبت برنامه دارویی"));
+      fireEvent.press(getByText("تایید"));
+      fireEvent.press(getByText("تایید"));
     });
     await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
     await act(async () => { finishSave?.(); });
     await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
   });
 
+  it("does not create a second reminder while the success popup is visible", async () => {
+    seedReviewWizard();
+    const { getByText, findByText } = render(<MedicationWizardReviewScreen />);
+    fireEvent.press(getByText("تایید"));
+    expect(await findByText("یادآور شما با موفقیت ایجاد شد")).toBeTruthy();
+    fireEvent.press(getByText("تایید"));
+    await act(async () => {});
+    expect(mockLocalCreate).toHaveBeenCalledTimes(1);
+    expect(mockSyncLocal).toHaveBeenCalledTimes(1);
+  });
+
   it("does not ask for notification permission for an as-needed plan", async () => {
     seedReviewWizard();
     act(() => useMedicationWizardStore.getState().setFrequencyMode("asNeeded"));
     const { getByText } = render(<MedicationWizardReviewScreen />);
-    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    fireEvent.press(getByText("تایید"));
     await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
     expect(mockNotificationPermission).not.toHaveBeenCalled();
     expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
@@ -223,7 +234,7 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     });
 
     const { getByText } = render(<MedicationWizardReviewScreen />);
-    fireEvent.press(getByText("ثبت برنامه دارویی"));
+    fireEvent.press(getByText("تایید"));
 
     await waitFor(() => {
       expect(mockSyncLocal).toHaveBeenCalledTimes(1);

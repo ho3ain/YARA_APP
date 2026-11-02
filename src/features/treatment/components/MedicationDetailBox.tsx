@@ -8,6 +8,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type MedicationDetailBoxProps = {
   icon: React.ComponentProps<typeof AppIcon>["name"];
+  iconBackgroundColor?: string;
+  iconColor?: string;
   title: string;
   subtitle?: string;
   badgeText?: string;
@@ -27,6 +29,8 @@ type MedicationDetailBoxProps = {
  */
 export function MedicationDetailBox({
   icon,
+  iconBackgroundColor,
+  iconColor,
   title,
   subtitle,
   badgeText,
@@ -116,11 +120,17 @@ export function MedicationDetailBox({
             paddingVertical: theme.spacing.lg,
           }}
         >
-          <AppIcon
-            name={icon}
-            size={theme.icons.md}
-            color={theme.colors.action.primary}
-          />
+          {iconBackgroundColor ? (
+            <View testID={testID ? `${testID}-icon-circle` : undefined} style={{
+              width: theme.spacing[48], height: theme.spacing[48],
+              borderRadius: theme.radius.pill, backgroundColor: iconBackgroundColor,
+              alignItems: "center", justifyContent: "center",
+            }}>
+              <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
+            </View>
+          ) : (
+            <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
+          )}
         </View>
 
         <View

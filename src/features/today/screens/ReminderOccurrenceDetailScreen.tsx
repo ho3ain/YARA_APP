@@ -1,4 +1,3 @@
-import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
@@ -8,8 +7,7 @@ import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import React, { useState } from "react";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import { RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
 import type { TodayStackParamList } from "@/src/navigation/types";
@@ -26,6 +24,8 @@ import {
   selectRecordedAt,
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 
 /** The note limit this screen has always enforced (no different contract limit exists). */
@@ -67,6 +67,18 @@ export function ReminderOccurrenceDetailScreen() {
   // dose belongs to today (tomorrow's row and a notification opened after
   // midnight must still resolve).
   const localOccurrence = parseLocalOccurrenceId(occurrenceId);
+  const ownerUserId = useAuthStore((state) => state.user?.user_id);
+  const localRecord = useLocalMedicationReminderStore((state) =>
+    ownerUserId && localOccurrence
+      ? state.records.find((record) => record.ownerUserId === ownerUserId && record.localId === localOccurrence.localId)
+      : undefined,
+  );
+  // A pre-transfer notification can still be tapped after a local move. Its
+  // occurrence id is stable; trust the current account-scoped record over an
+  // old payload's patient id. Other links can use their supplied context.
+  const patientId = localOccurrence
+    ? localRecord?.subjectPatientId ?? localRecord?.submission.patientId
+    : route.params.patientId;
   const localDateParam = localOccurrence
     ? [
         localOccurrence.dueAt.getFullYear(),
@@ -74,7 +86,7 @@ export function ReminderOccurrenceDetailScreen() {
         String(localOccurrence.dueAt.getDate()).padStart(2, "0"),
       ].join("-")
     : undefined;
-  const { data: reminders } = useTodayReminders(undefined, localDateParam);
+  const { data: reminders } = useTodayReminders(patientId, localDateParam);
   const occurrence = reminders?.find(r => r.occurrence_id === occurrenceId);
 
   const [note, setNote] = useState(occurrence?.note || occurrence?.action_reason || "");

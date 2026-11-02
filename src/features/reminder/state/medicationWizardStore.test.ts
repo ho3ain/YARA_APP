@@ -177,9 +177,9 @@ describe("inventory defaults", () => {
   it("initializes new drafts with 30 and 7, without replacing existing inventory when editing", () => {
     const store = useMedicationWizardStore.getState();
     store.startWizard({ medicationName: "دارو", isCustom: true });
-    expect(useMedicationWizardStore.getState().draft.inventory).toEqual({ enabled: false, currentQuantity: 30, lowStockThreshold: 7 });
+    expect(useMedicationWizardStore.getState().draft.inventory).toEqual({ enabled: false, currentQuantity: 30, lowStockThreshold: 7, lowStockThresholdIsDefault: true });
     const draft = { ...useMedicationWizardStore.getState().draft, inventory: { enabled: true, currentQuantity: 4, lowStockThreshold: 2 } };
     useMedicationWizardStore.getState().loadDraftForLocalReminder("saved", draft);
-    expect(useMedicationWizardStore.getState().draft.inventory).toEqual(draft.inventory);
+    expect(useMedicationWizardStore.getState().draft.inventory).toEqual({ ...draft.inventory, lowStockThresholdWasEdited: false, lowStockThresholdBaseline: draft.inventory.lowStockThreshold });
   });
 });

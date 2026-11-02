@@ -629,6 +629,24 @@ describe("MedicationWizardInventoryScreen (step 5)", () => {
     expect(mockNav.navigate).toHaveBeenCalledWith("Treatment.MedicationCondition", {});
   });
 
+  it("bounds an untouched default threshold by new total stock, but preserves an explicit threshold", () => {
+    seedWizard({ inventory: { enabled: true, currentQuantity: 30, lowStockThreshold: 7, lowStockThresholdIsDefault: true } });
+    render(<MedicationWizardInventoryScreen />);
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۳۰ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۴");
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    expect(screen.getByLabelText("هشدار زمانی که ماند: ۴ قرص")).toBeTruthy();
+    expect(useMedicationWizardStore.getState().draft.inventory.lowStockThreshold).toBe(4);
+    fireEvent.press(screen.getByLabelText("هشدار زمانی که ماند: ۴ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار هشدار زمانی که ماند"), "۷");
+    fireEvent.press(screen.getByLabelText("تأیید هشدار زمانی که ماند"));
+    fireEvent.press(screen.getByLabelText("موجودی فعلی: ۴ قرص"));
+    fireEvent.changeText(screen.getByLabelText("مقدار موجودی فعلی"), "۳");
+    fireEvent.press(screen.getByLabelText("تأیید موجودی فعلی"));
+    expect(screen.getByLabelText("هشدار زمانی که ماند: ۷ قرص")).toBeTruthy();
+    expect(useMedicationWizardStore.getState().draft.inventory.lowStockThresholdIsDefault).toBe(false);
+  });
+
   it("never lets this wizard overwrite the managed stock ledger", () => {
     seedWizard({ inventory: { enabled: true, currentQuantity: 12, lowStockThreshold: 3 } });
     mockLocalRecords = [{ localId: "managed", submission: { patientMedication: {}, inventory: null }, server: {}, revision: 1, syncedRevision: 0,
@@ -710,7 +728,10 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     await waitFor(() =>
       expect(screen.getByText(/سه‌شنبه ۱۰ شهریور ۱۴۰۵ - ۰۹:۰۰/)).toBeTruthy(),
     );
-    expect(screen.getByText("Asia/Tehran")).toBeTruthy();
+    // The effective timezone remains in the scheduling model, not an option
+    // in the UI while the app targets one market.
+    expect(screen.queryByText("منطقهٔ زمانی")).toBeNull();
+    expect(screen.queryByText("Asia/Tehran")).toBeNull();
     unmount();
 
     mockCurrentTheme = darkTheme;
@@ -719,6 +740,30 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     await waitFor(() =>
       expect(screen.getByText(/سه‌شنبه ۱۰ شهریور ۱۴۰۵ - ۲۱:۰۰/)).toBeTruthy(),
     );
+  });
+
+  it("ignores a stale server preview after the recipient changes", async () => {
+    type Preview = { timezone: string; doses: { sequence: number; local_date: string; local_time: string; weekday: string; dose: string | null }[] };
+    let resolveOld!: (value: Preview) => void;
+    let resolveNew!: (value: Preview) => void;
+    (medicationApi.previewMedicationSchedule as jest.Mock)
+      .mockImplementationOnce(() => new Promise<Preview>((resolve) => { resolveOld = resolve; }))
+      .mockImplementationOnce(() => new Promise<Preview>((resolve) => { resolveNew = resolve; }));
+    seedWizard({});
+    render(<MedicationWizardReviewScreen />);
+    await waitFor(() => expect(medicationApi.previewMedicationSchedule).toHaveBeenCalledTimes(1));
+    act(() => useMedicationWizardStore.getState().setRecipient({ patientId: "patient-2", name: "دیگری", isSelf: false }));
+    await waitFor(() => expect(medicationApi.previewMedicationSchedule).toHaveBeenCalledTimes(2));
+    await act(async () => resolveOld({ timezone: "Asia/Tokyo", doses: [{ sequence: 1, local_date: "2026-09-01", local_time: "04:56:00", weekday: "سه‌شنبه", dose: null }] }));
+    expect(screen.queryByText(/۰۴:۵۶/)).toBeNull();
+    await act(async () => resolveNew({ timezone: "Asia/Dubai", doses: [{ sequence: 1, local_date: "2026-09-01", local_time: "12:34:00", weekday: "سه‌شنبه", dose: null }] }));
+    expect(await screen.findByText(/۱۲:۳۴/)).toBeTruthy();
+    expect(screen.queryByText(/۰۴:۵۶/)).toBeNull();
+    fireEvent.press(screen.getByText("تایید"));
+    await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
+    expect(mockLocalCreate.mock.calls[0][0]).toEqual(expect.objectContaining({
+      subjectPatientId: "patient-2", timezone: "Asia/Dubai",
+    }));
   });
 
   it("PRN shows no scheduled preview", async () => {
@@ -767,7 +812,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
 
     act(() => {
-      fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
+      fireEvent.press(screen.getByText("تایید"));
     });
 
     await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
@@ -789,8 +834,10 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     // Review no longer writes directly to the server: the sync lifecycle
     // owns the ordered PM -> plan -> inventory reconciliation.
     expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
+    // The success confirmation stays on screen for two seconds before reset.
+    expect(await screen.findByText("یادآور شما با موفقیت ایجاد شد")).toBeTruthy();
+    await waitFor(() => expect(mockNav.reset).toHaveBeenCalled(), { timeout: 3000 });
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
-    expect(mockNav.reset).toHaveBeenCalled();
   });
 
   it("a sync failure never rolls back the durable local reminder", async () => {
@@ -807,11 +854,11 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
 
     act(() => {
-      fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
+      fireEvent.press(screen.getByText("تایید"));
     });
 
     await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(mockNav.reset).toHaveBeenCalled());
+    await waitFor(() => expect(mockNav.reset).toHaveBeenCalled(), { timeout: 3000 });
     expect(mockLocalRecords).toHaveLength(1);
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
   });
@@ -835,7 +882,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
 
     act(() => {
-      fireEvent.press(screen.getByText("ذخیرهٔ ویرایش برنامه دارویی"));
+      fireEvent.press(screen.getByText("تایید"));
     });
 
     await waitFor(() =>
@@ -859,15 +906,15 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     render(<MedicationWizardReviewScreen />);
 
     act(() => {
-      fireEvent.press(screen.getByText("ثبت برنامه دارویی"));
+      fireEvent.press(screen.getByText("تایید"));
     });
 
     await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
     expect(mockSyncLocal).not.toHaveBeenCalled();
     expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
     expect(mockLocalRecords).toHaveLength(1);
+    await waitFor(() => expect(mockNav.reset).toHaveBeenCalled(), { timeout: 3000 });
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
-    expect(mockNav.reset).toHaveBeenCalled();
     expect(mockNotificationPermission).not.toHaveBeenCalled();
     expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
   });

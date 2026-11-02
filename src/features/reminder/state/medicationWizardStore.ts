@@ -123,7 +123,7 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
 
     loadDraftForLocalReminder: (localReminderId, draft) =>
       set({
-        draft: { ...draft, step: 2 },
+        draft: { ...draft, step: 2, inventory: { ...draft.inventory, lowStockThresholdWasEdited: false, lowStockThresholdBaseline: draft.inventory.lowStockThreshold } },
         isRunning: true,
         editingLocalReminderId: localReminderId,
       }),

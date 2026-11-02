@@ -1,3 +1,4 @@
+import { medicationAppearanceColor, medicationAppearanceIcon } from "@/src/features/treatment/utils/medicationAppearance";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
@@ -204,7 +205,19 @@ export function MedicationDetailScreen() {
       !localActionBusy;
 
     const editLocalSchedule = () => {
-      loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
+      // The management editor may have changed the inventory after the
+      // original wizard draft was stored. Start with the current settings;
+      // the wizard only applies a threshold the user edits in this session.
+      loadDraftForLocalReminder(localRecord.localId, management.inventory ? {
+        ...localRecord.draft,
+        inventory: {
+          ...localRecord.draft.inventory,
+          enabled: management.inventory.refillReminderEnabled,
+          currentQuantity: management.inventory.baselineInitialCount,
+          lowStockThreshold: management.inventory.refillThreshold,
+          lowStockThresholdIsDefault: false,
+        },
+      } : localRecord.draft);
       navigation.navigate(Routes.Reminder.Frequency);
     };
 
@@ -247,7 +260,9 @@ export function MedicationDetailScreen() {
       <DetailShell theme={theme}>
         {/* Box 1: Medicine name + recipient badge + intake advice */}
         <MedicationDetailBox
-          icon="Pill"
+          icon={medicationAppearanceIcon(management.appearanceIcon, localRecord.draft.medication?.dosageForm)}
+          iconBackgroundColor={medicationAppearanceColor(theme, management.appearanceColor)}
+          iconColor={theme.colors.avatar.ink}
           title={localRecord.medicationName || "داروی نامشخص"}
           box1Recipient={
             localRecord.isSelfRecipient
@@ -400,7 +415,7 @@ export function MedicationDetailScreen() {
           ? "ترجیح داده نشده بیان شود"
           : null;
 
-  const adoptOnThisDevice = async () => {
+  const adoptOnThisDevice = async (open?: "information" | "inventory") => {
     if (!ownerUserId || adoptBusy) return;
     setAdoptBusy(true);
     setAdoptMessage(null);
@@ -426,6 +441,8 @@ export function MedicationDetailScreen() {
         setAdoptMessage(
           "برنامهٔ مصرف این دارو شکلی دارد که ویرایشگر فعلی نمی‌تواند بدون تغییر آن را بازسازی کند؛ مدیریت روی این دستگاه فعال نشد و چیزی تغییر نکرد.",
         );
+      } else if (open && (outcome.status === "adopted" || outcome.status === "already_adopted")) {
+        navigation.navigate(open === "information" ? Routes.Treatment.MedicationInformation : Routes.Treatment.MedicationInventoryManagement, { localId: outcome.record.localId });
       }
     } catch {
       setAdoptMessage(
@@ -440,7 +457,9 @@ export function MedicationDetailScreen() {
     <DetailShell theme={theme}>
       {/* Box 1: Medicine name */}
       <MedicationDetailBox
-        icon="Pill"
+        icon={medicationAppearanceIcon(medication.appearance_icon, medication.medication?.dosage_form)}
+        iconBackgroundColor={medicationAppearanceColor(theme, medication.appearance_color)}
+        iconColor={theme.colors.avatar.ink}
         title={displayName}
         box1Recipient={
           medication.medication?.generic_name
@@ -453,6 +472,17 @@ export function MedicationDetailScreen() {
           medication.intake_advice ?? "توصیه مصرف اضافه کنید"
         }
         testID="medication-card-name"
+        onPress={() => void adoptOnThisDevice("information")}
+        disabled={adoptBusy || !medication.is_active}
+      />
+
+      <MedicationDetailBox
+        icon="Package"
+        title="موجودی"
+        subtitle="برای مشاهدهٔ مخزن باز کنید"
+        testID="medication-card-inventory"
+        onPress={() => void adoptOnThisDevice("inventory")}
+        disabled={adoptBusy || !medication.is_active}
       />
 
       {/* Box 2: Status */}

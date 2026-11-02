@@ -86,6 +86,12 @@ export interface WizardInventoryConfig {
   currentQuantity: number;
   /** Low-stock threshold (>= 0). */
   lowStockThreshold: number;
+  /** True only while the new-draft threshold is still an automatic default. */
+  lowStockThresholdIsDefault?: boolean;
+  /** Transient intent for this wizard editing session, not the saved value. */
+  lowStockThresholdWasEdited?: boolean;
+  /** Threshold observed when the current edit session opened, for conflicts. */
+  lowStockThresholdBaseline?: number;
 }
 
 /** Step 6 — condition (existing condition model). */
@@ -184,6 +190,7 @@ export function createInitialWizardDraft(): MedicationWizardDraft {
       enabled: false,
       currentQuantity: 30,
       lowStockThreshold: 7,
+      lowStockThresholdIsDefault: true,
     },
     condition: { state: "PREFER_NOT_TO_SAY" },
   };

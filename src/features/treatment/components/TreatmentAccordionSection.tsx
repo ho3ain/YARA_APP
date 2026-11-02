@@ -175,7 +175,7 @@ export function MedicationSummaryCard({
       accessibilityRole="button"
       accessibilityLabel={`${name}، ${
         scheduleLabel ?? "بدون برنامهٔ مصرف"
-      }${remainingLabel ? `، ${remainingLabel}` : ""}`}
+      }، ${remainingLabel ?? "موجودی نامشخص"}`}
       testID={testID}
       style={({ pressed }) => [
         styles.medicationCard,
@@ -245,15 +245,13 @@ export function MedicationSummaryCard({
           />
         </Pressable>
 
-        {remainingLabel ? (
-          <AppText
-            variant="bodySm"
-            color={lowStock ? "warning" : "tertiary"}
-            align="left"
-          >
-            {remainingLabel}
-          </AppText>
-        ) : null}
+        <AppText
+          variant="bodySm"
+          color={lowStock ? "warning" : "tertiary"}
+          align="left"
+        >
+          {remainingLabel ?? "موجودی نامشخص"}
+        </AppText>
       </View>
     </Pressable>
   );

@@ -7,6 +7,7 @@ import {
   createInitialWizardDraft,
   type MedicationWizardDraft,
 } from "../types/medicationWizard.types";
+import { applyLocalInventorySettings, getLocalMedicationManagement, setupLocalInventory } from "./localMedicationManagement";
 import {
   buildLocalMedicationReminderRecord,
   selectLocalMedicationReminders,
@@ -149,6 +150,45 @@ describe("localMedicationReminderStore", () => {
     );
     expect(edited?.planClientId).toBe(record.planClientId);
     expect(edited?.attemptKey).toBe(record.attemptKey);
+  });
+
+  it("does not move a medication when a stale schedule editor has a different recipient", async () => {
+    const record = buildRecord();
+    await store().createRecord(record);
+    const newerRecipient = { patientId: "patient-2", name: "دیگری", isSelf: false };
+    await store().applyManagementUpdate(record.localId, (current) => ({
+      ...current, subjectPatientId: "patient-2", recipientName: "دیگری", isSelfRecipient: false,
+      draft: { ...current.draft, recipient: newerRecipient },
+      submission: { ...current.submission, patientId: "patient-2" },
+    }));
+    await expect(store().applyEditedDraft(record.localId, draft({ times: ["08:00"] }))).rejects.toThrow("recipient_changed_during_edit");
+    expect(store().records[0].subjectPatientId).toBe("patient-2");
+    expect(store().records[0].submission.patientId).toBe("patient-2");
+  });
+
+  it("preserves a newer inventory threshold unless it was explicitly edited in this wizard session", async () => {
+    const record = buildRecord();
+    await store().createRecord(record);
+    await store().applyManagementUpdate(record.localId, (current) => setupLocalInventory(current, {
+      initialCount: 5, refillThreshold: 3, refillReminderEnabled: true, clientEventId: "event-1",
+    }));
+    const staleDraft = draft({ inventory: { enabled: true, currentQuantity: 5, lowStockThreshold: 7, lowStockThresholdWasEdited: false } });
+    await store().applyEditedDraft(record.localId, staleDraft);
+    expect(getLocalMedicationManagement(store().records[0]).inventory?.refillThreshold).toBe(3);
+    await store().applyEditedDraft(record.localId, { ...staleDraft, inventory: { ...staleDraft.inventory, lowStockThreshold: 8, lowStockThresholdWasEdited: true } });
+    expect(getLocalMedicationManagement(store().records[0]).inventory?.refillThreshold).toBe(8);
+  });
+
+  it("rejects an explicitly edited threshold if the inventory changed during the wizard session", async () => {
+    const record = buildRecord();
+    await store().createRecord(record);
+    await store().applyManagementUpdate(record.localId, (current) => setupLocalInventory(current, {
+      initialCount: 5, refillThreshold: 3, refillReminderEnabled: true, clientEventId: "event-2",
+    }));
+    const edit = draft({ inventory: { enabled: true, currentQuantity: 5, lowStockThreshold: 8, lowStockThresholdWasEdited: true, lowStockThresholdBaseline: 3 } });
+    await store().applyManagementUpdate(record.localId, (current) => applyLocalInventorySettings(current, { refillThreshold: 4, refillReminderEnabled: true }));
+    await expect(store().applyEditedDraft(record.localId, edit)).rejects.toThrow("inventory_changed_during_edit");
+    expect(getLocalMedicationManagement(store().records[0]).inventory?.refillThreshold).toBe(4);
   });
 
   it("a never-synced cancellation is local-only; a touched record stays pending", async () => {

@@ -11,7 +11,7 @@ import {
   createInitialWizardDraft,
   type MedicationWizardDraft,
 } from "../types/medicationWizard.types";
-import { reconcileLocalMedicationNotifications } from "./localMedicationNotifications";
+import { localNotificationSignature, reconcileLocalMedicationNotifications } from "./localMedicationNotifications";
 import {
   buildLocalMedicationReminderRecord,
   setLocalMedicationReminderStorageForTests,
@@ -107,6 +107,13 @@ describe("reconcileLocalMedicationNotifications", () => {
       },
     );
     expect(current().notificationState).toBe("scheduled");
+  });
+
+  it("changes its reconciliation signature when a medication moves to another patient", async () => {
+    const record = await seed();
+    const before = localNotificationSignature([record]);
+    const after = localNotificationSignature([{ ...record, subjectPatientId: "patient-2" }]);
+    expect(after).not.toBe(before);
   });
 
   it("permission denial is persisted honestly and nothing is scheduled", async () => {

@@ -326,9 +326,9 @@ describe("scheduling", () => {
     const [first] = mockScheduled;
     expect(first!.trigger.type).toBe("date");
     expect(first!.trigger.channelId).toBe(REMINDER_CHANNEL_ID);
-    expect(first!.content.data).toMatchObject({ occurrence_id: "o1" });
-    expect(String((first!.content.data as Record<string, unknown>).deep_link)).toContain(
-      "salamat://today/reminder/o1",
+    expect(first!.content.data).toMatchObject({ occurrence_id: "o1", patient_id: "p1" });
+    expect((first!.content.data as Record<string, unknown>).deep_link).toBe(
+      "salamat://today/reminder/o1?patientId=p1",
     );
   });
 
@@ -690,13 +690,26 @@ describe("drift-correct reconciliation (Prompt 14)", () => {
       {
         identifier: "salamat-reminder-o1",
         trigger: { type: "date", date: due },
-        content: { data: { critical_reminder_enabled: false } },
+        content: { data: { critical_reminder_enabled: false, patient_id: "p1" } },
       },
     ];
     await reconcileLocalNotifications([occurrence({ due_at: new Date(due).toISOString() })]);
 
     expect(mockScheduled).toHaveLength(0);
     expect(mockCancelled).toHaveLength(0);
+  });
+
+  it("re-arms an unchanged dose for the new patient after a local transfer", async () => {
+    const due = Date.now() + 2 * 60 * 60 * 1000;
+    mockAlreadyScheduled = [{
+      identifier: "salamat-reminder-o1",
+      trigger: { type: "date", date: due },
+      content: { data: { critical_reminder_enabled: false, patient_id: "p1" } },
+    }];
+    await reconcileLocalNotifications([occurrence({ patient_id: "p2", due_at: new Date(due).toISOString() })]);
+    expect(mockCancelled).toContain("salamat-reminder-o1");
+    const rearmed = mockScheduled.find((item) => item.identifier === "salamat-reminder-o1")!;
+    expect(rearmed.content.data).toMatchObject({ patient_id: "p2", deep_link: "salamat://today/reminder/o1?patientId=p2" });
   });
 
   it("upgrades a legacy request (armed before the critical flag existed) exactly once", async () => {

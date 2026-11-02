@@ -77,6 +77,16 @@ describe("getLocalMedicationManagement", () => {
     });
   });
 
+  it("does not resurrect cleared advice or appearance from an older submission", () => {
+    const old = record();
+    const current: LocalMedicationReminderRecord = {
+      ...old,
+      submission: { ...old.submission, patientMedication: { ...old.submission.patientMedication, intake_advice: "همراه غذا", appearance_icon: "Pill", appearance_color: "sky" } },
+      management: { ...getLocalMedicationManagement(old), intakeAdvice: null, appearanceIcon: null, appearanceColor: null },
+    };
+    expect(getLocalMedicationManagement(current)).toMatchObject({ intakeAdvice: null, appearanceIcon: null, appearanceColor: null });
+  });
+
   it("seeds synced signatures for a fully synced old record (no spurious PATCH)", () => {
     const synced: LocalMedicationReminderRecord = {
       ...record(),
@@ -86,6 +96,16 @@ describe("getLocalMedicationManagement", () => {
       inventorySyncedRevision: 1,
     };
     expect(hasPendingManagementWork(synced)).toBe(false);
+  });
+
+  it("normalizes stored pre-appearance signatures without manufacturing an edit", () => {
+    const synced: LocalMedicationReminderRecord = { ...record(), server: { patientMedicationId: "pm-1", planId: "plan-1" }, syncState: "synced", syncedRevision: 1, inventorySyncedRevision: 1 };
+    const management = getLocalMedicationManagement(synced);
+    const oldPayload = JSON.parse(management.syncedPatientMedicationSignature!) as Record<string, unknown>;
+    delete oldPayload.appearance_icon;
+    delete oldPayload.appearance_color;
+    const legacy = { ...synced, management: { ...management, syncedPatientMedicationSignature: JSON.stringify(oldPayload) } };
+    expect(hasPendingManagementWork(legacy)).toBe(false);
   });
 
   it("reports pending work after an advice edit", () => {
@@ -248,7 +268,7 @@ describe("inventory ledger", () => {
 });
 
 describe("recipient correction safety", () => {
-  it("allows correction only before any server contact or dose history", () => {
+  it("permits transfer of local history only when no server request was ever attempted", () => {
     expect(canCorrectLocalRecipient(record())).toBe(true);
     expect(
       canCorrectLocalRecipient({ ...record(), syncAttemptCount: 1 }),
@@ -270,7 +290,10 @@ describe("recipient correction safety", () => {
           },
         },
       }),
-    ).toBe(false);
+    ).toBe(true);
+    expect(canCorrectLocalRecipient({ ...record(), syncState: "syncing" })).toBe(false);
+    // applyManagementUpdate may reset syncAttemptCount; this timestamp is the durable proof.
+    expect(canCorrectLocalRecipient({ ...record(), syncAttemptCount: 0, lastSyncAttemptAt: "2026-09-01T00:00:00Z" })).toBe(false);
   });
 });
 

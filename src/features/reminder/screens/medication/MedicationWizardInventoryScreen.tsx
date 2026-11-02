@@ -16,6 +16,7 @@ import React, { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { MedicationDetailRow } from "../../components/medication/MedicationDetailRow";
 import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
+import { initialRefillThreshold } from "../../engine/inventoryDefaults";
 import { validateStep5 } from "../../engine/medicationWizardValidation";
 import { getLocalMedicationManagement } from "../../local/localMedicationManagement";
 import { useLocalMedicationReminderStore } from "../../local/localMedicationReminderStore";
@@ -63,7 +64,14 @@ export function MedicationWizardInventoryScreen() {
     </ScrollView>
     <View style={styles.footer}><Button title="ادامه" disabled={Object.keys(errors).length > 0} fullWidth onPress={() => { goToStep(6); navigation.navigate(Routes.Treatment.MedicationCondition, {}); }} /><MedicationWizardProgress step={5} /></View>
     <MedicationQuantityDialog visible={field !== null} title={label} value={field ? draft.inventory[field] : 0} minimum={0} allowInput unit={unit} onClose={() => setField(null)} onConfirm={(value) => {
-      if (field && !(field === "currentQuantity" && hasManagedInventory)) setInventory({ ...draft.inventory, [field]: value });
+      if (field && !(field === "currentQuantity" && hasManagedInventory)) {
+        if (field === "lowStockThreshold") {
+          setInventory({ ...draft.inventory, lowStockThreshold: value, lowStockThresholdIsDefault: false, lowStockThresholdWasEdited: true });
+        } else {
+          setInventory({ ...draft.inventory, currentQuantity: value,
+            ...(draft.inventory.lowStockThresholdIsDefault === true ? { lowStockThreshold: initialRefillThreshold(value) } : {}) });
+        }
+      }
       setField(null);
     }} />
   </Screen>;

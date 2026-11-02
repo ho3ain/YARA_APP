@@ -43,6 +43,8 @@ export type TodayStackParamList = {
 
   [Routes.Today.ReminderDetail]: {
     occurrenceId: string;
+    /** Optional context from a notification; local records take precedence. */
+    patientId?: string;
   };
 
   [Routes.Today.MeasurementEntry]: {
