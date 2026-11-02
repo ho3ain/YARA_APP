@@ -33,7 +33,6 @@ import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { TreatmentSectionId } from "../types/treatment.types";
 import { usePatientMedications } from "../hooks/useMedications";
 import { useAuthStore } from "@/src/app/state/authStore";
-import { presentMedicationForm } from "@/src/features/treatment/utils/medicationCatalogPresentation";
 import { toPersianDigits } from "@/src/utils/digits";
 import {
   adoptServerMedication,
@@ -54,8 +53,9 @@ import { useMedicationWizardStore } from "@/src/features/reminder/state/medicati
 import { useNetInfo } from "@react-native-community/netinfo";
 
 /**
- * Treatment item detail — professional, million-dollar design.
- * RTL-first, consistent with wizard pages and design system tokens.
+ * Treatment item detail — 12-column grid design.
+ * RTL: 3 right columns = icon (centered), 9 left columns = text (right-aligned, stacked).
+ * Bottom tab navigation hidden.
  */
 
 type TreatmentItemDetailRouteProp =
@@ -75,60 +75,10 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
   mood: "جزئیات حال روحی",
 };
 
-function DetailShell({
-  theme,
-  children,
-}: {
-  theme: AppTheme;
-  children: React.ReactNode;
-}) {
-  const navigation =
-    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
-  const route = useRoute<TreatmentItemDetailRouteProp>();
-  const sectionId = route.params?.sectionId;
-  const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
-
-  // Hide bottom tab navigation on detail page
-  useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({
-      tabBarStyle: { display: "none" },
-    });
-    return () => {
-      parent?.setOptions({
-        tabBarStyle: undefined,
-      });
-    };
-  }, [navigation]);
-
-  return (
-    <Screen contentPadding={0} keyboardAvoiding={false}>
-      <ScrollView
-        style={{
-          flex: 1,
-          backgroundColor: theme.colors.background.primary,
-          direction: "rtl",
-        }}
-        contentContainerStyle={{
-          paddingHorizontal: theme.spacing[16],
-          paddingTop: theme.spacing.md,
-          paddingBottom: theme.spacing[32],
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <MedicationSelectionHeader
-          title={title}
-          onBack={() => navigation.goBack()}
-        />
-        {children}
-      </ScrollView>
-    </Screen>
-  );
-}
-
 /**
- * DetailBox — consistent card style used across all four info boxes.
- * RTL layout: icon centered on left side of row (visually), text on right.
+ * DetailBox — 12-column grid layout.
+ *   - Icon column: 3/12 width, icon centered.
+ *   - Text column: 9/12 width, text right-aligned and stacked vertically.
  */
 function DetailBox({
   icon,
@@ -161,6 +111,7 @@ function DetailBox({
       }}
       accessibilityLabel={onPress ? title : undefined}
     >
+      {/* 12-column grid: icon (3 cols) + text (9 cols) */}
       <View
         style={{
           flexDirection: "row-reverse",
@@ -168,42 +119,64 @@ function DetailBox({
           gap: theme.spacing.md,
         }}
       >
-        <AppText
-          variant="bodyMd"
-          weight="semibold"
-          color="primary"
-          style={{ flex: 1, textAlign: "right" }}
-        >
-          {title}
-        </AppText>
-        <AppIcon name={icon} size={theme.icons.md} color={theme.colors.action.primary} />
-      </View>
-
-      {badgeText ? (
+        {/* Icon column — 3/12 width, centered */}
         <View
           style={{
-            backgroundColor: theme.colors.action.primaryFaint,
-            borderRadius: theme.radius.md,
-            paddingHorizontal: theme.spacing.sm,
-            paddingVertical: theme.spacing.xs,
-            alignSelf: "flex-start",
+            width: "25%",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          <AppText variant="captionSm" color={theme.colors.action.primary} style={{ textAlign: "center" }}>
-            {badgeText}
-          </AppText>
+          <AppIcon
+            name={icon}
+            size={theme.icons.md}
+            color={theme.colors.action.primary}
+          />
         </View>
-      ) : null}
 
-      {subtitle ? (
-        <AppText
-          variant="bodySm"
-          color="secondary"
-          style={{ textAlign: "right", marginTop: theme.spacing.xs }}
-        >
-          {subtitle}
-        </AppText>
-      ) : null}
+        {/* Text column — 9/12 width, right-aligned, stacked */}
+        <View style={{ width: "75%", alignItems: "flex-start" }}>
+          <AppText
+            variant="bodyMd"
+            weight="semibold"
+            color="primary"
+            style={{ textAlign: "right" }}
+          >
+            {title}
+          </AppText>
+
+          {badgeText ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.action.primaryFaint,
+                borderRadius: theme.radius.md,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing.xs,
+                alignSelf: "flex-start",
+                marginTop: theme.spacing.xs,
+              }}
+            >
+              <AppText
+                variant="captionSm"
+                color={theme.colors.action.primary}
+                style={{ textAlign: "center" }}
+              >
+                {badgeText}
+              </AppText>
+            </View>
+          ) : null}
+
+          {subtitle ? (
+            <AppText
+              variant="bodySm"
+              color="secondary"
+              style={{ textAlign: "right", marginTop: theme.spacing.xs }}
+            >
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
     </Card>
   );
 }
@@ -279,6 +252,19 @@ export function MedicationDetailScreen() {
       .catch(() => undefined);
   }, [refreshableLocalId, netInfo.isConnected, refetch]);
 
+  // Hide bottom tab navigation on detail page
+  useLayoutEffect(() => {
+    const parent = navigation.getParent();
+    parent?.setOptions({
+      tabBarStyle: { display: "none" },
+    });
+    return () => {
+      parent?.setOptions({
+        tabBarStyle: undefined,
+      });
+    };
+  }, [navigation]);
+
   if (sectionId !== "medication") {
     return (
       <DetailShell theme={theme}>
@@ -326,11 +312,6 @@ export function MedicationDetailScreen() {
 
     const isCriticalReminderOn = management.criticalReminderEnabled;
 
-    const editLocal = () => {
-      loadDraftForLocalReminder(localRecord.localId, localRecord.draft);
-      navigation.navigate(Routes.Reminder.Frequency);
-    };
-
     const cancelLocal = () => {
       Alert.alert(
         "لغو یادآور",
@@ -366,28 +347,25 @@ export function MedicationDetailScreen() {
       );
     };
 
-    const canEdit =
-      localRecord.activeState === "active" &&
-      localRecord.syncState !== "conflict";
-    const showRetry =
-      (hasPendingServerWork(localRecord) ||
-        hasPendingManagementWork(localRecord)) &&
-      localRecord.syncState !== "conflict";
-
     return (
       <DetailShell theme={theme}>
-        {/* Box 1: Medicine name + catalog icon + recipient badge */}
+        {/* Box 1: Medicine name */}
         <DetailBox
           icon="Pill"
           title={localRecord.medicationName || "داروی نامشخص"}
-          badgeText={
-            localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`
-          }
-          onPress={editLocal}
           testID="medication-card-name"
         />
 
-        {/* Box 2: Inventory */}
+        {/* Box 2: Recipient */}
+        <DetailBox
+          icon="User"
+          title={
+            localRecord.isSelfRecipient ? "برای خود شما" : `برای ${localRecord.recipientName}`
+          }
+          testID="medication-card-recipient"
+        />
+
+        {/* Box 3: Inventory */}
         <DetailBox
           icon="Package"
           title="موجودی"
@@ -395,18 +373,16 @@ export function MedicationDetailScreen() {
           testID="medication-card-inventory"
         />
 
-        {/* Box 3: Medication schedule */}
+        {/* Box 4: Medication schedule */}
         <DetailBox
           icon="Calendar"
           title="برنامهٔ مصرف"
           subtitle={timesText}
           badgeText={`پایان: ${endDateText}`}
-          onPress={editLocal}
-          disabled={!canEdit || localActionBusy}
           testID="medication-card-schedule"
         />
 
-        {/* Box 4: Reminder settings */}
+        {/* Box 5: Reminder settings */}
         <DetailBox
           icon="Bell"
           title="تنظیمات یادآور"
@@ -416,31 +392,32 @@ export function MedicationDetailScreen() {
           testID="medication-card-reminder-settings"
         />
 
-        {/* Bottom text buttons — no container, centered */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "center",
-            gap: theme.spacing.sm,
-            marginTop: theme.spacing.md,
-          }}
-        >
+        {/* Bottom text buttons — stacked vertically, centered */}
+        <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
           {localRecord.activeState === "active" ? (
             <Button
-              title="توقف یادآور"
+              title="توقف یادآوری"
               variant="ghost"
               onPress={cancelLocal}
               disabled={localActionBusy}
               fullWidth={false}
             />
           ) : null}
-          <Button
-            title="حذف دارو"
-            variant="destructive"
-            onPress={cancelLocal}
-            disabled={localActionBusy}
-            fullWidth={false}
-          />
+          <View
+            style={{
+              alignItems: "center",
+              marginTop: theme.spacing.xs,
+            }}
+          >
+            <AppText
+              variant="bodySm"
+              color="error"
+              style={{ textAlign: "center" }}
+              onPress={cancelLocal}
+            >
+              حذف دارو
+            </AppText>
+          </View>
         </View>
       </DetailShell>
     );
@@ -553,17 +530,10 @@ export function MedicationDetailScreen() {
 
   return (
     <DetailShell theme={theme}>
-      {/* Box 1: Medicine name + catalog icon */}
+      {/* Box 1: Medicine name */}
       <DetailBox
-        icon={presentMedicationForm(medication.medication?.dosage_form ?? null).icon}
+        icon="Pill"
         title={displayName}
-        badgeText={
-          medication.medication?.generic_name
-            ? medication.medication.generic_name
-            : medication.medication
-              ? "داروی دلخواه شما"
-              : undefined
-        }
         testID="medication-card-name"
       />
 
@@ -622,33 +592,90 @@ export function MedicationDetailScreen() {
         testID="medication-card-device-management"
       />
 
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "center",
-          gap: theme.spacing.sm,
-          marginTop: theme.spacing.md,
-        }}
-      >
+      {/* Bottom text buttons — stacked vertically, centered */}
+      <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
         <Button
           title="فعال‌کردن مدیریت این دارو"
-          variant="primary"
+          variant="ghost"
           onPress={() => void adoptOnThisDevice()}
           loading={adoptBusy}
           disabled={adoptBusy || !medication.is_active}
           fullWidth={false}
         />
         {!medication.is_active ? (
-          <AppText variant="bodySm" color="secondary" style={{ textAlign: "right" }}>
-            این دارو غیرفعال است و مدیریت آن روی دستگاه فعال نمی‌شود.
-          </AppText>
+          <View style={{ alignItems: "center", marginTop: theme.spacing.xs }}>
+            <AppText
+              variant="bodySm"
+              color="secondary"
+              style={{ textAlign: "center" }}
+            >
+              این دارو غیرفعال است و مدیریت آن روی دستگاه فعال نمی‌شود.
+            </AppText>
+          </View>
         ) : null}
         {adoptMessage ? (
-          <AppText variant="bodySm" color="error" style={{ textAlign: "right" }}>
-            {adoptMessage}
-          </AppText>
+          <View style={{ alignItems: "center", marginTop: theme.spacing.xs }}>
+            <AppText
+              variant="bodySm"
+              color="error"
+              style={{ textAlign: "center" }}
+            >
+              {adoptMessage}
+            </AppText>
+          </View>
         ) : null}
       </View>
     </DetailShell>
+  );
+}
+
+function DetailShell({
+  theme,
+  children,
+}: {
+  theme: AppTheme;
+  children: React.ReactNode;
+}) {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<TreatmentItemDetailRouteProp>();
+  const sectionId = route.params?.sectionId;
+  const title = sectionId ? DETAIL_TITLES[sectionId] : "جزئیات";
+
+  // Hide bottom tab navigation on detail page
+  useLayoutEffect(() => {
+    const parent = navigation.getParent();
+    parent?.setOptions({
+      tabBarStyle: { display: "none" },
+    });
+    return () => {
+      parent?.setOptions({
+        tabBarStyle: undefined,
+      });
+    };
+  }, [navigation]);
+
+  return (
+    <Screen contentPadding={0} keyboardAvoiding={false}>
+      <ScrollView
+        style={{
+          flex: 1,
+          backgroundColor: theme.colors.background.primary,
+          direction: "rtl",
+        }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing[16],
+          paddingTop: theme.spacing.md,
+          paddingBottom: theme.spacing[32],
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <MedicationSelectionHeader
+          title={title}
+          onBack={() => navigation.goBack()}
+        />
+        {children}
+      </ScrollView>
+    </Screen>
   );
 }
