@@ -328,6 +328,7 @@ export function MedicationWizardReviewScreen() {
   const dose = doseString(draft);
 
   return (
+    <React.Fragment>
     <ReminderScreenLayout
       wizardStep={7}
       topDecoration={<View style={{ height: windowHeight * 0.3, opacity: 0.18 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Svg width="100%" height="100%" viewBox="0 0 400 240" preserveAspectRatio="none">
@@ -570,6 +571,8 @@ export function MedicationWizardReviewScreen() {
         </View>
       </View>
     )}
+
+    </React.Fragment>
   );
 }
 
