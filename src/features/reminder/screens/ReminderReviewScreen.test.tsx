@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
 import { ReminderReviewScreen } from "./ReminderReviewScreen";
@@ -8,9 +8,10 @@ const mockMeasurement = jest.fn().mockResolvedValue({});
 const mockActivity = jest.fn().mockResolvedValue({});
 const mockMood = jest.fn().mockResolvedValue({});
 const mockPermission = jest.fn();
+const mockRequestPermission = jest.fn();
 jest.mock("@/src/lib/settings/notificationChannel", () => ({ readNotificationPermission: () => mockPermission() }));
-jest.mock("@/src/lib/settings/notificationsRuntime", () => ({ loadNotificationsModule: () => ({ requestPermissionsAsync: jest.fn() }) }));
-beforeEach(() => { mockMeasurement.mockClear(); mockActivity.mockClear(); mockMood.mockClear(); mockPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true }); });
+jest.mock("@/src/lib/settings/notificationsRuntime", () => ({ loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestPermission }) }));
+beforeEach(() => { mockMeasurement.mockClear(); mockActivity.mockClear(); mockMood.mockClear(); mockPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true }); mockRequestPermission.mockReset(); });
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), createNavigationContainerRef: () => ({ isReady: () => false }) }));
 jest.mock("@/src/features/treatment/hooks/useMedications", () => ({ useCreatePatientMedication: () => ({ mutateAsync: jest.fn() }), useCreateMedicationPlan: () => ({ mutateAsync: jest.fn() }) }));
@@ -31,27 +32,39 @@ it.each([
   expect(screen.getByLabelText("پیشرفت ثبت یادآور")).toBeTruthy();
 });
 
-it("rechecks permission at final submission and never creates a timed plan while denied", async () => {
-  mockPermission.mockResolvedValue({ readable: true, granted: false, canAsk: false });
-  useReminderDraftStore.setState({ draft: { targetType: "measurement", measurementDetails: { definitionId: "id", displayName: "وزن", valueType: "single", unitCode: "kg" }, recipient: { id: "me", name: "خودم" }, pattern: "daily", schedule: { times: [{ hour: 8, minute: 0 }] }, startDate: "2026-11-01" }, isInitialized: true, mode: "create" });
-  render(<ReminderReviewScreen />);
-  fireEvent.press(screen.getByText("تأیید و ثبت نهایی"));
-  await waitFor(() => expect(screen.getByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeTruthy());
-  expect(screen.getByText("باز کردن تنظیمات")).toBeTruthy();
-  expect(mockMeasurement).not.toHaveBeenCalled();
+describe.each([
+  ["denied", { readable: true, granted: false, canAsk: true }],
+  ["unreadable", { readable: false, granted: false, canAsk: false }],
+])("final submission with %s notification permission", (_status, permission) => {
+  it.each([
+    ["measurement", "measurementDetails", { definitionId: "id", displayName: "وزن", valueType: "single", unitCode: "kg" }, mockMeasurement],
+    ["activity", "activityDetails", { templateId: "id", displayName: "آب", metricType: "volume", unitCode: "لیوان" }, mockActivity],
+    ["mood", "symptomDetails", { symptomId: "id", displayName: "حال روحی" }, mockMood],
+  ] as const)("creates a timed %s plan without checking or requesting permission", async (type, key, details, mutation) => {
+    mockPermission.mockResolvedValue(permission);
+    useReminderDraftStore.setState({ draft: { targetType: type, [key]: details, recipient: { id: "me", name: "خودم" }, pattern: "daily", schedule: { times: [{ hour: 8, minute: 0 }] }, startDate: "2026-11-01" }, isInitialized: true, mode: "create" });
+    render(<ReminderReviewScreen />);
+    fireEvent.press(screen.getByText("تأیید و ثبت نهایی"));
+    await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeNull();
+    expect(mockPermission).not.toHaveBeenCalled();
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+  });
 });
 
-it.each([
-  ["activity", "activityDetails", { templateId: "id", displayName: "آب", metricType: "volume", unitCode: "لیوان" }],
-  ["mood", "symptomDetails", { symptomId: "id", displayName: "حال روحی" }],
-] as const)("blocks timed %s submission while permission is denied", async (type, key, details) => {
-  mockPermission.mockResolvedValue({ readable: true, granted: false, canAsk: false });
-  useReminderDraftStore.setState({ draft: { targetType: type, [key]: details, recipient: { id: "me", name: "خودم" }, pattern: "daily", schedule: { times: [{ hour: 8, minute: 0 }] }, startDate: "2026-11-01" }, isInitialized: true, mode: "create" });
+it("prevents duplicate plan creation when submit is tapped twice before the first response", async () => {
+  let resolveSubmission: (() => void) | undefined;
+  mockMeasurement.mockImplementationOnce(() => new Promise((resolve) => {
+    resolveSubmission = () => resolve({});
+  }));
+  useReminderDraftStore.setState({ draft: { targetType: "measurement", measurementDetails: { definitionId: "id", displayName: "وزن", valueType: "single", unitCode: "kg" }, recipient: { id: "me", name: "خودم" }, pattern: "daily", schedule: { times: [{ hour: 8, minute: 0 }] }, startDate: "2026-11-01" }, isInitialized: true, mode: "create" });
   render(<ReminderReviewScreen />);
-  fireEvent.press(screen.getByText("تأیید و ثبت نهایی"));
-  await waitFor(() => expect(screen.getByText("باز کردن تنظیمات")).toBeTruthy());
-  expect(mockActivity).not.toHaveBeenCalled();
-  expect(mockMood).not.toHaveBeenCalled();
+  act(() => {
+    fireEvent.press(screen.getByText("تأیید و ثبت نهایی"));
+    fireEvent.press(screen.getByText("تأیید و ثبت نهایی"));
+  });
+  await waitFor(() => expect(mockMeasurement).toHaveBeenCalledTimes(1));
+  await act(async () => { resolveSubmission?.(); });
 });
 
 it.each([
@@ -71,5 +84,6 @@ it.each([
   if (type === "mood") expect(payload.symptoms).toEqual([]);
   if (pattern === "weekly") expect(payload.frequency_config.days_of_week).toEqual([7, 1, 6]);
   if (pattern === "everyXDays") expect(payload.frequency_config).toMatchObject({ interval_days: 3, schedule_version: 2, reminder_times: ["08:00:00", "10:00:00"] });
-  if (pattern === "none") expect(mockPermission).not.toHaveBeenCalled();
+  expect(mockPermission).not.toHaveBeenCalled();
+  expect(mockRequestPermission).not.toHaveBeenCalled();
 });

@@ -1,5 +1,9 @@
 # SETTINGS — IMPLEMENTATION REPORT (Prompt 13)
 
+## Update — 2026-11-02
+
+The settings hub now uses the profile hub's compact group surface and row dimensions, with a destination icon on the right and a left-pointing chevron and title at the left. Hub subtitles and visual status badges were removed to keep the destinations uniform; lock, quota and unsupported-health details remain on their destination screens and are also exposed as accessibility hints on the hub. The notification settings screen reports the actual device state but temporarily does not request notification permission. The historical descriptions below predate this update.
+
 Refinement of the existing (healthy) Settings surface. Mandate: preserve the architecture,
 resolve **PD-10** (HealthConnect capability truth), improve clarity/hierarchy/truthfulness.
 Discovery-first; every claim grounded in the source tree.

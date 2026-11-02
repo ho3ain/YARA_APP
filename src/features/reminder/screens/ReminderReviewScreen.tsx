@@ -18,7 +18,6 @@ import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-import { useNotificationPermissionGate } from "../components/permissions/useNotificationPermissionGate";
 import { buildMeasurementPlanPayload } from "../engine/measurementPlanPayload";
 import { buildReminderSummary } from "../engine/reminderSummary";
 import { validateReminderDraft } from "../engine/reminderValidation";
@@ -58,8 +57,8 @@ export function ReminderReviewScreen() {
   const { mutateAsync: createSymptomPlan } = useCreateSymptomPlan();
   
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { requirePermission, permissionGate, checkingPermission } = useNotificationPermissionGate();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitInFlightRef = useRef(false);
   const attemptKeyRef = useRef<string | null>(null);
   const attemptSignatureRef = useRef<string | null>(null);
 
@@ -76,6 +75,9 @@ export function ReminderReviewScreen() {
   };
 
   const handleConfirm = async () => {
+    // React state disables the button after render; this ref also closes the
+    // gap between two rapid taps before that render takes place.
+    if (submitInFlightRef.current) return;
     if (!validation.valid) {
       // Blocked submit must explain itself (never a silent dead button).
       setSubmitError("برای ثبت، مراحل قبلی را کامل کنید.");
@@ -93,6 +95,7 @@ export function ReminderReviewScreen() {
     const planStartDate = finalDraft.startDate ?? localTodayKey();
     let submitted = false;
 
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     try {
       if (finalDraft.targetType === "medication" && finalDraft.medicationDetails) {
@@ -223,7 +226,9 @@ export function ReminderReviewScreen() {
       Toast.show({
         type: "success",
         text1: "برنامه ثبت شد",
-        text2: "به فهرست درمان شما اضافه شد.",
+        text2: finalDraft.pattern === "none"
+          ? "به فهرست درمان شما اضافه شد."
+          : "برنامه اضافه شد؛ نمایش اعلان به مجوز و تنظیمات دستگاه بستگی دارد.",
       });
       resetDraft();
       navigation.navigate(Routes.Treatment.Home);
@@ -232,6 +237,7 @@ export function ReminderReviewScreen() {
       // Human, classified copy — keep the draft so the user can retry (F3/E3).
       setSubmitError(planSubmitError(error));
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -264,9 +270,8 @@ export function ReminderReviewScreen() {
       wizardStep={draft.targetType === "medication" ? 4 : 3}
       wizardTotal={draft.targetType === "medication" ? 4 : 3}
       wizardLabel="پیشرفت ثبت یادآور"
-      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={() => { if (draft.pattern !== "none") void requirePermission(() => void handleConfirm()); else void handleConfirm(); }} loading={isSubmitting || checkingPermission} disabled={!validation.valid || isSubmitting || checkingPermission} fullWidth /></View>}
+      footer={<View style={styles.footer}>{submitError ? <ErrorBanner message={submitError} onDismiss={() => setSubmitError(null)} /> : null}<Button title="تأیید و ثبت نهایی" variant="outline" onPress={() => void handleConfirm()} loading={isSubmitting} disabled={!validation.valid || isSubmitting} fullWidth /></View>}
     >
-      {permissionGate}
       <View style={styles.hero}><View style={styles.icon}><AppIcon name={icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View><AppText variant="headingLg" weight="medium" align="center">برنامهٔ شما برای <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{name}</AppText> آمادهٔ ثبت است.</AppText></View>
       <View style={styles.card}>{rows.map(row => <View key={row.label} style={styles.row}><AppText variant="bodySm" color="secondary">{row.label}</AppText><AppText variant="bodyMd" style={styles.rowValue}>{row.value}</AppText></View>)}</View>
     </ReminderScreenLayout>

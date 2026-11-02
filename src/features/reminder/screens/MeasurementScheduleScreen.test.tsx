@@ -120,26 +120,18 @@ it("uses a separate frequency screen and cancelling keeps the previous schedule 
   expect(screen.getByLabelText("الگوی تکرار: هر روز")).toBeTruthy();
   expect(screen.getByLabelText("نوبت ۲: ۱۰:۰۰")).toBeTruthy();
 });
-it("blocks timed reminders without notification permission until the OS grant is confirmed", async () => {
-  mockPermission.mockResolvedValue({ readable: true, granted: false, canAsk: true });
+it.each([
+  ["denied", { readable: true, granted: false, canAsk: true }],
+  ["unreadable", { readable: false, granted: false, canAsk: false }],
+])("continues a timed measurement with %s notification permission without asking", async (_status, permission) => {
+  mockPermission.mockResolvedValue(permission);
   render(<MeasurementScheduleScreen onBack={jest.fn()} onContinue={mockNext} />);
   fireEvent.press(screen.getByText("ادامه"));
-  expect(await screen.findByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeTruthy();
-  expect(mockNext).not.toHaveBeenCalled();
-  mockPermission.mockResolvedValue({ readable: true, granted: true, canAsk: true });
-  fireEvent.press(screen.getByText("فعال‌سازی اعلان‌ها"));
-  await waitFor(() => expect(mockRequestPermission).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.getAllByText("ادامه")).toHaveLength(2));
-  // The dialog continues only after checking the actual OS status again.
-  fireEvent.press(screen.getAllByText("ادامه").at(-1)!);
   await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1));
-});
-it("does not misreport an unreadable permission as granted", async () => {
-  mockPermission.mockResolvedValue({ readable: false, granted: false, canAsk: false });
-  render(<MeasurementScheduleScreen onBack={jest.fn()} onContinue={mockNext} />);
-  fireEvent.press(screen.getByText("ادامه"));
-  expect(await screen.findByText(/بررسی مجوز در این نسخه/)).toBeTruthy();
-  expect(mockNext).not.toHaveBeenCalled();
+  expect(useReminderDraftStore.getState().draft.schedule?.times).toEqual([{ hour: 8, minute: 0 }]);
+  expect(screen.queryByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeNull();
+  expect(mockPermission).not.toHaveBeenCalled();
+  expect(mockRequestPermission).not.toHaveBeenCalled();
 });
 it("does not require notification permission for an on-demand plan", () => {
   mockPermission.mockResolvedValue({ readable: true, granted: false, canAsk: false });
@@ -150,6 +142,7 @@ it("does not require notification permission for an on-demand plan", () => {
   fireEvent.press(screen.getByText("ادامه"));
   expect(mockNext).toHaveBeenCalledTimes(1);
   expect(mockPermission).not.toHaveBeenCalled();
+  expect(mockRequestPermission).not.toHaveBeenCalled();
 });
 
 it.each(["activity", "mood"] as const)("uses the same 24-time schedule for %s", async (type) => {
@@ -168,4 +161,6 @@ it.each(["activity", "mood"] as const)("uses the same 24-time schedule for %s", 
   expect(useReminderDraftStore.getState().draft).toMatchObject({ pattern: "everyXDays", schedule: { everyXDays: 3 } });
   expect(useReminderDraftStore.getState().draft.schedule?.times).toHaveLength(24);
   expect(validateReminderDraft(useReminderDraftStore.getState().draft).valid).toBe(true);
+  expect(mockPermission).not.toHaveBeenCalled();
+  expect(mockRequestPermission).not.toHaveBeenCalled();
 });

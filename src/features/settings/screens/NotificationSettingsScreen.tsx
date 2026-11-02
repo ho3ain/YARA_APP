@@ -23,8 +23,6 @@ import {
   sendTestNotification,
   syncReminderChannel,
 } from "@/src/lib/settings/notificationChannel";
-import { loadNotificationsModule } from "@/src/lib/settings/notificationsRuntime";
-import { describeDeviceLimitation } from "@/src/lib/settings/deviceState";
 import type {
   BroadcastCategory,
   NotificationSettings,
@@ -38,8 +36,8 @@ import type {
  *   - account-backed switches the server obeys (channels, categories,
  *     hide-medication-name, style, repeat interval) — these change what is sent,
  *     so they are written to `notification.preferences`;
- *   - device facts (OS permission) that the app can read but never grant, shown
- *     as state with an action that opens the system settings;
+ *   - device facts (OS permission) that the app can read but never grant. During
+ *     development the screen shows the status without asking for permission;
  *   - and the Android-specific limits (exact alarm, battery optimisation) that
  *     this build cannot read at all, shown as "not readable here" with the same
  *     escape hatch, rather than as a switch whose state is a guess.
@@ -129,31 +127,7 @@ export function NotificationSettingsScreen() {
       <SettingsHeader title="اعلان‌ها و یادآور‌ها" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <SettingsGroup
-          title="دسترسی دستگاه"
-          footer={
-            permission && !permission.granted ? (
-              <Button
-                title={permission.canAsk ? "اجازهٔ اعلان را بده" : "باز کردن تنظیمات برنامه"}
-                variant="secondary"
-                onPress={async () => {
-                  if (permission.canAsk) {
-                    // Only reachable in a Development Build (in Expo Go the
-                    // gate makes `canAsk` false), so the shared lazy loader is
-                    // safe here.
-                    const { requestPermissionsAsync } = loadNotificationsModule();
-                    await requestPermissionsAsync({
-                      ios: { allowAlert: true, allowBadge: true, allowSound: true },
-                    });
-                  } else {
-                    await Linking.openSettings();
-                  }
-                  await readPermission();
-                }}
-              />
-            ) : null
-          }
-        >
+        <SettingsGroup title="دسترسی دستگاه">
           <SettingsStateRow
             label="مجوز اعلان‌ها"
             state={
@@ -191,8 +165,12 @@ export function NotificationSettingsScreen() {
           />
         </SettingsGroup>
 
-        {permission && !permission.readable ? (
-          <SettingsNote>{describeDeviceLimitation("notificationsGranted")}</SettingsNote>
+        {permission && !permission.granted ? (
+          <SettingsNote tone="warn">
+            {permission.readable
+              ? "درخواست مجوز اعلان در این مرحله غیرفعال است. ثبت یادآور به مجوز وابسته نیست، اما بدون مجوز، اعلان روی دستگاه نمایش داده نمی‌شود."
+              : "وضعیت مجوز اعلان در این نسخه قابل بررسی نیست. ثبت یادآور به آن وابسته نیست، اما نمایش اعلان روی دستگاه قابل تضمین نیست."}
+          </SettingsNote>
         ) : null}
 
         <SettingsGroup

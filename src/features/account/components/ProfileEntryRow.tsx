@@ -16,6 +16,10 @@ type Props = {
   tone?: "action" | "destructive";
   /** Compact, subtitle-free profile hub variant; details screens retain their rows. */
   compact?: boolean;
+  /** Mirror the compact row for hubs that put the destination icon on the right. */
+  compactIconOnRight?: boolean;
+  /** Optional non-visual context for state that is shown on the destination screen. */
+  accessibilityHint?: string;
 };
 
 /**
@@ -32,6 +36,8 @@ export function ProfileEntryRow({
   onPress,
   tone = "action",
   compact = false,
+  compactIconOnRight = false,
+  accessibilityHint,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
@@ -39,11 +45,30 @@ export function ProfileEntryRow({
 
   if (compact) {
     return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-        style={({ pressed }) => [styles.compactRow, pressed && styles.pressed]}>
-        <AppIcon name="ChevronRight" size={theme.icons.sm} color={theme.colors.text.tertiary} />
-        <AppText variant="bodySm" align="right" style={styles.compactText}>{title}</AppText>
-        <AppIcon name={icon} size={theme.icons.md} color={theme.colors.action.primary} />
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={accessibilityHint}
+        style={({ pressed }) => [
+          styles.compactRow,
+          compactIconOnRight && styles.fixedDirection,
+          pressed && styles.pressed,
+        ]}
+      >
+        <AppIcon
+          name={compactIconOnRight ? icon : "ChevronRight"}
+          size={compactIconOnRight ? theme.icons.md : theme.icons.sm}
+          color={compactIconOnRight ? theme.colors.action.primary : theme.colors.text.tertiary}
+        />
+        <AppText variant="bodySm" align={compactIconOnRight ? "left" : "right"} style={styles.compactText}>
+          {title}
+        </AppText>
+        <AppIcon
+          name={compactIconOnRight ? "ChevronLeft" : icon}
+          size={compactIconOnRight ? theme.icons.sm : theme.icons.md}
+          color={compactIconOnRight ? theme.colors.text.tertiary : theme.colors.action.primary}
+        />
       </Pressable>
     );
   }
@@ -53,6 +78,7 @@ export function ProfileEntryRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+      accessibilityHint={accessibilityHint}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View
@@ -104,6 +130,9 @@ export function ProfileEntryRow({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     compactRow: { flexDirection: "row-reverse", alignItems: "center", minHeight: theme.accessibility.touchTarget, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, gap: theme.spacing.md },
+    // The app uses manually mirrored rows; lock physical edges for this variant
+    // even when the device itself is configured for an RTL locale.
+    fixedDirection: { direction: "ltr" },
     compactText: { flex: 1 },
     row: {
       flexDirection: "row-reverse",

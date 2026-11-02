@@ -39,13 +39,14 @@ const mockSyncLocal = jest.fn(
   }),
 );
 
-// The OS boundary is simulated; the real permission gate still runs.
+// Verify that save/edit paths do not reach the OS permission boundary.
 const mockNotificationPermission = jest.fn(async () => ({ readable: true, granted: true, canAsk: true }));
+const mockRequestNotificationPermission = jest.fn();
 jest.mock("@/src/lib/settings/notificationChannel", () => ({
   readNotificationPermission: () => mockNotificationPermission(),
 }));
 jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
-  loadNotificationsModule: () => ({ requestPermissionsAsync: jest.fn() }),
+  loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestNotificationPermission }),
 }));
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -206,6 +207,7 @@ beforeEach(() => {
   mockQueuedOps.length = 0;
   mockLocalRecords = [];
   jest.clearAllMocks();
+  mockNotificationPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true });
   mockSyncLocal.mockResolvedValue({ localId: "local-1", state: "synced" });
   act(() => {
     useMedicationWizardStore.getState().resetWizard();
@@ -814,7 +816,8 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
   });
 
-  it("editing an existing local reminder updates that record instead of creating another", async () => {
+  it("editing an existing local reminder does not depend on notification permission", async () => {
+    mockNotificationPermission.mockResolvedValueOnce({ readable: true, granted: false, canAsk: true });
     (medicationApi.previewMedicationSchedule as jest.Mock).mockResolvedValue({
       timezone: "Asia/Tehran",
       doses: [],
@@ -842,12 +845,15 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
       ),
     );
     expect(mockLocalCreate).not.toHaveBeenCalled();
-    expect(mockSyncLocal).toHaveBeenCalledWith("local-1", undefined, {
+    await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledWith("local-1", undefined, {
       force: true,
-    });
+    }));
+    expect(mockNotificationPermission).not.toHaveBeenCalled();
+    expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
   });
 
-  it("known offline: saves the local reminder and makes no sync/API attempt", async () => {
+  it("known offline: saves the local reminder and makes no sync/API attempt or permission request", async () => {
+    mockNotificationPermission.mockResolvedValueOnce({ readable: false, granted: false, canAsk: false });
     mockIsConnected = false;
     seedWizard({});
     render(<MedicationWizardReviewScreen />);
@@ -862,5 +868,7 @@ describe("MedicationWizardReviewScreen (step 7 — backend preview + submit)", (
     expect(mockLocalRecords).toHaveLength(1);
     expect(useMedicationWizardStore.getState().isRunning).toBe(false);
     expect(mockNav.reset).toHaveBeenCalled();
+    expect(mockNotificationPermission).not.toHaveBeenCalled();
+    expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
   });
 });

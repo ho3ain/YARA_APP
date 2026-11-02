@@ -15,13 +15,14 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ reset: jest.fn(), goBack: jest.fn(), navigate: jest.fn() }),
 }));
 
-// The OS boundary is simulated; the real permission gate still runs.
+// The save flow must not consult or request notification permission.
 const mockNotificationPermission = jest.fn(async () => ({ readable: true, granted: true, canAsk: true }));
+const mockRequestNotificationPermission = jest.fn();
 jest.mock("@/src/lib/settings/notificationChannel", () => ({
   readNotificationPermission: () => mockNotificationPermission(),
 }));
 jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
-  loadNotificationsModule: () => ({ requestPermissionsAsync: jest.fn() }),
+  loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestNotificationPermission }),
 }));
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -42,6 +43,7 @@ jest.mock("@/src/lib/api/endpoints/medication", () => ({
 }));
 
 const mockSyncLocal = jest.fn();
+const mockLocalCreate = jest.fn(async (record: unknown) => record);
 jest.mock("@/src/app/state/settingsStore", () => ({
   useSettingsStore: {
     getState: () => ({ server: { timezone: "Asia/Tehran" } }),
@@ -70,7 +72,7 @@ jest.mock("../../local/localMedicationReminderStore", () => ({
     getState: () => ({
       records: [],
       hydrate: async () => undefined,
-      createRecord: async (record: unknown) => record,
+      createRecord: (record: unknown) => mockLocalCreate(record),
       applyEditedDraft: async () => ({ localId: "local-1", syncState: "pending" }),
     }),
   },
@@ -147,6 +149,7 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
   beforeEach(() => {
     mockCurrentTheme = lightTheme;
     jest.clearAllMocks();
+    mockNotificationPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true });
     mockSyncLocal.mockResolvedValue({ localId: "local-1", state: "synced" });
     act(() => {
       useMedicationWizardStore.getState().resetWizard();
@@ -168,13 +171,38 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     expect(medicationApi.createPatientMedication).not.toHaveBeenCalled();
   });
 
-  it("does not persist a timed medication when OS permission is denied", async () => {
+  it.each([
+    ["denied", { readable: true, granted: false, canAsk: true }],
+    ["unreadable", { readable: false, granted: false, canAsk: false }],
+  ])("saves and syncs a timed medication with %s permission without asking", async (_status, permission) => {
     seedReviewWizard();
-    mockNotificationPermission.mockResolvedValueOnce({ readable: true, granted: false, canAsk: false });
-    const { getByText } = render(<MedicationWizardReviewScreen />);
+    mockNotificationPermission.mockResolvedValueOnce(permission);
+    const { getByText, queryByText } = render(<MedicationWizardReviewScreen />);
     fireEvent.press(getByText("ثبت برنامه دارویی"));
-    await waitFor(() => expect(getByText("باز کردن تنظیمات")).toBeTruthy());
-    expect(mockSyncLocal).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
+    expect(mockLocalCreate).toHaveBeenCalledTimes(1);
+    expect(queryByText("اجازهٔ اعلان‌ها را فعال کنید")).toBeNull();
+    expect(mockNotificationPermission).not.toHaveBeenCalled();
+    expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockToastShow).toHaveBeenCalledWith(expect.objectContaining({
+      text2: expect.stringContaining("نمایش اعلان به مجوز"),
+    })));
+  });
+
+  it("saves only one local reminder when submit is tapped twice before the first save finishes", async () => {
+    seedReviewWizard();
+    let finishSave: (() => void) | undefined;
+    mockLocalCreate.mockImplementationOnce((record) => new Promise((resolve) => {
+      finishSave = () => resolve(record);
+    }));
+    const { getByText } = render(<MedicationWizardReviewScreen />);
+    act(() => {
+      fireEvent.press(getByText("ثبت برنامه دارویی"));
+      fireEvent.press(getByText("ثبت برنامه دارویی"));
+    });
+    await waitFor(() => expect(mockLocalCreate).toHaveBeenCalledTimes(1));
+    await act(async () => { finishSave?.(); });
+    await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
   });
 
   it("does not ask for notification permission for an as-needed plan", async () => {
@@ -184,6 +212,7 @@ describe("MedicationWizardReview (P3 — submit contract & success haptic)", () 
     fireEvent.press(getByText("ثبت برنامه دارویی"));
     await waitFor(() => expect(mockSyncLocal).toHaveBeenCalledTimes(1));
     expect(mockNotificationPermission).not.toHaveBeenCalled();
+    expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
   });
 
   it("a failed sync does NOT fire the success haptic or notifyIcon claim a cloud save", async () => {

@@ -11,7 +11,7 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { accessTokenStore } from "@/src/lib/api/client";
 import { settingsApi } from "@/src/lib/api/endpoints/settings";
@@ -50,9 +50,9 @@ jest.mock("@react-navigation/native", () => ({
     goBack: jest.fn(),
     setOptions: jest.fn(),
   }),
-  // `require` inside the factory: a jest.mock factory cannot close over the
-  // module-scope import, but it may load React itself.
-  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
+  // A jest.mock factory cannot close over the module-scope React import, so it
+  // reads the real module through Jest itself.
+  useFocusEffect: (effect: () => void) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
 }));
 
 const mockAsyncSet = jest.fn(async (..._args: unknown[]) => undefined);
@@ -69,7 +69,9 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn(async () => undefined),
 }));
 
+const mockRequestNotificationPermission = jest.fn();
 jest.mock("expo-notifications", () => ({
+  requestPermissionsAsync: (...args: unknown[]) => mockRequestNotificationPermission(...args),
   getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   setNotificationChannelAsync: jest.fn(async () => undefined),
   scheduleNotificationAsync: jest.fn(async () => "id"),
@@ -217,65 +219,62 @@ beforeEach(() => {
 });
 
 describe("SettingsHubScreen", () => {
-  it("shows the real export quota (in Persian digits) and the real lock state", async () => {
+  it("uses single-line destinations while retaining status as accessible context", async () => {
     renderScreen(<SettingsHubScreen />);
 
     expect(screen.getByText("تنظیمات")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByText("۲ خروجی")).toBeTruthy();
+      expect(screen.getByLabelText("حساب و داده‌های من").props.accessibilityHint).toBe("۲ خروجی باقی مانده است");
     });
-    expect(screen.getByText("خاموش")).toBeTruthy();
+    expect(screen.getByLabelText("امنیت و ورود").props.accessibilityHint).toBe("قفل برنامه خاموش است");
+    expect(screen.queryByText("۲ خروجی")).toBeNull();
+    expect(screen.queryByText("خاموش")).toBeNull();
+    expect(screen.queryByText("روشن/تیره، حالت سالمندان، کنتراست و حرکت")).toBeNull();
+    expect(screen.queryByText("کانال‌ها، دسته‌بندی‌ها، سبک و تکرار یادآور")).toBeNull();
   });
 
-  it("routes each row to the screen that owns the setting", async () => {
+  it("routes every destination to the screen that owns it", async () => {
     renderScreen(<SettingsHubScreen />);
     await waitFor(() => expect(api.exportStatus).toHaveBeenCalled());
 
-    fireEvent.press(screen.getByText("تم و ظاهر"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Settings.Appearance);
-
-    fireEvent.press(screen.getByText("حریم خصوصی و رضایت‌نامه‌ها"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Settings.Consents);
+    const destinations = [
+      ["تم و ظاهر", Routes.Settings.Appearance],
+      ["تنظیمات برنامه", Routes.Settings.Preferences],
+      ["اعلان‌ها و یادآور‌ها", Routes.Settings.Notifications],
+      ["امنیت و ورود", Routes.Settings.Security],
+      ["حساب و داده‌های من", Routes.Settings.Data],
+      ["حریم خصوصی و رضایت‌نامه‌ها", Routes.Settings.Consents],
+      ["اتصال‌های سلامت", Routes.Settings.Health],
+    ] as const;
+    for (const [label, route] of destinations) {
+      fireEvent.press(screen.getByLabelText(label));
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
+    }
   });
 });
 
-describe("PD-10 — the health-connections entry tells the truth at the hub", () => {
-  it("this build has no native health SDK, so the row says so before the user opens it", async () => {
+describe("health-connection state on the compact hub", () => {
+  it("keeps the unsupported state available to screen readers and opens its detail", async () => {
     renderScreen(<SettingsHubScreen />);
-
-    await waitFor(() => expect(screen.getByText("دسترسی‌ها و اتصال‌ها")).toBeTruthy());
-    expect(screen.getByText("در این نسخه غیرفعال")).toBeTruthy();
-    // The row still routes to the honest state-reporting screen.
-    fireEvent.press(screen.getByText("اتصال‌های سلامت"));
+    await waitFor(() => expect(screen.getByLabelText("اتصال‌های سلامت").props.accessibilityHint).toBe("در این نسخه غیرفعال است"));
+    expect(screen.queryByText("در این نسخه غیرفعال")).toBeNull();
+    fireEvent.press(screen.getByLabelText("اتصال‌های سلامت"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Settings.Health);
   });
 
-  it("a build that does ship the health SDK drops the disabled badge", async () => {
-    // The hub re-probes the device on focus and overwrites whatever the store
-    // held, so a SDK-equipped build is simulated at the probe itself — the
-    // same place a real build's truth would come from.
-    const deviceState = require("@/src/lib/settings/deviceState");
-    const probe = jest
-      .spyOn(deviceState, "readDeviceSettings")
-      .mockResolvedValue({
-        notificationsGranted: true,
-        exactAlarmsAllowed: null,
-        batteryOptimisationIgnored: null,
-        healthConnectorAvailable: true,
-        biometricAvailable: false,
-      });
+  it("clears the unsupported hint when a native health connector is available", async () => {
+    const deviceState = jest.requireActual<typeof import("@/src/lib/settings/deviceState")>("@/src/lib/settings/deviceState");
+    const probe = jest.spyOn(deviceState, "readDeviceSettings").mockResolvedValue({
+      notificationsGranted: true,
+      exactAlarmsAllowed: null,
+      batteryOptimisationIgnored: null,
+      healthConnectorAvailable: true,
+      biometricAvailable: false,
+    });
     try {
       renderScreen(<SettingsHubScreen />);
-
-      // Wait for the probe to be consumed, then for the badge to drop — the
-      // chain is async (focus effect → probe → store → render) and must not
-      // depend on a 1-second default being enough under load.
       await waitFor(() => expect(probe).toHaveBeenCalled(), { timeout: 8000 });
-      await waitFor(
-        () => expect(screen.queryByText("در این نسخه غیرفعال")).toBeNull(),
-        { timeout: 8000 },
-      );
-      expect(screen.getByText("اتصال‌های سلامت")).toBeTruthy();
+      await waitFor(() => expect(screen.getByLabelText("اتصال‌های سلامت").props.accessibilityHint).toBeUndefined(), { timeout: 8000 });
     } finally {
       probe.mockRestore();
     }
@@ -334,6 +333,23 @@ describe("NotificationSettingsScreen", () => {
 
     expect(screen.getAllByText("در این نسخه قابل خواندن نیست").length).toBeGreaterThan(0);
     expect(screen.getAllByText("تنظیمات دستگاه").length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [{ granted: false, readable: true, canAsk: true }, "درخواست مجوز اعلان در این مرحله غیرفعال است"],
+    [{ granted: false, readable: false, canAsk: false }, "وضعیت مجوز اعلان در این نسخه قابل بررسی نیست"],
+  ])("explains the notification limitation without offering an OS permission request", async (permission, message) => {
+    const channel = jest.requireActual<typeof import("@/src/lib/settings/notificationChannel")>("@/src/lib/settings/notificationChannel");
+    const probe = jest.spyOn(channel, "readNotificationPermission").mockResolvedValue(permission);
+    try {
+      renderScreen(<NotificationSettingsScreen />);
+      expect(await screen.findByText(new RegExp(message))).toBeTruthy();
+      expect(screen.queryByText("اجازهٔ اعلان را بده")).toBeNull();
+      expect(screen.queryByText("باز کردن تنظیمات برنامه")).toBeNull();
+      expect(mockRequestNotificationPermission).not.toHaveBeenCalled();
+    } finally {
+      probe.mockRestore();
+    }
   });
 });
 

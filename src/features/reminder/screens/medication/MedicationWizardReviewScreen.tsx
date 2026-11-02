@@ -1,11 +1,10 @@
 import { Button } from "@/src/components/ui/Button";
-import { useNotificationPermissionGate } from "../../components/permissions/useNotificationPermissionGate";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
 import Toast from "react-native-toast-message";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -135,7 +134,7 @@ export function MedicationWizardReviewScreen() {
     useMedicationWizardStore();
 
   const [submitting, setSubmitting] = useState(false);
-  const { requirePermission, permissionGate, checkingPermission } = useNotificationPermissionGate();
+  const submitInFlightRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const netInfo = useNetInfo();
 
@@ -223,7 +222,7 @@ export function MedicationWizardReviewScreen() {
     };
   }, [schedulePayload, patientId, isPrn]);
 
-  const handleSubmit = async () => {
+  const submitPlan = async () => {
     if (!canSubmit || !submission) return;
 
     const ownerUserId = useAuthStore.getState().user?.user_id;
@@ -274,7 +273,6 @@ export function MedicationWizardReviewScreen() {
       setSubmitError(
         "ذخیرهٔ برنامه روی این دستگاه ناموفق بود — برنامه ثبت نشد. فضای دستگاه را بررسی و دوباره تلاش کنید.",
       );
-      setSubmitting(false);
       return;
     }
 
@@ -305,7 +303,9 @@ export function MedicationWizardReviewScreen() {
         text1: editingLocalReminderId
           ? "برنامهٔ دارویی به‌روزرسانی شد"
           : "برنامه دارویی ثبت شد",
-        text2: "به فهرست درمان شما اضافه شد و همگام‌سازی شده است.",
+        text2: isPrn
+          ? "به فهرست درمان شما اضافه شد و همگام‌سازی شده است."
+          : "برنامه همگام شد؛ نمایش اعلان به مجوز و تنظیمات دستگاه بستگی دارد.",
       });
     } else {
       Toast.show({
@@ -322,7 +322,19 @@ export function MedicationWizardReviewScreen() {
       index: 0,
       routes: [{ name: Routes.Treatment.Home }],
     });
-    setSubmitting(false);
+  };
+
+  const handleSubmit = async () => {
+    // Preserve single-flight saves after removing the permission gate: two
+    // rapid taps must not create two local medication records.
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    try {
+      await submitPlan();
+    } finally {
+      submitInFlightRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   const med = draft.medication;
@@ -340,7 +352,6 @@ export function MedicationWizardReviewScreen() {
       title="مرور برنامه"
       footer={
         <View style={styles.footer}>
-          {permissionGate}
           {submitError && (
             <AppText color="error" variant="bodySm" style={styles.errorText}>
               {submitError}
@@ -356,9 +367,9 @@ export function MedicationWizardReviewScreen() {
                 : "ثبت برنامه دارویی"
             }
             variant="outline"
-            loading={submitting || checkingPermission}
-            disabled={!canSubmit || checkingPermission}
-            onPress={() => { if (isPrn) void handleSubmit(); else void requirePermission(() => void handleSubmit()); }}
+            loading={submitting}
+            disabled={!canSubmit}
+            onPress={() => void handleSubmit()}
             fullWidth
           />
         </View>
