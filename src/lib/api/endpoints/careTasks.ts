@@ -77,8 +77,12 @@ export const careTasksApi = {
   get: (id: string) =>
     apiClient.get<CareTask>(`${CARE_TASKS_PREFIX}/${id}`).then((r) => r.data),
 
-  create: (body: CreateCareTaskBody) =>
-    apiClient.post<CareTask>(CARE_TASKS_PREFIX, body).then((r) => r.data),
+  create: (body: CreateCareTaskBody, idempotencyKey?: string) =>
+    apiClient
+      .post<CareTask>(CARE_TASKS_PREFIX, body, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
 
   update: (
     id: string,
@@ -93,8 +97,12 @@ export const careTasksApi = {
       })
       .then((r) => r.data),
 
-  complete: (id: string) =>
-    apiClient.post<CareTask>(`${CARE_TASKS_PREFIX}/${id}/complete`, {}).then((r) => r.data),
+  complete: (id: string, idempotencyKey?: string) =>
+    apiClient
+      .post<CareTask>(`${CARE_TASKS_PREFIX}/${id}/complete`, {}, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
 
   cancel: (id: string) =>
     apiClient.post<CareTask>(`${CARE_TASKS_PREFIX}/${id}/cancel`, {}).then((r) => r.data),

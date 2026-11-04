@@ -93,6 +93,24 @@ export function CareNetworkHomeScreen() {
             />
             <Spacer size={12} />
             <Button
+              title="تقویم مشترک مراقبت"
+              onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="Calendar"
+            />
+            <Spacer size={12} />
+            <Button
+              title="انتقال مسئولیت مراقبت"
+              onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="ArrowLeftRight"
+            />
+            <Spacer size={12} />
+            <Button
               title="گزارش مراقبت"
               onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
               variant="outline"

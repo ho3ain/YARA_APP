@@ -21,6 +21,7 @@ import {
   useConnection,
   useRevokeConnection,
 } from "../hooks/useConnections";
+import { useSetNotificationMute } from "../hooks/useCareTasks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { CONNECTION_PERMISSIONS, CONNECTION_STATUS_LABELS } from "../constants/connectionTypes";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
@@ -39,6 +40,7 @@ export function ConnectionDetailScreen() {
 
   const { data: connection, isLoading, isError, refetch } = useConnection(connectionId);
   const revoke = useRevokeConnection();
+  const setMute = useSetNotificationMute();
   const [error, setError] = useState<string | null>(null);
 
   const handleRevoke = () => {
@@ -174,6 +176,24 @@ export function ConnectionDetailScreen() {
 
         <Spacer size={24} />
 
+        <Button
+          title={
+            connection.notification_muted
+              ? "فعال‌کردن اعلان‌های این رابطه"
+              : "بی‌صدا کردن اعلان‌های این رابطه"
+          }
+          onPress={() =>
+            void setMute.mutateAsync({
+              connectionId,
+              muted: !connection.notification_muted,
+            })
+          }
+          variant="outline"
+          fullWidth
+          leftIcon={connection.notification_muted ? "BellOff" : "Bell"}
+          loading={setMute.isPending}
+        />
+        <Spacer size={12} />
         <Button
           title="تاریخچهٔ رابطه و دسترسی"
           onPress={() =>

@@ -75,6 +75,10 @@ export type Connection = {
   revoked_at: string | null;
   /** Spec §10.3 — set when the invitation carried duration_days. */
   expires_at?: string | null;
+  /** Party-only identity projection: the other party's display name. */
+  counterparty_display_name?: string | null;
+  /** Caller's per-relationship notification mute (detail responses). */
+  notification_muted?: boolean;
 };
 
 export type ConnectionListResponse = {

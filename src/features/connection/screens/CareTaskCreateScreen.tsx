@@ -15,6 +15,10 @@ import { Input } from "@/src/components/ui/Input";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useNetInfo } from "@react-native-community/netinfo";
+import { v4 as uuidv4 } from "uuid";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import type { CareTaskPriority } from "@/src/lib/api/endpoints/careTasks";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useCreateCareTask } from "../hooks/useCareTasks";
@@ -46,6 +50,8 @@ export function CareTaskCreateScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const create = useCreateCareTask();
+  const netInfo = useNetInfo();
+  const myUserId = useAccountStore((s) => s.accountInfo?.userId);
 
   const submit = async () => {
     setError(null);
@@ -53,18 +59,31 @@ export function CareTaskCreateScreen() {
       setError("عنوان وظیفه را بنویسید.");
       return;
     }
-    try {
-      await create.mutateAsync({
-        patient_id: route.params.patientId,
-        title: title.trim(),
-        description: description.trim() || undefined,
-        priority,
-        due_at:
-          dueDays === null
-            ? undefined
-            : new Date(Date.now() + dueDays * 86_400_000).toISOString(),
-        patient_confirmation_required: needsConfirm,
+    const body = {
+      patient_id: route.params.patientId,
+      title: title.trim(),
+      description: description.trim() || undefined,
+      priority,
+      due_at:
+        dueDays === null
+          ? undefined
+          : new Date(Date.now() + dueDays * 86_400_000).toISOString(),
+      patient_confirmation_required: needsConfirm,
+    };
+    // Offline: queue durably (server idempotency makes replay safe) and
+    // tell the user it will sync — never pretend it already saved.
+    if (netInfo.isConnected === false) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "CREATE_CARE_TASK",
+        payload: { body },
+        idempotencyKey: uuidv4(),
       });
+      setError("آفلاین هستید؛ وظیفه در صف همگام‌سازی ذخیره شد و با اتصال اینترنت ساخته می‌شود.");
+      return;
+    }
+    try {
+      await create.mutateAsync(body);
       navigation.goBack();
     } catch (err) {
       setError(connectionErrorToMessage(err, "ساخت وظیفه انجام نشد."));

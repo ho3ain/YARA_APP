@@ -320,6 +320,8 @@ export type CareNetworkStackParamList = {
   [Routes.CareNetwork.Activity]: { connectionId: string };
   [Routes.CareNetwork.Report]: undefined;
   [Routes.CareNetwork.NotificationSettings]: undefined;
+  [Routes.CareNetwork.Handovers]: undefined;
+  [Routes.CareNetwork.Calendar]: undefined;
 };
 
 // ============== Companion / Care Circle (spec §3, §5 pages 9/10/15/16) ==============
@@ -328,6 +330,8 @@ export type CompanionStackParamList = {
   [Routes.Companion.Home]: undefined;
   [Routes.Companion.Tasks]: undefined;
   [Routes.Companion.Report]: undefined;
+  [Routes.Companion.Handovers]: undefined;
+  [Routes.Companion.Calendar]: undefined;
 };
 
 export type MainTabParamList = {

@@ -19,6 +19,9 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useNetInfo } from "@react-native-community/netinfo";
+import { v4 as uuidv4 } from "uuid";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import type { CompanionStackParamList } from "@/src/navigation/types";
 import { useCareContextStore } from "@/src/features/connection/state/careContextStore";
 import {
@@ -43,6 +46,7 @@ export function CompanionTasksScreen() {
   const styles = makeStyles(theme);
   const context = useCareContextStore((s) => s.context);
   const myUserId = useAccountStore((s) => s.accountInfo?.userId);
+  const netInfo = useNetInfo();
   const [ended, setEnded] = useState(false);
 
   const patientId = context.mode === "companion" ? context.patientId : undefined;
@@ -71,6 +75,15 @@ export function CompanionTasksScreen() {
   const others = items.filter((t) => t.assigned_to_user_id !== myUserId);
 
   const doComplete = async (id: string) => {
+    if (netInfo.isConnected === false) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "COMPLETE_CARE_TASK",
+        payload: { taskId: id },
+        idempotencyKey: uuidv4(),
+      });
+      return;
+    }
     try {
       await complete.mutateAsync(id);
     } catch (err) {

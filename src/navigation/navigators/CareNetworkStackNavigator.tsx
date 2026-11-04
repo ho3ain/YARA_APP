@@ -33,6 +33,8 @@ import {
   ConnectionActivityScreen,
   CareReportScreen,
   CareNotificationSettingsScreen,
+  CareHandoversScreen,
+  CareCalendarScreen,
 } from "@/src/features/connection/screens";
 
 const Stack = createNativeStackNavigator<CareNetworkStackParamList>();
@@ -91,6 +93,14 @@ export function CareNetworkStackNavigator() {
       <Stack.Screen
         name={Routes.CareNetwork.NotificationSettings}
         component={CareNotificationSettingsScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Handovers}
+        component={CareHandoversScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Calendar}
+        component={CareCalendarScreen}
       />
       <Stack.Screen
         name={Routes.CareNetwork.Detail}

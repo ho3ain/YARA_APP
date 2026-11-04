@@ -12,4 +12,6 @@ export { progressApi } from "./progress";
 export { notificationApi } from "./notification";
 export { settingsApi } from "./settings";
 export { careTasksApi } from "./careTasks";
+export { careHandoversApi } from "./careHandovers";
+export type { CareHandover, CareTeamMember } from "./careHandovers";
 export type { CareTask, CareTaskListResponse, CreateCareTaskBody } from "./careTasks";

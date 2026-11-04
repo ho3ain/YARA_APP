@@ -17,6 +17,8 @@ import {
   CompanionReportScreen,
   CompanionTasksScreen,
   SupportedPeopleScreen,
+  CompanionHandoversScreen,
+  CompanionCalendarScreen,
 } from "@/src/features/companion/screens";
 
 const Stack = createNativeStackNavigator<CompanionStackParamList>();
@@ -32,6 +34,8 @@ export function CompanionStackNavigator() {
       <Stack.Screen name={Routes.Companion.Home} component={CompanionHomeScreen} />
       <Stack.Screen name={Routes.Companion.Tasks} component={CompanionTasksScreen} />
       <Stack.Screen name={Routes.Companion.Report} component={CompanionReportScreen} />
+      <Stack.Screen name={Routes.Companion.Handovers} component={CompanionHandoversScreen} />
+      <Stack.Screen name={Routes.Companion.Calendar} component={CompanionCalendarScreen} />
     </Stack.Navigator>
   );
 }

@@ -8,17 +8,20 @@
  */
 
 import { careTasksApi } from "./careTasks";
+import { careHandoversApi } from "./careHandovers";
 import { connectionApi } from "./connection";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
+const mockPut = jest.fn();
 
 jest.mock("@/src/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => mockGet(...args),
     post: (...args: unknown[]) => mockPost(...args),
     patch: (...args: unknown[]) => mockPatch(...args),
+    put: (...args: unknown[]) => mockPut(...args),
   },
 }));
 
@@ -26,6 +29,7 @@ beforeEach(() => {
   mockGet.mockReset();
   mockPost.mockReset();
   mockPatch.mockReset();
+  mockPut.mockReset();
 });
 
 describe("care tasks", () => {
@@ -41,10 +45,11 @@ describe("care tasks", () => {
   it("creates with the documented body (no reminder fields invented)", async () => {
     mockPost.mockResolvedValue({ data: { id: "t-1" } });
     await careTasksApi.create({ patient_id: "p-1", title: "تهیه دارو" });
-    expect(mockPost).toHaveBeenCalledWith("/care-tasks", {
-      patient_id: "p-1",
-      title: "تهیه دارو",
-    });
+    expect(mockPost).toHaveBeenCalledWith(
+      "/care-tasks",
+      { patient_id: "p-1", title: "تهیه دارو" },
+      { headers: {} },
+    );
   });
 
   it("assign/complete/cancel/confirm hit the action routes", async () => {
@@ -54,7 +59,7 @@ describe("care tasks", () => {
       assigned_to_user_id: "user-2",
     });
     await careTasksApi.complete("t-1");
-    expect(mockPost).toHaveBeenCalledWith("/care-tasks/t-1/complete", {});
+    expect(mockPost).toHaveBeenCalledWith("/care-tasks/t-1/complete", {}, { headers: {} });
     await careTasksApi.cancel("t-1");
     expect(mockPost).toHaveBeenCalledWith("/care-tasks/t-1/cancel", {});
     await careTasksApi.confirm("t-1");
@@ -71,5 +76,41 @@ describe("connection activity (spec §10.1)", () => {
     expect(mockGet).toHaveBeenCalledWith("/connections/c-1/activity", {
       params: { page: 2, limit: 20 },
     });
+  });
+});
+
+describe("care handovers + notification mute (launch completion)", () => {
+  it("handover create/acknowledge/decline/team hit the documented routes", async () => {
+    mockPost.mockResolvedValue({ data: { id: "h-1", status: "pending" } });
+    mockGet.mockResolvedValue({ data: [] });
+
+    await careHandoversApi.create({
+      patient_id: "p-1",
+      to_user_id: "u-2",
+      summary: "پایدار",
+    });
+    expect(mockPost).toHaveBeenCalledWith("/care-handovers", {
+      patient_id: "p-1",
+      to_user_id: "u-2",
+      summary: "پایدار",
+    });
+
+    await careHandoversApi.acknowledge("h-1");
+    expect(mockPost).toHaveBeenCalledWith("/care-handovers/h-1/acknowledge", {});
+    await careHandoversApi.decline("h-1");
+    expect(mockPost).toHaveBeenCalledWith("/care-handovers/h-1/decline", {});
+    await careHandoversApi.team("p-1");
+    expect(mockGet).toHaveBeenCalledWith("/care-handovers/team", {
+      params: { patient_id: "p-1" },
+    });
+  });
+
+  it("setNotificationMute PUTs the boolean", async () => {
+    mockPut.mockResolvedValue({ data: { muted: true } });
+    const result = await connectionApi.setNotificationMute("c-1", true);
+    expect(mockPut).toHaveBeenCalledWith("/connections/c-1/notification-mute", {
+      muted: true,
+    });
+    expect(result).toEqual({ muted: true });
   });
 });

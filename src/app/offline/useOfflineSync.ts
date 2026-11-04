@@ -11,6 +11,7 @@ import { reminderApi } from '@/src/lib/api/endpoints/reminder';
 import { measurementApi } from '@/src/lib/api/endpoints/measurement';
 import { activityApi } from '@/src/lib/api/endpoints/activity';
 import { symptomApi } from '@/src/lib/api/endpoints/symptom';
+import { careTasksApi } from "@/src/lib/api/endpoints/careTasks";
 import { medicationApi } from '@/src/lib/api/endpoints/medication';
 import { submitMedicationWizardSubmission } from '@/src/features/reminder/engine/medicationWizardSubmit';
 import { useQueryClient } from '@tanstack/react-query';
@@ -128,6 +129,13 @@ export function useOfflineSync() {
           if (op.occurrenceId) {
             await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
           }
+        } else if (op.action === "CREATE_CARE_TASK") {
+          // Care-task create is idempotent server-side (Idempotency-Key),
+          // so replaying after a partial failure resolves to the original
+          // task instead of a duplicate.
+          await careTasksApi.create(op.payload.body, op.idempotencyKey);
+        } else if (op.action === "COMPLETE_CARE_TASK") {
+          await careTasksApi.complete(op.payload.taskId, op.idempotencyKey);
         } else if (op.action === "CREATE_MEDICATION_WIZARD_PLAN") {
           // Replay the exact serialized wizard submission. Endpoint-scoped
           // keys make a partially completed replay safe to run again.

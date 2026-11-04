@@ -31,8 +31,12 @@ type AppTheme = ReturnType<typeof useAppTheme>;
 type Nav = NativeStackNavigationProp<CompanionStackParamList, "Companion.People">;
 
 export function supportedLabel(connection: Connection): string {
-  // The connection payload deliberately carries no patient name (identity
-  // is minimized server-side); the label is relational, never invented.
+  // The server projects the counterparty's display name onto party-only
+  // connection responses (the parties exchanged identity at invitation
+  // time). Fall back to a relational label — never invent a name.
+  if (connection.counterparty_display_name) {
+    return connection.counterparty_display_name;
+  }
   return connection.connection_type === "caregiver"
     ? "بیمار تحت پوشش شما"
     : "فرد تحت پوشش شما";

@@ -230,6 +230,8 @@ export const Routes = {
     Activity: "CareNetwork.Activity",
     Report: "CareNetwork.Report",
     NotificationSettings: "CareNetwork.NotificationSettings",
+    Handovers: "CareNetwork.Handovers",
+    Calendar: "CareNetwork.Calendar",
   },
 
   /**
@@ -242,6 +244,8 @@ export const Routes = {
     Home: "Companion.Home",
     Tasks: "Companion.Tasks",
     Report: "Companion.Report",
+    Handovers: "Companion.Handovers",
+    Calendar: "Companion.Calendar",
   },
 } as const;
 

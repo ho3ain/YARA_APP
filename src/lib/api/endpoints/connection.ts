@@ -127,6 +127,12 @@ export const connectionApi = {
       .delete<{ message: string }>(`${CONNECTION_PREFIX}/${id}`)
       .then((r) => r.data),
 
+  /** PUT /connections/{id}/notification-mute — silence this relationship's lifecycle notifications (caller only) */
+  setNotificationMute: (id: string, muted: boolean) =>
+    apiClient
+      .put<{ muted: boolean }>(`${CONNECTION_PREFIX}/${id}/notification-mute`, { muted })
+      .then((r) => r.data),
+
   /** GET /connections/{id}/activity — relationship history (spec §10.1; parties only) */
   getActivity: (id: string, page = 1, limit = 20) =>
     apiClient

@@ -112,6 +112,14 @@ export function CompanionHomeScreen() {
             </Pressable>
           ))}
 
+        <Pressable style={styles.linkRow} onPress={() => navigation.navigate(Routes.Companion.Calendar)}>
+          <AppText variant="bodyMd">تقویم مشترک مراقبت</AppText>
+        </Pressable>
+
+        <Pressable style={styles.linkRow} onPress={() => navigation.navigate(Routes.Companion.Handovers)}>
+          <AppText variant="bodyMd">انتقال مسئولیت مراقبت</AppText>
+        </Pressable>
+
         <Pressable style={styles.linkRow} onPress={() => navigation.navigate(Routes.Companion.Report)}>
           <AppText variant="bodyMd">گزارش پیشرفت بیمار</AppText>
         </Pressable>

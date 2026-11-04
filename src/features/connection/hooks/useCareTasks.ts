@@ -16,6 +16,10 @@ import type {
   ListCareTasksParams,
 } from "@/src/lib/api/endpoints/careTasks";
 
+// ============== Care Handover (launch completion) ==============
+import { careHandoversApi } from "@/src/lib/api/endpoints";
+import type { CareHandover } from "@/src/lib/api/endpoints/careHandovers";
+
 const TASKS_KEY = "care-tasks";
 
 export function useCareTasks(params: ListCareTasksParams, enabled = true) {
@@ -77,5 +81,59 @@ export function useConnectionActivity(
     queryKey: ["connection", connectionId, "activity", page],
     queryFn: () => connectionApi.getActivity(connectionId!, page, 20),
     enabled: !!connectionId,
+  });
+}
+
+const HANDOVERS_KEY = "care-handovers";
+
+export function useCareTeam(patientId: string | undefined) {
+  return useQuery({
+    queryKey: [HANDOVERS_KEY, "team", patientId],
+    queryFn: () => careHandoversApi.team(patientId!),
+    enabled: !!patientId,
+  });
+}
+
+export function useCareHandovers(patientId: string | undefined) {
+  return useQuery({
+    queryKey: [HANDOVERS_KEY, patientId],
+    queryFn: () => careHandoversApi.list(patientId!),
+    enabled: !!patientId,
+  });
+}
+
+export function useCreateCareHandover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      patient_id: string;
+      to_user_id: string;
+      summary: string;
+      open_items?: string;
+    }) => careHandoversApi.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [HANDOVERS_KEY] }),
+  });
+}
+
+export function useRespondCareHandover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; accept: boolean }): Promise<CareHandover> =>
+      input.accept
+        ? careHandoversApi.acknowledge(input.id)
+        : careHandoversApi.decline(input.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [HANDOVERS_KEY] }),
+  });
+}
+
+export function useSetNotificationMute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { connectionId: string; muted: boolean }) =>
+      connectionApi.setNotificationMute(input.connectionId, input.muted),
+    onSuccess: (_data, input) => {
+      qc.invalidateQueries({ queryKey: ["connection", "detail", input.connectionId] });
+      qc.invalidateQueries({ queryKey: ["connection"] });
+    },
   });
 }
