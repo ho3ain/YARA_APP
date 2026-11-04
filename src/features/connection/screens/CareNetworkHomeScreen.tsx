@@ -81,6 +81,38 @@ export function CareNetworkHomeScreen() {
 
         <Spacer size={24} />
 
+        {isPatient && connections.length > 0 ? (
+          <>
+            <Button
+              title="وظایف مراقبتی"
+              onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="ListChecks"
+            />
+            <Spacer size={12} />
+            <Button
+              title="گزارش مراقبت"
+              onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="FileText"
+            />
+            <Spacer size={12} />
+            <Button
+              title="تنظیمات اعلان حلقهٔ مراقبت"
+              onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
+              variant="outline"
+              fullWidth
+              size="lg"
+              leftIcon="Bell"
+            />
+            <Spacer size={24} />
+          </>
+        ) : null}
+
         {/* V1 exposes caregiver creation; the accept side is generic — a
             patient can receive a doctor's/pharmacy's request code too. */}
         <Button

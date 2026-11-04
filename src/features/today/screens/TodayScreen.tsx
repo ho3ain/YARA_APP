@@ -22,6 +22,7 @@ import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatment
 import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
+import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
 import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
@@ -310,6 +311,8 @@ export function TodayScreen() {
           />
         </View>
       ) : null}
+
+      <CompanionEntryCard />
 
       <PersianWeekCalendar
         selectedDate={selectedDate}

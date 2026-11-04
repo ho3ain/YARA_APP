@@ -138,6 +138,12 @@ jest.mock("../../notifications/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: 2, refetch: jest.fn() }),
 }));
 
+// Care Circle entry card: no supported people in these fixtures, so the
+// card must not render (its own behaviour is covered by its module tests).
+jest.mock("@/src/features/connection/hooks/useConnections", () => ({
+  useConnections: () => ({ data: { items: [] }, isPending: false, isError: false }),
+}));
+
 jest.mock("@/src/navigation/navigationRef", () => ({
   navigationRef: { navigate: jest.fn() },
 }));

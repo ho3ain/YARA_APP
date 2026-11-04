@@ -32,6 +32,21 @@ import { apiClient } from "../client";
 const CONNECTION_REQUEST_PREFIX = "/connection-requests";
 const CONNECTION_PREFIX = "/connections";
 
+export interface ConnectionActivityItem {
+  event: string;
+  actor_account_id: string;
+  timestamp: string;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface ConnectionActivityResponse {
+  items: ConnectionActivityItem[];
+  total: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
 export const connectionApi = {
   // ============== ConnectionRequest ==============
   /** POST /connection-requests */
@@ -110,5 +125,13 @@ export const connectionApi = {
   revoke: (id: string) =>
     apiClient
       .delete<{ message: string }>(`${CONNECTION_PREFIX}/${id}`)
+      .then((r) => r.data),
+
+  /** GET /connections/{id}/activity — relationship history (spec §10.1; parties only) */
+  getActivity: (id: string, page = 1, limit = 20) =>
+    apiClient
+      .get<ConnectionActivityResponse>(`${CONNECTION_PREFIX}/${id}/activity`, {
+        params: { page, limit },
+      })
       .then((r) => r.data),
 };

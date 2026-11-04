@@ -7,7 +7,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -37,6 +37,10 @@ export function ConnectionPermissionsScreen() {
   const [permissions, setPermissions] = useState<ConnectionPermission[]>(
     DEFAULT_CONNECTION_PERMISSIONS,
   );
+  // Spec §10.3 — relationship validity. Security and the patient's control
+  // are never paywalled; duration is simply how long this grant lasts
+  // unless the patient ends it sooner.
+  const [durationDays, setDurationDays] = useState<number | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   const handleCreate = async () => {
@@ -50,6 +54,7 @@ export function ConnectionPermissionsScreen() {
         connection_type: "caregiver",
         target_type: "patient",
         requested_permissions: permissions,
+        duration_days: durationDays,
       });
       navigation.replace(Routes.CareNetwork.Code, {
         connectionRequestId: result.id,
@@ -88,6 +93,42 @@ export function ConnectionPermissionsScreen() {
           />
         </View>
 
+        <Spacer size={24} />
+
+        <AppText variant="bodyMd" weight="medium">
+          مدت اعتبار این رابطه
+        </AppText>
+        <AppText variant="bodySm" color="secondary">
+          هر وقت بخواهید می‌توانید زودتر پایانش دهید؛ مدت اعتبار فقط یک سقف
+          خودکار است.
+        </AppText>
+        <Spacer size={8} />
+        <View style={styles.durationRow}>
+          {[
+            { days: undefined, label: "بدون انقضا" },
+            { days: 30, label: "۳۰ روز" },
+            { days: 90, label: "۹۰ روز" },
+            { days: 180, label: "۱۸۰ روز" },
+            { days: 365, label: "یک سال" },
+          ].map((o) => (
+            <Pressable
+              key={o.label}
+              style={[
+                styles.durationChip,
+                durationDays === o.days && styles.durationChipActive,
+              ]}
+              onPress={() => setDurationDays(o.days)}
+            >
+              <AppText
+                variant="bodySm"
+                color={durationDays === o.days ? "inverse" : "primary"}
+              >
+                {o.label}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+
         <Spacer size={32} />
 
         <Button
@@ -114,5 +155,21 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       overflow: "hidden",
+    },
+    durationRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+    },
+    durationChip: {
+      borderWidth: 1,
+      borderColor: theme.colors.border.primary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    durationChipActive: {
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
     },
   });

@@ -86,6 +86,10 @@ export function ProfileHomeScreen() {
     () => navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.Home }),
     [],
   );
+  const openCompanion = useCallback(
+    () => navigationRef.navigate(Routes.Root.Companion, { screen: Routes.Companion.People }),
+    [],
+  );
   const openMyJourneys = useCallback(
     () => navigationRef.navigate(Routes.Root.Content, { screen: Routes.Content.Journeys }),
     [],
@@ -184,6 +188,12 @@ export function ProfileHomeScreen() {
               icon="Users"
               title="مراقبان من"
               onPress={openCaregivers}
+            />
+            <ProfileEntryRow
+              compact
+              icon="HeartHandshake"
+              title="مراقبت از دیگران"
+              onPress={openCompanion}
             />
             <ProfileEntryRow
               compact

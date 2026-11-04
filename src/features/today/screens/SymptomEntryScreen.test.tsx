@@ -275,15 +275,19 @@ describe("SymptomEntryScreen — per-symptom severity progress", () => {
 });
 
 describe("SymptomEntryScreen — incomplete-entry warnings and single submit", () => {
-  it("warns about missing symptoms only, and about both when everything is empty", () => {
+  it("saves a mood-only entry directly (Q18: mood is an independent record)", async () => {
     render(<SymptomEntryScreen />);
 
-    // Mood only → the symptom warning, not the mood one.
+    // Mood only → no warning dialog; the entry saves as-is with empty items.
     fireEvent.press(screen.getByLabelText("حال: خوب"));
     fireEvent.press(screen.getByLabelText("ذخیره ثبت حال و علائم"));
-    expect(screen.getByText(/علامتی انتخاب نشده است/)).toBeTruthy();
-    fireEvent.press(screen.getByText("بازگشت و تکمیل"));
-    expect(mockLogSymptom).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(mockLogSymptom).toHaveBeenCalledTimes(1));
+    expect(mockLogSymptom.mock.calls[0][0].record).toMatchObject({
+      items: [],
+    });
+    expect(mockLogSymptom.mock.calls[0][0].record.mood_score).not.toBeNull();
+    expect(screen.queryByText(/علامتی انتخاب نشده است/)).toBeNull();
   });
 
   it("warns about both when neither mood nor symptoms were chosen", () => {

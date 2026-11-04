@@ -346,6 +346,14 @@ export function SymptomEntryScreen() {
 
   const handleSavePress = useCallback(() => {
     if (noteTooLong || saveInFlightRef.current || logSymptom.isPending) return;
+    // Q18: a mood-only entry is a complete, independent record (the backend
+    // stores it without symptoms), so it saves directly. The confirmation
+    // dialog remains only for "nothing selected" and "symptoms without
+    // mood" (mood stays optional there, as before).
+    if (moodScore !== null && selectedSymptoms.length === 0) {
+      void performSave();
+      return;
+    }
     if (moodScore === null || selectedSymptoms.length === 0) {
       setWarningVisible(true);
       return;

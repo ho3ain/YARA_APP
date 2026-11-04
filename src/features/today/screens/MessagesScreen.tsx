@@ -11,6 +11,7 @@ import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
 import Toast from "react-native-toast-message";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
+import { navigationRef } from "@/src/navigation/navigationRef";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -46,6 +47,18 @@ export function MessagesScreen() {
   }, [data]);
 
   const handlePressNotification = (item: NotificationEntity) => {
+    // Care Circle lifecycle events (spec §5 page 11) deep-link to the care
+    // network; the server metadata carries only category/event/entity_id.
+    const meta = item.metadata as { category?: string } | null;
+    if (meta?.category === "care_circle") {
+      if (!item.read_at && item.status !== "READ" && isConnected) {
+        markAsReadMutation.mutate(item.notification_id);
+      }
+      navigationRef.navigate(Routes.Root.CareNetwork, {
+        screen: Routes.CareNetwork.Home,
+      } as never);
+      return;
+    }
     // Determine read status mapped correctly from backend nullability or string enum safely
     const isUnread = !item.read_at && item.status !== 'READ';
     

@@ -27,6 +27,12 @@ import {
   EditConnectionPermissionsScreen,
   EnterConnectionCodeScreen,
   ScanConnectionQRScreen,
+  CareTasksScreen,
+  CareTaskCreateScreen,
+  CareTaskDetailScreen,
+  ConnectionActivityScreen,
+  CareReportScreen,
+  CareNotificationSettingsScreen,
 } from "@/src/features/connection/screens";
 
 const Stack = createNativeStackNavigator<CareNetworkStackParamList>();
@@ -61,6 +67,30 @@ export function CareNetworkStackNavigator() {
       <Stack.Screen
         name={Routes.CareNetwork.Confirmation}
         component={ConnectionConfirmationScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Tasks}
+        component={CareTasksScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.TaskCreate}
+        component={CareTaskCreateScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.TaskDetail}
+        component={CareTaskDetailScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Activity}
+        component={ConnectionActivityScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Report}
+        component={CareReportScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.NotificationSettings}
+        component={CareNotificationSettingsScreen}
       />
       <Stack.Screen
         name={Routes.CareNetwork.Detail}

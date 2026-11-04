@@ -31,6 +31,8 @@ export type CreateConnectionRequestBody = {
   connection_type: ConnectionType;
   target_type: "patient";
   requested_permissions: ConnectionPermission[];
+  /** Spec §10.3 — relationship validity in days (1..365); omit = no expiry. */
+  duration_days?: number;
 };
 
 export type ConnectionRequestResponse = {
@@ -71,6 +73,8 @@ export type Connection = {
   status: ConnectionStatus;
   created_at: string;
   revoked_at: string | null;
+  /** Spec §10.3 — set when the invitation carried duration_days. */
+  expires_at?: string | null;
 };
 
 export type ConnectionListResponse = {

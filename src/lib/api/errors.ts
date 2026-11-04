@@ -22,7 +22,16 @@ export type ApiErrorCode =
   | "SERVICE_UNAVAILABLE"
   | "NETWORK_ERROR"
   | "TIMEOUT"
-  | "UNKNOWN_ERROR";
+  | "UNKNOWN_ERROR"
+  // Care Circle domain codes (backend AllExceptionsFilter promotes the
+  // domain `error_code` to `code`; spec §9 maps each to a distinct state).
+  | "PERMISSION_REVOKED"
+  | "CONSENT_WITHDRAWN"
+  | "CONSENT_POLICY_CHANGED"
+  | "CONSENT_SCOPE_CHANGED"
+  | "CONNECTION_PERMISSION_NOT_ALLOWED"
+  | "SUBJECT_ACCESS_DENIED"
+  | "RELATIONSHIP_AMBIGUOUS";
 
 export type ErrorResponseBody = {
   code: ApiErrorCode;

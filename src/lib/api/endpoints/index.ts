@@ -11,3 +11,5 @@ export { symptomApi } from "./symptom";
 export { progressApi } from "./progress";
 export { notificationApi } from "./notification";
 export { settingsApi } from "./settings";
+export { careTasksApi } from "./careTasks";
+export type { CareTask, CareTaskListResponse, CreateCareTaskBody } from "./careTasks";

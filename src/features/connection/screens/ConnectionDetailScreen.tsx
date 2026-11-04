@@ -134,6 +134,13 @@ export function ConnectionDetailScreen() {
           <AppText variant="bodyMd">
             {new Date(connection.created_at).toLocaleString("fa-IR")}
           </AppText>
+          {connection.expires_at ? (
+            <AppText variant="bodySm" color="secondary">
+              پایان خودکار اعتبار:{" "}
+              {new Date(connection.expires_at).toLocaleDateString("fa-IR")} —
+              هر وقت بخواهید می‌توانید زودتر پایانش دهید.
+            </AppText>
+          ) : null}
 
           {connection.revoked_at ? (
             <>
@@ -166,6 +173,19 @@ export function ConnectionDetailScreen() {
         </Card>
 
         <Spacer size={24} />
+
+        <Button
+          title="تاریخچهٔ رابطه و دسترسی"
+          onPress={() =>
+            navigation.navigate(Routes.CareNetwork.Activity, {
+              connectionId,
+            })
+          }
+          variant="outline"
+          fullWidth
+          leftIcon="History"
+        />
+        <Spacer size={12} />
 
         {!isRevoked ? (
           <>

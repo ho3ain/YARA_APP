@@ -52,6 +52,7 @@ import { AccountStackNavigator } from "./AccountStackNavigator";
 import { AuthNavigator } from "./AuthNavigator";
 import { BottomTabsNavigator } from "./BottomTabsNavigator";
 import { CareNetworkStackNavigator } from "./CareNetworkStackNavigator";
+import { CompanionStackNavigator } from "./CompanionStackNavigator";
 import { ContentStackNavigator } from "./ContentStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
@@ -155,6 +156,10 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.CareNetwork}
             component={CareNetworkStackNavigator}
+          />
+          <Stack.Screen
+            name={Routes.Root.Companion}
+            component={CompanionStackNavigator}
           />
           {/*
             Content is a full-screen flow reached from Today's «برای شما» module and from

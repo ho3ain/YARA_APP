@@ -48,6 +48,8 @@ export const Routes = {
     Pin: "Root.Pin",
     Account: "Root.Account",
     CareNetwork: "Root.CareNetwork",
+    /** Care Circle — the «مراقبت از دیگران» companion flow (spec §3). */
+    Companion: "Root.Companion",
     Progress: "Root.Progress",
     /** Full-screen personalised-content flow (see the `Content` group below). */
     Content: "Root.Content",
@@ -219,6 +221,27 @@ export const Routes = {
     Confirmation: "CareNetwork.Confirmation",
     Detail: "CareNetwork.Detail",
     EditPermissions: "CareNetwork.EditPermissions",
+    // Care Circle (spec §5): shared tasks, relationship history, reports,
+    // two-level notification settings — all inside the existing stack so no
+    // current deep link or back behaviour changes.
+    Tasks: "CareNetwork.Tasks",
+    TaskCreate: "CareNetwork.TaskCreate",
+    TaskDetail: "CareNetwork.TaskDetail",
+    Activity: "CareNetwork.Activity",
+    Report: "CareNetwork.Report",
+    NotificationSettings: "CareNetwork.NotificationSettings",
+  },
+
+  /**
+   * Companion («همراه») flow — the people who support a patient. Separate
+   * root flow on purpose: companion mode must never be confused with the
+   * account holder's own health space, and it must never become a fifth tab.
+   */
+  Companion: {
+    People: "Companion.People",
+    Home: "Companion.Home",
+    Tasks: "Companion.Tasks",
+    Report: "Companion.Report",
   },
 } as const;
 

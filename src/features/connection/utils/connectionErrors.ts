@@ -32,6 +32,22 @@ export function connectionErrorToMessage(err: unknown, fallback: string): string
         return "سرور موقتاً در دسترس نیست — دوباره تلاش کنید";
       case "UNAUTHORIZED":
         return "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.";
+      // Care Circle (spec §9): a lost grant is not a generic failure — the
+      // relationship or its consent changed, and only the patient can
+      // restore it. Never invite a blind retry.
+      case "PERMISSION_REVOKED":
+        return "این دسترسی دیگر فعال نیست. بیمار آن را تغییر داده یا پس گرفته است.";
+      case "CONSENT_WITHDRAWN":
+        return "رضایت این رابطهٔ مراقبتی پس گرفته شده است. برای ادامه، بیمار باید دوباره رضایت بدهد.";
+      case "CONSENT_POLICY_CHANGED":
+      case "CONSENT_SCOPE_CHANGED":
+        return "شرایط رضایت این رابطه تغییر کرده است. بیمار باید آن را دوباره تأیید کند.";
+      case "CONNECTION_PERMISSION_NOT_ALLOWED":
+        return "این دسترسی برای این نوع رابطه قابل انتخاب نیست.";
+      case "SUBJECT_ACCESS_DENIED":
+        return "به اطلاعات این بیمار دسترسی ندارید.";
+      case "RELATIONSHIP_AMBIGUOUS":
+        return "رابطهٔ مراقبتی مشخص نیست. از فهرست همراهان دوباره وارد شوید.";
       default:
         return fallback;
     }

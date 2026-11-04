@@ -66,12 +66,37 @@ export type ConnectionPermission =
   | "EDIT_MEASUREMENTS"
   | "VIEW_REMINDERS"
   | "EDIT_REMINDERS"
-  | "VIEW_PRESCRIPTIONS";
+  | "VIEW_PRESCRIPTIONS"
+  // Care Circle completion (spec §6): the rest of the backend's canonical
+  // 30-permission vocabulary, so the patient can actually grant the access
+  // the companion flows check for. The server normalizes these legacy
+  // uppercase ids to its canonical lowercase enum; nothing here invents a
+  // permission the backend does not know.
+  | "VIEW_PROFILE"
+  | "EDIT_PROFILE"
+  | "LOG_MEDICATIONS"
+  | "MANAGE_MEDICATION_PLAN"
+  | "LOG_MEASUREMENTS"
+  | "MANAGE_MEASUREMENT_PLAN"
+  | "LOG_ACTIVITIES"
+  | "MANAGE_ACTIVITY_PLAN"
+  | "LOG_SYMPTOMS"
+  | "LOG_MOOD"
+  | "VIEW_MOOD"
+  | "MANAGE_ROUTINES"
+  | "MANAGE_REMINDERS"
+  | "MANAGE_CARE_TASKS"
+  | "MANAGE_CAREGIVERS"
+  | "VIEW_ADHERENCE"
+  | "VIEW_REPORTS"
+  | "RECEIVE_REMINDERS"
+  | "RECEIVE_ALERTS"
+  | "RECEIVE_FOLLOWUPS";
 
 export const CONNECTION_PERMISSIONS: {
   id: ConnectionPermission;
   label: string;
-  category: "medication" | "reminder" | "measurement" | "activity" | "symptom" | "routine" | "prescription";
+  category: "medication" | "reminder" | "measurement" | "activity" | "symptom" | "routine" | "prescription" | "profile" | "tasks" | "insights" | "notifications";
 }[] = [
   { id: "VIEW_MEDICATIONS", label: "مشاهده داروها", category: "medication" },
   { id: "EDIT_MEDICATIONS", label: "ویرایش داروها", category: "medication" },
@@ -86,6 +111,26 @@ export const CONNECTION_PERMISSIONS: {
   { id: "VIEW_ROUTINES", label: "مشاهده روتین‌ها", category: "routine" },
   { id: "EDIT_ROUTINES", label: "ویرایش روتین‌ها", category: "routine" },
   { id: "VIEW_PRESCRIPTIONS", label: "مشاهده نسخه‌ها", category: "prescription" },
+  { id: "VIEW_PROFILE", label: "مشاهدهٔ پروفایل", category: "profile" },
+  { id: "EDIT_PROFILE", label: "ویرایش پروفایل", category: "profile" },
+  { id: "LOG_MEDICATIONS", label: "ثبت مصرف دارو", category: "medication" },
+  { id: "MANAGE_MEDICATION_PLAN", label: "مدیریت برنامهٔ دارویی", category: "medication" },
+  { id: "LOG_MEASUREMENTS", label: "ثبت اندازه‌گیری", category: "measurement" },
+  { id: "MANAGE_MEASUREMENT_PLAN", label: "مدیریت برنامهٔ اندازه‌گیری", category: "measurement" },
+  { id: "LOG_ACTIVITIES", label: "ثبت فعالیت", category: "activity" },
+  { id: "MANAGE_ACTIVITY_PLAN", label: "مدیریت برنامهٔ فعالیت", category: "activity" },
+  { id: "LOG_SYMPTOMS", label: "ثبت علائم", category: "symptom" },
+  { id: "LOG_MOOD", label: "ثبت حال‌وهوا", category: "symptom" },
+  { id: "VIEW_MOOD", label: "مشاهدهٔ حال‌وهوا", category: "symptom" },
+  { id: "MANAGE_ROUTINES", label: "مدیریت روتین‌ها", category: "routine" },
+  { id: "MANAGE_REMINDERS", label: "مدیریت یادآورها", category: "reminder" },
+  { id: "MANAGE_CARE_TASKS", label: "مدیریت وظایف مراقبتی", category: "tasks" },
+  { id: "MANAGE_CAREGIVERS", label: "مدیریت همراهان", category: "profile" },
+  { id: "VIEW_ADHERENCE", label: "مشاهدهٔ نظم درمان", category: "insights" },
+  { id: "VIEW_REPORTS", label: "مشاهدهٔ گزارش‌ها", category: "insights" },
+  { id: "RECEIVE_REMINDERS", label: "دریافت یادآورها", category: "notifications" },
+  { id: "RECEIVE_ALERTS", label: "دریافت هشدارها", category: "notifications" },
+  { id: "RECEIVE_FOLLOWUPS", label: "دریافت پیگیری‌ها", category: "notifications" },
 ];
 
 // ============== Requester Identity (Lookup response) ==============

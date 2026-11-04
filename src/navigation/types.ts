@@ -314,6 +314,20 @@ export type CareNetworkStackParamList = {
   };
   [Routes.CareNetwork.Detail]: { connectionId: string };
   [Routes.CareNetwork.EditPermissions]: { connectionId: string };
+  [Routes.CareNetwork.Tasks]: { patientId?: string } | undefined;
+  [Routes.CareNetwork.TaskCreate]: { patientId: string };
+  [Routes.CareNetwork.TaskDetail]: { taskId: string };
+  [Routes.CareNetwork.Activity]: { connectionId: string };
+  [Routes.CareNetwork.Report]: undefined;
+  [Routes.CareNetwork.NotificationSettings]: undefined;
+};
+
+// ============== Companion / Care Circle (spec §3, §5 pages 9/10/15/16) ==============
+export type CompanionStackParamList = {
+  [Routes.Companion.People]: undefined;
+  [Routes.Companion.Home]: undefined;
+  [Routes.Companion.Tasks]: undefined;
+  [Routes.Companion.Report]: undefined;
 };
 
 export type MainTabParamList = {
@@ -336,6 +350,7 @@ export type RootStackParamList = {
   [Routes.Root.Pin]: undefined;
   [Routes.Root.Account]: NavigatorScreenParams<AccountStackParamList>;
   [Routes.Root.CareNetwork]: NavigatorScreenParams<CareNetworkStackParamList>;
+  [Routes.Root.Companion]: NavigatorScreenParams<CompanionStackParamList>;
   /** Progress, opened from the Profile hub (it is no longer a bottom tab). */
   [Routes.Root.Progress]: NavigatorScreenParams<ProgressStackParamList>;
   /** Personalised content, opened from Today or from a slot inside an article. */
@@ -361,4 +376,5 @@ export type GlobalRouteParamList = RootStackParamList &
   SupportStackParamList &
   TreatmentStackParamList &
   AccountStackParamList &
-  CareNetworkStackParamList;
+  CareNetworkStackParamList &
+  CompanionStackParamList;
