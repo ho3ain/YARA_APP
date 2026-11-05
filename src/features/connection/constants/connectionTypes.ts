@@ -163,3 +163,65 @@ export function hasPermission(permissions: readonly string[], id: string): boole
   const normalized = id.trim().toUpperCase();
   return permissions.some((p) => p.trim().toUpperCase() === normalized);
 }
+
+/** User-facing category labels for the permission catalog. */
+export const PERMISSION_CATEGORY_LABELS: Record<string, string> = {
+  medication: "داروها",
+  measurement: "اندازه‌گیری‌ها",
+  activity: "فعالیت‌ها",
+  symptom: "خلق‌وخو و علائم",
+  routine: "روتین‌ها",
+  reminder: "یادآورها",
+  prescription: "نسخه‌ها",
+  tasks: "وظایف مراقبتی",
+  insights: "گزارش‌ها",
+  profile: "پروفایل و همراهان",
+  notifications: "اعلان‌ها",
+};
+
+/** Display order for permission categories on patient-facing surfaces. */
+export const PERMISSION_CATEGORY_ORDER = [
+  "medication",
+  "measurement",
+  "activity",
+  "symptom",
+  "routine",
+  "reminder",
+  "prescription",
+  "tasks",
+  "insights",
+  "profile",
+  "notifications",
+] as const;
+
+export type PermissionCapability = "view" | "log" | "edit" | "manage" | "receive";
+
+/**
+ * What a permission lets the companion DO, in patient language. VIEW never
+ * implies LOG, LOG never implies MANAGE — the prefixes stay distinct here
+ * exactly as the backend enforces them.
+ */
+export function permissionCapability(id: string): PermissionCapability {
+  const normalized = id.trim().toUpperCase();
+  if (normalized.startsWith("VIEW_")) return "view";
+  if (normalized.startsWith("LOG_")) return "log";
+  if (normalized.startsWith("MANAGE_")) return "manage";
+  if (normalized.startsWith("RECEIVE_")) return "receive";
+  return "edit";
+}
+
+export const PERMISSION_CAPABILITY_LABELS: Record<PermissionCapability, string> = {
+  view: "مشاهدهٔ اطلاعات",
+  log: "ثبت اطلاعات",
+  edit: "ثبت و ویرایش اطلاعات",
+  manage: "مدیریت برنامه",
+  receive: "دریافت اعلان",
+};
+
+export const PERMISSION_CAPABILITY_DESCRIPTIONS: Record<PermissionCapability, string> = {
+  view: "همراه می‌تواند اطلاعات این بخش را ببیند.",
+  log: "همراه می‌تواند اطلاعات جدیدی از طرف شما ثبت کند.",
+  edit: "همراه می‌تواند اطلاعات این بخش را ثبت و ویرایش کند.",
+  manage: "همراه می‌تواند برنامهٔ مربوط به این بخش را مدیریت کند.",
+  receive: "همراه اعلان‌های مربوط به این بخش را دریافت می‌کند.",
+};
