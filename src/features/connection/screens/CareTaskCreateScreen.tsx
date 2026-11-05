@@ -91,9 +91,9 @@ export function CareTaskCreateScreen() {
   };
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="وظیفهٔ جدید" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
         <Input label="عنوان وظیفه" value={title} onChangeText={setTitle} placeholder="مثلاً تهیهٔ داروی ماهانه" />
         <Input

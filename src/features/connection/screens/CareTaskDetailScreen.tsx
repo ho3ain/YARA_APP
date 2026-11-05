@@ -88,7 +88,7 @@ export function CareTaskDetailScreen() {
 
   if (task.isPending) {
     return (
-      <Screen>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
         <LoadingState message="در حال بارگذاری…" />
       </Screen>
@@ -97,7 +97,7 @@ export function CareTaskDetailScreen() {
 
   if (task.isError || !task.data) {
     return (
-      <Screen>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
         {careTaskErrorKind(task.error) === "ended" ? (
           <RelationshipEndedState onBack={() => navigation.goBack()} />
@@ -114,9 +114,9 @@ export function CareTaskDetailScreen() {
   );
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="headingMd" weight="bold">
           {t.title}
         </AppText>
