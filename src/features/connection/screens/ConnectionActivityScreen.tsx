@@ -35,6 +35,7 @@ const EVENT_LABELS: Record<string, string> = {
   CONNECTION_ACCEPTED: "دعوت پذیرفته و رابطه فعال شد",
   CONNECTION_REJECTED: "دعوت رد شد",
   CONNECTION_PERMISSIONS_UPDATED: "مجوزهای دسترسی تغییر کرد",
+  CONNECTION_ACCESS_EXTENDED: "دسترسی تمدید شد",
   CONNECTION_REVOKED: "رابطهٔ مراقبتی پایان یافت",
   RELATIONSHIP_CONSENT_GRANTED: "رضایت رابطه ثبت شد",
   RELATIONSHIP_CONSENT_WITHDRAWN: "رضایت رابطه پس گرفته شد",

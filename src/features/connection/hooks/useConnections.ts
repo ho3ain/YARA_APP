@@ -140,6 +140,18 @@ export function useUpdateConnectionPermissions() {
   });
 }
 
+export function useExtendConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, durationDays }: { id: string; durationDays: number }) =>
+      connectionApi.extend(id, durationDays),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["connection", "detail", vars.id] });
+      qc.invalidateQueries({ queryKey: ["connection", "list"] });
+    },
+  });
+}
+
 export function useRevokeConnection() {
   const qc = useQueryClient();
   return useMutation({

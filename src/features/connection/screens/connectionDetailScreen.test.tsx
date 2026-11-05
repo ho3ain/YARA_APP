@@ -1,18 +1,17 @@
 /**
- * ConnectionDetailScreen — «جزئیات همراه درمان».
+ * ConnectionDetailScreen — «جزئیات همراه درمان» (finalized).
  *
- * Pinned: identity + relationship status render truthfully from the server
- * contract; permissions show active AND inactive in patient language (view
- * ≠ log ≠ manage; reports independent; mood off unless granted); expired
- * (derived from expires_at) and revoked relationships are never presented
- * as authorized and lose management actions; care operations appear only
- * while access is active; revoke names the companion, waits for the
- * backend, and surfaces failure instead of faking success; offline cached
- * data is labeled as cached.
+ * Pinned: identity box without subtitle and with the info role badge; the
+ * status band carries state semantically (active / near-expiry / ended)
+ * with Jalali dates and a remaining-days chip; permissions and activity
+ * live on their own pages (no inline permission list); the extend dialog
+ * calls the real backend capability; the notification switch speaks
+ * plainly; revoke is a quiet red text action confirmed in the canonical
+ * Dialog, and only leaves for the Care Network home after the server
+ * confirms. Expired/revoked relationships are never shown as authorized.
  */
 
 import React from "react";
-import { Alert } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
@@ -23,8 +22,8 @@ import { ConnectionDetailScreen } from "./ConnectionDetailScreen";
 import type { Connection } from "../types/connection.types";
 
 const mockGet = jest.fn();
-const mockGetActivity = jest.fn();
 const mockRevoke = jest.fn();
+const mockExtend = jest.fn();
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 let mockOffline = false;
@@ -42,8 +41,9 @@ jest.mock("@react-navigation/native", () => ({
 jest.mock("@/src/lib/api/endpoints", () => ({
   connectionApi: {
     get: (id: string) => mockGet(id),
-    getActivity: (id: string, page?: number, limit?: number) => mockGetActivity(id, page, limit),
+    getActivity: jest.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, total_pages: 0 }),
     revoke: (id: string) => mockRevoke(id),
+    extend: (id: string, days: number) => mockExtend(id, days),
     updatePermissions: jest.fn(),
     list: jest.fn(),
     setNotificationMute: jest.fn().mockResolvedValue({ muted: true }),
@@ -65,7 +65,7 @@ function connection(overrides: Partial<Connection> = {}): Connection {
     target_person_id: "p-3",
     connection_type: "caregiver",
     counterparty_display_name: "علی محمدی",
-    permissions: ["VIEW_MEDICATIONS", "LOG_MEDICATIONS", "VIEW_REMINDERS"],
+    permissions: ["VIEW_MEDICATIONS", "LOG_MEDICATIONS"],
     status: "active",
     created_at: "2026-08-01T10:00:00Z",
     revoked_at: null,
@@ -89,44 +89,62 @@ function renderDetail() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockOffline = false;
-  mockGetActivity.mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, total_pages: 0 });
 });
 
 describe("ConnectionDetailScreen", () => {
-  it("renders identity, active status and grouped permissions truthfully", async () => {
+  it("identity shows the name and an info role badge, no subtitle", async () => {
     mockGet.mockResolvedValue(connection());
     renderDetail();
 
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
-    expect(screen.getByText("همراه درمان شما · مراقب")).toBeTruthy();
-    expect(screen.getByText("دسترسی این همراه فعال است.")).toBeTruthy();
+    expect(screen.getByText("مراقب")).toBeTruthy();
+    expect(screen.queryByText(/همراه درمان شما/)).toBeNull();
+    expect(screen.getByText("دسترسی این همراه فعال است")).toBeTruthy();
     expect(screen.getByText("بدون انقضا")).toBeTruthy();
-
-    // Granted vs not-granted are both visible, in patient language.
-    expect(screen.getByText("مشاهده داروها")).toBeTruthy();
-    expect(screen.getByText("ثبت مصرف دارو")).toBeTruthy();
-    expect(screen.getByText("مدیریت برنامهٔ دارویی")).toBeTruthy();
-    // Reports are independent from treatment permissions.
-    expect(screen.getByText("مشاهدهٔ گزارش‌ها")).toBeTruthy();
-    // Mood stays visibly OFF unless explicitly granted.
-    expect(screen.getByText("مشاهدهٔ حال‌وهوا")).toBeTruthy();
-    expect(screen.getAllByText("غیرفعال").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("فعال").length).toBe(3);
-
-    // Operations are offered while access is active.
-    expect(screen.getByText("وظایف مراقبت")).toBeTruthy();
-    expect(screen.getByText("ویرایش دسترسی‌ها")).toBeTruthy();
-    expect(screen.getByText("لغو دسترسی")).toBeTruthy();
+    // No permanent access → no extend button.
+    expect(screen.queryByText("تمدید دسترسی")).toBeNull();
   });
 
-  it("shows Jalali expiry with remaining days", async () => {
+  it("permissions are NOT listed inline; the operations row opens their page", async () => {
+    mockGet.mockResolvedValue(connection());
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("مشاهده و ویرایش دسترسی‌ها")).toBeTruthy());
+    expect(screen.queryByText("مشاهده داروها")).toBeNull();
+    fireEvent.press(screen.getByText("مشاهده و ویرایش دسترسی‌ها"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EditPermissions, {
+      connectionId: "conn-1",
+    });
+    fireEvent.press(screen.getByText("تاریخچهٔ رابطه و دسترسی"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Activity, {
+      connectionId: "conn-1",
+    });
+  });
+
+  it("expiry shows a remaining-days chip; near expiry warns", async () => {
     mockGet.mockResolvedValue(
-      connection({ expires_at: new Date(Date.now() + 14 * DAY).toISOString() }),
+      connection({ expires_at: new Date(Date.now() + 5 * DAY).toISOString() }),
     );
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText(/۱۴ روز مانده/)).toBeTruthy());
-    expect(screen.getByText("دسترسی این همراه فعال است.")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("۵ روز مانده")).toBeTruthy());
+    expect(screen.getByText("دسترسی این همراه به‌زودی به پایان می‌رسد")).toBeTruthy();
+    expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
+  });
+
+  it("extend dialog calls the real backend capability", async () => {
+    mockGet.mockResolvedValue(
+      connection({ expires_at: new Date(Date.now() + 5 * DAY).toISOString() }),
+    );
+    mockExtend.mockResolvedValue(connection({ expires_at: new Date(Date.now() + 35 * DAY).toISOString() }));
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("تمدید دسترسی")).toBeTruthy());
+    fireEvent.press(screen.getByText("تمدید دسترسی"));
+    await waitFor(() => expect(screen.getByText(/چند روز تمدید شود/)).toBeTruthy());
+    const extendButtons = screen.getAllByText("تمدید دسترسی");
+    fireEvent.press(extendButtons[extendButtons.length - 1]);
+    await waitFor(() => expect(mockExtend).toHaveBeenCalledWith("conn-1", 30));
   });
 
   it("an expired relationship is never presented as authorized", async () => {
@@ -136,11 +154,13 @@ describe("ConnectionDetailScreen", () => {
     renderDetail();
 
     await waitFor(() =>
-      expect(screen.getByText("مهلت دسترسی این همراه به پایان رسیده است.")).toBeTruthy(),
+      expect(screen.getByText("مهلت دسترسی این همراه به پایان رسیده است")).toBeTruthy(),
     );
-    expect(screen.queryByText("ویرایش دسترسی‌ها")).toBeNull();
-    expect(screen.queryByText("لغو دسترسی")).toBeNull();
     expect(screen.queryByText("وظایف مراقبت")).toBeNull();
+    expect(screen.queryByText("مشاهده و ویرایش دسترسی‌ها")).toBeNull();
+    // …but extension can revive a time-boxed (not revoked) window.
+    expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
+    expect(screen.getByText("تاریخچهٔ رابطه و دسترسی")).toBeTruthy();
   });
 
   it("a revoked relationship loses management and operations", async () => {
@@ -150,54 +170,50 @@ describe("ConnectionDetailScreen", () => {
     renderDetail();
 
     await waitFor(() =>
-      expect(screen.getByText("دسترسی این همراه لغو شده است.")).toBeTruthy(),
+      expect(screen.getByText("دسترسی این همراه لغو شده است")).toBeTruthy(),
     );
     expect(screen.queryByText("لغو دسترسی")).toBeNull();
-    expect(screen.queryByText("ویرایش دسترسی‌ها")).toBeNull();
+    expect(screen.queryByText("تمدید دسترسی")).toBeNull();
     expect(screen.queryByText("وظایف مراقبت")).toBeNull();
+    expect(screen.getByText("تاریخچهٔ رابطه و دسترسی")).toBeTruthy();
   });
 
-  it("revoke names the companion, waits for the backend, then leaves", async () => {
+  it("revoke: Dialog names the companion; success goes to the Care Network home", async () => {
     mockGet.mockResolvedValue(connection());
     mockRevoke.mockResolvedValue({ message: "ok" });
-    const alertSpy = jest
-      .spyOn(Alert, "alert")
-      .mockImplementation((_t, _m, buttons) => {
-        const destructive = (buttons ?? []).find((b) => b.style === "destructive");
-        void destructive?.onPress?.();
-      });
     renderDetail();
 
     await waitFor(() => expect(screen.getByText("لغو دسترسی")).toBeTruthy());
     fireEvent.press(screen.getByText("لغو دسترسی"));
-
-    expect(alertSpy).toHaveBeenCalledWith(
-      "لغو دسترسی",
-      expect.stringContaining("علی محمدی"),
-      expect.anything(),
+    await waitFor(() =>
+      expect(screen.getByText(/آیا از لغو دسترسی علی محمدی مطمئن هستید/)).toBeTruthy(),
     );
+    fireEvent.press(screen.getByText("بله، لغو دسترسی"));
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith("conn-1"));
-    await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
-    alertSpy.mockRestore();
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Home),
+    );
   });
 
   it("revoke failure is surfaced, never faked as success", async () => {
     mockGet.mockResolvedValue(connection());
     mockRevoke.mockRejectedValue(new Error("down"));
-    const alertSpy = jest
-      .spyOn(Alert, "alert")
-      .mockImplementation((_t, _m, buttons) => {
-        const destructive = (buttons ?? []).find((b) => b.style === "destructive");
-        void destructive?.onPress?.();
-      });
     renderDetail();
 
     await waitFor(() => expect(screen.getByText("لغو دسترسی")).toBeTruthy());
     fireEvent.press(screen.getByText("لغو دسترسی"));
-
+    await waitFor(() => expect(screen.getByText("بله، لغو دسترسی")).toBeTruthy());
+    fireEvent.press(screen.getByText("بله، لغو دسترسی"));
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith("conn-1"));
-    expect(mockGoBack).not.toHaveBeenCalled();
-    alertSpy.mockRestore();
+    expect(mockNavigate).not.toHaveBeenCalledWith(Routes.CareNetwork.Home);
+  });
+
+  it("notification switch explains itself in plain words", async () => {
+    mockGet.mockResolvedValue(connection({ notification_muted: true }));
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("اعلان‌های این همراه")).toBeTruthy());
+    expect(screen.getByText(/خاموش است؛ رویدادهای این رابطه بدون اعلان/)).toBeTruthy();
   });
 
   it("offline cached data is labeled as cached", async () => {
@@ -207,15 +223,6 @@ describe("ConnectionDetailScreen", () => {
 
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
     expect(screen.getByText(/اطلاعات ذخیره‌شدهٔ این همراه/)).toBeTruthy();
-  });
-
-  it("tapping a care operation navigates to its real screen", async () => {
-    mockGet.mockResolvedValue(connection());
-    renderDetail();
-
-    await waitFor(() => expect(screen.getByText("وظایف مراقبت")).toBeTruthy());
-    fireEvent.press(screen.getByText("وظایف مراقبت"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks);
   });
 
   it("load failure offers retry instead of stale data", async () => {

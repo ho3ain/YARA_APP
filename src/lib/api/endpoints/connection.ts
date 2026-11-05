@@ -127,6 +127,12 @@ export const connectionApi = {
       .delete<{ message: string }>(`${CONNECTION_PREFIX}/${id}`)
       .then((r) => r.data),
 
+  /** POST /connections/{id}/extend — owner-only extension of a time-boxed window */
+  extend: (id: string, durationDays: number) =>
+    apiClient
+      .post<Connection>(`${CONNECTION_PREFIX}/${id}/extend`, { duration_days: durationDays })
+      .then((r) => r.data),
+
   /** PUT /connections/{id}/notification-mute — silence this relationship's lifecycle notifications (caller only) */
   setNotificationMute: (id: string, muted: boolean) =>
     apiClient

@@ -1,25 +1,24 @@
 /**
- * ConnectionDetailScreen — جزئیات همراه درمان (Care Circle).
+ * ConnectionDetailScreen — جزئیات همراه درمان (Care Circle), finalized.
  *
- * One relationship from the patient's perspective: who this companion is,
- * whether access is active / expired / revoked, exactly which permissions
- * are on or off (grouped in patient language — مشاهده / ثبت / مدیریت stay
- * distinct, never implied), the care operations this relationship supports,
- * recent relationship activity, and the management actions the backend
- * actually offers (edit permissions, per-relationship mute, revoke).
+ * One relationship from the patient's perspective: an identity box, an
+ * access-status box whose header band carries the state (green active /
+ * yellow expiring soon / red ended — icon + text, never color alone),
+ * a compact care-operations list (tasks, calendar, handovers, report,
+ * notification settings, permissions, history), a privacy note, and the
+ * management area: a wizard-style switch for this relationship's
+ * notifications and a quiet red text action for revocation, confirmed in
+ * the app's canonical Dialog.
  *
- * Honesty rules enforced here:
- *  - Dates render in Jalali from the server's authoritative timestamps;
- *    "expired" is derived from expires_at, never an invented status.
- *  - No extend/suspend action: the backend has no such endpoint.
- *  - Revocation is confirmed by the backend before we leave the screen.
- *  - While offline, cached data is labeled as cached (OfflineBanner).
+ * Permissions live on their own page («دسترسی‌های همراه», the edit screen);
+ * activity lives on the history page. This screen shows neither inline.
+ * Extension is real: POST /connections/:id/extend (owner-only, server-side).
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -27,26 +26,21 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
+import { Dialog } from "@/src/components/ui/Dialog";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
-import { ConnectionTypeBadge } from "../components/ConnectionTypeBadge";
-import { useConnection, useRevokeConnection } from "../hooks/useConnections";
-import { useConnectionActivity, useSetNotificationMute } from "../hooks/useCareTasks";
+import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
+import {
+  useConnection,
+  useExtendConnection,
+  useRevokeConnection,
+} from "../hooks/useConnections";
+import { useSetNotificationMute } from "../hooks/useCareTasks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { useIsOffline } from "@/src/lib/net/useIsOffline";
-import {
-  CONNECTION_PERMISSIONS,
-  CONNECTION_TYPE_LABELS,
-  PERMISSION_CAPABILITY_DESCRIPTIONS,
-  PERMISSION_CAPABILITY_LABELS,
-  PERMISSION_CATEGORY_LABELS,
-  PERMISSION_CATEGORY_ORDER,
-  hasPermission,
-  permissionCapability,
-  permissionLabel,
-} from "../constants/connectionTypes";
+import { CONNECTION_TYPE_LABELS } from "../constants/connectionTypes";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { getJalaliMonthLabel, toJalaali } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -56,16 +50,8 @@ import type { CareNetworkStackParamList } from "@/src/navigation/types";
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Detail">;
 type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.Detail">;
 
-const ACTIVITY_EVENT_LABELS: Record<string, string> = {
-  CONNECTION_REQUEST_CREATED: "دعوت همراهی ساخته شد",
-  CONNECTION_REQUEST_REVOKED: "دعوت پس گرفته شد",
-  CONNECTION_ACCEPTED: "دعوت پذیرفته و رابطه فعال شد",
-  CONNECTION_REJECTED: "دعوت رد شد",
-  CONNECTION_PERMISSIONS_UPDATED: "مجوزهای دسترسی تغییر کرد",
-  CONNECTION_REVOKED: "رابطهٔ مراقبتی پایان یافت",
-  RELATIONSHIP_CONSENT_GRANTED: "رضایت رابطه ثبت شد",
-  RELATIONSHIP_CONSENT_WITHDRAWN: "رضایت رابطه پس گرفته شد",
-};
+const NEAR_EXPIRY_DAYS = 7;
+const EXTEND_OPTIONS = [7, 14, 30, 90] as const;
 
 /** Jalali date label from an ISO timestamp, e.g. «۱۴ آذر ۱۴۰۵». */
 function jalaliLabel(iso: string): string {
@@ -94,7 +80,7 @@ function OperationRow({
   label,
   onPress,
 }: {
-  icon: "ListChecks" | "CalendarDays" | "ArrowLeftRight" | "FileText" | "Bell";
+  icon: "ListChecks" | "CalendarDays" | "ArrowLeftRight" | "FileText" | "Bell" | "ShieldCheck" | "History";
   label: string;
   onPress: () => void;
 }) {
@@ -127,47 +113,14 @@ export function ConnectionDetailScreen() {
   const isOffline = useIsOffline();
 
   const { data: connection, isLoading, isError, isRefetching, refetch } = useConnection(connectionId);
-  const activity = useConnectionActivity(connectionId);
   const revoke = useRevokeConnection();
+  const extend = useExtendConnection();
   const setMute = useSetNotificationMute();
   const [error, setError] = useState<string | null>(null);
-  // Snapshot of "now" for expiry derivation — recomputed on each mount /
-  // refetch render cycle, never a ticking render-time clock.
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendDays, setExtendDays] = useState<number>(30);
   const [nowMs] = useState(() => Date.now());
-
-  const groupedPermissions = useMemo(() => {
-    if (!connection) return [];
-    return PERMISSION_CATEGORY_ORDER.map((category) => ({
-      category,
-      label: PERMISSION_CATEGORY_LABELS[category] ?? category,
-      items: CONNECTION_PERMISSIONS.filter((p) => p.category === category),
-    })).filter((g) => g.items.length > 0);
-  }, [connection]);
-
-  const handleRevoke = () => {
-    const name = connection?.counterparty_display_name?.trim() || "این همراه";
-    Alert.alert(
-      "لغو دسترسی",
-      `آیا از لغو دسترسی ${name} مطمئن هستید؟\n\nپس از لغو دسترسی، این فرد دیگر نباید بتواند به اطلاعات و عملیات مجاز قبلی دسترسی داشته باشد.`,
-      [
-        { text: "انصراف", style: "cancel" },
-        {
-          text: "لغو دسترسی",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await revoke.mutateAsync(connectionId);
-              navigation.goBack();
-            } catch (err) {
-              setError(
-                connectionErrorToMessage(err, "خطا در لغو دسترسی. لطفاً دوباره تلاش کنید."),
-              );
-            }
-          },
-        },
-      ],
-    );
-  };
 
   if (isLoading) {
     return (
@@ -200,9 +153,8 @@ export function ConnectionDetailScreen() {
   const isExpired = !isRevoked && expiresAtMs !== null && expiresAtMs <= nowMs;
   const isActive = !isRevoked && !isExpired;
   const daysLeft =
-    expiresAtMs !== null && !isExpired
-      ? Math.ceil((expiresAtMs - nowMs) / 86_400_000)
-      : null;
+    expiresAtMs !== null && !isExpired ? Math.ceil((expiresAtMs - nowMs) / 86_400_000) : null;
+  const isNearExpiry = isActive && daysLeft !== null && daysLeft <= NEAR_EXPIRY_DAYS;
 
   const name = connection.counterparty_display_name?.trim() || "بدون نام";
   const nameParts = name.split(/\s+/).filter(Boolean);
@@ -210,16 +162,53 @@ export function ConnectionDetailScreen() {
     nameParts.length > 1
       ? `${nameParts[0].slice(0, 1)}${nameParts[nameParts.length - 1].slice(0, 1)}`
       : (nameParts[0]?.slice(0, 1) ?? "");
-  const grantedCount = CONNECTION_PERMISSIONS.filter((p) =>
-    hasPermission(connection.permissions, p.id),
-  ).length;
-  const recentActivity = (activity.data?.items ?? []).slice(0, 3);
 
-  const statusLine = isRevoked
-    ? { icon: "Ban" as const, text: "دسترسی این همراه لغو شده است.", color: theme.colors.status.error }
+  const band = isRevoked
+    ? {
+        bg: theme.colors.status.errorSoft,
+        fg: theme.colors.status.error,
+        icon: "Ban" as const,
+        text: "دسترسی این همراه لغو شده است",
+      }
     : isExpired
-      ? { icon: "Clock3" as const, text: "مهلت دسترسی این همراه به پایان رسیده است.", color: theme.colors.status.error }
-      : { icon: "ShieldCheck" as const, text: "دسترسی این همراه فعال است.", color: theme.colors.action.primaryDark };
+      ? {
+          bg: theme.colors.status.errorSoft,
+          fg: theme.colors.status.error,
+          icon: "Clock3" as const,
+          text: "مهلت دسترسی این همراه به پایان رسیده است",
+        }
+      : isNearExpiry
+        ? {
+            bg: theme.colors.status.warningSoft,
+            fg: theme.colors.status.warning,
+            icon: "Clock3" as const,
+            text: "دسترسی این همراه به‌زودی به پایان می‌رسد",
+          }
+        : {
+            bg: theme.colors.status.successSoft,
+            fg: theme.colors.status.success,
+            icon: "ShieldCheck" as const,
+            text: "دسترسی این همراه فعال است",
+          };
+
+  const handleRevokeConfirm = async () => {
+    try {
+      await revoke.mutateAsync(connectionId);
+      setRevokeOpen(false);
+      navigation.navigate(Routes.CareNetwork.Home);
+    } catch (err) {
+      setError(connectionErrorToMessage(err, "خطا در لغو دسترسی. لطفاً دوباره تلاش کنید."));
+    }
+  };
+
+  const handleExtendConfirm = async () => {
+    try {
+      await extend.mutateAsync({ id: connectionId, durationDays: extendDays });
+      setExtendOpen(false);
+    } catch (err) {
+      setError(connectionErrorToMessage(err, "خطا در تمدید دسترسی. لطفاً دوباره تلاش کنید."));
+    }
+  };
 
   return (
     <Screen contentPadding={0}>
@@ -227,9 +216,7 @@ export function ConnectionDetailScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
-        }
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
       >
         <OfflineBanner
           visible={isOffline}
@@ -237,7 +224,7 @@ export function ConnectionDetailScreen() {
         />
         {error ? <ErrorBanner message={error} /> : null}
 
-        {/* A — Identity */}
+        {/* 1 — Identity box */}
         <View style={styles.identityRow}>
           <View style={styles.avatar}>
             {initials ? (
@@ -248,113 +235,89 @@ export function ConnectionDetailScreen() {
               <AppIcon name="User" size={28} color={theme.colors.action.primaryDark} />
             )}
           </View>
-          <View style={styles.identityText}>
-            <AppText variant="headingMd" numberOfLines={1}>
-              {name}
-            </AppText>
-            <AppText variant="bodySm" color="secondary">
-              همراه درمان شما
-              {connection.connection_type
-                ? ` · ${CONNECTION_TYPE_LABELS[connection.connection_type]}`
-                : ""}
+          <AppText variant="headingMd" numberOfLines={1} style={styles.identityName}>
+            {name}
+          </AppText>
+          <View style={styles.typeBadge}>
+            <AppIcon name="HeartHandshake" size={14} color={theme.colors.text.inverse} />
+            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.text.inverse }}>
+              {CONNECTION_TYPE_LABELS[connection.connection_type]}
             </AppText>
           </View>
-          <ConnectionTypeBadge type={connection.connection_type} size="md" />
         </View>
 
-        {/* B — Relationship status & access summary */}
+        {/* 2 — Access status box */}
         <SectionTitle>وضعیت دسترسی</SectionTitle>
-        <Card padding="md">
-          <View style={styles.statusLine}>
-            <AppIcon name={statusLine.icon} size={20} color={statusLine.color} />
-            <AppText variant="bodyMd" weight="bold" style={{ color: statusLine.color, flex: 1 }}>
-              {statusLine.text}
+        <Card padding="none" style={styles.statusCard}>
+          <View style={[styles.statusBand, { backgroundColor: band.bg }]}>
+            <AppIcon name={band.icon} size={20} color={band.fg} />
+            <AppText variant="bodyMd" weight="bold" align="center" style={{ color: band.fg, flex: 1 }}>
+              {band.text}
             </AppText>
           </View>
-          <Spacer size={12} />
-          <View style={styles.kvRow}>
-            <AppText variant="bodySm" color="secondary">شروع دسترسی</AppText>
-            <AppText variant="bodySm">{jalaliLabel(connection.created_at)}</AppText>
-          </View>
-          <View style={styles.kvRow}>
-            <AppText variant="bodySm" color="secondary">پایان دسترسی</AppText>
-            <AppText variant="bodySm">
-              {connection.expires_at
-                ? isExpired
-                  ? `${jalaliLabel(connection.expires_at)} (به پایان رسیده)`
-                  : `${jalaliLabel(connection.expires_at)}${daysLeft !== null ? ` · ${toPersianDigits(String(daysLeft))} روز مانده` : ""}`
-                : "بدون انقضا"}
-            </AppText>
-          </View>
-          {connection.revoked_at ? (
+          <View style={styles.statusBody}>
             <View style={styles.kvRow}>
-              <AppText variant="bodySm" color="secondary">تاریخ لغو</AppText>
-              <AppText variant="bodySm" color="error">{jalaliLabel(connection.revoked_at)}</AppText>
+              <AppText variant="bodySm" color="secondary">شروع دسترسی</AppText>
+              <AppText variant="bodySm">{jalaliLabel(connection.created_at)}</AppText>
             </View>
-          ) : null}
-          <View style={styles.kvRow}>
-            <AppText variant="bodySm" color="secondary">دسترسی‌های فعال</AppText>
-            <AppText variant="bodySm">{toPersianDigits(String(grantedCount))} مورد</AppText>
-          </View>
-        </Card>
-
-        {/* C — Permissions, grouped in patient language */}
-        <SectionTitle>مجوزهای دسترسی</SectionTitle>
-        {groupedPermissions.map((group) => (
-          <View key={group.category} style={styles.permGroup}>
-            <AppText variant="labelMd" style={styles.permGroupTitle}>
-              {group.label}
-            </AppText>
-            <Card padding="md">
-              {group.items.map((p, idx) => {
-                const granted = hasPermission(connection.permissions, p.id);
-                const capability = permissionCapability(p.id);
-                return (
+            <View style={styles.kvRow}>
+              <AppText variant="bodySm" color="secondary">پایان دسترسی</AppText>
+              <View style={styles.kvValue}>
+                <AppText variant="bodySm">
+                  {connection.expires_at
+                    ? isExpired
+                      ? `${jalaliLabel(connection.expires_at)} (به پایان رسیده)`
+                      : jalaliLabel(connection.expires_at)
+                    : "بدون انقضا"}
+                </AppText>
+                {daysLeft !== null ? (
                   <View
-                    key={p.id}
-                    style={[styles.permRow, idx > 0 && styles.permRowBorder]}
-                    accessibilityLabel={`${permissionLabel(p.id)}: ${granted ? "فعال" : "غیرفعال"}`}
+                    style={[
+                      styles.daysChip,
+                      {
+                        backgroundColor: isNearExpiry
+                          ? theme.colors.status.warningSoft
+                          : theme.colors.action.primarySoft,
+                      },
+                    ]}
                   >
-                    <AppIcon
-                      name={granted ? "CheckCircle2" : "MinusCircle"}
-                      size={20}
-                      color={granted ? theme.colors.action.primary : theme.colors.text.tertiary}
-                    />
-                    <View style={styles.permText}>
-                      <AppText variant="bodyMd" color={granted ? "primary" : "tertiary"}>
-                        {permissionLabel(p.id)}
-                      </AppText>
-                      <AppText variant="captionSm" color="tertiary">
-                        {PERMISSION_CAPABILITY_LABELS[capability]} —{" "}
-                        {PERMISSION_CAPABILITY_DESCRIPTIONS[capability]}
-                      </AppText>
-                    </View>
                     <AppText
                       variant="captionSm"
                       weight="bold"
                       style={{
-                        color: granted ? theme.colors.action.primaryDark : theme.colors.text.tertiary,
+                        color: isNearExpiry ? theme.colors.status.warning : theme.colors.action.primaryDark,
                       }}
                     >
-                      {granted ? "فعال" : "غیرفعال"}
+                      {toPersianDigits(String(daysLeft))} روز مانده
                     </AppText>
                   </View>
-                );
-              })}
-            </Card>
-            {group.category === "symptom" ? (
-              <AppText variant="captionSm" color="tertiary" style={styles.sensitiveNote}>
-                خلق‌وخو و علائم اطلاعات حساسی است و فقط با اجازهٔ صریح شما برای همراه فعال می‌شود.
-              </AppText>
+                ) : null}
+              </View>
+            </View>
+            {connection.revoked_at ? (
+              <View style={styles.kvRow}>
+                <AppText variant="bodySm" color="secondary">تاریخ لغو</AppText>
+                <AppText variant="bodySm" color="error">{jalaliLabel(connection.revoked_at)}</AppText>
+              </View>
+            ) : null}
+            {connection.expires_at && !isRevoked ? (
+              <Button
+                title="تمدید دسترسی"
+                onPress={() => setExtendOpen(true)}
+                variant="outline"
+                fullWidth
+                leftIcon="CalendarClock"
+                style={{ marginTop: theme.spacing.sm }}
+              />
             ) : null}
           </View>
-        ))}
+        </Card>
 
-        {/* D — Care operations (only while access is genuinely active) */}
-        {isActive ? (
-          <>
-            <SectionTitle>عملیات مراقبتی</SectionTitle>
-            <Card padding="sm">
+        {/* 3+4 — Care operations (permissions & history live on their own pages) */}
+        <SectionTitle>عملیات مراقبتی</SectionTitle>
+        <Card padding="sm">
+          {isActive ? (
+            <>
               <OperationRow
                 icon="ListChecks"
                 label="وظایف مراقبت"
@@ -380,124 +343,166 @@ export function ConnectionDetailScreen() {
                 label="تنظیمات اعلان‌ها"
                 onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
               />
-            </Card>
-          </>
-        ) : null}
+              <OperationRow
+                icon="ShieldCheck"
+                label="مشاهده و ویرایش دسترسی‌ها"
+                onPress={() => navigation.navigate(Routes.CareNetwork.EditPermissions, { connectionId })}
+              />
+            </>
+          ) : null}
+          <OperationRow
+            icon="History"
+            label="تاریخچهٔ رابطه و دسترسی"
+            onPress={() => navigation.navigate(Routes.CareNetwork.Activity, { connectionId })}
+          />
+        </Card>
 
-        {/* E — Recent activity (server audit, parties only) */}
-        {recentActivity.length > 0 ? (
-          <>
-            <SectionTitle>فعالیت‌های اخیر</SectionTitle>
-            <Card padding="md">
-              {recentActivity.map((item, idx) => (
-                <View key={`${item.timestamp}-${idx}`} style={[styles.activityRow, idx > 0 && styles.permRowBorder]}>
-                  <AppIcon name="History" size={16} color={theme.colors.text.tertiary} />
-                  <View style={styles.permText}>
-                    <AppText variant="bodySm">
-                      {ACTIVITY_EVENT_LABELS[item.event] ?? "رویداد رابطه"}
-                    </AppText>
-                    <AppText variant="captionSm" color="tertiary">
-                      {jalaliLabel(item.timestamp)}
-                    </AppText>
-                  </View>
-                </View>
-              ))}
-              <Pressable
-                onPress={() => navigation.navigate(Routes.CareNetwork.Activity, { connectionId })}
-                accessibilityRole="button"
-                accessibilityLabel="مشاهدهٔ همهٔ تاریخچهٔ رابطه"
-                style={styles.seeAll}
-              >
-                <AppText variant="bodySm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-                  مشاهدهٔ همهٔ تاریخچه
-                </AppText>
-                <AppIcon name="ChevronLeft" size={16} color={theme.colors.action.primaryDark} />
-              </Pressable>
-            </Card>
-          </>
-        ) : (
-          <>
-            <SectionTitle>فعالیت‌های اخیر</SectionTitle>
-            <Pressable
-              onPress={() => navigation.navigate(Routes.CareNetwork.Activity, { connectionId })}
-              accessibilityRole="button"
-              accessibilityLabel="تاریخچهٔ رابطه و دسترسی"
-              style={styles.historyLink}
-            >
-              <AppIcon name="History" size={18} color={theme.colors.action.primaryDark} />
-              <AppText variant="bodyMd" style={styles.opLabel}>
-                تاریخچهٔ رابطه و دسترسی
-              </AppText>
-              <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.tertiary} />
-            </Pressable>
-          </>
-        )}
-
-        {/* F — Privacy & patient control */}
+        {/* Privacy & patient control */}
         <SectionTitle>حریم خصوصی</SectionTitle>
         <Card padding="md" style={styles.privacyCard}>
-          <View style={styles.statusLine}>
+          <View style={styles.privacyHead}>
             <AppIcon name="ShieldCheck" size={20} color={theme.colors.action.primaryDark} />
             <AppText variant="bodyMd" weight="bold" style={{ flex: 1 }}>
               کنترل اطلاعات سلامت شما همیشه در اختیار شماست.
             </AppText>
           </View>
           <AppText variant="bodySm" color="secondary" style={styles.privacyBody}>
-            این همراه فقط به بخش‌هایی دسترسی دارد که شما اجازه داده‌اید. هر زمان
-            بخواهید می‌توانید دسترسی‌ها را تغییر دهید یا این دسترسی را به‌طور کامل
-            لغو کنید؛ لغو دسترسی روی سرور اعمال می‌شود.
+            این همراه فقط به بخش‌هایی دسترسی دارد که شما اجازه داده‌اید. هر زمان بخواهید می‌توانید
+            دسترسی‌ها را تغییر دهید یا این دسترسی را به‌طور کامل لغو کنید؛ لغو دسترسی روی سرور اعمال
+            می‌شود.
           </AppText>
         </Card>
 
-        {/* G — Relationship management (backend-supported actions only) */}
+        {/* 6+7 — Management: notification switch + quiet revoke */}
+        <SectionTitle>مدیریت دسترسی</SectionTitle>
         {isActive ? (
           <>
-            <SectionTitle>مدیریت دسترسی</SectionTitle>
-            <Button
-              title="ویرایش دسترسی‌ها"
-              onPress={() => navigation.navigate(Routes.CareNetwork.EditPermissions, { connectionId })}
-              variant="outline"
-              fullWidth
-              leftIcon="Settings"
-            />
-            <Spacer size={12} />
-            <Button
-              title={
-                connection.notification_muted
-                  ? "فعال‌کردن اعلان‌های این رابطه"
-                  : "بی‌صدا کردن اعلان‌های این رابطه"
-              }
-              onPress={() =>
-                void setMute.mutateAsync({ connectionId, muted: !connection.notification_muted }).catch((err: unknown) =>
-                  setError(connectionErrorToMessage(err, "خطا در تغییر وضعیت اعلان‌ها.")),
-                )
-              }
-              variant="outline"
-              fullWidth
-              leftIcon={connection.notification_muted ? "BellOff" : "Bell"}
-              loading={setMute.isPending}
-            />
-            <Spacer size={12} />
-            <Button
-              title="لغو دسترسی"
-              onPress={handleRevoke}
-              variant="destructive"
-              fullWidth
-              loading={revoke.isPending}
-            />
+            <Card padding="md">
+              <View style={styles.switchRow}>
+                <View style={styles.switchText}>
+                  <AppText variant="bodyMd" weight="semibold" align="right">
+                    اعلان‌های این همراه
+                  </AppText>
+                  <AppText variant="captionMd" color="secondary" align="right">
+                    {connection.notification_muted
+                      ? "خاموش است؛ رویدادهای این رابطه بدون اعلان ثبت می‌شوند."
+                      : "روشن است؛ تغییر دسترسی، وظایف و رویدادهای این رابطه با اعلان به شما می‌رسد."}
+                  </AppText>
+                </View>
+                <AnimatedSwitch
+                  label="اعلان‌های این همراه"
+                  value={!connection.notification_muted}
+                  onValueChange={(on) =>
+                    void setMute
+                      .mutateAsync({ connectionId, muted: !on })
+                      .catch((err: unknown) =>
+                        setError(connectionErrorToMessage(err, "خطا در تغییر وضعیت اعلان‌ها.")),
+                      )
+                  }
+                  accessibilityHint="روشن یا خاموش‌کردن اعلان‌های مربوط به همین رابطه"
+                />
+              </View>
+            </Card>
+            <Pressable
+              onPress={() => setRevokeOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="لغو دسترسی این همراه"
+              style={styles.revokeTextButton}
+            >
+              <AppText variant="bodyMd" weight="bold" style={{ color: theme.colors.status.error }}>
+                لغو دسترسی
+              </AppText>
+            </Pressable>
           </>
         ) : (
-          <>
-            <SectionTitle>مدیریت دسترسی</SectionTitle>
-            <AppText variant="bodySm" color="secondary">
-              {isRevoked
-                ? "این دسترسی لغو شده است و این همراه دیگر به اطلاعات شما دسترسی ندارد."
-                : "مهلت این دسترسی به پایان رسیده است. برای دسترسی دوباره، از صفحهٔ شبکهٔ مراقبت دعوت تازه‌ای بسازید."}
-            </AppText>
-          </>
+          <AppText variant="bodySm" color="secondary">
+            {isRevoked
+              ? "این دسترسی لغو شده است و این همراه دیگر به اطلاعات شما دسترسی ندارد."
+              : "مهلت این دسترسی به پایان رسیده است. برای دسترسی دوباره، از صفحهٔ شبکهٔ مراقبت دعوت تازه‌ای بسازید."}
+          </AppText>
         )}
         <Spacer size={32} />
       </ScrollView>
+
+      {/* 7 — Revoke confirmation (canonical app Dialog, right-aligned) */}
+      <Dialog visible={revokeOpen} onClose={() => setRevokeOpen(false)} title="لغو دسترسی">
+        <AppText variant="bodyMd" align="right">
+          آیا از لغو دسترسی {name} مطمئن هستید؟
+        </AppText>
+        <AppText variant="bodySm" color="secondary" align="right" style={{ marginTop: theme.spacing.sm }}>
+          پس از لغو دسترسی، این فرد دیگر نباید بتواند به اطلاعات و عملیات مجاز قبلی دسترسی داشته باشد.
+        </AppText>
+        {error ? (
+          <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
+            {error}
+          </AppText>
+        ) : null}
+        <View style={styles.dialogButtons}>
+          <Button
+            title="بله، لغو دسترسی"
+            variant="destructive"
+            loading={revoke.isPending}
+            onPress={() => void handleRevokeConfirm()}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title="انصراف"
+            variant="outline"
+            onPress={() => setRevokeOpen(false)}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Dialog>
+
+      {/* 2 — Extend access (real backend capability) */}
+      <Dialog visible={extendOpen} onClose={() => setExtendOpen(false)} title="تمدید دسترسی">
+        <AppText variant="bodyMd" align="right">
+          دسترسی {name} تا {connection.expires_at ? jalaliLabel(connection.expires_at) : "—"} اعتبار دارد.
+          چند روز تمدید شود؟
+        </AppText>
+        <View style={styles.extendChips}>
+          {EXTEND_OPTIONS.map((days) => {
+            const selected = extendDays === days;
+            return (
+              <Pressable
+                key={days}
+                onPress={() => setExtendDays(days)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${toPersianDigits(String(days))} روز`}
+                style={[
+                  styles.extendChip,
+                  selected
+                    ? { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary }
+                    : { backgroundColor: theme.colors.background.surface, borderColor: theme.colors.border.secondary },
+                ]}
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={{ color: selected ? theme.colors.text.inverse : theme.colors.text.primary }}
+                >
+                  {toPersianDigits(String(days))} روز
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+        {error ? (
+          <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
+            {error}
+          </AppText>
+        ) : null}
+        <View style={styles.dialogButtons}>
+          <Button
+            title="تمدید دسترسی"
+            loading={extend.isPending}
+            onPress={() => void handleExtendConfirm()}
+            style={{ flex: 1 }}
+          />
+          <Button title="انصراف" variant="outline" onPress={() => setExtendOpen(false)} style={{ flex: 1 }} />
+        </View>
+      </Dialog>
     </Screen>
   );
 }
@@ -523,25 +528,42 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    identityText: { flex: 1, minWidth: 0 },
-    statusLine: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
-    kvRow: {
+    identityName: { flex: 1, minWidth: 0 },
+    typeBadge: {
       flexDirection: "row",
-      justifyContent: "space-between",
+      alignItems: "center",
+      gap: theme.spacing.xxs,
+      backgroundColor: theme.colors.status.info,
+      paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.full,
+      alignSelf: "center",
     },
-    permGroup: { marginBottom: theme.spacing[16] },
-    permGroupTitle: { marginBottom: theme.spacing.sm },
-    permRow: {
+    statusCard: { overflow: "hidden" },
+    statusBand: {
+      direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       gap: theme.spacing.sm,
-      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing[16],
+      paddingVertical: theme.spacing[12],
     },
-    permRowBorder: { borderTopWidth: 1, borderTopColor: theme.colors.border.secondary },
-    permText: { flex: 1, minWidth: 0 },
-    sensitiveNote: { marginTop: theme.spacing.sm },
+    statusBody: { padding: theme.spacing[16] },
+    kvRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: theme.spacing.xs,
+    },
+    kvValue: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    daysChip: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
+      borderRadius: theme.radius.full,
+    },
     opRow: {
+      direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       gap: theme.spacing.sm,
@@ -558,27 +580,39 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    opLabel: { flex: 1 },
-    activityRow: {
+    opLabel: { flex: 1, textAlign: "right" },
+    privacyCard: { backgroundColor: theme.colors.action.primarySoft, borderWidth: 0 },
+    privacyHead: { direction: "rtl", flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    privacyBody: { marginTop: theme.spacing.sm, lineHeight: 22 },
+    switchRow: {
+      direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       gap: theme.spacing.sm,
+    },
+    switchText: { flex: 1, minWidth: 0, gap: theme.spacing.xxs },
+    revokeTextButton: {
+      alignItems: "center",
+      paddingVertical: theme.spacing[16],
+      minHeight: theme.accessibility.touchTarget,
+      justifyContent: "center",
+    },
+    dialogButtons: {
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing[16],
+    },
+    extendChips: {
+      direction: "rtl",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing[16],
+    },
+    extendChip: {
+      borderWidth: 1,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing[16],
       paddingVertical: theme.spacing.sm,
     },
-    seeAll: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.xxs,
-      paddingTop: theme.spacing.sm,
-    },
-    historyLink: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing[16],
-    },
-    privacyCard: { backgroundColor: theme.colors.action.primarySoft, borderWidth: 0 },
-    privacyBody: { marginTop: theme.spacing.sm, lineHeight: 22 },
   });

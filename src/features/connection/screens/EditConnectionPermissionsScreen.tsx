@@ -6,7 +6,7 @@
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
@@ -18,7 +18,7 @@ import { PermissionChecklist } from "../components/PermissionChecklist";
 import { useConnection, useUpdateConnectionPermissions } from "../hooks/useConnections";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import type { ConnectionPermission } from "../constants/connectionTypes";
+import { CONNECTION_PERMISSIONS, type ConnectionPermission } from "../constants/connectionTypes";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.EditPermissions">;
@@ -37,11 +37,20 @@ export function EditConnectionPermissionsScreen() {
   const [permissions, setPermissions] = useState<ConnectionPermission[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (connection) {
-      setPermissions(connection.permissions);
-    }
-  }, [connection]);
+  // Seed the checklist once per connection (React's adjust-state-on-render
+  // pattern). The wire speaks snake_case (`view_medications`); the checklist
+  // keys are the catalog's UPPER ids — normalize on load or every checkbox
+  // renders unchecked and this page disagrees with the detail screen.
+  const [seededId, setSeededId] = useState<string | null>(null);
+  if (connection && seededId !== connection.id) {
+    setSeededId(connection.id);
+    const catalog = new Set<string>(CONNECTION_PERMISSIONS.map((p) => p.id));
+    setPermissions(
+      connection.permissions
+        .map((p) => String(p).trim().toUpperCase())
+        .filter((p): p is ConnectionPermission => catalog.has(p)),
+    );
+  }
 
   const handleSave = async () => {
     setError(null);
@@ -62,7 +71,7 @@ export function EditConnectionPermissionsScreen() {
   if (isLoading || !connection) {
     return (
       <Screen scrollable>
-        <MedicationSelectionHeader title="ویرایش دسترسی‌ها" onBack={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="دسترسی‌های همراه" onBack={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
@@ -70,7 +79,7 @@ export function EditConnectionPermissionsScreen() {
 
   return (
     <Screen scrollable>
-      <MedicationSelectionHeader title="ویرایش دسترسی‌ها" onBack={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="دسترسی‌های همراه" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
 
