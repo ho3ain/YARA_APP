@@ -7,7 +7,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAccountStore } from "@/src/app/state/accountStore";
@@ -27,7 +27,7 @@ export function CareCalendarScreen() {
 
   return (
     <Screen>
-      <Header title="تقویم مشترک مراقبت" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="تقویم مشترک مراقبت" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {patientId ? (
           <CareCalendarPanel patientId={patientId} />

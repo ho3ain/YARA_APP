@@ -12,7 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
@@ -51,11 +51,7 @@ export function ScanConnectionQRScreen() {
 
   return (
     <View style={styles.flex}>
-      <Header
-        title="اسکن QR"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+      <MedicationSelectionHeader title="اسکن QR" onBack={() => navigation.goBack()} />
       {error ? (
         <ScrollView style={styles.errorArea} contentContainerStyle={styles.errorContent}>
           <ErrorBanner message={error} />

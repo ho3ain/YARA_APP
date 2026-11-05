@@ -14,7 +14,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -43,7 +43,7 @@ export function CareNotificationSettingsScreen() {
 
   return (
     <Screen>
-      <Header title="تنظیمات اعلان حلقهٔ مراقبت" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="تنظیمات اعلان حلقهٔ مراقبت" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="headingSm" weight="bold">
           رویدادهای حلقهٔ مراقبت

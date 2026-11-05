@@ -185,13 +185,13 @@ export function ProfileHomeScreen() {
           <ProfileGroup title="مدیریت شخصی" testID="profile-group-personal">
             <ProfileEntryRow
               compact
-              icon="Users"
-              title="مراقبان من"
+              icon="HeartHandshake"
+              title="شبکه مراقبت"
               onPress={openCaregivers}
             />
             <ProfileEntryRow
               compact
-              icon="HeartHandshake"
+              icon="HandHeart"
               title="مراقبت از دیگران"
               onPress={openCompanion}
             />

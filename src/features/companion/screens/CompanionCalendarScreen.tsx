@@ -7,7 +7,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { CompanionStackParamList } from "@/src/navigation/types";
@@ -30,7 +30,7 @@ export function CompanionCalendarScreen() {
 
   return (
     <Screen>
-      <Header title="تقویم مشترک" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="تقویم مشترک" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <CompanionContextBanner />
         {context.mode === "companion" ? (

@@ -10,7 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -50,7 +50,7 @@ export function CompanionReportScreen() {
   if (context.mode !== "companion") {
     return (
       <Screen>
-        <Header title="گزارش بیمار" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="گزارش بیمار" onBack={() => navigation.goBack()} />
         <PermissionDeniedState />
       </Screen>
     );
@@ -72,7 +72,7 @@ export function CompanionReportScreen() {
 
   return (
     <Screen>
-      <Header title="گزارش بیمار" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="گزارش بیمار" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <CompanionContextBanner />
         {aggregate.isPending ? (

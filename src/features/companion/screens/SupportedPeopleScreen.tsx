@@ -12,7 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -77,7 +77,7 @@ export function SupportedPeopleScreen() {
 
   return (
     <Screen>
-      <Header title="مراقبت از دیگران" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="مراقبت از دیگران" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           افرادی که دعوتشان را پذیرفته‌اید. وارد فضای هر نفر که شوید، بالای

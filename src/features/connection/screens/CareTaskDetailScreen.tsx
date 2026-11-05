@@ -12,7 +12,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -89,7 +89,7 @@ export function CareTaskDetailScreen() {
   if (task.isPending) {
     return (
       <Screen>
-        <Header title="جزئیات وظیفه" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
         <LoadingState message="در حال بارگذاری…" />
       </Screen>
     );
@@ -98,7 +98,7 @@ export function CareTaskDetailScreen() {
   if (task.isError || !task.data) {
     return (
       <Screen>
-        <Header title="جزئیات وظیفه" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
         {careTaskErrorKind(task.error) === "ended" ? (
           <RelationshipEndedState onBack={() => navigation.goBack()} />
         ) : (
@@ -115,7 +115,7 @@ export function CareTaskDetailScreen() {
 
   return (
     <Screen>
-      <Header title="جزئیات وظیفه" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="headingMd" weight="bold">
           {t.title}

@@ -1,8 +1,8 @@
 /**
  * The Care Network home — the «who am I connected to?» list.
  *
- * Pinned here: the list is the contract's truth (no invented counterpart
- * names — the DTO has none), the three render states behave (loading, error
+ * Pinned here: the list renders the contract's real counterparty names,
+ * the three render states behave (loading, error
  * with retry, empty per role), and BOTH roles can reach every transport the
  * contract supports: a patient creates a caregiver request *and* can enter a
  * code received from a doctor/pharmacy/caregiver (accept side is generic).
@@ -64,6 +64,7 @@ function connection(overrides: Partial<Connection> = {}): Connection {
     acceptor_person_id: "p-2",
     target_person_id: "p-3",
     connection_type: "caregiver",
+    counterparty_display_name: "علی محمدی",
     permissions: ["VIEW_MEDICATIONS", "VIEW_REMINDERS"],
     status: "active",
     created_at: "2026-08-01T10:00:00Z",
@@ -109,6 +110,7 @@ describe("CareNetworkHomeScreen", () => {
         connection(),
         connection({
           id: "conn-2",
+          counterparty_display_name: "مریم رضایی",
           status: "revoked",
           revoked_at: "2026-08-02T10:00:00Z",
           permissions: ["VIEW_MEDICATIONS", "VIEW_REMINDERS", "VIEW_MEASUREMENTS", "EDIT_MEDICATIONS"],
@@ -117,11 +119,13 @@ describe("CareNetworkHomeScreen", () => {
     );
     renderHome();
 
-    // Relationship type (the DTO carries no counterpart name — that gap is
-    // documented, never faked with a placeholder human name).
-    await waitFor(() => expect(screen.getAllByText("مراقب").length).toBeGreaterThanOrEqual(2));
+    // Real counterparty names, access level, expiry and status chips.
+    await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
+    expect(screen.getByText("مریم رضایی")).toBeTruthy();
     expect(screen.getByText("مشاهده داروها، مشاهده یادآورها")).toBeTruthy();
-    expect(screen.getByText("لغو شده")).toBeTruthy();
+    expect(screen.getByText("فقط مشاهده")).toBeTruthy();
+    expect(screen.getByText("بدون انقضا")).toBeTruthy();
+    expect(screen.getByText("لغوشده")).toBeTruthy();
     expect(screen.getByText(/دسترسی دیگر/)).toBeTruthy();
   });
 
@@ -142,7 +146,7 @@ describe("CareNetworkHomeScreen", () => {
 
     mockList.mockResolvedValue(listResponse([connection()]));
     fireEvent.press(screen.getByText("تلاش مجدد"));
-    await waitFor(() => expect(screen.getByText("مراقب")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
   });
 
   it("a patient can create a caregiver request AND enter a received code", async () => {
@@ -172,7 +176,7 @@ describe("CareNetworkHomeScreen", () => {
     mockList.mockResolvedValue(listResponse([connection()]));
     renderHome();
 
-    await waitFor(() => expect(screen.getByText("مراقب")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
     fireEvent.press(screen.getByText("مشاهده داروها، مشاهده یادآورها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Detail, {
       connectionId: "conn-1",

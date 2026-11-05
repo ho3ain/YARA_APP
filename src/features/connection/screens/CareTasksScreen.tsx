@@ -12,7 +12,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -47,7 +47,7 @@ export function CareTasksScreen() {
   if (!patientId) {
     return (
       <Screen>
-        <Header title="وظایف مراقبتی" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
         <EmptyState
           title="پروفایل بیمار یافت نشد"
           message="برای استفاده از وظایف مراقبتی ابتدا پروفایل سلامت خود را کامل کنید."
@@ -58,7 +58,7 @@ export function CareTasksScreen() {
 
   return (
     <Screen>
-      <Header title="وظایف مراقبتی" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           وظیفه‌های مشترکی که خودتان ساخته‌اید یا همراهانتان برای شما ساخته‌اند.

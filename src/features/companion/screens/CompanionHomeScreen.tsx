@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -59,7 +59,7 @@ export function CompanionHomeScreen() {
   if (context.mode !== "companion") {
     return (
       <Screen>
-        <Header title="فضای همراه" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="فضای همراه" onBack={() => navigation.goBack()} />
         <PermissionDeniedState />
       </Screen>
     );
@@ -74,7 +74,7 @@ export function CompanionHomeScreen() {
 
   return (
     <Screen>
-      <Header title="فضای همراه" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="فضای همراه" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <CompanionContextBanner />
 

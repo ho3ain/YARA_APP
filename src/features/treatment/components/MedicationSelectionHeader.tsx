@@ -6,14 +6,18 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
 /** Shared physical-left back control and centered heading for the two steps. */
-export function MedicationSelectionHeader({ title, onBack, onSkip }: { title: string; onBack: () => void; onSkip?: () => void }) {
+export function MedicationSelectionHeader({ title, onBack, onSkip, showBack = true }: { title: string; onBack: () => void; onSkip?: () => void; showBack?: boolean }) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   return (
     <View style={styles.header} testID="medication-selection-header">
-      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="بازگشت" style={[styles.side, onSkip && styles.sideWide]}>
-        <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.primary} />
-      </Pressable>
+      {showBack ? (
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="بازگشت" style={[styles.side, onSkip && styles.sideWide]}>
+          <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.primary} />
+        </Pressable>
+      ) : (
+        <View style={[styles.side, onSkip && styles.sideWide]} />
+      )}
       <AppText variant="headingSm" align="center" accessibilityRole="header" style={styles.title}>{title}</AppText>
       {onSkip ? <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="رد کردن" style={[styles.side, styles.sideWide]}><AppText variant="bodySm" weight="bold" style={{ color: theme.colors.action.primary }}>رد کردن</AppText></Pressable> : <View style={styles.side} />}
     </View>

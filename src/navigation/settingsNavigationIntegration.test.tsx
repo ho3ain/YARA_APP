@@ -100,21 +100,23 @@ describe("settings in the actual tab and stack navigators", () => {
   it.each([
     { tab: "پروفایل", open: "open-profile-settings" },
     { tab: "درمان", open: "open-treatment-settings" },
-  ])("opens every detail and restores the bar after returning to $tab", async ({ tab, open }) => {
+  ])("opens every detail with the bar visible throughout ($tab)", async ({ tab, open }) => {
     render(<NavigationContainer><BottomTabsNavigator /></NavigationContainer>);
     expect(screen.getByTestId("main-tab-bar")).toBeTruthy();
     fireEvent.press(screen.getByLabelText(tab));
     fireEvent.press(await screen.findByLabelText(open));
     await waitFor(() => expect(screen.getByTestId("settings-hub")).toBeTruthy());
-    expect(screen.queryByTestId("main-tab-bar")).toBeNull();
+    // Product decision: the bottom navigation is always visible, including
+    // settings hubs and their detail screens.
+    expect(screen.getByTestId("main-tab-bar")).toBeTruthy();
 
     for (const name of SETTINGS_DETAIL_ROUTES) {
       fireEvent.press(screen.getByLabelText(`open-${name}`));
       await waitFor(() => expect(screen.getByTestId("settings-detail").props.children).toBe(name));
-      expect(screen.queryByTestId("main-tab-bar")).toBeNull();
+      expect(screen.getByTestId("main-tab-bar")).toBeTruthy();
       fireEvent.press(screen.getByLabelText("back-detail"));
       await waitFor(() => expect(screen.getByTestId("settings-hub")).toBeTruthy());
-      expect(screen.queryByTestId("main-tab-bar")).toBeNull();
+      expect(screen.getByTestId("main-tab-bar")).toBeTruthy();
     }
 
     fireEvent.press(screen.getByLabelText("back-hub"));

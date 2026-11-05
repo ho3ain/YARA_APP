@@ -8,7 +8,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -62,11 +62,7 @@ export function EditConnectionPermissionsScreen() {
   if (isLoading || !connection) {
     return (
       <Screen scrollable>
-        <Header
-          title="ویرایش دسترسی‌ها"
-          showBack
-          onBackPress={() => navigation.goBack()}
-        />
+        <MedicationSelectionHeader title="ویرایش دسترسی‌ها" onBack={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
@@ -74,11 +70,7 @@ export function EditConnectionPermissionsScreen() {
 
   return (
     <Screen scrollable>
-      <Header
-        title="ویرایش دسترسی‌ها"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+      <MedicationSelectionHeader title="ویرایش دسترسی‌ها" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
 

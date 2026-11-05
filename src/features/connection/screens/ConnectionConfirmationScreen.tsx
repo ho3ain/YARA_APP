@@ -16,7 +16,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -89,10 +89,7 @@ export function ConnectionConfirmationScreen() {
   if (acceptedId) {
     return (
       <Screen scrollable>
-        <Header
-          title="درخواست اتصال"
-          showBack={false}
-        />
+        <MedicationSelectionHeader title="درخواست اتصال" onBack={() => navigation.goBack()} showBack={false} />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual
             type={connection_request.connection_type}
@@ -121,11 +118,7 @@ export function ConnectionConfirmationScreen() {
 
   return (
     <Screen scrollable>
-      <Header
-        title="درخواست اتصال"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+      <MedicationSelectionHeader title="درخواست اتصال" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
 

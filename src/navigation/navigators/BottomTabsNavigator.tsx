@@ -13,8 +13,6 @@ import { SupportStackNavigator } from "./SupportStackNavigator";
 import { TodayStackNavigator } from "./TodayStackNavigator";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
 import { MainTabBar } from "../MainTabBar";
-import { hidesTabBarForMedicationStep } from "../medicationFlowTabVisibility";
-import { hidesTabBarForSettings } from "../settingsTabVisibility";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -64,12 +62,9 @@ export function BottomTabsNavigator() {
     <Tab.Navigator
       initialRouteName={Routes.Tabs.Today}
       screenOptions={screenOptions}
-      tabBar={(props) => {
-        const route = props.state.routes[props.state.index];
-        return hidesTabBarForMedicationStep(route) || hidesTabBarForSettings(route)
-          ? null
-          : <MainTabBar {...props} />;
-      }}
+      // The bottom navigation is always visible (product decision: the bar
+      // is the app's primary wayfinding and is never hidden per-screen).
+      tabBar={(props) => <MainTabBar {...props} />}
     >
       {MAIN_TABS.map((tab) => (
         <Tab.Screen

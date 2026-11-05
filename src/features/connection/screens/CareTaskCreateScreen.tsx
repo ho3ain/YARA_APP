@@ -8,7 +8,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
@@ -92,7 +92,7 @@ export function CareTaskCreateScreen() {
 
   return (
     <Screen>
-      <Header title="وظیفهٔ جدید" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="وظیفهٔ جدید" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
         <Input label="عنوان وظیفه" value={title} onChangeText={setTitle} placeholder="مثلاً تهیهٔ داروی ماهانه" />

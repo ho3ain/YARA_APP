@@ -10,7 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -56,7 +56,7 @@ export function CompanionTasksScreen() {
   if (context.mode !== "companion") {
     return (
       <Screen>
-        <Header title="وظایف بیمار" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
         <PermissionDeniedState />
       </Screen>
     );
@@ -64,7 +64,7 @@ export function CompanionTasksScreen() {
   if (ended || (tasks.isError && careTaskErrorKind(tasks.error) === "ended")) {
     return (
       <Screen>
-        <Header title="وظایف بیمار" showBack onBackPress={() => navigation.goBack()} />
+        <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
         <RelationshipEndedState onBack={() => navigation.goBack()} />
       </Screen>
     );
@@ -93,7 +93,7 @@ export function CompanionTasksScreen() {
 
   return (
     <Screen>
-      <Header title="وظایف بیمار" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <CompanionContextBanner />
         {tasks.isPending ? (

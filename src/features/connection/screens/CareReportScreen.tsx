@@ -10,7 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo } from "react";
 import { ScrollView, Share, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -59,7 +59,7 @@ export function CareReportScreen() {
 
   return (
     <Screen>
-      <Header title="گزارش مراقبت" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="گزارش مراقبت" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           خلاصه‌ای از وظایف مراقبتی این دوره. پیش از اشتراک‌گذاری، متن کامل را

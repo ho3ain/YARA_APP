@@ -8,7 +8,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAccountStore } from "@/src/app/state/accountStore";
@@ -28,7 +28,7 @@ export function CareHandoversScreen() {
 
   return (
     <Screen>
-      <Header title="انتقال مسئولیت" showBack onBackPress={() => navigation.goBack()} />
+      <MedicationSelectionHeader title="انتقال مسئولیت" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {patientId ? (
           <CareHandoversPanel patientId={patientId} />

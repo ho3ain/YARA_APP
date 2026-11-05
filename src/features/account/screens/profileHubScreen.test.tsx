@@ -297,16 +297,16 @@ describe("the page itself", () => {
 
     expect(screen.getByText("مدیریت شخصی")).toBeTruthy();
     expect(screen.getByText("برنامه")).toBeTruthy();
-    expect(screen.getByText("مراقبان من")).toBeTruthy();
+    expect(screen.getByText("شبکه مراقبت")).toBeTruthy();
     expect(screen.getByText("مسیرهای درمانی من")).toBeTruthy();
     expect(screen.getByText("مقالات ذخیره‌شده")).toBeTruthy();
     expect(screen.getByText("تنظیمات")).toBeTruthy();
   });
 
-  it("sends «مراقبان من» to the care network that already exists", async () => {
+  it("sends «شبکه مراقبت» to the care network that already exists", async () => {
     await renderReady();
 
-    fireEvent.press(screen.getByText("مراقبان من"));
+    fireEvent.press(screen.getByText("شبکه مراقبت"));
     expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.CareNetwork, {
       screen: Routes.CareNetwork.Home,
     });
@@ -376,7 +376,7 @@ describe("the page itself", () => {
     expect(screen.queryByText("max@example.com")).toBeNull();
     expect(screen.queryByText("جزئیات حساب")).toBeNull();
     expect(screen.queryByText("حساب کاربری")).toBeNull();
-    expect(screen.getByText("مراقبان من")).toBeTruthy();
+    expect(screen.getByText("شبکه مراقبت")).toBeTruthy();
   });
 
   it("keeps the Pro card below every door, not between them", async () => {

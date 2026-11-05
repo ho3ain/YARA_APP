@@ -8,9 +8,10 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
@@ -70,11 +71,7 @@ export function ConnectionDetailScreen() {
   if (isLoading) {
     return (
       <Screen scrollable>
-        <Header
-          title="جزئیات اتصال"
-          showBack
-          onBackPress={() => navigation.goBack()}
-        />
+        <MedicationSelectionHeader title="جزئیات اتصال" onBack={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
@@ -83,29 +80,51 @@ export function ConnectionDetailScreen() {
   if (isError || !connection) {
     return (
       <Screen scrollable>
-        <Header
-          title="جزئیات اتصال"
-          showBack
-          onBackPress={() => navigation.goBack()}
-        />
+        <MedicationSelectionHeader title="جزئیات اتصال" onBack={() => navigation.goBack()} />
         <ErrorStateOrButton onRetry={refetch} onBack={() => navigation.goBack()} />
       </Screen>
     );
   }
 
   const isRevoked = connection.status === "revoked";
+  const nameParts = (connection.counterparty_display_name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const initials =
+    nameParts.length > 1
+      ? `${nameParts[0].slice(0, 1)}${nameParts[nameParts.length - 1].slice(0, 1)}`
+      : nameParts[0]?.slice(0, 1) ?? "";
 
   return (
     <Screen scrollable>
-      <Header
-        title="جزئیات اتصال"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+      <MedicationSelectionHeader title="جزئیات اتصال" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
 
         <Card>
+          <View style={styles.memberRow}>
+            <View style={styles.avatar}>
+              {initials ? (
+                <AppText variant="headingSm" style={{ color: theme.colors.action.primaryDark }}>
+                  {initials}
+                </AppText>
+              ) : (
+                <AppIcon name="User" size={26} color={theme.colors.action.primaryDark} />
+              )}
+            </View>
+            <View style={styles.memberText}>
+              <AppText variant="headingMd" numberOfLines={1}>
+                {connection.counterparty_display_name?.trim() || "بدون نام"}
+              </AppText>
+              <AppText variant="bodySm" color="secondary">
+                عضو شبکهٔ مراقبت شما
+              </AppText>
+            </View>
+          </View>
+
+          <Spacer size={16} />
+
           <View style={styles.headerRow}>
             <ConnectionTypeBadge
               type={connection.connection_type}
@@ -266,6 +285,20 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "center",
       justifyContent: "space-between",
     },
+    memberRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[12],
+    },
+    avatar: {
+      width: 56,
+      height: 56,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    memberText: { flex: 1, minWidth: 0 },
     statusBadge: {
       paddingHorizontal: 10,
       paddingVertical: theme.spacing.xs,

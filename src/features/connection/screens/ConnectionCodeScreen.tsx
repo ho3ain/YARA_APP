@@ -21,7 +21,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
@@ -154,10 +154,7 @@ export function ConnectionCodeScreen() {
   if (requestStatus === "accepted") {
     return (
       <Screen scrollable>
-        <Header
-          title="کد اتصال"
-          showBack={false}
-        />
+        <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} showBack={false} />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual type="caregiver" state="accepted" />
           <Spacer size={20} />
@@ -185,10 +182,7 @@ export function ConnectionCodeScreen() {
       requestStatus === "rejected" ? "این درخواست رد شده است." : "این درخواست لغو شده است.";
     return (
       <Screen scrollable>
-        <Header
-          title="کد اتصال"
-          showBack={false}
-        />
+        <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} showBack={false} />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual type="caregiver" state={requestStatus} />
           <Spacer size={20} />
@@ -214,11 +208,7 @@ export function ConnectionCodeScreen() {
   // ============== pending (or status not yet fetched) ==============
   return (
     <Screen scrollable>
-      <Header
-        title="کد اتصال"
-        showBack
-        onBackPress={() => navigation.goBack()}
-      />
+      <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         {error ? <ErrorBanner message={error} /> : null}
 
