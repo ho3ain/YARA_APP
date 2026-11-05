@@ -1,11 +1,13 @@
 /**
  * CareNetworkHomeScreen — شبکه مراقبت.
  *
- * The patient's support circle at a glance: a warm hero that says who is
- * standing with you, the primary «افزودن مراقب» action (same primary button
- * as the medication wizard), member cards, and quick actions into tasks,
- * the shared calendar, handovers and reports. Header matches the medication
- * selection wizard header so the flow feels like one product.
+ * Opens straight on your people — no marketing hero. Section captions match
+ * the profile page (small tertiary label, right-aligned). Member cards sit
+ * on a soft tinted surface with the avatar on the right; quick actions are
+ * three-per-row tiles on a brand band; and the page CTAs close the page,
+ * «افزودن مراقب» last — the wizard's primary-button language. A patient who
+ * also cares for others gets «از دیگران مراقبت کن» into the companion door
+ * instead of a raw "enter code" button.
  */
 
 import React, { useMemo } from "react";
@@ -23,13 +25,28 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { Routes } from "@/src/navigation";
+import { navigationRef, Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useConnections } from "../hooks/useConnections";
 import { ConnectionListItem } from "../components/ConnectionListItem";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Home">;
+
+function SectionTitle({ children }: { children: string }) {
+  const theme = useAppTheme();
+  return (
+    <AppText
+      variant="labelSm"
+      color="tertiary"
+      align="right"
+      accessibilityRole="header"
+      style={{ marginBottom: theme.spacing[12] }}
+    >
+      {children}
+    </AppText>
+  );
+}
 
 function QuickAction({
   icon,
@@ -67,74 +84,16 @@ export function CareNetworkHomeScreen() {
 
   const { data, isLoading, isError, refetch } = useConnections();
   const connections = useMemo(() => data?.items ?? [], [data]);
-  const activeCount = useMemo(
-    () => connections.filter((c) => c.status !== "revoked").length,
-    [connections],
-  );
 
   const isPatient = accountInfo?.role === "patient";
 
   return (
-    <Screen>
-      <MedicationSelectionHeader
-        title="شبکه مراقبت"
-        onBack={() => navigation.goBack()}
-      />
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* Support hero — who stands with you in this circle. */}
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}>
-            <AppIcon name="HeartHandshake" size={30} color={theme.colors.action.primaryDark} />
-          </View>
-          <View style={styles.heroText}>
-            <AppText variant="headingMd" style={{ color: theme.colors.action.primaryDark }}>
-              {isPatient ? "تنها نیستید؛ این‌ها کنار شما هستند" : "شما کنار این افراد هستید"}
-            </AppText>
-            <AppText variant="bodySm" style={{ color: theme.colors.action.primaryDark, marginTop: theme.spacing.xxs }}>
-              {activeCount > 0
-                ? isPatient
-                  ? `${activeCount} نفر در شبکهٔ مراقبت شما هستند و از شما حمایت می‌کنند.`
-                  : `شما از ${activeCount} نفر در این شبکه حمایت می‌کنید.`
-                : isPatient
-                  ? "با افزودن یک مراقب، شبکهٔ حمایت خود را بسازید."
-                  : "با کد اتصال بیمار، به شبکهٔ مراقبت او بپیوندید."}
-            </AppText>
-          </View>
-        </View>
-
-        <Spacer size={16} />
-
-        {/* Primary action — same primary button as the medication wizard. */}
-        <Button
-          title={isPatient ? "افزودن مراقب" : "اتصال به بیمار"}
-          onPress={() => {
-            if (isPatient) {
-              navigation.navigate(Routes.CareNetwork.Permissions);
-            } else {
-              navigation.navigate(Routes.CareNetwork.EnterCode);
-            }
-          }}
-          fullWidth
-          size="lg"
-          leftIcon="UserPlus"
-        />
-        {isPatient ? (
-          <>
-            <Spacer size={12} />
-            <Button
-              title="ورود با کد"
-              onPress={() => navigation.navigate(Routes.CareNetwork.EnterCode)}
-              variant="outline"
-              fullWidth
-              size="lg"
-              leftIcon="Keyboard"
-              accessibilityHint="پذیرش درخواست اتصال دریافتی با کد ۶ رقمی"
-            />
-          </>
-        ) : null}
-
-        <Spacer size={24} />
-
+    <Screen contentPadding={0}>
+      <MedicationSelectionHeader title="شبکه مراقبت" onBack={() => navigation.goBack()} />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         {isLoading ? (
           <LoadingState message="در حال بارگذاری..." />
         ) : isError ? (
@@ -151,9 +110,7 @@ export function CareNetworkHomeScreen() {
           />
         ) : (
           <>
-            <AppText variant="headingSm" style={styles.sectionTitle}>
-              {isPatient ? "مراقبان شما" : "افراد تحت مراقبت"}
-            </AppText>
+            <SectionTitle>{isPatient ? "مراقبان شما" : "افراد تحت مراقبت"}</SectionTitle>
             {connections.map((conn) => (
               <View key={conn.id} style={styles.cardGap}>
                 <ConnectionListItem
@@ -170,40 +127,76 @@ export function CareNetworkHomeScreen() {
             {isPatient ? (
               <>
                 <Spacer size={24} />
-                <AppText variant="headingSm" style={styles.sectionTitle}>
-                  دسترسی سریع
-                </AppText>
-                <View style={styles.tiles}>
-                  <QuickAction
-                    icon="ListChecks"
-                    label="وظایف مراقبتی"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
-                  />
-                  <QuickAction
-                    icon="CalendarDays"
-                    label="تقویم مشترک"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
-                  />
-                  <QuickAction
-                    icon="ArrowLeftRight"
-                    label="انتقال مسئولیت"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
-                  />
-                  <QuickAction
-                    icon="FileText"
-                    label="گزارش مراقبت"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
-                  />
-                  <QuickAction
-                    icon="Bell"
-                    label="تنظیمات اعلان"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
-                  />
+                <SectionTitle>دسترسی سریع</SectionTitle>
+                <View style={styles.band}>
+                  <View style={styles.tiles}>
+                    <QuickAction
+                      icon="ListChecks"
+                      label="وظایف مراقبتی"
+                      onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
+                    />
+                    <QuickAction
+                      icon="CalendarDays"
+                      label="تقویم مشترک"
+                      onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
+                    />
+                    <QuickAction
+                      icon="ArrowLeftRight"
+                      label="انتقال مسئولیت"
+                      onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
+                    />
+                    <QuickAction
+                      icon="FileText"
+                      label="گزارش مراقبت"
+                      onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
+                    />
+                    <QuickAction
+                      icon="Bell"
+                      label="تنظیمات اعلان"
+                      onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
+                    />
+                  </View>
                 </View>
               </>
             ) : null}
           </>
         )}
+
+        <Spacer size={24} />
+        <View style={styles.bottomActions}>
+          {isPatient ? (
+            <>
+              <Button
+                title="از دیگران مراقبت کن"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Root.Companion, {
+                    screen: Routes.Companion.People,
+                  })
+                }
+                variant="outline"
+                fullWidth
+                size="lg"
+                leftIcon="HeartHandshake"
+                accessibilityHint="ورود به فضای مراقبت از دیگران"
+              />
+              <Button
+                title="افزودن مراقب"
+                onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
+                fullWidth
+                size="lg"
+                leftIcon="UserPlus"
+              />
+            </>
+          ) : (
+            <Button
+              title="اتصال به بیمار"
+              onPress={() => navigation.navigate(Routes.CareNetwork.EnterCode)}
+              fullWidth
+              size="lg"
+              leftIcon="Keyboard"
+            />
+          )}
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -211,40 +204,28 @@ export function CareNetworkHomeScreen() {
 
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg },
-    hero: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing[12],
+    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[32], flexGrow: 1 },
+    cardGap: { marginBottom: theme.spacing[12] },
+    bottomActions: { gap: theme.spacing[12] },
+    band: {
       backgroundColor: theme.colors.action.primarySoft,
       borderRadius: theme.radius.xl,
-      padding: theme.spacing[16],
+      padding: theme.spacing[12],
     },
-    heroIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.surface,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    heroText: { flex: 1, minWidth: 0 },
-    sectionTitle: { marginBottom: theme.spacing[12] },
-    cardGap: { marginBottom: theme.spacing[12] },
     tiles: {
+      direction: "rtl",
       flexDirection: "row",
       flexWrap: "wrap",
       gap: theme.spacing[12],
     },
     tile: {
       width: "31%",
+      flexGrow: 1,
       minHeight: 96,
       alignItems: "center",
       justifyContent: "center",
       gap: theme.spacing.sm,
       backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
       borderRadius: theme.radius.lg,
       paddingVertical: theme.spacing[12],
       paddingHorizontal: theme.spacing.xs,

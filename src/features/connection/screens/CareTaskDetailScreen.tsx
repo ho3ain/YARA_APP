@@ -20,7 +20,7 @@ import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { useNetInfo } from "@react-native-community/netinfo";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { v4 as uuidv4 } from "uuid";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -61,10 +61,10 @@ export function CareTaskDetailScreen() {
   const connections = useConnections({ type: "caregiver", status: "active" });
   const [error, setError] = useState<string | null>(null);
 
-  const netInfo = useNetInfo();
+  const isOffline = useIsOffline();
 
   const completeTask = async () => {
-    if (netInfo.isConnected === false) {
+    if (isOffline) {
       useOfflineQueue.getState().addOperation({
         ownerUserId: myUserId,
         action: "COMPLETE_CARE_TASK",

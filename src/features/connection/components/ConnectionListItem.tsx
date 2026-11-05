@@ -1,10 +1,10 @@
 /**
  * ConnectionListItem — Care Network member card.
  *
- * One person per card: avatar with initials, real display name, and the
- * facts a patient scans for — access level, expiry and mute state — as
- * quiet chips, plus the granted-permission summary. Visual language follows
- * the app design system (Card, primary-soft washes, fa-IR meta text).
+ * RTL-first card on a soft tinted surface: the member's avatar (initials —
+ * the DTO carries no photo) on the right, real name, a plain-Persian summary
+ * of what they can do, and quiet status chips (access level, Jalali expiry,
+ * mute). Technical permission slugs are never shown to users.
  */
 
 import React from "react";
@@ -14,7 +14,9 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { CONNECTION_PERMISSIONS } from "../constants/connectionTypes";
+import { getJalaliMonthLabel, toJalaali } from "@/src/shared/calendar/jalaliDate";
+import { toPersianDigits } from "@/src/utils/digits";
+import { hasPermission, permissionLabel } from "../constants/connectionTypes";
 import type { Connection } from "../types/connection.types";
 
 type Props = {
@@ -27,6 +29,13 @@ function initialsOf(name: string | null | undefined): string {
   if (!parts.length) return "";
   if (parts.length === 1) return parts[0].slice(0, 1);
   return `${parts[0].slice(0, 1)}${parts[parts.length - 1].slice(0, 1)}`;
+}
+
+/** Solar (Jalali) expiry label, e.g. «تا ۱۴ آذر ۱۴۰۵». */
+function jalaliExpiryLabel(iso: string): string {
+  const d = new Date(iso);
+  const j = toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  return `تا ${toPersianDigits(String(j.jd))} ${getJalaliMonthLabel(j.jm)} ${toPersianDigits(String(j.jy))}`;
 }
 
 function MetaChip({
@@ -42,10 +51,10 @@ function MetaChip({
   const styles = makeStyles(theme);
   const palette =
     tone === "brand"
-      ? { bg: theme.colors.action.primarySoft, fg: theme.colors.action.primaryDark }
+      ? { bg: theme.colors.background.surface, fg: theme.colors.action.primaryDark }
       : tone === "error"
         ? { bg: theme.colors.status.errorSoft, fg: theme.colors.status.error }
-        : { bg: theme.colors.background.secondary, fg: theme.colors.text.secondary };
+        : { bg: theme.colors.background.surface, fg: theme.colors.text.secondary };
   return (
     <View style={[styles.chip, { backgroundColor: palette.bg }]}>
       <AppIcon name={icon} size={12} color={palette.fg} />
@@ -63,22 +72,17 @@ export function ConnectionListItem({ connection, onPress }: Props) {
   const isRevoked = connection.status === "revoked";
   const name = connection.counterparty_display_name?.trim() || "بدون نام";
   const initials = initialsOf(connection.counterparty_display_name);
-  const hasFullAccess = connection.permissions.includes("MANAGE_CARE_TASKS");
-  const grantedLabels = connection.permissions
-    .map((p) => CONNECTION_PERMISSIONS.find((cp) => cp.id === p)?.label || p)
-    .filter(Boolean);
+  const fullAccess = hasPermission(connection.permissions, "MANAGE_CARE_TASKS");
+  const grantedLabels = connection.permissions.map((p) => permissionLabel(p));
   const summary = grantedLabels.slice(0, 2).join("، ");
   const extraCount = grantedLabels.length - 2;
-  const expiryLabel = connection.expires_at
-    ? `تا ${new Date(connection.expires_at).toLocaleDateString("fa-IR", { day: "numeric", month: "long" })}`
-    : null;
 
   return (
     <Card
       interactive
       onPress={onPress}
       padding="md"
-      style={isRevoked ? styles.revokedCard : undefined}
+      style={[styles.card, isRevoked && styles.revokedCard]}
       accessibilityLabel={`اتصال ${name}`}
     >
       <View style={styles.row}>
@@ -101,7 +105,7 @@ export function ConnectionListItem({ connection, onPress }: Props) {
           {summary ? (
             <AppText variant="bodySm" color="secondary" numberOfLines={1} style={styles.summary}>
               {summary}
-              {extraCount > 0 ? ` و ${extraCount} دسترسی دیگر` : ""}
+              {extraCount > 0 ? ` و ${toPersianDigits(String(extraCount))} دسترسی دیگر` : ""}
             </AppText>
           ) : (
             <AppText variant="bodySm" color="secondary" style={styles.summary}>
@@ -110,13 +114,13 @@ export function ConnectionListItem({ connection, onPress }: Props) {
           )}
           {!isRevoked ? (
             <View style={styles.chips}>
-              {hasFullAccess ? (
+              {fullAccess ? (
                 <MetaChip icon="ShieldCheck" label="دسترسی کامل" tone="brand" />
               ) : (
                 <MetaChip icon="Eye" label="فقط مشاهده" tone="brand" />
               )}
-              {expiryLabel ? (
-                <MetaChip icon="Clock3" label={expiryLabel} />
+              {connection.expires_at ? (
+                <MetaChip icon="Clock3" label={jalaliExpiryLabel(connection.expires_at)} />
               ) : (
                 <MetaChip icon="Infinity" label="بدون انقضا" />
               )}
@@ -134,13 +138,19 @@ export function ConnectionListItem({ connection, onPress }: Props) {
 
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
+    card: { backgroundColor: theme.colors.action.primarySoft, borderWidth: 0 },
     revokedCard: { opacity: 0.65 },
-    row: { flexDirection: "row", alignItems: "center", gap: theme.spacing[12] },
+    row: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing[12],
+    },
     avatar: {
       width: 52,
       height: 52,
       borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.action.primarySoft,
+      backgroundColor: theme.colors.background.surface,
       alignItems: "center",
       justifyContent: "center",
     },

@@ -8,7 +8,7 @@
  * retry, and the Education Gateway mounted below the day's actions.
  */
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 import { haptics } from "@/src/lib/haptics";
@@ -460,13 +460,19 @@ describe("education gateway (Workstream H)", () => {
 });
 
 describe("offline banner", () => {
-  it("offline shows the honest not-up-to-date banner", () => {
+  it("offline shows the honest not-up-to-date banner", async () => {
     mockNetInfo = { isConnected: false };
+    // The API probe must fail too — NetInfo alone crying "disconnected"
+    // (LAN / Expo Go) is exactly the false positive the guard exists for.
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new TypeError("Network request failed")) as unknown as typeof fetch;
     mockReminders = { data: [] };
     renderToday();
     // P1 migrated the handmade banner to the canonical OfflineBanner — its
-    // honest cached-data copy is the contract now.
-    expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy();
+    // honest cached-data copy is the contract now. The banner appears once
+    // the real API probe also fails (NetInfo alone cries wolf on LAN).
+    await waitFor(() => expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy());
   });
 });
 

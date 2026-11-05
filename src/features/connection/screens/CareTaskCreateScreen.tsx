@@ -15,7 +15,7 @@ import { Input } from "@/src/components/ui/Input";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { useNetInfo } from "@react-native-community/netinfo";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { v4 as uuidv4 } from "uuid";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useAccountStore } from "@/src/app/state/accountStore";
@@ -50,7 +50,7 @@ export function CareTaskCreateScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const create = useCreateCareTask();
-  const netInfo = useNetInfo();
+  const isOffline = useIsOffline();
   const myUserId = useAccountStore((s) => s.accountInfo?.userId);
 
   const submit = async () => {
@@ -72,7 +72,7 @@ export function CareTaskCreateScreen() {
     };
     // Offline: queue durably (server idempotency makes replay safe) and
     // tell the user it will sync — never pretend it already saved.
-    if (netInfo.isConnected === false) {
+    if (isOffline) {
       useOfflineQueue.getState().addOperation({
         ownerUserId: myUserId,
         action: "CREATE_CARE_TASK",

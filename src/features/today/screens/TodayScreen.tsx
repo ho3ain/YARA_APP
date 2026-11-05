@@ -32,7 +32,7 @@ import {
 } from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 
-import { useNetInfo } from "@react-native-community/netinfo";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
 import {
   selectOfflineOperationsForOwner,
@@ -72,7 +72,7 @@ export function TodayScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Home">>();
 
   const { processQueue } = useOfflineSync();
-  const { isConnected } = useNetInfo();
+  const isConnected = !useIsOffline();
   const { queue: storedQueue } = useOfflineQueue();
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const queue = useMemo(

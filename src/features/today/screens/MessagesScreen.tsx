@@ -15,7 +15,7 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { useNetInfo } from "@react-native-community/netinfo";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { useNotifications, useMarkAsRead } from "../../notifications/hooks/useNotifications";
 import { NotificationEntity } from "@/src/lib/api/endpoints/notification";
 import { toJalaali } from "@/src/shared/calendar/jalaliDate";
@@ -24,7 +24,7 @@ export function MessagesScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Messages">>();
-  const { isConnected } = useNetInfo();
+  const isConnected = !useIsOffline();
 
   const {
     data,

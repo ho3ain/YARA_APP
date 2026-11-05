@@ -24,7 +24,7 @@ import {
 } from "../hooks/useConnections";
 import { useSetNotificationMute } from "../hooks/useCareTasks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { CONNECTION_PERMISSIONS, CONNECTION_STATUS_LABELS } from "../constants/connectionTypes";
+import { CONNECTION_STATUS_LABELS, permissionLabel } from "../constants/connectionTypes";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -183,8 +183,7 @@ export function ConnectionDetailScreen() {
             دسترسی‌ها
           </AppText>
           {connection.permissions.map((p) => {
-            const label =
-              CONNECTION_PERMISSIONS.find((cp) => cp.id === p)?.label || p;
+            const label = permissionLabel(p);
             return (
               <View key={p} style={styles.permRow}>
                 <AppText variant="bodyMd">• {label}</AppText>

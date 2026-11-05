@@ -147,3 +147,19 @@ export const DEFAULT_CONNECTION_PERMISSIONS: ConnectionPermission[] = [
 ];
 
 export const CONNECTION_CODE_TTL_SECONDS = 10 * 60; // 10 minutes
+
+/**
+ * Human label for a permission id in ANY wire form. The API contract speaks
+ * snake_case (`view_medications`) while the catalog keys are UPPER_SNAKE —
+ * users must only ever see the Persian label, never a technical slug.
+ */
+export function permissionLabel(id: string): string {
+  const normalized = id.trim().toUpperCase();
+  return CONNECTION_PERMISSIONS.find((cp) => cp.id === normalized)?.label ?? id;
+}
+
+/** True when the set contains a permission, whatever case the wire used. */
+export function hasPermission(permissions: readonly string[], id: string): boolean {
+  const normalized = id.trim().toUpperCase();
+  return permissions.some((p) => p.trim().toUpperCase() === normalized);
+}

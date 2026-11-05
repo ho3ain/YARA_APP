@@ -4,8 +4,8 @@
  * Pinned here: the list renders the contract's real counterparty names,
  * the three render states behave (loading, error
  * with retry, empty per role), and BOTH roles can reach every transport the
- * contract supports: a patient creates a caregiver request *and* can enter a
- * code received from a doctor/pharmacy/caregiver (accept side is generic).
+* contract supports: a patient creates a caregiver request *and* can step
+ * into the companion space to care for others.
  */
 
 import React from "react";
@@ -149,7 +149,7 @@ describe("CareNetworkHomeScreen", () => {
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
   });
 
-  it("a patient can create a caregiver request AND enter a received code", async () => {
+  it("a patient can create a caregiver request, and reach the companion door", async () => {
     mockList.mockResolvedValue(listResponse([]));
     renderHome();
     await waitFor(() => expect(screen.getByText("افزودن مراقب")).toBeTruthy());
@@ -157,8 +157,10 @@ describe("CareNetworkHomeScreen", () => {
     fireEvent.press(screen.getByText("افزودن مراقب"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Permissions);
 
-    fireEvent.press(screen.getByText("ورود با کد"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EnterCode);
+    fireEvent.press(screen.getByText("از دیگران مراقبت کن"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Companion, {
+      screen: Routes.Companion.People,
+    });
   });
 
   it("a caregiver's primary path is entering the patient's code", async () => {
