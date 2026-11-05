@@ -11,11 +11,10 @@
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
-import { AppText } from "@/src/components/ui/AppText";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -43,6 +42,9 @@ export function CareTasksScreen() {
   const patientId = route.params?.patientId ?? selfPatient?.patient_id;
 
   const tasks = useCareTasks({ patient_id: patientId, limit: 50 }, !!patientId);
+  // Cancelled tasks are deleted from the working list (server keeps the
+  // audited status; the companion is notified server-side).
+  const visibleTasks = (tasks.data?.items ?? []).filter((t) => t.status !== "cancelled");
 
   if (!patientId) {
     return (
@@ -60,16 +62,11 @@ export function CareTasksScreen() {
     <Screen contentPadding={0}>
       <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <AppText variant="bodySm" color="secondary" style={styles.intro}>
-          وظیفه‌های مشترکی که خودتان ساخته‌اید یا همراهانتان برای شما ساخته‌اند.
-          انجام وظیفه هرگز به‌معنای مصرف دارو نیست.
-        </AppText>
-
-        <Button
-          title="ساخت وظیفهٔ جدید"
-          onPress={() =>
-            navigation.navigate(Routes.CareNetwork.TaskCreate, { patientId })
-          }
+        <Image
+          source={require("../../../../assets/images/care-tasks-hero.png")}
+          style={styles.hero}
+          resizeMode="cover"
+          accessibilityLabel="تصویر همراهی در مراقبت"
         />
 
         {tasks.isPending ? (
@@ -83,14 +80,14 @@ export function CareTasksScreen() {
               onRetry={() => void tasks.refetch()}
             />
           )
-        ) : tasks.data.items.length === 0 ? (
+        ) : visibleTasks.length === 0 ? (
           <EmptyState
             title="هنوز وظیفه‌ای ندارید"
             message="اولین وظیفهٔ مراقبتی را بسازید تا شما و همراهانتان پیشرفت آن را ببینید."
           />
         ) : (
           <View style={styles.list}>
-            {tasks.data.items.map((task) => (
+            {visibleTasks.map((task) => (
               <CareTaskRow
                 key={task.id}
                 task={task}
@@ -104,6 +101,17 @@ export function CareTasksScreen() {
             ))}
           </View>
         )}
+
+        <Button
+          title="ساخت وظیفهٔ جدید"
+          size="lg"
+          fullWidth
+          leftIcon="Plus"
+          style={styles.createButton}
+          onPress={() =>
+            navigation.navigate(Routes.CareNetwork.TaskCreate, { patientId })
+          }
+        />
       </ScrollView>
     </Screen>
   );
@@ -112,7 +120,8 @@ export function CareTasksScreen() {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     content: { padding: theme.spacing[16], gap: theme.spacing[12] },
-    intro: { lineHeight: 22 },
+    hero: { width: "100%", height: 150, borderRadius: theme.radius.xl },
+    createButton: { marginTop: theme.spacing[16] },
     list: { marginTop: theme.spacing[4] },
   });
 }

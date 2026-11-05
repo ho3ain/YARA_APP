@@ -1,17 +1,23 @@
 /**
- * CareTaskRow — one shared care task in a list (spec §5 pages 6/15).
- * Status is always a labelled badge (never colour-only), overdue is spelled
- * out, and provenance shows when someone other than the viewer created it.
+ * CareTaskRow — one shared care task in a list.
+ *
+ * Title on the right with a task icon on the left; below, a space-between
+ * row: a semantic status chip (labelled, never colour-only) on one side and
+ * the Jalali date — plus an explicit "needs your action" chip when the task
+ * is waiting on the viewer — on the other. Provenance stays visible: who
+ * created the task is never hidden.
  */
 
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 import type { CareTask } from "@/src/lib/api/endpoints/careTasks";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 import { AccessProvenanceBadge } from "./CareContextComponents";
 
-type AppTheme = ReturnType<typeof useAppTheme>;
 
 export const CARE_TASK_STATUS_LABELS: Record<CareTask["status"], string> = {
   pending: "در انتظار",
@@ -43,42 +49,58 @@ export function CareTaskRow({
   const styles = makeStyles(theme);
   const overdue = isOverdue(task);
   const byCompanion = !!viewerUserId && task.created_by_user_id !== viewerUserId;
+  const needsPatientConfirm =
+    task.patient_confirmation_required && task.patient_confirmation_status === "requested";
+
+  const status = overdue
+    ? { label: "گذشته از موعد", bg: theme.colors.status.errorSoft, fg: theme.colors.status.error }
+    : task.status === "completed"
+      ? { label: CARE_TASK_STATUS_LABELS.completed, bg: theme.colors.status.successSoft, fg: theme.colors.status.success }
+      : task.status === "in_progress"
+        ? { label: CARE_TASK_STATUS_LABELS.in_progress, bg: theme.colors.status.infoSoft, fg: theme.colors.status.infoText }
+        : task.status === "cancelled"
+          ? { label: CARE_TASK_STATUS_LABELS.cancelled, bg: theme.colors.status.errorSoft, fg: theme.colors.status.error }
+          : { label: CARE_TASK_STATUS_LABELS[task.status], bg: theme.colors.status.warningSoft, fg: theme.colors.status.warning };
+
+  const jalaliDate = task.due_at ? formatJalaliDayFa(task.due_at) : null;
 
   return (
-    <Pressable style={styles.row} onPress={onPress}>
-      <View style={styles.main}>
-        <AppText variant="bodyMd" weight="medium">
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`وظیفه: ${task.title}، وضعیت: ${status.label}`}
+    >
+      <View style={styles.topRow}>
+        <AppText variant="bodyMd" weight="semibold" style={styles.title} numberOfLines={2}>
           {task.title}
         </AppText>
-        <View style={styles.meta}>
-          <View
-            style={[
-              styles.statusBadge,
-              task.status === "completed" && styles.statusDone,
-              overdue && styles.statusOverdue,
-            ]}
-          >
-            <AppText
-              variant="captionSm"
-              color={overdue ? "error" : task.status === "completed" ? "success" : "secondary"}
-            >
-              {overdue ? "گذشته از موعد" : CARE_TASK_STATUS_LABELS[task.status]}
-            </AppText>
-          </View>
-          {task.due_at ? (
-            <AppText variant="captionSm" color="secondary">
-              {new Date(task.due_at).toLocaleDateString("fa-IR")}
-            </AppText>
+        <View style={styles.iconBox}>
+          <AppIcon name="ClipboardList" size={20} color={theme.colors.action.primaryDark} />
+        </View>
+      </View>
+      <View style={styles.metaRow}>
+        <View style={[styles.chip, { backgroundColor: status.bg }]}>
+          <AppText variant="captionSm" weight="bold" style={{ color: status.fg }}>
+            {status.label}
+          </AppText>
+        </View>
+        <View style={styles.metaEnd}>
+          {needsPatientConfirm ? (
+            <View style={[styles.chip, { backgroundColor: theme.colors.status.warningSoft }]}>
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
+                نیازمند تأیید بیمار
+              </AppText>
+            </View>
           ) : null}
-          {task.patient_confirmation_required &&
-          task.patient_confirmation_status === "requested" ? (
-            <AppText variant="captionSm" color="warning">
-              در انتظار تأیید بیمار
+          {jalaliDate ? (
+            <AppText variant="captionSm" color="secondary">
+              {jalaliDate}
             </AppText>
           ) : null}
         </View>
-        <AccessProvenanceBadge byCompanion={byCompanion} />
       </View>
+      <AccessProvenanceBadge byCompanion={byCompanion} />
     </Pressable>
   );
 }
@@ -86,27 +108,42 @@ export function CareTaskRow({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     row: {
-      backgroundColor: theme.colors.background.primary,
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.lg,
       padding: theme.spacing[12],
       marginBottom: theme.spacing[8],
+      gap: theme.spacing.sm,
     },
-    main: { gap: theme.spacing[4] },
-    meta: {
+    pressed: { backgroundColor: theme.colors.action.primaryFaint },
+    topRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: theme.spacing.sm,
+    },
+    title: { flex: 1, textAlign: "right" },
+    iconBox: {
+      width: 38,
+      height: 38,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    metaRow: {
+      direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing[8],
-      flexWrap: "wrap",
+      justifyContent: "space-between",
+      gap: theme.spacing.sm,
     },
-    statusBadge: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.sm,
-      paddingHorizontal: theme.spacing[8],
-      paddingVertical: theme.spacing[2],
+    metaEnd: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    chip: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
+      borderRadius: theme.radius.full,
     },
-    statusDone: { backgroundColor: theme.colors.background.secondary },
-    statusOverdue: { backgroundColor: theme.colors.background.secondary },
   });
 }

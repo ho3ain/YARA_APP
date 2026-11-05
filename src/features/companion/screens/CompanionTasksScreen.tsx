@@ -55,7 +55,7 @@ export function CompanionTasksScreen() {
 
   if (context.mode !== "companion") {
     return (
-      <Screen>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
         <PermissionDeniedState />
       </Screen>
@@ -63,14 +63,14 @@ export function CompanionTasksScreen() {
   }
   if (ended || (tasks.isError && careTaskErrorKind(tasks.error) === "ended")) {
     return (
-      <Screen>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
         <RelationshipEndedState onBack={() => navigation.goBack()} />
       </Screen>
     );
   }
 
-  const items = tasks.data?.items ?? [];
+  const items = (tasks.data?.items ?? []).filter((t) => t.status !== "cancelled");
   const mine = items.filter((t) => t.assigned_to_user_id === myUserId);
   const others = items.filter((t) => t.assigned_to_user_id !== myUserId);
 
@@ -92,9 +92,9 @@ export function CompanionTasksScreen() {
   };
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="وظایف بیمار" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <CompanionContextBanner />
         {tasks.isPending ? (
           <LoadingState message="در حال بارگذاری وظایف…" />

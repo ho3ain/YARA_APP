@@ -108,6 +108,10 @@ jest.mock("@react-native-community/netinfo", () => ({
 }));
 
 const mockProcessQueue = jest.fn();
+jest.mock("@/src/features/today/components/TodayCareTasks", () => ({
+  TodayCareTasks: () => null,
+}));
+
 jest.mock("@/src/app/offline/useOfflineSync", () => ({
   useOfflineSync: () => ({ processQueue: mockProcessQueue, isConnected: mockNetInfo.isConnected }),
 }));

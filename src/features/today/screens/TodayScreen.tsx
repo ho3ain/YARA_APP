@@ -22,6 +22,7 @@ import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatment
 import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
+import { TodayCareTasks } from "../components/TodayCareTasks";
 import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
@@ -417,6 +418,8 @@ export function TodayScreen() {
           for a date it was never asked about. It sits below the day's reminders, and it
           disappears by itself when the backend has nothing — Today stays a utility first.
         */}
+        <TodayCareTasks selectedDate={selectedDate} />
+
         {isToday ? <TodayContentSection /> : null}
         </DirectionalReveal>
       </ScrollView>

@@ -11,10 +11,13 @@
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
+import { Dialog } from "@/src/components/ui/Dialog";
+import { Spacer } from "@/src/components/ui/Spacer";
+import { Routes } from "@/src/navigation";
 import { AppText } from "@/src/components/ui/AppText";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -33,6 +36,8 @@ import {
 } from "../hooks/useCareTasks";
 import { useConnections } from "../hooks/useConnections";
 import { CARE_TASK_STATUS_LABELS } from "../components/CareTaskRow";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
+import { toPersianDigits } from "@/src/utils/digits";
 import {
   AccessProvenanceBadge,
   RelationshipEndedState,
@@ -60,6 +65,17 @@ export function CareTaskDetailScreen() {
   const assign = useAssignCareTask();
   const connections = useConnections({ type: "caregiver", status: "active" });
   const [error, setError] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  const handleCancelConfirm = async () => {
+    try {
+      await cancel.mutateAsync(route.params.taskId);
+      setCancelOpen(false);
+      navigation.navigate(Routes.CareNetwork.Tasks);
+    } catch (err) {
+      setError(connectionErrorToMessage(err, "لغو وظیفه انجام نشد."));
+    }
+  };
 
   const isOffline = useIsOffline();
 
@@ -109,6 +125,14 @@ export function CareTaskDetailScreen() {
   }
 
   const t = task.data;
+  const dueTimeLabel = t.due_at
+    ? (() => {
+        const d = new Date(t.due_at);
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return toPersianDigits(`${hh}:${mm}`);
+      })()
+    : null;
   const activeCompanions = (connections.data?.items ?? []).filter(
     (c) => c.status === "active",
   );
@@ -117,24 +141,33 @@ export function CareTaskDetailScreen() {
     <Screen contentPadding={0}>
       <MedicationSelectionHeader title="جزئیات وظیفه" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <AppText variant="headingMd" weight="bold">
+        <AppText variant="headingLg" weight="bold" align="center">
           {t.title}
         </AppText>
         {t.description ? (
-          <AppText variant="bodyMd" color="secondary">
+          <AppText variant="bodyMd" color="secondary" align="center">
             {t.description}
           </AppText>
         ) : null}
-        <AccessProvenanceBadge byCompanion={t.created_by_user_id !== myUserId} />
+        <View style={styles.provenanceCenter}>
+          <AccessProvenanceBadge byCompanion={t.created_by_user_id !== myUserId} />
+        </View>
         <View style={styles.metaBox}>
-          <AppText variant="bodySm" color="secondary">
-            وضعیت: {CARE_TASK_STATUS_LABELS[t.status]}
-          </AppText>
-          {t.due_at ? (
-            <AppText variant="bodySm" color="secondary">
-              موعد: {new Date(t.due_at).toLocaleDateString("fa-IR")}
-            </AppText>
-          ) : null}
+          <View style={styles.metaRow}>
+            <View style={styles.statusChip}>
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                {CARE_TASK_STATUS_LABELS[t.status]}
+              </AppText>
+            </View>
+            {t.due_at ? (
+              <AppText variant="bodySm" color="secondary">
+                {formatJalaliDayFa(t.due_at)}
+                {dueTimeLabel ? ` · ساعت ${dueTimeLabel}` : ""}
+              </AppText>
+            ) : (
+              <AppText variant="bodySm" color="secondary">بدون موعد</AppText>
+            )}
+          </View>
           {t.patient_confirmation_required ? (
             <AppText variant="bodySm" color="secondary">
               تأیید بیمار:{" "}
@@ -158,9 +191,8 @@ export function CareTaskDetailScreen() {
             />
             <Button
               title="لغو وظیفه"
-              variant="secondary"
-              loading={cancel.isPending}
-              onPress={() => void run(() => cancel.mutateAsync(t.id))}
+              variant="destructive"
+              onPress={() => setCancelOpen(true)}
             />
           </View>
         ) : null}
@@ -175,35 +207,54 @@ export function CareTaskDetailScreen() {
           />
         ) : null}
 
+        <Dialog visible={cancelOpen} onClose={() => setCancelOpen(false)} title="لغو وظیفه">
+          <View style={styles.dialogContent}>
+            <AppText variant="bodyMd" align="right">
+              آیا از لغو وظیفهٔ «{t.title}» مطمئن هستید؟
+            </AppText>
+            <AppText variant="bodySm" color="secondary" align="right" style={{ marginTop: theme.spacing.sm }}>
+              این وظیفه از فهرست وظایف و صفحهٔ امروز حذف می‌شود و همراه شما نیز از لغو آن باخبر می‌شود.
+            </AppText>
+            {error ? (
+              <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
+                {error}
+              </AppText>
+            ) : null}
+            <Spacer size={16} />
+            <View style={styles.dialogActions}>
+              <View style={styles.dialogButton}>
+                <Button title="بله، لغو شود" variant="destructive" loading={cancel.isPending} onPress={() => void handleCancelConfirm()} />
+              </View>
+              <Spacer size={12} horizontal />
+              <View style={styles.dialogButton}>
+                <Button title="انصراف" variant="secondary" onPress={() => setCancelOpen(false)} />
+              </View>
+            </View>
+          </View>
+        </Dialog>
+
         {t.status !== "completed" && t.status !== "cancelled" ? (
           <View style={styles.assignBox}>
-            <AppText variant="bodyMd" weight="medium">
-              واگذاری به همراه
-            </AppText>
-            <AppText variant="captionSm" color="secondary">
-              فقط همراهی که از بیمار مجوز «مدیریت وظایف مراقبتی» دارد می‌تواند
-              وظیفه بگیرد؛ سرور این را دوباره بررسی می‌کند.
-            </AppText>
-            {activeCompanions.map((c) => (
-              <Pressable
-                key={c.id}
-                style={styles.assignRow}
-                onPress={() =>
-                  void run(() =>
-                    assign.mutateAsync({
-                      id: t.id,
-                      assignedToUserId: c.acceptor_account_id,
-                    }),
-                  )
-                }
-              >
-                <AppText variant="bodySm">
-                  {c.acceptor_account_id === t.assigned_to_user_id
-                    ? "همراه فعلی این وظیفه"
-                    : "واگذاری به این همراه"}
-                </AppText>
-              </Pressable>
-            ))}
+            {activeCompanions.map((c) => {
+              const companionName = c.counterparty_display_name?.trim() || "همراه";
+              const isCurrent = c.acceptor_account_id === t.assigned_to_user_id;
+              return (
+                <Button
+                  key={c.id}
+                  title={isCurrent ? `همراه فعلی: ${companionName}` : `واگذاری به ${companionName}`}
+                  variant="outline"
+                  fullWidth
+                  disabled={isCurrent}
+                  loading={assign.isPending}
+                  leftIcon="ArrowLeftRight"
+                  onPress={() =>
+                    void run(() =>
+                      assign.mutateAsync({ id: t.id, assignedToUserId: c.acceptor_account_id }),
+                    )
+                  }
+                />
+              );
+            })}
           </View>
         ) : null}
       </ScrollView>
@@ -221,6 +272,26 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing[4],
     },
     actions: { gap: theme.spacing[8] },
+    provenanceCenter: { alignItems: "center" },
+    metaRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    statusChip: {
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
+      borderRadius: theme.radius.full,
+    },
+    dialogContent: {
+      paddingHorizontal: theme.spacing[16],
+      paddingBottom: theme.spacing[16],
+      paddingTop: theme.spacing[4],
+    },
+    dialogActions: { flexDirection: "row-reverse" },
+    dialogButton: { flex: 1 },
     assignBox: { gap: theme.spacing[8], marginTop: theme.spacing[8] },
     assignRow: {
       borderWidth: 1,
