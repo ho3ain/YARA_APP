@@ -58,9 +58,9 @@ export function CareReportScreen() {
   };
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="گزارش مراقبت" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           خلاصه‌ای از وظایف مراقبتی این دوره. پیش از اشتراک‌گذاری، متن کامل را
           می‌بینید و فقط اگر خواستید ارسال می‌کنید.

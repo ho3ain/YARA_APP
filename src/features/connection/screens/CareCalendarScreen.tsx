@@ -26,9 +26,9 @@ export function CareCalendarScreen() {
   const patientId = useAccountStore((s) => s.selfPatient?.patient_id);
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="تقویم مشترک مراقبت" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {patientId ? (
           <CareCalendarPanel patientId={patientId} />
         ) : (

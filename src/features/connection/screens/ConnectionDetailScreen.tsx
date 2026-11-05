@@ -263,13 +263,6 @@ export function ConnectionDetailScreen() {
             <View style={styles.kvRow}>
               <AppText variant="bodySm" color="secondary">پایان دسترسی</AppText>
               <View style={styles.kvValue}>
-                <AppText variant="bodySm">
-                  {connection.expires_at
-                    ? isExpired
-                      ? `${jalaliLabel(connection.expires_at)} (به پایان رسیده)`
-                      : jalaliLabel(connection.expires_at)
-                    : "بدون انقضا"}
-                </AppText>
                 {daysLeft !== null ? (
                   <View
                     style={[
@@ -292,6 +285,13 @@ export function ConnectionDetailScreen() {
                     </AppText>
                   </View>
                 ) : null}
+                <AppText variant="bodySm">
+                  {connection.expires_at
+                    ? isExpired
+                      ? `${jalaliLabel(connection.expires_at)} (به پایان رسیده)`
+                      : jalaliLabel(connection.expires_at)
+                    : "بدون انقضا"}
+                </AppText>
               </View>
             </View>
             {connection.revoked_at ? (
@@ -362,11 +362,11 @@ export function ConnectionDetailScreen() {
         <Card padding="md" style={styles.privacyCard}>
           <View style={styles.privacyHead}>
             <AppIcon name="ShieldCheck" size={20} color={theme.colors.action.primaryDark} />
-            <AppText variant="bodyMd" weight="bold" style={{ flex: 1 }}>
+            <AppText variant="bodyMd" weight="bold" align="center">
               کنترل اطلاعات سلامت شما همیشه در اختیار شماست.
             </AppText>
           </View>
-          <AppText variant="bodySm" color="secondary" style={styles.privacyBody}>
+          <AppText variant="bodySm" color="secondary" align="center" style={styles.privacyBody}>
             این همراه فقط به بخش‌هایی دسترسی دارد که شما اجازه داده‌اید. هر زمان بخواهید می‌توانید
             دسترسی‌ها را تغییر دهید یا این دسترسی را به‌طور کامل لغو کنید؛ لغو دسترسی روی سرور اعمال
             می‌شود.
@@ -379,16 +379,9 @@ export function ConnectionDetailScreen() {
           <>
             <Card padding="md">
               <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <AppText variant="bodyMd" weight="semibold" align="right">
-                    اعلان‌های این همراه
-                  </AppText>
-                  <AppText variant="captionMd" color="secondary" align="right">
-                    {connection.notification_muted
-                      ? "خاموش است؛ رویدادهای این رابطه بدون اعلان ثبت می‌شوند."
-                      : "روشن است؛ تغییر دسترسی، وظایف و رویدادهای این رابطه با اعلان به شما می‌رسد."}
-                  </AppText>
-                </View>
+                <AppText variant="bodyMd" weight="semibold" align="right" style={styles.switchText}>
+                  اعلان‌های این همراه
+                </AppText>
                 <AnimatedSwitch
                   label="اعلان‌های این همراه"
                   value={!connection.notification_muted}
@@ -426,36 +419,39 @@ export function ConnectionDetailScreen() {
 
       {/* 7 — Revoke confirmation (canonical app Dialog, right-aligned) */}
       <Dialog visible={revokeOpen} onClose={() => setRevokeOpen(false)} title="لغو دسترسی">
-        <AppText variant="bodyMd" align="right">
-          آیا از لغو دسترسی {name} مطمئن هستید؟
-        </AppText>
-        <AppText variant="bodySm" color="secondary" align="right" style={{ marginTop: theme.spacing.sm }}>
-          پس از لغو دسترسی، این فرد دیگر نباید بتواند به اطلاعات و عملیات مجاز قبلی دسترسی داشته باشد.
-        </AppText>
-        {error ? (
-          <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
-            {error}
+        <View style={styles.dialogContent}>
+          <AppText variant="bodyMd" align="right">
+            آیا از لغو دسترسی {name} مطمئن هستید؟
           </AppText>
-        ) : null}
-        <View style={styles.dialogButtons}>
-          <Button
-            title="بله، لغو دسترسی"
-            variant="destructive"
-            loading={revoke.isPending}
-            onPress={() => void handleRevokeConfirm()}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title="انصراف"
-            variant="outline"
-            onPress={() => setRevokeOpen(false)}
-            style={{ flex: 1 }}
-          />
+          <AppText variant="bodySm" color="secondary" align="right" style={{ marginTop: theme.spacing.sm }}>
+            پس از لغو دسترسی، این فرد دیگر نباید بتواند به اطلاعات و عملیات مجاز قبلی دسترسی داشته باشد.
+          </AppText>
+          {error ? (
+            <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
+              {error}
+            </AppText>
+          ) : null}
+          <Spacer size={16} />
+          <View style={styles.dialogActions}>
+            <View style={styles.dialogButton}>
+              <Button
+                title="بله، لغو دسترسی"
+                variant="destructive"
+                loading={revoke.isPending}
+                onPress={() => void handleRevokeConfirm()}
+              />
+            </View>
+            <Spacer size={12} horizontal />
+            <View style={styles.dialogButton}>
+              <Button title="انصراف" variant="secondary" onPress={() => setRevokeOpen(false)} />
+            </View>
+          </View>
         </View>
       </Dialog>
 
       {/* 2 — Extend access (real backend capability) */}
       <Dialog visible={extendOpen} onClose={() => setExtendOpen(false)} title="تمدید دسترسی">
+        <View style={styles.dialogContent}>
         <AppText variant="bodyMd" align="right">
           دسترسی {name} تا {connection.expires_at ? jalaliLabel(connection.expires_at) : "—"} اعتبار دارد.
           چند روز تمدید شود؟
@@ -493,14 +489,16 @@ export function ConnectionDetailScreen() {
             {error}
           </AppText>
         ) : null}
-        <View style={styles.dialogButtons}>
-          <Button
-            title="تمدید دسترسی"
-            loading={extend.isPending}
-            onPress={() => void handleExtendConfirm()}
-            style={{ flex: 1 }}
-          />
-          <Button title="انصراف" variant="outline" onPress={() => setExtendOpen(false)} style={{ flex: 1 }} />
+        <Spacer size={16} />
+        <View style={styles.dialogActions}>
+          <View style={styles.dialogButton}>
+            <Button title="تمدید دسترسی" loading={extend.isPending} onPress={() => void handleExtendConfirm()} />
+          </View>
+          <Spacer size={12} horizontal />
+          <View style={styles.dialogButton}>
+            <Button title="انصراف" variant="secondary" onPress={() => setExtendOpen(false)} />
+          </View>
+        </View>
         </View>
       </Dialog>
     </Screen>
@@ -582,7 +580,13 @@ const makeStyles = (theme: AppTheme) =>
     },
     opLabel: { flex: 1, textAlign: "right" },
     privacyCard: { backgroundColor: theme.colors.action.primarySoft, borderWidth: 0 },
-    privacyHead: { direction: "rtl", flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    privacyHead: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.sm,
+    },
     privacyBody: { marginTop: theme.spacing.sm, lineHeight: 22 },
     switchRow: {
       direction: "rtl",
@@ -593,15 +597,18 @@ const makeStyles = (theme: AppTheme) =>
     switchText: { flex: 1, minWidth: 0, gap: theme.spacing.xxs },
     revokeTextButton: {
       alignItems: "center",
+      marginTop: theme.spacing[32],
       paddingVertical: theme.spacing[16],
       minHeight: theme.accessibility.touchTarget,
       justifyContent: "center",
     },
-    dialogButtons: {
-      flexDirection: "row",
-      gap: theme.spacing.sm,
-      marginTop: theme.spacing[16],
+    dialogContent: {
+      paddingHorizontal: theme.spacing[16],
+      paddingBottom: theme.spacing[16],
+      paddingTop: theme.spacing[4],
     },
+    dialogActions: { flexDirection: "row-reverse" },
+    dialogButton: { flex: 1 },
     extendChips: {
       direction: "rtl",
       flexDirection: "row",

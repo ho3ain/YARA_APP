@@ -50,9 +50,9 @@ export function ConnectionActivityScreen() {
   const activity = useConnectionActivity(route.params.connectionId);
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="تاریخچهٔ رابطه و دسترسی" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           هر تغییری در این رابطهٔ مراقبتی اینجا ثبت می‌شود تا همیشه بدانید چه
           کسی، چه زمانی، چه دسترسی‌ای داشته است.

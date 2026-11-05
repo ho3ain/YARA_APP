@@ -46,7 +46,7 @@ export function CareTasksScreen() {
 
   if (!patientId) {
     return (
-      <Screen>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
         <EmptyState
           title="پروفایل بیمار یافت نشد"
@@ -57,9 +57,9 @@ export function CareTasksScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="bodySm" color="secondary" style={styles.intro}>
           وظیفه‌های مشترکی که خودتان ساخته‌اید یا همراهانتان برای شما ساخته‌اند.
           انجام وظیفه هرگز به‌معنای مصرف دارو نیست.

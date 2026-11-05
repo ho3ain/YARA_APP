@@ -27,9 +27,9 @@ export function CareHandoversScreen() {
   const patientId = useAccountStore((s) => s.selfPatient?.patient_id);
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="انتقال مسئولیت" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {patientId ? (
           <CareHandoversPanel patientId={patientId} />
         ) : (

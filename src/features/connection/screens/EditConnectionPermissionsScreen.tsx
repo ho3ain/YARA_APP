@@ -70,7 +70,7 @@ export function EditConnectionPermissionsScreen() {
 
   if (isLoading || !connection) {
     return (
-      <Screen scrollable>
+      <Screen contentPadding={0}>
         <MedicationSelectionHeader title="دسترسی‌های همراه" onBack={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
@@ -78,9 +78,9 @@ export function EditConnectionPermissionsScreen() {
   }
 
   return (
-    <Screen scrollable>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="دسترسی‌های همراه" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
 
         <View style={styles.list}>

@@ -42,9 +42,9 @@ export function CareNotificationSettingsScreen() {
   const connections = useConnections({ type: "caregiver" });
 
   return (
-    <Screen>
+    <Screen contentPadding={0}>
       <MedicationSelectionHeader title="تنظیمات اعلان حلقهٔ مراقبت" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <AppText variant="headingSm" weight="bold">
           رویدادهای حلقهٔ مراقبت
         </AppText>

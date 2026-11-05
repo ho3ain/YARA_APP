@@ -208,12 +208,13 @@ describe("ConnectionDetailScreen", () => {
     expect(mockNavigate).not.toHaveBeenCalledWith(Routes.CareNetwork.Home);
   });
 
-  it("notification switch explains itself in plain words", async () => {
+  it("management shows the notification switch with its label, no subtitle", async () => {
     mockGet.mockResolvedValue(connection({ notification_muted: true }));
     renderDetail();
 
     await waitFor(() => expect(screen.getByText("اعلان‌های این همراه")).toBeTruthy());
-    expect(screen.getByText(/خاموش است؛ رویدادهای این رابطه بدون اعلان/)).toBeTruthy();
+    expect(screen.getByLabelText("اعلان‌های این همراه")).toBeTruthy();
+    expect(screen.queryByText(/خاموش است؛ رویدادهای این رابطه/)).toBeNull();
   });
 
   it("offline cached data is labeled as cached", async () => {
