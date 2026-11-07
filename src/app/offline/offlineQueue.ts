@@ -27,7 +27,9 @@ export interface OfflineOperation {
     | "LOG_SYMPTOM"
     | "CREATE_MEDICATION_WIZARD_PLAN"
     | "CREATE_CARE_TASK"
-    | "COMPLETE_CARE_TASK";
+    | "COMPLETE_CARE_TASK"
+    | "CREATE_CONSULTATION_CASE"
+    | "SEND_CONSULTATION_MESSAGE";
   payload: any;
   createdAt: number;
   retryCount: number;

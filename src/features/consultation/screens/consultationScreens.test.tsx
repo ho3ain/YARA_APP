@@ -9,8 +9,10 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
 import type { Entitlements, ProPlan } from "../types";
 import { ConsultationHomeScreen } from "./ConsultationHomeScreen";
 import { NewConsultationScreen } from "./NewConsultationScreen";
@@ -20,15 +22,28 @@ import { ConsultationWalletScreen } from "./ConsultationWalletScreen";
 import { ConsultationPlansScreen } from "./ConsultationPlansScreen";
 import { SecureFileViewerScreen } from "./SecureFileViewerScreen";
 import { CONSULTATION_COPY } from "../copy";
+import { OPEN_DECISION_KEYS } from "../constants";
 
 const mockTheme = lightTheme;
+
+// The consultation screens now own an offline queue (SecureStore + uuid ESM).
+jest.mock("uuid", () => ({ v4: () => "consultation-offline-op-id" }));
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(async () => null),
+  setItemAsync: jest.fn(async () => undefined),
+  deleteItemAsync: jest.fn(async () => undefined),
+}));
 
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
 
+const mockOnline = { current: true };
 jest.mock("@react-native-community/netinfo", () => ({
-  useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
+  useNetInfo: () => ({
+    isConnected: mockOnline.current,
+    isInternetReachable: mockOnline.current,
+  }),
 }));
 
 const mockNavigate = jest.fn();
@@ -67,7 +82,7 @@ const ENTITLEMENTS: Entitlements = {
     immediate_response_promise: false,
   },
   allowed_file_mime_types: ["image/jpeg", "image/png", "application/pdf"],
-  open_decisions: ["psp_provider", "callback_signature", "pro_plan_prices"],
+  open_decisions: [...OPEN_DECISION_KEYS],
 };
 
 const PLAN: ProPlan = {
@@ -130,6 +145,8 @@ function respond(url: string): unknown {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOnline.current = true;
+  useOfflineQueue.setState({ queue: [], lastSyncTime: null });
   caseStatus = "draft";
   caseItems = [];
   mockGet.mockImplementation(async (url: string) => ({ data: respond(url) }));
@@ -142,6 +159,15 @@ beforeEach(() => {
  * Render inside a REAL QueryClient and flush the initial query notifications
  * inside `act`, so no async store update escapes the test's act scope.
  */
+const liveQueryClients: QueryClient[] = [];
+
+afterEach(() => {
+  // Unmount first, then drop observers: no screen may re-render after teardown.
+  cleanup();
+  for (const qc of liveQueryClients) qc.clear();
+  liveQueryClients.length = 0;
+});
+
 const wrap = async (ui: React.ReactElement) => {
   const qc = new QueryClient({
     defaultOptions: {
@@ -149,9 +175,11 @@ const wrap = async (ui: React.ReactElement) => {
       mutations: { retry: false, gcTime: 0 },
     },
   });
+  liveQueryClients.push(qc);
   const result = render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await Promise.resolve();
+    await Promise.resolve();
   });
   return result;
 };
@@ -281,5 +309,60 @@ describe("SecureFileViewerScreen", () => {
     await waitFor(() => expect(screen.getByText(CONSULTATION_COPY.fileViewerTtlMissing)).toBeTruthy());
     expect(screen.getAllByText(CONSULTATION_COPY.fileViewerNoDownload).length).toBeGreaterThan(0);
     expect(screen.queryByText("دانلود")).toBeNull();
+  });
+});
+
+
+describe("phase-2 completion — surfaced capabilities", () => {
+  it("Home shows the backend preconditions and can expand all open decisions", async () => {
+    await wrap(<ConsultationHomeScreen />);
+    expect(screen.getByTestId("backend-preconditions-notice")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId("open-decisions-toggle")).toBeTruthy(),
+    );
+    fireEvent.press(screen.getByTestId("open-decisions-toggle"));
+    expect(screen.getByText(/نمایش کمتر/)).toBeTruthy();
+  });
+
+  it("a draft case exposes REAL edit, quota and legacy-payment states", async () => {
+    await wrap(<ConsultationCaseDetailScreen route={{ params: { caseId: "c-1" } }} />);
+    await waitFor(() =>
+      expect(screen.getByTestId("case-edit-question-input")).toBeTruthy(),
+    );
+    expect(screen.getByText("غیرفعال تا تأمین درگاه پرداخت")).toBeTruthy();
+    expect(screen.getByTestId("case-edit-question-save")).toBeTruthy();
+  });
+
+  it("Plans can read the converged subscription descriptor from the server", async () => {
+    await wrap(<ConsultationPlansScreen />);
+    expect(screen.getByTestId("plans-subscription-descriptor")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("plans-subscription-descriptor"));
+    await waitFor(() => expect(screen.getByTestId("plans-descriptor-result")).toBeTruthy());
+  });
+
+  it("offline: a valid draft is QUEUED securely, never claimed as submitted", async () => {
+    mockOnline.current = false;
+    useAuthStore.getState().setSessionUser({
+      user_id: "user-1",
+      email: null,
+      role: "patient",
+      onboarding_completed: true,
+    } as never);
+    await wrap(<NewConsultationScreen />);
+    fireEvent.changeText(screen.getByTestId("consultation-question-input"), "سوال آفلاین");
+    fireEvent.press(screen.getByTestId("payment-method-free_trial"));
+    expect(screen.getByText("ذخیره در صف آفلاین")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("consultation-submit"));
+    const queued = useOfflineQueue
+      .getState()
+      .queue.filter((op) => op.action === "CREATE_CONSULTATION_CASE");
+    expect(queued).toHaveLength(1);
+    expect(queued[0].ownerUserId).toBe("user-1");
+    expect(queued[0].payload).toMatchObject({
+      body: expect.objectContaining({ question: "سوال آفلاین" }),
+      method: "free_trial",
+      serviceTypeKey: "pharmacist",
+    });
+    expect(screen.queryByText(/ثبت شد/)).toBeNull();
   });
 });

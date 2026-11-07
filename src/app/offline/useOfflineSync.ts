@@ -18,6 +18,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { reminderKeys } from '@/src/features/today/hooks/useReminders';
 import { medicationKeys } from '@/src/features/treatment/hooks/useMedications';
 import { useAuthStore } from '@/src/app/state/authStore';
+import { consultationCasesApi, consultationCommerceApi } from '@/src/lib/api/endpoints';
+import { consultationKeys } from '@/src/features/consultation/hooks/queryKeys';
 import { processLocalMedicationReminders } from '@/src/features/reminder/local/localMedicationReminderSync';
 
 // The hook is mounted globally (bootstrap) and on Today for its manual
@@ -136,6 +138,45 @@ export function useOfflineSync() {
           await careTasksApi.create(op.payload.body, op.idempotencyKey);
         } else if (op.action === "COMPLETE_CARE_TASK") {
           await careTasksApi.complete(op.payload.taskId, op.idempotencyKey);
+        } else if (op.action === "CREATE_CONSULTATION_CASE") {
+          // Consultation draft replay: three distinct server calls, each with
+          // its OWN derived idempotency key, so a partially completed earlier
+          // replay resolves to the original rows instead of duplicating them.
+          // The case id comes from the server response — never from the client.
+          const created = await consultationCasesApi.create(
+            op.payload.body,
+            op.idempotencyKey,
+          );
+          const caseId =
+            typeof created?.case_id === "string" ? created.case_id : null;
+          if (!caseId) {
+            throw new SalamatError("BAD_GATEWAY", "CASE_ID_MISSING", 502);
+          }
+          await consultationCasesApi.submit(
+            caseId,
+            `${op.idempotencyKey}-submit`,
+          );
+          await consultationCommerceApi.createOrder({
+            caseId,
+            method: op.payload.method,
+            serviceTypeKey: op.payload.serviceTypeKey,
+            idempotencyKey: `${op.idempotencyKey}-order`,
+          });
+        } else if (op.action === "SEND_CONSULTATION_MESSAGE") {
+          const { caseId, content, kind } = op.payload;
+          if (kind === "followup") {
+            await consultationCasesApi.replyToFollowUp(
+              caseId,
+              content,
+              op.idempotencyKey,
+            );
+          } else {
+            await consultationCasesApi.sendMessage(
+              caseId,
+              content,
+              op.idempotencyKey,
+            );
+          }
         } else if (op.action === "CREATE_MEDICATION_WIZARD_PLAN") {
           // Replay the exact serialized wizard submission. Endpoint-scoped
           // keys make a partially completed replay safe to run again.
@@ -181,6 +222,7 @@ export function useOfflineSync() {
       setLastSyncTime(Date.now());
       queryClient.invalidateQueries({ queryKey: reminderKeys.all });
       queryClient.invalidateQueries({ queryKey: medicationKeys.all });
+      queryClient.invalidateQueries({ queryKey: consultationKeys.all });
     }
     } finally {
       offlineSyncInFlight = false;

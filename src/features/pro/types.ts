@@ -3,18 +3,18 @@ import type { ChipVariant } from "@/src/components/ui/Chip";
 /**
  * Yara Pro — the entitlement contract the account page renders against.
  *
- * IMPORTANT: this product has no subscription system yet. Neither
- * `salamat_patientApp` nor `salamat_backend` contains a plan, price, purchase,
- * invoice or entitlement record (searching for `subscription|premium|billing|
- * paywall` returns nothing but event-listener variables). Inventing a table or a
- * fake billing endpoint to make a card look alive would be worse than an honest
- * "not configured" state, so this union keeps `not_configured` as the first and
- * currently only reachable member, and every other member describes the state a
- * real billing provider would report.
+ * The backend NOW exposes real commerce endpoints (`/consultation-commerce/
+ * entitlements`, `/subscriptions/plans`). `useProEntitlementSync` writes the
+ * server-derived state into `useProStore`; this module is only the render
+ * contract. `not_configured` remains as the pre-hydration/test default.
+ * No plan name, price, expiry or renewal date is ever invented: the backend
+ * has no GET for the current subscription record.
  */
 export type ProStatus =
-  /** No provider is wired in this build — nothing may be claimed either way. */
+  /** Pre-hydration default: nothing has been read from the server yet. */
   | "not_configured"
+  /** Server responded, but this account has no active Pro quota. */
+  | "not_entitled"
   | "active"
   /** Paid, but the provider has not confirmed it yet. */
   | "pending"

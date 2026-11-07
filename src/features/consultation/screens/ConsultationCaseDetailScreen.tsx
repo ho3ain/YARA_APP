@@ -10,6 +10,9 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -41,7 +44,9 @@ import {
   useCompleteCaseMutation,
   useConsultationCaseDetail,
   useConsultationEntitlements,
+  useConsumeCaseQuotaMutation,
   useCreateOrderMutation,
+  useUpdateCaseMutation,
   useFollowUpReplyMutation,
   useSendCaseMessageMutation,
   useServicePricing,
@@ -59,6 +64,7 @@ import { formatCount, formatJalaliOrUndecided, formatMinorAsToman } from "../uti
 import { CaseStatusChip } from "../components/CaseStatusChip";
 import { KeyValueRow, SectionHeader, UnavailableState } from "../components/primitives";
 import { PaymentMethodSelector } from "../components/PaymentMethodSelector";
+import { ConsultationSyncStatusChip } from "../components/ConsultationSyncStatusChip";
 
 type Props = { route: { params: { caseId: string } } };
 
@@ -68,6 +74,7 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
   const { isConnected } = useNetInfo();
   const isOnline = isConnected !== false;
   const caseId = route.params.caseId;
+  const ownerUserId = useAuthStore((state) => state.user?.user_id) ?? null;
 
   const [message, setMessage] = useState("");
   const [method, setMethod] = useState<PaymentMethod | null>(null);
@@ -93,6 +100,9 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
   const complete = useCompleteCaseMutation(caseId);
   const submit = useSubmitCaseMutation();
   const createOrder = useCreateOrderMutation();
+  const updateCase = useUpdateCaseMutation(caseId);
+  const consumeQuota = useConsumeCaseQuotaMutation(caseId);
+  const [draftQuestion, setDraftQuestion] = useState("");
 
   const priceMinor = asNumber(asRecord(pricing.data)?.amount_minor);
   const methodOptions = buildPaymentMethodOptions(entitlements.data, priceMinor);
@@ -101,6 +111,20 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
   const terminal = isTerminalCaseStatus(status);
   const writable = isMessageWritable(status);
   const canWrite = isOnline && !terminal && writable;
+  const canQueueMessage =
+    !isOnline && !terminal && writable && message.trim().length > 0;
+
+  const queueMessage = () => {
+    if (!ownerUserId || !canQueueMessage) return;
+    useOfflineQueue.getState().addOperation({
+      ownerUserId,
+      action: "SEND_CONSULTATION_MESSAGE",
+      payload: { caseId, content: message.trim(), kind: "message" },
+      idempotencyKey: newIdempotencyKey(),
+    });
+    setMessage("");
+    setActionError(null);
+  };
 
   const run = (fn: () => Promise<unknown>) => {
     setActionError(null);
@@ -157,6 +181,52 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
               />
             ) : null}
           </Card>
+
+          {status === "draft" ? (
+            <Card variant="default" padding="lg" style={styles.card}>
+              <AppText variant="labelLg" weight="semibold" style={styles.hint}>
+                ویرایش پرسش پیشنویس
+              </AppText>
+              <Input
+                label="پرسش"
+                value={draftQuestion}
+                onChangeText={setDraftQuestion}
+                placeholder={CONSULTATION_COPY.questionPlaceholder}
+                multiline
+                numberOfLines={3}
+                maxLength={8000}
+                testID="case-edit-question-input"
+              />
+              <Button
+                title="ذخیره تغییرات"
+                variant="outline"
+                size="sm"
+                disabled={draftQuestion.trim().length === 0 || updateCase.isPending}
+                onPress={() =>
+                  run(() => updateCase.mutateAsync({ question: draftQuestion.trim() }))
+                }
+                testID="case-edit-question-save"
+              />
+            </Card>
+          ) : null}
+
+          {quota.data?.eligible ? (
+            <Button
+              title="استفاده از یک واحد سهمیهٔ Pro"
+              variant="outline"
+              size="sm"
+              disabled={!isOnline || consumeQuota.isPending}
+              onPress={() => run(() => consumeQuota.mutateAsync())}
+              testID="case-consume-quota"
+            />
+          ) : null}
+
+          <SectionHeader title="مسیر پرداخت قدیمی" />
+          <UnavailableState
+            title="غیرفعال تا تأمین درگاه پرداخت"
+            message="مسیرهای قدیمی پرداخت و تأیید آن به امضای درگاه نیاز دارند؛ پرداخت کانونی از مسیر «ثبت سفارش» انجام میشود تا سهمیهای دوبار مصرف نشود."
+            icon="CreditCard"
+          />
 
           {terminal ? (
             <UnavailableState
@@ -280,6 +350,16 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
               testID="case-reply-followup"
             />
           </View>
+          <ConsultationSyncStatusChip action="SEND_CONSULTATION_MESSAGE" />
+          {!isOnline && canQueueMessage ? (
+            <Button
+              title={CONSULTATION_COPY.queueMessageOfflineAction}
+              variant="outline"
+              size="sm"
+              onPress={queueMessage}
+              testID="case-queue-message"
+            />
+          ) : null}
           {!canWrite ? (
             <AppText variant="captionMd" color="secondary" style={styles.hint}>
               {isOnline ? CONSULTATION_COPY.caseTerminalNote : CONSULTATION_COPY.caseReadOnlyOffline}

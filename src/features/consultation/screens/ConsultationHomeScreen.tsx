@@ -32,6 +32,7 @@ import { asString } from "../utils/records";
 import { EmergencyNoticeBanner } from "../components/EmergencyNoticeBanner";
 import { EntitlementsSummary } from "../components/EntitlementsSummary";
 import { OpenDecisionsNotice } from "../components/OpenDecisionsNotice";
+import { BackendPreconditionsNotice } from "../components/BackendPreconditionsNotice";
 import { ServiceCatalogSection } from "../components/ServiceCatalogSection";
 import { SectionHeader, UnavailableState } from "../components/primitives";
 
@@ -149,6 +150,8 @@ export function ConsultationHomeScreen() {
         />
 
         {entitlements.data ? <OpenDecisionsNotice entitlements={entitlements.data} /> : null}
+
+        <BackendPreconditionsNotice />
 
         <Card variant="flat" padding="sm" style={styles.footNote}>
           <View style={styles.footRow}>

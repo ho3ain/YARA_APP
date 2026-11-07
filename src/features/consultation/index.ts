@@ -9,6 +9,8 @@ export { ConsultationGatewayCard } from "./components/ConsultationGatewayCard";
 export { EmergencyNoticeBanner } from "./components/EmergencyNoticeBanner";
 export { EntitlementsSummary } from "./components/EntitlementsSummary";
 export { OpenDecisionsNotice } from "./components/OpenDecisionsNotice";
+export { BackendPreconditionsNotice, BACKEND_PRECONDITIONS } from "./components/BackendPreconditionsNotice";
+export { ConsultationSyncStatusChip } from "./components/ConsultationSyncStatusChip";
 export { ServiceCatalogSection } from "./components/ServiceCatalogSection";
 export { CaseCard } from "./components/CaseCard";
 export { CaseStatusChip } from "./components/CaseStatusChip";

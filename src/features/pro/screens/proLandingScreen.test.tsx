@@ -22,6 +22,11 @@ jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
 
+const mockRefNavigate = jest.fn();
+jest.mock("@/src/navigation/navigationRef", () => ({
+  navigationRef: { navigate: (...args: unknown[]) => mockRefNavigate(...args), goBack: jest.fn() },
+}));
+
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({
     navigate: jest.fn(),
@@ -49,11 +54,16 @@ describe("the Pro landing page", () => {
     expect(screen.getByText(/امکان خرید یا تمدید پرداختی وجود ندارد/)).toBeTruthy();
   });
 
-  it("renders one action, and it is not a purchase", () => {
+  it("renders navigation actions only — and none is a purchase", () => {
     render(<ProLandingScreen />);
 
-    // The page's only `Button` is the way out. The header's back affordance and
-    // the status chip are not calls to buy anything.
+    // Both actions are navigation: a bridge to the REAL plans screen and the
+    // way back. Neither may promise a payment the owner has not configured.
+    expect(screen.getByTestId("pro-open-real-plans")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("pro-open-real-plans"));
+    expect(mockRefNavigate).toHaveBeenCalledWith("Root.Consultation", {
+      screen: "Consultation.Plans",
+    });
     expect(screen.getAllByText("بازگشت به حساب کاربری")).toHaveLength(1);
     const rendered = JSON.stringify(screen.toJSON());
     for (const forbidden of ["قیمت", "پرداخت کنید", "تهیه اشتراک", "تومان"]) {

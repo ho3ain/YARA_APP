@@ -18,6 +18,7 @@ import {
 } from "@/src/lib/api/endpoints";
 import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 import { consultationKeys } from "./queryKeys";
+import { consultationCatalogApi } from "@/src/lib/api/endpoints";
 
 export function useCreateCaseMutation() {
   const qc = useQueryClient();
@@ -182,5 +183,25 @@ export function useSubscribeMutation() {
       void qc.invalidateQueries({ queryKey: consultationKeys.entitlements });
       void qc.invalidateQueries({ queryKey: consultationKeys.plans });
     },
+  });
+}
+
+
+export function useUpdateCaseMutation(caseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { question?: string; topicId?: string | null; intentId?: string | null }) =>
+      consultationCasesApi.update(caseId, body, newIdempotencyKey()),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: consultationKeys.caseDetail(caseId) });
+      void qc.invalidateQueries({ queryKey: consultationKeys.cases });
+    },
+  });
+}
+
+export function useSubscriptionDescriptorMutation() {
+  return useMutation({
+    mutationFn: () =>
+      consultationCatalogApi.subscriptionDescriptor(newIdempotencyKey()),
   });
 }

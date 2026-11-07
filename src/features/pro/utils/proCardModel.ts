@@ -115,6 +115,20 @@ export function buildProCardViewModel(
         ctaLabel: PRO_STATUS_CTA,
       };
 
+    case "not_entitled":
+      // The backend exists and answered: no active quota. No pitch, no
+      // invented plan, no date. The only honest action is to see the plans.
+      return {
+        title: PRO_CARD_TITLE,
+        headline: "اشتراک Pro فعالی ندارید",
+        detail: "وضعیت شما از سرور خوانده شد؛ پلنها و سهمیه در بخش مشاوره قرار دارند.",
+        badge: { label: "بدون اشتراک", variant: "neutral" },
+        rows: [],
+        benefits: [],
+        benefitsLead: null,
+        ctaLabel: "مشاهدهٔ پلنها",
+      };
+
     case "not_configured":
     default:
       // No billing provider is wired into this build (there is nothing to ask):

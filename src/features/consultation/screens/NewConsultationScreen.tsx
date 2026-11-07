@@ -19,6 +19,9 @@
 import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -43,15 +46,18 @@ import {
   useServiceIntents,
   useServicePricing,
   useServiceTopics,
+  useServiceSubtopics,
+  useCatalogItem,
   useSubmitCaseMutation,
 } from "../hooks";
-import { buildPaymentMethodOptions, validateDraft, mimeLabel } from "../utils/guards";
+import { buildPaymentMethodOptions, canQueueConsultationDraft, validateDraft, mimeLabel } from "../utils/guards";
 import { describeConsultationError } from "../utils/consultationErrors";
 import { asNumber, asRecord, asRecords, asString } from "../utils/records";
 import { formatMinorAsToman } from "../utils/format";
 import { ConsultationLoading, SectionHeader, UnavailableState } from "../components/primitives";
 import { EmergencyNoticeBanner } from "../components/EmergencyNoticeBanner";
 import { PaymentMethodSelector } from "../components/PaymentMethodSelector";
+import { ConsultationSyncStatusChip } from "../components/ConsultationSyncStatusChip";
 
 type Draft = {
   question: string;
@@ -69,6 +75,27 @@ const INITIAL_DRAFT: Draft = {
   method: null,
 };
 
+function CatalogItemCard({ data }: { data: Record<string, unknown> }) {
+  const theme = useAppTheme();
+  const record = asRecord(data);
+  const label =
+    asString(record?.name_fa) ??
+    asString(record?.key) ??
+    CONSULTATION_COPY.undecidedValue;
+  return (
+    <Card
+      variant="flat"
+      padding="sm"
+      testID="catalog-item-detail"
+      style={{ gap: theme.spacing.xs }}
+    >
+      <AppText variant="captionMd" color="secondary">
+        {label}
+      </AppText>
+    </Card>
+  );
+}
+
 export function NewConsultationScreen() {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
@@ -77,12 +104,15 @@ export function NewConsultationScreen() {
 
   const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);
   const [flowError, setFlowError] = useState<string | null>(null);
+  const [detailTopicId, setDetailTopicId] = useState<string | null>(null);
 
   const entitlements = useConsultationEntitlements();
   const pricing = useServicePricing();
   const topics = useServiceTopics();
   const intents = useServiceIntents();
   const notice = useEmergencyNotice();
+  const subtopics = useServiceSubtopics(draft.topicId, isOnline);
+  const catalogItem = useCatalogItem(detailTopicId, isOnline);
 
   const createCase = useCreateCaseMutation();
   const submitCase = useSubmitCaseMutation();
@@ -98,17 +128,43 @@ export function NewConsultationScreen() {
     id: asString(row.id) ?? "",
     name: asString(row.name_fa) ?? asString(row.key) ?? "",
   }));
+  const subtopicRows = asRecords(subtopics.data).map((row) => ({
+    id: asString(row.id) ?? "",
+    name: asString(row.name_fa) ?? asString(row.key) ?? "",
+  }));
   const intentRows = asRecords(intents.data).map((row) => ({
     id: asString(row.id) ?? "",
     name: asString(row.name_fa) ?? asString(row.key) ?? "",
   }));
 
-  const validation = validateDraft(
-    { ...draft, answers: {} },
-    isOnline,
-  );
+  const ownerUserId = useAuthStore((state) => state.user?.user_id) ?? null;
+  const validation = validateDraft({ ...draft, answers: {} }, isOnline);
+  const canQueue =
+    !isOnline && canQueueConsultationDraft({ ...draft, answers: {} });
+  const canSubmit = validation.ok || canQueue;
   const isBusy =
     createCase.isPending || submitCase.isPending || createOrder.isPending;
+
+  const queueDraft = () => {
+    if (!ownerUserId || !draft.method || !canQueue) return;
+    useOfflineQueue.getState().addOperation({
+      ownerUserId,
+      action: "CREATE_CONSULTATION_CASE",
+      payload: {
+        body: {
+          question: draft.question.trim(),
+          topicId: draft.topicId ?? undefined,
+          intentId: draft.intentId ?? undefined,
+          priority: draft.priority,
+        },
+        method: draft.method,
+        serviceTypeKey: "pharmacist",
+      },
+      idempotencyKey: newIdempotencyKey(),
+    });
+    setFlowError(null);
+    setDraft(INITIAL_DRAFT);
+  };
 
   const onSubmit = async () => {
     if (!validation.ok || isBusy) return;
@@ -186,13 +242,30 @@ export function NewConsultationScreen() {
                 label={row.name}
                 variant={draft.topicId === row.id ? "info" : "neutral"}
                 size="sm"
-                onPress={() =>
-                  setDraft((d) => ({ ...d, topicId: d.topicId === row.id ? null : row.id }))
-                }
+                onPress={() => {
+                  const next = draft.topicId === row.id ? null : row.id;
+                  setDraft((d) => ({ ...d, topicId: next }));
+                  setDetailTopicId(next);
+                }}
               />
             ))
           )}
         </View>
+
+        {draft.topicId ? (
+          <View style={styles.chips}>
+            <AppText variant="captionMd" color="tertiary">
+              {`زیرموضوعها: ${subtopicRows.length}`}
+            </AppText>
+            {subtopicRows.map((row) => (
+              <Chip key={row.id} label={row.name} variant="neutral" size="sm" />
+            ))}
+          </View>
+        ) : null}
+
+        {detailTopicId && catalogItem.data ? (
+          <CatalogItemCard data={catalogItem.data} />
+        ) : null}
 
         <SectionHeader title={CONSULTATION_COPY.intentLabel} />
         <View style={styles.chips}>
@@ -260,7 +333,13 @@ export function NewConsultationScreen() {
           />
         )}
 
-        {!validation.ok && validation.reason ? (
+        <ConsultationSyncStatusChip action="CREATE_CONSULTATION_CASE" />
+        {canQueue ? (
+          <AppText variant="captionMd" color="secondary" style={styles.hint} testID="offline-queue-notice">
+            {CONSULTATION_COPY.queueSavedNotice}
+          </AppText>
+        ) : null}
+        {!canSubmit && validation.reason ? (
           <AppText variant="captionMd" color="warning" style={styles.hint} testID="draft-validation-reason">
             {validation.reason}
           </AppText>
@@ -274,11 +353,11 @@ export function NewConsultationScreen() {
         ) : null}
 
         <Button
-          title={CONSULTATION_COPY.reviewConfirm}
+          title={isOnline ? CONSULTATION_COPY.reviewConfirm : CONSULTATION_COPY.queueOfflineAction}
           fullWidth
           loading={isBusy}
-          disabled={!validation.ok}
-          onPress={() => void onSubmit()}
+          disabled={!canSubmit}
+          onPress={() => (isOnline ? void onSubmit() : queueDraft())}
           testID="consultation-submit"
         />
         <Button
@@ -306,5 +385,6 @@ const makeStyles = (theme: AppTheme) =>
     questionInput: { minHeight: 120, textAlign: "right" },
     hint: { textAlign: "right" },
     chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.xs },
+    detailCard: { gap: theme.spacing.xs },
     errorCard: { gap: theme.spacing.xs },
   });

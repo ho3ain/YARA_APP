@@ -14,6 +14,7 @@ import {
   isTerminalCaseStatus,
   isTopUpAvailable,
   validateDraft,
+  canQueueConsultationDraft,
 } from "./guards";
 import {
   formatCount,
@@ -153,6 +154,24 @@ describe("draft validation", () => {
     expect(validateDraft(draft({ method: null }), true).reason).toBe(
       CONSULTATION_COPY.paymentExplicit,
     );
+  });
+});
+
+describe("offline queue eligibility (§17)", () => {
+  it("allows QUEUING a valid draft offline but never claims a submission", () => {
+    const draft = {
+      question: "سوال من",
+      topicId: null,
+      intentId: null,
+      priority: "standard" as const,
+      method: "free_trial" as const,
+      answers: {},
+    };
+    expect(canQueueConsultationDraft(draft)).toBe(true);
+    expect(validateDraft(draft, false).ok).toBe(false);
+    expect(canQueueConsultationDraft({ ...draft, method: null })).toBe(false);
+    expect(canQueueConsultationDraft({ ...draft, question: "" })).toBe(false);
+    expect(canQueueConsultationDraft({ ...draft, question: "x".repeat(8001) })).toBe(false);
   });
 });
 

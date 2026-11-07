@@ -18,6 +18,9 @@ export {
   useServicePricing,
   useServiceSla,
   useServiceTopics,
+  useServiceTypes,
+  useServiceSubtopics,
+  useCatalogItem,
   useSubscriptionPlans,
 } from "./useConsultationQueries";
 export {
@@ -33,5 +36,7 @@ export {
   useSubscribeMutation,
   useSubmitCaseMutation,
   useTopUpMutation,
+  useUpdateCaseMutation,
+  useSubscriptionDescriptorMutation,
   useViewerGrantMutation,
 } from "./useConsultationMutations";

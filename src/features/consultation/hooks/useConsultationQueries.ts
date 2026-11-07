@@ -170,3 +170,28 @@ export function useCaseQuota(caseId: string | undefined, enabled = true) {
     enabled: enabled && Boolean(caseId),
   });
 }
+
+
+export function useServiceTypes(enabled = true) {
+  return useQuery({
+    queryKey: ["consultation", "catalog", "service-types"],
+    queryFn: () => consultationCatalogApi.serviceTypes(),
+    enabled,
+  });
+}
+
+export function useServiceSubtopics(topicId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["consultation", "catalog", "subtopics", topicId ?? ""],
+    queryFn: () => consultationCatalogApi.subtopics(topicId as string),
+    enabled: enabled && Boolean(topicId),
+  });
+}
+
+export function useCatalogItem(itemId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["consultation", "catalog", "item", itemId ?? ""],
+    queryFn: () => consultationCatalogApi.catalogItem(itemId as string),
+    enabled: enabled && Boolean(itemId),
+  });
+}

@@ -151,4 +151,7 @@ export const CONSULTATION_COPY = {
   retry: "تلاش مجدد",
   back: "بازگشت",
   loading: "در حال دریافت اطلاعات...",
+  queueOfflineAction: "ذخیره در صف آفلاین",
+  queueSavedNotice: "درخواست شما بهصورت امن در صف همگامسازی ذخیره شد و پس از اتصال، دوباره توسط سرور بررسی میشود.",
+  queueMessageOfflineAction: "ذخیره پیام در صف آفلاین",
 } as const;

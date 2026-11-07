@@ -130,6 +130,18 @@ describe("a real entitlement, once a provider exists", () => {
   });
 });
 
+describe("a real backend with no active quota", () => {
+  it("reports the server-derived state without inventing a plan, pitch or date", () => {
+    const model = buildProCardViewModel(entitlement({ status: "not_entitled" }));
+    expect(model.headline).toBe("اشتراک Pro فعالی ندارید");
+    expect(model.ctaLabel).toBe("مشاهدهٔ پلنها");
+    expect(model.rows).toEqual([]);
+    expect(model.benefits).toEqual([]);
+    expect(model.detail).toContain("از سرور");
+    expect(model.detail ?? "").not.toContain("تومان");
+  });
+});
+
 describe("formatProDay", () => {
   it("renders a Jalali day with Persian digits", () => {
     expect(formatProDay("2026-08-30")).toMatch(/۱۴۰۵/);

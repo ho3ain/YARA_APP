@@ -9,6 +9,8 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import type { AccountStackParamList } from "@/src/navigation/types";
+import { Routes } from "@/src/navigation/routes";
+import { navigationRef } from "@/src/navigation/navigationRef";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
@@ -23,10 +25,10 @@ type Nav = NativeStackNavigationProp<AccountStackParamList, "Pro.Landing">;
 /**
  * What Yara Pro is, and where this account stands.
  *
- * The page is deliberately small. There is no billing system behind Pro yet, so
- * the only honest content is (a) what Pro is being built around, (b) the real
- * entitlement state from `useProEntitlement`, and (c) the fact that nothing can be
- * bought here. (a) is hidden as soon as there is a plan to report, and both (a)
+ * The page is deliberately small. The REAL commerce backend now exists, but
+ * plan prices/durations are still undecided, so nothing can be bought here.
+ * The primary action is a bridge to the real plans screen in the consultation
+ * stack; the entitlement state is written by `useProEntitlementSync`. (a) is hidden as soon as there is a plan to report, and both (a)
  * and (b) are the same blocks the hub card renders.
  * When the provider lands, this screen starts showing plan details and the
  * management actions on its own — the hub's card does not change.
@@ -76,6 +78,19 @@ export function ProLandingScreen() {
             </AppText>
           </Card>
         ) : null}
+
+        <Button
+          title="مشاهدهٔ پلنها و وضعیت"
+          variant="outline"
+          size="sm"
+          fullWidth
+          onPress={() =>
+            navigationRef.navigate(Routes.Root.Consultation, {
+              screen: Routes.Consultation.Plans,
+            })
+          }
+          testID="pro-open-real-plans"
+        />
 
         <Button
           title={PRO_LANDING_COPY.ctaBack}

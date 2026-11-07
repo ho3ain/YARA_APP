@@ -164,3 +164,19 @@ export function validateDraft(
   if (!draft.method) return { ok: false, reason: CONSULTATION_COPY.paymentExplicit };
   return { ok: true, reason: null };
 }
+
+
+/**
+ * A consultation draft may be QUEUED offline (but not submitted) when the
+ * question and the explicit payment method are both valid. Financial/medical
+ * writes are never executed offline: replay re-authorizes every call on the
+ * server with a fresh, owner-bound idempotency key (§17 of the owner spec).
+ */
+export function canQueueConsultationDraft(draft: ConsultationDraft): boolean {
+  const question = draft.question.trim();
+  return (
+    question.length > 0 &&
+    question.length <= 8000 &&
+    draft.method !== null
+  );
+}

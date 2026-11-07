@@ -28,7 +28,7 @@ import type { AppTheme } from "@/src/theme/types";
 import type { ProPlan } from "../types";
 
 import { CONSULTATION_COPY } from "../copy";
-import { useConsultationEntitlements, useSubscriptionPlans } from "../hooks";
+import { useConsultationEntitlements, useSubscriptionDescriptorMutation, useSubscriptionPlans } from "../hooks";
 import { describeConsultationError } from "../utils/consultationErrors";
 import { isPlanSellable } from "../utils/guards";
 import {
@@ -37,6 +37,8 @@ import {
   planDisplayName,
 } from "../utils/format";
 import { KeyValueRow, SectionHeader, UnavailableState } from "../components/primitives";
+import { Button } from "@/src/components/ui/Button";
+import { asRecord, asBoolean } from "../utils/records";
 
 function PlanCard({ plan }: { plan: ProPlan }) {
   const theme = useAppTheme();
@@ -88,7 +90,10 @@ export function ConsultationPlansScreen() {
   const styles = makeStyles(theme);
   const plans = useSubscriptionPlans();
   const entitlements = useConsultationEntitlements();
+  const descriptor = useSubscriptionDescriptorMutation();
   const rows = plans.data ?? [];
+  const descriptorRecord = asRecord(descriptor.data);
+  const descriptorSupported = asBoolean(descriptorRecord?.supported);
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
@@ -107,6 +112,27 @@ export function ConsultationPlansScreen() {
             </AppText>
           </Card>
         ) : null}
+
+        <Card variant="flat" padding="md" style={styles.notes}>
+          <Button
+            title="بررسی پشتیبانی سرویس اشتراک"
+            variant="outline"
+            size="sm"
+            disabled={descriptor.isPending}
+            onPress={() => descriptor.mutate()}
+            testID="plans-subscription-descriptor"
+          />
+          {descriptor.data ? (
+            <AppText variant="bodySm" color="secondary" style={styles.note} testID="plans-descriptor-result">
+              {`پشتیبانی: ${descriptorSupported === true ? "بله" : "خیر"} · فقط داروساز: ${asBoolean(descriptorRecord?.pharmacist_only) === true ? "بله" : "خیر"}`}
+            </AppText>
+          ) : null}
+          {descriptor.isError ? (
+            <AppText variant="bodySm" color="error" style={styles.note}>
+              {describeConsultationError(descriptor.error)}
+            </AppText>
+          ) : null}
+        </Card>
 
         <UnavailableState
           title={CONSULTATION_COPY.plansPurchaseDisabled}

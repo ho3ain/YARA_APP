@@ -18,6 +18,7 @@ import {
   type OfflineOperation,
 } from "./offlineQueue";
 import { useOfflineSync } from "./useOfflineSync";
+import { consultationCasesApi, consultationCommerceApi } from "@/src/lib/api/endpoints";
 
 jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
@@ -53,6 +54,15 @@ jest.mock("@/src/features/today/hooks/useReminders", () => ({
 }));
 jest.mock("@/src/features/treatment/hooks/useMedications", () => ({
   medicationKeys: { all: ["medications"] },
+}));
+jest.mock("@/src/lib/api/endpoints", () => ({
+  consultationCasesApi: {
+    create: jest.fn(),
+    submit: jest.fn(),
+    sendMessage: jest.fn(),
+    replyToFollowUp: jest.fn(),
+  },
+  consultationCommerceApi: { createOrder: jest.fn() },
 }));
 
 const removeOperation = jest.fn();
@@ -242,5 +252,103 @@ describe("useOfflineSync — owner/auth and normalized replay failures", () => {
 
     expect(removeOperation).not.toHaveBeenCalled();
     expect(incrementRetry).toHaveBeenCalledWith("op-occurrence");
+  });
+});
+
+
+describe("useOfflineSync — consultation replay (owner spec §17)", () => {
+  const consultationOp = (): OfflineOperation => ({
+    operationId: "op-consult",
+    ownerUserId: "user-1",
+    action: "CREATE_CONSULTATION_CASE",
+    payload: {
+      body: { question: "سوال من" },
+      method: "free_trial",
+      serviceTypeKey: "pharmacist",
+    },
+    idempotencyKey: "consult-attempt-1",
+    createdAt: Date.now(),
+    retryCount: 0,
+  });
+
+  beforeEach(() => {
+    queue = [consultationOp()];
+    (useOfflineQueue as unknown as { getState: () => unknown }).getState = () => ({
+      queue,
+      removeOperation,
+      incrementRetry,
+      blockOperation,
+      setLastSyncTime,
+    });
+    (consultationCasesApi.create as jest.Mock).mockResolvedValue({ case_id: "case-1" });
+    (consultationCasesApi.submit as jest.Mock).mockResolvedValue({});
+    (consultationCommerceApi.createOrder as jest.Mock).mockResolvedValue({});
+  });
+
+  it("replays draft → submit → order with derived idempotency keys, then removes the op", async () => {
+    const { result } = renderHook(() => useOfflineSync(), { wrapper });
+    await act(async () => {
+      await result.current.processQueue();
+    });
+    expect(consultationCasesApi.create).toHaveBeenCalledWith(
+      { question: "سوال من" },
+      "consult-attempt-1",
+    );
+    expect(consultationCasesApi.submit).toHaveBeenCalledWith(
+      "case-1",
+      "consult-attempt-1-submit",
+    );
+    expect(consultationCommerceApi.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caseId: "case-1",
+        method: "free_trial",
+        serviceTypeKey: "pharmacist",
+        idempotencyKey: "consult-attempt-1-order",
+      }),
+    );
+    expect(removeOperation).toHaveBeenCalledWith("op-consult");
+  });
+
+  it("does NOT consume the entitlement when submit fails; keeps the item queued", async () => {
+    (consultationCasesApi.submit as jest.Mock).mockRejectedValue(
+      new SalamatError("CONFLICT", "SUBMIT_FAILED", 409),
+    );
+    const { result } = renderHook(() => useOfflineSync(), { wrapper });
+    await act(async () => {
+      await result.current.processQueue();
+    });
+    expect(consultationCommerceApi.createOrder).not.toHaveBeenCalled();
+    expect(removeOperation).not.toHaveBeenCalledWith("op-consult");
+    expect(blockOperation).toHaveBeenCalledWith("op-consult", 409);
+  });
+
+  it("replays a queued consultation message with its own key", async () => {
+    queue = [
+      {
+        ...consultationOp(),
+        operationId: "op-msg",
+        action: "SEND_CONSULTATION_MESSAGE",
+        payload: { caseId: "case-1", content: "پیام", kind: "followup" },
+        idempotencyKey: "msg-attempt-1",
+      },
+    ];
+    (consultationCasesApi.replyToFollowUp as jest.Mock).mockResolvedValue({});
+    (useOfflineQueue as unknown as { getState: () => unknown }).getState = () => ({
+      queue,
+      removeOperation,
+      incrementRetry,
+      blockOperation,
+      setLastSyncTime,
+    });
+    const { result } = renderHook(() => useOfflineSync(), { wrapper });
+    await act(async () => {
+      await result.current.processQueue();
+    });
+    expect(consultationCasesApi.replyToFollowUp).toHaveBeenCalledWith(
+      "case-1",
+      "پیام",
+      "msg-attempt-1",
+    );
+    expect(removeOperation).toHaveBeenCalledWith("op-msg");
   });
 });

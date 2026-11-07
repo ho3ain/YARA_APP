@@ -22,6 +22,7 @@ import {
   useServicePricing,
   useServiceSla,
   useServiceTopics,
+  useServiceTypes,
   useServiceIntents,
 } from "../hooks";
 import { CONSULTATION_COPY } from "../copy";
@@ -40,6 +41,10 @@ export function ServiceCatalogSection() {
   const forms = useServiceForms();
   const topics = useServiceTopics();
   const intents = useServiceIntents();
+  const serviceTypes = useServiceTypes();
+  const serviceTypeRows = asRecords(
+    Array.isArray(serviceTypes.data) ? serviceTypes.data : serviceTypes.data ? [serviceTypes.data] : [],
+  );
 
   const infoRecord = asRecord(info.data);
   const serviceType = asRecord(infoRecord?.service_type);
@@ -113,6 +118,12 @@ export function ServiceCatalogSection() {
           {serviceTypeName ? (
             <KeyValueRow label="نوع خدمت" value={serviceTypeName} testID="catalog-service-type-row" />
           ) : null}
+
+          <KeyValueRow
+            label="انواع خدمت فعال"
+            value={formatCount(serviceTypeRows.length)}
+            testID="catalog-service-types-row"
+          />
 
           <View style={styles.counts}>
             <AppText variant="captionMd" color="secondary">

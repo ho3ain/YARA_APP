@@ -3,6 +3,14 @@ import { AppNavigator } from "./AppNavigator";
 import { SystemNavigationBarController } from "./SystemNavigationBarController";
 import { useAppBootstrap } from "./bootstrap/useAppBootstrap";
 import { useOfflineSync } from "./offline/useOfflineSync";
+import { useProEntitlementSync } from "@/src/features/pro";
+
+function ProEntitlementSyncBootstrap() {
+  // The legacy Profile Pro card must never claim a product gap again: this
+  // reads the real commerce entitlement once per session and clears on logout.
+  useProEntitlementSync();
+  return null;
+}
 
 function OfflineSyncBootstrap() {
   // Durable local-first reminders must reconcile on launch/reconnect even
@@ -29,6 +37,7 @@ export function AppBootstrap() {
     <>
       <SystemNavigationBarController />
       <OfflineSyncBootstrap />
+      <ProEntitlementSyncBootstrap />
       <AppNavigator />
     </>
   );

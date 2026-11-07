@@ -5,24 +5,28 @@ import type { ProEntitlement } from "../types";
 /**
  * The one and only place the account hub learns about Yara Pro.
  *
- * WHY A STORE AND NOT A QUERY
- * There is no subscription backend to query — no table, no endpoint, no payment
- * provider (see `src/features/pro/types.ts`). A React Query hook would have to
- * invent a URL and a fake response, which is exactly how "Pro active" bugs are
- * born. So the hub reads a *state slot* that nothing writes to in this build.
+ * CONNECTED TO THE REAL BACKEND (2026-11-07)
+ * `useProEntitlementSync` reads `GET /consultation-commerce/entitlements` and
+ * writes the server-derived state here. The store stays the render source so
+ * the existing account components and their tests do not need to change.
+ * `PRO_NOT_CONFIGURED` is only the pre-hydration / test default;
+ * `PRO_NOT_ENTITLED` is the honest state when the server answers with no
+ * active Pro quota. No plan name, price, expiry or renewal date is invented —
+ * the backend exposes no GET for the current subscription record.
  *
- * HOW TO CONNECT THE REAL PROVIDER (the seam Profile will never depend on)
- *   1. add `billingApi.subscription(): Promise<ProEntitlement>` next to the
- *      other endpoints in `src/lib/api/endpoints/`;
- *   2. in a `useProSubscription()` query, call
- *      `useProStore.getState().setEntitlement(mapped)` on success (and keep the
- *      last value while refetching);
- *   3. clear it from `useLogout` so a signed-out session cannot show a stale
- *      plan — `clearEntitlement()` already does that.
- * No component in `src/features/account` needs to change.
+ * `clearEntitlement()` must be called on session teardown so a signed-out
+ * account cannot show another person's Pro state.
  */
 export const PRO_NOT_CONFIGURED: ProEntitlement = {
   status: "not_configured",
+  plan: null,
+  current_period_end: null,
+  renews_at: null,
+};
+
+/** Server answered; this account holds no active Pro quota. */
+export const PRO_NOT_ENTITLED: ProEntitlement = {
+  status: "not_entitled",
   plan: null,
   current_period_end: null,
   renews_at: null,
