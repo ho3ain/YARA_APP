@@ -56,6 +56,7 @@ import { useMyTickets } from "../hooks/useSupportTickets";
 import { RecentSearchesRow } from "../components/RecentSearchesRow";
 import { useRecentSearches } from "../hooks/useRecentSearches";
 import { Card } from "@/src/components/ui/Card";
+import { ConsultationGatewayCard } from "@/src/features/consultation/components/ConsultationGatewayCard";
 
 const CHANNEL_ICONS: Record<SupportChannel["kind"], IconName> = {
   email: "Mail",
@@ -188,6 +189,19 @@ export function SupportScreen() {
       ) : null}
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {/* ── Consultation — the owner-decided starting point for these services ──
+            The Support tab is the ONLY gateway. It is deliberately placed before
+            search so «شروع کار» for consultation never hides behind help. ── */}
+        <ConsultationGatewayCard
+          isPatient={isPatient}
+          isOnline={isConnected !== false}
+          onOpen={() =>
+            navigationRef.navigate(Routes.Root.Consultation, {
+              screen: Routes.Consultation.Home,
+            })
+          }
+        />
+
         {/* ── Search — the easiest starting point ── */}
         <SearchField
           value={query}

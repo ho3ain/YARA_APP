@@ -10,7 +10,7 @@
  */
 
 import React from "react";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
@@ -77,6 +77,18 @@ jest.mock("@/src/app/state/authStore", () => ({
 // gateway's React Query tree offline).
 jest.mock("@/src/features/support/hooks/useSupportTickets", () => ({
   useMyTickets: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }),
+}));
+
+// The consultation gateway reads REAL entitlements through its own hook;
+// this suite owns the Support center's structure, so the hook is pinned to a
+// neutral read here (the consultation suite tests the hook's contract).
+jest.mock("@/src/features/consultation/hooks", () => ({
+  useConsultationEntitlements: () => ({
+    data: undefined,
+    isError: false,
+    isLoading: false,
+    refetch: jest.fn(),
+  }),
 }));
 
 jest.mock("@/src/lib/api/endpoints", () => ({
@@ -180,6 +192,19 @@ describe("SupportScreen — structure", () => {
     expect(screen.getByText("راهنما")).toBeTruthy();
     expect(screen.getByText("پشتیبانی مستقیم")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("پزشک")).toBeTruthy());
+  });
+
+  it("puts the consultation gateway FIRST — the owner-decided starting point", async () => {
+    renderScreen();
+
+    expect(screen.getByText("مشاوره و خدمات")).toBeTruthy();
+    expect(screen.getByTestId("consultation-gateway-card")).toBeTruthy();
+    expect(screen.getByTestId("consultation-gateway-cta")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("consultation-gateway-cta"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Consultation, {
+      screen: Routes.Consultation.Home,
+    });
   });
 
   it("no redundant Alert is used anywhere — feedback follows the canonical mapping", async () => {

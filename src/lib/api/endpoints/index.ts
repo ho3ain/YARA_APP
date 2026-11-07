@@ -15,3 +15,40 @@ export { careTasksApi } from "./careTasks";
 export { careHandoversApi } from "./careHandovers";
 export type { CareHandover, CareTeamMember } from "./careHandovers";
 export type { CareTask, CareTaskListResponse, CreateCareTaskBody } from "./careTasks";
+
+// ── Consultation / commerce (backend freeze @a9b1f70) ───────────────────────
+export { consultationCatalogApi } from "./consultationCatalog";
+export type {
+  CatalogFormsRefs,
+  CatalogRecord,
+  ServiceCatalogInfo,
+  ServiceInfoResponse,
+  ServiceTypesResponse,
+} from "./consultationCatalog";
+export { consultationCasesApi } from "./consultationCases";
+export type {
+  CaseListParams,
+  CaseListResponse,
+  CaseQuotaResponse,
+  CaseRecord,
+  CreateCaseBody,
+  GrantConsentBody,
+  PagedResponse,
+  PaymentVerifyBody,
+  UpdateCaseBody,
+} from "./consultationCases";
+export { consultationCommerceApi } from "./consultationCommerce";
+export type {
+  CreateOrderBody,
+  EmergencyNotice,
+  Entitlements,
+  PaymentMethod,
+  TopUpBody,
+  ViewerGrantBody,
+} from "./consultationCommerce";
+export { consultationSubscriptionsApi } from "./consultationSubscriptions";
+export type {
+  ProPlan,
+  SubscribeBody,
+  UserSubscription,
+} from "./consultationSubscriptions";

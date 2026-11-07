@@ -52,6 +52,13 @@ describe("care tasks", () => {
     );
   });
 
+  it("updates a task with PUT — the only method the backend declares for /care-tasks/{id}", async () => {
+    mockPut.mockResolvedValue({ data: { id: "t-1" } });
+    await careTasksApi.update("t-1", { title: "عنوان تازه" });
+    expect(mockPut).toHaveBeenCalledWith("/care-tasks/t-1", { title: "عنوان تازه" });
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
   it("assign/complete/cancel/confirm hit the action routes", async () => {
     mockPost.mockResolvedValue({ data: { id: "t-1" } });
     await careTasksApi.assign("t-1", "user-2");

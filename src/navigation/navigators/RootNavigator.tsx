@@ -54,6 +54,7 @@ import { BottomTabsNavigator } from "./BottomTabsNavigator";
 import { CareNetworkStackNavigator } from "./CareNetworkStackNavigator";
 import { CompanionStackNavigator } from "./CompanionStackNavigator";
 import { ContentStackNavigator } from "./ContentStackNavigator";
+import { ConsultationStackNavigator } from "./ConsultationStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -134,6 +135,10 @@ export function RootNavigator() {
             name={Routes.Root.CareNetwork}
             component={CareNetworkStackNavigator}
           />
+          <Stack.Screen
+            name={Routes.Root.Consultation}
+            component={ConsultationStackNavigator}
+          />
         </>
       ) : (
         <>
@@ -170,6 +175,16 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Content}
             component={ContentStackNavigator}
+          />
+          {/*
+            Consultation is a full-screen flow opened ONLY from the Support
+            tab gateway (owner decision). It is mounted in the main phase so
+            the gateway can never navigate into an unmounted route; the
+            onboarding-phase mount above keeps deep links phase-safe.
+          */}
+          <Stack.Screen
+            name={Routes.Root.Consultation}
+            component={ConsultationStackNavigator}
           />
         </>
       )}

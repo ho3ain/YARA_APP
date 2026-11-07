@@ -88,7 +88,10 @@ export const careTasksApi = {
     id: string,
     body: Partial<Pick<CareTask, "title" | "description" | "priority" | "due_at">>,
   ) =>
-    apiClient.patch<CareTask>(`${CARE_TASKS_PREFIX}/${id}`, body).then((r) => r.data),
+    // The frozen backend declares `@Put(':id')` (care-task.controller.ts:91);
+    // PATCH is not in OpenAPI's `/care-tasks/{id}` method set. Use PUT so an
+    // unused-but-public client method cannot diverge from the contract.
+    apiClient.put<CareTask>(`${CARE_TASKS_PREFIX}/${id}`, body).then((r) => r.data),
 
   assign: (id: string, assignedToUserId: string) =>
     apiClient

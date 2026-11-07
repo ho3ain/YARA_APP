@@ -53,6 +53,8 @@ export const Routes = {
     Progress: "Root.Progress",
     /** Full-screen personalised-content flow (see the `Content` group below). */
     Content: "Root.Content",
+    /** Consultation / commerce — opened ONLY from the Support tab gateway. */
+    Consultation: "Root.Consultation",
     Main: "Root.Main",
   },
 
@@ -122,6 +124,21 @@ export const Routes = {
     Saved: "Content.Saved",
     Journeys: "Content.Journeys",
     Journey: "Content.Journey",
+  },
+
+  /**
+   * Consultation — a single full-screen stack reached from the Support tab.
+   * It is deliberately NOT a fifth bottom tab (product decision). Route names
+   * follow the same `Routes.X.Y` contract as every other navigator.
+   */
+  Consultation: {
+    Home: "Consultation.Home",
+    NewCase: "Consultation.NewCase",
+    Cases: "Consultation.Cases",
+    CaseDetail: "Consultation.CaseDetail",
+    SecureViewer: "Consultation.SecureViewer",
+    Wallet: "Consultation.Wallet",
+    Plans: "Consultation.Plans",
   },
 
   Treatment: {

@@ -334,6 +334,21 @@ export type CompanionStackParamList = {
   [Routes.Companion.Calendar]: undefined;
 };
 
+// ============== Consultation / commerce (Support-tab gateway) ==============
+export type ConsultationStackParamList = {
+  [Routes.Consultation.Home]: undefined;
+  [Routes.Consultation.NewCase]: undefined;
+  [Routes.Consultation.Cases]: undefined;
+  [Routes.Consultation.CaseDetail]: { caseId: string };
+  [Routes.Consultation.SecureViewer]: {
+    caseId: string;
+    attachmentId?: string;
+    mimeType?: string;
+  };
+  [Routes.Consultation.Wallet]: undefined;
+  [Routes.Consultation.Plans]: undefined;
+};
+
 export type MainTabParamList = {
   [Routes.Tabs.Today]: NavigatorScreenParams<TodayStackParamList>;
   [Routes.Tabs.Support]: NavigatorScreenParams<SupportStackParamList>;
@@ -359,6 +374,8 @@ export type RootStackParamList = {
   [Routes.Root.Progress]: NavigatorScreenParams<ProgressStackParamList>;
   /** Personalised content, opened from Today or from a slot inside an article. */
   [Routes.Root.Content]: NavigatorScreenParams<ContentStackParamList>;
+  /** Consultation, opened ONLY from the Support tab gateway. */
+  [Routes.Root.Consultation]: NavigatorScreenParams<ConsultationStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 
@@ -381,4 +398,5 @@ export type GlobalRouteParamList = RootStackParamList &
   TreatmentStackParamList &
   AccountStackParamList &
   CareNetworkStackParamList &
-  CompanionStackParamList;
+  CompanionStackParamList &
+  ConsultationStackParamList;
