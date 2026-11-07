@@ -14,7 +14,9 @@
     "lint:ui": "node scripts/ui-audit-guardrails.js --report",
     "test": "jest",
     "visual:approve": "node scripts/visual-approve.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "qa:consultation": "node qa/consultation-qa-server.mjs",
+    "test:qa-seed": "node --test qa/consultation-seed.test.mjs qa/consultation-qa-server.test.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
