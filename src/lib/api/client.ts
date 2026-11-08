@@ -43,7 +43,7 @@ export const accessTokenStore = {
 };
 
 /** Hook called on auth lifecycle events (e.g. force-logout). */
-type AuthEventHandler = (event: "logout" | "refresh-failed") => void;
+type AuthEventHandler = (event: "logout" | "refresh-failed" | "account-suspended") => void;
 let authEventHandler: AuthEventHandler | null = null;
 
 export function setAuthEventHandler(handler: AuthEventHandler | null) {
@@ -240,7 +240,27 @@ apiClient.interceptors.response.use(
       );
     }
 
-    // 2. 401 → try refresh + retry
+    // 2. Explicit account suspension: never enter the refresh loop.
+    const responseBody = error.response.data as Partial<ErrorResponseBody> | undefined;
+    const responseCode = String(responseBody?.code ?? "");
+    const suspensionCode =
+      responseCode === "AUTH.ACCOUNT_SUSPENDED" ||
+      responseCode === "ACCOUNT_SUSPENDED" ||
+      (responseBody?.message ?? "").includes("ACCOUNT_SUSPENDED");
+    if (error.response.status === 401 && suspensionCode) {
+      accessTokenStore.clear();
+      await refreshTokenStorage.clear();
+      authEventHandler?.("account-suspended");
+      return Promise.reject(
+        new SalamatError(
+          "ACCOUNT_SUSPENDED",
+          "Account suspended. Contact support.",
+          401,
+        ),
+      );
+    }
+
+    // 3. 401 → try refresh + retry
     if (error.response.status === 401 && !originalRequest._retry) {
       const newToken = await tryRefreshToken();
       if (newToken) {
@@ -263,7 +283,7 @@ apiClient.interceptors.response.use(
       );
     }
 
-    // 3. Other errors → normalize to SalamatError
+    // 4. Other errors → normalize to SalamatError
     const body = error.response.data as Partial<ErrorResponseBody> | undefined;
     const code = (body?.code ?? "UNKNOWN_ERROR") as ApiErrorCode;
     const status = error.response.status;

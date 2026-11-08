@@ -7,11 +7,12 @@
  * it never invents a price, a duration, a brand name or a checkout verb.
  *
  * A purchase additionally requires a REAL server-created `orderId` from
- * `POST /consultation-commerce/checkout-intents`; no order id is fabricated
+ * `POST /consultation-lifecycle/patient/checkout-intents`; no order id is fabricated
  * here. Until both exist, purchase stays unavailable.
  */
 
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -33,10 +34,12 @@ import { describeConsultationError } from "../utils/consultationErrors";
 import { isPlanSellable } from "../utils/guards";
 import {
   formatCount,
+  formatJalaliOrUndecided,
   formatMinorAsToman,
   planDisplayName,
 } from "../utils/format";
 import { KeyValueRow, SectionHeader, UnavailableState } from "../components/primitives";
+import { consultationLifecycleApi } from "@/src/lib/api/endpoints";
 import { Button } from "@/src/components/ui/Button";
 import { asRecord, asBoolean } from "../utils/records";
 
@@ -90,6 +93,10 @@ export function ConsultationPlansScreen() {
   const styles = makeStyles(theme);
   const plans = useSubscriptionPlans();
   const entitlements = useConsultationEntitlements();
+  const subscription = useQuery({
+    queryKey: ["consultation-lifecycle", "current-subscription"],
+    queryFn: () => consultationLifecycleApi.currentSubscription(),
+  });
   const descriptor = useSubscriptionDescriptorMutation();
   const rows = plans.data ?? [];
   const descriptorRecord = asRecord(descriptor.data);
@@ -112,6 +119,26 @@ export function ConsultationPlansScreen() {
             </AppText>
           </Card>
         ) : null}
+
+        <Card variant="flat" padding="md" style={styles.notes} testID="current-subscription-card">
+          <AppText variant="labelLg" weight="semibold">
+            اشتراک فعلی
+          </AppText>
+          {subscription.isLoading ? (
+            <AppText variant="bodySm" color="secondary">{CONSULTATION_COPY.loading}</AppText>
+          ) : subscription.isError || !subscription.data?.subscription ? (
+            <AppText variant="bodySm" color="secondary">
+              اشتراک فعالی از سوی سرور اعلام نشده است.
+            </AppText>
+          ) : (
+            <>
+              <KeyValueRow label="پلن" value={subscription.data.subscription.plan_key ?? CONSULTATION_COPY.undecidedValue} />
+              <KeyValueRow label="سهمیه باقیمانده" value={formatCount(subscription.data.subscription.quota_remaining)} />
+              <KeyValueRow label="پایان دوره" value={formatJalaliOrUndecided(subscription.data.subscription.ends_at)} />
+              <KeyValueRow label="قیمت" value={formatMinorAsToman(subscription.data.subscription.price_minor)} />
+            </>
+          )}
+        </Card>
 
         <Card variant="flat" padding="md" style={styles.notes}>
           <Button

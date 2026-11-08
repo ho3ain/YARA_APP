@@ -18,7 +18,7 @@ import {
   type OfflineOperation,
 } from "./offlineQueue";
 import { useOfflineSync } from "./useOfflineSync";
-import { consultationCasesApi, consultationCommerceApi } from "@/src/lib/api/endpoints";
+import { consultationCasesApi, consultationLifecycleApi } from "@/src/lib/api/endpoints";
 
 jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
@@ -62,7 +62,7 @@ jest.mock("@/src/lib/api/endpoints", () => ({
     sendMessage: jest.fn(),
     replyToFollowUp: jest.fn(),
   },
-  consultationCommerceApi: { createOrder: jest.fn() },
+  consultationLifecycleApi: { createPendingOrder: jest.fn() },
 }));
 
 const removeOperation = jest.fn();
@@ -282,7 +282,7 @@ describe("useOfflineSync — consultation replay (owner spec §17)", () => {
     });
     (consultationCasesApi.create as jest.Mock).mockResolvedValue({ case_id: "case-1" });
     (consultationCasesApi.submit as jest.Mock).mockResolvedValue({});
-    (consultationCommerceApi.createOrder as jest.Mock).mockResolvedValue({});
+    (consultationLifecycleApi.createPendingOrder as jest.Mock).mockResolvedValue({});
   });
 
   it("replays draft → submit → order with derived idempotency keys, then removes the op", async () => {
@@ -298,12 +298,11 @@ describe("useOfflineSync — consultation replay (owner spec §17)", () => {
       "case-1",
       "consult-attempt-1-submit",
     );
-    expect(consultationCommerceApi.createOrder).toHaveBeenCalledWith(
+    expect(consultationLifecycleApi.createPendingOrder).toHaveBeenCalledWith(
       expect.objectContaining({
         caseId: "case-1",
         method: "free_trial",
         serviceTypeKey: "pharmacist",
-        idempotencyKey: "consult-attempt-1-order",
       }),
     );
     expect(removeOperation).toHaveBeenCalledWith("op-consult");
@@ -317,7 +316,7 @@ describe("useOfflineSync — consultation replay (owner spec §17)", () => {
     await act(async () => {
       await result.current.processQueue();
     });
-    expect(consultationCommerceApi.createOrder).not.toHaveBeenCalled();
+    expect(consultationLifecycleApi.createPendingOrder).not.toHaveBeenCalled();
     expect(removeOperation).not.toHaveBeenCalledWith("op-consult");
     expect(blockOperation).toHaveBeenCalledWith("op-consult", 409);
   });

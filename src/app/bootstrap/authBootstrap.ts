@@ -50,7 +50,7 @@ export async function bootstrapAuth(): Promise<AuthUser | null> {
  */
 export function installAuthEventBridge(): () => void {
   setAuthEventHandler((event) => {
-    if (event === "refresh-failed") {
+    if (event === "refresh-failed" || event === "account-suspended") {
       useAuthStore.getState().setUnauthenticated();
     }
   });

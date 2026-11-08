@@ -46,6 +46,28 @@ export type {
   TopUpBody,
   ViewerGrantBody,
 } from "./consultationCommerce";
+export {
+  consultationLifecycleApi,
+  APPEAL_REASON_CODES,
+  END_REASON_CODES,
+  REPORT_REASON_CODES,
+} from "./consultationLifecycle";
+export type {
+  AppealReasonCode,
+  CreateAppealBody,
+  CreatePendingOrderBody,
+  CreateReportBody,
+  CreateSurveyBody,
+  CreateWalletHoldBody,
+  CurrentSubscription,
+  EndReasonCode,
+  LifecycleAccess,
+  LifecyclePolicy,
+  PendingEndRequest,
+  PendingOrderMethod,
+  ReportReasonCode,
+  RespondEndBody,
+} from "./consultationLifecycle";
 export { consultationSubscriptionsApi } from "./consultationSubscriptions";
 export type {
   ProPlan,

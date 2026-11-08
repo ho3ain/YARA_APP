@@ -5,8 +5,9 @@
  * Ordering is deliberate and fail-safe:
  *   1. `POST /service-cases`            → draft (no entitlement consumed)
  *   2. `POST /service-cases/{id}/submit` → awaiting_payment (still no consumption)
- *   3. `POST /consultation-commerce/checkout-intents` → consumes the chosen
- *      entitlement exactly once, with an immutable policy snapshot.
+ *   3. `POST /consultation-lifecycle/patient/checkout-intents` → creates a
+ *      PENDING order and queues the case. NO entitlement is consumed until a
+ *      provider accepts; policy/price snapshots are attached server-side.
  * If step 2 or 3 fails, the already-created case is NOT lost: the user is
  * taken to its detail page with the real server error, never a fake success.
  *
@@ -34,14 +35,13 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import type { PaymentMethod } from "@/src/lib/api/endpoints";
+import type { PaymentMethod, PendingOrderMethod } from "@/src/lib/api/endpoints";
 
 import { CONSULTATION_COPY } from "../copy";
 import { CASE_PRIORITY_LABELS } from "../constants";
 import {
   useConsultationEntitlements,
   useCreateCaseMutation,
-  useCreateOrderMutation,
   useEmergencyNotice,
   useServiceIntents,
   useServicePricing,
@@ -50,6 +50,7 @@ import {
   useCatalogItem,
   useSubmitCaseMutation,
 } from "../hooks";
+import { consultationLifecycleApi } from "@/src/lib/api/endpoints";
 import { buildPaymentMethodOptions, canQueueConsultationDraft, validateDraft, mimeLabel } from "../utils/guards";
 import { describeConsultationError } from "../utils/consultationErrors";
 import { asNumber, asRecord, asRecords, asString } from "../utils/records";
@@ -116,7 +117,6 @@ export function NewConsultationScreen() {
 
   const createCase = useCreateCaseMutation();
   const submitCase = useSubmitCaseMutation();
-  const createOrder = useCreateOrderMutation();
 
   const priceMinor = asNumber(asRecord(pricing.data)?.amount_minor);
   const options = useMemo(
@@ -143,7 +143,7 @@ export function NewConsultationScreen() {
     !isOnline && canQueueConsultationDraft({ ...draft, answers: {} });
   const canSubmit = validation.ok || canQueue;
   const isBusy =
-    createCase.isPending || submitCase.isPending || createOrder.isPending;
+    createCase.isPending || submitCase.isPending;
 
   const queueDraft = () => {
     if (!ownerUserId || !draft.method || !canQueue) return;
@@ -183,9 +183,9 @@ export function NewConsultationScreen() {
       }
       try {
         await submitCase.mutateAsync(caseId);
-        await createOrder.mutateAsync({
+        await consultationLifecycleApi.createPendingOrder({
           caseId,
-          method: draft.method as PaymentMethod,
+          method: draft.method as PendingOrderMethod,
           serviceTypeKey: "pharmacist",
         });
       } catch (error) {

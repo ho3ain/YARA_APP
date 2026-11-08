@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   consultationCasesApi,
   consultationCommerceApi,
+  consultationLifecycleApi,
   consultationSubscriptionsApi,
   type CreateCaseBody,
   type PaymentMethod,
@@ -49,12 +50,9 @@ export function useCreateOrderMutation() {
     mutationFn: (input: {
       caseId: string;
       method: PaymentMethod;
-      serviceTypeKey: "pharmacist" | "doctor";
+      serviceTypeKey: "pharmacist";
     }) =>
-      consultationCommerceApi.createOrder({
-        ...input,
-        idempotencyKey: newIdempotencyKey(),
-      }),
+      consultationLifecycleApi.createPendingOrder(input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: consultationKeys.entitlements });
       void qc.invalidateQueries({ queryKey: consultationKeys.wallet });

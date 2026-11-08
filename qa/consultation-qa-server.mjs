@@ -28,6 +28,7 @@ import {
   DEFAULT_SCENARIO_ID,
   EMERGENCY_NOTICE,
   FROZEN,
+  LIFECYCLE_DEFAULTS,
   MESSAGES,
   OPEN_DECISION_KEYS,
   QA_USER,
@@ -72,6 +73,8 @@ function freshRuntime(s) {
     timeline: structuredClone(s.timeline),
     attachments: structuredClone(s.attachments),
     entitlements: structuredClone(s.entitlements),
+    lifecycle: structuredClone(s.lifecycle),
+    pendingOrders: [],
   };
 }
 
@@ -113,6 +116,7 @@ const GENERIC = Object.freeze({
   403: "FORBIDDEN",
   404: "NOT_FOUND",
   409: "CONFLICT",
+  410: "GONE",
   429: "TOO_MANY_REQUESTS",
   500: "INTERNAL_ERROR",
   501: "NOT_IMPLEMENTED",
@@ -260,16 +264,17 @@ function orderResponse(caseId, method, idempotencyKey) {
     user_id: QA_USER.user_id,
     method,
     service_type_key: "pharmacist",
-    status: "entitlement_consumed",
-    amount_minor: amount,
+    status: "pending_acceptance",
+    amount_minor: 0,
     currency: FROZEN.CURRENCY,
     policy_snapshot: { captured_at: new Date().toISOString(), hashes: { pricing: "qa" } },
     price_snapshot: {
       pricing_config_version: 1,
       amount_minor: FROZEN.SINGLE_PRICE_MINOR,
       currency: FROZEN.CURRENCY,
-      provider_share_minor: FROZEN.PROVIDER_SHARE_MINOR,
-      platform_share_minor: FROZEN.PLATFORM_SHARE_MINOR,
+      provider_share_minor: null,
+      platform_share_minor: null,
+      share_decision_pending: true,
       captured_at: new Date().toISOString(),
     },
     idempotency_key: idempotencyKey,
@@ -423,25 +428,31 @@ function resolve(method, pathname, query, body) {
     return fail(FAIL_CLOSED.viewerGrant.status, FAIL_CLOSED.viewerGrant.code, FAIL_CLOSED.viewerGrant.message, pathname);
   }
   if (method === "POST" && pathname === "/consultation-commerce/checkout-intents") {
+    return fail(410, GENERIC[410], "LEGACY_CHECKOUT_DISABLED_USE_LIFECYCLE", pathname);
+  }
+  if (method === "POST" && pathname === "/consultation-lifecycle/patient/checkout-intents") {
     const chosen = body?.method;
     if (!FROZEN.PAYMENT_METHODS.includes(chosen)) {
       return fail(400, "BAD_REQUEST", "PAYMENT_METHOD_EXPLICIT_CHOICE_REQUIRED", pathname);
     }
-    if (chosen === "doctor") {
+    if (body?.serviceTypeKey === "doctor") {
       return fail(403, "FORBIDDEN", "DOCTOR_SERVICE_NOT_ENABLED", pathname);
     }
-    const e = runtime.entitlements;
-    const enough =
-      chosen === "free_trial"
-        ? e.free_trial > 0
-        : chosen === "pro_quota"
-          ? e.pro_quota > 0
-          : chosen === "cash"
-            ? e.cash_minor >= FROZEN.SINGLE_PRICE_MINOR
-            : e.compensatory_minor >= FROZEN.SINGLE_PRICE_MINOR;
-    if (!enough) return fail(409, "CONFLICT", "INSUFFICIENT_BALANCE", pathname);
-    consumeEntitlement(chosen);
-    return ok(orderResponse(body?.caseId ?? "unknown", chosen, body?.idempotencyKey ?? "qa"));
+    const caseId = body?.caseId ?? "unknown";
+    const existing = runtime.pendingOrders.find((o) => o.case_id === caseId);
+    if (existing) return ok(existing);
+    const row = runtime.cases.find((c) => c.case_id === caseId);
+    if (!row) return fail(404, GENERIC[404], "CASE_NOT_FOUND", pathname);
+    if (!["draft", "awaiting_payment", "submitted", "awaiting_assignment"].includes(row.status)) {
+      return fail(409, GENERIC[409], "CASE_NOT_ELIGIBLE_FOR_PENDING_ORDER", pathname);
+    }
+    const order = orderResponse(caseId, chosen, body?.idempotencyKey ?? "qa");
+    const acceptanceDueAt = new Date(Date.now() + LIFECYCLE_DEFAULTS.acceptance_due_minutes * 60000).toISOString();
+    order.acceptance_due_at = acceptanceDueAt;
+    runtime.pendingOrders.push(order);
+    row.status = "awaiting_assignment";
+    row.acceptance_due_at = acceptanceDueAt;
+    return ok(order);
   }
 
   // ── subscriptions ──
@@ -662,6 +673,140 @@ function resolve(method, pathname, query, body) {
   }
 
   // ── unknown ──
+  // ── consultation lifecycle (patient, real fixture state) ──
+  if (method === "GET" && pathname === "/consultation-lifecycle/patient/policy") {
+    return ok(LIFECYCLE_DEFAULTS);
+  }
+
+  if (method === "POST" && /^\/consultation-lifecycle\/patient\/cases\/[^/]+\/cancel$/.test(pathname)) {
+    const caseId = decodeURIComponent(pathname.split("/")[5]);
+    const row = runtime.cases.find((c) => c.case_id === caseId);
+    if (!row) return fail(404, GENERIC[404], "CASE_NOT_FOUND", pathname);
+    if (row.status === "cancelled") return ok({ status: "cancelled_no_charge", idempotent: true });
+    if (row.status !== "awaiting_assignment")
+      return fail(409, GENERIC[409], "CASE_NOT_CANCELLABLE_BEFORE_ACCEPTANCE", pathname);
+    row.status = "cancelled";
+    const order = runtime.pendingOrders.find((o) => o.case_id === caseId);
+    if (order) order.status = "cancelled_no_charge";
+    return ok({ status: "cancelled_no_charge", idempotent: false });
+  }
+  if (method === "GET" && pathname === "/consultation-lifecycle/patient/subscriptions/me") {
+    return ok({ subscription: null, pro_quota: runtime.entitlements.pro_quota });
+  }
+  if (method === "POST" && pathname === "/consultation-lifecycle/patient/wallet-holds") {
+    return ok({ blocked: true, decision_key: "pre_acceptance_hold_management", amount_reserved_minor: 0 });
+  }
+
+  const accessMatch = pathname.match(/^\/consultation-lifecycle\/patient\/cases\/([^/]+)\/access$/);
+  if (method === "GET" && accessMatch) {
+    const caseId = decodeURIComponent(accessMatch[1]);
+    const row = runtime.cases.find((c) => c.case_id === caseId);
+    if (!row) return fail(404, GENERIC[404], "CASE_NOT_FOUND", pathname);
+    const closed = FROZEN.TERMINAL_CASE_STATUSES.includes(row.status);
+    const closedAt = row.completed_at ?? row.cancelled_at ?? null;
+    const expiresAt = closedAt
+      ? new Date(new Date(closedAt).getTime() + LIFECYCLE_DEFAULTS.record_access_hours * 3600000).toISOString()
+      : null;
+    return ok({
+      case_id: caseId,
+      status: row.status,
+      closed_at: closedAt,
+      access_expires_at: expiresAt,
+      accessible: closed ? Boolean(expiresAt && new Date(expiresAt).getTime() > Date.now()) : true,
+    });
+  }
+
+  const endMatch = pathname.match(/^\/consultation-lifecycle\/patient\/cases\/([^/]+)\/end-request$/);
+  if (method === "GET" && endMatch) {
+    const caseId = decodeURIComponent(endMatch[1]);
+    const row = runtime.lifecycle.endRequests.find(
+      (r) => r.case_id === caseId && r.status === "pending",
+    );
+    return ok(row ?? {
+      end_request_id: null,
+      reason_code: null,
+      status: "none",
+      created_at: null,
+    });
+  }
+
+  const respondMatch = pathname.match(/^\/consultation-lifecycle\/patient\/end-requests\/([^/]+)$/);
+  if (method === "PATCH" && respondMatch) {
+    const id = decodeURIComponent(respondMatch[1]);
+    const row = runtime.lifecycle.endRequests.find((r) => r.end_request_id === id);
+    if (!row) return fail(404, GENERIC[404], "END_REQUEST_NOT_FOUND", pathname);
+    const response = body?.response;
+    if (response === "confirm") {
+      row.status = "confirmed";
+      row.patient_response = "confirm";
+      row.responded_at = new Date().toISOString();
+      const c = runtime.cases.find((x) => x.case_id === row.case_id);
+      if (c) c.status = "completed";
+      return ok({ status: "confirmed", appeal_deadline_at: new Date(Date.now() + LIFECYCLE_DEFAULTS.appeal_window_hours * 3600000).toISOString() });
+    }
+    if (response === "appeal") {
+      if (!body?.appealReasonCode) {
+        return fail(400, GENERIC[400], "APPEAL_REASON_REQUIRED", pathname);
+      }
+      row.status = "appealed";
+      row.patient_response = "appeal";
+      row.responded_at = new Date().toISOString();
+      runtime.lifecycle.appeals.push({
+        appeal_id: randomUUID(),
+        case_id: row.case_id,
+        reason_code: body.appealReasonCode,
+        status: "open",
+        created_at: new Date().toISOString(),
+      });
+      return ok({ status: "appealed", appeal_open: true });
+    }
+    return fail(400, GENERIC[400], "INVALID_END_RESPONSE", pathname);
+  }
+
+  const appealMatch = pathname.match(/^\/consultation-lifecycle\/patient\/cases\/([^/]+)\/appeals$/);
+  if (method === "POST" && appealMatch) {
+    const caseId = decodeURIComponent(appealMatch[1]);
+    const row = {
+      appeal_id: randomUUID(),
+      case_id: caseId,
+      reason_code: body?.reasonCode ?? null,
+      status: "open",
+      created_at: new Date().toISOString(),
+    };
+    runtime.lifecycle.appeals.push(row);
+    return ok({ appeal_id: row.appeal_id, status: row.status });
+  }
+
+  const surveyMatch = pathname.match(/^\/consultation-lifecycle\/patient\/cases\/([^/]+)\/surveys$/);
+  if (method === "POST" && surveyMatch) {
+    const caseId = decodeURIComponent(surveyMatch[1]);
+    const row = {
+      survey_id: randomUUID(),
+      case_id: caseId,
+      overall_rating: body?.overallRating ?? null,
+      response_speed_rating: body?.responseSpeedRating ?? null,
+      behavior_rating: body?.behaviorRating ?? null,
+      usefulness_rating: body?.usefulnessRating ?? null,
+      created_at: new Date().toISOString(),
+    };
+    runtime.lifecycle.surveys.push(row);
+    return ok({ survey_id: row.survey_id, axes: ["overall_satisfaction", "response_speed", "provider_behavior", "answer_usefulness"] });
+  }
+
+  const reportMatch = pathname.match(/^\/consultation-lifecycle\/patient\/cases\/([^/]+)\/reports$/);
+  if (method === "POST" && reportMatch) {
+    const caseId = decodeURIComponent(reportMatch[1]);
+    const row = {
+      report_id: randomUUID(),
+      case_id: caseId,
+      reason_code: body?.reasonCode ?? null,
+      status: "open",
+      created_at: new Date().toISOString(),
+    };
+    runtime.lifecycle.reports.push(row);
+    return ok({ report_id: row.report_id, status: row.status });
+  }
+
   return fail(404, GENERIC[404], "QA_FIXTURE_ROUTE_NOT_FOUND", pathname);
 }
 

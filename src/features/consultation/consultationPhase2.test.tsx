@@ -1,6 +1,6 @@
 /**
  * Phase-2 completion evidence: legacy Pro consistency, offline sync states,
- * full visibility of the 19 open decisions, and the backend-precondition
+ * full visibility of the 27 open decisions, and the backend-precondition
  * notice. No renderer is stubbed; only the HTTP client is mocked.
  */
 
@@ -110,7 +110,7 @@ describe("legacy Pro card — connected to the real backend", () => {
   });
 });
 
-describe("all 19 open decisions are reachable in the UI", () => {
+describe("all 27 open decisions are reachable in the UI", () => {
   it("shows a preview and expands to every server key", () => {
     render(<OpenDecisionsNotice entitlements={entitlements(0)} />);
     expect(screen.getByTestId("open-decisions-notice")).toBeTruthy();

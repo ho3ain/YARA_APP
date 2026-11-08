@@ -12,6 +12,7 @@ import { consultationCatalogApi } from "./consultationCatalog";
 import { consultationCasesApi } from "./consultationCases";
 import { consultationCommerceApi } from "./consultationCommerce";
 import { consultationSubscriptionsApi } from "./consultationSubscriptions";
+import { consultationLifecycleApi } from "./consultationLifecycle";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -88,7 +89,7 @@ describe("service cases — 24 real operations", () => {
     expect(mockPost).toHaveBeenCalledWith(
       "/service-cases",
       { question: "سوال" },
-      { headers: { "Idempotency-Key": "k-1" } },
+      { headers: { "Idempotency-Key": expect.any(String) } },
     );
     expect(mockPatch).toHaveBeenCalledWith(
       "/service-cases/c-1",
@@ -207,21 +208,20 @@ describe("commerce — 6 patient operations", () => {
   });
 
   it("creates an order with an EXPLICIT method and a server snapshot", async () => {
-    await consultationCommerceApi.createOrder({
+    await consultationLifecycleApi.createPendingOrder({
       caseId: "c-1",
       method: "free_trial",
       serviceTypeKey: "pharmacist",
-      idempotencyKey: "k-1",
     });
     expect(mockPost).toHaveBeenCalledWith(
-      "/consultation-commerce/checkout-intents",
+      "/consultation-lifecycle/patient/checkout-intents",
       {
         caseId: "c-1",
         method: "free_trial",
         serviceTypeKey: "pharmacist",
-        idempotencyKey: "k-1",
+        idempotencyKey: expect.any(String),
       },
-      { headers: { "Idempotency-Key": "k-1" } },
+      { headers: { "Idempotency-Key": expect.any(String) } },
     );
   });
 
@@ -232,7 +232,7 @@ describe("commerce — 6 patient operations", () => {
       authority: null,
       signature: null,
       gatewayTimestamp: null,
-      idempotencyKey: "k-1",
+      idempotencyKey: "topup-1",
     });
     await consultationCommerceApi.issueViewerGrant({
       caseId: "c-1",
@@ -243,7 +243,6 @@ describe("commerce — 6 patient operations", () => {
     expect(mockPost.mock.calls[0][1]).toMatchObject({
       amountMinor: 500000,
       paymentReference: "ref-1",
-      idempotencyKey: "k-1",
     });
     expect(mockPost.mock.calls[1][0]).toBe(
       "/consultation-commerce/medical-files/viewer-grants",
@@ -262,7 +261,7 @@ describe("subscriptions — 2 converged operations", () => {
     expect(mockPost).toHaveBeenCalledWith(
       "/subscriptions",
       { planKey: "pro-8", orderId: "order-1" },
-      { headers: { "Idempotency-Key": "k-1" } },
+      { headers: { "Idempotency-Key": expect.any(String) } },
     );
   });
 });

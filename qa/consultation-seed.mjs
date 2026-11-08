@@ -25,7 +25,7 @@
  *  - PSP / signed callback / malware scanner undecided ⇒ cash-top-ups,
  *    payment initiation/verification fail closed; attachments stay
  *    `quarantined`, NEVER `clean`; direct download refused.
- *  - `open_decisions` carries exactly the 19 owner keys.
+ *  - `open_decisions` carries exactly the 27 owner keys after consolidation.
  *  - No token, secret, PHI or request body is ever logged by the server.
  *
  * Run:  node qa/consultation-qa-server.mjs
@@ -73,7 +73,34 @@ export const FROZEN = Object.freeze({
   ]),
 });
 
+/** Decided numeric lifecycle values from consolidated owner document §15. */
+export const LIFECYCLE_DEFAULTS = Object.freeze({
+  acceptance_due_minutes: 30,
+  response_due_minutes: 15,
+  chat_duration_hours: 24,
+  chat_warning_minutes: 60,
+  record_access_hours: 72,
+  appeal_window_hours: 72,
+  settlement_calendar_days: Object.freeze([14, 28]),
+  provider_platform_share: null,
+  doctor_enabled: false,
+  doctor_fee_minor: null,
+  minimum_initial_top_up_minor: null,
+  initial_gift_credit_minor: null,
+  time_source: "server",
+});
+
 export const OPEN_DECISION_KEYS = Object.freeze([
+  "provider_platform_share",
+  "gift_credit_priority",
+  "pre_acceptance_hold_management",
+  "topic_specialty_catalog",
+  "emergency_detection_rules",
+  "secure_archive_policy",
+  "concurrent_chat_limit",
+  "panel_queue_structure",
+  "appeal_review_criteria",
+  "management_report_details",
   "pro_plan_prices",
   "doctor_fee_minor",
   "doctor_in_pro",
@@ -87,8 +114,6 @@ export const OPEN_DECISION_KEYS = Object.freeze([
   "alert_thresholds",
   "on_call_owner",
   "consent_legal_text",
-  "medical_archive_retention",
-  "sla_numeric_values",
   "notification_templates_locale",
   "staging_production_authorization",
   "pro_plan_duration_days",
@@ -409,6 +434,14 @@ function baseScenario(overrides = {}) {
     payment: { status: "not_initiated" },
     refund: { items: [], total: 0 },
     quota: null,
+    lifecycle: {
+      policy: LIFECYCLE_DEFAULTS,
+      endRequests: [],
+      appeals: [],
+      surveys: [],
+      reports: [],
+      notices: [],
+    },
     errors: {},
     notes: [],
     contractViolation: false,
@@ -435,6 +468,20 @@ export const SCENARIOS = Object.freeze([
       messages: MESSAGES,
       timeline: TIMELINE,
       attachments: ATTACHMENTS,
+      lifecycle: {
+        policy: LIFECYCLE_DEFAULTS,
+        endRequests: [{
+          end_request_id: "eeeeeeee-0000-4000-8000-000000000001",
+          case_id: QA_CASE_IDS.inConsultation,
+          reason_code: "ANSWERED",
+          status: "pending",
+          created_at: "2026-11-07T08:00:00.000Z",
+        }],
+        appeals: [],
+        surveys: [],
+        reports: [],
+        notices: [],
+      },
       notes: ["هر ۱۲ چیپ وضعیت", "دو روش پرداخت نقدی/جبرانی در دسترس"],
     }),
   }),
@@ -544,7 +591,7 @@ export const SCENARIOS = Object.freeze([
     state: baseScenario({
       errors: {
         "POST /service-cases": { status: 409, code: "CONFLICT", message: "ORDER_ALREADY_EXISTS_FOR_CASE" },
-        "POST /consultation-commerce/checkout-intents": { status: 409, code: "CONFLICT", message: "ORDER_ALREADY_EXISTS_FOR_CASE" },
+        "POST /consultation-lifecycle/patient/checkout-intents": { status: 409, code: "CONFLICT", message: "ORDER_ALREADY_EXISTS_FOR_CASE" },
       },
     }),
   }),

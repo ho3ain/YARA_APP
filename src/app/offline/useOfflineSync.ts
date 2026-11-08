@@ -18,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { reminderKeys } from '@/src/features/today/hooks/useReminders';
 import { medicationKeys } from '@/src/features/treatment/hooks/useMedications';
 import { useAuthStore } from '@/src/app/state/authStore';
-import { consultationCasesApi, consultationCommerceApi } from '@/src/lib/api/endpoints';
+import { consultationCasesApi, consultationLifecycleApi } from '@/src/lib/api/endpoints';
 import { consultationKeys } from '@/src/features/consultation/hooks/queryKeys';
 import { processLocalMedicationReminders } from '@/src/features/reminder/local/localMedicationReminderSync';
 
@@ -156,11 +156,10 @@ export function useOfflineSync() {
             caseId,
             `${op.idempotencyKey}-submit`,
           );
-          await consultationCommerceApi.createOrder({
+          await consultationLifecycleApi.createPendingOrder({
             caseId,
             method: op.payload.method,
             serviceTypeKey: op.payload.serviceTypeKey,
-            idempotencyKey: `${op.idempotencyKey}-order`,
           });
         } else if (op.action === "SEND_CONSULTATION_MESSAGE") {
           const { caseId, content, kind } = op.payload;

@@ -43,6 +43,13 @@ export function describeApiError(
     return "پاسخی از سرور دریافت نشد. لطفاً دوباره تلاش کنید.";
   }
 
+  if (
+    code === "ACCOUNT_SUSPENDED" ||
+    code === "AUTH.ACCOUNT_SUSPENDED" ||
+    (err.message ?? "").includes("ACCOUNT_SUSPENDED")
+  ) {
+    return "حساب کاربری شما تعلیق شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.";
+  }
   if (status === 401) {
     return "نشست شما منقضی شده است. لطفاً دوباره وارد شوید.";
   }

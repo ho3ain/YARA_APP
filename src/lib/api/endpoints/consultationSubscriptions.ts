@@ -9,7 +9,7 @@
  * `price_minor === null || duration_days === null` means the plan is NOT
  * sellable (`PRO_PLAN_NOT_SELLABLE`). The client must never display a made-up
  * price, duration or brand name. A purchase is only valid against a REAL,
- * server-created order id returned by `POST /consultation-commerce/checkout-intents`.
+ * server-created pending order from `POST /consultation-lifecycle/patient/checkout-intents`.
  */
 
 import { apiClient } from "../client";

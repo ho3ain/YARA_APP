@@ -11,6 +11,7 @@
 export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
+  | "ACCOUNT_SUSPENDED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "PATIENT_PROFILE_REQUIRED"
@@ -93,6 +94,11 @@ export class SalamatError extends Error {
 
   isUnauthorized(): boolean {
     return this.code === "UNAUTHORIZED";
+  }
+
+  /** Explicit suspension must not be treated as a generic session timeout. */
+  isAccountSuspended(): boolean {
+    return this.code === "ACCOUNT_SUSPENDED";
   }
 
   isForbidden(): boolean {

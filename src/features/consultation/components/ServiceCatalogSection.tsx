@@ -8,6 +8,7 @@
  */
 
 import React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -20,7 +21,6 @@ import {
   useServiceInfo,
   useServicePolicies,
   useServicePricing,
-  useServiceSla,
   useServiceTopics,
   useServiceTypes,
   useServiceIntents,
@@ -29,6 +29,7 @@ import { CONSULTATION_COPY } from "../copy";
 import { formatCount, formatMinorAsToman } from "../utils/format";
 import { asNumber, asRecord, asRecords, asString } from "../utils/records";
 import { KeyValueRow } from "./primitives";
+import { consultationLifecycleApi } from "@/src/lib/api/endpoints";
 
 export function ServiceCatalogSection() {
   const theme = useAppTheme();
@@ -36,7 +37,10 @@ export function ServiceCatalogSection() {
 
   const info = useServiceInfo();
   const pricing = useServicePricing();
-  const sla = useServiceSla();
+  const lifecyclePolicy = useQuery({
+    queryKey: ["consultation-lifecycle", "policy", "catalog-section"],
+    queryFn: () => consultationLifecycleApi.policy(),
+  });
   const policies = useServicePolicies();
   const forms = useServiceForms();
   const topics = useServiceTopics();
@@ -54,16 +58,18 @@ export function ServiceCatalogSection() {
   const amountMinor = asNumber(pricingRecord?.amount_minor);
   const currency = asString(pricingRecord?.currency) ?? "IRR";
 
-  const slaRecord = asRecord(sla.data) ?? asRecord(infoRecord?.sla);
-  const slaNumbers: { label: string; value: number }[] = [];
-  for (const [key, label] of [
-    ["acceptance_due_minutes", "پذیرش"],
-    ["first_response_due_minutes", "پاسخ اول"],
-    ["final_answer_due_minutes", "پاسخ نهایی"],
-    ["patient_reply_due_minutes", "پاسخ بیمار"],
+  const slaNumbers: { label: string; value: number; unit: string }[] = [];
+  const lp = lifecyclePolicy.data;
+  for (const [key, label, unit] of [
+    ["acceptance_due_minutes", "مهلت پذیرش", "دقیقه"],
+    ["response_due_minutes", "مهلت پاسخ متخصص", "دقیقه"],
+    ["chat_duration_hours", "مدت گفتگو", "ساعت"],
+    ["chat_warning_minutes", "اعلان پیش از پایان", "دقیقه"],
+    ["record_access_hours", "دسترسی به سوابق", "ساعت"],
+    ["appeal_window_hours", "مهلت اعتراض", "ساعت"],
   ] as const) {
-    const value = asNumber(slaRecord?.[key]);
-    if (value !== null) slaNumbers.push({ label, value });
+    const value = asNumber(lp?.[key]);
+    if (value !== null) slaNumbers.push({ label, value, unit });
   }
 
   const policiesRecord = asRecord(policies.data) ?? asRecord(infoRecord?.safety);
@@ -152,7 +158,7 @@ export function ServiceCatalogSection() {
               <KeyValueRow
                 key={item.label}
                 label={item.label}
-                value={`${formatCount(item.value)} دقیقه (اعلام سرور)`}
+                value={`${formatCount(item.value)} ${item.unit} (اعلام سرور)`}
               />
             ))
           ) : (

@@ -1,6 +1,6 @@
 /**
  * Shows the owner's OPEN decisions as a truthful "not decided yet" list.
- * It never fills a value — the 19 keys come from the server's
+ * It never fills a value — the 27 keys come from the server's
  * `entitlements.open_decisions` and are labelled with descriptions only.
  * All keys are reachable (expandable), so none is hidden from review.
  */

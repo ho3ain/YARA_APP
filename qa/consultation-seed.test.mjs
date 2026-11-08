@@ -14,6 +14,7 @@ import {
   DEFAULT_SCENARIO_ID,
   EMERGENCY_NOTICE,
   FROZEN,
+  LIFECYCLE_DEFAULTS,
   OPEN_DECISION_KEYS,
   OUT_OF_SCOPE_PATHS,
   SCENARIOS,
@@ -38,9 +39,9 @@ test("frozen owner values are exact and internally consistent", () => {
   assert.deepEqual([...FROZEN.ALLOWED_MIMES], ["image/jpeg", "image/png", "application/pdf"]);
 });
 
-test("exactly the 19 owner-open keys are present, no extra invented key", () => {
-  assert.equal(OPEN_DECISION_KEYS.length, 19);
-  assert.equal(new Set(OPEN_DECISION_KEYS).size, 19);
+test("exactly the 27 owner-open keys are present, no extra invented key", () => {
+  assert.equal(OPEN_DECISION_KEYS.length, 27);
+  assert.equal(new Set(OPEN_DECISION_KEYS).size, 27);
   for (const key of ["pro_plan_prices", "psp_provider", "malware_scanner_vendor", "consent_legal_text", "doctor_fee_minor"]) {
     assert.ok(OPEN_DECISION_KEYS.includes(key));
   }
@@ -161,3 +162,22 @@ test("error scenarios carry generic `code` + domain `message` (AllExceptionsFilt
   assert.equal(conflict.status, 409);
   assert.equal(conflict.message, "ORDER_ALREADY_EXISTS_FOR_CASE");
 });
+
+test("consolidated lifecycle defaults are decided but section-1 values stay excluded", () => {
+  assert.equal(LIFECYCLE_DEFAULTS.acceptance_due_minutes, 30);
+  assert.equal(LIFECYCLE_DEFAULTS.response_due_minutes, 15);
+  assert.equal(LIFECYCLE_DEFAULTS.chat_duration_hours, 24);
+  assert.equal(LIFECYCLE_DEFAULTS.chat_warning_minutes, 60);
+  assert.equal(LIFECYCLE_DEFAULTS.record_access_hours, 72);
+  assert.equal(LIFECYCLE_DEFAULTS.appeal_window_hours, 72);
+  assert.deepEqual([...LIFECYCLE_DEFAULTS.settlement_calendar_days], [14, 28]);
+  assert.equal(LIFECYCLE_DEFAULTS.doctor_enabled, false);
+  assert.equal(LIFECYCLE_DEFAULTS.doctor_fee_minor, null);
+  assert.equal(LIFECYCLE_DEFAULTS.minimum_initial_top_up_minor, null);
+  assert.equal(LIFECYCLE_DEFAULTS.initial_gift_credit_minor, null);
+  assert.equal(LIFECYCLE_DEFAULTS.provider_platform_share, null);
+  const s02 = buildScenarioState("S02-full");
+  assert.equal(s02.lifecycle.endRequests.length, 1);
+  assert.equal(s02.lifecycle.endRequests[0].status, "pending");
+});
+

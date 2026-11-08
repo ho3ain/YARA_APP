@@ -30,4 +30,10 @@ export const consultationKeys = {
     ["consultation", "case", caseId, "refund"] as const,
   caseQuota: (caseId: string) =>
     ["consultation", "case", caseId, "quota"] as const,
+  lifecycleAccess: (caseId: string) =>
+    ["consultation", "case", caseId, "lifecycle-access"] as const,
+  caseEndRequest: (caseId: string) =>
+    ["consultation", "case", caseId, "end-request"] as const,
+  lifecycle: ["consultation", "lifecycle"] as const,
+  lifecyclePolicy: ["consultation", "lifecycle", "policy"] as const,
 } as const;

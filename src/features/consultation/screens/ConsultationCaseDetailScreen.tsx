@@ -29,6 +29,7 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { consultationLifecycleApi } from "@/src/lib/api/endpoints";
 import type { PaymentMethod } from "@/src/lib/api/endpoints";
 
 import { CONSULTATION_COPY } from "../copy";
@@ -41,7 +42,6 @@ import {
   useCaseQuota,
   useCaseRefund,
   useCaseTimeline,
-  useCompleteCaseMutation,
   useConsultationCaseDetail,
   useConsultationEntitlements,
   useConsumeCaseQuotaMutation,
@@ -65,6 +65,7 @@ import { CaseStatusChip } from "../components/CaseStatusChip";
 import { KeyValueRow, SectionHeader, UnavailableState } from "../components/primitives";
 import { PaymentMethodSelector } from "../components/PaymentMethodSelector";
 import { ConsultationSyncStatusChip } from "../components/ConsultationSyncStatusChip";
+import { ConsultationLifecyclePanel } from "../components/ConsultationLifecyclePanel";
 
 type Props = { route: { params: { caseId: string } } };
 
@@ -97,7 +98,6 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
   const followUp = useFollowUpReplyMutation(caseId);
   const feedback = useCaseFeedbackMutation(caseId);
   const cancel = useCancelCaseMutation(caseId);
-  const complete = useCompleteCaseMutation(caseId);
   const submit = useSubmitCaseMutation();
   const createOrder = useCreateOrderMutation();
   const updateCase = useUpdateCaseMutation(caseId);
@@ -405,6 +405,12 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
             testID="case-open-secure-viewer"
           />
 
+          <ConsultationLifecyclePanel
+            caseId={caseId}
+            reportedUserId={asString(row?.assigned_provider_user_id)}
+            caseStatus={status}
+          />
+
           <SectionHeader title={CONSULTATION_COPY.caseFeedback} />
           <View style={styles.actionRow}>
             <Button
@@ -415,14 +421,6 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
               disabled={!isOnline || feedback.isPending}
               onPress={() => setRateOpen(true)}
               testID="case-open-rate"
-            />
-            <Button
-              title={CONSULTATION_COPY.caseComplete}
-              variant="outline"
-              size="sm"
-              disabled={!isOnline || complete.isPending}
-              onPress={() => run(() => complete.mutateAsync())}
-              testID="case-complete"
             />
             <Button
               title={CONSULTATION_COPY.caseCancel}
@@ -454,7 +452,11 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
             variant="destructive"
             onPress={() => {
               setCancelOpen(false);
-              run(() => cancel.mutateAsync(undefined));
+              run(() =>
+                status === "awaiting_assignment"
+                  ? consultationLifecycleApi.cancelBeforeAcceptance(caseId)
+                  : cancel.mutateAsync(undefined),
+              );
             }}
             testID="case-confirm-cancel"
           />

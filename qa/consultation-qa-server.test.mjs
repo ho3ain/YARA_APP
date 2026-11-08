@@ -89,7 +89,7 @@ test("S02 serves the full frozen state", async () => {
   assert.equal(e.body.cash_minor, 1500000);
   assert.equal(e.body.compensatory_minor, 500000);
   assert.equal(e.body.free_trial, 2);
-  assert.equal(e.body.open_decisions.length, 19);
+  assert.equal(e.body.open_decisions.length, 27);
 
   const cases = await call("GET", "/service-cases");
   assert.equal(cases.body.total, 12);

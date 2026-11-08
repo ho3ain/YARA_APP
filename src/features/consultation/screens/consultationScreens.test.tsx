@@ -22,7 +22,7 @@ import { ConsultationWalletScreen } from "./ConsultationWalletScreen";
 import { ConsultationPlansScreen } from "./ConsultationPlansScreen";
 import { SecureFileViewerScreen } from "./SecureFileViewerScreen";
 import { CONSULTATION_COPY } from "../copy";
-import { OPEN_DECISION_KEYS } from "../constants";
+import { OPEN_DECISION_KEYS, LIFECYCLE_DEFAULTS } from "../constants";
 
 const mockTheme = lightTheme;
 
@@ -115,6 +115,14 @@ function respond(url: string): unknown {
       future_capability_requires_medical_legal_operational_approval: true,
     };
   }
+  if (url === "/consultation-lifecycle/patient/policy") return LIFECYCLE_DEFAULTS;
+  if (url === "/consultation-lifecycle/patient/subscriptions/me") return { subscription: null, pro_quota: 0 };
+  if (url.endsWith("/consultation-lifecycle/patient/access")) {
+    return { case_id: "c-1", status: caseStatus, closed_at: null, access_expires_at: null, accessible: true };
+  }
+  if (url.endsWith("/consultation-lifecycle/patient/end-request")) {
+    return { end_request_id: null, reason_code: null, status: "none", created_at: null };
+  }
   if (url === "/service-catalog/service-info") {
     return {
       service_type: { id: "s-1", key: "text_consultation", name_fa: "مشاوره متنی داروساز", version: 1 },
@@ -180,6 +188,8 @@ const wrap = async (ui: React.ReactElement) => {
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
+    // Flush React Query's notifyManager batch (a macrotask) before assertions.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
   return result;
 };
@@ -231,7 +241,7 @@ describe("NewConsultationScreen", () => {
     );
     await waitFor(() =>
       expect(mockPost).toHaveBeenCalledWith(
-        "/consultation-commerce/checkout-intents",
+        "/consultation-lifecycle/patient/checkout-intents",
         expect.objectContaining({ caseId: "c-1", method: "free_trial", serviceTypeKey: "pharmacist" }),
         expect.any(Object),
       ),
