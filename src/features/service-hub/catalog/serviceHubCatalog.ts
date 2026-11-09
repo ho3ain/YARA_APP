@@ -726,7 +726,7 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   }),
   F("care_member_tracking", "پیگیری خدمات اعضا", "MapPin", "care", "NOT_READY", {
     description: "پیگیری خدمات اعضا متناسب با مجوز.",
-    reason: "بدون مدل مجوز family-scoped نمیتوان數據 نشان داد.",
+    reason: "بدون مدل مجوز family-scoped نمیتوان داده نشان داد.",
     prerequisite: "سطوح دسترسی و رضایت اعضا.",
   }),
   F("care_suggestions", "پیشنهاد خدمات مراقبتی", "Lightbulb", "care", "NOT_READY", {

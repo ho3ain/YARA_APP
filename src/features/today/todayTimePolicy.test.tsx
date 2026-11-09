@@ -28,7 +28,8 @@ jest.mock("@/src/app/state/settingsStore", () => ({
 }));
 
 jest.mock("@/src/theme/useAppTheme", () => ({
-  useAppTheme: () => require("@/src/theme/light").lightTheme,
+  useAppTheme: () =>
+    jest.requireActual("@/src/theme/light").lightTheme,
 }));
 
 const occurrence = (overrides: Partial<ReminderOccurrence>): ReminderOccurrence =>
@@ -38,7 +39,7 @@ const occurrence = (overrides: Partial<ReminderOccurrence>): ReminderOccurrence 
     patient_id: "p1",
     due_at: "2026-09-05T06:30:00.000Z",
     status: "COMPLETED",
-    reminder: { entity_type: "medication", entity: { medication: { name: "метопролоل" } } },
+    reminder: { entity_type: "medication", entity: { medication: { name: "متوپرولول" } } },
     ...overrides,
   }) as ReminderOccurrence;
 
