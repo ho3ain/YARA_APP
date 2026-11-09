@@ -47,4 +47,4 @@ Control endpoints:
   `message` (the APP classifier reads `message`).
 - Logs contain **only** `METHOD pathname scenario`. No bodies, tokens, ids or PHI.
 
-Full step-by-step guide: `YARA_APP_CONSULTATION_SEED_TEST_GUIDE_FA.md` in the workspace root.
+Full step-by-step guide: `docs/launch-readiness/YARA_CONSULTATION_MANUAL_TEST_MASTER_FA.md` (the consolidated, current manual-test dossier; the old root-level seed guide is superseded).
