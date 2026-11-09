@@ -1,0 +1,137 @@
+/** Presentation is derived from real case state; never from medical inference. */
+import type { CaseRecord } from "@/src/lib/api/endpoints/consultationCases";
+import { Routes } from "@/src/navigation/routes";
+import {
+  SERVICE_HUB_FEATURES,
+  type ServiceFeature,
+} from "../catalog/serviceHubCatalog";
+
+export function hubFeature(id: string): ServiceFeature {
+  const feature = SERVICE_HUB_FEATURES.find((item) => item.id === id);
+  if (!feature) throw new Error(`SERVICE_HUB_FEATURE_MISSING:${id}`);
+  return feature;
+}
+
+const RESUME_STATES: Record<
+  string,
+  { rank: number; title: string; caption: string; cta: string }
+> = {
+  awaiting_patient: {
+    rank: 0,
+    title: "گفت‌وگو منتظر شماست",
+    caption: "برای مشاهدهٔ پیام‌ها و پاسخ به داروساز برگردید.",
+    cta: "ادامهٔ گفت‌وگو",
+  },
+  in_consultation: {
+    rank: 1,
+    title: "مشاورهٔ شما در جریان است",
+    caption: "گفت‌وگو با داروساز را از همان‌جا ادامه دهید.",
+    cta: "ادامهٔ گفت‌وگو",
+  },
+  accepted: {
+    rank: 2,
+    title: "مشاورهٔ شما پذیرفته شده",
+    caption: "وضعیت پرونده و گفت‌وگو با داروساز را ببینید.",
+    cta: "ورود به مشاوره",
+  },
+  awaiting_payment: {
+    rank: 3,
+    title: "یک قدم تا ثبت مشاوره",
+    caption: "درخواست شما ذخیره شده؛ روش پرداخت را تکمیل کنید.",
+    cta: "ادامهٔ درخواست",
+  },
+  draft: {
+    rank: 4,
+    title: "درخواست نیمه‌تمام دارید",
+    caption: "پیش‌نویس ذخیره‌شده را مرور و ثبت کنید.",
+    cta: "تکمیل درخواست",
+  },
+  submitted: {
+    rank: 5,
+    title: "درخواست شما ثبت شده",
+    caption: "آخرین وضعیت مشاوره را در پرونده دنبال کنید.",
+    cta: "پیگیری درخواست",
+  },
+  awaiting_assignment: {
+    rank: 5,
+    title: "در انتظار پذیرش داروساز",
+    caption: "وضعیت درخواست شما از اینجا قابل پیگیری است.",
+    cta: "پیگیری درخواست",
+  },
+};
+
+export function selectResumeCase(cases: readonly CaseRecord[]) {
+  const candidates = cases.filter(
+    (row) =>
+      typeof row.case_id === "string" &&
+      row.case_id.length > 0 &&
+      typeof row.status === "string" &&
+      Boolean(RESUME_STATES[row.status]),
+  );
+  candidates.sort((a, b) => {
+    const rank =
+      RESUME_STATES[String(a.status)].rank -
+      RESUME_STATES[String(b.status)].rank;
+    // Most recently updated wins ties; invalid/missing dates never affect sorting.
+    const time = (row: CaseRecord) => {
+      const parsed = Date.parse(String(row.updated_at ?? row.created_at ?? ""));
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    return (
+      rank ||
+      time(b) - time(a) ||
+      String(a.case_id).localeCompare(String(b.case_id))
+    );
+  });
+  const row = candidates[0];
+  if (!row) return null;
+  return {
+    ...RESUME_STATES[String(row.status)],
+    caseId: String(row.case_id),
+    feature: {
+      ...hubFeature("quick_track_requests"),
+      id: "resume_case",
+      destination: {
+        kind: "root" as const,
+        root: Routes.Root.Consultation,
+        screen: Routes.Consultation.CaseDetail,
+        params: { caseId: String(row.case_id) },
+      },
+    },
+  };
+}
+
+/** Stable positions build muscle memory. Context belongs in the resume card. */
+export const HUB_QUICK_ACTIONS = [
+  { id: "quick_pharmacist_consultation", label: "مشاوره" },
+  { id: "quick_track_requests", label: "پیگیری‌ها" },
+  { id: "quick_refill_inventory", label: "موجودی دارو" },
+  { id: "quick_pro", label: "یارا پرو" },
+  { id: "quick_support_tickets", label: "پشتیبانی" },
+  { id: "quick_care_circle", label: "شبکهٔ مراقبت" },
+] as const;
+
+/** Editorial discovery, NOT a recommendation engine, offer, price or diagnosis. */
+export const HUB_SUGGESTIONS = [
+  {
+    id: "pharmacist_new_request",
+    title: "سؤالتان را بپرسید",
+    caption: "پرسش‌های دارویی‌تان را با داروساز مطرح کنید.",
+    tag: "مشاورهٔ دارویی",
+    icon: "MessagesSquare" as const,
+  },
+  {
+    id: "care_shared_tasks",
+    title: "مراقبت، کنار هم",
+    caption: "کارهای مراقبتی را با همراهان خود هماهنگ کنید.",
+    tag: "برای شما و عزیزانتان",
+    icon: "HeartHandshake" as const,
+  },
+  {
+    id: "quick_saved",
+    title: "خواندنی‌های شما",
+    caption: "به مقاله‌هایی که ذخیره کرده‌اید برگردید.",
+    tag: "آگاهی و سلامت",
+    icon: "Bookmark" as const,
+  },
+] as const;

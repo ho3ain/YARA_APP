@@ -311,7 +311,7 @@ describe("ConsultationPlansScreen", () => {
 
 describe("SecureFileViewerScreen", () => {
   it("explains the missing TTL and never offers a direct download", async () => {
-    wrap(
+    await wrap(
       <SecureFileViewerScreen
         route={{ params: { caseId: "c-1", attachmentId: "att-1", mimeType: "image/png" } }}
       />,

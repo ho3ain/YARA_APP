@@ -226,7 +226,7 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     prerequisite: STORE_PREREQ,
     priority: 92,
   }),
-  F("quick_saved", "علاقه«مندیها", "Bookmark", "quick", "READY", {
+  F("quick_saved", "علاقه‌مندی‌ها", "Bookmark", "quick", "READY", {
     description: "مقالات ذخیرهشدهٔ واقعی.",
     destination: SAVED_CONTENT,
     priority: 7,
@@ -641,7 +641,7 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     reason: DOCTOR_BLOCK,
     prerequisite: DOCTOR_PREREQ,
   }),
-  F("activity_favorites", "علاقه«مندیها", "Bookmark", "activity", "READY", {
+  F("activity_favorites", "علاقه‌مندی‌ها", "Bookmark", "activity", "READY", {
     description: "مقالات ذخیرهشدهٔ واقعی.",
     destination: SAVED_CONTENT,
   }),

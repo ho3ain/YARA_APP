@@ -37,7 +37,7 @@ describe("MAIN_TABS", () => {
   it("labels every tab in Persian, without an emoji or a latin word", () => {
     expect(MAIN_TABS.map((tab) => tab.label)).toEqual([
       "امروز",
-      "پشتیبانی",
+      "خدمات",
       "درمان",
       "پروفایل",
     ]);
@@ -50,7 +50,7 @@ describe("MAIN_TABS", () => {
     const icons = MAIN_TABS.map((tab) => tab.icon);
     expect(new Set(icons).size).toBe(MAIN_TABS.length);
     // lucide (AppIcon) — one outline family, no filled/outline pair.
-    expect(icons).toEqual(["CalendarDays", "LifeBuoy", "Stethoscope", "UserRound"]);
+    expect(icons).toEqual(["CalendarDays", "LayoutGrid", "Stethoscope", "UserRound"]);
   });
 
   it("keeps every destination's Persian label on the bar itself", () => {

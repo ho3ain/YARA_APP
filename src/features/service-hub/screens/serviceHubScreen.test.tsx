@@ -6,6 +6,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { darkTheme } from "@/src/theme/dark";
 import { lightTheme } from "@/src/theme/light";
 import { ServiceHubScreen } from "./ServiceHubScreen";
 import type { ServiceHubData } from "../hooks/useServiceHubData";
@@ -18,6 +19,9 @@ const mockData: ServiceHubData = {
   isPatient: true,
   isLoading: false,
   isError: false,
+  isRefreshing: false,
+  isCasesLoading: false,
+  isCasesError: false,
   refetchAll: jest.fn(),
   entitlements: {
     cash_minor: 0,
@@ -94,87 +98,179 @@ jest.mock("../hooks/useServiceHubNavigation", () => ({
   }),
 }));
 
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockTheme = lightTheme;
+  mockData.cases = [];
+  mockData.isLoading = false;
+  mockData.isError = false;
+  mockData.isCasesLoading = false;
+  mockData.isCasesError = false;
 });
 
-describe("YARA Care & Services Hub — structure", () => {
-  it("renders a centered title, a short caption and all ten sections", () => {
+describe("Services home", () => {
+  it("renders the seven sections in the requested order", () => {
     render(<ServiceHubScreen />);
-
-    expect(screen.getByTestId("service-hub-header")).toBeTruthy();
-    expect(screen.getByText("خدمات و مراقبت")).toBeTruthy();
-    for (const id of [
-      "service-hub-quick",
-      "service-hub-recommendations",
-      "service-hub-specialist",
-      "service-hub-pro",
-      "service-hub-activity",
-      "service-hub-all",
-      "service-hub-store",
-      "service-hub-care",
-      "service-hub-future",
-    ]) {
-      expect(screen.getByTestId(id)).toBeTruthy();
-    }
-    expect(screen.queryByText(/وضعیت اعتبارها در دسترس نیست/)).toBeNull();
+    expect(screen.getByTestId("service-hub-title")).toHaveTextContent("خدمات");
+    const ids = [
+      "resume",
+      "quick",
+      "specialist",
+      "recommendations",
+      "pro",
+      "advertisement",
+      "activity",
+    ].map((id) => `service-hub-${id}`);
+    const visited: string[] = [];
+    const walk = (node: ReturnType<typeof screen.toJSON>): void => {
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      if (!node || typeof node !== "object") return;
+      if (typeof node.props.testID === "string")
+        visited.push(node.props.testID);
+      node.children?.forEach((child) => {
+        if (typeof child !== "string") walk(child);
+      });
+    };
+    walk(screen.toJSON());
+    const positions = ids.map((id) => visited.indexOf(id));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(screen.queryByTestId("service-hub-all")).toBeNull();
   });
 
-  it("shows at most six Quick Actions and a path to All Services", () => {
+  it("has exactly six compact icon/label quick actions", () => {
     render(<ServiceHubScreen />);
-    expect(screen.getByTestId("service-hub-all-services-link")).toBeTruthy();
-    expect(screen.getByTestId("tile-quick_pharmacist_consultation")).toBeTruthy();
-    expect(screen.getAllByRole("button").length).toBeGreaterThan(6);
-  });
-
-  it("navigates a READY quick action through the single navigation boundary", () => {
-    render(<ServiceHubScreen />);
+    expect(screen.getAllByTestId(/^tile-/)).toHaveLength(6);
     fireEvent.press(screen.getByTestId("tile-quick_pharmacist_consultation"));
-    expect(mockOpen).toHaveBeenCalledTimes(1);
-    expect(mockOpen.mock.calls[0][0]).toMatchObject({
-      id: "quick_pharmacist_consultation",
-      status: "READY",
-    });
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "quick_pharmacist_consultation" }),
+    );
   });
 
-  it("keeps disabled features visibly disabled and never navigates them", () => {
+  it("keeps all services behind progressive disclosure and unready items disabled", () => {
     render(<ServiceHubScreen />);
     fireEvent.press(screen.getByTestId("service-hub-all-services-toggle"));
-    mockOpen.mockClear();
-    const storeRow = screen.getByTestId("all-all_health_store");
-    expect(storeRow.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(storeRow.props.onPress).toBeUndefined();
-
-    const doctorBooking = screen.getByTestId("all-doctor_booking");
-    expect(doctorBooking.props.accessibilityState).toMatchObject({ disabled: true });
-    expect(doctorBooking.props.onPress).toBeUndefined();
+    for (const id of [
+      "all_health_store",
+      "doctor_booking",
+      "pro_purchase_cta",
+    ]) {
+      const row = screen.getByTestId(`all-${id}`);
+      expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+      expect(row.props.onPress).toBeUndefined();
+    }
     expect(mockOpen).not.toHaveBeenCalled();
   });
 
-  it("shows the active Pro value instead of a purchase CTA", () => {
+  it("uses the top All Services link to reveal the catalog", () => {
     render(<ServiceHubScreen />);
-    expect(screen.getByTestId("service-hub-pro-cta")).toBeTruthy();
-    const purchase = screen.getByTestId("pro-pro_purchase_cta");
-    expect(purchase.props.accessibilityState).toMatchObject({ disabled: true });
-    fireEvent.press(screen.getByTestId("service-hub-pro-cta"));
-    expect(mockOpen.mock.calls[0][0]).toMatchObject({ id: "pro_manage" });
-    expect(screen.queryByText("خرید اشتراک")).toBeNull();
+    fireEvent.press(screen.getByTestId("service-hub-all-services-link"));
+    expect(screen.getByTestId("service-hub-all")).toBeTruthy();
   });
 
-  it("lets the user dismiss or postpone the honest recommendations placeholder", () => {
+  it("shows an honest empty state instead of a fake active chat", () => {
     render(<ServiceHubScreen />);
+    expect(screen.getByText("از اینجا شروع کنیم")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("service-hub-resume-cta"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "pharmacist_new_request" }),
+    );
+  });
+
+  it.each([
+    "in_consultation",
+    "awaiting_patient",
+    "draft",
+    "awaiting_payment",
+    "awaiting_assignment",
+  ])(
+    "resumes %s at the existing case detail, never creating another case",
+    (status) => {
+      mockData.cases = [{ case_id: "real-case-id", status }];
+      render(<ServiceHubScreen />);
+      fireEvent.press(screen.getByTestId("service-hub-resume-cta"));
+      expect(mockOpen).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "resume_case",
+          destination: expect.objectContaining({
+            params: { caseId: "real-case-id" },
+          }),
+        }),
+      );
+    },
+  );
+
+  it("does not display an empty resume state while loading", () => {
+    mockData.isCasesLoading = true;
+    render(<ServiceHubScreen />);
+    expect(screen.queryByTestId("service-hub-resume-cta")).toBeNull();
+    expect(screen.getByLabelText("در حال دریافت کارهای در جریان")).toBeTruthy();
+  });
+
+  it("offers retry instead of pretending failed case reads are empty", () => {
+    mockData.isCasesError = true;
+    render(<ServiceHubScreen />);
+    expect(screen.getByText("دریافت کارهای در جریان ممکن نشد.")).toBeTruthy();
+    fireEvent.press(screen.getByText("تلاش مجدد"));
+    expect(mockData.refetchAll).toHaveBeenCalled();
+    expect(screen.queryByTestId("service-hub-resume-cta")).toBeNull();
+  });
+
+  it("shows two specialist cards, but only the real pharmacist route is actionable", () => {
+    render(<ServiceHubScreen />);
+    const doctor = screen.getByTestId("service-hub-doctor");
+    expect(doctor.props.accessibilityState).toEqual({ disabled: true });
+    expect(doctor.props.onPress).toBeUndefined();
+    fireEvent.press(screen.getByTestId("service-hub-pharmacist"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "pharmacist_new_request" }),
+    );
+  });
+
+  it("has a horizontal RTL suggestion rail with real destinations", () => {
+    render(<ServiceHubScreen />);
+    const rail = screen.getByTestId("service-hub-suggestions-rail");
+    expect(rail.props.horizontal).toBe(true);
+    expect(screen.getAllByTestId(/^suggestion-/)).toHaveLength(3);
+    fireEvent.press(screen.getByTestId("suggestion-care_shared_tasks"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "care_shared_tasks" }),
+    );
     fireEvent.press(screen.getByTestId("recommendations-dismiss"));
-    expect(mockDismiss).toHaveBeenCalledTimes(1);
     fireEvent.press(screen.getByTestId("recommendations-postpone"));
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
     expect(mockPostpone).toHaveBeenCalledTimes(1);
   });
 
-  it("renders real activity metrics and an honest empty state", () => {
+  it("renders real Pro quota and opens management, not checkout", () => {
     render(<ServiceHubScreen />);
-    expect(screen.getByText("در انتظار")).toBeTruthy();
-    expect(screen.getByText("تکمیلشده")).toBeTruthy();
-    expect(screen.getByTestId("activity-activity_doctor_chats").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText("3 / 8")).toBeTruthy();
+    expect(screen.getByText(/سهمیهٔ باقی‌مانده: 5/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("service-hub-pro-cta"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "pro_manage" }),
+    );
+    expect(screen.queryByText("خرید اشتراک")).toBeNull();
+  });
+
+  it("reuses profile groups and compact rows for personal access", () => {
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-personal-group")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("علاقه‌مندی‌ها"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "activity_favorites" }),
+    );
+  });
+
+  it("supports the dark theme without losing sections or routes", () => {
+    mockTheme = darkTheme;
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-resume")).toBeTruthy();
+    expect(
+      screen.getByTestId("service-hub-advertisement").props.onPress,
+    ).toBeUndefined();
   });
 });

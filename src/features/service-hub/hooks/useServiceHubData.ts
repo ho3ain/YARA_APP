@@ -6,12 +6,14 @@
  * honestly. Queries are gated on the PATIENT role because the commerce/support
  * endpoints are `@Roles(PATIENT)`; another role must not trigger a 403 loop.
  */
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
+import { consultationKeys } from "@/src/features/consultation/hooks/queryKeys";
+import { loadServiceHubCases } from "../utils/loadServiceHubCases";
 
 import { useAuthStore } from "@/src/app/state/authStore";
 import {
-  consultationCasesApi,
   consultationCommerceApi,
   consultationLifecycleApi,
 } from "@/src/lib/api/endpoints";
@@ -31,16 +33,23 @@ import { getLocalMedicationManagement } from "@/src/features/reminder/local/loca
 import type { LocalMedicationReminderRecord } from "@/src/features/reminder/local/localMedicationReminder.types";
 
 export const serviceHubKeys = {
-  all: ["service-hub"] as const,
-  entitlements: ["service-hub", "entitlements"] as const,
-  subscription: ["service-hub", "subscription"] as const,
-  cases: ["service-hub", "cases"] as const,
+  all: consultationKeys.all,
+  entitlements: [...consultationKeys.entitlements, "service-hub"] as const,
+  subscription: [
+    ...consultationKeys.lifecycle,
+    "service-hub",
+    "subscription",
+  ] as const,
+  cases: [...consultationKeys.cases, "service-hub"] as const,
 } as const;
 
 export type ServiceHubData = {
   isPatient: boolean;
   isLoading: boolean;
   isError: boolean;
+  isRefreshing: boolean;
+  isCasesLoading: boolean;
+  isCasesError: boolean;
   refetchAll: () => void;
   entitlements: Entitlements | null;
   subscription: CurrentSubscription | null;
@@ -59,15 +68,6 @@ export type ServiceHubData = {
   };
 };
 
-const PENDING_STATUSES = [
-  "draft",
-  "awaiting_payment",
-  "submitted",
-  "awaiting_assignment",
-  "accepted",
-  "awaiting_patient",
-  "in_consultation",
-];
 const COMPLETED_STATUSES = ["completed", "answered", "referred"];
 const CANCELLED_STATUSES = ["cancelled", "refunded"];
 
@@ -76,8 +76,12 @@ function str(row: CaseRecord, key: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function countByStatus(cases: CaseRecord[], statuses: readonly string[]): number {
-  return cases.filter((row) => statuses.includes(str(row, "status") ?? "")).length;
+function countByStatus(
+  cases: CaseRecord[],
+  statuses: readonly string[],
+): number {
+  return cases.filter((row) => statuses.includes(str(row, "status") ?? ""))
+    .length;
 }
 
 function firstOpenCase(cases: CaseRecord[]): string | null {
@@ -116,26 +120,40 @@ export function useServiceHubData(): ServiceHubData {
   const ownerUserId = user?.user_id ?? null;
 
   const entitlements = useQuery<Entitlements>({
-    queryKey: serviceHubKeys.entitlements,
+    queryKey: [...serviceHubKeys.entitlements, ownerUserId],
     queryFn: () => consultationCommerceApi.entitlements(),
     enabled: isPatient,
     retry: false,
     staleTime: 60_000,
   });
   const subscription = useQuery<CurrentSubscription>({
-    queryKey: serviceHubKeys.subscription,
+    queryKey: [...serviceHubKeys.subscription, ownerUserId],
     queryFn: () => consultationLifecycleApi.currentSubscription(),
     enabled: isPatient,
     retry: false,
     staleTime: 60_000,
   });
   const caseList = useQuery({
-    queryKey: serviceHubKeys.cases,
-    queryFn: () => consultationCasesApi.list({ page: 1, limit: 50 }),
+    queryKey: [...serviceHubKeys.cases, ownerUserId],
+    queryFn: loadServiceHubCases,
     enabled: isPatient,
     retry: false,
     staleTime: 30_000,
   });
+  // Tab navigators keep screens mounted. Returning from chat/checkout must
+  // refresh the resume state, not leave a stale pending card on screen.
+  const refetchCases = caseList.refetch;
+  const refetchSubscription = subscription.refetch;
+  const refetchEntitlements = entitlements.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      if (!isPatient) return;
+      void refetchCases();
+      void refetchSubscription();
+      void refetchEntitlements();
+    }, [isPatient, refetchCases, refetchSubscription, refetchEntitlements]),
+  );
+
   const unread = useUnreadCount();
   const tickets = useMyTickets();
   const saved = useSavedContent();
@@ -155,22 +173,29 @@ export function useServiceHubData(): ServiceHubData {
     [localRecords, ownerUserId],
   );
 
+  // Membership and resume have independent loading/error surfaces: a failed
+  // case read must not hide a successfully loaded subscription, or vice versa.
   const isLoading =
-    isPatient &&
-    (entitlements.isPending ||
-      subscription.isPending ||
-      caseList.isPending);
-  const isError =
-    entitlements.isError || subscription.isError || caseList.isError;
+    isPatient && (entitlements.isPending || subscription.isPending);
+  const isError = entitlements.isError || subscription.isError;
 
   return {
     isPatient,
     isLoading,
     isError,
+    isRefreshing:
+      !isLoading &&
+      (caseList.isFetching ||
+        subscription.isFetching ||
+        entitlements.isFetching),
+    isCasesLoading: isPatient && caseList.isPending,
+    isCasesError: caseList.isError,
     refetchAll: () => {
-      void entitlements.refetch();
-      void subscription.refetch();
-      void caseList.refetch();
+      if (isPatient) {
+        void entitlements.refetch();
+        void subscription.refetch();
+        void caseList.refetch();
+      }
       void unread.refetch();
       void tickets.refetch();
       void saved.refetch();
@@ -178,15 +203,16 @@ export function useServiceHubData(): ServiceHubData {
     entitlements: entitlements.data ?? null,
     subscription: subscription.data ?? null,
     cases,
-    pendingCases: caseList.data ? countByStatus(cases, PENDING_STATUSES) : null,
-    completedCases: caseList.data ? countByStatus(cases, COMPLETED_STATUSES) : null,
-    cancelledCases: caseList.data ? countByStatus(cases, CANCELLED_STATUSES) : null,
-    firstOpenCaseId: firstOpenCase(cases),
-    unreadCount:
-      typeof unread.data === "number" ? unread.data : null,
-    ticketCount: tickets.data?.items
-      ? tickets.data.items.length
+    pendingCases: caseList.data?.pendingCount ?? null,
+    completedCases: caseList.data?.completeHistory
+      ? countByStatus(cases, COMPLETED_STATUSES)
       : null,
+    cancelledCases: caseList.data?.completeHistory
+      ? countByStatus(cases, CANCELLED_STATUSES)
+      : null,
+    firstOpenCaseId: firstOpenCase(cases),
+    unreadCount: typeof unread.data === "number" ? unread.data : null,
+    ticketCount: tickets.data?.items ? tickets.data.items.length : null,
     savedCount: saved.rows ? saved.rows.length : null,
     refill,
   };

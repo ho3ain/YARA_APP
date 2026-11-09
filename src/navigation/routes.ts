@@ -114,7 +114,7 @@ export const Routes = {
    * Personalised content — `Root.Content`, opened from Today and from anywhere a
    * slot points back into content. Not a bottom tab: content is a utility the reader
    * reaches from their day, not a destination that competes with the four tabs, and
-   * the tab bar is fixed by product decision (امروز | پشتیبانی | درمان | پروفایل).
+   * the tab bar is fixed by product decision (امروز | خدمات | درمان | پروفایل).
    *
    * Reached with `navigationRef.navigate(Routes.Root.Content, { screen, params })`,
    * the way the Profile hub opens Progress, so the back stack returns to whatever

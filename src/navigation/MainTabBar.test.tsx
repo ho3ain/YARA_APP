@@ -12,6 +12,9 @@ import { render, screen } from "@testing-library/react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import { lightTheme } from "@/src/theme/light";
+import { MainTabBar, TAB_ICON_SIZE } from "./MainTabBar";
+import { MAIN_TABS } from "./mainTabs";
+
 
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => jest.requireActual("@/src/theme/light").lightTheme,
@@ -21,8 +24,6 @@ jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: 0, refetch: jest.fn() }),
 }));
 
-import { MainTabBar, TAB_ICON_SIZE } from "./MainTabBar";
-import { MAIN_TABS } from "./mainTabs";
 
 type State = BottomTabBarProps["state"];
 
@@ -85,7 +86,7 @@ describe("MainTabBar", () => {
   it("labels every destination in Persian, including the home one", () => {
     render(<MainTabBar {...buildProps(0)} />);
     // The wordmark belongs to the Today HEADER; the bar keeps its own labels.
-    for (const label of ["امروز", "پشتیبانی", "درمان", "پروفایل"]) {
+    for (const label of ["امروز", "خدمات", "درمان", "پروفایل"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.queryByText("یارا")).toBeNull();

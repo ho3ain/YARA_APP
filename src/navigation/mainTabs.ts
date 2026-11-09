@@ -35,8 +35,8 @@ export type MainTabConfig = {
  * (امروز → پروفایل, which is also the accessibility / focus order a screen
  * reader should walk), and the visual order becomes
  *
- *     پروفایل | درمان | پشتیبانی | امروز      (left → right)
- *     امروز | پشتیبانی | درمان | پروفایل      (right → left, what the user sees)
+ *     پروفایل | درمان | خدمات | امروز      (left → right)
+ *     امروز | خدمات | درمان | پروفایل      (right → left, what the user sees)
  *
  * `Health Progress` is deliberately absent: it is reached from the Profile hub
  * (`Root.Progress`) instead of occupying a tab.
@@ -49,8 +49,8 @@ export const MAIN_TABS: readonly MainTabConfig[] = [
   },
   {
     route: Routes.Tabs.Support,
-    label: "پشتیبانی",
-    icon: "LifeBuoy",
+    label: "خدمات",
+    icon: "LayoutGrid",
   },
   {
     route: Routes.Tabs.Treatment,

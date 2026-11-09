@@ -44,3 +44,6 @@ app-example
 
 # QA fixture (local, temporary)
 .env.qa-backup
+
+# Isolated service-hub visual exports / local agent scratch
+.arena/

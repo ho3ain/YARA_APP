@@ -15,7 +15,7 @@ import { SavedScreen } from "@/src/features/content/screens/SavedScreen";
  * The personalised-content stack, mounted as `Root.Content`.
  *
  * It is a full-screen flow rather than a fifth bottom tab for two reasons. The tab bar is
- * a fixed product decision (امروز | پشتیبانی | درمان | پروفایل), and content is something a
+ * a fixed product decision (امروز | خدمات | درمان | پروفایل), and content is something a
  * reader reaches *from* their day — a module on Today, a slot inside an article, a journey
  * step — not a destination that competes with the four tabs. `Root.Progress` follows the same
  * pattern for the same reason, which is why the back stack behaves: opening an article from
