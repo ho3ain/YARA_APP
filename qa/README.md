@@ -1,5 +1,7 @@
 # Consultation QA fixture (manual testing only)
 
+> مستندات نهایی معماری خدمات: `docs/launch-readiness/YARA_SERVICE_HUB_EXECUTION_REPORT_FA.md`.
+
 ⚠️ **This is NOT the backend.** It is a local, in-memory HTTP fixture that speaks
 the consolidated owner-document contract in the current YARA_BACKEND Working Tree, so a human can reproduce
 every UI state of the consultation module without a real database, PSP or scanner.
