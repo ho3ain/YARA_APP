@@ -27,18 +27,25 @@ interface Props {
   streak: StreakState;
   onPressCalendar: () => void;
   onPressMessages: () => void;
+  /** Wallet management moved next to the inbox (owner decision). */
+  onPressWallet: () => void;
 }
 
 /**
  * Today's header — the wellness band, flat-edged.
  *
  * Reading right to left, as a Persian reader scans it: the calendar, then the
- * flame with its count beside it, then the centred YARA wordmark, then the inbox
+ * flame with its count beside it, then the centred YARA wordmark, then the inbox and the wallet shortcut
  * on the far left. The wordmark replaces the word «امروز» on this surface; the
  * destination keeps its spoken name through `titleLabel`. The account shortcut is gone from here — it lives in the tab
  * bar, and a header with three jobs does not need a fourth.
  */
-export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props) {
+export function TodayHeader({
+  streak,
+  onPressCalendar,
+  onPressMessages,
+  onPressWallet,
+}: Props) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const band = theme.colors.header.secondary;
@@ -50,7 +57,7 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
   useFocusEffect(
     React.useCallback(() => {
       refetch();
-    }, [refetch])
+    }, [refetch]),
   );
 
   const hasStreak = streak.state === "ready" && streak.value > 0;
@@ -73,7 +80,11 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
             accessibilityRole="button"
             accessibilityLabel="تقویم"
           >
-            <AppIcon name="Calendar" size={theme.icons.md} color={band.foreground} />
+            <AppIcon
+              name="Calendar"
+              size={theme.icons.md}
+              color={band.foreground}
+            />
           </Pressable>
 
           <View
@@ -86,7 +97,11 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
                 : "امتیاز پیوستگی"
             }
           >
-            <AppIcon name="Flame" size={theme.icons.md} color={theme.colors.accent.primary} />
+            <AppIcon
+              name="Flame"
+              size={theme.icons.md}
+              color={theme.colors.accent.primary}
+            />
             {hasStreak ? (
               <AppText
                 variant="labelLg"
@@ -100,33 +115,54 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
         </View>
       }
       left={
-        <Pressable
-          onPress={onPressMessages}
-          style={styles.iconButton}
-          hitSlop={theme.accessibility.hitSlop}
-          accessibilityRole="button"
-          accessibilityLabel={
-            unreadCount > 0
-              ? `پیام‌ها، ${toPersianDigits(unreadCount)} پیام خوانده‌نشده`
-              : "پیام‌ها"
-          }
-        >
-          <AppIcon name="Mail" size={theme.icons.md} color={band.foreground} />
-          {unreadCount > 0 ? (
-            <View style={[styles.badge, { borderColor: band.from }]}>
-              <AppText
-                variant="captionSm"
-                color="inverse"
-                weight="bold"
-                style={styles.badgeText}
-              >
-                {unreadCount > 99
-                  ? `${toPersianDigits(99)}+`
-                  : toPersianDigits(unreadCount)}
-              </AppText>
-            </View>
-          ) : null}
-        </Pressable>
+        <View style={styles.leftGroup}>
+          <Pressable
+            onPress={onPressMessages}
+            style={styles.iconButton}
+            hitSlop={theme.accessibility.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadCount > 0
+                ? `پیام‌ها، ${toPersianDigits(unreadCount)} پیام خوانده‌نشده`
+                : "پیام‌ها"
+            }
+          >
+            <AppIcon
+              name="Mail"
+              size={theme.icons.md}
+              color={band.foreground}
+            />
+            {unreadCount > 0 ? (
+              <View style={[styles.badge, { borderColor: band.from }]}>
+                <AppText
+                  variant="captionSm"
+                  color="inverse"
+                  weight="bold"
+                  style={styles.badgeText}
+                >
+                  {unreadCount > 99
+                    ? `${toPersianDigits(99)}+`
+                    : toPersianDigits(unreadCount)}
+                </AppText>
+              </View>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            onPress={onPressWallet}
+            style={styles.iconButton}
+            hitSlop={theme.accessibility.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="کیف پول"
+            testID="today-wallet-button"
+          >
+            <AppIcon
+              name="Wallet"
+              size={theme.icons.md}
+              color={band.foreground}
+            />
+          </Pressable>
+        </View>
       }
     />
   );
@@ -134,6 +170,11 @@ export function TodayHeader({ streak, onPressCalendar, onPressMessages }: Props)
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
+    leftGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
     rightGroup: {
       flexDirection: "row",
       direction: "rtl",

@@ -8,7 +8,13 @@
  * retry, and the Education Gateway mounted below the day's actions.
  */
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 import { haptics } from "@/src/lib/haptics";
@@ -39,14 +45,18 @@ jest.mock("@react-navigation/native", () => ({
 // «now» plus a gesture strip, neither of which belongs in this screen's test.
 jest.mock("../components/PersianWeekCalendar", () => ({
   PersianWeekCalendar: () => {
-    const { View } = jest.requireActual("react-native") as typeof import("react-native");
+    const { View } = jest.requireActual(
+      "react-native",
+    ) as typeof import("react-native");
     return <View testID="week-calendar" />;
   },
 }));
 
 jest.mock("@/src/features/content/components/TodayContentSection", () => ({
   TodayContentSection: () => {
-    const { View } = jest.requireActual("react-native") as typeof import("react-native");
+    const { View } = jest.requireActual(
+      "react-native",
+    ) as typeof import("react-native");
     return <View testID="today-content-section" />;
   },
 }));
@@ -76,7 +86,9 @@ jest.mock("../hooks/useReminders", () => {
     },
     useNotificationWindowSync: () => ({ data: [] }),
     useReminderStreak: () => mockStreak,
-    useCompleteOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
+    useCompleteOccurrence: (options?: {
+      onActionError?: (f: unknown, e: unknown) => void;
+    }) => {
       lastCompleteOptions = options ?? {};
       return {
         mutate: mockCompleteMutate,
@@ -84,7 +96,9 @@ jest.mock("../hooks/useReminders", () => {
         isError: false,
       };
     },
-    useSkipOccurrence: (options?: { onActionError?: (f: unknown, e: unknown) => void }) => {
+    useSkipOccurrence: (options?: {
+      onActionError?: (f: unknown, e: unknown) => void;
+    }) => {
       lastSkipOptions = options ?? {};
       return {
         mutate: mockSkipMutate,
@@ -96,8 +110,13 @@ jest.mock("../hooks/useReminders", () => {
 });
 
 let lastTodayDate: string | undefined;
-let mockStreak: { data?: { currentStreak: number } | null; isPending?: boolean; isError?: boolean } = {};
-let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
+let mockStreak: {
+  data?: { currentStreak: number } | null;
+  isPending?: boolean;
+  isError?: boolean;
+} = {};
+let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } =
+  {};
 let lastSkipOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
 const mockCompleteMutate = jest.fn();
 const mockSkipMutate = jest.fn();
@@ -113,7 +132,10 @@ jest.mock("@/src/features/today/components/TodayCareTasks", () => ({
 }));
 
 jest.mock("@/src/app/offline/useOfflineSync", () => ({
-  useOfflineSync: () => ({ processQueue: mockProcessQueue, isConnected: mockNetInfo.isConnected }),
+  useOfflineSync: () => ({
+    processQueue: mockProcessQueue,
+    isConnected: mockNetInfo.isConnected,
+  }),
 }));
 
 let mockQueue: {
@@ -145,7 +167,11 @@ jest.mock("../../notifications/hooks/useNotifications", () => ({
 // Care Circle entry card: no supported people in these fixtures, so the
 // card must not render (its own behaviour is covered by its module tests).
 jest.mock("@/src/features/connection/hooks/useConnections", () => ({
-  useConnections: () => ({ data: { items: [] }, isPending: false, isError: false }),
+  useConnections: () => ({
+    data: { items: [] },
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 jest.mock("@/src/navigation/navigationRef", () => ({
@@ -159,7 +185,9 @@ jest.mock("@/src/theme/useAppTheme", () => ({
 
 jest.mock("@/src/app/state/settingsStore", () => ({
   useSettingsStore: (selector: (s: { server: unknown }) => unknown) =>
-    selector({ server: { clock_format: "24h", recorded_time_policy: "scheduled" } }),
+    selector({
+      server: { clock_format: "24h", recorded_time_policy: "scheduled" },
+    }),
 }));
 
 type Occurrence = {
@@ -219,9 +247,7 @@ describe("screen states", () => {
       data: [occ("local-rec-1-1788240600000", "PENDING")],
     };
     renderToday();
-    expect(
-      screen.getByText("یادآور local-rec-1-1788240600000"),
-    ).toBeTruthy();
+    expect(screen.getByText("یادآور local-rec-1-1788240600000")).toBeTruthy();
     expect(screen.queryByText("خطا در دریافت اطلاعات")).toBeNull();
   });
 
@@ -292,6 +318,19 @@ describe("header band", () => {
   it("renders the band as the screen's own surface", () => {
     renderToday();
     expect(screen.getByTestId("today-header")).toBeTruthy();
+  });
+
+  it("places the wallet shortcut next to the messages icon", () => {
+    renderToday();
+
+    expect(screen.getByLabelText("کیف پول")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("today-wallet-button"));
+    expect(navigationRef.navigate).toHaveBeenCalledWith(
+      Routes.Root.Consultation,
+      {
+        screen: Routes.Consultation.Wallet,
+      },
+    );
   });
 });
 
@@ -376,7 +415,9 @@ describe("completion trust (UX-008)", () => {
         new Error("x"),
       );
     });
-    expect(screen.getByText("ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید.")).toBeTruthy();
+    expect(
+      screen.getByText("ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."),
+    ).toBeTruthy();
     fireEvent.press(screen.getByText("تلاش دوباره"));
     expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
   });
@@ -389,7 +430,9 @@ describe("completion trust (UX-008)", () => {
         new Error("x"),
       );
     });
-    expect(screen.getByText("ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید.")).toBeTruthy();
+    expect(
+      screen.getByText("ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."),
+    ).toBeTruthy();
     fireEvent.press(screen.getByText("تلاش دوباره"));
     expect(mockSkipMutate).toHaveBeenCalledWith({ id: "a" });
   });
@@ -410,36 +453,75 @@ describe("past days (PD-05 binding-now rule)", () => {
 describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
   it("a queued occurrence shows the waiting-to-sync state on its row", () => {
     mockReminders = { data: [occ("a", "DUE")] };
-    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    mockQueue = [
+      {
+        ownerUserId: "user-1",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 0,
+      },
+    ];
     renderToday();
     expect(screen.getByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeTruthy();
   });
 
   it("does not display another account's queued operation", () => {
     mockReminders = { data: [occ("a", "DUE")] };
-    mockQueue = [{ ownerUserId: "user-2", occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
+    mockQueue = [
+      {
+        ownerUserId: "user-2",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 2,
+      },
+    ];
     renderToday();
     expect(screen.queryByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeNull();
-    expect(screen.queryByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم")).toBeNull();
+    expect(
+      screen.queryByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم"),
+    ).toBeNull();
   });
 
   it("a queue item that already retried shows the failed-sync state", () => {
     mockReminders = { data: [occ("a", "DUE")] };
-    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 2 }];
+    mockQueue = [
+      {
+        ownerUserId: "user-1",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 2,
+      },
+    ];
     renderToday();
-    expect(screen.getByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم")).toBeTruthy();
+    expect(
+      screen.getByText("همگام‌سازی نشد؛ دوباره تلاش می‌کنیم"),
+    ).toBeTruthy();
   });
 
   it("online + queued items show the syncing banner", () => {
     mockReminders = { data: [occ("a", "COMPLETED")] };
-    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 0 }];
+    mockQueue = [
+      {
+        ownerUserId: "user-1",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 0,
+      },
+    ];
     renderToday();
     expect(screen.getByText(/در حال همگام‌سازی/)).toBeTruthy();
   });
 
   it("failed syncs surface a warning banner whose press runs the real queue engine", () => {
     mockReminders = { data: [] };
-    mockQueue = [{ ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE", retryCount: 3 }];
+    mockQueue = [
+      {
+        ownerUserId: "user-1",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 3,
+      },
+    ];
     renderToday();
     expect(screen.getByText(/همگام‌سازی ۱ مورد ناموفق بود/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText(/همگام‌سازی ۱ مورد ناموفق بود/));
@@ -470,13 +552,17 @@ describe("offline banner", () => {
     // (LAN / Expo Go) is exactly the false positive the guard exists for.
     global.fetch = jest
       .fn()
-      .mockRejectedValue(new TypeError("Network request failed")) as unknown as typeof fetch;
+      .mockRejectedValue(
+        new TypeError("Network request failed"),
+      ) as unknown as typeof fetch;
     mockReminders = { data: [] };
     renderToday();
     // P1 migrated the handmade banner to the canonical OfflineBanner — its
     // honest cached-data copy is the contract now. The banner appears once
     // the real API probe also fails (NetInfo alone cries wolf on LAN).
-    await waitFor(() => expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/شما آفلاین هستید/)).toBeTruthy(),
+    );
   });
 });
 

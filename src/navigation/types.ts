@@ -103,6 +103,9 @@ export type SupportStackParamList = {
    */
   [Routes.Support.Home]: undefined;
 
+  /** The full help center reached from «خدمات بیشتر → پشتیبانی». */
+  [Routes.Support.Center]: undefined;
+
   /** OPS-063 — «تیکت‌های من». */
   [Routes.Support.Tickets]: undefined;
 

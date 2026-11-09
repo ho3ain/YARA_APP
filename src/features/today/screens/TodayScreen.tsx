@@ -9,7 +9,13 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { celebrate } from "@/src/lib/celebration";
 import React, { useCallback, useMemo, useState } from "react";
-import { StyleSheet, View, ScrollView, RefreshControl, Pressable } from "react-native";
+import {
+  StyleSheet,
+  View,
+  ScrollView,
+  RefreshControl,
+  Pressable,
+} from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TodayStackParamList } from "@/src/navigation/types";
@@ -25,7 +31,10 @@ import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { TodayCareTasks } from "../components/TodayCareTasks";
 import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
-import { ReminderTimelineItem, type RowSyncState } from "../components/ReminderTimelineItem";
+import {
+  ReminderTimelineItem,
+  type RowSyncState,
+} from "../components/ReminderTimelineItem";
 import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
 import {
   DirectionalReveal,
@@ -70,7 +79,10 @@ function useStreakState(): StreakState {
 export function TodayScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.Home">>();
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<TodayStackParamList, "Today.Home">
+    >();
 
   const { processQueue } = useOfflineSync();
   const isConnected = !useIsOffline();
@@ -85,14 +97,16 @@ export function TodayScreen() {
   const [showCompleted, setShowCompleted] = useState(false);
   // UX-008: a failed optimistic action becomes a visible, recoverable state —
   // never a silent rollback.
-  const [actionFailure, setActionFailure] = useState<OccurrenceActionFailure | null>(null);
+  const [actionFailure, setActionFailure] =
+    useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
 
   /**
    * Which way the day changed. The body enters from that side, so a swap reads
    * as movement through the calendar instead of a silent content replace.
    */
-  const [revealDirection, setRevealDirection] = useState<RevealDirection>("next");
+  const [revealDirection, setRevealDirection] =
+    useState<RevealDirection>("next");
 
   const selectDate = useCallback((next: Date) => {
     setSelectedDate((prev) => {
@@ -100,7 +114,9 @@ export function TodayScreen() {
       prevStart.setHours(0, 0, 0, 0);
       const nextStart = new Date(next);
       nextStart.setHours(0, 0, 0, 0);
-      setRevealDirection(nextStart.getTime() >= prevStart.getTime() ? "next" : "prev");
+      setRevealDirection(
+        nextStart.getTime() >= prevStart.getTime() ? "next" : "prev",
+      );
       return next;
     });
   }, []);
@@ -122,10 +138,10 @@ export function TodayScreen() {
   }, []);
 
   const todayStart = new Date();
-  todayStart.setHours(0,0,0,0);
+  todayStart.setHours(0, 0, 0, 0);
 
   const selectedStart = new Date(selectedDate);
-  selectedStart.setHours(0,0,0,0);
+  selectedStart.setHours(0, 0, 0, 0);
 
   const isToday = selectedStart.getTime() === todayStart.getTime();
   const isFuture = selectedStart.getTime() > todayStart.getTime();
@@ -136,7 +152,14 @@ export function TodayScreen() {
   // positive-offset timezones and could surface items under the wrong day.
   const dateParam = formatLocalDateKey(selectedStart);
 
-  const { data: reminders = [], isLoading, isError, refetch, isRefetching, hasPatientContext } = useTodayReminders(undefined, dateParam);
+  const {
+    data: reminders = [],
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+    hasPatientContext,
+  } = useTodayReminders(undefined, dateParam);
   // The +7d scheduling window: tomorrow's reminders get their device-local
   // notifications today, and foreground edges (permission flips, timezone
   // moves) re-reconcile. Mounted here — Today is the authenticated surface
@@ -160,20 +183,35 @@ export function TodayScreen() {
 
   const handleComplete = (id: string) => {
     setActionFailure(null);
-    const item = reminders.find(r => r.occurrence_id === id);
+    const item = reminders.find((r) => r.occurrence_id === id);
     if (item?.reminder?.entity_type === "measurement_plan") {
-      navigation.navigate(Routes.Today.MeasurementEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id });
+      navigation.navigate(Routes.Today.MeasurementEntry, {
+        occurrenceId: id,
+        metadata: item.reminder.metadata,
+        patientId: item.patient_id,
+      });
     } else if (item?.reminder?.entity_type === "activity_plan") {
       if (item.reminder.metadata?.metric_type === "completion") {
-         // P3-17 — direct completion: tactile fires at this boundary (one
-         // shot; entry-screen paths confirm on their own save success).
-         celebrate("occurrenceCompleted");
-         completeMutation.mutate({ id });
+        // P3-17 — direct completion: tactile fires at this boundary (one
+        // shot; entry-screen paths confirm on their own save success).
+        celebrate("occurrenceCompleted");
+        completeMutation.mutate({ id });
       } else {
-         navigation.navigate(Routes.Today.ActivityEntry, { occurrenceId: id, metadata: item.reminder.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+        navigation.navigate(Routes.Today.ActivityEntry, {
+          occurrenceId: id,
+          metadata: item.reminder.metadata,
+          patientId: item.patient_id,
+          planId: item.reminder.entity_id,
+        });
       }
     } else if (item?.reminder?.entity_type === "symptom_plan") {
-      navigation.navigate(Routes.Today.SymptomEntry, { occurrenceId: id, metadata: item.reminder.metadata ?? item.reminder.schedule_config?.metadata, patientId: item.patient_id, planId: item.reminder.entity_id });
+      navigation.navigate(Routes.Today.SymptomEntry, {
+        occurrenceId: id,
+        metadata:
+          item.reminder.metadata ?? item.reminder.schedule_config?.metadata,
+        patientId: item.patient_id,
+        planId: item.reminder.entity_id,
+      });
     } else {
       // Medication dose — direct completion (see the note above).
       celebrate("occurrenceCompleted");
@@ -185,8 +223,8 @@ export function TodayScreen() {
     skipMutation.mutate({ id });
   };
 
-  const pendingReminders = reminders.filter(r => r.status !== "COMPLETED");
-  const completedReminders = reminders.filter(r => r.status === "COMPLETED");
+  const pendingReminders = reminders.filter((r) => r.status !== "COMPLETED");
+  const completedReminders = reminders.filter((r) => r.status === "COMPLETED");
   const allDoneToday = reminders.length > 0 && pendingReminders.length === 0;
 
   /**
@@ -197,16 +235,16 @@ export function TodayScreen() {
    */
   const syncStateFor = useCallback(
     (occurrenceId: string): RowSyncState | undefined => {
-      const ops = queue.filter(op => op.occurrenceId === occurrenceId);
+      const ops = queue.filter((op) => op.occurrenceId === occurrenceId);
       if (ops.length === 0) return undefined;
-      return ops.some(op => op.retryCount > 0) ? "failed" : "queued";
+      return ops.some((op) => op.retryCount > 0) ? "failed" : "queued";
     },
     [queue],
   );
 
   // The queue keeps an op whose server answer stayed 5xx/network; the banner
   // press runs the real sync engine — a recovery action, not decoration.
-  const failedSyncCount = queue.filter(op => op.retryCount > 0).length;
+  const failedSyncCount = queue.filter((op) => op.retryCount > 0).length;
 
   const renderEmptyState = () => {
     // Local-first rows are real data. A pending/failed server query may
@@ -215,7 +253,7 @@ export function TodayScreen() {
     if (isLoading && reminders.length === 0) {
       return (
         <View style={styles.center}>
-          <Spinner size="large"/>
+          <Spinner size="large" />
         </View>
       );
     }
@@ -236,7 +274,11 @@ export function TodayScreen() {
             title="برای این روز یادآوری ثبت نشده است"
             message="از بخش درمان می‌توانید برنامه‌های خود را اضافه کنید."
             actionLabel="رفتن به برنامه‌های درمان"
-            onAction={() => navigationRef.navigate(Routes.Tabs.Treatment, { screen: Routes.Treatment.Home })}
+            onAction={() =>
+              navigationRef.navigate(Routes.Tabs.Treatment, {
+                screen: Routes.Treatment.Home,
+              })
+            }
             secondaryActionLabel="بازگشت به امروز"
             onSecondaryAction={() => setSelectedDate(new Date())}
           />
@@ -270,159 +312,222 @@ export function TodayScreen() {
       topInsetColor={theme.colors.header.secondary.from}
     >
       <View style={styles.root}>
-      <TodayHeader
-        streak={streakState}
-        onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
-        onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
-      />
+        <TodayHeader
+          streak={streakState}
+          onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
+          onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
+          onPressWallet={() =>
+            navigationRef.navigate(Routes.Root.Consultation, {
+              screen: Routes.Consultation.Wallet,
+            })
+          }
+        />
 
-      <OfflineBanner visible={!isConnected} queuedCount={isConnected ? undefined : queue.length} />
+        <OfflineBanner
+          visible={!isConnected}
+          queuedCount={isConnected ? undefined : queue.length}
+        />
 
-      {isConnected && queue.length > 0 && failedSyncCount === 0 && (
-        <View style={[styles.offlineBanner, { backgroundColor: theme.colors.status.info }]}>
-          <AppText variant="captionMd" color="inverse" align="center" weight="medium">
-            در حال همگام‌سازی... ({queue.length})
-          </AppText>
-        </View>
-      )}
-
-      {isConnected && failedSyncCount > 0 && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
-          onPress={() => void processQueue({ retryBlocked: true })}
-          style={[styles.offlineBanner, styles.failedSyncBanner, { backgroundColor: theme.colors.status.warningSoft }]}
-        >
-          <AppIcon name="RefreshCw" size={theme.icons.sm} color={theme.colors.status.warningText} />
-          <AppText variant="captionMd" color="secondary" weight="medium" style={styles.failedSyncText}>
-            {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
-          </AppText>
-        </Pressable>
-      )}
-
-      {actionFailure ? (
-        <View style={styles.failureWrap}>
-          <ErrorBanner
-            message={actionFailure.action === "COMPLETE"
-              ? "ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."
-              : "ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."}
-            actionLabel="تلاش دوباره"
-            onAction={retryAction}
-            onDismiss={() => setActionFailure(null)}
-          />
-        </View>
-      ) : null}
-
-      <CompanionEntryCard />
-
-      <PersianWeekCalendar
-        selectedDate={selectedDate}
-        onSelectDate={selectDate}
-        onGoToToday={() => selectDate(new Date())}
-      />
-
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
-      >
-        <DirectionalReveal
-          key={dateParam}
-          direction={revealDirection}
-          style={styles.reveal}
-        >
-        {allDoneToday ? (
-          // UX-027: «all done» is its own honest state — the day HAD items and
-          // every one of them is completed. Restrained, never celebratory.
-          <View style={styles.allDoneBox}>
-            <Illustration name="allDone" size="sm" accessibilityLabel="همهٔ کارهای امروز انجام شد" />
-            <AppText variant="bodyMd" weight="medium" color="primary">
-              همهٔ کارهای امروز انجام شد
+        {isConnected && queue.length > 0 && failedSyncCount === 0 && (
+          <View
+            style={[
+              styles.offlineBanner,
+              { backgroundColor: theme.colors.status.info },
+            ]}
+          >
+            <AppText
+              variant="captionMd"
+              color="inverse"
+              align="center"
+              weight="medium"
+            >
+              در حال همگام‌سازی... ({queue.length})
             </AppText>
-            <AppText variant="captionMd" color="secondary">
-              {`${toPersianDigits(completedReminders.length)} مورد انجام شد`}
+          </View>
+        )}
+
+        {isConnected && failedSyncCount > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
+            onPress={() => void processQueue({ retryBlocked: true })}
+            style={[
+              styles.offlineBanner,
+              styles.failedSyncBanner,
+              { backgroundColor: theme.colors.status.warningSoft },
+            ]}
+          >
+            <AppIcon
+              name="RefreshCw"
+              size={theme.icons.sm}
+              color={theme.colors.status.warningText}
+            />
+            <AppText
+              variant="captionMd"
+              color="secondary"
+              weight="medium"
+              style={styles.failedSyncText}
+            >
+              {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
             </AppText>
+          </Pressable>
+        )}
+
+        {actionFailure ? (
+          <View style={styles.failureWrap}>
+            <ErrorBanner
+              message={
+                actionFailure.action === "COMPLETE"
+                  ? "ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."
+                  : "ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."
+              }
+              actionLabel="تلاش دوباره"
+              onAction={retryAction}
+              onDismiss={() => setActionFailure(null)}
+            />
           </View>
         ) : null}
 
-        {reminders.length === 0 ? (
-          renderEmptyState()
-        ) : (
-          <>
-            {completedReminders.length > 0 && (
-              <View style={styles.completedSection}>
-                <Pressable
-                  style={styles.completedHeader}
-                  accessibilityRole="button"
-                  accessibilityLabel={showCompleted ? "بستن فهرست انجام‌شده‌ها" : "نمایش فهرست انجام‌شده‌ها"}
-                  onPress={() => setShowCompleted(!showCompleted)}
-                >
-                  <AppText variant="bodyMd" color="secondary">موارد انجام شده ({toPersianDigits(completedReminders.length)})</AppText>
-                  <AppIcon name={showCompleted ? "ChevronUp" : "ChevronDown"} size={20} color={theme.colors.text.secondary} />
-                </Pressable>
+        <CompanionEntryCard />
 
-                {showCompleted && completedReminders.map(r => (
-                  <ReminderTimelineItem
-                    key={r.occurrence_id}
-                    item={r}
-                    onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
-                    syncState={syncStateFor(r.occurrence_id)}
-                  />
-                ))}
+        <PersianWeekCalendar
+          selectedDate={selectedDate}
+          onSelectDate={selectDate}
+          onGoToToday={() => selectDate(new Date())}
+        />
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+          }
+        >
+          <DirectionalReveal
+            key={dateParam}
+            direction={revealDirection}
+            style={styles.reveal}
+          >
+            {allDoneToday ? (
+              // UX-027: «all done» is its own honest state — the day HAD items and
+              // every one of them is completed. Restrained, never celebratory.
+              <View style={styles.allDoneBox}>
+                <Illustration
+                  name="allDone"
+                  size="sm"
+                  accessibilityLabel="همهٔ کارهای امروز انجام شد"
+                />
+                <AppText variant="bodyMd" weight="medium" color="primary">
+                  همهٔ کارهای امروز انجام شد
+                </AppText>
+                <AppText variant="captionMd" color="secondary">
+                  {`${toPersianDigits(completedReminders.length)} مورد انجام شد`}
+                </AppText>
               </View>
+            ) : null}
+
+            {reminders.length === 0 ? (
+              renderEmptyState()
+            ) : (
+              <>
+                {completedReminders.length > 0 && (
+                  <View style={styles.completedSection}>
+                    <Pressable
+                      style={styles.completedHeader}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showCompleted
+                          ? "بستن فهرست انجام‌شده‌ها"
+                          : "نمایش فهرست انجام‌شده‌ها"
+                      }
+                      onPress={() => setShowCompleted(!showCompleted)}
+                    >
+                      <AppText variant="bodyMd" color="secondary">
+                        موارد انجام شده (
+                        {toPersianDigits(completedReminders.length)})
+                      </AppText>
+                      <AppIcon
+                        name={showCompleted ? "ChevronUp" : "ChevronDown"}
+                        size={20}
+                        color={theme.colors.text.secondary}
+                      />
+                    </Pressable>
+
+                    {showCompleted &&
+                      completedReminders.map((r) => (
+                        <ReminderTimelineItem
+                          key={r.occurrence_id}
+                          item={r}
+                          onPress={() =>
+                            navigation.navigate(Routes.Today.ReminderDetail, {
+                              occurrenceId: r.occurrence_id,
+                            })
+                          }
+                          syncState={syncStateFor(r.occurrence_id)}
+                        />
+                      ))}
+                  </View>
+                )}
+
+                {pendingReminders.map((r) => {
+                  // B2 (§41) — swipe shortcut for the row's own primary action.
+                  // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
+                  // buttons (B2's non-gesture alternative rule). Past days stay
+                  // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
+                  // panel over a row whose buttons are hidden would be a trap.
+                  const row = (
+                    <ReminderTimelineItem
+                      item={r}
+                      onPress={() =>
+                        navigation.navigate(Routes.Today.ReminderDetail, {
+                          occurrenceId: r.occurrence_id,
+                        })
+                      }
+                      syncState={syncStateFor(r.occurrence_id)}
+                      {...(isPast
+                        ? {}
+                        : {
+                            onComplete: () => handleComplete(r.occurrence_id),
+                            onSkip: () => handleSkip(r.occurrence_id),
+                          })}
+                      isLoadingAction={
+                        completeMutation.isPending || skipMutation.isPending
+                      }
+                      hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
+                    />
+                  );
+                  if (isPast)
+                    return <View key={`row-${r.occurrence_id}`}>{row}</View>;
+                  return (
+                    <SwipeActionRow
+                      key={`swipe-${r.occurrence_id}`}
+                      action={{
+                        key: `complete-${r.occurrence_id}`,
+                        label: "انجامش دادم",
+                        icon: "Check",
+                        disabled:
+                          completeMutation.isPending || skipMutation.isPending,
+                        onPress: () => handleComplete(r.occurrence_id),
+                      }}
+                    >
+                      {row}
+                    </SwipeActionRow>
+                  );
+                })}
+              </>
             )}
 
-            {pendingReminders.map(r => {
-              // B2 (§41) — swipe shortcut for the row's own primary action.
-              // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
-              // buttons (B2's non-gesture alternative rule). Past days stay
-              // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
-              // panel over a row whose buttons are hidden would be a trap.
-              const row = (
-                <ReminderTimelineItem
-                  item={r}
-                  onPress={() => navigation.navigate(Routes.Today.ReminderDetail, { occurrenceId: r.occurrence_id })}
-                  syncState={syncStateFor(r.occurrence_id)}
-                  {...(isPast
-                    ? {}
-                    : {
-                        onComplete: () => handleComplete(r.occurrence_id),
-                        onSkip: () => handleSkip(r.occurrence_id),
-                      })}
-                  isLoadingAction={completeMutation.isPending || skipMutation.isPending}
-                  hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
-                />
-              );
-              if (isPast) return <View key={`row-${r.occurrence_id}`}>{row}</View>;
-              return (
-                <SwipeActionRow
-                  key={`swipe-${r.occurrence_id}`}
-                  action={{
-                    key: `complete-${r.occurrence_id}`,
-                    label: "انجامش دادم",
-                    icon: "Check",
-                    disabled: completeMutation.isPending || skipMutation.isPending,
-                    onPress: () => handleComplete(r.occurrence_id),
-                  }}
-                >
-                  {row}
-                </SwipeActionRow>
-              );
-            })}
-          </>
-        )}
-
-        {/*
+            {/*
           Personalised content, and only on today's own view: the feed endpoint has no date
           parameter, so showing it under another day would imply the backend chose articles
           for a date it was never asked about. It sits below the day's reminders, and it
           disappears by itself when the backend has nothing — Today stays a utility first.
         */}
-        <TodayCareTasks selectedDate={selectedDate} />
+            <TodayCareTasks selectedDate={selectedDate} />
 
-        {isToday ? <TodayContentSection /> : null}
-        </DirectionalReveal>
-      </ScrollView>
+            {isToday ? <TodayContentSection /> : null}
+          </DirectionalReveal>
+        </ScrollView>
 
         <FloatingAddButton
           onPress={() => setAddSheetVisible(true)}
@@ -453,13 +558,24 @@ const createStyles = (theme: AppTheme) =>
       // 80 of clearance means the last row can always be scrolled clear of it.
       paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
     },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    center: { flex: 1, alignItems: "center", justifyContent: "center" },
     completedSection: { marginBottom: theme.spacing.lg },
-    completedHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm },
-    offlineBanner: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.lg },
-    failureWrap: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm },
+    completedHeader: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.sm,
+    },
+    offlineBanner: {
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+    },
+    failureWrap: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+    },
     allDoneBox: {
-      alignItems: 'center',
+      alignItems: "center",
       gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xl,
       marginBottom: theme.spacing.lg,
@@ -469,9 +585,9 @@ const createStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.background.surface,
     },
     failedSyncBanner: {
-      flexDirection: 'row-reverse',
-      alignItems: 'center',
+      flexDirection: "row-reverse",
+      alignItems: "center",
       gap: theme.spacing.sm,
     },
-    failedSyncText: { flex: 1, textAlign: 'right' },
+    failedSyncText: { flex: 1, textAlign: "right" },
   });

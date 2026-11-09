@@ -13,7 +13,12 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
@@ -124,7 +129,11 @@ function profileWithCompletion(
       preferred_language: "fa",
       created_at: "2026-01-01T00:00:00.000Z",
     },
-    profile_completion: { percentage: 100, missingFields: [], isComplete: true },
+    profile_completion: {
+      percentage: 100,
+      missingFields: [],
+      isComplete: true,
+    },
     ...overrides,
   };
 }
@@ -158,9 +167,14 @@ function signIn(patient = true) {
   });
 }
 
-function renderHub(queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 }, mutations: { retry: false } },
-})) {
+function renderHub(
+  queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0, staleTime: 0 },
+      mutations: { retry: false },
+    },
+  }),
+) {
   return {
     queryClient,
     ...render(
@@ -178,7 +192,9 @@ function renderHub(queryClient = new QueryClient({
 async function renderReady(queryClient?: QueryClient) {
   mockWithCompletion.mockResolvedValue(profileWithCompletion());
   const tree = renderHub(queryClient);
-  await waitFor(() => expect(screen.getByText("مشاهده اطلاعات حساب")).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByText("مشاهده اطلاعات حساب")).toBeTruthy(),
+  );
   return tree;
 }
 
@@ -190,7 +206,12 @@ beforeEach(() => {
   jest.clearAllMocks();
   signIn();
   mockPersons.mockResolvedValue(PERSONS);
-  useProgressStore.setState({ patientId: null, tab: "medications", mode: null, shareCode: null });
+  useProgressStore.setState({
+    patientId: null,
+    tab: "medications",
+    mode: null,
+    shareCode: null,
+  });
   // Seeded so that a stray progress read would *succeed* rather than error: the
   // "nothing is requested" assertion below must fail on a request, not on a mock
   // that answers nothing.
@@ -232,9 +253,19 @@ describe("the identity section", () => {
   it("offers completion only for missing required names, not the unrelated server score", async () => {
     const self = useAccountStore.getState().selfPatient!;
     useAccountStore.setState({ selfPatient: { ...self, first_name: "" } });
-    mockWithCompletion.mockResolvedValue(profileWithCompletion({ profile_completion: { percentage: 60, missingFields: ["height_cm"], isComplete: false } }));
+    mockWithCompletion.mockResolvedValue(
+      profileWithCompletion({
+        profile_completion: {
+          percentage: 60,
+          missingFields: ["height_cm"],
+          isComplete: false,
+        },
+      }),
+    );
     renderHub();
-    await waitFor(() => expect(screen.getByText("تکمیل اطلاعات حساب")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("تکمیل اطلاعات حساب")).toBeTruthy(),
+    );
     fireEvent.press(screen.getByText("تکمیل اطلاعات حساب"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.EditPatient);
     expect(screen.queryByText("پروفایل شما ۶۰٪ کامل شده است")).toBeNull();
@@ -244,19 +275,31 @@ describe("the identity section", () => {
     signIn();
     useAccountStore.getState().clearAccount();
     useAccountStore.setState({
-      accountInfo: { userId: "u-1", email: "sara@example.com", role: "patient" },
+      accountInfo: {
+        userId: "u-1",
+        email: "sara@example.com",
+        role: "patient",
+      },
       selfPatient: null,
       selfPatientStatus: "absent",
     });
-    mockWithCompletion.mockRejectedValue(httpError(404, "Patient profile not found"));
-    mockAggregate.mockRejectedValue(httpError(404, "No accessible patient profile"));
+    mockWithCompletion.mockRejectedValue(
+      httpError(404, "Patient profile not found"),
+    );
+    mockAggregate.mockRejectedValue(
+      httpError(404, "No accessible patient profile"),
+    );
     renderHub();
 
-    await waitFor(() => expect(screen.getByText("نام خود را وارد کنید")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("نام خود را وارد کنید")).toBeTruthy(),
+    );
     // No meter without a score to put in it — the line says it plainly instead.
     expect(screen.queryByText(/٪ کامل شده است/)).toBeNull();
     fireEvent.press(screen.getByText("تکمیل اطلاعات حساب"));
-    expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Account.CreatePatient);
+    expect(mockStackNavigate).toHaveBeenCalledWith(
+      Routes.Account.CreatePatient,
+    );
   });
 
   it("labels a caregiver by the caregiver profile, not by a patient guess", async () => {
@@ -290,6 +333,16 @@ describe("the page itself", () => {
     expect(screen.queryByText("پروفایل")).toBeNull();
     // One header, and no hamburger/settings duplicate inside it.
     expect(screen.queryByLabelText("بازگشت")).toBeNull();
+  });
+
+  it("offers a floating wallet shortcut at the top right", async () => {
+    await renderReady();
+
+    expect(screen.getByLabelText("کیف پول")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("profile-wallet-fab"));
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Consultation, {
+      screen: Routes.Consultation.Wallet,
+    });
   });
 
   it("offers the four doors, in two labelled groups", async () => {
@@ -406,7 +459,9 @@ describe("settings and Pro", () => {
 
     // The card says what is true *in this build* — and it is the model's own line,
     // not the landing page's notice.
-    expect(screen.getByText("در این نسخه از اپ، خرید اشتراک فعال نیست.")).toBeTruthy();
+    expect(
+      screen.getByText("در این نسخه از اپ، خرید اشتراک فعال نیست."),
+    ).toBeTruthy();
     expect(screen.getByText("تجربهٔ کامل‌تر با یارا پرو")).toBeTruthy();
     expect(screen.getByText("بینش بیشتر دربارهٔ روند درمان")).toBeTruthy();
     expect(screen.getByText("دسترسی زودتر به قابلیت‌های تازه")).toBeTruthy();
@@ -454,33 +509,35 @@ describe("settings and Pro", () => {
 });
 
 describe("identity load failure (TS-ACCOUNT-STATE-001)", () => {
-  it(
-    "says the identity could not load and recovers on retry — never a silent email fallback",
-    async () => {
-      signIn(false);
-      // A non-404 failure: the name source query died, not "no profile".
-      mockCaregiverMe.mockRejectedValue(httpError(503, "upstream"));
-      renderHub();
+  it("says the identity could not load and recovers on retry — never a silent email fallback", async () => {
+    signIn(false);
+    // A non-404 failure: the name source query died, not "no profile".
+    mockCaregiverMe.mockRejectedValue(httpError(503, "upstream"));
+    renderHub();
 
-      // The hook retries a 5xx twice (1s + 2s) before surfacing the failure.
-      await screen.findByText("بارگذاری اطلاعات حساب ناموفق بود. دوباره تلاش کنید.", {}, { timeout: 8000 });
-      // The email must NOT stand in for the name while the load is broken.
-      expect(screen.queryByText("max@example.com")).toBeNull();
+    // The hook retries a 5xx twice (1s + 2s) before surfacing the failure.
+    await screen.findByText(
+      "بارگذاری اطلاعات حساب ناموفق بود. دوباره تلاش کنید.",
+      {},
+      { timeout: 8000 },
+    );
+    // The email must NOT stand in for the name while the load is broken.
+    expect(screen.queryByText("max@example.com")).toBeNull();
 
-      mockCaregiverMe.mockResolvedValue({
-        caregiver_id: "c-1",
-        user_id: "u-2",
-        first_name: "مریم",
-        last_name: "رضایی",
-        relationship_to_patient: "parent",
-      });
-      fireEvent.press(screen.getByText("تلاش دوباره"));
-      await waitFor(() => expect(screen.getByText("مریم رضایی")).toBeTruthy(), { timeout: 8000 });
-      // The banner is gone once identity is real.
-      expect(screen.queryByText(/بارگذاری اطلاعات حساب ناموفق بود/)).toBeNull();
-    },
-    20000,
-  );
+    mockCaregiverMe.mockResolvedValue({
+      caregiver_id: "c-1",
+      user_id: "u-2",
+      first_name: "مریم",
+      last_name: "رضایی",
+      relationship_to_patient: "parent",
+    });
+    fireEvent.press(screen.getByText("تلاش دوباره"));
+    await waitFor(() => expect(screen.getByText("مریم رضایی")).toBeTruthy(), {
+      timeout: 8000,
+    });
+    // The banner is gone once identity is real.
+    expect(screen.queryByText(/بارگذاری اطلاعات حساب ناموفق بود/)).toBeNull();
+  }, 20000);
 
   it("a 404 is not an error: the no-record state keeps its تکمیل پروفایل surface", async () => {
     signIn(false);

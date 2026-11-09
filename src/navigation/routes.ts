@@ -103,6 +103,8 @@ export const Routes = {
 
   Support: {
     Home: "Support.Home",
+    /** Full help/connection/ticket center behind the premium hub. */
+    Center: "Support.Center",
     Tickets: "Support.Tickets",
     TicketDetail: "Support.TicketDetail",
     CreateTicket: "Support.CreateTicket",

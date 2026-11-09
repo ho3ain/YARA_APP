@@ -14,7 +14,6 @@ export const CONSULTATION_COPY = {
   gatewayAction: "ورود به مشاوره",
   gatewayPatientOnly: "این بخش با حساب بیمار در دسترس است.",
   gatewayOffline: "آفلاین هستید؛ مشاهدهٔ خدمات به اینترنت نیاز دارد.",
-  gatewayUnavailable: "وضعیت اعتبارها در دسترس نیست؛ همچنان می‌توانید وارد شوید.",
 
   homeTitle: "مشاوره",
   homeSubtitle: "از همین‌جا پرسش خود را ثبت کنید و پیگیری کنید.",

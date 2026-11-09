@@ -117,7 +117,7 @@ export function buildPaymentMethodOptions(
     let unavailableReason: string | null = null;
 
     if (!balances) {
-      unavailableReason = CONSULTATION_COPY.gatewayUnavailable;
+      unavailableReason = CONSULTATION_COPY.loading;
     } else {
       switch (method) {
         case "free_trial":

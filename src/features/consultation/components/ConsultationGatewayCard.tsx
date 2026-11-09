@@ -38,7 +38,7 @@ export function ConsultationGatewayCard({ isPatient, isOnline, onOpen }: Props) 
   if (!isPatient) {
     caption = CONSULTATION_COPY.gatewayPatientOnly;
   } else if (query.isError) {
-    caption = CONSULTATION_COPY.gatewayUnavailable;
+    caption = CONSULTATION_COPY.loading;
   } else if (data) {
     caption = `${CONSULTATION_COPY.entitlementTrial}: ${formatCount(data.free_trial)} · ${CONSULTATION_COPY.entitlementProQuota}: ${formatCount(data.pro_quota)}`;
   }

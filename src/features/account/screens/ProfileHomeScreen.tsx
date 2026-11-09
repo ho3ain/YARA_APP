@@ -29,8 +29,10 @@ import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
 import { ProfileIdentitySkeleton } from "../components/ProfileSkeleton";
 import { ProfileProCard } from "../components/ProfileProCard";
 import { useProfileIdentity } from "../hooks/useProfileIdentity";
-import { useUpdateCaregiverAvatar, useUpdatePatientAvatar } from "../hooks/useAccount";
-
+import {
+  useUpdateCaregiverAvatar,
+  useUpdatePatientAvatar,
+} from "../hooks/useAccount";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
 
@@ -43,7 +45,9 @@ export function ProfileHomeScreen() {
   const { identity, isResolvingName, identityLoadFailed, retryIdentityLoad } =
     useProfileIdentity();
 
-  const completion = identity.accountCompletion ?? { status: "unknown" as const };
+  const completion = identity.accountCompletion ?? {
+    status: "unknown" as const,
+  };
   // P6 — «تغییر آواتار»: the canonical picker drafts locally; only «تأیید»
   // reaches the existing patient-profile PATCH. Server-first, honest errors.
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
@@ -56,7 +60,9 @@ export function ProfileHomeScreen() {
   const handleAvatarConfirm = useCallback(
     (avatar: { color: string | null; icon: string | null }) => {
       const isCaregiver = identity.editTarget === "caregiver";
-      const mutation = isCaregiver ? caregiverAvatarMutation : patientAvatarMutation;
+      const mutation = isCaregiver
+        ? caregiverAvatarMutation
+        : patientAvatarMutation;
       mutation.mutate(
         { avatar_color: avatar.color, avatar_icon: avatar.icon },
         {
@@ -71,31 +77,51 @@ export function ProfileHomeScreen() {
           onError: (error) => {
             Toast.show({
               type: "error",
-              text1: describeApiError(error, "تغییر آواتار ذخیره نشد. دوباره امتحان کنید."),
+              text1: describeApiError(
+                error,
+                "تغییر آواتار ذخیره نشد. دوباره امتحان کنید.",
+              ),
             });
           },
         },
       );
     },
-    [identity.editTarget, patientAvatarMutation, caregiverAvatarMutation, setSelfPatient],
+    [
+      identity.editTarget,
+      patientAvatarMutation,
+      caregiverAvatarMutation,
+      setSelfPatient,
+    ],
   );
 
   // Doors outside this stack go through `navigationRef` (the tab shell owns
   // them); the pages inside the account stack use the stack navigator.
   const openCaregivers = useCallback(
-    () => navigationRef.navigate(Routes.Root.CareNetwork, { screen: Routes.CareNetwork.Home }),
+    () =>
+      navigationRef.navigate(Routes.Root.CareNetwork, {
+        screen: Routes.CareNetwork.Home,
+      }),
     [],
   );
   const openCompanion = useCallback(
-    () => navigationRef.navigate(Routes.Root.Companion, { screen: Routes.Companion.People }),
+    () =>
+      navigationRef.navigate(Routes.Root.Companion, {
+        screen: Routes.Companion.People,
+      }),
     [],
   );
   const openMyJourneys = useCallback(
-    () => navigationRef.navigate(Routes.Root.Content, { screen: Routes.Content.Journeys }),
+    () =>
+      navigationRef.navigate(Routes.Root.Content, {
+        screen: Routes.Content.Journeys,
+      }),
     [],
   );
   const openSavedContent = useCallback(
-    () => navigationRef.navigate(Routes.Root.Content, { screen: Routes.Content.Saved }),
+    () =>
+      navigationRef.navigate(Routes.Root.Content, {
+        screen: Routes.Content.Saved,
+      }),
     [],
   );
   const openSettings = useCallback(
@@ -106,13 +132,34 @@ export function ProfileHomeScreen() {
     () => navigation.navigate(Routes.Account.Details),
     [navigation],
   );
-  const openPro = useCallback(() => navigation.navigate(Routes.Pro.Landing), [navigation]);
+  const openPro = useCallback(
+    () => navigation.navigate(Routes.Pro.Landing),
+    [navigation],
+  );
+  /** Floating wallet shortcut (top-right), owner decision. */
+  const openWallet = useCallback(
+    () =>
+      navigationRef.navigate(Routes.Root.Consultation, {
+        screen: Routes.Consultation.Wallet,
+      }),
+    [],
+  );
 
   // Missing identity data goes directly to the existing form for that role.
   const openCompletion = useCallback(() => {
     const who = identity.editTarget ?? identity.createTarget;
-    if (who === "patient") navigation.navigate(identity.editTarget ? Routes.Account.EditPatient : Routes.Account.CreatePatient);
-    else if (who === "caregiver") navigation.navigate(identity.editTarget ? Routes.Account.EditCaregiver : Routes.Account.CreateCaregiver);
+    if (who === "patient")
+      navigation.navigate(
+        identity.editTarget
+          ? Routes.Account.EditPatient
+          : Routes.Account.CreatePatient,
+      );
+    else if (who === "caregiver")
+      navigation.navigate(
+        identity.editTarget
+          ? Routes.Account.EditCaregiver
+          : Routes.Account.CreateCaregiver,
+      );
   }, [identity.editTarget, identity.createTarget, navigation]);
 
   // The hub is the tab root, so normally there is nothing to go back to. It is
@@ -124,6 +171,29 @@ export function ProfileHomeScreen() {
     <Screen scrollable contentPadding={0}>
       {/* A clipped mint circle scrolls with the identity hero. */}
       <ProfileHalo />
+
+      {/* Floating wallet shortcut — top right, always reachable. */}
+      <Pressable
+        onPress={openWallet}
+        accessibilityRole="button"
+        accessibilityLabel="کیف پول"
+        testID="profile-wallet-fab"
+        hitSlop={theme.accessibility.hitSlop}
+        style={({ pressed }) => [
+          styles.walletFab,
+          {
+            backgroundColor: theme.colors.background.surface,
+            borderColor: theme.colors.border.secondary,
+          },
+          pressed && { opacity: theme.motion.pressed.opacity },
+        ]}
+      >
+        <AppIcon
+          name="Wallet"
+          size={theme.icons.md}
+          color={theme.colors.action.primary}
+        />
+      </Pressable>
 
       <View style={styles.body}>
         {canGoBack ? (
@@ -168,7 +238,9 @@ export function ProfileHomeScreen() {
             <ProfileIdentityCard
               identity={identity}
               onOpen={openDetails}
-              onAvatarChange={canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null}
+              onAvatarChange={
+                canChangeAvatar ? () => setIsAvatarPickerOpen(true) : null
+              }
             />
 
             {/* Shown only for missing required identity information. */}
@@ -249,6 +321,19 @@ export function ProfileHomeScreen() {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    walletFab: {
+      position: "absolute",
+      top: theme.spacing.md,
+      right: theme.spacing.lg,
+      width: theme.accessibility.touchTarget,
+      height: theme.accessibility.touchTarget,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.borders.thin,
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 2,
+      ...theme.shadows.xs,
+    },
     body: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
