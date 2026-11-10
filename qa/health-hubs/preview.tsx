@@ -35,7 +35,7 @@ useSettingsStore.setState((state) => ({
   local: {
     ...state.local,
     themeMode: query.get("theme") === "dark" ? "dark" : "light",
-    reduceMotion: true,
+    reduceMotion: query.get("motion") !== "on",
   },
 }));
 useLocalMedicationReminderStore.setState({

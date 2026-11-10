@@ -75,6 +75,9 @@ type SheetProps = {
   onClose: () => void;
   /** Optional heading block rendered above the content. */
   title?: string;
+  showCloseButton?: boolean;
+  titleAlign?: "left" | "center";
+  onBack?: () => void;
   description?: string;
   children: React.ReactNode;
   /** Extra content pinned above the scroll body (e.g. a live preview). */
@@ -102,6 +105,9 @@ export function Sheet({
   visible,
   onClose,
   title,
+  showCloseButton = true,
+  titleAlign,
+  onBack,
   description,
   children,
   header,
@@ -282,10 +288,11 @@ export function Sheet({
         ) : null}
         {title ? (
           <View style={styles.titleRow}>
-            <AppText variant="headingSm" style={styles.flexTitle}>
+            {onBack ? <IconButton icon="ChevronLeft" variant="ghost" accessibilityLabel="بازگشت به فیلترها" testID="sheet-back" onPress={onBack} /> : null}
+            <AppText variant={showCloseButton ? "headingSm" : "bodyMd"} weight={showCloseButton ? undefined : "semibold"} align={titleAlign} style={styles.flexTitle}>
               {title}
             </AppText>
-            <IconButton
+            {showCloseButton ? <IconButton
               icon="X"
               variant="ghost"
               size={32}
@@ -293,7 +300,7 @@ export function Sheet({
               accessibilityLabel="بستن"
               testID="sheet-close"
               onPress={onClose}
-            />
+            /> : onBack ? <View style={{ width: theme.accessibility.touchTarget }} /> : null}
           </View>
         ) : null}
         {description ? (

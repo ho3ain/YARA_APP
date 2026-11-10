@@ -14,6 +14,7 @@ import {
 } from "../catalog";
 import type { MedicationReference } from "../api";
 import {
+  HubNotice,
   HubRail,
   HubTabs,
   ProfessionalPreviewCard,
@@ -34,6 +35,8 @@ export function PersonalizedSection({
 }: {
   resource?: SectionResource<RecommendationPresentation>;
 }) {
+  if (resource.state === "unavailable" || resource.state === "empty")
+    return <HubNotice />;
   return (
     <ResourcePanel
       resource={resource}
@@ -69,25 +72,46 @@ export function RankingSection({
         }}
         prefix="ranking-tab"
       />
-      <ResourcePanel
-        resource={
-          resource ?? {
-            state: "unavailable",
-            message:
-              "رتبه‌بندی هنوز فعال نیست؛ امتیاز، محبوبیت یا ترتیب برتری ساختگی نمایش داده نمی‌شود.",
-          }
-        }
-        max={5}
-        icon="Trophy"
-        emptyTitle={`هنوز فهرستی برای «${tab}» نداریم`}
-        render={(item) => (
-          <ProfessionalPreviewCard
-            key={item.id}
-            profile={item}
-            onPress={() => onProfile(item.id)}
-          />
-        )}
-      />
+      {!resource ||
+      resource.state === "unavailable" ||
+      resource.state === "empty" ||
+      (resource.state === "ready" && !resource.items.length) ? (
+        <View
+          role="table"
+          testID="ranking-empty-table"
+          accessibilityLabel={`جدول ${tab}؛ هنوز داده‌ای برای نمایش وجود ندارد`}
+          style={s.emptyTable}
+        >
+          {[0, 1, 2].map((index) => (
+            <View
+              key={index}
+              role="row"
+              testID={`ranking-empty-row-${index}`}
+              style={[s.notice, s.emptyTableRow]}
+            >
+              <View role="cell">
+                <AppText variant="captionMd" color="tertiary" align="center">
+                  —
+                </AppText>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <ResourcePanel
+          resource={resource}
+          max={5}
+          icon="Trophy"
+          emptyTitle={`هنوز فهرستی برای «${tab}» نداریم`}
+          render={(item) => (
+            <ProfessionalPreviewCard
+              key={item.id}
+              profile={item}
+              onPress={() => onProfile(item.id)}
+            />
+          )}
+        />
+      )}
     </View>
   );
 }

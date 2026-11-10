@@ -1,12 +1,11 @@
 import React, { useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { useProfessionalDirectory } from "@/src/features/professionals/hooks";
 import { Routes } from "@/src/navigation/routes";
@@ -21,7 +20,6 @@ import {
 import { openDoctorArea, openHubAction, openHubProfile } from "../navigation";
 import { HubFilters, type AppliedHubFilters } from "../components/HubFilters";
 import {
-  HubRail,
   CampaignCard,
   HubEmpty,
   HubFailure,
@@ -76,10 +74,9 @@ function DoctorHubBody({ navigation }: Props) {
   const content: Record<string, React.ReactNode> = {
     search: (
       <View style={s.stack}>
-        <AppText variant="bodySm" color="secondary" align="right">
-          از آشنایی با پزشک تا انتخاب مسیر مراقبت
-        </AppText>
         <SearchField
+          appearance="hub"
+          inputSize="sm"
           testID="hub-search"
           accessibilityLabel="جست‌وجوی پزشک یا تخصص"
           value={search}
@@ -97,9 +94,6 @@ function DoctorHubBody({ navigation }: Props) {
           onOpen={() => setSheet(true)}
           onClose={() => setSheet(false)}
         />
-        <AppText variant="captionSm" color="secondary" align="right">
-          نام و عنوان حرفه‌ای؛ تخصص با نام دقیق حوزهٔ ثبت‌شده.
-        </AppText>
         {hasSearch ? (
           results.isPending ? (
             <HubSkeleton />
@@ -137,7 +131,9 @@ function DoctorHubBody({ navigation }: Props) {
         ) : (
           <Button
             title="مشاهدهٔ همهٔ پزشکان"
-            variant="outline"
+            variant="ghost"
+            size="sm"
+            style={s.elevatedControl}
             onPress={() => openHubAction("doctorDirectory")}
           />
         )}
@@ -153,57 +149,22 @@ function DoctorHubBody({ navigation }: Props) {
     sponsored: <CampaignCard kind="doctor" />,
     services: (
       <View style={s.stack}>
-        <AppText variant="captionMd" color="secondary" align="right">
-          خدمات درمانی پزشک هنوز فعال نیستند؛ مشاهدهٔ پروفایل‌ها مستقل و در
-          دسترس است.
-        </AppText>
-        <HubRail
-          items={MEDICAL_SERVICES}
-          itemKey={(service) => service.id}
-          renderItem={(service, index) => (
-            <Card
-              variant="outlined"
-              style={[s.stack, { width: 264 }]}
-              testID={`medical-service-${service.id}`}
-            >
-              <AppIcon name={service.icon} size={32} />
-              <AppText variant="headingSm" weight="bold" align="right">
-                {service.title}
-              </AppText>
-              <AppText variant="bodySm" color="secondary" align="right">
-                {service.description}
-              </AppText>
-              {index === 0 ? (
-                <View style={s.wrap}>
-                  {["متنی", "صوتی", "تصویری"].map((label) => (
-                    <Button
-                      key={label}
-                      title={label}
-                      variant="outline"
-                      size="sm"
-                      disabled
-                    />
-                  ))}
-                </View>
-              ) : null}
-              <AppText variant="captionMd" color="secondary" align="right">
-                {service.reason}
-              </AppText>
-              <Button
-                title={
-                  index === 0
-                    ? "انتخاب نوع مشاوره"
-                    : index === 1
-                      ? "رزرو نوبت"
-                      : "درخواست ویزیت در منزل"
-                }
-                variant="outline"
-                leftIcon="LockKeyhole"
-                disabled
-              />
-            </Card>
-          )}
-        />
+        {MEDICAL_SERVICES.map((service) => (
+          <Pressable
+            disabled
+            accessibilityRole="button"
+            key={service.id}
+            testID={`medical-service-${service.id}`}
+            accessibilityState={{ disabled: true }}
+            accessibilityLabel={`${service.title}، ${service.reason}`}
+            style={s.medicalRow}
+          >
+            <AppIcon name={service.icon} size={24} />
+            <AppText variant="bodySm" weight="semibold" align="right">
+              {service.title}
+            </AppText>
+          </Pressable>
+        ))}
       </View>
     ),
     leaderboard: <RankingSection kind="doctor" onProfile={openHubProfile} />,
@@ -354,6 +315,7 @@ function DoctorHubBody({ navigation }: Props) {
     <Screen contentPadding={0}>
       <Header
         title="خدمات پزشک"
+        titleVariant="headingSm"
         showBack
         onBackPress={() => navigation.goBack()}
         align="center"

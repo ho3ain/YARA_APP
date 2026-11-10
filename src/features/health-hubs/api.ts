@@ -207,3 +207,55 @@ export async function discoverDoctors(
       a.page * a.limit < a.total || Boolean(b && b.page * b.limit < b.total),
   };
 }
+
+export type DirectoryOptionKind = "city" | "specialty";
+export type DirectoryOption = { key: string; label: string; value: string };
+/** Curated DB vocabulary only; never infer a taxonomy from public profile text. */
+export async function directoryOptions(
+  kind: DirectoryOptionKind,
+  page: number,
+  signal?: AbortSignal,
+) {
+  const { data: v } = await apiClient.get<unknown>(
+    "/professionals/filter-options",
+    { params: { kind, page, limit: 100 }, signal },
+  );
+  if (
+    !record(v) ||
+    !Array.isArray(v.items) ||
+    !Number.isInteger(v.total) ||
+    Number(v.total) < 0 ||
+    v.page !== page ||
+    v.limit !== 100 ||
+    typeof v.hasMore !== "boolean" ||
+    v.hasMore !== page * 100 < Number(v.total)
+  )
+    return invalid();
+  const seen = new Set<string>();
+  const items: DirectoryOption[] = v.items.map((row: unknown) => {
+    if (
+      !record(row) ||
+      typeof row.key !== "string" ||
+      !row.key.trim() ||
+      row.key.length > 100 ||
+      seen.has(row.key) ||
+      typeof row.label !== "string" ||
+      !row.label.trim() ||
+      row.label.length > 120 ||
+      typeof row.value !== "string" ||
+      !row.value.trim() ||
+      row.value.length > (kind === "specialty" ? 80 : 100)
+    )
+      return invalid();
+    seen.add(row.key);
+    return { key: row.key, label: row.label, value: row.value };
+  });
+  if (items.length > 100 || Number(v.total) < items.length) return invalid();
+  return {
+    items,
+    total: Number(v.total),
+    page,
+    limit: 100,
+    hasMore: v.hasMore,
+  };
+}

@@ -1,6 +1,7 @@
 import { apiClient } from "@/src/lib/api/client";
 import { getProfessionals } from "@/src/features/professionals/api";
 import {
+  directoryOptions,
   discoverDoctors,
   listPharmacies,
   medicationInteractions,
@@ -187,5 +188,60 @@ describe("Existing read-only hub API adapters", () => {
       1,
       undefined,
     );
+  });
+});
+
+describe("controlled DB filter options", () => {
+  it("reads a bounded projection and drops unknown fields", async () => {
+    get.mockResolvedValueOnce({
+      data: {
+        items: [
+          {
+            key: "test",
+            label: "شهر آزمون",
+            value: "شهر آزمون",
+            owner: "private",
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 100,
+        hasMore: false,
+      },
+    });
+    expect(await directoryOptions("city", 1)).toEqual({
+      items: [{ key: "test", label: "شهر آزمون", value: "شهر آزمون" }],
+      total: 1,
+      page: 1,
+      limit: 100,
+      hasMore: false,
+    });
+    expect(get).toHaveBeenCalledWith("/professionals/filter-options", {
+      params: { kind: "city", page: 1, limit: 100 },
+      signal: undefined,
+    });
+  });
+  it.each([
+    { items: [], total: 0, page: 1, limit: 100, hasMore: true },
+    {
+      items: [{ key: "x", label: "", value: "x" }],
+      total: 1,
+      page: 1,
+      limit: 100,
+      hasMore: false,
+    },
+    {
+      items: [
+        { key: "x", label: "x", value: "x" },
+        { key: "x", label: "x", value: "x" },
+      ],
+      total: 2,
+      page: 1,
+      limit: 100,
+      hasMore: false,
+    },
+  ])("fails closed for malformed options", async (data) => {
+    get.mockResolvedValueOnce({ data });
+    await expect(directoryOptions("city", 1)).rejects.toThrow();
   });
 });

@@ -1,3 +1,5 @@
+import { AnimatedStateSurface } from "@/src/components/motion/AnimatedStateSurface";
+import { softSurfaceShadow } from "@/src/theme/surfaceShadow";
 import React, { useMemo, useState } from "react";
 import { FlatList, Image, Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
@@ -41,29 +43,30 @@ export function HubSectionView({
   const s = useHubStyles();
   return (
     <View testID={`hub-section-${section.id}`} style={s.section}>
-      <View style={s.sectionHeading}>
-        <View style={s.titleRow}>
-          <AppIcon name={section.icon} size={19} />
-          <AppText
-            variant="headingSm"
-            weight="bold"
-            align="right"
-            accessibilityRole="header"
-            style={s.flex}
-          >
-            {section.title}
-          </AppText>
+      {!["search", "quickActions", "services"].includes(section.id) ? (
+        <View style={s.sectionHeading}>
+          <View style={s.titleRow}>
+            <AppText
+              variant="bodyMd"
+              weight="semibold"
+              align="right"
+              accessibilityRole="header"
+              style={s.flex}
+            >
+              {section.title}
+            </AppText>
+          </View>
+          {action || actionDisabled ? (
+            <Button
+              title={actionLabel}
+              variant="ghost"
+              size="sm"
+              disabled={actionDisabled}
+              onPress={action}
+            />
+          ) : null}
         </View>
-        {action || actionDisabled ? (
-          <Button
-            title={actionLabel}
-            variant="ghost"
-            size="sm"
-            disabled={actionDisabled}
-            onPress={action}
-          />
-        ) : null}
-      </View>
+      ) : null}
       {children}
     </View>
   );
@@ -85,7 +88,7 @@ export function HubEmpty({
 }) {
   const s = useHubStyles();
   return (
-    <Card variant="outlined" style={s.empty}>
+    <Card variant="elevated" style={s.empty}>
       <View style={s.emptyRow}>
         <View style={s.iconWell}>
           <AppIcon name={icon} size={22} />
@@ -127,7 +130,7 @@ export function HubSkeleton({ count = 2 }: { count?: number }) {
       accessibilityState={{ busy: true }}
     >
       {Array.from({ length: count }, (_, i) => (
-        <Card key={i} variant="outlined" style={s.emptyRow}>
+        <Card key={i} variant="elevated" style={s.emptyRow}>
           <SkeletonBlock width={48} height={48} round />
           <View style={s.flex}>
             <SkeletonText lines={2} />
@@ -204,36 +207,81 @@ export function HubTabs({
   onChange: (value: string) => void;
   prefix: string;
 }) {
-  const s = useHubStyles();
-  const theme = useAppTheme();
   return (
     <HubRail
       items={labels}
       tablist
       itemKey={(label) => label}
       renderItem={(label, index) => (
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: value === label }}
-          accessibilityLabel={label}
-          testID={`${prefix}-${index}`}
+        <HubTab
+          label={label}
+          selected={value === label}
           onPress={() => onChange(label)}
-          style={[s.tab, value === label && s.selectedTab]}
-        >
-          <AppText
-            variant="labelSm"
-            style={{
-              color:
-                value === label
-                  ? theme.colors.action.primary
-                  : theme.colors.text.secondary,
-            }}
-          >
-            {label}
-          </AppText>
-        </Pressable>
+          testID={`${prefix}-${index}`}
+        />
       )}
     />
+  );
+}
+function HubTab({
+  label,
+  selected,
+  onPress,
+  testID,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const theme = useAppTheme();
+  const s = useHubStyles();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      aria-selected={selected}
+      onPress={onPress}
+      style={{
+        minHeight: theme.accessibility.touchTarget,
+        justifyContent: "center",
+      }}
+    >
+      <AnimatedStateSurface
+        active={selected}
+        inactiveColor={theme.colors.background.surface}
+        activeColor={theme.colors.action.primarySoft}
+        style={s.compactPill}
+      >
+        <AppText
+          variant="captionSm"
+          weight={selected ? "semibold" : "regular"}
+          style={{
+            color: selected
+              ? theme.colors.action.primary
+              : theme.colors.text.secondary,
+          }}
+        >
+          {label}
+        </AppText>
+      </AnimatedStateSurface>
+    </Pressable>
+  );
+}
+export function HubNotice({
+  text = "هنوز چیزی برای نمایش وجود ندارد.",
+}: {
+  text?: string;
+}) {
+  const s = useHubStyles();
+  return (
+    <View style={s.notice}>
+      <AppText variant="bodySm" color="secondary" align="center">
+        {text}
+      </AppText>
+    </View>
   );
 }
 export function QuickActionGrid({
@@ -261,9 +309,13 @@ export function QuickActionGrid({
             onPress={() => {
               if (enabled && item.action) onAction(item.action);
             }}
-            style={({ pressed }) => [s.quick, pressed && s.pressed]}
+            style={({ pressed }) => [
+              s.quick,
+              !enabled && s.unavailableQuick,
+              pressed && s.pressed,
+            ]}
           >
-            <View style={[s.quickIcon, !enabled && s.disabledWell]}>
+            <View style={s.quickIcon}>
               <AppIcon
                 name={item.icon}
                 size={24}
@@ -276,9 +328,6 @@ export function QuickActionGrid({
             </View>
             <AppText variant="bodySm" weight="semibold" align="center">
               {item.title}
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="center">
-              {item.description}
             </AppText>
             <View style={s.quickStatus}>
               <AppIcon
@@ -317,9 +366,11 @@ export function ProfessionalPreviewCard({
   };
 }) {
   const s = useHubStyles();
+  const theme = useAppTheme();
   return (
     <Card
-      variant="outlined"
+      variant="elevated"
+      style={softSurfaceShadow(theme)}
       interactive
       onPress={onPress}
       accessibilityLabel={`مشاهده پروفایل ${profile.display_name}`}
@@ -404,7 +455,7 @@ export function ProductCard({
   const theme = useAppTheme();
   return (
     <Card
-      variant="outlined"
+      variant="elevated"
       style={s.product}
       testID={`hub-product-${item.medication_id}`}
     >
@@ -568,7 +619,7 @@ export function RecommendationCard({
 }) {
   const s = useHubStyles();
   return (
-    <Card variant="outlined" style={s.stack}>
+    <Card variant="elevated" style={s.stack}>
       <AppText variant="bodyMd" weight="semibold" align="right">
         {item.title}
       </AppText>
@@ -639,8 +690,9 @@ export function CampaignCard({
     campaign.onAction
       ? campaign
       : undefined;
+  if (!approvedCampaign) return <HubNotice />;
   return (
-    <Card variant="outlined" style={s.campaign} testID="hub-campaign">
+    <Card variant="elevated" style={s.campaign} testID="hub-campaign">
       <View style={s.sectionHeading}>
         <Chip label="Sponsored · تبلیغات" size="sm" variant="neutral" />
         <AppIcon
@@ -720,7 +772,7 @@ const stylesFor = (t: AppTheme) =>
     flex: { flex: 1, minWidth: 0 },
     stack: { gap: t.spacing.md },
     smallGap: { marginTop: t.spacing.xs },
-    empty: { gap: t.spacing.sm },
+    empty: { gap: t.spacing.sm, ...softSurfaceShadow(t) },
     emptyRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -750,8 +802,8 @@ const stylesFor = (t: AppTheme) =>
       justifyContent: "center",
       borderRadius: t.radius.pill,
       backgroundColor: t.colors.background.surface,
-      borderWidth: 1,
-      borderColor: t.colors.border.primary,
+      borderWidth: 0,
+      ...softSurfaceShadow(t),
     },
     selectedTab: {
       backgroundColor: t.colors.action.primarySoft,
@@ -771,12 +823,53 @@ const stylesFor = (t: AppTheme) =>
       gap: t.spacing.sm,
       borderRadius: t.radius.lg,
       backgroundColor: t.colors.background.surface,
+      ...softSurfaceShadow(t),
+    },
+    unavailableQuick: { backgroundColor: t.colors.action.primarySoft },
+    compactPill: {
+      minHeight: 32,
+      paddingHorizontal: t.spacing.sm,
+      paddingVertical: t.spacing.xs,
+      borderRadius: t.radius.pill,
+      ...softSurfaceShadow(t),
+    },
+    notice: {
+      padding: t.spacing.lg,
+      minHeight: 88,
+      justifyContent: "center",
+      borderRadius: t.radius.lg,
+      backgroundColor: t.colors.background.surface,
+      ...softSurfaceShadow(t),
+    },
+    elevatedControl: {
+      minHeight: t.accessibility.touchTarget,
+      borderWidth: 0,
+      backgroundColor: t.colors.background.surface,
+      ...softSurfaceShadow(t),
+    },
+    emptyTable: { borderRadius: t.radius.lg, overflow: "hidden" },
+    emptyTableRow: {
+      minHeight: 56,
+      borderRadius: 0,
+      marginBottom: t.spacing.xs,
+      shadowOpacity: 0,
+      elevation: 0,
+    },
+    medicalRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: t.spacing.md,
+      minHeight: 64,
+      paddingHorizontal: t.spacing.lg,
+      paddingVertical: t.spacing.md,
+      borderRadius: t.radius.lg,
+      backgroundColor: t.colors.background.surface,
+      ...softSurfaceShadow(t),
     },
     quickIcon: {
       height: 48,
       width: 48,
       borderRadius: t.radius.lg,
-      backgroundColor: t.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -791,7 +884,7 @@ const stylesFor = (t: AppTheme) =>
       paddingTop: t.spacing.xs,
     },
     pressed: { opacity: t.motion.pressed.opacity },
-    product: { gap: t.spacing.sm },
+    product: { gap: t.spacing.sm, ...softSurfaceShadow(t) },
     productTop: {
       flexDirection: "row",
       alignItems: "flex-start",

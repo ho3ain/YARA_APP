@@ -52,35 +52,17 @@ try {
   const page = await context.newPage();
   await page.goto(`${origin}/?view=doctor`, { waitUntil: "networkidle" });
   await page.getByTestId("hub-all-filters").click();
-  await page
-    .getByTestId("filter-city")
-    .fill("شهر خیلی طولانی برای آزمون خوانایی ".repeat(3).slice(0, 100));
-  await page.getByTestId("apply-hub-filters").click();
-  if (
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth + 1,
-    )
-  )
-    throw Error("Long applied filter overflows viewport");
-  await page.getByTestId("hub-all-filters").click();
-  await page.getByTestId("filter-specialty").focus();
+  await page.getByTestId("filter-city").click();
+  await page.getByTestId("reference-option-qa-city").click();
+  await page.getByTestId("filter-specialty").click();
   const tabs = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     await page.keyboard.press("Tab");
     tabs.push(
-      await page.evaluate(() => {
-        const el = document.activeElement;
-        return {
-          testID: el?.getAttribute("data-testid"),
-          label: el?.getAttribute("aria-label"),
-          role: el?.getAttribute("role"),
-          visible: Boolean(
-            el &&
-            el.getBoundingClientRect().width &&
-            el.getBoundingClientRect().height,
-          ),
-        };
-      }),
+      await page.evaluate(() => ({
+        label: document.activeElement?.getAttribute("aria-label"),
+        role: document.activeElement?.getAttribute("role"),
+      })),
     );
   }
   const result = await new AxeBuilder({ page })

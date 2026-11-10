@@ -23,6 +23,7 @@ import { PharmacyHubScreen } from "./screens/PharmacyHubScreen";
 import { StoreScreen } from "./screens/StoreScreen";
 import { MedicationInfoScreen } from "./screens/MedicationInfoScreen";
 import { PharmacyDirectoryScreen } from "./screens/PharmacyDirectoryScreen";
+import { HubOptionPicker } from "./components/HubOptionPicker";
 import { HubFilters } from "./components/HubFilters";
 import { ResourcePanel, ProductCard, CampaignCard } from "./components/HubUI";
 import {
@@ -46,6 +47,7 @@ let mockQuery: Record<string, unknown>;
 let mockTrusted: Record<string, unknown>;
 let mockRecent: Record<string, unknown>;
 let mockPatient = true;
+let mockCanReadCatalog = true;
 let mockUserId = "qa-owner";
 const mockRefetch = jest.fn();
 const mockNext = jest.fn();
@@ -63,10 +65,24 @@ jest.mock("./hooks", () => ({
   useHubIdentity: () => ({
     userId: mockUserId,
     isPatient: mockPatient,
-    canReadCatalog: true,
+    canReadCatalog: mockCanReadCatalog,
     canReadPharmacies: true,
   }),
   useMedicationCatalog: () => mockQuery,
+  useDirectoryOptions: (kind: string) => ({
+    ...state(),
+    data: {
+      pages: [
+        {
+          items: [
+            kind === "city"
+              ? { key: "test-city", label: "شهر آزمون", value: "شهر آزمون" }
+              : { key: "test-specialty", label: "قلب", value: "قلب" },
+          ],
+        },
+      ],
+    },
+  }),
   usePharmacyDirectory: () => mockQuery,
   useMedicationReference: () => mockDetail,
   useDrugInteractions: (id: string, enabled: boolean) => {
@@ -130,6 +146,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockTheme = lightTheme;
   mockPatient = true;
+  mockCanReadCatalog = true;
   mockUserId = "qa-owner";
   mockQuery = state();
   mockTrusted = state();
@@ -265,7 +282,7 @@ describe("Frozen hub structure and truthful states", () => {
     expect(mockAction).not.toHaveBeenCalled();
     expect(screen.getByText("دریافت نظر تخصصی دوم")).toBeTruthy();
   });
-  it("renders three distinct disabled medical services including all consultation modalities", () => {
+  it("renders three non-scrolling icon/title medical rows without extra workflow controls", () => {
     const root = render(<DoctorHubScreen {...doctorProps()} />);
     const list = root
       .UNSAFE_getAllByType(FlatList)
@@ -277,14 +294,10 @@ describe("Frozen hub structure and truthful states", () => {
     const row = list.props.renderItem({ item: DOCTOR_SECTIONS[4], index: 4 });
     const section = render(row);
     expect(section.getAllByTestId(/^medical-service-/)).toHaveLength(3);
-    for (const title of [
-      "متنی",
-      "صوتی",
-      "تصویری",
-      "رزرو نوبت",
-      "درخواست ویزیت در منزل",
-    ])
-      expect(section.getAllByText(title).length).toBeGreaterThan(0);
+    for (const title of ["مشاوره پزشکی", "رزرو نوبت", "ویزیت در منزل"])
+      expect(section.getByText(title)).toBeTruthy();
+    expect(section.queryByText("متنی")).toBeNull();
+    expect(section.queryByText("انتخاب نوع مشاوره")).toBeNull();
   });
   it("applies doctor search and clears the canonical search field", () => {
     render(<DoctorHubScreen {...doctorProps()} />);
@@ -368,8 +381,11 @@ describe("Frozen hub structure and truthful states", () => {
         onClose={onClose}
       />,
     );
-    fireEvent.changeText(screen.getByTestId("filter-city"), "شهر آزمون");
-    fireEvent.changeText(screen.getByTestId("filter-specialty"), "قلب");
+    expect(screen.queryByTestId("sheet-close")).toBeNull();
+    fireEvent.press(screen.getByTestId("filter-city"));
+    fireEvent.press(screen.getByTestId("reference-option-test-city"));
+    fireEvent.press(screen.getByTestId("filter-specialty"));
+    fireEvent.press(screen.getByTestId("reference-option-test-specialty"));
     view.rerender(
       <HubFilters
         kind="doctor"
@@ -390,7 +406,7 @@ describe("Frozen hub structure and truthful states", () => {
         onClose={onClose}
       />,
     );
-    expect(screen.getByTestId("filter-city").props.value).toBe("شهر آزمون");
+    expect(screen.getByText("شهر آزمون")).toBeTruthy();
     fireEvent.press(screen.getByTestId("apply-hub-filters"));
     expect(onChange).toHaveBeenCalledWith({
       city: "شهر آزمون",
@@ -418,9 +434,12 @@ describe("Frozen hub structure and truthful states", () => {
   it("limits ranking to five and switches UI tabs without making up rankings", () => {
     render(<RankingSection kind="doctor" onProfile={mockProfile} />);
     fireEvent.press(screen.getByTestId("ranking-tab-1"));
+    expect(screen.getAllByTestId(/^ranking-empty-row-/)).toHaveLength(3);
     expect(
-      screen.getByText("هنوز فهرستی برای «فعال‌ترین» نداریم"),
-    ).toBeTruthy();
+      screen.getByTestId("ranking-tab-1").props.accessibilityState,
+    ).toMatchObject({
+      selected: true,
+    });
     expect(mockProfile).not.toHaveBeenCalled();
   });
   it("renders at most five real leaderboard rows when a future valid source is provided", () => {
@@ -687,4 +706,32 @@ describe("Frozen hub structure and truthful states", () => {
       expect(screen.getByTestId(testID).props.value).toBe("");
     },
   );
+  it("uses wizard-sized heading and removes search/quick/services section headings", () => {
+    render(<DoctorHubScreen {...doctorProps()} />);
+    expect(screen.getByText("خدمات پزشک")).toHaveStyle({ fontSize: 18 });
+    for (const id of ["search", "quickActions", "services"])
+      expect(
+        screen.queryByText(DOCTOR_SECTIONS.find((s) => s.id === id)!.title),
+      ).toBeNull();
+    expect(screen.queryByText(DOCTOR_ACTIONS[0].description)).toBeNull();
+    expect(
+      screen.getAllByText("هنوز چیزی برای نمایش وجود ندارد."),
+    ).toHaveLength(2);
+  });
+  it("shows radio checked semantics on an actual reference option, without text entry", () => {
+    render(<HubOptionPicker kind="city" onSelect={jest.fn()} />);
+    expect(
+      screen.getByTestId("reference-option-test-city").props.accessibilityState
+        .checked,
+    ).toBe(false);
+  });
+  it("does not leave a disallowed brand picker in an infinite pending state", () => {
+    mockCanReadCatalog = false;
+    mockQuery = { ...state(), isPending: true, data: undefined };
+    render(<HubOptionPicker kind="brand" onSelect={jest.fn()} />);
+    expect(
+      screen.getByText("فهرست برندها برای این نقش در دسترس نیست."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("در حال دریافت اطلاعات")).toBeNull();
+  });
 });

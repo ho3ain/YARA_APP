@@ -86,6 +86,30 @@ createServer(async (req, res) => {
         limit: 20,
       });
     }
+    // Explicit synthetic QA vocabulary, never a production seed or fallback.
+    if (url.pathname === "/professionals/filter-options") {
+      const kind = url.searchParams.get("kind");
+      const page = Number(url.searchParams.get("page") || 1);
+      const items =
+        state === "empty" || page > 1
+          ? []
+          : [
+              kind === "city"
+                ? { key: "qa-city", label: "شهر نمایشی", value: "شهر نمایشی" }
+                : {
+                    key: "qa-specialty",
+                    label: "مراقبت اولیه",
+                    value: "مراقبت اولیه",
+                  },
+            ];
+      return send({
+        items,
+        total: state === "empty" ? 0 : 1,
+        page,
+        limit: 100,
+        hasMore: false,
+      });
+    }
     const match = url.pathname.match(
       /^\/professionals\/([^/]+)(?:\/media\/(avatar|banner))?$/,
     );

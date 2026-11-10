@@ -83,10 +83,9 @@ function PharmacyHubBody({ navigation }: Props) {
   const content: Record<string, React.ReactNode> = {
     search: (
       <View style={s.stack}>
-        <AppText variant="bodySm" color="secondary" align="right">
-          کشف دارو، محصولات سلامت و خدمات داروسازی
-        </AppText>
         <SearchField
+          appearance="hub"
+          inputSize="sm"
           testID="hub-search"
           accessibilityLabel="جست‌وجوی دارو و محصول"
           value={search}
@@ -103,10 +102,7 @@ function PharmacyHubBody({ navigation }: Props) {
           onOpen={() => setSheet(true)}
           onClose={() => setSheet(false)}
         />
-        <AppText variant="captionSm" color="secondary" align="right">
-          فعلاً کاتالوگ مرجع دارو قابل جست‌وجو است؛ قیمت، موجودی، کد محصول و
-          خرید هنوز فعال نیستند.
-        </AppText>
+
         {hasSearch ? (
           !canReadCatalog ? (
             <HubEmpty title="جست‌وجوی کاتالوگ برای این نقش در دسترس نیست" />
@@ -150,7 +146,7 @@ function PharmacyHubBody({ navigation }: Props) {
             />
           )
         ) : null}
-        <Card variant="outlined" style={s.stack}>
+        <Card variant="elevated" style={[s.stack, s.notice]}>
           <View style={s.emptyRow}>
             <AppIcon name="ShoppingBag" size={32} />
             <View style={s.flex}>
@@ -293,6 +289,7 @@ function PharmacyHubBody({ navigation }: Props) {
     <Screen contentPadding={0}>
       <Header
         title="خدمات داروساز"
+        titleVariant="headingSm"
         showBack
         onBackPress={() => navigation.goBack()}
         align="center"

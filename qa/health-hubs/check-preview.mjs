@@ -136,14 +136,20 @@ try {
       .first()
       .waitFor();
     await page.getByTestId("hub-all-filters").click();
-    await page.getByTestId("filter-city").fill("شهر نمایشی");
-    await page.getByTestId("filter-specialty").fill("مراقبت اولیه");
+    await page.getByTestId("filter-city").click();
+    await page.getByTestId("reference-option-qa-city").click();
+    await page.getByTestId("filter-specialty").click();
+    await page.getByTestId("reference-option-qa-specialty").click();
     await page.screenshot({
       path: path.join(artifacts, "doctor-filters-320.png"),
     });
-    await page.getByTestId("sheet-close").click();
+    await page.keyboard.press("Escape");
     await page.getByTestId("hub-all-filters").click();
-    if ((await page.getByTestId("filter-city").inputValue()) !== "شهر نمایشی")
+    if (
+      !(await page.getByTestId("filter-city").textContent()).includes(
+        "شهر نمایشی",
+      )
+    )
       throw Error("Lost filter draft");
     await page.getByTestId("apply-hub-filters").click();
     await page.getByTestId("remove-filter-city").waitFor();
@@ -204,7 +210,10 @@ try {
     await page.getByTestId("hub-search").fill("داروی نمایشی");
     await page.getByTestId(/^hub-product-/).waitFor();
     await page.getByTestId("hub-all-filters").click();
-    await page.getByTestId("filter-brand").fill("برند آزمایشی");
+    await page.getByTestId("filter-brand").click();
+    await page
+      .getByRole("radio", { name: "برند آزمایشی", exact: true })
+      .click();
     await page.getByTestId("apply-hub-filters").click();
     await page
       .getByRole("button", { name: "نمایش همهٔ نتایج در فروشگاه", exact: true })

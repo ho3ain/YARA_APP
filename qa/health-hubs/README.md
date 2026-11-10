@@ -57,3 +57,17 @@ done
 ```
 
 The invalid origin is deliberate for build verification only; this is neither a deployment nor verification against a live API. Android/iOS export produces Hermes JS bundles, **not** signed APK/AAB/IPA artifacts or proof of device execution.
+
+## Visual refinement / controlled pickers
+
+The current filter sheet uses curated city/specialty radio choices instead of free text. Its fixture route is explicitly synthetic; it is **not** the pending user JSON or a production seed. Brand choices come from the received reference catalog. The accessibility sheet scenario now exercises a dynamic picker, not typing into obsolete fields.
+
+`?motion=on` opts this isolated entry into normal motion; the default remains reduced motion for stable screenshots.
+
+```sh
+PLAYWRIGHT_MODULE="$PWD/.arena/visual-tools/node_modules/playwright/index.mjs" \
+ARTIFACT_DIR=.arena/health-hubs-checks \
+node qa/health-hubs/check-refinement.mjs
+```
+
+The refinement script performs 26 checks, including header/input sizing, plain empty states, white/green quick actions, three medical rows fitting one viewport, an empty three-row ranking table, actual intermediate animation colors, reduced motion, and honest empty/error/retry picker states. Native screen-reader/device validation and live DB migration/import remain separate tasks.

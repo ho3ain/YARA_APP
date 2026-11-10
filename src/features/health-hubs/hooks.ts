@@ -4,6 +4,8 @@ import { useAuthStore } from "@/src/app/state/authStore";
 import { getProfessional } from "@/src/features/professionals/api";
 import { useRecentDoctors } from "./recentDoctors";
 import {
+  directoryOptions,
+  type DirectoryOptionKind,
   discoverDoctors,
   listPharmacies,
   medicationInteractions,
@@ -130,4 +132,21 @@ export function useRecentDoctorProfiles() {
     retry: () => queries.forEach((q) => void q.refetch()),
     clear: state.clear,
   };
+}
+
+/** Lazy reference lookup: no request until the user opens a concrete picker. */
+export function useDirectoryOptions(
+  kind: DirectoryOptionKind,
+  enabled: boolean,
+) {
+  return useInfiniteQuery({
+    queryKey: ["health-hubs", "directory-options", kind],
+    queryFn: ({ pageParam, signal }) =>
+      directoryOptions(kind, pageParam, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
 }

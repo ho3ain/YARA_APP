@@ -4,11 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { getProfessional } from "@/src/features/professionals/api";
 import {
+  directoryOptions,
   discoverDoctors,
   medicationInteractions,
   searchMedicationReferences,
 } from "./api";
 import {
+  useDirectoryOptions,
   useDebouncedText,
   useDoctorSearch,
   useDrugInteractions,
@@ -17,6 +19,7 @@ import {
 } from "./hooks";
 import { useRecentDoctors } from "./recentDoctors";
 jest.mock("./api", () => ({
+  directoryOptions: jest.fn(),
   discoverDoctors: jest.fn(),
   medicationInteractions: jest.fn(),
   searchMedicationReferences: jest.fn(),
@@ -149,4 +152,23 @@ it("does not expose a stale cached history profile after publication is withdraw
   await waitFor(() => expect(jest.mocked(getProfessional)).toHaveBeenCalled());
   await waitFor(() => expect(h.result.current.items).toEqual([]));
   expect(h.result.current.isError).toBe(false);
+});
+
+it("fetches curated options only on explicit picker opening", async () => {
+  jest.mocked(directoryOptions).mockResolvedValue({
+    items: [],
+    total: 0,
+    page: 1,
+    limit: 100,
+    hasMore: false,
+  });
+  const { wrapper } = setup();
+  const root = renderHook(
+    ({ enabled }: { enabled: boolean }) => useDirectoryOptions("city", enabled),
+    { initialProps: { enabled: false }, wrapper },
+  );
+  expect(directoryOptions).not.toHaveBeenCalled();
+  root.rerender({ enabled: true });
+  await waitFor(() => expect(root.result.current.isSuccess).toBe(true));
+  expect(directoryOptions).toHaveBeenCalledWith("city", 1, expect.anything());
 });

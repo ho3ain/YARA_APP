@@ -1,3 +1,5 @@
+import { AnimatedStateSurface } from "@/src/components/motion/AnimatedStateSurface";
+import { softSurfaceShadow } from "@/src/theme/surfaceShadow";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import React, { useState } from "react";
 import type { StyleProp, TextInputProps, ViewStyle } from "react-native";
@@ -14,6 +16,7 @@ type SearchFieldProps = TextInputProps & {
   cancelLabel?: string;
   /** Smaller search text for compact selectors; defaults to the shared body size. */
   inputSize?: "sm" | "md";
+  appearance?: "default" | "hub";
   containerStyle?: StyleProp<ViewStyle>;
 };
 
@@ -31,6 +34,7 @@ export function SearchField({
   onCancel,
   cancelLabel = "انصراف",
   inputSize = "md",
+  appearance = "default",
   containerStyle,
   onFocus,
   onBlur,
@@ -38,14 +42,30 @@ export function SearchField({
 }: SearchFieldProps) {
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
-
   const borderColor = focused
     ? theme.colors.border.focus
     : theme.colors.border.primary;
 
   return (
-    <View style={[{ flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.sm }, containerStyle]}>
-      <View
+    <View
+      style={[
+        {
+          flexDirection: "row-reverse",
+          alignItems: "center",
+          gap: theme.spacing.sm,
+        },
+        containerStyle,
+      ]}
+    >
+      <AnimatedStateSurface
+        active={focused && appearance === "hub"}
+        inactiveColor={theme.colors.background.surface}
+        activeColor={
+          appearance === "hub"
+            ? theme.colors.action.primarySoft
+            : theme.colors.background.surface
+        }
+        emphasizeShadow={appearance === "hub"}
         style={[
           {
             flex: 1,
@@ -59,12 +79,23 @@ export function SearchField({
             paddingHorizontal: theme.spacing.md,
             gap: theme.spacing.sm,
           },
+          appearance === "hub" && {
+            minHeight: 60,
+            borderWidth: 0,
+            borderRadius: theme.radius.lg,
+            ...softSurfaceShadow(theme),
+            shadowColor: theme.colors.action.primary,
+            shadowOffset: { width: 0, height: theme.spacing.xs },
+            shadowRadius: theme.spacing.md,
+          },
         ]}
       >
         <AppIcon
           name="Search"
           size={theme.icons.sm}
-          color={focused ? theme.colors.action.primary : theme.colors.text.tertiary}
+          color={
+            focused ? theme.colors.action.primary : theme.colors.text.tertiary
+          }
         />
         <TextInput
           {...props}
@@ -87,6 +118,9 @@ export function SearchField({
             fontSize: theme.typography.body[inputSize].fontSize,
             textAlign: "right",
             paddingVertical: theme.spacing.sm,
+            ...(appearance === "hub"
+              ? { outlineWidth: 0, outlineStyle: "solid" }
+              : {}),
           }}
         />
         {value.length > 0 ? (
@@ -102,10 +136,14 @@ export function SearchField({
               justifyContent: "center",
             }}
           >
-            <AppIcon name="CircleX" size={theme.icons.sm} color={theme.colors.text.tertiary} />
+            <AppIcon
+              name="CircleX"
+              size={theme.icons.sm}
+              color={theme.colors.text.tertiary}
+            />
           </Pressable>
         ) : null}
-      </View>
+      </AnimatedStateSurface>
 
       {onCancel ? (
         <Pressable

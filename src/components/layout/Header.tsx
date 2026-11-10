@@ -3,11 +3,12 @@ import React, { useMemo } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { I18nManager, StyleSheet, View } from "react-native";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
-import { AppText } from "@/src/components/ui/AppText";
+import { AppText, type AppTextVariant } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 
 type HeaderProps = {
   title?: string;
+  titleVariant?: AppTextVariant;
   subtitle?: string;
 
   /** Shows a back button on the left (RTL-aware). */
@@ -35,6 +36,7 @@ type HeaderProps = {
 
 export function Header({
   title,
+  titleVariant = "headingLg",
   subtitle,
   showBack = false,
   onBackPress,
@@ -87,14 +89,11 @@ export function Header({
 
         {/* Center: title + subtitle */}
         <View
-          style={[
-            styles.centerSlot,
-            align === "center" && styles.centerAlign,
-          ]}
+          style={[styles.centerSlot, align === "center" && styles.centerAlign]}
         >
           {hasTitle ? (
             <AppText
-              variant="headingLg"
+              variant={titleVariant}
               color="primary"
               align={align === "center" ? "center" : "left"}
               numberOfLines={1}
@@ -129,11 +128,7 @@ export function Header({
             />
           ) : null}
           {rightLabel ? (
-            <AppText
-              variant="labelMd"
-              color="primary"
-              onPress={onRightPress}
-            >
+            <AppText variant="labelMd" color="primary" onPress={onRightPress}>
               {rightLabel}
             </AppText>
           ) : null}
