@@ -33,6 +33,12 @@ export const linking: LinkingOptions<any> = {
           },
         },
       },
+      "Root.Professionals": {
+        screens: {
+          "Professionals.Directory": "professionals",
+          "Professionals.Profile": "professionals/:profileId",
+        },
+      },
       "Root.Consultation": {
         screens: {
           "Consultation.Home": "consultation",

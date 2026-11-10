@@ -18,7 +18,6 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Chip } from "@/src/components/ui/Chip";
 import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryRow";
 import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
@@ -279,11 +278,15 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
         >
           <HubSectionTitle title="ارتباط با متخصص" />
           <View style={styles.specialists}>
-            <View
-              style={[styles.specialistCard, styles.doctorCard]}
+            <Pressable
+              style={({ pressed }) => [
+                styles.specialistCard,
+                pressed && styles.pressed,
+              ]}
               testID="service-hub-doctor"
-              accessibilityLabel="ارتباط با پزشک؛ به‌زودی"
-              accessibilityState={{ disabled: true }}
+              accessibilityRole="button"
+              accessibilityLabel="مشاهدهٔ پزشکان و پروفایل حرفه‌ای"
+              onPress={() => openFeature("doctor_directory")}
             >
               <Image
                 source={doctorImage}
@@ -292,22 +295,34 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 accessible={false}
               />
               <AppText variant="bodyMd" weight="bold" align="right">
-                ارتباط با پزشک
+                پزشکان یارا
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                مشاوره و پیگیری درمان
+                معرفی و سوابق حرفه‌ای
               </AppText>
-              <Chip label="به‌زودی" size="sm" variant="neutral" />
-            </View>
+              <View style={styles.inlineLink}>
+                <AppText
+                  variant="labelSm"
+                  style={{ color: theme.colors.health.primary }}
+                >
+                  مشاهدهٔ پزشکان
+                </AppText>
+                <AppIcon
+                  name="ChevronLeft"
+                  size={theme.icons.sm}
+                  color={theme.colors.health.primary}
+                />
+              </View>
+            </Pressable>
             <Pressable
               testID="service-hub-pharmacist"
               accessibilityRole="button"
-              accessibilityLabel="ارتباط با داروساز، شروع مشاورهٔ دارویی"
+              accessibilityLabel="مشاهدهٔ داروسازان و پروفایل حرفه‌ای"
               style={({ pressed }) => [
                 styles.specialistCard,
                 pressed && styles.pressed,
               ]}
-              onPress={() => openFeature("pharmacist_new_request")}
+              onPress={() => openFeature("pharmacist_directory")}
             >
               <Image
                 source={pharmacistImage}
@@ -316,17 +331,17 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 accessible={false}
               />
               <AppText variant="bodyMd" weight="bold" align="right">
-                ارتباط با داروساز
+                داروسازان یارا
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                پرسش و راهنمایی دارویی
+                معرفی و حوزه‌های فعالیت
               </AppText>
               <View style={styles.inlineLink}>
                 <AppText
                   variant="labelSm"
                   style={{ color: theme.colors.health.primary }}
                 >
-                  شروع مشاوره
+                  مشاهدهٔ داروسازان
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"
@@ -723,7 +738,6 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
     },
-    doctorCard: { backgroundColor: theme.colors.background.tinted },
     portrait: {
       width: "100%",
       height: theme.spacing["6xl"] + theme.spacing.xxxl,

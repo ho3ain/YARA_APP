@@ -215,14 +215,15 @@ describe("Services home", () => {
     expect(screen.queryByTestId("service-hub-resume-cta")).toBeNull();
   });
 
-  it("shows two specialist cards, but only the real pharmacist route is actionable", () => {
+  it("opens both professional directories without enabling doctor booking", () => {
     render(<ServiceHubScreen />);
-    const doctor = screen.getByTestId("service-hub-doctor");
-    expect(doctor.props.accessibilityState).toEqual({ disabled: true });
-    expect(doctor.props.onPress).toBeUndefined();
+    fireEvent.press(screen.getByTestId("service-hub-doctor"));
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "doctor_directory" }),
+    );
     fireEvent.press(screen.getByTestId("service-hub-pharmacist"));
     expect(mockOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "pharmacist_new_request" }),
+      expect.objectContaining({ id: "pharmacist_directory" }),
     );
   });
 

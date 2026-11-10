@@ -31,7 +31,9 @@ describe("consultation deep links", () => {
     expect(consultation.screens?.[Routes.Consultation.CaseDetail]).toBe(
       "consultation/case/:caseId",
     );
-    expect(consultation.screens?.[Routes.Consultation.Home]).toBe("consultation");
+    expect(consultation.screens?.[Routes.Consultation.Home]).toBe(
+      "consultation",
+    );
   });
 
   it("keeps the pre-existing Today links untouched", () => {
@@ -40,5 +42,15 @@ describe("consultation deep links", () => {
     expect(today.screens?.[Routes.Today.ReminderDetail]).toBe(
       "today/reminder/:occurrenceId",
     );
+  });
+});
+
+describe("professional directory deep links", () => {
+  it("maps directory and individual profile under the mounted professionals flow", () => {
+    const professional = asNode(config.screens[Routes.Root.Professionals]);
+    expect(professional.screens).toEqual({
+      [Routes.Professionals.Directory]: "professionals",
+      [Routes.Professionals.Profile]: "professionals/:profileId",
+    });
   });
 });

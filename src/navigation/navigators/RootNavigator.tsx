@@ -55,6 +55,7 @@ import { CareNetworkStackNavigator } from "./CareNetworkStackNavigator";
 import { CompanionStackNavigator } from "./CompanionStackNavigator";
 import { ContentStackNavigator } from "./ContentStackNavigator";
 import { ConsultationStackNavigator } from "./ConsultationStackNavigator";
+import { ProfessionalsStackNavigator } from "./ProfessionalsStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -106,7 +107,10 @@ export function RootNavigator() {
       screenOptions={nativeStackScreenOptions}
     >
       {phase === "loading" ? (
-        <Stack.Screen name={Routes.Root.Loading} component={AuthLoadingScreen} />
+        <Stack.Screen
+          name={Routes.Root.Loading}
+          component={AuthLoadingScreen}
+        />
       ) : phase === "intro" ? (
         <Stack.Screen name={Routes.Root.Intro} component={IntroScreen} />
       ) : phase === "auth" ? (
@@ -118,7 +122,10 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Account}
             component={AccountStackNavigator}
-            initialParams={{ screen: Routes.Account.Onboarding, params: undefined }}
+            initialParams={{
+              screen: Routes.Account.Onboarding,
+              params: undefined,
+            }}
           />
           {/*
             Progress is mounted in both phases for one reason: the hub can be
@@ -142,7 +149,10 @@ export function RootNavigator() {
         </>
       ) : (
         <>
-          <Stack.Screen name={Routes.Root.Main} component={BottomTabsNavigator} />
+          <Stack.Screen
+            name={Routes.Root.Main}
+            component={BottomTabsNavigator}
+          />
           {/*
             The account stack is NOT mounted here: during "main" it is the
             Profile tab itself (see BottomTabsNavigator), so the hub, its edit
@@ -185,6 +195,11 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Consultation}
             component={ConsultationStackNavigator}
+          />
+          <Stack.Screen
+            name={Routes.Root.Professionals}
+            component={ProfessionalsStackNavigator}
+            options={{ headerShown: false }}
           />
         </>
       )}

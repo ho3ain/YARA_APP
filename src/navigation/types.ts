@@ -6,13 +6,7 @@ import { Routes } from "./routes";
 import type { CareRecipient } from "../features/treatment/components/CareRecipientSelector";
 
 export type MedicationType =
-  | "pill"
-  | "capsule"
-  | "syrup"
-  | "injection"
-  | "drop"
-  | "cream"
-  | "other";
+  "pill" | "capsule" | "syrup" | "injection" | "drop" | "cream" | "other";
 
 export type AuthStackParamList = {
   [Routes.Auth.Login]: undefined;
@@ -88,8 +82,7 @@ export type ProgressStackParamList = {
   [Routes.Progress.ExportPdf]: { patientId?: string } | undefined;
 
   [Routes.Progress.OnlineView]:
-    | { patientId?: string; openRedeem?: boolean }
-    | undefined;
+    { patientId?: string; openRedeem?: boolean } | undefined;
 
   /** Requires the code that was just redeemed — there is no session token. */
   [Routes.Progress.GrantedView]: { code: string };
@@ -237,7 +230,7 @@ export type TreatmentStackParamList = {
     isCustom?: boolean;
     recipientId?: string;
     recipientName?: string;
-    conditionState?: 'CATALOG' | 'PREFER_NOT_TO_SAY' | 'OTHER';
+    conditionState?: "CATALOG" | "PREFER_NOT_TO_SAY" | "OTHER";
     conditionId?: string;
     conditionCustom?: string;
     measurementDetails?: any;
@@ -352,6 +345,12 @@ export type ConsultationStackParamList = {
   [Routes.Consultation.Plans]: undefined;
 };
 
+export type ProfessionalsStackParamList = {
+  [Routes.Professionals.Directory]:
+    { role?: "doctor" | "pharmacist"; specialty?: string } | undefined;
+  [Routes.Professionals.Profile]: { profileId: string };
+};
+
 export type MainTabParamList = {
   [Routes.Tabs.Today]: NavigatorScreenParams<TodayStackParamList>;
   [Routes.Tabs.Support]: NavigatorScreenParams<SupportStackParamList>;
@@ -379,6 +378,8 @@ export type RootStackParamList = {
   [Routes.Root.Content]: NavigatorScreenParams<ContentStackParamList>;
   /** Consultation, opened ONLY from the Support tab gateway. */
   [Routes.Root.Consultation]: NavigatorScreenParams<ConsultationStackParamList>;
+  [Routes.Root
+    .Professionals]: NavigatorScreenParams<ProfessionalsStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 
@@ -402,4 +403,5 @@ export type GlobalRouteParamList = RootStackParamList &
   AccountStackParamList &
   CareNetworkStackParamList &
   CompanionStackParamList &
-  ConsultationStackParamList;
+  ConsultationStackParamList &
+  ProfessionalsStackParamList;

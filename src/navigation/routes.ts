@@ -55,6 +55,7 @@ export const Routes = {
     Content: "Root.Content",
     /** Consultation / commerce — opened ONLY from the Support tab gateway. */
     Consultation: "Root.Consultation",
+    Professionals: "Root.Professionals",
     Main: "Root.Main",
   },
 
@@ -65,6 +66,11 @@ export const Routes = {
     Support: "Tabs.Support",
     Treatment: "Tabs.Treatment",
     Profile: "Tabs.Profile",
+  },
+
+  Professionals: {
+    Directory: "Professionals.Directory",
+    Profile: "Professionals.Profile",
   },
 
   Auth: {

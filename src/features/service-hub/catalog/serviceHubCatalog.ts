@@ -21,11 +21,7 @@ import type { IconName } from "@/src/components/ui/AppIcon";
 import { Routes } from "@/src/navigation/routes";
 
 export type ServiceReadiness =
-  | "READY"
-  | "PARTIALLY_READY"
-  | "NOT_READY"
-  | "BLOCKED"
-  | "COMING_SOON";
+  "READY" | "PARTIALLY_READY" | "NOT_READY" | "BLOCKED" | "COMING_SOON";
 
 export type ServiceGroup =
   | "header"
@@ -108,8 +104,14 @@ const route = (
   params?: Record<string, unknown>,
 ): ServiceDestination => ({ kind: "route", route: r, params });
 
-const CONSULTATION_HOME = root(Routes.Root.Consultation, Routes.Consultation.Home);
-const CONSULTATION_CASES = root(Routes.Root.Consultation, Routes.Consultation.Cases);
+const CONSULTATION_HOME = root(
+  Routes.Root.Consultation,
+  Routes.Consultation.Home,
+);
+const CONSULTATION_CASES = root(
+  Routes.Root.Consultation,
+  Routes.Consultation.Cases,
+);
 const NEW_CASE = root(Routes.Root.Consultation, Routes.Consultation.NewCase);
 const PLANS = root(Routes.Root.Consultation, Routes.Consultation.Plans);
 const WALLET = root(Routes.Root.Consultation, Routes.Consultation.Wallet);
@@ -123,7 +125,7 @@ const SAVED_CONTENT = root(Routes.Root.Content, Routes.Content.Saved);
 const TREATMENT_HOME = route(Routes.Treatment.Home);
 
 const DOCTOR_BLOCK =
-  "خدمت پزشک طبق تصمیم مالک غیرفعال است (doctor_enabled=false)؛ در اپ مسیر/صفحهای برای پزشک پیادهسازی نشده است.";
+  "خدمت پزشک طبق تصمیم مالک غیرفعال است (doctor_enabled=false)؛ پروفایل عمومی مستقل است و نوبت‌دهی/مشاوره را فعال نمی‌کند.";
 const DOCTOR_PREREQ =
   "تصمیم مالک برای فعالسازی `doctor_consultation`، تعیین حق الزحمه، و پیادهسازی صفحات پزشک/نوبتدهی.";
 const STORE_PREREQ = "پیادهسازی فروشگاه، سبد خرید، سفارش و درگاه پرداخت.";
@@ -160,11 +162,18 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     destination: NOTIFICATIONS,
     boost: "unread",
   }),
-  F("header_pending", "درخواستهای نیازمند پیگیری", "ClipboardList", "header", "READY", {
-    description: "پروندههای مشاورهٔ در انتظار، از سرور.",
-    destination: CONSULTATION_CASES,
-    boost: "pending_cases",
-  }),
+  F(
+    "header_pending",
+    "درخواستهای نیازمند پیگیری",
+    "ClipboardList",
+    "header",
+    "READY",
+    {
+      description: "پروندههای مشاورهٔ در انتظار، از سرور.",
+      destination: CONSULTATION_CASES,
+      boost: "pending_cases",
+    },
+  ),
   F("header_pro_status", "وضعیت اشتراک", "Crown", "header", "PARTIALLY_READY", {
     description: "وضعیت Pro و سهمیه از سرور خوانده میشود؛ خرید فعال نیست.",
     reason: "قیمت و مدت پلنها هنوز تعیین نشدهاند.",
@@ -174,25 +183,46 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   }),
 
   // ── Quick Actions (2.2) ─────────────────────────────────────────────────
-  F("quick_pharmacist_consultation", "مشاوره با داروساز", "MessageCircle", "quick", "READY", {
-    description: "ثبت پرسش و ایجاد پروندهٔ واقعی مشاوره.",
-    destination: NEW_CASE,
-    priority: 1,
-  }),
-  F("quick_track_requests", "پیگیری درخواستها", "ClipboardList", "quick", "READY", {
-    description: "فهرست پروندهها و وضعیت واقعی آنها.",
-    destination: CONSULTATION_CASES,
-    priority: 2,
-    boost: "pending_cases",
-  }),
-  F("quick_refill_inventory", "بررسی تمدید دارو", "Pill", "quick", "PARTIALLY_READY", {
-    description: "مدیریت موجودی و آستانهٔ یادآوری دارو (دادهٔ محلی/سرور).",
-    reason: "ثبت درخواست تمدید نزد داروخانه در اپ پیادهسازی نشده است.",
-    prerequisite: "مسیر ثبت درخواست Refill و صف داروخانه.",
-    destination: { kind: "dynamic", key: "refill_inventory" },
-    priority: 3,
-    boost: "refill",
-  }),
+  F(
+    "quick_pharmacist_consultation",
+    "مشاوره با داروساز",
+    "MessageCircle",
+    "quick",
+    "READY",
+    {
+      description: "ثبت پرسش و ایجاد پروندهٔ واقعی مشاوره.",
+      destination: NEW_CASE,
+      priority: 1,
+    },
+  ),
+  F(
+    "quick_track_requests",
+    "پیگیری درخواستها",
+    "ClipboardList",
+    "quick",
+    "READY",
+    {
+      description: "فهرست پروندهها و وضعیت واقعی آنها.",
+      destination: CONSULTATION_CASES,
+      priority: 2,
+      boost: "pending_cases",
+    },
+  ),
+  F(
+    "quick_refill_inventory",
+    "بررسی تمدید دارو",
+    "Pill",
+    "quick",
+    "PARTIALLY_READY",
+    {
+      description: "مدیریت موجودی و آستانهٔ یادآوری دارو (دادهٔ محلی/سرور).",
+      reason: "ثبت درخواست تمدید نزد داروخانه در اپ پیادهسازی نشده است.",
+      prerequisite: "مسیر ثبت درخواست Refill و صف داروخانه.",
+      destination: { kind: "dynamic", key: "refill_inventory" },
+      priority: 3,
+      boost: "refill",
+    },
+  ),
   F("quick_pro", "مدیریت / مشاهدهٔ Pro", "Crown", "quick", "PARTIALLY_READY", {
     description: "مشاهدهٔ وضعیت، مزایا و پلنها؛ بدون خرید.",
     reason: "خرید/تمدید پرداختی تا تعیین قیمت و درگاه فعال نیست.",
@@ -218,18 +248,32 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     prerequisite: DOCTOR_PREREQ,
     priority: 90,
   }),
-  F("quick_doctor_communication", "ارتباط با پزشک", "Stethoscope", "quick", "BLOCKED", {
-    description: "گفتگو/ارتباط با پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    priority: 91,
-  }),
-  F("quick_health_store", "فروشگاه خدمات و محصولات", "ShoppingBag", "quick", "COMING_SOON", {
-    description: "ورود به فروشگاه سلامت.",
-    reason: "فروشگاه در این نسخه پیادهسازی نشده است.",
-    prerequisite: STORE_PREREQ,
-    priority: 92,
-  }),
+  F(
+    "quick_doctor_communication",
+    "ارتباط با پزشک",
+    "Stethoscope",
+    "quick",
+    "BLOCKED",
+    {
+      description: "گفتگو/ارتباط با پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      priority: 91,
+    },
+  ),
+  F(
+    "quick_health_store",
+    "فروشگاه خدمات و محصولات",
+    "ShoppingBag",
+    "quick",
+    "COMING_SOON",
+    {
+      description: "ورود به فروشگاه سلامت.",
+      reason: "فروشگاه در این نسخه پیادهسازی نشده است.",
+      prerequisite: STORE_PREREQ,
+      priority: 92,
+    },
+  ),
   F("quick_saved", "علاقه‌مندی‌ها", "Bookmark", "quick", "READY", {
     description: "مقالات ذخیرهشدهٔ واقعی.",
     destination: SAVED_CONTENT,
@@ -240,144 +284,292 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     destination: WALLET,
     priority: 8,
   }),
-  F("quick_help_center", "مرکز کمک و ارتباط", "MessagesSquare", "quick", "READY", {
-    description: "راهنما، اتصالها، تیکتها و کانالهای تماس.",
-    destination: HELP_CENTER,
-    priority: 9,
-  }),
+  F(
+    "quick_help_center",
+    "مرکز کمک و ارتباط",
+    "MessagesSquare",
+    "quick",
+    "READY",
+    {
+      description: "راهنما، اتصالها، تیکتها و کانالهای تماس.",
+      destination: HELP_CENTER,
+      priority: 9,
+    },
+  ),
 
   // ── Personalized Recommendations (2.3) ───────────────────────────────────
-  F("recommendations_engine", "پیشنهادهای شخصی", "Sparkles", "recommendations", "NOT_READY", {
-    description: "ساختار پیشنهادهای مبتنی بر وضعیت واقعی کاربر.",
-    reason: "موتور پیشنهاددهی پیادهسازی نشده؛ هیچ تشخیص پزشکی خودکار مجاز نیست.",
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("recommendation_refill_timing", "زمان بررسی تمدید دارو", "Clock", "recommendations", "NOT_READY", {
-    description: "پیشنهاد بررسی موجودی دارو در زمان مناسب.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("recommendation_appointment", "پیشنهاد رزرو یا پیگیری نوبت", "CalendarClock", "recommendations", "NOT_READY", {
-    description: "یادآوری نوبت یا پیشنهاد رزرو.",
-    reason: "نوبتدهی پیادهسازی نشده است.",
-    prerequisite: DOCTOR_PREREQ,
-  }),
-  F("recommendation_consultation", "پیشنهاد مشاوره با متخصص", "MessageSquareText", "recommendations", "NOT_READY", {
-    description: "پیشنهاد مشاورهٔ مرتبط.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("recommendation_continue_path", "ادامهٔ مسیر خدماتی نیمهتمام", "Route", "recommendations", "NOT_READY", {
-    description: "ادامهٔ مسیری که ناتمام مانده است.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("recommendation_pro", "پیشنهاد ارتقای تجربه با Pro", "Crown", "recommendations", "NOT_READY", {
-    description: "پیشنهاد تجاری مرتبط (جدا از هشدارهای سلامت).",
-    reason: ENGINE_PREREQ + " و " + PRO_PURCHASE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
+  F(
+    "recommendations_engine",
+    "پیشنهادهای شخصی",
+    "Sparkles",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "ساختار پیشنهادهای مبتنی بر وضعیت واقعی کاربر.",
+      reason:
+        "موتور پیشنهاددهی پیادهسازی نشده؛ هیچ تشخیص پزشکی خودکار مجاز نیست.",
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "recommendation_refill_timing",
+    "زمان بررسی تمدید دارو",
+    "Clock",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "پیشنهاد بررسی موجودی دارو در زمان مناسب.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "recommendation_appointment",
+    "پیشنهاد رزرو یا پیگیری نوبت",
+    "CalendarClock",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "یادآوری نوبت یا پیشنهاد رزرو.",
+      reason: "نوبتدهی پیادهسازی نشده است.",
+      prerequisite: DOCTOR_PREREQ,
+    },
+  ),
+  F(
+    "recommendation_consultation",
+    "پیشنهاد مشاوره با متخصص",
+    "MessageSquareText",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "پیشنهاد مشاورهٔ مرتبط.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "recommendation_continue_path",
+    "ادامهٔ مسیر خدماتی نیمهتمام",
+    "Route",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "ادامهٔ مسیری که ناتمام مانده است.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "recommendation_pro",
+    "پیشنهاد ارتقای تجربه با Pro",
+    "Crown",
+    "recommendations",
+    "NOT_READY",
+    {
+      description: "پیشنهاد تجاری مرتبط (جدا از هشدارهای سلامت).",
+      reason: ENGINE_PREREQ + " و " + PRO_PURCHASE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
 
   // ── Specialist Services — Pharmacist (2.4) ───────────────────────────────
-  F("pharmacist_directory", "مشاهدهٔ داروسازان", "Users", "specialist", "NOT_READY", {
-    description: "فهرست داروسازان.",
-    reason: "هیچ API/صفحهای برای فهرست داروسازان در APP وجود ندارد.",
-    prerequisite: "Directory API + صفحهٔ فهرست متخصصان.",
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_search", "جستوجو و فیلتر داروسازان", "Search", "specialist", "NOT_READY", {
-    description: "جستوجوی داروسازان.",
-    reason: "فهرستی برای فیلتر کردن وجود ندارد.",
-    prerequisite: "Directory API + فیلتر.",
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_profile", "پروفایل داروساز", "UserRound", "specialist", "NOT_READY", {
-    description: "مشاهدهٔ پروفایل تخصصی.",
-    reason: "صفحهٔ پروفایل داروساز پیادهسازی نشده است.",
-    prerequisite: "صفحهٔ پروفایل متخصص.",
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_new_request", "درخواست مشاوره", "MessageCircle", "specialist", "READY", {
-    description: "ثبت پرسش و پروندهٔ مشاورهٔ داروساز.",
-    destination: NEW_CASE,
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_communication", "ارتباط با داروساز", "MessagesSquare", "specialist", "PARTIALLY_READY", {
-    description: "گفتگوی درون پرونده (زمانی که پروندهای واقعی وجود داشته باشد).",
-    reason: "فقط از طریق جزئیات یک پروندهٔ واقعی؛ صفحهٔ مستقل گفتگو وجود ندارد.",
-    prerequisite: "صفحهٔ مستقل گفتگوها.",
-    destination: { kind: "dynamic", key: "case_detail" },
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_chat_history", "تاریخچهٔ گفتگوها", "Clock", "specialist", "PARTIALLY_READY", {
-    description: "پیامهای پروندهها.",
-    reason: "فهرست پروندهها و پیامهای هر پرونده واقعیاند؛ نمای تاریخچهٔ مستقل نداریم.",
-    prerequisite: "نمای تاریخچهٔ گفتگوها.",
-    destination: CONSULTATION_CASES,
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_requests", "پیگیری درخواستها", "ClipboardList", "specialist", "READY", {
-    description: "فهرست و وضعیت پروندهها.",
-    destination: CONSULTATION_CASES,
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_recommendations", "توصیههای تخصصی", "FileText", "specialist", "PARTIALLY_READY", {
-    description: "پاسخ نهایی/توصیه درون پرونده.",
-    reason: "فقط بخشی از پیامهای پرونده؛ ساختار توصیهٔ مستقل نداریم.",
-    prerequisite: "ساختار توصیهٔ تخصصی.",
-    destination: CONSULTATION_CASES,
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_refill", "خدمات دارو و Refill", "Pill", "specialist", "PARTIALLY_READY", {
-    description: "مدیریت موجودی و یادآوری تأمین مجدد.",
-    reason: "ثبت درخواست نزد داروخانه فعال نیست.",
-    prerequisite: "مسیر درخواست Refill.",
-    destination: TREATMENT_HOME,
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
-  F("pharmacist_favorite", "ذخیرهٔ داروساز", "Bookmark", "specialist", "NOT_READY", {
-    description: "ذخیرهٔ متخصص در علاقهمندیها.",
-    reason: "هیچ موجودیت/API برای علاقهمندی متخصصان وجود ندارد.",
-    prerequisite: "مدل FavoriteSpecialist + API.",
-    specialist: "pharmacist",
-    category: "pharmacist",
-  }),
+  F(
+    "pharmacist_directory",
+    "مشاهدهٔ داروسازان",
+    "Users",
+    "specialist",
+    "READY",
+    {
+      description: "فهرست داروسازان.",
+      destination: root(
+        Routes.Root.Professionals,
+        Routes.Professionals.Directory,
+        { role: "pharmacist" },
+      ),
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_search",
+    "جستوجو و فیلتر داروسازان",
+    "Search",
+    "specialist",
+    "READY",
+    {
+      description: "جستوجوی داروسازان.",
+      destination: root(
+        Routes.Root.Professionals,
+        Routes.Professionals.Directory,
+        { role: "pharmacist" },
+      ),
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_profile",
+    "پروفایل داروساز",
+    "UserRound",
+    "specialist",
+    "READY",
+    {
+      description: "مشاهدهٔ پروفایل تخصصی.",
+      destination: root(
+        Routes.Root.Professionals,
+        Routes.Professionals.Directory,
+        { role: "pharmacist" },
+      ),
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_new_request",
+    "درخواست مشاوره",
+    "MessageCircle",
+    "specialist",
+    "READY",
+    {
+      description: "ثبت پرسش و پروندهٔ مشاورهٔ داروساز.",
+      destination: NEW_CASE,
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_communication",
+    "ارتباط با داروساز",
+    "MessagesSquare",
+    "specialist",
+    "PARTIALLY_READY",
+    {
+      description:
+        "گفتگوی درون پرونده (زمانی که پروندهای واقعی وجود داشته باشد).",
+      reason:
+        "فقط از طریق جزئیات یک پروندهٔ واقعی؛ صفحهٔ مستقل گفتگو وجود ندارد.",
+      prerequisite: "صفحهٔ مستقل گفتگوها.",
+      destination: { kind: "dynamic", key: "case_detail" },
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_chat_history",
+    "تاریخچهٔ گفتگوها",
+    "Clock",
+    "specialist",
+    "PARTIALLY_READY",
+    {
+      description: "پیامهای پروندهها.",
+      reason:
+        "فهرست پروندهها و پیامهای هر پرونده واقعیاند؛ نمای تاریخچهٔ مستقل نداریم.",
+      prerequisite: "نمای تاریخچهٔ گفتگوها.",
+      destination: CONSULTATION_CASES,
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_requests",
+    "پیگیری درخواستها",
+    "ClipboardList",
+    "specialist",
+    "READY",
+    {
+      description: "فهرست و وضعیت پروندهها.",
+      destination: CONSULTATION_CASES,
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_recommendations",
+    "توصیههای تخصصی",
+    "FileText",
+    "specialist",
+    "PARTIALLY_READY",
+    {
+      description: "پاسخ نهایی/توصیه درون پرونده.",
+      reason: "فقط بخشی از پیامهای پرونده؛ ساختار توصیهٔ مستقل نداریم.",
+      prerequisite: "ساختار توصیهٔ تخصصی.",
+      destination: CONSULTATION_CASES,
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_refill",
+    "خدمات دارو و Refill",
+    "Pill",
+    "specialist",
+    "PARTIALLY_READY",
+    {
+      description: "مدیریت موجودی و یادآوری تأمین مجدد.",
+      reason: "ثبت درخواست نزد داروخانه فعال نیست.",
+      prerequisite: "مسیر درخواست Refill.",
+      destination: TREATMENT_HOME,
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
+  F(
+    "pharmacist_favorite",
+    "ذخیرهٔ داروساز",
+    "Bookmark",
+    "specialist",
+    "NOT_READY",
+    {
+      description: "ذخیرهٔ متخصص در علاقهمندیها.",
+      reason: "هیچ موجودیت/API برای علاقهمندی متخصصان وجود ندارد.",
+      prerequisite: "مدل FavoriteSpecialist + API.",
+      specialist: "pharmacist",
+      category: "pharmacist",
+    },
+  ),
 
   // ── Specialist Services — Doctor (2.4) ────────────────────────────────────
-  F("doctor_directory", "مشاهدهٔ پزشکان", "Users", "specialist", "BLOCKED", {
+  F("doctor_directory", "مشاهدهٔ پزشکان", "Users", "specialist", "READY", {
     description: "فهرست پزشکان.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
+    destination: root(
+      Routes.Root.Professionals,
+      Routes.Professionals.Directory,
+      { role: "doctor" },
+    ),
     specialist: "doctor",
     category: "doctor",
   }),
-  F("doctor_search", "جستوجو و فیلتر پزشکان", "Search", "specialist", "BLOCKED", {
-    description: "جستوجوی پزشکان و تخصصها.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
+  F("doctor_search", "جستوجو و فیلتر پزشکان", "Search", "specialist", "READY", {
+    description: "جست‌وجوی نام، عنوان، شهر و حوزهٔ فعالیت اظهارشدهٔ پزشکان.",
+    destination: root(
+      Routes.Root.Professionals,
+      Routes.Professionals.Directory,
+      { role: "doctor" },
+    ),
     specialist: "doctor",
     category: "doctor",
   }),
-  F("doctor_specialties", "مشاهدهٔ تخصصها", "BadgeCheck", "specialist", "BLOCKED", {
-    description: "فهرست تخصصهای پزشکی.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
-  F("doctor_profile", "پروفایل پزشک", "UserRound", "specialist", "BLOCKED", {
-    description: "اطلاعات و خدمات پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
+  F(
+    "doctor_specialties",
+    "مشاهدهٔ تخصصها",
+    "BadgeCheck",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "فهرست تخصصهای پزشکی.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
+  F("doctor_profile", "پروفایل پزشک", "UserRound", "specialist", "READY", {
+    description: "انتخاب پزشک و مشاهدهٔ معرفی و سوابق عمومی؛ بدون نوبت‌دهی.",
+    destination: root(
+      Routes.Root.Professionals,
+      Routes.Professionals.Directory,
+      { role: "doctor" },
+    ),
     specialist: "doctor",
     category: "doctor",
   }),
@@ -388,20 +580,34 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     specialist: "doctor",
     category: "doctor",
   }),
-  F("doctor_communication", "ارتباط با پزشک", "MessageCircle", "specialist", "BLOCKED", {
-    description: "گفتگو با پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
-  F("doctor_requests", "درخواستهای ثبتشده", "ClipboardList", "specialist", "BLOCKED", {
-    description: "درخواستهای پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
+  F(
+    "doctor_communication",
+    "ارتباط با پزشک",
+    "MessageCircle",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "گفتگو با پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
+  F(
+    "doctor_requests",
+    "درخواستهای ثبتشده",
+    "ClipboardList",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "درخواستهای پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
   F("doctor_history", "تاریخچهٔ ارتباطات", "Clock", "specialist", "BLOCKED", {
     description: "تاریخچهٔ ارتباط با پزشک.",
     reason: DOCTOR_BLOCK,
@@ -409,27 +615,48 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     specialist: "doctor",
     category: "doctor",
   }),
-  F("doctor_upcoming_appointments", "نوبتهای آینده", "CalendarCheck", "specialist", "BLOCKED", {
-    description: "نوبتهای آینده.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
-  F("doctor_past_appointments", "نوبتهای گذشته", "CalendarX", "specialist", "BLOCKED", {
-    description: "نوبتهای گذشته.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
-  F("doctor_follow_up", "پیگیری خدمات و مشاورههای قبلی", "RotateCcw", "specialist", "BLOCKED", {
-    description: "پیگیری خدمات قبلی پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
+  F(
+    "doctor_upcoming_appointments",
+    "نوبتهای آینده",
+    "CalendarCheck",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "نوبتهای آینده.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
+  F(
+    "doctor_past_appointments",
+    "نوبتهای گذشته",
+    "CalendarX",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "نوبتهای گذشته.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
+  F(
+    "doctor_follow_up",
+    "پیگیری خدمات و مشاورههای قبلی",
+    "RotateCcw",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "پیگیری خدمات قبلی پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
   F("doctor_favorite", "ذخیرهٔ پزشک", "Bookmark", "specialist", "BLOCKED", {
     description: "پزشک در علاقهمندیها.",
     reason: DOCTOR_BLOCK,
@@ -437,13 +664,20 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     specialist: "doctor",
     category: "doctor",
   }),
-  F("doctor_revisit", "مراجعهٔ مجدد به متخصص قبلی", "Repeat", "specialist", "BLOCKED", {
-    description: "مشاورهٔ مجدد با همان پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    specialist: "doctor",
-    category: "doctor",
-  }),
+  F(
+    "doctor_revisit",
+    "مراجعهٔ مجدد به متخصص قبلی",
+    "Repeat",
+    "specialist",
+    "BLOCKED",
+    {
+      description: "مشاورهٔ مجدد با همان پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      specialist: "doctor",
+      category: "doctor",
+    },
+  ),
 
   // ── Other specialist families (2.4 + 3.8) ───────────────────────────────
   F("other_nutrition", "تغذیه", "Apple", "specialist", "COMING_SOON", {
@@ -460,28 +694,49 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     specialist: "other",
     category: "wellness",
   }),
-  F("other_caregiving", "خدمات مراقبتی", "HandHeart", "specialist", "PARTIALLY_READY", {
-    description: "شبکهٔ مراقبت و وظایف مشترک (واقعی).",
-    reason: "خدمات مراقبتی حرفهای جدید تعریف نشدهاند.",
-    prerequisite: "کاتالوگ خدمات مراقبتی حرفهای.",
-    destination: CARE_HOME,
-    specialist: "other",
-    category: "family",
-  }),
-  F("other_specialists", "سایر متخصصان سلامت", "UsersRound", "specialist", "COMING_SOON", {
-    description: "سایر تخصصهای سلامت.",
-    reason: "کاتالوگ تخصصها همچنان باز است (K04).",
-    prerequisite: "تأیید فهرست نهایی تخصصها توسط مالک.",
-    specialist: "other",
-    category: "other",
-  }),
-  F("other_future_consultations", "مشاورههای تخصصی آینده", "Sparkles", "specialist", "COMING_SOON", {
-    description: "مشاورههای تخصصی آینده.",
-    reason: "تعریف نشدهاند.",
-    prerequisite: "تعریف خدمت توسط مالک.",
-    specialist: "other",
-    category: "other",
-  }),
+  F(
+    "other_caregiving",
+    "خدمات مراقبتی",
+    "HandHeart",
+    "specialist",
+    "PARTIALLY_READY",
+    {
+      description: "شبکهٔ مراقبت و وظایف مشترک (واقعی).",
+      reason: "خدمات مراقبتی حرفهای جدید تعریف نشدهاند.",
+      prerequisite: "کاتالوگ خدمات مراقبتی حرفهای.",
+      destination: CARE_HOME,
+      specialist: "other",
+      category: "family",
+    },
+  ),
+  F(
+    "other_specialists",
+    "سایر متخصصان سلامت",
+    "UsersRound",
+    "specialist",
+    "COMING_SOON",
+    {
+      description: "سایر تخصصهای سلامت.",
+      reason: "کاتالوگ تخصصها همچنان باز است (K04).",
+      prerequisite: "تأیید فهرست نهایی تخصصها توسط مالک.",
+      specialist: "other",
+      category: "other",
+    },
+  ),
+  F(
+    "other_future_consultations",
+    "مشاورههای تخصصی آینده",
+    "Sparkles",
+    "specialist",
+    "COMING_SOON",
+    {
+      description: "مشاورههای تخصصی آینده.",
+      reason: "تعریف نشدهاند.",
+      prerequisite: "تعریف خدمت توسط مالک.",
+      specialist: "other",
+      category: "other",
+    },
+  ),
 
   // ── YARA Pro (2.5) ───────────────────────────────────────────────────────
   F("pro_intro", "معرفی ارزش Pro", "Crown", "pro", "READY", {
@@ -492,12 +747,19 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     description: "سه محور اعلامشدهٔ محصول.",
     destination: PRO_LANDING,
   }),
-  F("pro_free_vs_pro", "تفاوت رایگان و Pro", "LayoutGrid", "pro", "PARTIALLY_READY", {
-    description: "وضعیت فعلی از سرور خوانده میشود.",
-    reason: "فهرست قطعی تفاوتها منوط به تصمیم مالک است.",
-    prerequisite: PRO_PURCHASE_PREREQ,
-    destination: PLANS,
-  }),
+  F(
+    "pro_free_vs_pro",
+    "تفاوت رایگان و Pro",
+    "LayoutGrid",
+    "pro",
+    "PARTIALLY_READY",
+    {
+      description: "وضعیت فعلی از سرور خوانده میشود.",
+      reason: "فهرست قطعی تفاوتها منوط به تصمیم مالک است.",
+      prerequisite: PRO_PURCHASE_PREREQ,
+      destination: PLANS,
+    },
+  ),
   F("pro_limits", "محدودیتها و شرایط", "Info", "pro", "READY", {
     description: "توضیح شفاف: خرید در این نسخه فعال نیست.",
     destination: PRO_LANDING,
@@ -525,12 +787,19 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     prerequisite: PRO_PURCHASE_PREREQ,
     destination: PLANS,
   }),
-  F("pro_expiring", "اشتراک نزدیک به پایان / منقضی", "Hourglass", "pro", "PARTIALLY_READY", {
-    description: "نمایش وضعیت و تاریخ پایان اعلامشده توسط سرور.",
-    reason: "تمدید پرداختی پشتیبانی نمیشود.",
-    prerequisite: PRO_PURCHASE_PREREQ,
-    destination: PLANS,
-  }),
+  F(
+    "pro_expiring",
+    "اشتراک نزدیک به پایان / منقضی",
+    "Hourglass",
+    "pro",
+    "PARTIALLY_READY",
+    {
+      description: "نمایش وضعیت و تاریخ پایان اعلامشده توسط سرور.",
+      reason: "تمدید پرداختی پشتیبانی نمیشود.",
+      prerequisite: PRO_PURCHASE_PREREQ,
+      destination: PLANS,
+    },
+  ),
   F("pro_renew_cta", "تمدید اشتراک", "RefreshCw", "pro", "NOT_READY", {
     description: "تمدید پرداختی.",
     reason: PRO_PURCHASE_PREREQ,
@@ -538,29 +807,55 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   }),
 
   // ── All Services (2.6) ──────────────────────────────────────────────────
-  F("all_doctor_services", "خدمات پزشک", "Stethoscope", "all", "BLOCKED", {
-    description: "دستهٔ خدمات پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-    category: "doctor",
-  }),
+  F(
+    "all_doctor_services",
+    "خدمات پزشک",
+    "Stethoscope",
+    "all",
+    "PARTIALLY_READY",
+    {
+      description: "فهرست و پروفایل عمومی پزشکان؛ بدون نوبت‌دهی یا مشاوره.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+      destination: root(
+        Routes.Root.Professionals,
+        Routes.Professionals.Directory,
+        { role: "doctor" },
+      ),
+      category: "doctor",
+    },
+  ),
   F("all_pharmacist_services", "خدمات داروساز", "Pill", "all", "READY", {
     description: "دستهٔ خدمات داروساز.",
     destination: CONSULTATION_HOME,
     category: "pharmacist",
   }),
-  F("all_medication_services", "خدمات دارو", "PillBottle", "all", "PARTIALLY_READY", {
-    description: "مدیریت دارو و موجودی.",
-    reason: "ثبت درخواست Refill ناقص است.",
-    prerequisite: "مسیر درخواست Refill.",
-    destination: TREATMENT_HOME,
-    category: "medication",
-  }),
-  F("all_consultation_services", "خدمات مشاوره", "MessagesSquare", "all", "READY", {
-    description: "خانهٔ مشاوره و پروندهها.",
-    destination: CONSULTATION_HOME,
-    category: "consultation",
-  }),
+  F(
+    "all_medication_services",
+    "خدمات دارو",
+    "PillBottle",
+    "all",
+    "PARTIALLY_READY",
+    {
+      description: "مدیریت دارو و موجودی.",
+      reason: "ثبت درخواست Refill ناقص است.",
+      prerequisite: "مسیر درخواست Refill.",
+      destination: TREATMENT_HOME,
+      category: "medication",
+    },
+  ),
+  F(
+    "all_consultation_services",
+    "خدمات مشاوره",
+    "MessagesSquare",
+    "all",
+    "READY",
+    {
+      description: "خانهٔ مشاوره و پروندهها.",
+      destination: CONSULTATION_HOME,
+      category: "consultation",
+    },
+  ),
   F("all_health_store", "فروشگاه سلامت", "ShoppingBag", "all", "COMING_SOON", {
     description: "فروشگاه خدمات و محصولات.",
     reason: "فروشگاه پیادهسازی نشده است.",
@@ -597,86 +892,184 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     prerequisite: "تعریف خدمات توسط مالک.",
     category: "other",
   }),
-  F("all_service_search", "جستوجوی هوشمند خدمات", "Search", "all", "NOT_READY", {
-    description: "جستوجو میان خدمات و متخصصان.",
-    reason: "موتور جستوجو/فهرست متخصصان پیادهسازی نشده است.",
-    prerequisite: "Smart Service Search + Directory.",
-  }),
+  F(
+    "all_service_search",
+    "جستوجوی هوشمند خدمات",
+    "Search",
+    "all",
+    "NOT_READY",
+    {
+      description: "جستوجو میان خدمات و متخصصان.",
+      reason: "موتور جستوجو/فهرست متخصصان پیادهسازی نشده است.",
+      prerequisite: "Smart Service Search + Directory.",
+    },
+  ),
 
   // ── My Activity (2.7) ──────────────────────────────────────────────────────
-  F("activity_submitted", "درخواستهای ثبتشده", "ClipboardList", "activity", "READY", {
-    description: "همهٔ پروندهها از سرور.",
-    destination: CONSULTATION_CASES,
-  }),
-  F("activity_pending", "درخواستهای در انتظار", "Hourglass", "activity", "READY", {
-    description: "پروندههای در وضعیت انتظار.",
-    destination: CONSULTATION_CASES,
-  }),
-  F("activity_completed", "درخواستهای تکمیلشده", "CircleCheck", "activity", "READY", {
-    description: "پروندههای پایانیافته.",
-    destination: CONSULTATION_CASES,
-  }),
+  F(
+    "activity_submitted",
+    "درخواستهای ثبتشده",
+    "ClipboardList",
+    "activity",
+    "READY",
+    {
+      description: "همهٔ پروندهها از سرور.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
+  F(
+    "activity_pending",
+    "درخواستهای در انتظار",
+    "Hourglass",
+    "activity",
+    "READY",
+    {
+      description: "پروندههای در وضعیت انتظار.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
+  F(
+    "activity_completed",
+    "درخواستهای تکمیلشده",
+    "CircleCheck",
+    "activity",
+    "READY",
+    {
+      description: "پروندههای پایانیافته.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
   F("activity_cancelled", "درخواستهای لغوشده", "X", "activity", "READY", {
     description: "پروندههای لغوشده.",
     destination: CONSULTATION_CASES,
   }),
-  F("activity_doctor_chats", "گفتگوهای پزشک", "Stethoscope", "activity", "BLOCKED", {
-    description: "گفتگوهای پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-  }),
-  F("activity_pharmacist_chats", "گفتگوهای داروساز", "MessagesSquare", "activity", "PARTIALLY_READY", {
-    description: "پیامهای پروندهها.",
-    reason: "نمای مستقل تاریخچه نداریم.",
-    prerequisite: "نمای تاریخچهٔ گفتگوها.",
-    destination: CONSULTATION_CASES,
-  }),
-  F("activity_consultation_history", "تاریخچهٔ مشاورهها", "Clock", "activity", "READY", {
-    description: "فهرست پروندهها.",
-    destination: CONSULTATION_CASES,
-  }),
-  F("activity_upcoming_appointments", "نوبتهای آینده", "CalendarCheck", "activity", "BLOCKED", {
-    description: "نوبتهای آینده.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-  }),
-  F("activity_past_appointments", "تاریخچهٔ نوبتها", "CalendarX", "activity", "BLOCKED", {
-    description: "تاریخچهٔ نوبتها.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-  }),
+  F(
+    "activity_doctor_chats",
+    "گفتگوهای پزشک",
+    "Stethoscope",
+    "activity",
+    "BLOCKED",
+    {
+      description: "گفتگوهای پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+    },
+  ),
+  F(
+    "activity_pharmacist_chats",
+    "گفتگوهای داروساز",
+    "MessagesSquare",
+    "activity",
+    "PARTIALLY_READY",
+    {
+      description: "پیامهای پروندهها.",
+      reason: "نمای مستقل تاریخچه نداریم.",
+      prerequisite: "نمای تاریخچهٔ گفتگوها.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
+  F(
+    "activity_consultation_history",
+    "تاریخچهٔ مشاورهها",
+    "Clock",
+    "activity",
+    "READY",
+    {
+      description: "فهرست پروندهها.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
+  F(
+    "activity_upcoming_appointments",
+    "نوبتهای آینده",
+    "CalendarCheck",
+    "activity",
+    "BLOCKED",
+    {
+      description: "نوبتهای آینده.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+    },
+  ),
+  F(
+    "activity_past_appointments",
+    "تاریخچهٔ نوبتها",
+    "CalendarX",
+    "activity",
+    "BLOCKED",
+    {
+      description: "تاریخچهٔ نوبتها.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+    },
+  ),
   F("activity_favorites", "علاقه‌مندی‌ها", "Bookmark", "activity", "READY", {
     description: "مقالات ذخیرهشدهٔ واقعی.",
     destination: SAVED_CONTENT,
   }),
-  F("activity_purchased", "خدمات خریداریشده", "Package", "activity", "NOT_READY", {
-    description: "خدمات خریداریشده.",
-    reason: "هیچ خرید/سفارش پرداختی در این نسخه انجام نمیشود.",
-    prerequisite: STORE_PREREQ + " و " + PRO_PURCHASE_PREREQ,
-  }),
-  F("activity_order_status", "وضعیت سفارشها", "Truck", "activity", "NOT_READY", {
-    description: "پیگیری سفارش.",
-    reason: "سفارشی وجود ندارد.",
-    prerequisite: STORE_PREREQ,
-  }),
-  F("activity_payment_followup", "پیگیری پرداختها", "CreditCard", "activity", "NOT_READY", {
-    description: "وضعیت نامشخص پرداخت.",
-    reason: "درگاه پرداخت تأمین نشده است.",
-    prerequisite: PRO_PURCHASE_PREREQ,
-  }),
-  F("activity_specialist_followups", "توصیهها و پیگیریهای متخصصان", "FileText", "activity", "PARTIALLY_READY", {
-    description: "پاسخهای درون پروندهها.",
-    reason: "ساختار پیگیری مستقل نداریم.",
-    prerequisite: "ساختار توصیهٔ تخصصی.",
-    destination: CONSULTATION_CASES,
-  }),
+  F(
+    "activity_purchased",
+    "خدمات خریداریشده",
+    "Package",
+    "activity",
+    "NOT_READY",
+    {
+      description: "خدمات خریداریشده.",
+      reason: "هیچ خرید/سفارش پرداختی در این نسخه انجام نمیشود.",
+      prerequisite: STORE_PREREQ + " و " + PRO_PURCHASE_PREREQ,
+    },
+  ),
+  F(
+    "activity_order_status",
+    "وضعیت سفارشها",
+    "Truck",
+    "activity",
+    "NOT_READY",
+    {
+      description: "پیگیری سفارش.",
+      reason: "سفارشی وجود ندارد.",
+      prerequisite: STORE_PREREQ,
+    },
+  ),
+  F(
+    "activity_payment_followup",
+    "پیگیری پرداختها",
+    "CreditCard",
+    "activity",
+    "NOT_READY",
+    {
+      description: "وضعیت نامشخص پرداخت.",
+      reason: "درگاه پرداخت تأمین نشده است.",
+      prerequisite: PRO_PURCHASE_PREREQ,
+    },
+  ),
+  F(
+    "activity_specialist_followups",
+    "توصیهها و پیگیریهای متخصصان",
+    "FileText",
+    "activity",
+    "PARTIALLY_READY",
+    {
+      description: "پاسخهای درون پروندهها.",
+      reason: "ساختار پیگیری مستقل نداریم.",
+      prerequisite: "ساختار توصیهٔ تخصصی.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
 
   // ── Health Store (2.8) ─────────────────────────────────────────────────
-  F("store_categories", "دستهبندی محصولات و خدمات", "LayoutGrid", "store", "COMING_SOON", {
-    description: "دستهبندی فروشگاه.",
-    reason: "فروشگاه پیادهسازی نشده است.",
-    prerequisite: STORE_PREREQ,
-  }),
+  F(
+    "store_categories",
+    "دستهبندی محصولات و خدمات",
+    "LayoutGrid",
+    "store",
+    "COMING_SOON",
+    {
+      description: "دستهبندی فروشگاه.",
+      reason: "فروشگاه پیادهسازی نشده است.",
+      prerequisite: STORE_PREREQ,
+    },
+  ),
   F("store_products", "مشاهدهٔ محصولات", "Package", "store", "COMING_SOON", {
     description: "فهرست محصولات.",
     reason: STORE_PREREQ,
@@ -719,29 +1112,67 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   }),
 
   // ── Care Circle & Family (2.9) ──────────────────────────────────────────
-  F("care_family_access", "خدمات اعضای خانواده", "UsersRound", "care", "READY", {
-    description: "شبکهٔ مراقبت و افراد تحت پوشش.",
-    destination: COMPANION_PEOPLE,
-  }),
-  F("care_family_requests", "مدیریت درخواستهای خانوادگی", "ClipboardList", "care", "NOT_READY", {
-    description: "درخواستهای خدماتی اعضا.",
-    reason: "هیچ API برای درخواست خدماتی خانوادگی وجود ندارد.",
-    prerequisite: "مدل درخواست خدمات family-scoped + مجوزها.",
-  }),
-  F("care_member_tracking", "پیگیری خدمات اعضا", "MapPin", "care", "NOT_READY", {
-    description: "پیگیری خدمات اعضا متناسب با مجوز.",
-    reason: "بدون مدل مجوز family-scoped نمیتوان داده نشان داد.",
-    prerequisite: "سطوح دسترسی و رضایت اعضا.",
-  }),
-  F("care_suggestions", "پیشنهاد خدمات مراقبتی", "Lightbulb", "care", "NOT_READY", {
-    description: "پیشنهاد خدمات مراقبتی.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("care_permissions", "مدیریت ارتباطات مجاز", "ShieldCheck", "care", "READY", {
-    description: "سطوح دسترسی و وظایف مشترک واقعی.",
-    destination: root(Routes.Root.CareNetwork, Routes.CareNetwork.Permissions),
-  }),
+  F(
+    "care_family_access",
+    "خدمات اعضای خانواده",
+    "UsersRound",
+    "care",
+    "READY",
+    {
+      description: "شبکهٔ مراقبت و افراد تحت پوشش.",
+      destination: COMPANION_PEOPLE,
+    },
+  ),
+  F(
+    "care_family_requests",
+    "مدیریت درخواستهای خانوادگی",
+    "ClipboardList",
+    "care",
+    "NOT_READY",
+    {
+      description: "درخواستهای خدماتی اعضا.",
+      reason: "هیچ API برای درخواست خدماتی خانوادگی وجود ندارد.",
+      prerequisite: "مدل درخواست خدمات family-scoped + مجوزها.",
+    },
+  ),
+  F(
+    "care_member_tracking",
+    "پیگیری خدمات اعضا",
+    "MapPin",
+    "care",
+    "NOT_READY",
+    {
+      description: "پیگیری خدمات اعضا متناسب با مجوز.",
+      reason: "بدون مدل مجوز family-scoped نمیتوان داده نشان داد.",
+      prerequisite: "سطوح دسترسی و رضایت اعضا.",
+    },
+  ),
+  F(
+    "care_suggestions",
+    "پیشنهاد خدمات مراقبتی",
+    "Lightbulb",
+    "care",
+    "NOT_READY",
+    {
+      description: "پیشنهاد خدمات مراقبتی.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "care_permissions",
+    "مدیریت ارتباطات مجاز",
+    "ShieldCheck",
+    "care",
+    "READY",
+    {
+      description: "سطوح دسترسی و وظایف مشترک واقعی.",
+      destination: root(
+        Routes.Root.CareNetwork,
+        Routes.CareNetwork.Permissions,
+      ),
+    },
+  ),
   F("care_shared_tasks", "وظایف مشترک", "ListChecks", "care", "READY", {
     description: "وظایف مشترک Care Circle.",
     destination: root(Routes.Root.CareNetwork, Routes.CareNetwork.Tasks),
@@ -760,47 +1191,103 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   }),
 
   // ── Phase 3 — future-ready architecture ───────────────────────────────────
-  F("future_smart_refill_reminder", "یادآوری هوشمند تمدید دارو", "Bell", "future", "PARTIALLY_READY", {
-    description: "آستانهٔ یادآوری موجودی واقعی است.",
-    reason: "زمانبندی هوشمند مبتنی بر الگو پیادهسازی نشده است.",
-    prerequisite: "Smart Refill Reminder engine.",
-    destination: TREATMENT_HOME,
-  }),
-  F("future_appointment_reminder", "یادآوری نوبتهای آینده", "AlarmClock", "future", "BLOCKED", {
-    description: "یادآوری نوبت.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ,
-  }),
-  F("future_personalized_discovery", "کشف خدمات شخصیسازی شده", "Compass", "future", "NOT_READY", {
-    description: "کشف خدمات مرتبط با نیاز کاربر.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("future_smart_search", "جستوجوی هوشمند خدمات", "Search", "future", "NOT_READY", {
-    description: "جستوجو میان خدمات و متخصصان.",
-    reason: "فهرست متخصصان و موتور جستوجو وجود ندارد.",
-    prerequisite: "Directory + Search engine.",
-  }),
-  F("future_ai_concierge", "دستیار راهنمای خدمات (AI)", "Bot", "future", "NOT_READY", {
-    description: "راهنمایی برای انتخاب مسیر مناسب.",
-    reason: "هیچ سرویس AI/Concierge تأییدشده ای وجود ندارد.",
-    prerequisite: "تأمینکنندهٔ AI + تأیید حقوقی/بالینی.",
-  }),
-  F("future_bundle_medication", "بستهٔ Medication Care", "Package", "future", "NOT_READY", {
-    description: "خدمات دارو و داروساز.",
-    reason: "بستههای خدماتی تعریف/قیمتگذاری نشدهاند.",
-    prerequisite: "Service Bundles + قیمتگذاری.",
-  }),
-  F("future_bundle_doctor", "بستهٔ Doctor Care", "Stethoscope", "future", "BLOCKED", {
-    description: "رزرو، ارتباط و پیگیری پزشک.",
-    reason: DOCTOR_BLOCK,
-    prerequisite: DOCTOR_PREREQ + " + Service Bundles.",
-  }),
-  F("future_bundle_family", "بستهٔ Family Care", "HeartHandshake", "future", "NOT_READY", {
-    description: "خدمات خانوادگی و Care Circle.",
-    reason: "بستهها تعریف نشدهاند.",
-    prerequisite: "Service Bundles + قیمتگذاری.",
-  }),
+  F(
+    "future_smart_refill_reminder",
+    "یادآوری هوشمند تمدید دارو",
+    "Bell",
+    "future",
+    "PARTIALLY_READY",
+    {
+      description: "آستانهٔ یادآوری موجودی واقعی است.",
+      reason: "زمانبندی هوشمند مبتنی بر الگو پیادهسازی نشده است.",
+      prerequisite: "Smart Refill Reminder engine.",
+      destination: TREATMENT_HOME,
+    },
+  ),
+  F(
+    "future_appointment_reminder",
+    "یادآوری نوبتهای آینده",
+    "AlarmClock",
+    "future",
+    "BLOCKED",
+    {
+      description: "یادآوری نوبت.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ,
+    },
+  ),
+  F(
+    "future_personalized_discovery",
+    "کشف خدمات شخصیسازی شده",
+    "Compass",
+    "future",
+    "NOT_READY",
+    {
+      description: "کشف خدمات مرتبط با نیاز کاربر.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "future_smart_search",
+    "جستوجوی هوشمند خدمات",
+    "Search",
+    "future",
+    "NOT_READY",
+    {
+      description: "جستوجو میان خدمات و متخصصان.",
+      reason: "فهرست متخصصان و موتور جستوجو وجود ندارد.",
+      prerequisite: "Directory + Search engine.",
+    },
+  ),
+  F(
+    "future_ai_concierge",
+    "دستیار راهنمای خدمات (AI)",
+    "Bot",
+    "future",
+    "NOT_READY",
+    {
+      description: "راهنمایی برای انتخاب مسیر مناسب.",
+      reason: "هیچ سرویس AI/Concierge تأییدشده ای وجود ندارد.",
+      prerequisite: "تأمینکنندهٔ AI + تأیید حقوقی/بالینی.",
+    },
+  ),
+  F(
+    "future_bundle_medication",
+    "بستهٔ Medication Care",
+    "Package",
+    "future",
+    "NOT_READY",
+    {
+      description: "خدمات دارو و داروساز.",
+      reason: "بستههای خدماتی تعریف/قیمتگذاری نشدهاند.",
+      prerequisite: "Service Bundles + قیمتگذاری.",
+    },
+  ),
+  F(
+    "future_bundle_doctor",
+    "بستهٔ Doctor Care",
+    "Stethoscope",
+    "future",
+    "BLOCKED",
+    {
+      description: "رزرو، ارتباط و پیگیری پزشک.",
+      reason: DOCTOR_BLOCK,
+      prerequisite: DOCTOR_PREREQ + " + Service Bundles.",
+    },
+  ),
+  F(
+    "future_bundle_family",
+    "بستهٔ Family Care",
+    "HeartHandshake",
+    "future",
+    "NOT_READY",
+    {
+      description: "خدمات خانوادگی و Care Circle.",
+      reason: "بستهها تعریف نشدهاند.",
+      prerequisite: "Service Bundles + قیمتگذاری.",
+    },
+  ),
   F("future_loyalty_points", "امتیاز وفاداری", "Award", "future", "NOT_READY", {
     description: "امتیاز وفاداری.",
     reason: "سیستم وفاداری پیادهسازی نشده است.",
@@ -812,66 +1299,143 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
     prerequisite: "Referral tracking + پاداش.",
     destination: route(Routes.Settings.Hub),
   }),
-  F("future_exclusive_offers", "پیشنهادهای اختصاصی", "Gift", "future", "NOT_READY", {
-    description: "پیشنهادهای اختصاصی.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
-  F("future_personal_discounts", "تخفیفهای شخصی", "Percent", "future", "NOT_READY", {
-    description: "تخفیفهای شخصی.",
-    reason: "قیمتگذاری پلنها باز است.",
-    prerequisite: PRO_PURCHASE_PREREQ,
-  }),
-  F("future_loyalty_benefits", "مزایای کاربران وفادار", "Medal", "future", "NOT_READY", {
-    description: "مزایای وفاداری.",
-    reason: "سیستم وفاداری پیادهسازی نشده است.",
-    prerequisite: "Loyalty engine.",
-  }),
+  F(
+    "future_exclusive_offers",
+    "پیشنهادهای اختصاصی",
+    "Gift",
+    "future",
+    "NOT_READY",
+    {
+      description: "پیشنهادهای اختصاصی.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
+  F(
+    "future_personal_discounts",
+    "تخفیفهای شخصی",
+    "Percent",
+    "future",
+    "NOT_READY",
+    {
+      description: "تخفیفهای شخصی.",
+      reason: "قیمتگذاری پلنها باز است.",
+      prerequisite: PRO_PURCHASE_PREREQ,
+    },
+  ),
+  F(
+    "future_loyalty_benefits",
+    "مزایای کاربران وفادار",
+    "Medal",
+    "future",
+    "NOT_READY",
+    {
+      description: "مزایای وفاداری.",
+      reason: "سیستم وفاداری پیادهسازی نشده است.",
+      prerequisite: "Loyalty engine.",
+    },
+  ),
 
   // ── Phase 3.8 — remaining expansion items ─────────────────────────────────
-  F("future_save_specialists", "ذخیرهٔ متخصصان", "BookmarkCheck", "future", "NOT_READY", {
-    description: "ذخیرهٔ پزشک/داروساز.",
-    reason: "مدل FavoriteSpecialist وجود ندارد.",
-    prerequisite: "مدل FavoriteSpecialist + API.",
-  }),
-  F("future_repeat_consultation", "مشاورهٔ مجدد", "Repeat", "future", "PARTIALLY_READY", {
-    description: "ثبت پروندهٔ جدید (واقعی).",
-    reason: "انتخاب همان متخصص قبلی پیادهسازی نشده است.",
-    prerequisite: "مسیر «مشاورهٔ مجدد».",
-    destination: NEW_CASE,
-  }),
-  F("future_post_consultation_followup", "پیگیری پس از مشاوره", "RefreshCw", "future", "PARTIALLY_READY", {
-    description: "اعتراض/نظرسنجی/گزارش در پنل چرخه (واقعی).",
-    reason: "صفحهٔ مستقل پیگیری وجود ندارد.",
-    prerequisite: "صفحهٔ پیگیری پس از مشاوره.",
-    destination: CONSULTATION_CASES,
-  }),
-  F("future_prescription_review", "بررسی نسخه با نظارت حرفهای", "FileText", "future", "NOT_READY", {
-    description: "بررسی نسخه توسط متخصص.",
-    reason: "سرویس بررسی نسخه پیادهسازی نشده است.",
-    prerequisite: "سرویس بررسی نسخه + مجوز.",
-  }),
-  F("future_drug_interaction", "بررسی تداخل دارویی با نظارت حرفهای", "FlaskConical", "future", "PARTIALLY_READY", {
-    description: "جستوجوی تداخل (دادهٔ کاتالوگ واقعی است).",
-    reason: "نظارت حرفهای/تأیید بالینی پیادهسازی نشده است.",
-    prerequisite: "تأیید بالینی و نظارت داروساز.",
-    destination: TREATMENT_HOME,
-  }),
-  F("future_lab_services", "خدمات آزمایشگاهی و نتایج", "TestTube", "future", "NOT_READY", {
-    description: "خدمات آزمایشگاهی و نتایج.",
-    reason: "هیچ یکپارچهسازی آزمایشگاهی وجود ندارد.",
-    prerequisite: "یکپارچهسازی آزمایشگاه + مجوزها.",
-  }),
-  F("future_referral_services", "ارجاع به خدمات دیگر", "Waypoints", "future", "NOT_READY", {
-    description: "ارجاع به سایر خدمات.",
-    reason: "مسیر ارجاع در APP وجود ندارد.",
-    prerequisite: "Referral workflow.",
-  }),
-  F("future_care_pathways", "پیشنهاد مسیرهای مراقبتی", "Route", "future", "NOT_READY", {
-    description: "مسیرهای مراقبتی شخصی.",
-    reason: ENGINE_PREREQ,
-    prerequisite: ENGINE_PREREQ,
-  }),
+  F(
+    "future_save_specialists",
+    "ذخیرهٔ متخصصان",
+    "BookmarkCheck",
+    "future",
+    "NOT_READY",
+    {
+      description: "ذخیرهٔ پزشک/داروساز.",
+      reason: "مدل FavoriteSpecialist وجود ندارد.",
+      prerequisite: "مدل FavoriteSpecialist + API.",
+    },
+  ),
+  F(
+    "future_repeat_consultation",
+    "مشاورهٔ مجدد",
+    "Repeat",
+    "future",
+    "PARTIALLY_READY",
+    {
+      description: "ثبت پروندهٔ جدید (واقعی).",
+      reason: "انتخاب همان متخصص قبلی پیادهسازی نشده است.",
+      prerequisite: "مسیر «مشاورهٔ مجدد».",
+      destination: NEW_CASE,
+    },
+  ),
+  F(
+    "future_post_consultation_followup",
+    "پیگیری پس از مشاوره",
+    "RefreshCw",
+    "future",
+    "PARTIALLY_READY",
+    {
+      description: "اعتراض/نظرسنجی/گزارش در پنل چرخه (واقعی).",
+      reason: "صفحهٔ مستقل پیگیری وجود ندارد.",
+      prerequisite: "صفحهٔ پیگیری پس از مشاوره.",
+      destination: CONSULTATION_CASES,
+    },
+  ),
+  F(
+    "future_prescription_review",
+    "بررسی نسخه با نظارت حرفهای",
+    "FileText",
+    "future",
+    "NOT_READY",
+    {
+      description: "بررسی نسخه توسط متخصص.",
+      reason: "سرویس بررسی نسخه پیادهسازی نشده است.",
+      prerequisite: "سرویس بررسی نسخه + مجوز.",
+    },
+  ),
+  F(
+    "future_drug_interaction",
+    "بررسی تداخل دارویی با نظارت حرفهای",
+    "FlaskConical",
+    "future",
+    "PARTIALLY_READY",
+    {
+      description: "جستوجوی تداخل (دادهٔ کاتالوگ واقعی است).",
+      reason: "نظارت حرفهای/تأیید بالینی پیادهسازی نشده است.",
+      prerequisite: "تأیید بالینی و نظارت داروساز.",
+      destination: TREATMENT_HOME,
+    },
+  ),
+  F(
+    "future_lab_services",
+    "خدمات آزمایشگاهی و نتایج",
+    "TestTube",
+    "future",
+    "NOT_READY",
+    {
+      description: "خدمات آزمایشگاهی و نتایج.",
+      reason: "هیچ یکپارچهسازی آزمایشگاهی وجود ندارد.",
+      prerequisite: "یکپارچهسازی آزمایشگاه + مجوزها.",
+    },
+  ),
+  F(
+    "future_referral_services",
+    "ارجاع به خدمات دیگر",
+    "Waypoints",
+    "future",
+    "NOT_READY",
+    {
+      description: "ارجاع به سایر خدمات.",
+      reason: "مسیر ارجاع در APP وجود ندارد.",
+      prerequisite: "Referral workflow.",
+    },
+  ),
+  F(
+    "future_care_pathways",
+    "پیشنهاد مسیرهای مراقبتی",
+    "Route",
+    "future",
+    "NOT_READY",
+    {
+      description: "مسیرهای مراقبتی شخصی.",
+      reason: ENGINE_PREREQ,
+      prerequisite: ENGINE_PREREQ,
+    },
+  ),
 ]);
 
 /** A feature is pressable ONLY when it is READY or PARTIALLY_READY. */
@@ -879,11 +1443,15 @@ export function isActionable(status: ServiceReadiness): boolean {
   return status === "READY" || status === "PARTIALLY_READY";
 }
 
-export function featuresByGroup(group: ServiceGroup): readonly ServiceFeature[] {
+export function featuresByGroup(
+  group: ServiceGroup,
+): readonly ServiceFeature[] {
   return SERVICE_HUB_FEATURES.filter((f) => f.group === group);
 }
 
-export function featuresByCategory(category: string): readonly ServiceFeature[] {
+export function featuresByCategory(
+  category: string,
+): readonly ServiceFeature[] {
   return SERVICE_HUB_FEATURES.filter((f) => f.category === category);
 }
 
