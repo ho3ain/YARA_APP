@@ -29,6 +29,16 @@ never decorate *chrome* or re-tint a *status*.
 
 ---
 
+### Owner-approved Services exception — 2026-11-09
+
+`ServicesHeader` reuses Today’s canonical `WaveHeader` band. The compact
+resume card in `ServiceHubView` is the sole card-gradient exception, explicitly
+requested by the owner. It reuses **only** `header.secondary.from/to/foreground`
+(the existing text-safe wellness band), with no new raw colours, animated
+sheens, extra gradients, or status recolouring. All other service cards,
+including Pro, stay flat. Pro uses the existing appearance-aware accent
+surface/onSurface pair. This exception does not change other screens.
+
 ## 2. Filled / outline rules (§6)
 
 The single source of variants is `ButtonVariant` in

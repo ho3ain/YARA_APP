@@ -151,6 +151,10 @@ export const SERVICE_HUB_CATEGORIES: readonly {
 
 export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   // ── Header (2.1) ────────────────────────────────────────────────────────
+  F("header_profile", "پروفایل", "UserRound", "header", "READY", {
+    description: "مشاهدهٔ پروفایل و مدیریت حساب.",
+    destination: route(Routes.Tabs.Profile, { screen: Routes.Account.Home }),
+  }),
   F("header_notifications", "اعلانهای خدمات", "Bell", "header", "READY", {
     description: "اعلانها و پیامهای خواندهنشده از سرور.",
     destination: NOTIFICATIONS,

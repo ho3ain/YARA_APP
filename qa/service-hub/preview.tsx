@@ -1,5 +1,5 @@
 /** ISOLATED visual fixture. Not imported by index.js or reachable in the app. */
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import { registerRootComponent } from "expo";
 import { useFonts } from "expo-font";
@@ -73,7 +73,6 @@ const tabProps = {
 function Preview() {
   const [loaded] = useFonts(getFontAssets());
   const scrollRef = useRef<ScrollView | null>(null);
-  const [visible, setVisible] = useState(true);
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
@@ -88,11 +87,6 @@ function Preview() {
                 onSectionLayout: () => noop,
                 scrollTo: noop,
                 open: noop,
-              }}
-              recommendations={{
-                visible,
-                dismiss: () => setVisible(false),
-                postpone: () => setVisible(false),
               }}
             />
             <MainTabBar {...tabProps} />

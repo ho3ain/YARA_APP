@@ -248,10 +248,12 @@ export function QuotaBar({
   label,
   used,
   total,
+  tone = "default",
 }: {
   label: string;
   used: number | null;
   total: number | null;
+  tone?: "default" | "accent";
 }) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
@@ -268,16 +270,16 @@ export function QuotaBar({
   return (
     <View style={styles.quota}>
       <View style={styles.quotaHead}>
-        <AppText variant="captionMd" color="secondary" align="right">
+        <AppText variant="captionMd" color="secondary" align="right" style={tone === "accent" ? { color: theme.colors.accent.onSurface } : undefined}>
           {label}
         </AppText>
-        <AppText variant="captionMd" weight="semibold" align="right">
+        <AppText variant="captionMd" weight="semibold" align="right" style={tone === "accent" ? { color: theme.colors.accent.onSurface } : undefined}>
           {hasData ? `${used} / ${total}` : "اعلام نشده"}
         </AppText>
       </View>
-      <View style={styles.quotaTrack}>
+      <View style={[styles.quotaTrack, tone === "accent" && { backgroundColor: theme.colors.accent.surfaceBorder }]}>
         <View
-          style={[styles.quotaFill, { width: `${percent}%` }]}
+          style={[styles.quotaFill, { width: `${percent}%` }, tone === "accent" && { backgroundColor: theme.colors.accent.onSurface }]}
           testID="quota-bar-fill"
         />
       </View>

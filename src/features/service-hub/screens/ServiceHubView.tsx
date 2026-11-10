@@ -1,5 +1,5 @@
 /** Services tab: action first, seven deliberate sections, no fabricated services. */
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import {
   FlatList,
   Image,
@@ -10,6 +10,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { ServicesHeader } from "../components/ServicesHeader";
 
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -30,7 +33,6 @@ import {
   ServiceRow,
   SkeletonBlock,
 } from "../components/ServiceHubUI";
-import type { useRecommendationPrefs } from "../hooks/useRecommendationPrefs";
 import type { ServiceHubData } from "../hooks/useServiceHubData";
 import type { useServiceHubNavigation } from "../hooks/useServiceHubNavigation";
 import {
@@ -46,18 +48,15 @@ const pharmacistImage = require("../../../../assets/images/support-pharmacist.pn
 type Props = {
   data: ServiceHubData;
   navigation: ReturnType<typeof useServiceHubNavigation>;
-  recommendations: ReturnType<typeof useRecommendationPrefs>;
   isConnected: boolean | null;
 };
 
 /** Pure screen surface: production hooks stay in ServiceHubScreen. */
-export function ServiceHubView({
-  data,
-  navigation,
-  recommendations: recs,
-  isConnected,
-}: Props) {
+export function ServiceHubView({ data, navigation, isConnected }: Props) {
   const theme = useAppTheme();
+  const resumeGradientId = `services-resume-${useId().replace(/:/g, "")}`;
+  const resumeInk = theme.colors.header.secondary.foreground;
+  const proInk = theme.colors.accent.onSurface;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { width } = useWindowDimensions();
   const suggestionWidth = Math.min(width, theme.layout.contentMaxWidth) * 0.7;
@@ -72,7 +71,18 @@ export function ServiceHubView({
   const openFeature = (id: string) => open(hubFeature(id));
 
   return (
-    <Screen contentPadding={0} edges={["top", "left", "right"]}>
+    <Screen
+      contentPadding={0}
+      edges={["top", "left", "right"]}
+      topInsetColor={theme.colors.header.secondary.from}
+      statusBarStyle="light-content"
+    >
+      <ServicesHeader
+        unreadCount={data.unreadCount}
+        onProfile={() => openFeature("header_profile")}
+        onWallet={() => openFeature("quick_wallet")}
+        onNotifications={() => openFeature("header_notifications")}
+      />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}
@@ -87,44 +97,6 @@ export function ServiceHubView({
           />
         }
       >
-        <View style={styles.header} testID="service-hub-header">
-          <View style={styles.heading}>
-            <AppText
-              variant="headingLg"
-              weight="bold"
-              align="right"
-              testID="service-hub-title"
-            >
-              خدمات
-            </AppText>
-            <AppText variant="bodySm" color="secondary" align="right">
-              برای حال بهتر، کنار شما هستیم
-            </AppText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              data.unreadCount
-                ? `اعلان‌های خدمات، ${data.unreadCount} پیام خوانده‌نشده`
-                : "اعلان‌های خدمات"
-            }
-            onPress={() => openFeature("header_notifications")}
-            style={({ pressed }) => [
-              styles.headerButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppIcon
-              name="Bell"
-              size={theme.icons.md}
-              color={theme.colors.text.primary}
-            />
-            {(data.unreadCount ?? 0) > 0 ? (
-              <View style={styles.unreadDot} />
-            ) : null}
-          </Pressable>
-        </View>
-
         {isConnected === false ? (
           <View style={styles.notice} accessibilityRole="alert">
             <AppText variant="captionMd" color="secondary" align="right">
@@ -144,49 +116,95 @@ export function ServiceHubView({
               onRetry={data.refetchAll}
             />
           ) : (
-            <View style={styles.resumeCard}>
-              <View style={styles.row}>
-                <View style={styles.resumeIcon}>
-                  <AppIcon
-                    name={resume ? "MessagesSquare" : "HeartHandshake"}
-                    size={theme.icons.lg}
-                    color={theme.colors.health.strong}
-                  />
-                </View>
-                <View style={styles.flex}>
-                  <AppText variant="captionSm" color="secondary" align="right">
-                    {resume ? "در جریان" : "همراه سلامت شما"}
-                  </AppText>
-                  <AppText variant="headingSm" weight="bold" align="right">
-                    {resume?.title ?? "از اینجا شروع کنیم"}
-                  </AppText>
-                </View>
-              </View>
-              <AppText variant="bodySm" color="secondary" align="right">
-                {resume?.caption ??
-                  "درخواست بازی برای ادامه ندارید؛ هر وقت نیاز داشتید، یارا کنار شماست."}
-              </AppText>
-              <View style={styles.resumeFooter}>
-                <Button
-                  title={resume?.cta ?? "شروع مشاوره"}
-                  size="sm"
-                  onPress={() =>
-                    resume
-                      ? open(resume.feature)
-                      : openFeature("pharmacist_new_request")
-                  }
-                  testID="service-hub-resume-cta"
+            <Pressable
+              style={({ pressed }) => [
+                styles.resumeCard,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`${resume?.title ?? "از اینجا شروع کنیم"}. ادامه`}
+              accessibilityHint={
+                resume?.caption ?? "شروع یک مشاورهٔ جدید با داروساز"
+              }
+              onPress={() =>
+                resume
+                  ? open(resume.feature)
+                  : openFeature("pharmacist_new_request")
+              }
+              testID="service-hub-resume-cta"
+            >
+              <Svg
+                style={StyleSheet.absoluteFill}
+                width="100%"
+                height="100%"
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Defs>
+                  <LinearGradient
+                    id={resumeGradientId}
+                    x1="1"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <Stop
+                      offset="0"
+                      stopColor={theme.colors.header.secondary.from}
+                    />
+                    <Stop
+                      offset="1"
+                      stopColor={theme.colors.header.secondary.to}
+                    />
+                  </LinearGradient>
+                </Defs>
+                <Rect
+                  width="100%"
+                  height="100%"
+                  fill={`url(#${resumeGradientId})`}
                 />
-                {resume && (data.pendingCases ?? 0) > 1 ? (
-                  <Button
-                    title="همهٔ درخواست‌ها"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => openFeature("quick_track_requests")}
-                  />
-                ) : null}
+              </Svg>
+              <View
+                style={styles.resumeGlyph}
+                testID="service-hub-resume-icon"
+                accessible={false}
+              >
+                <AppIcon
+                  name={resume ? "MessagesSquare" : "HeartHandshake"}
+                  size={theme.icons.lg}
+                  color={resumeInk}
+                />
               </View>
-            </View>
+              <View style={styles.flex}>
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  align="right"
+                  style={{ color: resumeInk }}
+                >
+                  {resume?.title ?? "از اینجا شروع کنیم"}
+                </AppText>
+                <AppText
+                  variant="captionMd"
+                  align="right"
+                  style={{ color: resumeInk }}
+                >
+                  {resume?.caption ??
+                    "پرسش دارویی دارید؟ با داروساز مطرح کنید."}
+                </AppText>
+              </View>
+              <View style={styles.resumeLink} accessible={false}>
+                <AppText variant="labelSm" style={{ color: resumeInk }}>
+                  ادامه
+                </AppText>
+                <AppIcon
+                  name="ChevronLeft"
+                  size={theme.icons.sm}
+                  color={resumeInk}
+                />
+              </View>
+            </Pressable>
           )}
         </View>
 
@@ -196,19 +214,7 @@ export function ServiceHubView({
           testID="service-hub-quick"
           onLayout={onSectionLayout("quick")}
         >
-          <View style={styles.sectionHeading}>
-            <HubSectionTitle title="دسترسی سریع" />
-            <Button
-              title="همهٔ خدمات"
-              variant="ghost"
-              size="sm"
-              testID="service-hub-all-services-link"
-              onPress={() => {
-                setAllExpanded(true);
-                scrollTo("activity");
-              }}
-            />
-          </View>
+          <HubSectionTitle title="دسترسی سریع" />
           <View style={styles.quickGrid}>
             {HUB_QUICK_ACTIONS.map(({ id, label }) => {
               const feature = hubFeature(id);
@@ -241,6 +247,28 @@ export function ServiceHubView({
               );
             })}
           </View>
+          <Pressable
+            testID="service-hub-all-services-link"
+            accessibilityRole="button"
+            accessibilityLabel="همهٔ خدمات"
+            style={({ pressed }) => [
+              styles.allServicesLink,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => {
+              setAllExpanded(true);
+              scrollTo("activity");
+            }}
+          >
+            <AppText variant="labelSm" color="secondary">
+              همهٔ خدمات
+            </AppText>
+            <AppIcon
+              name="ChevronLeft"
+              size={theme.icons.sm}
+              color={theme.colors.text.secondary}
+            />
+          </Pressable>
         </View>
 
         {/* 3 — Equal-width specialist doors, not two long feature inventories. */}
@@ -249,10 +277,7 @@ export function ServiceHubView({
           testID="service-hub-specialist"
           onLayout={onSectionLayout("specialist")}
         >
-          <HubSectionTitle
-            title="ارتباط با متخصص"
-            caption="یک قدم نزدیک‌تر به مراقبت بهتر"
-          />
+          <HubSectionTitle title="ارتباط با متخصص" />
           <View style={styles.specialists}>
             <View
               style={[styles.specialistCard, styles.doctorCard]}
@@ -296,17 +321,17 @@ export function ServiceHubView({
               <AppText variant="captionMd" color="secondary" align="right">
                 پرسش و راهنمایی دارویی
               </AppText>
-              <View style={styles.row}>
+              <View style={styles.inlineLink}>
                 <AppText
                   variant="labelSm"
-                  style={{ color: theme.colors.action.primary }}
+                  style={{ color: theme.colors.health.primary }}
                 >
                   شروع مشاوره
                 </AppText>
                 <AppIcon
-                  name="ArrowLeft"
+                  name="ChevronLeft"
                   size={theme.icons.sm}
-                  color={theme.colors.action.primary}
+                  color={theme.colors.health.primary}
                 />
               </View>
             </Pressable>
@@ -319,95 +344,63 @@ export function ServiceHubView({
           testID="service-hub-recommendations"
           onLayout={onSectionLayout("recommendations")}
         >
-          <HubSectionTitle
-            title="پیشنهاد ویژه"
-            caption="منتخب خدمات یارا؛ برای کشف راه‌های مراقبت"
-          />
-          {recs.visible ? (
-            <>
-              <FlatList
-                testID="service-hub-suggestions-rail"
-                horizontal
-                inverted
-                data={HUB_SUGGESTIONS}
-                keyExtractor={(item) => item.id}
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={suggestionWidth + theme.spacing.md}
-                decelerationRate="fast"
-                contentContainerStyle={styles.rail}
-                ItemSeparatorComponent={() => (
-                  <View style={{ width: theme.spacing.md }} />
-                )}
-                renderItem={({ item }) => (
-                  <Pressable
-                    testID={`suggestion-${item.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${item.title}. ${item.caption}`}
-                    onPress={() => openFeature(item.id)}
-                    style={({ pressed }) => [
-                      styles.suggestionCard,
-                      { width: suggestionWidth },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View style={styles.suggestionArt}>
-                      <AppIcon
-                        name={item.icon}
-                        size={theme.icons.xl}
-                        color={theme.colors.health.strong}
-                      />
-                    </View>
+          <HubSectionTitle title="پیشنهاد ویژه" />
+          <FlatList
+            testID="service-hub-suggestions-rail"
+            horizontal
+            inverted
+            data={HUB_SUGGESTIONS}
+            keyExtractor={(item) => item.id}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={suggestionWidth + theme.spacing.md}
+            decelerationRate="fast"
+            contentContainerStyle={styles.rail}
+            ItemSeparatorComponent={() => (
+              <View style={{ width: theme.spacing.md }} />
+            )}
+            renderItem={({ item }) => (
+              <Pressable
+                testID={`suggestion-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}. ${item.caption}`}
+                onPress={() => openFeature(item.id)}
+                style={({ pressed }) => [
+                  styles.suggestionCard,
+                  { width: suggestionWidth },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.suggestionArt}>
+                  <AppIcon
+                    name={item.icon}
+                    size={theme.icons.xl}
+                    color={theme.colors.health.strong}
+                  />
+                </View>
+                <View style={styles.suggestionBody}>
+                  <AppText variant="headingSm" weight="bold" align="right">
+                    {item.title}
+                  </AppText>
+                  <AppText variant="bodySm" color="secondary" align="right">
+                    {item.caption}
+                  </AppText>
+                  <View style={styles.inlineLink}>
                     <AppText
-                      variant="captionSm"
-                      color="secondary"
-                      align="right"
+                      variant="labelSm"
+                      style={{ color: theme.colors.health.primary }}
                     >
-                      {item.tag}
+                      بیشتر ببینید
                     </AppText>
-                    <AppText variant="headingSm" weight="bold" align="right">
-                      {item.title}
-                    </AppText>
-                    <AppText variant="bodySm" color="secondary" align="right">
-                      {item.caption}
-                    </AppText>
-                    <View style={styles.row}>
-                      <AppText
-                        variant="labelSm"
-                        style={{ color: theme.colors.action.primary }}
-                      >
-                        بیشتر ببینید
-                      </AppText>
-                      <AppIcon
-                        name="ArrowLeft"
-                        size={theme.icons.sm}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
-                  </Pressable>
-                )}
-              />
-              <View style={styles.preferenceRow}>
-                <Button
-                  title="فعلاً نه"
-                  variant="ghost"
-                  size="sm"
-                  onPress={recs.postpone}
-                  testID="recommendations-postpone"
-                />
-                <Button
-                  title="نمایش نده"
-                  variant="ghost"
-                  size="sm"
-                  onPress={recs.dismiss}
-                  testID="recommendations-dismiss"
-                />
-              </View>
-            </>
-          ) : (
-            <AppText variant="captionMd" color="tertiary" align="right">
-              پیشنهادها طبق انتخاب شما پنهان شده‌اند.
-            </AppText>
-          )}
+                    <AppIcon
+                      name="ChevronLeft"
+                      size={theme.icons.sm}
+                      color={theme.colors.health.primary}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            )}
+          />
         </View>
 
         {/* 5 — A dedicated membership surface, separate from advertisements. */}
@@ -417,56 +410,108 @@ export function ServiceHubView({
           onLayout={onSectionLayout("pro")}
         >
           <View style={styles.row}>
-            <View style={styles.quickIcon}>
-              <AppIcon
-                name="Crown"
-                size={theme.icons.lg}
-                color={theme.colors.health.strong}
-              />
-            </View>
+            <AppIcon
+              name="Crown"
+              size={theme.icons.lg}
+              color={theme.colors.accent.onSurfaceMuted}
+            />
             <View style={styles.flex}>
-              <AppText variant="headingSm" weight="bold" align="right">
+              <AppText
+                variant="headingMd"
+                weight="bold"
+                align="right"
+                style={{ color: proInk }}
+              >
                 یارا پرو
               </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                مراقبت پیوسته، همراهی بیشتر
-              </AppText>
             </View>
-            {active ? <Chip label="فعال" variant="success" size="sm" /> : null}
+            {active ? (
+              <View style={styles.proBadge}>
+                <AppText variant="captionSm" style={{ color: proInk }}>
+                  عضویت فعال
+                </AppText>
+              </View>
+            ) : null}
           </View>
+          <AppText
+            variant="headingSm"
+            weight="semibold"
+            align="right"
+            style={{ color: proInk }}
+          >
+            {active
+              ? "از همراهی پرو بیشتر استفاده کنید"
+              : "یک قدم فراتر در مراقبت"}
+          </AppText>
           {data.isLoading ? (
-            <SkeletonBlock label="در حال دریافت وضعیت اشتراک" />
+            <View style={styles.proState}>
+              <SkeletonBlock label="در حال دریافت وضعیت اشتراک" />
+            </View>
           ) : data.isError ? (
-            <ErrorBlock
-              message="وضعیت اشتراک کامل دریافت نشد."
-              onRetry={data.refetchAll}
-            />
+            <View style={styles.proState}>
+              <ErrorBlock
+                message="وضعیت اشتراک کامل دریافت نشد."
+                onRetry={data.refetchAll}
+              />
+            </View>
           ) : active ? (
             <>
               <QuotaBar
                 label="سهمیهٔ استفاده‌شده"
                 used={subscription?.quota_used ?? null}
                 total={subscription?.quota_total ?? null}
+                tone="accent"
               />
               <AppText
                 variant="captionMd"
-                color="secondary"
                 align="right"
-              >{`سهمیهٔ باقی‌مانده: ${subscription?.quota_remaining ?? data.entitlements?.pro_quota ?? "—"}${endDate ? ` · پایان اشتراک: ${endDate}` : ""}`}</AppText>
+                style={{ color: proInk }}
+              >{`سهمیهٔ باقی‌مانده: ${subscription?.quota_remaining ?? data.entitlements?.pro_quota ?? "—"}`}</AppText>
+              {endDate ? (
+                <AppText
+                  variant="captionMd"
+                  align="right"
+                  style={{ color: proInk }}
+                >{`پایان اشتراک: ${endDate}`}</AppText>
+              ) : null}
             </>
           ) : (
-            <AppText variant="bodySm" color="secondary" align="right">
-              با امکانات و شرایط عضویت یارا پرو آشنا شوید. خرید و تمدید پرداختی
-              هنوز فعال نیست.
+            <AppText variant="bodySm" align="right" style={{ color: proInk }}>
+              با امکانات و شرایط عضویت آشنا شوید و ببینید یارا پرو چه همراهی‌ای
+              برایتان دارد.
             </AppText>
           )}
-          <Button
-            title={active ? "مدیریت اشتراک" : "آشنایی با یارا پرو"}
-            variant="outline"
-            size="sm"
-            onPress={() => openFeature(active ? "pro_manage" : "pro_benefits")}
+          <Pressable
             testID="service-hub-pro-cta"
-          />
+            accessibilityRole="button"
+            accessibilityLabel={
+              active ? "مدیریت مزایای من" : "کشف امکانات یارا پرو"
+            }
+            onPress={() => openFeature(active ? "pro_manage" : "pro_benefits")}
+            style={({ pressed }) => [styles.proCta, pressed && styles.pressed]}
+          >
+            <AppText
+              variant="labelMd"
+              weight="bold"
+              style={{ color: theme.colors.accent.surface }}
+            >
+              {active ? "مدیریت مزایای من" : "کشف امکانات یارا پرو"}
+            </AppText>
+            <AppIcon
+              name="ChevronLeft"
+              size={theme.icons.md}
+              color={theme.colors.accent.surface}
+            />
+          </Pressable>
+          {!active && !data.isLoading && !data.isError ? (
+            <AppText
+              variant="captionSm"
+              align="center"
+              style={{ color: proInk }}
+            >
+              خرید و تمدید پرداختی هنوز فعال نیست.
+            </AppText>
+          ) : null}
         </View>
 
         {/* 6 — Reserved ad inventory, not a pretend live campaign. */}
@@ -475,19 +520,6 @@ export function ServiceHubView({
           testID="service-hub-advertisement"
           accessibilityLabel="جایگاه تبلیغات؛ در حال حاضر تبلیغی برای نمایش وجود ندارد"
         >
-          <View style={styles.adLabel}>
-            <AppIcon
-              name="Megaphone"
-              size={theme.icons.sm}
-              color={theme.colors.text.tertiary}
-            />
-            <AppText variant="captionSm" color="tertiary">
-              تبلیغات
-            </AppText>
-          </View>
-          <AppText variant="bodyMd" weight="medium" align="center">
-            فضایی برای معرفی همراهان سلامت
-          </AppText>
           <AppText variant="captionMd" color="tertiary" align="center">
             در حال حاضر تبلیغی برای نمایش وجود ندارد.
           </AppText>
@@ -540,13 +572,15 @@ export function ServiceHubView({
               onPress={() => openFeature("quick_help_center")}
             />
           </ProfileGroup>
-          <Button
-            title={allExpanded ? "بستن فهرست خدمات" : "مشاهدهٔ همهٔ خدمات"}
-            variant="ghost"
-            size="sm"
-            testID="service-hub-all-services-toggle"
-            onPress={() => setAllExpanded((value) => !value)}
-          />
+          {allExpanded ? (
+            <Button
+              title="بستن فهرست خدمات"
+              variant="ghost"
+              size="sm"
+              testID="service-hub-all-services-toggle"
+              onPress={() => setAllExpanded(false)}
+            />
+          ) : null}
           {allExpanded ? (
             <View testID="service-hub-all" onLayout={onSectionLayout("all")}>
               <HubSectionTitle
@@ -564,6 +598,31 @@ export function ServiceHubView({
             </View>
           ) : null}
         </View>
+        <Pressable
+          testID="service-hub-support-button"
+          accessibilityRole="button"
+          accessibilityLabel="پشتیبانی"
+          accessibilityHint="ورود به مرکز کمک و ارتباط یارا"
+          onPress={() => openFeature("quick_help_center")}
+          style={({ pressed }) => [
+            styles.supportButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <AppIcon
+            name="LifeBuoy"
+            size={theme.icons.md}
+            color={theme.colors.action.primary}
+          />
+          <AppText variant="labelMd" weight="semibold">
+            پشتیبانی
+          </AppText>
+          <AppIcon
+            name="ChevronLeft"
+            size={theme.icons.sm}
+            color={theme.colors.text.secondary}
+          />
+        </Pressable>
       </ScrollView>
     </Screen>
   );
@@ -573,38 +632,13 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     content: {
       padding: theme.spacing.lg,
-      paddingBottom: theme.layout.tabBar.height + theme.spacing["6xl"],
-      gap: theme.spacing.xxl,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.xxxl,
     },
-    header: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: theme.spacing.md,
-    },
-    heading: { flex: 1, gap: theme.spacing.xs },
-    headerButton: {
-      width: theme.accessibility.touchTarget,
-      height: theme.accessibility.touchTarget,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: theme.radius.pill,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
-    },
-    unreadDot: {
-      position: "absolute",
-      top: theme.spacing.sm,
-      right: theme.spacing.sm,
-      width: theme.spacing.sm,
-      height: theme.spacing.sm,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.status.error,
-    },
-    flex: { flex: 1, gap: theme.spacing.xs },
+    flex: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
     row: {
       flexDirection: "row-reverse",
+      direction: "ltr",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
@@ -614,51 +648,46 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.tinted,
     },
     resumeCard: {
+      flexDirection: "row-reverse",
+      direction: "ltr",
+      alignItems: "center",
       padding: theme.spacing.lg,
       gap: theme.spacing.md,
       borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.health.surface,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.action.primarySoft,
+      overflow: "hidden",
+      backgroundColor: theme.colors.header.secondary.to,
     },
-    resumeIcon: {
-      width: theme.spacing["5xl"],
-      height: theme.spacing["5xl"],
+    resumeGlyph: {
+      width: theme.spacing.xxxl,
+      minWidth: theme.spacing.xxxl,
+      height: theme.spacing.xxxl,
+      flexShrink: 0,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.background.surface,
     },
-    resumeFooter: {
+    resumeLink: {
       flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      alignItems: "center",
-      gap: theme.spacing.xs,
+      alignItems: "flex-end",
+      flexShrink: 0,
+      alignSelf: "flex-end",
+      minHeight: theme.accessibility.touchTarget,
+      gap: theme.spacing.xxs,
     },
     section: { gap: theme.spacing.md },
-    sectionHeading: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
     quickGrid: {
       flexDirection: "row-reverse",
+      direction: "ltr",
       flexWrap: "wrap",
       justifyContent: "space-between",
-      rowGap: theme.spacing.md,
+      rowGap: theme.spacing.lg,
     },
     quickTile: {
       width: "31%",
-      minHeight: theme.spacing["6xl"] + theme.spacing.xxxl,
-      padding: theme.spacing.sm,
+      minHeight: theme.spacing["6xl"] + theme.spacing.xxl,
+      padding: theme.spacing.xs,
       gap: theme.spacing.sm,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
     },
     quickIcon: {
       width: theme.spacing["5xl"],
@@ -668,8 +697,18 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
       backgroundColor: theme.colors.action.primaryFaint,
     },
+    allServicesLink: {
+      flexDirection: "row-reverse",
+      direction: "ltr",
+      alignSelf: "center",
+      alignItems: "center",
+      minHeight: theme.accessibility.touchTarget,
+      gap: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.lg,
+    },
     specialists: {
       flexDirection: "row-reverse",
+      direction: "ltr",
       gap: theme.spacing.md,
       alignItems: "stretch",
     },
@@ -690,47 +729,91 @@ function makeStyles(theme: AppTheme) {
       height: theme.spacing["6xl"] + theme.spacing.xxxl,
       alignSelf: "center",
     },
+    inlineLink: {
+      flexDirection: "row-reverse",
+      direction: "ltr",
+      alignSelf: "flex-start",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      minHeight: theme.accessibility.touchTarget,
+      marginTop: "auto",
+    },
     rail: { paddingVertical: theme.spacing.xs },
     suggestionCard: {
-      padding: theme.spacing.lg,
-      gap: theme.spacing.sm,
+      padding: theme.spacing.xs,
       borderRadius: theme.radius.xl,
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
     },
     suggestionArt: {
-      height: theme.spacing["6xl"] + theme.spacing.xxl,
+      height: theme.spacing["6xl"] * 2,
       borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.health.surface,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: theme.spacing.xs,
     },
-    preferenceRow: { flexDirection: "row-reverse", justifyContent: "flex-end" },
+    suggestionBody: {
+      flex: 1,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
     proCard: {
-      padding: theme.spacing.lg,
+      padding: theme.spacing.xl,
       borderRadius: theme.radius.xl,
-      gap: theme.spacing.lg,
-      backgroundColor: theme.colors.health.surface,
+      gap: theme.spacing.md,
+      backgroundColor: theme.colors.accent.surface,
       borderWidth: theme.borders.thin,
-      borderColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.accent.surfaceBorder,
+    },
+    proBadge: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.accent.onSurfaceMuted,
+    },
+    proCta: {
+      flexDirection: "row-reverse",
+      direction: "ltr",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      minHeight: theme.accessibility.touchTarget + theme.spacing.xs,
+      marginTop: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.accent.onSurface,
+    },
+    proState: {
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
+      padding: theme.spacing.sm,
     },
     adCard: {
       padding: theme.spacing.xl,
-      gap: theme.spacing.sm,
+      minHeight: theme.spacing["6xl"] + theme.spacing.xxl,
+      justifyContent: "center",
       borderRadius: theme.radius.lg,
       borderWidth: theme.borders.thin,
       borderStyle: "dashed",
       borderColor: theme.colors.border.primary,
       backgroundColor: theme.colors.background.tinted,
     },
-    adLabel: {
+    supportButton: {
       flexDirection: "row-reverse",
+      direction: "ltr",
+      alignSelf: "center",
       alignItems: "center",
-      justifyContent: "center",
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.sm,
+      minHeight: theme.accessibility.touchTarget,
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxl,
+      paddingVertical: theme.spacing.md,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.primary,
+      backgroundColor: theme.colors.background.surface,
     },
     pressed: { opacity: theme.motion.pressed.opacity },
   });

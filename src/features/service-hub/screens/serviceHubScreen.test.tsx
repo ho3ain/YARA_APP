@@ -1,7 +1,7 @@
 /**
  * Service Hub screen contract — upgraded from the old premium-hub tests.
  * Pinned: all sections exist, READY features navigate, disabled features never
- * navigate, Pro never invents a purchase, and recommendations are dismissible.
+ * navigate, Pro never invents a purchase, and the owner-requested visual refinements remain intact.
  */
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
@@ -12,8 +12,6 @@ import { ServiceHubScreen } from "./ServiceHubScreen";
 import type { ServiceHubData } from "../hooks/useServiceHubData";
 
 const mockOpen = jest.fn();
-const mockDismiss = jest.fn();
-const mockPostpone = jest.fn();
 
 const mockData: ServiceHubData = {
   isPatient: true,
@@ -68,6 +66,8 @@ const mockData: ServiceHubData = {
   refill: { total: 1, eligible: 1, firstLocalId: "local-1" },
 };
 
+const initialSubscription = mockData.subscription;
+const initialEntitlements = mockData.entitlements;
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -79,14 +79,6 @@ jest.mock("@react-native-community/netinfo", () => ({
 
 jest.mock("../hooks/useServiceHubData", () => ({
   useServiceHubData: () => mockData,
-}));
-
-jest.mock("../hooks/useRecommendationPrefs", () => ({
-  useRecommendationPrefs: () => ({
-    visible: true,
-    dismiss: mockDismiss,
-    postpone: mockPostpone,
-  }),
 }));
 
 jest.mock("../hooks/useServiceHubNavigation", () => ({
@@ -102,6 +94,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockTheme = lightTheme;
   mockData.cases = [];
+  mockData.subscription = initialSubscription;
+  mockData.entitlements = initialEntitlements;
   mockData.isLoading = false;
   mockData.isError = false;
   mockData.isCasesLoading = false;
@@ -152,7 +146,7 @@ describe("Services home", () => {
 
   it("keeps all services behind progressive disclosure and unready items disabled", () => {
     render(<ServiceHubScreen />);
-    fireEvent.press(screen.getByTestId("service-hub-all-services-toggle"));
+    fireEvent.press(screen.getByTestId("service-hub-all-services-link"));
     for (const id of [
       "all_health_store",
       "doctor_booking",
@@ -169,6 +163,8 @@ describe("Services home", () => {
     render(<ServiceHubScreen />);
     fireEvent.press(screen.getByTestId("service-hub-all-services-link"));
     expect(screen.getByTestId("service-hub-all")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("service-hub-all-services-toggle"));
+    expect(screen.queryByTestId("service-hub-all")).toBeNull();
   });
 
   it("shows an honest empty state instead of a fake active chat", () => {
@@ -239,10 +235,8 @@ describe("Services home", () => {
     expect(mockOpen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "care_shared_tasks" }),
     );
-    fireEvent.press(screen.getByTestId("recommendations-dismiss"));
-    fireEvent.press(screen.getByTestId("recommendations-postpone"));
-    expect(mockDismiss).toHaveBeenCalledTimes(1);
-    expect(mockPostpone).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("recommendations-dismiss")).toBeNull();
+    expect(screen.queryByTestId("recommendations-postpone")).toBeNull();
   });
 
   it("renders real Pro quota and opens management, not checkout", () => {
@@ -272,5 +266,118 @@ describe("Services home", () => {
     expect(
       screen.getByTestId("service-hub-advertisement").props.onPress,
     ).toBeUndefined();
+  });
+});
+
+describe("Services final visual refinements", () => {
+  it("uses Today’s centred band and all three real header actions", () => {
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("wave-header-title")).toBeTruthy();
+    expect(screen.queryByText("برای حال بهتر، کنار شما هستیم")).toBeNull();
+    fireEvent.press(screen.getByTestId("services-wallet-button"));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "quick_wallet" }),
+    );
+    fireEvent.press(screen.getByTestId("services-profile-button"));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: "header_profile",
+        destination: {
+          kind: "route",
+          route: "Tabs.Profile",
+          params: { screen: "Account.Home" },
+        },
+      }),
+    );
+    fireEvent.press(screen.getByLabelText(/اعلان‌های خدمات/));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "header_notifications" }),
+    );
+  });
+
+  it("keeps the resume card as one accessible row with an inline Continue affordance", () => {
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-resume-cta")).toHaveStyle({
+      flexDirection: "row-reverse",
+    });
+    expect(screen.getByText("ادامه")).toBeTruthy();
+    expect(screen.queryByText("همراه سلامت شما")).toBeNull();
+    expect(screen.queryByText("در جریان")).toBeNull();
+  });
+
+  it("removes quick-tile white shells, but keeps all six touch targets", () => {
+    render(<ServiceHubScreen />);
+    for (const tile of screen.getAllByTestId(/^tile-/)) {
+      expect(tile).not.toHaveStyle({
+        backgroundColor: lightTheme.colors.background.surface,
+      });
+      expect(tile).toHaveStyle({ width: "31%" });
+    }
+    expect(screen.getByTestId("service-hub-all-services-link")).toBeTruthy();
+  });
+
+  it("removes specialist/suggestion captions, eyebrows and dismissal controls", () => {
+    render(<ServiceHubScreen />);
+    for (const text of [
+      "یک قدم نزدیک‌تر به مراقبت بهتر",
+      "منتخب خدمات یارا؛ برای کشف راه‌های مراقبت",
+      "مشاورهٔ دارویی",
+      "برای شما و عزیزانتان",
+      "آگاهی و سلامت",
+      "فعلاً نه",
+      "نمایش نده",
+      "فضایی برای معرفی همراهان سلامت",
+    ])
+      expect(screen.queryByText(text)).toBeNull();
+    expect(screen.getAllByTestId(/^suggestion-/)).toHaveLength(3);
+  });
+
+  it("makes Pro distinct and gives the active CTA a clear, real destination", () => {
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-pro")).toHaveStyle({
+      backgroundColor: lightTheme.colors.accent.surface,
+    });
+    expect(screen.getByTestId("service-hub-pro-cta")).toHaveTextContent(
+      "مدیریت مزایای من",
+    );
+    fireEvent.press(screen.getByTestId("service-hub-pro-cta"));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "pro_manage" }),
+    );
+  });
+
+  it("offers Pro discovery, not fake checkout, without an active membership", () => {
+    mockData.subscription = null;
+    mockData.entitlements = null;
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-pro-cta")).toHaveTextContent(
+      "کشف امکانات یارا پرو",
+    );
+    expect(
+      screen.getByText("خرید و تمدید پرداختی هنوز فعال نیست."),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByTestId("service-hub-pro-cta"));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "pro_benefits" }),
+    );
+  });
+
+  it("keeps the final support button connected to the real help center", () => {
+    render(<ServiceHubScreen />);
+    fireEvent.press(screen.getByTestId("service-hub-support-button"));
+    expect(mockOpen).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "quick_help_center" }),
+    );
+  });
+
+  it("keeps Pro’s high-contrast semantic surface in dark mode", () => {
+    mockTheme = darkTheme;
+    render(<ServiceHubScreen />);
+    expect(screen.getByTestId("service-hub-pro")).toHaveStyle({
+      backgroundColor: darkTheme.colors.accent.surface,
+    });
+    expect(screen.getByTestId("service-hub-pro-cta")).toHaveStyle({
+      backgroundColor: darkTheme.colors.accent.onSurface,
+    });
   });
 });
