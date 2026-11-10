@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
 import { RefreshControl, ScrollView } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
@@ -20,6 +22,11 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const query = usePublicProfessional(route.params.profileId);
   const status = (query.error as { status?: number } | null)?.status;
   const revoked = status === 404 || status === 403;
+  const ownerId = useAuthStore((state) => state.user?.user_id);
+  useEffect(() => {
+    if (ownerId && query.data?.role === "doctor" && !query.isError && !revoked)
+      useRecentDoctors.getState().record(ownerId, query.data.id);
+  }, [ownerId, query.data?.id, query.data?.role, query.isError, revoked]);
   return (
     <Screen contentPadding={0} edges={["top"]}>
       <Header

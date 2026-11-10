@@ -285,8 +285,8 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               ]}
               testID="service-hub-doctor"
               accessibilityRole="button"
-              accessibilityLabel="مشاهدهٔ پزشکان و پروفایل حرفه‌ای"
-              onPress={() => openFeature("doctor_directory")}
+              accessibilityLabel="ورود به خدمات پزشک"
+              onPress={() => openFeature("doctor_hub")}
             >
               <Image
                 source={doctorImage}
@@ -295,17 +295,17 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 accessible={false}
               />
               <AppText variant="bodyMd" weight="bold" align="right">
-                پزشکان یارا
+                خدمات پزشک
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                معرفی و سوابق حرفه‌ای
+                کشف پزشک و مسیرهای مراقبت
               </AppText>
               <View style={styles.inlineLink}>
                 <AppText
                   variant="labelSm"
                   style={{ color: theme.colors.health.primary }}
                 >
-                  مشاهدهٔ پزشکان
+                  ورود به خدمات
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"
@@ -317,12 +317,12 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
             <Pressable
               testID="service-hub-pharmacist"
               accessibilityRole="button"
-              accessibilityLabel="مشاهدهٔ داروسازان و پروفایل حرفه‌ای"
+              accessibilityLabel="ورود به خدمات داروساز"
               style={({ pressed }) => [
                 styles.specialistCard,
                 pressed && styles.pressed,
               ]}
-              onPress={() => openFeature("pharmacist_directory")}
+              onPress={() => openFeature("pharmacy_hub")}
             >
               <Image
                 source={pharmacistImage}
@@ -331,17 +331,17 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 accessible={false}
               />
               <AppText variant="bodyMd" weight="bold" align="right">
-                داروسازان یارا
+                خدمات داروساز
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                معرفی و حوزه‌های فعالیت
+                دارو، محصول و خدمات داروسازی
               </AppText>
               <View style={styles.inlineLink}>
                 <AppText
                   variant="labelSm"
                   style={{ color: theme.colors.health.primary }}
                 >
-                  مشاهدهٔ داروسازان
+                  ورود به خدمات
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"

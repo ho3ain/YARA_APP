@@ -54,3 +54,18 @@ describe("professional directory deep links", () => {
     });
   });
 });
+
+describe("dedicated health hub deep links", () => {
+  it("maps all seven frontend destinations without altering professional or consultation links", () => {
+    const hubs = asNode(config.screens[Routes.Root.HealthHubs]);
+    expect(hubs.screens).toEqual({
+      [Routes.HealthHubs.Doctor]: "services/doctors",
+      [Routes.HealthHubs.Pharmacy]: "services/pharmacy",
+      [Routes.HealthHubs.Store]: "store",
+      [Routes.HealthHubs.MedicationInfo]: "store/medication/:medicationId",
+      [Routes.HealthHubs.Pharmacies]: "services/pharmacies",
+      [Routes.HealthHubs.Specialties]: "services/doctor-specialties",
+      [Routes.HealthHubs.Deals]: "store/deals",
+    });
+  });
+});

@@ -1,3 +1,4 @@
+import { Routes } from "@/src/navigation/routes";
 /**
  * Contract lock for the Service Hub readiness registry.
  *
@@ -192,9 +193,15 @@ describe("Service Hub feature registry", () => {
     const doctor = featuresByGroup("specialist").filter(
       (f) => f.specialist === "doctor",
     );
-    expect(doctor.length).toBe(13);
+    expect(doctor.length).toBe(14);
     for (const f of doctor) {
-      if (
+      if (f.id === "doctor_hub") {
+        expect(f.status).toBe("READY");
+        expect(f.destination).toMatchObject({
+          root: Routes.Root.HealthHubs,
+          screen: Routes.HealthHubs.Doctor,
+        });
+      } else if (
         ["doctor_directory", "doctor_search", "doctor_profile"].includes(f.id)
       ) {
         expect(f.status).toBe("READY");

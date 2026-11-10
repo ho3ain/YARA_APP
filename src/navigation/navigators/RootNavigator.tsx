@@ -58,6 +58,8 @@ import { ConsultationStackNavigator } from "./ConsultationStackNavigator";
 import { ProfessionalsStackNavigator } from "./ProfessionalsStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 
+import { HealthHubsStackNavigator } from "./HealthHubsStackNavigator";
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
@@ -195,6 +197,11 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Consultation}
             component={ConsultationStackNavigator}
+          />
+          <Stack.Screen
+            name={Routes.Root.HealthHubs}
+            component={HealthHubsStackNavigator}
+            options={{ headerShown: false }}
           />
           <Stack.Screen
             name={Routes.Root.Professionals}

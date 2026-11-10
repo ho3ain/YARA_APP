@@ -95,6 +95,12 @@ export function SearchField({
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="پاک کردن جستجو"
+            style={{
+              minWidth: theme.accessibility.touchTarget,
+              minHeight: theme.accessibility.touchTarget,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
             <AppIcon name="CircleX" size={theme.icons.sm} color={theme.colors.text.tertiary} />
           </Pressable>

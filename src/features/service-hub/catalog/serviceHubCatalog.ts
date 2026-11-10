@@ -529,6 +529,20 @@ export const SERVICE_HUB_FEATURES: readonly ServiceFeature[] = Object.freeze([
   ),
 
   // ── Specialist Services — Doctor (2.4) ────────────────────────────────────
+  F("doctor_hub", "خدمات پزشک", "Stethoscope", "specialist", "READY", {
+    description:
+      "مرکز کشف پزشک و مسیرهای خدمات پزشکی؛ هر قابلیت وضعیت مستقل دارد.",
+    destination: root(Routes.Root.HealthHubs, Routes.HealthHubs.Doctor),
+    specialist: "doctor",
+    category: "doctor",
+  }),
+  F("pharmacy_hub", "خدمات داروساز", "Pill", "specialist", "READY", {
+    description:
+      "مرکز کشف دارو، فروشگاه و خدمات داروسازی؛ خرید هنوز فعال نیست.",
+    destination: root(Routes.Root.HealthHubs, Routes.HealthHubs.Pharmacy),
+    specialist: "pharmacist",
+    category: "pharmacist",
+  }),
   F("doctor_directory", "مشاهدهٔ پزشکان", "Users", "specialist", "READY", {
     description: "فهرست پزشکان.",
     destination: root(

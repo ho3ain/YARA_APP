@@ -215,15 +215,15 @@ describe("Services home", () => {
     expect(screen.queryByTestId("service-hub-resume-cta")).toBeNull();
   });
 
-  it("opens both professional directories without enabling doctor booking", () => {
+  it("opens both complete health hubs without enabling doctor booking", () => {
     render(<ServiceHubScreen />);
     fireEvent.press(screen.getByTestId("service-hub-doctor"));
     expect(mockOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "doctor_directory" }),
+      expect.objectContaining({ id: "doctor_hub" }),
     );
     fireEvent.press(screen.getByTestId("service-hub-pharmacist"));
     expect(mockOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "pharmacist_directory" }),
+      expect.objectContaining({ id: "pharmacy_hub" }),
     );
   });
 

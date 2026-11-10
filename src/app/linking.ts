@@ -33,6 +33,17 @@ export const linking: LinkingOptions<any> = {
           },
         },
       },
+      "Root.HealthHubs": {
+        screens: {
+          "HealthHubs.Doctor": "services/doctors",
+          "HealthHubs.Pharmacy": "services/pharmacy",
+          "HealthHubs.Store": "store",
+          "HealthHubs.MedicationInfo": "store/medication/:medicationId",
+          "HealthHubs.Pharmacies": "services/pharmacies",
+          "HealthHubs.Specialties": "services/doctor-specialties",
+          "HealthHubs.Deals": "store/deals",
+        },
+      },
       "Root.Professionals": {
         screens: {
           "Professionals.Directory": "professionals",

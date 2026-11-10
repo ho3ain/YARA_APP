@@ -345,6 +345,18 @@ export type ConsultationStackParamList = {
   [Routes.Consultation.Plans]: undefined;
 };
 
+export type HealthHubsStackParamList = {
+  [Routes.HealthHubs.Doctor]: undefined;
+  [Routes.HealthHubs.Pharmacy]: undefined;
+  [Routes.HealthHubs.Store]:
+    | { q?: string; brand?: string; purpose?: "reference" | "interactions" }
+    | undefined;
+  [Routes.HealthHubs.MedicationInfo]: { medicationId: string };
+  [Routes.HealthHubs.Pharmacies]: undefined;
+  [Routes.HealthHubs.Specialties]: undefined;
+  [Routes.HealthHubs.Deals]: undefined;
+};
+
 export type ProfessionalsStackParamList = {
   [Routes.Professionals.Directory]:
     { role?: "doctor" | "pharmacist"; specialty?: string } | undefined;
@@ -364,6 +376,7 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
+  [Routes.Root.HealthHubs]: NavigatorScreenParams<HealthHubsStackParamList>;
   [Routes.Root.Loading]: undefined;
   /** Phase 8 first-run intro (device-scoped). */
   [Routes.Root.Intro]: undefined;
@@ -404,4 +417,5 @@ export type GlobalRouteParamList = RootStackParamList &
   CareNetworkStackParamList &
   CompanionStackParamList &
   ConsultationStackParamList &
-  ProfessionalsStackParamList;
+  ProfessionalsStackParamList &
+  HealthHubsStackParamList;

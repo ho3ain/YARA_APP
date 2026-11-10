@@ -56,6 +56,7 @@ export const Routes = {
     /** Consultation / commerce — opened ONLY from the Support tab gateway. */
     Consultation: "Root.Consultation",
     Professionals: "Root.Professionals",
+    HealthHubs: "Root.HealthHubs",
     Main: "Root.Main",
   },
 
@@ -66,6 +67,16 @@ export const Routes = {
     Support: "Tabs.Support",
     Treatment: "Tabs.Treatment",
     Profile: "Tabs.Profile",
+  },
+
+  HealthHubs: {
+    Doctor: "HealthHubs.Doctor",
+    Pharmacy: "HealthHubs.Pharmacy",
+    Store: "HealthHubs.Store",
+    MedicationInfo: "HealthHubs.MedicationInfo",
+    Pharmacies: "HealthHubs.Pharmacies",
+    Specialties: "HealthHubs.Specialties",
+    Deals: "HealthHubs.Deals",
   },
 
   Professionals: {
