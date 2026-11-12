@@ -6,8 +6,13 @@ import { PatternFormProps } from "../types/patternForm.contract";
 export function NonePatternForm({
   onValidationChange,
 }: PatternFormProps<NonePattern>) {
+  const onValidationChangeRef = React.useRef(onValidationChange);
   React.useEffect(() => {
-    onValidationChange?.(true);
+    onValidationChangeRef.current = onValidationChange;
+  });
+
+  React.useEffect(() => {
+    onValidationChangeRef.current?.(true);
   }, []);
 
   return (

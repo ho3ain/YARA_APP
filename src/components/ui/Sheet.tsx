@@ -41,7 +41,7 @@
  */
 
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -54,6 +54,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -64,7 +65,6 @@ import Animated, {
 import { motion as tokens } from "@/src/constants/motion";
 import { useMotion } from "@/src/lib/motion/accessibility";
 import { easingFor } from "@/src/lib/motion/easing";
-import { haptics } from "@/src/lib/haptics";
 import { AppText } from "@/src/components/ui/AppText";
 import { IconButton } from "@/src/components/ui/IconButton";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -128,61 +128,41 @@ export function Sheet({
   const [rendering, setRendering] = useState(visible);
   const sheetY = useSharedValue(visible ? screenHeight : 0);
   const backdropOpacity = useSharedValue(visible ? 0 : 1);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const renderingRef = useRef(rendering);
-  renderingRef.current = rendering;
+  const reduced = motion.reduced;
+  const emphasizedMs = motion.duration("emphasized");
+  const normalMs = motion.duration("normal");
+  const fastMs = motion.duration("fast");
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (visible) setRendering(true);
+  }
+  if (!visible && reduced && rendering) setRendering(false);
 
   useEffect(() => {
+    if (!rendering) return;
     if (visible) {
-      // Entrance (transition category).
-      if (motion.reduced) {
-        sheetY.value = 0;
-        backdropOpacity.value = 1;
-        setRendering(true);
-        return;
+      sheetY.set(reduced ? 0 : screenHeight);
+      backdropOpacity.set(reduced ? 1 : 0);
+      if (!reduced) {
+        sheetY.set(withTiming(0, { duration: emphasizedMs, easing: easingFor("decelerate") }));
+        backdropOpacity.set(withTiming(1, { duration: normalMs, easing: easingFor("standard") }));
       }
-      sheetY.value = screenHeight;
-      backdropOpacity.value = 0;
-      setRendering(true);
-      sheetY.value = withTiming(0, {
-        duration: motion.duration("emphasized"),
-        easing: easingFor("decelerate"),
-      });
-      backdropOpacity.value = withTiming(1, {
-        duration: motion.duration("normal"),
-        easing: easingFor("standard"),
-      });
-      return;
+    } else if (!reduced) {
+      sheetY.set(withTiming(screenHeight + 60, {
+        duration: emphasizedMs, easing: easingFor("accelerate"),
+      }, (finished) => { if (finished) runOnJS(setRendering)(false); }));
+      backdropOpacity.set(withTiming(0, { duration: fastMs, easing: easingFor("accelerate") }));
     }
-
-    // Exit — only while still mounted (parent may flip visible during drag).
-    if (!renderingRef.current) return;
-    if (motion.reduced) {
-      setRendering(false);
-      return;
-    }
-    sheetY.value = withTiming(
-      screenHeight + 60,
-      {
-        duration: motion.duration("emphasized"),
-        easing: easingFor("accelerate"),
-      },
-      (finished) => {
-        if (finished) runOnJS(setRendering)(false);
-      },
-    );
-    backdropOpacity.value = withTiming(0, {
-      duration: motion.duration("fast"),
-      easing: easingFor("accelerate"),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, screenHeight]);
+    // A reopen must cancel the previous exit completion rather than hiding
+    // the newly opened sheet after its entrance has started.
+    return () => { cancelAnimation(sheetY); cancelAnimation(backdropOpacity); };
+  }, [visible, screenHeight, rendering, reduced, emphasizedMs, normalMs, fastMs, sheetY, backdropOpacity]);
 
   /** JS-side completion of a drag dismissal (single semantic handoff §7). */
   const completeDragDismiss = () => {
     setRendering(false);
-    closeRef.current();
+    onClose();
   };
 
   // Gesture callbacks execute on the UI runtime. Resolve every JS-side motion
@@ -210,14 +190,14 @@ export function Sheet({
     ])
     .onUpdate((e) => {
       // Follow the finger downward; slight resistance travelling upward.
-      sheetY.value = e.translationY > 0 ? e.translationY : e.translationY * 0.08;
+      sheetY.set(e.translationY > 0 ? e.translationY : e.translationY * 0.08);
     })
     .onEnd((e) => {
       const shouldDismiss =
         e.translationY > sheetDismissDistance ||
         e.velocityY > sheetDismissVelocity;
       if (shouldDismiss) {
-        sheetY.value = withTiming(
+        sheetY.set(withTiming(
           dismissedSheetY,
           {
             duration: dragDismissDuration,
@@ -226,22 +206,22 @@ export function Sheet({
           (finished) => {
             if (finished) runOnJS(completeDragDismiss)();
           },
-        );
-        backdropOpacity.value = withTiming(0, {
+        ));
+        backdropOpacity.set(withTiming(0, {
           duration: backdropDismissDuration,
           easing: accelerateEasing,
-        });
+        }));
         return;
       }
       if (reducedMotion) {
-        sheetY.value = withTiming(0, { duration: 0 });
+        sheetY.set(withTiming(0, { duration: 0 }));
       } else {
-        sheetY.value = withSpring(0, gentleSpring);
+        sheetY.set(withSpring(0, gentleSpring));
       }
     })
     .onFinalize((_e, success) => {
       if (!success) {
-        sheetY.value = withSpring(0, gentleSpring);
+        sheetY.set(withSpring(0, gentleSpring));
       }
     });
 

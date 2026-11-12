@@ -3,6 +3,10 @@
  * Consumers pick an index in reading order; reduced motion collapses all
  * delays to 0 (simultaneous entrance — meaning never rides the animation).
  */
+import { motion } from "@/src/constants/motion";
+
+import { useStaggerDelay } from "./choreography";
+
 let mockReduced = false;
 jest.mock("./accessibility", () => ({
   useMotion: () => ({
@@ -11,10 +15,6 @@ jest.mock("./accessibility", () => ({
       require("@/src/constants/motion").motion.duration[name],
   }),
 }));
-
-import { motion } from "@/src/constants/motion";
-
-import { useStaggerDelay } from "./choreography";
 
 describe("choreography tokens (P5-57)", () => {
   it("defines the stagger vocabulary", () => {

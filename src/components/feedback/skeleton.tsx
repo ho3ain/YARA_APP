@@ -1,5 +1,5 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { Animated, Easing, View } from "react-native";
 
@@ -25,7 +25,7 @@ const PULSE_MIN = 0.55;
 const PULSE_MAX = 1;
 
 function usePulse(enabled: boolean): Animated.Value {
-  const value = useRef(new Animated.Value(PULSE_MIN)).current;
+  const [value] = useState(() => new Animated.Value(PULSE_MIN));
 
   useEffect(() => {
     if (!enabled) {

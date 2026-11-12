@@ -61,7 +61,7 @@ export function ProgressOnlineViewScreen() {
     [patientId, persons.data],
   );
 
-  const [scopes, setScopes] = useState<ProgressTab[]>(ALL_TABS);
+  const [selectedScopes, setScopes] = useState<ProgressTab[]>(ALL_TABS);
   const [expiresInMinutes, setExpiresInMinutes] = useState<number>(15);
   const [singleUse, setSingleUse] = useState(true);
   const [recipientLabel, setRecipientLabel] = useState("");
@@ -70,15 +70,9 @@ export function ProgressOnlineViewScreen() {
 
   const permitted = selectedPerson?.permitted_tabs ?? [];
 
-  useEffect(() => {
-    // Never offer a tab the person's record does not allow: the server filters
-    // this again, but a selectable-but-denied chip would be a false promise.
-    if (!permitted.length) {
-      setScopes([]);
-      return;
-    }
-    setScopes((prev) => (prev.length ? prev.filter((tab) => permitted.includes(tab)) : permitted));
-  }, [permitted.join("|")]);
+  // Derive the current intersection instead of briefly displaying stale
+  // scopes after switching subject. Never silently expand a prior selection.
+  const scopes = selectedScopes.filter((tab) => permitted.includes(tab));
 
   const create = useCreateProgressShareCode(patientId);
   const list = useProgressShareCodes(patientId, Boolean(selectedPerson));

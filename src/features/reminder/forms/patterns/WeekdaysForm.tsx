@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { WeekdaySelector } from "../shared/WeekdaySelector";
 import { WeekdaysPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
@@ -12,9 +12,13 @@ export function WeekdaysForm({
   onValidationChange,
 }: PatternFormProps<WeekdaysPattern>) {
   const isValid = value.weekdays.length > 0 && isValidTime(value.time);
+  const onValidationChangeRef = useRef(onValidationChange);
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  });
 
   useEffect(() => {
-    onValidationChange?.(isValid);
+    onValidationChangeRef.current?.(isValid);
   }, [isValid]);
 
   return (

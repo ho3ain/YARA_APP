@@ -15,7 +15,7 @@ type EnvModule = typeof import("./env");
 function loadEnvModule(withDev: boolean): EnvModule {
   let mod: EnvModule | undefined;
   jest.isolateModules(() => {
-    // eslint-disable-next-line import/no-named-as-default-member, @typescript-eslint/no-var-requires
+     
     mod = require("./env") as EnvModule;
   });
   expect(mod).toBeDefined();

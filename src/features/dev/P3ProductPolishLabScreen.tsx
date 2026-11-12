@@ -5,7 +5,6 @@ import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import {
   Illustration,
   type IllustrationName,
@@ -40,6 +39,16 @@ const ALL_SCENES: IllustrationName[] = [
   "support",
 ];
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const theme = useAppTheme();
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      <AppText variant="headingMd">{title}</AppText>
+      {children}
+    </View>
+  );
+}
+
 export function P3ProductPolishLabScreen() {
   const theme = useAppTheme();
   const themeMode = useSettingsStore((s) => s.local.themeMode);
@@ -47,12 +56,7 @@ export function P3ProductPolishLabScreen() {
   const setLocal = useSettingsStore((s) => s.setLocal);
   const [labeled, setLabeled] = useState(false);
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={{ gap: theme.spacing.md }}>
-      <AppText variant="headingMd">{title}</AppText>
-      {children}
-    </View>
-  );
+
 
   return (
     <Screen scrollable>

@@ -14,6 +14,14 @@ import React from "react";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { NetworkError, SalamatError } from "@/src/lib/api";
 
+import { reminderApi } from "@/src/lib/api/endpoints/reminder";
+import {
+  useCompleteOccurrence,
+  useReminderStreak,
+  useSkipOccurrence,
+  useTodayReminders,
+} from "./useReminders";
+
 // ---- controlled environment ---------------------------------------------
 jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => mockNetInfo,
@@ -40,14 +48,6 @@ jest.mock("@/src/lib/api/endpoints/reminder", () => ({
     getPerformance: jest.fn(),
   },
 }));
-
-import { reminderApi } from "@/src/lib/api/endpoints/reminder";
-import {
-  useCompleteOccurrence,
-  useReminderStreak,
-  useSkipOccurrence,
-  useTodayReminders,
-} from "./useReminders";
 
 let mockNetInfo: { isConnected: boolean } = { isConnected: true };
 const queryClients: QueryClient[] = [];

@@ -11,6 +11,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { Alert } from "react-native";
+import { ReminderOccurrenceDetailScreen } from "./ReminderOccurrenceDetailScreen";
+
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 let mockRouteParams: { occurrenceId: string; patientId?: string } = { occurrenceId: "occ-1" };
 let mockLocalRecords: { localId: string; ownerUserId: string; subjectPatientId: string; submission: { patientId: string } }[] = [];
@@ -77,9 +80,6 @@ jest.mock("@/src/app/state/settingsStore", () => ({
   useSettingsStore: (selector: (s: { server: unknown }) => unknown) =>
     selector({ server: { clock_format: "24h", recorded_time_policy: "scheduled" } }),
 }));
-
-import { Alert } from "react-native";
-import { ReminderOccurrenceDetailScreen } from "./ReminderOccurrenceDetailScreen";
 
 beforeEach(() => {
   jest.clearAllMocks();

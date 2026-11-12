@@ -1,5 +1,12 @@
 import { lightTheme } from "@/src/theme/light";
 
+import React from "react";
+import { Text } from "react-native";
+import { fireEvent, render } from "@testing-library/react-native";
+
+import { haptics } from "@/src/lib/haptics";
+import { AnimatedPressable } from "./AnimatedPressable";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -14,13 +21,6 @@ jest.mock("@/src/lib/haptics", () => ({
     error: jest.fn(),
   },
 }));
-
-import React from "react";
-import { Text } from "react-native";
-import { fireEvent, render } from "@testing-library/react-native";
-
-import { haptics } from "@/src/lib/haptics";
-import { AnimatedPressable } from "./AnimatedPressable";
 
 /**
  * P2-14 §24 — the canonical press primitive: a11y passthrough, press

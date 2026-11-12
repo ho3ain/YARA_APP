@@ -39,7 +39,7 @@ export function PersonPickerSheet({
   onSelect,
 }: Props) {
   const theme = useAppTheme();
-  const list = persons ?? [];
+  const list = useMemo(() => persons ?? [], [persons]);
 
   const options = useMemo<PersonOption[]>(
     () =>

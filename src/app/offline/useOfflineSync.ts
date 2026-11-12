@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
 import {
@@ -68,8 +68,9 @@ export function useOfflineSync() {
 
   const isConnected = !!netInfo.isConnected && !!netInfo.isInternetReachable;
 
-  const processQueue = async (options: { retryBlocked?: boolean } = {}) => {
-    if (!isConnected || offlineSyncInFlight) return;
+  const processQueue = useCallback(
+    async (options: { retryBlocked?: boolean } = {}) => {
+      if (!isConnected || offlineSyncInFlight) return;
 
     const auth = useAuthStore.getState();
     const ownerUserId = auth.user?.user_id;
@@ -226,14 +227,14 @@ export function useOfflineSync() {
     } finally {
       offlineSyncInFlight = false;
     }
-  };
+  }, [isConnected, queryClient]);
 
   // Trigger Sync on Network Reconnect
   useEffect(() => {
     if (isConnected) {
       processQueue();
     }
-  }, [isConnected]);
+  }, [isConnected, processQueue]);
 
   // Trigger Sync on App Resume / Launch
   useEffect(() => {
@@ -246,7 +247,7 @@ export function useOfflineSync() {
     return () => {
       subscription.remove();
     };
-  }, [isConnected]);
+  }, [isConnected, processQueue]);
 
   return { processQueue, isConnected };
 }

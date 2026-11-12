@@ -9,7 +9,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { careTasksApi , connectionApi } from "@/src/lib/api/endpoints";
+import { careHandoversApi, careTasksApi, connectionApi } from "@/src/lib/api/endpoints";
 import type {
   CareTask,
   CreateCareTaskBody,
@@ -17,7 +17,6 @@ import type {
 } from "@/src/lib/api/endpoints/careTasks";
 
 // ============== Care Handover (launch completion) ==============
-import { careHandoversApi } from "@/src/lib/api/endpoints";
 import type { CareHandover } from "@/src/lib/api/endpoints/careHandovers";
 
 const TASKS_KEY = "care-tasks";

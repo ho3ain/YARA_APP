@@ -1,15 +1,15 @@
 import { darkTheme } from "@/src/theme/dark";
 import { lightTheme } from "@/src/theme/light";
 
-let mockTheme = lightTheme;
-jest.mock("@/src/theme/useAppTheme", () => ({
-  useAppTheme: () => mockTheme,
-}));
-
 import React from "react";
 import { render } from "@testing-library/react-native";
 
 import { Illustration } from "./Illustration";
+
+let mockTheme = lightTheme;
+jest.mock("@/src/theme/useAppTheme", () => ({
+  useAppTheme: () => mockTheme,
+}));
 
 /**
  * P3-18 — the canonical illustration component: named scenes render, the

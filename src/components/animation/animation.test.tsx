@@ -11,6 +11,10 @@ import { render, screen } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { LottieAnimation } from "./LottieAnimation";
+import { SuccessCheck } from "./SuccessCheck";
+import successCheckAsset from "./assets/successCheck.json";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -23,10 +27,6 @@ jest.mock("lottie-react-native", () => {
   });
   return { __esModule: true, default: LottieView };
 });
-
-import { LottieAnimation } from "./LottieAnimation";
-import { SuccessCheck } from "./SuccessCheck";
-import successCheckAsset from "./assets/successCheck.json";
 
 const renderLottieTree = () => {
   const tree = screen.UNSAFE_getAllByType(require("react").Fragment);

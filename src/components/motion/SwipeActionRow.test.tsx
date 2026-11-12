@@ -13,12 +13,12 @@ import { I18nManager, TextInput } from "react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { SwipeActionRow, swipeIntent } from "./SwipeActionRow";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
-
-import { SwipeActionRow, swipeIntent } from "./SwipeActionRow";
 
 describe("swipeIntent (B2 pure contract)", () => {
   it("does nothing below the open threshold (partial swipe = cancel)", () => {

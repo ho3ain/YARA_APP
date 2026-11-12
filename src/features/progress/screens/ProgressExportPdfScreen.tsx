@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -68,7 +68,8 @@ export function ProgressExportPdfScreen() {
   const monthsPending = persons.isPending || (Boolean(selectedPerson) && months.isPending);
   const monthOptions = useMemo(() => buildMonthOptions(months.data?.months ?? []), [months.data?.months]);
 
-  const [email, setEmail] = useState("");
+  const [emailDraft, setEmail] = useState<string | null>(null);
+  const email = emailDraft ?? accountEmail ?? authEmail ?? "";
   const [emailTouched, setEmailTouched] = useState(false);
   const [monthKey, setMonthKey] = useState<string | null>(null);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
@@ -77,10 +78,7 @@ export function ProgressExportPdfScreen() {
 
   // Default = the account's own email, still editable (the recipient of a
   // medical PDF must never be silently decided by the app).
-  useEffect(() => {
-    const fallback = accountEmail ?? authEmail ?? "";
-    if (fallback && !email) setEmail(fallback);
-  }, [accountEmail, authEmail, email]);
+
 
   const exportPdf = useExportProgressPdf(patientId);
   const exporting = exportPdf.isPending;

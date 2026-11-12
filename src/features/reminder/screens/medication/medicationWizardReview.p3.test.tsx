@@ -8,6 +8,17 @@
  */
 import { lightTheme } from "@/src/theme/light";
 
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+
+import { medicationApi } from "@/src/lib/api/endpoints/medication";
+import { haptics } from "@/src/lib/haptics";
+import { useMedicationWizardStore } from "../../state/medicationWizardStore";
+import {
+  createInitialWizardDraft,
+  MedicationWizardDraft,
+} from "../../types/medicationWizard.types";
+import { MedicationWizardReviewScreen } from "./MedicationWizardReviewScreen";
+
 let mockCurrentTheme = lightTheme;
 
 jest.mock("@react-navigation/native", () => ({
@@ -104,17 +115,6 @@ jest.mock("react-native-toast-message", () => ({
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockCurrentTheme,
 }));
-
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-
-import { medicationApi } from "@/src/lib/api/endpoints/medication";
-import { haptics } from "@/src/lib/haptics";
-import { useMedicationWizardStore } from "../../state/medicationWizardStore";
-import {
-  createInitialWizardDraft,
-  MedicationWizardDraft,
-} from "../../types/medicationWizard.types";
-import { MedicationWizardReviewScreen } from "./MedicationWizardReviewScreen";
 
 function seedReviewWizard() {
   const draft: MedicationWizardDraft = {

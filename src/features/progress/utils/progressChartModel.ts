@@ -43,7 +43,7 @@ export type ChartViewModel = {
     id: string;
     label: string;
     /** Index-aligned with `categories`; null = no measurement that day. */
-    values: Array<number | null>;
+    values: (number | null)[];
     colorIndex: number;
   }[];
   yMin: number;
@@ -54,7 +54,7 @@ export type ChartViewModel = {
   unit: string | null;
   reference: NonNullable<ProgressChartAxis["reference"]> | null;
   /** For `distribution` cards (categorical data). */
-  values: Array<ProgressLabeledValue & { percent: number }>;
+  values: (ProgressLabeledValue & { percent: number })[];
   totals: number;
   /** `progress` cards (adherence-style percentage gauges). */
   percent: number | null;
@@ -196,7 +196,7 @@ export function buildChartViewModel(
   const indexByKey = new Map(categories.map((key, index) => [key, index]));
 
   const series = (chart.series ?? []).map((entry, colorIndex) => {
-    const values: Array<number | null> = new Array(categories.length).fill(null);
+    const values: (number | null)[] = new Array(categories.length).fill(null);
     for (const point of entry.points) {
       const index = indexByKey.get(point.day_key);
       // Non-finite values are dropped to `null` so renderers draw a gap.

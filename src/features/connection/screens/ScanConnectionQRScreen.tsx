@@ -30,7 +30,7 @@ export function ScanConnectionQRScreen() {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
   const [scannedRef, setScannedRef] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+
 
   const lookup = useConnectionRequestLookup(
     { qr_ref: scannedRef ?? "" },
@@ -42,12 +42,9 @@ export function ScanConnectionQRScreen() {
       navigation.replace(Routes.CareNetwork.Confirmation, {
         lookupResult: JSON.stringify(lookup.data),
       });
-    } else if (lookup.isError && lookup.error && scannedRef) {
-      setError(translateLookupError(lookup.error));
-      // Reset so the camera is live again — «اسکن دوباره» is just re-framing.
-      setScannedRef(null);
     }
-  }, [lookup.isSuccess, lookup.isError, lookup.data, lookup.error, scannedRef, navigation]);
+  }, [lookup.isSuccess, lookup.data, navigation]);
+  const error = scannedRef && lookup.isError && lookup.error ? translateLookupError(lookup.error) : null;
 
   return (
     <View style={styles.flex}>
@@ -58,7 +55,6 @@ export function ScanConnectionQRScreen() {
           <Button
             title="اسکن دوباره"
             onPress={() => {
-              setError(null);
               setScannedRef(null);
             }}
             fullWidth
@@ -76,7 +72,6 @@ export function ScanConnectionQRScreen() {
       ) : null}
       <QRScannerView
         onScanned={(value) => {
-          setError(null);
           setScannedRef(value);
         }}
         onCancel={() => navigation.goBack()}

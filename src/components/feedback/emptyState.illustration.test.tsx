@@ -1,5 +1,11 @@
 import { lightTheme } from "@/src/theme/light";
 
+import React from "react";
+import { fireEvent, render } from "@testing-library/react-native";
+
+import { haptics } from "@/src/lib/haptics";
+import { EmptyState } from "./EmptyState";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -14,12 +20,6 @@ jest.mock("@/src/lib/haptics", () => ({
     error: jest.fn(),
   },
 }));
-
-import React from "react";
-import { fireEvent, render } from "@testing-library/react-native";
-
-import { haptics } from "@/src/lib/haptics";
-import { EmptyState } from "./EmptyState";
 
 /**
  * P3-18 — EmptyState's optional illustration: the canonical scene replaces

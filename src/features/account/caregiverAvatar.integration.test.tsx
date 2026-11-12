@@ -9,6 +9,9 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import { ProfileHomeScreen } from "./screens/ProfileHomeScreen";
+import type { RootStackParamList } from "@/src/navigation/types";
+
 const WAIT = { timeout: 4000 };
 
 // ---- account store (the patient mirror is NOT the caregiver's path) --------
@@ -98,9 +101,6 @@ jest.mock("@react-navigation/native", () => ({
 jest.mock("@/src/navigation/navigationRef", () => ({
   navigationRef: { navigate: jest.fn() },
 }));
-
-import { ProfileHomeScreen } from "./screens/ProfileHomeScreen";
-import type { RootStackParamList } from "@/src/navigation/types";
 
 
 describe("caregiver avatar flow (B8)", () => {

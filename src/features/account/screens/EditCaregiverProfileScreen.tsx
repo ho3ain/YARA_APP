@@ -6,7 +6,7 @@
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { Header } from "@/src/components/layout/Header";
 import { Screen } from "@/src/components/layout/Screen";
@@ -37,13 +37,13 @@ export function EditCaregiverProfileScreen() {
   const [relationship, setRelationship] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (profile) {
+  const [loadedProfile, setLoadedProfile] = useState<typeof profile>(undefined);
+  if (profile && profile !== loadedProfile) {
+      setLoadedProfile(profile);
       setFirstName(profile.first_name);
       setLastName(profile.last_name);
       setRelationship(profile.relationship_to_patient || "");
-    }
-  }, [profile]);
+  }
 
   const handleSubmit = async () => {
     setError(null);

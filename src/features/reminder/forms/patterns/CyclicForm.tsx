@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { IntervalEditor } from "../shared/IntervalEditor";
 import { TimeListEditor } from "../shared/TimeListEditor";
 import { CyclicPattern } from "../types/pattern.types";
@@ -10,9 +10,13 @@ export function CyclicForm({
   onValidationChange,
 }: PatternFormProps<CyclicPattern>) {
   const valid = value.onDays > 0 && value.times.length > 0;
+  const onValidationChangeRef = useRef(onValidationChange);
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  });
 
   useEffect(() => {
-    onValidationChange?.(valid);
+    onValidationChangeRef.current?.(valid);
   }, [valid]);
 
   return (

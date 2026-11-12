@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -63,7 +63,9 @@ export function ReminderDosePickerModal({
     formatDoseValue(initialValue),
   );
 
-  useEffect(() => {
+  const [source, setSource] = useState({ visible: false, value, safeMinValue, safeMaxValue });
+  if (source.visible !== visible || source.value !== value || source.safeMinValue !== safeMinValue || source.safeMaxValue !== safeMaxValue) {
+    setSource({ visible, value, safeMinValue, safeMaxValue });
     if (visible) {
       const nextInitialValue = clampDoseValue(
         value,
@@ -73,7 +75,7 @@ export function ReminderDosePickerModal({
       setDraftValue(nextInitialValue);
       setValueText(formatDoseValue(nextInitialValue));
     }
-  }, [visible, value, safeMinValue, safeMaxValue]);
+  }
 
   const disableDecrement = draftValue <= safeMinValue;
   const disableIncrement =

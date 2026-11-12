@@ -1,3 +1,5 @@
+import { enqueueSymptomNotificationDismiss } from "./useAppBootstrap";
+
 type MockQueueOperation = {
   ownerUserId?: string;
   occurrenceId: string;
@@ -90,8 +92,6 @@ jest.mock("@/src/app/offline/offlineQueue", () => {
   useOfflineQueue.getState = () => mockQueueState;
   return { useOfflineQueue };
 });
-
-import { enqueueSymptomNotificationDismiss } from "./useAppBootstrap";
 
 beforeEach(() => {
   mockAuthState.status = "authenticated";

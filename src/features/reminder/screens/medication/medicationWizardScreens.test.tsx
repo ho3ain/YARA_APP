@@ -9,6 +9,20 @@ import { lightTheme } from "@/src/theme/light";
 import { darkTheme } from "@/src/theme/dark";
 import { applyDisplayPresets } from "@/src/theme/displayPresets";
 
+import { medicationApi } from "@/src/lib/api/endpoints/medication";
+import { useMedicationWizardStore } from "../../state/medicationWizardStore";
+import {
+  createInitialWizardDraft,
+  MedicationWizardDraft,
+} from "../../types/medicationWizard.types";
+import { PERSIAN_WEEK } from "../../engine/medicationWizardValidation";
+import { buildSchedulePayload, doseString } from "../../engine/medicationPlanMapper";
+import { MedicationWizardFrequencyScreen } from "./MedicationWizardFrequencyScreen";
+import { MedicationWizardAdvancedScreen } from "./MedicationWizardAdvancedScreen";
+import { MedicationWizardDetailsScreen } from "./MedicationWizardDetailsScreen";
+import { MedicationWizardInventoryScreen } from "./MedicationWizardInventoryScreen";
+import { MedicationWizardReviewScreen } from "./MedicationWizardReviewScreen";
+
 // ---- controlled environment ---------------------------------------------
 const mockNav = {
   navigate: jest.fn(),
@@ -146,20 +160,6 @@ let mockCurrentTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockCurrentTheme,
 }));
-
-import { medicationApi } from "@/src/lib/api/endpoints/medication";
-import { useMedicationWizardStore } from "../../state/medicationWizardStore";
-import {
-  createInitialWizardDraft,
-  MedicationWizardDraft,
-} from "../../types/medicationWizard.types";
-import { PERSIAN_WEEK } from "../../engine/medicationWizardValidation";
-import { buildSchedulePayload, doseString } from "../../engine/medicationPlanMapper";
-import { MedicationWizardFrequencyScreen } from "./MedicationWizardFrequencyScreen";
-import { MedicationWizardAdvancedScreen } from "./MedicationWizardAdvancedScreen";
-import { MedicationWizardDetailsScreen } from "./MedicationWizardDetailsScreen";
-import { MedicationWizardInventoryScreen } from "./MedicationWizardInventoryScreen";
-import { MedicationWizardReviewScreen } from "./MedicationWizardReviewScreen";
 
 function seedWizard(overrides: Partial<MedicationWizardDraft> = {}) {
   const draft: MedicationWizardDraft = {

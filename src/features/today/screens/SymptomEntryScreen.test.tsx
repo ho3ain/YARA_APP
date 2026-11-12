@@ -9,6 +9,13 @@ import {
 import { lightTheme } from "@/src/theme/light";
 import { toPersianDigits } from "@/src/utils/digits";
 
+import {
+  SYMPTOM_SEVERITY_VALUES,
+  SYMPTOM_SUGGESTION_PAGE_SIZE,
+  SymptomEntryScreen,
+  normalizeSymptomSeverity,
+} from "./SymptomEntryScreen";
+
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 let mockRouteParams: Record<string, unknown> = {};
 
@@ -56,13 +63,6 @@ const mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
-
-import {
-  SYMPTOM_SEVERITY_VALUES,
-  SYMPTOM_SUGGESTION_PAGE_SIZE,
-  SymptomEntryScreen,
-  normalizeSymptomSeverity,
-} from "./SymptomEntryScreen";
 
 const catalogData = [
   { id: "headache", name: "سردرد", category: { name: "عمومی" } },

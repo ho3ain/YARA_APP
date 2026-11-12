@@ -109,14 +109,12 @@ export function CreatePatientProfileScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [needsNameNotice, setNeedsNameNotice] = useState(false);
-  const [draftReady, setDraftReady] = useState(false);
+  const [loadedDraftFor, setLoadedDraftFor] = useState<string | null>(null);
+  const draftReady = !isOnboarding || !user || loadedDraftFor === user.user_id;
 
   // Draft restore: silent, account-scoped, onboarding-only.
   useEffect(() => {
-    if (!isOnboarding || !user) {
-      setDraftReady(true);
-      return;
-    }
+    if (!isOnboarding || !user) return;
     let cancelled = false;
     loadOnboardingDraft(user.user_id).then((draft) => {
       if (cancelled) return;
@@ -126,7 +124,7 @@ export function CreatePatientProfileScreen() {
         setLastName(draft.last_name ?? "");
         setDobIso(draft.date_of_birth);
       }
-      setDraftReady(true);
+      setLoadedDraftFor(user.user_id);
     });
     return () => {
       cancelled = true;

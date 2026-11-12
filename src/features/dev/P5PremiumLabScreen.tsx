@@ -76,8 +76,8 @@ export function P5PremiumLabScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
 
-  const chart = useMemo(fixtureLineChart, []);
-  const barChart = useMemo(fixtureBarChart, []);
+  const chart = useMemo(() => fixtureLineChart(), []);
+  const barChart = useMemo(() => fixtureBarChart(), []);
   const renderStressRow = useCallback(
     ({ item }: { item: string }) => (
       <View style={{ paddingVertical: theme.spacing[8], borderBottomWidth: 1, borderBottomColor: theme.colors.border.secondary }}>

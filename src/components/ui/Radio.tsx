@@ -83,7 +83,7 @@ export function Radio({
 type RadioGroupProps = {
   /** Group-level label for screen readers (the question being answered). */
   label: string;
-  options: Array<{ value: string; label: string; disabled?: boolean }>;
+  options: { value: string; label: string; disabled?: boolean }[];
   value: string | null;
   onValueChange: (value: string) => void;
 };

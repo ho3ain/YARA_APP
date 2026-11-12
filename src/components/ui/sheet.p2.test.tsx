@@ -1,5 +1,11 @@
 import { lightTheme } from "@/src/theme/light";
 
+import React from "react";
+import { ScrollView, Text } from "react-native";
+import { fireEvent, render } from "@testing-library/react-native";
+
+import { Sheet } from "./Sheet";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -13,12 +19,6 @@ jest.mock("@/src/app/state/settingsStore", () => ({
     getState: () => ({ local: { hapticsEnabled: true } }),
   },
 }));
-
-import React from "react";
-import { ScrollView, Text } from "react-native";
-import { fireEvent, render } from "@testing-library/react-native";
-
-import { Sheet } from "./Sheet";
 
 /**
  * P2-15 — canonical Sheet behavior: the exit path (explicit close button,

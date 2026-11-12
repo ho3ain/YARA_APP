@@ -37,6 +37,22 @@
 // file, so it must be fully self-contained (string literal, globalThis flag)
 // — referencing an out-of-scope variable would hit the TDZ instead of
 // producing the intended error.
+import { Platform } from "react-native";
+
+import {
+  cancelLocalNotificationForOccurrence,
+  installNotificationTapRouting,
+  reconcileLocalNotifications,
+  scheduleLocalNotificationForOccurrence,
+} from "@/src/app/offline/localNotifications";
+import {
+  readNotificationPermission,
+  sendTestNotification,
+  syncReminderChannel,
+} from "@/src/lib/settings/notificationChannel";
+import { readDeviceSettings } from "@/src/lib/settings/deviceState";
+import type { NotificationSettings } from "@/src/lib/settings/types";
+
 jest.mock("expo-notifications", () => {
   (globalThis as Record<string, unknown>).__notificationsModuleEvaluated = true;
   throw new Error(
@@ -71,25 +87,9 @@ jest.mock("@/src/app/state/settingsStore", () => ({
   },
 }));
 
-import { Platform } from "react-native";
-
 // The Expo Go crash is Android-specific (the warn THROWS on Android, only
 // warns on iOS). Simulate the platform the user actually hit.
 Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
-
-import {
-  cancelLocalNotificationForOccurrence,
-  installNotificationTapRouting,
-  reconcileLocalNotifications,
-  scheduleLocalNotificationForOccurrence,
-} from "@/src/app/offline/localNotifications";
-import {
-  readNotificationPermission,
-  sendTestNotification,
-  syncReminderChannel,
-} from "@/src/lib/settings/notificationChannel";
-import { readDeviceSettings } from "@/src/lib/settings/deviceState";
-import type { NotificationSettings } from "@/src/lib/settings/types";
 
 const g = globalThis as Record<string, unknown>;
 const moduleEvaluated = () => g.__notificationsModuleEvaluated === true;
@@ -150,7 +150,7 @@ describe("Expo Go startup (notifications must never evaluate the native module)"
       canAsk: false,
       readable: false,
     });
-    expect(await syncReminderChannel(settings, "default")).resolves.toBeUndefined;
+    await expect(syncReminderChannel(settings, "default")).resolves.toBeUndefined();
     await syncReminderChannel(settings, "default");
     expect(await sendTestNotification(settings)).toEqual({
       ok: false,

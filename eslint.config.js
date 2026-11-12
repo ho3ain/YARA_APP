@@ -1,6 +1,7 @@
 // https://docs.expo.dev/guides/using-eslint/
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
+const globals = require('globals');
 
 // Phase 2 UI-system guardrails: application code composes the canonical
 // component/token layer instead of reaching for the fragmented primitives it
@@ -33,6 +34,8 @@ const safeAreaRestriction = {
 
 module.exports = defineConfig([
   expoConfig,
+  { files: ['scripts/**/*.js', '*.config.js', 'jest.setup.js'], languageOptions: { globals: globals.node } },
+  { files: ['jest.setup.js'], languageOptions: { globals: globals.jest } },
   {
     ignores: ['dist/*'],
   },

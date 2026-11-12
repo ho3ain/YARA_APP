@@ -1,15 +1,15 @@
 // The module imports AsyncStorage at top level — stub the native module for
 // the pure-logic tests (the known jest pattern for native-backed imports).
-jest.mock("@react-native-async-storage/async-storage", () => ({
-  __esModule: true,
-  default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) },
-}));
-
 import {
   pushRecentSearch,
   RECENT_SEARCHES_LIMIT,
 } from "./recentSearches";
 import { STORAGE_KEYS } from "./keys";
+
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  __esModule: true,
+  default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) },
+}));
 
 /** §24/A — pure list logic: dedupe (most-recent wins), trim, cap. */
 describe("pushRecentSearch (§24/A)", () => {

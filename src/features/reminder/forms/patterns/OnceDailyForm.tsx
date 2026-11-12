@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { OnceDailyPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
 import { TimePickerField } from "../ui/fields/TimePickerField";
@@ -11,9 +11,13 @@ export function OnceDailyForm({
   onValidationChange,
 }: PatternFormProps<OnceDailyPattern>) {
   const isValid = isValidTime(value.time);
+  const onValidationChangeRef = useRef(onValidationChange);
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  });
 
   useEffect(() => {
-    onValidationChange?.(isValid);
+    onValidationChangeRef.current?.(isValid);
   }, [isValid]);
 
   return (

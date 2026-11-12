@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -59,8 +59,12 @@ export function TimePickerHeader({
   const [minuteText, setMinuteText] = useState(padTime(value.minute));
   const minuteInput = useRef<TextInput>(null);
 
-  useEffect(() => setHourText(padTime(value.hour)), [value.hour]);
-  useEffect(() => setMinuteText(padTime(value.minute)), [value.minute]);
+  const [source, setSource] = useState({ hour: value.hour, minute: value.minute });
+  if (source.hour !== value.hour || source.minute !== value.minute) {
+    setSource({ hour: value.hour, minute: value.minute });
+    if (source.hour !== value.hour) setHourText(padTime(value.hour));
+    if (source.minute !== value.minute) setMinuteText(padTime(value.minute));
+  }
 
   const renderField = (
     which: "hour" | "minute",

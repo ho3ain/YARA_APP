@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState , useRef } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -18,7 +18,6 @@ import { ContentStateView } from "../components/ContentStateViews";
 import { useSavedContent } from "../hooks/useContentQueries";
 import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { useMotion } from "@/src/lib/motion/accessibility";
-import { useRef } from "react";
 import { TOAST_VISIBILITY_MS } from "@/src/components/feedback/toastConfig";
 import { formatPersianDate, formatReadingMinutes } from "../model/contentBody";
 import { openArticle } from "../model/contentNavigation";

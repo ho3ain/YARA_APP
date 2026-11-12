@@ -181,7 +181,7 @@ function ReferenceBand({
   );
 }
 
-function buildPath(values: Array<number | null>, xFor: (i: number) => number, yFor: (v: number) => number) {
+function buildPath(values: (number | null)[], xFor: (i: number) => number, yFor: (v: number) => number) {
   const segments: string[] = [];
   let penDown = false;
   values.forEach((value, index) => {

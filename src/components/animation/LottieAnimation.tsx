@@ -72,7 +72,7 @@ export function LottieAnimation({
   useEffect(() => {
     if (!isValidLottieSource(source)) {
       if (__DEV__) {
-        // eslint-disable-next-line no-console
+         
         console.warn(
           "[animation] invalid Lottie source — rendering nothing (B13 contract: never crash, never fake).",
         );

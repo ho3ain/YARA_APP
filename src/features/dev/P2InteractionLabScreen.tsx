@@ -24,6 +24,16 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
  * and theme toggles. Never referenced from `navigation/` (excluded from
  * production bundles — verified by `expo export` bundle scan).
  */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const theme = useAppTheme();
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      <AppText variant="headingMd">{title}</AppText>
+      {children}
+    </View>
+  );
+}
+
 export function P2InteractionLabScreen() {
   const theme = useAppTheme();
   const motion = useMotion();
@@ -35,12 +45,7 @@ export function P2InteractionLabScreen() {
   const [sheetTall, setSheetTall] = useState(false);
   const [showMotion, setShowMotion] = useState(true);
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={{ gap: theme.spacing.md }}>
-      <AppText variant="headingMd">{title}</AppText>
-      {children}
-    </View>
-  );
+
 
   return (
     <Screen scrollable>

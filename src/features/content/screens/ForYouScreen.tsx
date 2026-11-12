@@ -89,7 +89,7 @@ export function ForYouScreen({ navigation }: Props) {
     [hide],
   );
 
-  const onViewableItemsChanged = useRef(
+  const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: { item?: ContentFeedItem }[] }) => {
       for (const entry of viewableItems) {
         const articleId = entry.item?.content?.id;
@@ -98,7 +98,8 @@ export function ForYouScreen({ navigation }: Props) {
         impressions.record(articleId);
       }
     },
-  ).current;
+    [impressions],
+  );
 
   const state: "loading" | "empty" | "error" | "ready" = feed.isPending
     ? "loading"

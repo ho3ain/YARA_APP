@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { TwiceDailyPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
 import { ReminderFieldWrapper } from "../ui/fields/ReminderFieldWrapper";
@@ -13,9 +13,13 @@ export function TwiceDailyForm({
 }: PatternFormProps<TwiceDailyPattern>) {
   const times: string[] = [value.times?.[0] ?? "08:00", value.times?.[1] ?? "20:00"];
   const valid = times.every(isValidTime);
+  const onValidationChangeRef = useRef(onValidationChange);
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  });
 
   useEffect(() => {
-    onValidationChange?.(valid);
+    onValidationChangeRef.current?.(valid);
   }, [valid]);
 
   const setTime = (index: number, time: string) => {

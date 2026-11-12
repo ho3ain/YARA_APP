@@ -13,6 +13,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { lightTheme } from "@/src/theme/light";
 import { SalamatError } from "@/src/lib/api";
 
+import { MeasurementEntryScreen } from "./MeasurementEntryScreen";
+import { ActivityEntryScreen } from "./ActivityEntryScreen";
+
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
@@ -38,9 +41,6 @@ let mockCurrentTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockCurrentTheme,
 }));
-
-import { MeasurementEntryScreen } from "./MeasurementEntryScreen";
-import { ActivityEntryScreen } from "./ActivityEntryScreen";
 
 function textInputs() {
   const { TextInput } = require("react-native");

@@ -127,7 +127,7 @@ export function hasAnySupportChannel(): boolean {
  * (`medication.*`) with no country partition, so Iran is the only entry and the
  * list is not a picker of things that do not exist.
  */
-export const MEDICATION_DATABASES: ReadonlyArray<{ code: string; label: string; available: boolean }> = [
+export const MEDICATION_DATABASES: readonly { code: string; label: string; available: boolean }[] = [
   { code: "IR", label: "ایران", available: true },
 ];
 

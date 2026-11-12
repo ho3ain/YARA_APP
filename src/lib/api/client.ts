@@ -94,7 +94,7 @@ async function tryRefreshToken(): Promise<string | null> {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-// eslint-disable-next-line import/no-named-as-default-member
+ 
 if (__DEV__) {
   // "which URL did the app actually use" must always be answerable from the
   // device (Expo Go dev menu → logs, or `adb logcat`). The source tag says

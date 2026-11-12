@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -38,7 +38,7 @@ export function TodayContentSection() {
 
   const open = useCallback((articleId: string) => openArticle(articleId), []);
 
-  useMemo(() => {
+  useEffect(() => {
     if (feed.isPending || feed.isError) return;
     for (const item of feed.items) {
       const id = item.content.id;

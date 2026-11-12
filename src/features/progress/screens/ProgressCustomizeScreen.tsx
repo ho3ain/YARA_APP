@@ -1,7 +1,7 @@
 import { Dialog } from "@/src/components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
@@ -98,8 +98,7 @@ export function ProgressCustomizeScreen() {
 
   // Seed exactly once per subject. `draft === null` is the guard on purpose: a
   // background refetch must not overwrite edits that are still unsaved.
-  useEffect(() => {
-    if (draft || !saved || !sections.length) return;
+  if (!draft && saved && sections.length) {
     const known = sections.map((section) => section.id);
     const hidden = (saved.hidden_sections ?? []).filter((id) => known.includes(id));
     const savedOrder = (saved.visible_sections ?? []).filter((id) => known.includes(id));
@@ -109,7 +108,7 @@ export function ProgressCustomizeScreen() {
       hidden,
       settings: { ...(saved.section_settings ?? {}) },
     });
-  }, [draft, saved, sections]);
+  }
 
   const dirty = useMemo(() => {
     if (!draft || !saved) return false;

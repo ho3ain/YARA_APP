@@ -236,6 +236,7 @@ export function ProgressScreen() {
     openMenuSection,
     patchSection.isPending,
     persons.isLoading,
+    styles.flex,
     tab,
     theme,
   ]);

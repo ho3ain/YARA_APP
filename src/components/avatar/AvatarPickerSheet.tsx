@@ -2,7 +2,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { Avatar } from "@/src/components/avatar/Avatar";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { haptics } from "@/src/lib/haptics";
@@ -60,12 +60,14 @@ export function AvatarPickerSheet({
   // without confirming can never leak a selection (§43).
   const [draft, setDraft] = useState<AvatarValue | null>(value);
   const [shuffleSeed, setShuffleSeed] = useState("yara");
-  useEffect(() => {
+  const [source, setSource] = useState<{ visible: boolean; value: AvatarValue | null }>({ visible: false, value: null });
+  if (source.visible !== visible || source.value !== value) {
+    setSource({ visible, value });
     if (visible) {
       setDraft(value);
       setShuffleSeed(`open-${value?.icon ?? "none"}-${value?.color ?? "none"}`);
     }
-  }, [visible, value]);
+  }
 
   const colorOptions = avatarColorOptions(theme);
   const hasColor = draft?.color != null;

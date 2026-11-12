@@ -11,6 +11,8 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { ImageZoomViewer, zoomLabelFor } from "./ImageZoomViewer";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -19,8 +21,6 @@ jest.mock("@/src/theme/useAppTheme", () => ({
 jest.mock("expo-image", () => ({
   Image: () => null,
 }));
-
-import { ImageZoomViewer, zoomLabelFor } from "./ImageZoomViewer";
 
 const props = () => ({
   uri: "https://cdn.example.test/cover.jpg",

@@ -1,5 +1,5 @@
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Sheet } from "@/src/components/ui/Sheet";
@@ -31,11 +31,13 @@ export function MedicationUnitPickerSheet({
     string | undefined
   >(selectedValue);
 
-  useEffect(() => {
+  const [source, setSource] = useState({ selectedValue, visible: false });
+  if (source.visible !== visible || source.selectedValue !== selectedValue) {
+    setSource({ selectedValue, visible });
     if (visible) {
       setTempSelectedValue(selectedValue);
     }
-  }, [selectedValue, visible]);
+  }
 
   const selectedOption = MEDICATION_UNIT_OPTIONS.find(
     (item) => item.value === tempSelectedValue,

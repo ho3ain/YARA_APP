@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { IntervalEditor } from "../shared/IntervalEditor";
 import { IntervalPattern } from "../types/pattern.types";
 import { PatternFormProps } from "../types/patternForm.contract";
@@ -12,9 +12,13 @@ export function IntervalForm({
   onValidationChange,
 }: PatternFormProps<IntervalPattern>) {
   const valid = value.everyHours > 0 && isValidTime(value.startTime);
+  const onValidationChangeRef = useRef(onValidationChange);
+  useEffect(() => {
+    onValidationChangeRef.current = onValidationChange;
+  });
 
   useEffect(() => {
-    onValidationChange?.(valid);
+    onValidationChangeRef.current?.(valid);
   }, [valid]);
 
   return (

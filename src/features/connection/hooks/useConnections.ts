@@ -168,23 +168,13 @@ export function useRevokeConnection() {
  * Returns seconds remaining (0 if expired).
  */
 export function useConnectionCountdown(expiresAt: string | undefined): number {
-  const [secondsLeft, setSecondsLeft] = useState(0);
-
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!expiresAt) {
-      setSecondsLeft(0);
-      return;
-    }
-    const update = () => {
-      const ms = new Date(expiresAt).getTime() - Date.now();
-      setSecondsLeft(Math.max(0, Math.floor(ms / 1000)));
-    };
-    update();
-    const interval = setInterval(update, 1000);
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [expiresAt]);
-
-  return secondsLeft;
+  }, []);
+  const expiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+  return Number.isFinite(expiry) ? Math.max(0, Math.floor((expiry - now) / 1000)) : 0;
 }
 
 export function formatCountdown(seconds: number): string {

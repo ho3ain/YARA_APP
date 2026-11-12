@@ -2,6 +2,8 @@ import { Platform } from "react-native";
 
 import { areLocalNotificationsActive, loadNotificationsModule } from "./notificationsRuntime";
 
+import type { DeviceSettings } from "./types";
+
 /** Loaded lazily so importing the settings store never pulls a native module. */
 type NotificationsModule = {
   getPermissionsAsync(): Promise<{ granted?: boolean; status?: string; canAskAgain?: boolean }>;
@@ -19,8 +21,6 @@ async function loadNotifications(): Promise<NotificationsModule | null> {
     return null;
   }
 }
-
-import type { DeviceSettings } from "./types";
 
 /**
  * Readings of OS state, as opposed to preferences.

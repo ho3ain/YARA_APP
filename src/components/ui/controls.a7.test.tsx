@@ -9,6 +9,10 @@ import { I18nManager } from "react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { Checkbox } from "./Checkbox";
+import { Radio, RadioGroup } from "./Radio";
+import { Slider } from "./Slider";
+
 let mockTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -19,10 +23,6 @@ jest.mock("@/src/components/motion/AnimatedView", () => ({
   // the state assertions below stay about the state system.
   AnimatedView: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
-
-import { Checkbox } from "./Checkbox";
-import { Radio, RadioGroup } from "./Radio";
-import { Slider } from "./Slider";
 
 describe("Checkbox (§08/A)", () => {
   it("announces checked + toggles exactly once per press", () => {

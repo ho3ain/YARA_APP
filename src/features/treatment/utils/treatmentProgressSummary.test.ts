@@ -92,9 +92,9 @@ describe("profile progress summary", () => {
 
     // The gauge is drawn by the dashboard's own renderer from this object, so the
     // summary must pass the *same* card through — title, unit and tone included.
-    const published = (Object.values(response.tabs ?? {}) as Array<{
+    const published = (Object.values(response.tabs ?? {}) as {
       charts?: { type: string }[];
-    }>)
+    }[])
       .flatMap((payload) => payload?.charts ?? [])
       .find((chart) => chart.type === "progress");
 

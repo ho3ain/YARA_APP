@@ -25,11 +25,11 @@ const SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
 
 export function P6AvatarLabScreen() {
   const theme = useAppTheme();
-  const fallbacks: Array<{
+  const fallbacks: {
     title: string;
     value: AvatarValue | null;
     name?: string;
-  }> = [
+  }[] = [
     {
       title: "کامل (رنگ + نماد)",
       value: { color: theme.colors.action.primary, icon: "Heart" },

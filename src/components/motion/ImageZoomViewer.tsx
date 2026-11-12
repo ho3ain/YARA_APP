@@ -85,25 +85,25 @@ export function ImageZoomViewer({
     (nextScale: number) => {
       "worklet";
       const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
-      scale.value = withTiming(clamped, { duration: zoomMs });
-      savedScale.value = clamped;
+      scale.set(withTiming(clamped, { duration: zoomMs }));
+      savedScale.set(clamped);
       runOnJS(publishZoom)(clamped);
       // Zooming back out also recenters — a half-panned 1× view is a trap.
       if (clamped === MIN_SCALE) {
-        translateX.value = withTiming(0, { duration: zoomMs });
-        translateY.value = withTiming(0, { duration: zoomMs });
-        savedTranslateX.value = 0;
-        savedTranslateY.value = 0;
+        translateX.set(withTiming(0, { duration: zoomMs }));
+        translateY.set(withTiming(0, { duration: zoomMs }));
+        savedTranslateX.set(0);
+        savedTranslateY.set(0);
       }
     },
-    [zoomMs, publishZoom],
+    [zoomMs, publishZoom, scale, savedScale, translateX, translateY, savedTranslateX, savedTranslateY],
   );
 
   const zoomBy = useCallback(
     (factor: number) => {
-      animateTo(savedScale.value * factor);
+      animateTo(savedScale.get() * factor);
     },
-    [animateTo],
+    [animateTo, savedScale],
   );
 
   // Android system back closes the viewer (never the app).
@@ -117,16 +117,16 @@ export function ImageZoomViewer({
 
   const pinch = Gesture.Pinch()
     .onUpdate((event) => {
-      scale.value = Math.min(
+      scale.set(Math.min(
         MAX_SCALE,
         Math.max(MIN_SCALE, savedScale.value * event.scale),
-      );
+      ));
     })
     .onEnd(() => {
       // Commit the gesture's ACTUAL result: the live scale (already clamped
       // in onUpdate) becomes the new saved baseline. A fixed ×1 here would
       // silently discard the user's pinch.
-      savedScale.value = scale.value;
+      savedScale.set(scale.value);
       runOnJS(publishZoom)(scale.value);
     });
 
@@ -137,12 +137,12 @@ export function ImageZoomViewer({
       if (savedScale.value <= MIN_SCALE) return;
       const maxX = ((savedScale.value - 1) * 200) / 1;
       const maxY = ((savedScale.value - 1) * 300) / 1;
-      translateX.value = Math.min(maxX, Math.max(-maxX, savedTranslateX.value + event.translationX));
-      translateY.value = Math.min(maxY, Math.max(-maxY, savedTranslateY.value + event.translationY));
+      translateX.set(Math.min(maxX, Math.max(-maxX, savedTranslateX.value + event.translationX)));
+      translateY.set(Math.min(maxY, Math.max(-maxY, savedTranslateY.value + event.translationY)));
     })
     .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
+      savedTranslateX.set(translateX.value);
+      savedTranslateY.set(translateY.value);
     });
 
   const doubleTap = Gesture.Tap()

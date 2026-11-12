@@ -51,11 +51,9 @@ export function EnterConnectionCodeScreen() {
       navigation.replace(Routes.CareNetwork.Confirmation, {
         lookupResult: JSON.stringify(lookup.data),
       });
-    } else if (lookup.isError && lookup.error) {
-      setError(translateLookupError(lookup.error));
-      setEnabled(false);
     }
-  }, [lookup.isSuccess, lookup.isError, lookup.data, lookup.error, navigation]);
+  }, [lookup.isSuccess, lookup.data, navigation]);
+  const displayedError = error ?? (enabled && lookup.isError && lookup.error ? translateLookupError(lookup.error) : null);
 
   const handleLookup = () => {
     setError(null);
@@ -63,14 +61,15 @@ export function EnterConnectionCodeScreen() {
       setError("کد باید ۶ رقم باشد");
       return;
     }
-    setEnabled(true);
+    if (enabled) void lookup.refetch();
+    else setEnabled(true);
   };
 
   return (
     <Screen scrollable>
       <MedicationSelectionHeader title="ورود کد اتصال" onBack={() => navigation.goBack()} />
       <View style={styles.content}>
-        {error ? <ErrorBanner message={error} /> : null}
+        {displayedError ? <ErrorBanner message={displayedError} /> : null}
 
         <AppText variant="bodyMd" color="secondary" align="center">
           کد ۶ رقمی که دریافت کرده‌اید را وارد کنید.

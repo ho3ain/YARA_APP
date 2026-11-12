@@ -33,18 +33,23 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
  * screen (or add a __DEV__-gated route) and walk the matrix in
  * Light / Dark / RTL / Senior / High-Contrast / Reduced-Motion.
  */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const theme = useAppTheme();
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      <AppText variant="headingMd">{title}</AppText>
+      {children}
+    </View>
+  );
+}
+
 export function P1QualityLabScreen() {
   const theme = useAppTheme();
   const [loadingPrimary, setLoadingPrimary] = useState(false);
   const [successPrimary, setSuccessPrimary] = useState(false);
   const [offline, setOffline] = useState(true);
 
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={{ gap: theme.spacing.md }}>
-      <AppText variant="headingMd">{title}</AppText>
-      {children}
-    </View>
-  );
+
 
   return (
     <Screen scrollable>

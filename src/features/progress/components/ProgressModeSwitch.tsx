@@ -14,7 +14,7 @@ type Props = {
   saving?: boolean;
 };
 
-const OPTIONS: Array<{ value: ProgressViewMode; label: string; icon: IconName }> = [
+const OPTIONS: { value: ProgressViewMode; label: string; icon: IconName }[] = [
   { value: "list", label: "فهرست", icon: "List" },
   { value: "charts", label: "نمودارها", icon: "ChartColumn" },
 ];

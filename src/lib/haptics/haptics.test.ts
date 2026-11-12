@@ -1,3 +1,6 @@
+import * as ExpoHaptics from "expo-haptics";
+import { haptic, haptics } from "./index";
+
 let mockSettings: { local: { hapticsEnabled: boolean } } | undefined;
 
 jest.mock("@/src/app/state/settingsStore", () => ({
@@ -13,9 +16,6 @@ jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn().mockResolvedValue(undefined),
   NotificationFeedbackType: { Success: "SUCCESS", Warning: "WARNING", Error: "ERROR" },
 }));
-
-import * as ExpoHaptics from "expo-haptics";
-import { haptic, haptics } from "./index";
 
 /**
  * P2-16 — semantic haptics: verify the EVENT→PLATFORM mapping, the user

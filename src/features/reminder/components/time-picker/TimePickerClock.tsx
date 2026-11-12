@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  PanResponder,
   Pressable,
   StyleSheet,
   View,
@@ -56,9 +55,9 @@ type FaceMetrics = { centerX: number; centerY: number; radius: number };
  *     around that 38px label instead of around the dial; window-space
  *     `pageX/pageY` (measured via `measureInWindow`) is kept as the fallback for
  *     the platform cases where `locationX` is not reported while dragging;
- *  2. the `PanResponder` is created once and reads the current callbacks through
- *     a ref, so a drag can never fire a stale `onSelectHour` from an older
- *     render;
+ *  2. native responder events read callbacks committed in a layout effect,
+ *     so a drag uses the latest step and callback without reading refs during
+ *     render or recreating a gesture responder;
  *  3. the hand is placed with `rotate` then `translateX` around the face center
  *     instead of `transformOrigin`, which React Native does not support (the
  *     hand used to render at a fixed angle whatever was selected);
@@ -110,7 +109,9 @@ export function TimePickerClock({
 
   // Keep the latest callbacks reachable from a responder created exactly once.
   const handlers = useRef({ step, onSelectHour, onSelectMinute, disabled });
-  handlers.current = { step, onSelectHour, onSelectMinute, disabled };
+  useLayoutEffect(() => {
+    handlers.current = { step, onSelectHour, onSelectMinute, disabled };
+  }, [step, onSelectHour, onSelectMinute, disabled]);
 
   const selectAt = useCallback((event: GestureResponderEvent) => {
     const current = handlers.current;
@@ -141,19 +142,6 @@ export function TimePickerClock({
     current.onSelectMinute(minuteAngleToValue(angle));
   }, []);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: selectAt,
-        onPanResponderMove: selectAt,
-        // A drag inside the dial must not be stolen by the parent ScrollView.
-        onPanResponderTerminationRequest: () => false,
-      }),
-    // Stable on purpose: `selectAt` only ever reads the ref above.
-    [selectAt],
-  );
 
   const handAngle = step === "hour" ? (selectedValue % 12) * 30 : (selectedValue / 60) * 360;
   const handRingInner = step === "hour" && selectedValue >= 12;
@@ -169,7 +157,11 @@ export function TimePickerClock({
           measure();
           forceMeasure((tick) => tick + 1);
         }}
-        {...panResponder.panHandlers}
+        onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderGrant={selectAt}
+      onResponderMove={selectAt}
+      onResponderTerminationRequest={() => false}
         testID={`${testID ?? "time-picker"}-dial`}
         style={styles.face}
         accessibilityRole="adjustable"

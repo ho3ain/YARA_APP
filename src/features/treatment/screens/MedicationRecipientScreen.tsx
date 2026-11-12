@@ -77,28 +77,14 @@ export function MedicationRecipientScreen() {
     return activePerson.id;
   });
 
-  useEffect(() => {
-    if (!newRecipient) {
-      return;
-    }
-
-    setRecipients((prevRecipients) => {
-      const alreadyExists = prevRecipients.some(
-        (recipient) => recipient.id === newRecipient.id,
-      );
-
-      if (alreadyExists) {
-        return prevRecipients;
-      }
-
-      return [...prevRecipients, newRecipient];
-    });
-
+  const [consumedRecipient, setConsumedRecipient] = useState<typeof newRecipient>(undefined);
+  if (newRecipient && consumedRecipient !== newRecipient) {
+    setConsumedRecipient(newRecipient);
+    setRecipients((previous) => previous.some((recipient) => recipient.id === newRecipient.id) ? previous : [...previous, newRecipient]);
     setSelectedRecipientId(newRecipient.id);
-
-    navigation.setParams({
-      newRecipient: undefined,
-    });
+  }
+  useEffect(() => {
+    if (newRecipient) navigation.setParams({ newRecipient: undefined });
   }, [navigation, newRecipient]);
 
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";

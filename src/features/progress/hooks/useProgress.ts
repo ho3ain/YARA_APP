@@ -123,7 +123,7 @@ export type ProgressDashboardResult = {
 function rangesOfInterest(
   response: ProgressAggregateResponse | undefined,
   tab: ProgressTab,
-): Array<{ range: ProgressTimeRange; from?: string; to?: string }> {
+): { range: ProgressTimeRange; from?: string; to?: string }[] {
   if (!response) return [];
   const screen = response.range.range as ProgressTimeRange;
   const settings = response.view?.section_settings ?? {};
@@ -225,7 +225,7 @@ export function useProgressDashboard(input: {
     ]);
     queryClient.invalidateQueries({ queryKey: progressKeys.all });
     return results;
-  }, [base, extraRanges.length, extras, queryClient]);
+  }, [base, extraRanges, extras, queryClient]);
 
   return {
     data: base.data,

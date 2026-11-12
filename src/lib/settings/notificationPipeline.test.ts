@@ -16,6 +16,8 @@ import {
 
 import type { NotificationSettings } from "./types";
 
+import { Platform } from "react-native";
+
 /**
  * Notification settings → native call, as far as a JS test can reach.
  *
@@ -26,11 +28,11 @@ import type { NotificationSettings } from "./types";
  * Whether the OS then delivers the notification is not verifiable in this
  * environment and is not claimed anywhere — the UI says "depends on the device".
  */
-const mockChannelCalls: Array<{ id: string; config: Record<string, unknown> }> = [];
-const mockCategoryCalls: Array<{ id: string; actions: any[] }> = [];
+const mockChannelCalls: { id: string; config: Record<string, unknown> }[] = [];
+const mockCategoryCalls: { id: string; actions: any[] }[] = [];
 const mockDismissedNotifications: string[] = [];
 const mockSecureValues = new Map<string, string>();
-const mockScheduled: Array<{ identifier: string; trigger: Record<string, unknown>; content: Record<string, unknown> }> = [];
+const mockScheduled: { identifier: string; trigger: Record<string, unknown>; content: Record<string, unknown> }[] = [];
 const mockCancelled: string[] = [];
 let mockAlreadyScheduled: {
   identifier: string;
@@ -87,8 +89,6 @@ jest.mock("expo-secure-store", () => ({
     mockSecureValues.delete(key);
   }),
 }));
-
-import { Platform } from "react-native";
 
 // The modules under test branch on `Platform.OS`, and the channel fields they
 // write are Android-only. Mutating the shared Platform object (rather than

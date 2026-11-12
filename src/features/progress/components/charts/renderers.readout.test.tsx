@@ -10,11 +10,6 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
-let mockTheme = lightTheme;
-jest.mock("@/src/theme/useAppTheme", () => ({
-  useAppTheme: () => mockTheme,
-}));
-
 import { LineRenderer } from "./renderers";
 import { seriesDashPattern } from "../../utils/progressPalette";
 import {
@@ -22,6 +17,11 @@ import {
   type ChartViewModel,
 } from "../../utils/progressChartModel";
 import { BP_CHART } from "../../testing/progressFixtures";
+
+let mockTheme = lightTheme;
+jest.mock("@/src/theme/useAppTheme", () => ({
+  useAppTheme: () => mockTheme,
+}));
 
 /** Real view model from the BP fixture; `n` = how many series to draw. */
 const model = (seriesCount: number): ChartViewModel => {

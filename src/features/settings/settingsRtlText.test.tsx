@@ -61,7 +61,7 @@ type Node = {
   children?: Node[];
 } | string;
 
-function texts(node: Node | Node[], found: Array<{ text: string; align?: string }> = []) {
+function texts(node: Node | Node[], found: { text: string; align?: string }[] = []) {
   if (!node) return found;
   if (typeof node === "string" || typeof node === "number") {
     found.push({ text: String(node) });

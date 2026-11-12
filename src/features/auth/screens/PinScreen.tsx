@@ -43,7 +43,7 @@ export function PinScreen() {
   const styles = createStyles(theme);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
+  const [, updateCooldownClock] = useState(0);
   const [mode, setMode] = useState<"verify" | "recover" | "enroll">("verify");
   const [enrollPin, setEnrollPin] = useState("");
   const [enrollConfirm, setEnrollConfirm] = useState("");
@@ -55,11 +55,11 @@ export function PinScreen() {
   const secretMissing = usePinStore((state) => state.secretMissing);
   const remainingCooldownMs = usePinStore((state) => state.remainingCooldownMs);
 
+  const cooldown = remainingCooldownMs();
   useEffect(() => {
-    const timer = setInterval(() => setCooldown(remainingCooldownMs()), 500);
-    setCooldown(remainingCooldownMs());
+    const timer = setInterval(() => updateCooldownClock((tick) => tick + 1), 500);
     return () => clearInterval(timer);
-  }, [remainingCooldownMs]);
+  }, []);
 
   const handleVerify = async () => {
     const success = await verifyPin(pin);

@@ -7,21 +7,20 @@
  * performs before the actual HTTP call.
  */
 
-const ENV_KEY = "EXPO_PUBLIC_API_BASE_URL";
 
 describe("apiClient request URL", () => {
-  const originalValue = process.env[ENV_KEY];
+  const originalValue = process.env.EXPO_PUBLIC_API_BASE_URL;
 
   beforeEach(() => {
-    process.env[ENV_KEY] = "http://10.66.46.94:3000";
+    process.env.EXPO_PUBLIC_API_BASE_URL = "http://10.66.46.94:3000";
     jest.resetModules();
   });
 
   afterAll(() => {
     if (originalValue === undefined) {
-      delete process.env[ENV_KEY];
+      delete process.env.EXPO_PUBLIC_API_BASE_URL;
     } else {
-      process.env[ENV_KEY] = originalValue;
+      process.env.EXPO_PUBLIC_API_BASE_URL = originalValue;
     }
   });
 
@@ -49,7 +48,7 @@ describe("apiClient request URL", () => {
   });
 
   it("strips a trailing slash from the configured base so paths never double up", () => {
-    process.env[ENV_KEY] = "http://10.66.46.94:3000/";
+    process.env.EXPO_PUBLIC_API_BASE_URL = "http://10.66.46.94:3000/";
     jest.resetModules();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { apiClient } = require("./client") as typeof import("./client");

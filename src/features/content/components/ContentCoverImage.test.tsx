@@ -4,11 +4,11 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
 
+import { ContentCoverImage } from "./ContentCoverImage";
+
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => require("@/src/theme/light").lightTheme,
 }));
-
-import { ContentCoverImage } from "./ContentCoverImage";
 
 describe("ContentCoverImage (§39)", () => {
   it("keeps the card rhythm with an empty panel when there is no cover", () => {
