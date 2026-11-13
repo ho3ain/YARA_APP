@@ -36,4 +36,19 @@ export const consultationKeys = {
     ["consultation", "case", caseId, "end-request"] as const,
   lifecycle: ["consultation", "lifecycle"] as const,
   lifecyclePolicy: ["consultation", "lifecycle", "policy"] as const,
+  intakeTopics: ["consultation", "intake", "topics"] as const,
+  intakeCountries: ["consultation", "intake", "countries"] as const,
+  intakeSubjects: ["consultation", "intake", "subjects"] as const,
+  intakeSessions: ["consultation", "intake", "sessions"] as const,
+  intakeSession: (sessionId: string) =>
+    ["consultation", "intake", "session", sessionId] as const,
+  intakeSessionAttachments: (sessionId: string) =>
+    ["consultation", "intake", "session", sessionId, "attachments"] as const,
+  intakeRevisions: (sessionId: string) =>
+    ["consultation", "intake", "revisions", sessionId] as const,
+  caseAttachments: (caseId: string) =>
+    ["consultation", "case", caseId, "attachments"] as const,
+  dataSharingMe: ["consultation", "data-sharing", "me"] as const,
+  caseDataSharing: (caseId: string) =>
+    ["consultation", "case", caseId, "data-sharing"] as const,
 } as const;

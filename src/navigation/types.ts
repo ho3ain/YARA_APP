@@ -334,6 +334,9 @@ export type CompanionStackParamList = {
 export type ConsultationStackParamList = {
   [Routes.Consultation.Home]: undefined;
   [Routes.Consultation.NewCase]: undefined;
+  [Routes.Consultation.IntakeWizard]: undefined;
+  [Routes.Consultation.IntakeSession]: { sessionId: string };
+  [Routes.Consultation.DataSharingCenter]: undefined;
   [Routes.Consultation.Cases]: undefined;
   [Routes.Consultation.CaseDetail]: { caseId: string };
   [Routes.Consultation.SecureViewer]: {

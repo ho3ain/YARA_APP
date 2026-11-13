@@ -66,6 +66,8 @@ import { KeyValueRow, SectionHeader, UnavailableState } from "../components/prim
 import { PaymentMethodSelector } from "../components/PaymentMethodSelector";
 import { ConsultationSyncStatusChip } from "../components/ConsultationSyncStatusChip";
 import { ConsultationLifecyclePanel } from "../components/ConsultationLifecyclePanel";
+import { CaseDataSharingSection } from "../components/CaseDataSharingSection";
+import { CaseAttachmentUploadCard } from "../components/CaseAttachmentUploadCard";
 
 type Props = { route: { params: { caseId: string } } };
 
@@ -404,6 +406,10 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
             }
             testID="case-open-secure-viewer"
           />
+
+          <CaseAttachmentUploadCard caseId={caseId} isOnline={isOnline} />
+
+          <CaseDataSharingSection caseId={caseId} isOnline={isOnline} />
 
           <ConsultationLifecyclePanel
             caseId={caseId}

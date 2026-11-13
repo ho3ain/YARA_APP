@@ -74,3 +74,33 @@ export type {
   SubscribeBody,
   UserSubscription,
 } from "./consultationSubscriptions";
+export { intakeApi } from "./intake";
+export type {
+  AnswerStatus,
+  ClientEditableAnswerStatus,
+  CompatibilityCheckBody,
+  CreateDependentBody,
+  DependentRelationshipType,
+  IntakeAnswerItemBody,
+  IntakeAttachmentRecord,
+  IntakePinnedQuestion,
+  IntakeQuestionOption,
+  IntakeSessionSummary,
+  IntakeSpecialOptions,
+  IntakeSubjectsResponse,
+  IntakeTopicsResponse,
+  PublishedTopicSummary,
+  RequesterType,
+  ServiceModality,
+  StartIntakeWizardBody,
+  SubmitIntakeSessionBody,
+  SupportedCountryItem,
+  UrgencyLevel,
+} from "./intake";
+export { dataSharingApi } from "./dataSharing";
+export type {
+  ConsentDecision,
+  DataScopeType,
+  DecideDataAccessRequestBody,
+  RevokeGrantBody,
+} from "./dataSharing";

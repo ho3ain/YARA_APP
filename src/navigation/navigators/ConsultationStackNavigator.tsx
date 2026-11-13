@@ -10,6 +10,9 @@ import {
   ConsultationHomeScreen,
   ConsultationPlansScreen,
   ConsultationWalletScreen,
+  DataSharingCenterScreen,
+  DynamicIntakeSessionScreen,
+  IntakeWizardScreen,
   NewConsultationScreen,
   SecureFileViewerScreen,
 } from "@/src/features/consultation/screens";
@@ -30,6 +33,9 @@ export function ConsultationStackNavigator() {
     >
       <Stack.Screen name={Routes.Consultation.Home} component={ConsultationHomeScreen} />
       <Stack.Screen name={Routes.Consultation.NewCase} component={NewConsultationScreen} />
+      <Stack.Screen name={Routes.Consultation.IntakeWizard} component={IntakeWizardScreen} />
+      <Stack.Screen name={Routes.Consultation.IntakeSession} component={DynamicIntakeSessionScreen} />
+      <Stack.Screen name={Routes.Consultation.DataSharingCenter} component={DataSharingCenterScreen} />
       <Stack.Screen name={Routes.Consultation.Cases} component={ConsultationCasesScreen} />
       <Stack.Screen
         name={Routes.Consultation.CaseDetail}

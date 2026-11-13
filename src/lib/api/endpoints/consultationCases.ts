@@ -64,6 +64,9 @@ export interface AttachmentUploadBody {
   declaredMimeType: string;
   fileName: string;
   contentBase64: string;
+  intakeSessionId?: string;
+  questionId?: string;
+  documentType?: string;
 }
 
 export interface PaymentVerifyBody {
@@ -222,6 +225,11 @@ export const consultationCasesApi = {
         { content },
         withKey(idempotencyKey),
       )
+      .then((r) => r.data),
+
+  listAttachments: (caseId: string) =>
+    apiClient
+      .get<CaseRecord[]>(`${PREFIX}/${encodeURIComponent(caseId)}/attachments`)
       .then((r) => r.data),
 
   uploadAttachment: (

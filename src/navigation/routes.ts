@@ -153,6 +153,9 @@ export const Routes = {
   Consultation: {
     Home: "Consultation.Home",
     NewCase: "Consultation.NewCase",
+    IntakeWizard: "Consultation.IntakeWizard",
+    IntakeSession: "Consultation.IntakeSession",
+    DataSharingCenter: "Consultation.DataSharingCenter",
     Cases: "Consultation.Cases",
     CaseDetail: "Consultation.CaseDetail",
     SecureViewer: "Consultation.SecureViewer",

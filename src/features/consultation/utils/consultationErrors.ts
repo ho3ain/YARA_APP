@@ -49,6 +49,13 @@ const DOMAIN_MESSAGES: readonly { match: string; text: string }[] = [
   { match: "NOTIFICATION_TEMPLATE_NOT_APPROVED", text: CONSULTATION_COPY.errorUnavailable },
   { match: "SUBSCRIPTION_GATEWAY_NOT_CONFIGURED", text: CONSULTATION_COPY.errorUnavailable },
   { match: "PERMISSION_DENIED", text: CONSULTATION_COPY.errorPermission },
+  { match: "EMERGENCY_RED_FLAG_TRIGGERED", text: "علائم خطر اورژانسی شناسایی شد. لطفاً فوری با اورژانس (۱۱۵) تماس بگیرید." },
+  { match: "OUT_OF_SCOPE_CLINICAL_TOPIC", text: "این موضوع خارج از حیطه مشاوره آنلاین این پلتفرم است." },
+  { match: "ACCURACY_CONFIRMATION_REQUIRED", text: "تایید صحت اطلاعات ثبت‌شده پیش از ارسال نهایی الزامی است." },
+  { match: "NO_ACTIVE_PUBLISHED_QUESTIONNAIRE", text: "پرسشنامه فعالی برای این موضوع منتشر نشده است." },
+  { match: "SERVICE_TYPE_NOT_ACTIVE", text: "نوع خدمت انتخاب‌شده در حال حاضر غیرفعال است." },
+  { match: "DATA_SHARING_GRANT_REVOKED", text: "دسترسی اشتراک‌گذاری داده با موفقیت لغو شد." },
+  { match: "INTAKE_SESSION_ALREADY_SUBMITTED", text: "این جلسه شرح‌حال پیش‌تر ارسال نهایی شده است." },
 ];
 
 function asString(value: unknown): string {

@@ -21,6 +21,7 @@ type ChipProps = {
   onPress?: () => void;
   /** Screen-reader label when it must differ from the visible label. */
   accessibilityLabel?: string;
+  testID?: string;
 };
 
 export function Chip({
@@ -31,6 +32,7 @@ export function Chip({
   style,
   onPress,
   accessibilityLabel,
+  testID,
 }: ChipProps) {
   const theme = useAppTheme();
 
@@ -117,6 +119,7 @@ export function Chip({
   if (onPress) {
     return (
       <Pressable
+        testID={testID}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
@@ -127,5 +130,9 @@ export function Chip({
     );
   }
 
-  return <View style={chrome}>{content}</View>;
+  return (
+    <View testID={testID} style={chrome}>
+      {content}
+    </View>
+  );
 }
