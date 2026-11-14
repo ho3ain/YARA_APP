@@ -40,6 +40,7 @@ export interface SupportedCountryItem {
   notice_en?: string | null;
   sort_order: number;
   active: boolean;
+  phase3_jurisdiction_active?: boolean;
 }
 
 export interface IntakeSessionSummary {

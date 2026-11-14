@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
+import { Button } from "@/src/components/ui/Button";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
@@ -81,6 +82,20 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 screen: Routes.Consultation.NewCase,
               })
             }
+          />
+          <Button
+            title="درخواست تطبیق هوشمند با این متخصص"
+            variant="outline"
+            onPress={() =>
+              navigationRef.navigate(Routes.Root.Consultation, {
+                screen: Routes.Consultation.CareMatching,
+                params: {
+                  initialMode: "SPECIFIC_PROVIDER",
+                  targetProfileId: query.data.id,
+                },
+              })
+            }
+            testID="specific-provider-matching-cta"
           />
         </ScrollView>
       ) : null}

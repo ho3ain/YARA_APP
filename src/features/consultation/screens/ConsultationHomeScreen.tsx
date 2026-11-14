@@ -152,6 +152,19 @@ export function ConsultationHomeScreen() {
             testID="consultation-intake-wizard-cta"
           />
           <Button
+            title="تطبیق هوشمند و غربالگری ایمنی"
+            leftIcon="ShieldCheck"
+            variant="outline"
+            fullWidth
+            disabled={!isOnline}
+            onPress={() =>
+              navigationRef.navigate(Routes.Root.Consultation, {
+                screen: Routes.Consultation.CareMatching,
+              })
+            }
+            testID="consultation-care-matching-cta"
+          />
+          <Button
             title={CONSULTATION_COPY.homeNewCase}
             leftIcon="Plus"
             fullWidth

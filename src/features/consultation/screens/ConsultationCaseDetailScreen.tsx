@@ -68,6 +68,7 @@ import { ConsultationSyncStatusChip } from "../components/ConsultationSyncStatus
 import { ConsultationLifecyclePanel } from "../components/ConsultationLifecyclePanel";
 import { CaseDataSharingSection } from "../components/CaseDataSharingSection";
 import { CaseAttachmentUploadCard } from "../components/CaseAttachmentUploadCard";
+import { CaseSafetyFollowupSection } from "../components/CaseSafetyFollowupSection";
 
 type Props = { route: { params: { caseId: string } } };
 
@@ -416,6 +417,8 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
             reportedUserId={asString(row?.assigned_provider_user_id)}
             caseStatus={status}
           />
+
+          <CaseSafetyFollowupSection caseId={caseId} isOnline={isOnline} />
 
           <SectionHeader title={CONSULTATION_COPY.caseFeedback} />
           <View style={styles.actionRow}>

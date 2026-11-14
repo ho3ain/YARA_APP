@@ -104,3 +104,26 @@ export type {
   DecideDataAccessRequestBody,
   RevokeGrantBody,
 } from "./dataSharing";
+export { careMatchingApi } from "./careMatching";
+export type {
+  CareAssignmentDto,
+  CareMatchCandidateDto,
+  CareMatchOfferDto,
+  CareRequestDetailDto,
+  CareRequestDto,
+  CareRequestMode,
+  CareShortlistItemDto,
+  CreateCareRequestBody,
+  EvaluateAndMatchResponseDto,
+  EvaluateCareRequestBody,
+  HydratedCareRequestDto,
+  PatientAgeBand,
+  PreIntakeGuidanceDto,
+  ProviderCategoryScope,
+  ProviderSelectionEligibilityDto,
+  SafetyAnswerSignalBody,
+  SafetyEvaluationResultDto,
+  SafetyFollowupDto,
+  SafetyRoutingOutcome,
+  SafetyRoutingPath,
+} from "./careMatching";

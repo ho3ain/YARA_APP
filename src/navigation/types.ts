@@ -336,6 +336,18 @@ export type ConsultationStackParamList = {
   [Routes.Consultation.NewCase]: undefined;
   [Routes.Consultation.IntakeWizard]: undefined;
   [Routes.Consultation.IntakeSession]: { sessionId: string };
+  [Routes.Consultation.CareMatching]:
+    | {
+        initialMode?:
+          | "SMART_INSTANT"
+          | "SMART_SHORTLIST"
+          | "SPECIFIC_PROVIDER"
+          | "GUIDED_ROUTING"
+          | "CONTINUITY_OF_CARE";
+        targetProfileId?: string;
+        intakeSessionId?: string;
+      }
+    | undefined;
   [Routes.Consultation.DataSharingCenter]: undefined;
   [Routes.Consultation.Cases]: undefined;
   [Routes.Consultation.CaseDetail]: { caseId: string };
