@@ -105,6 +105,14 @@ export type {
   RevokeGrantBody,
 } from "./dataSharing";
 export { careMatchingApi } from "./careMatching";
+export { bookingApi } from "./booking";
+export type {
+  AvailabilitySlotDto,
+  BookingDto,
+  BookingStatus,
+  CreateBookingHoldPayload,
+  PaymentInitiateResultDto,
+} from "./booking";
 export type {
   CareAssignmentDto,
   CareMatchCandidateDto,

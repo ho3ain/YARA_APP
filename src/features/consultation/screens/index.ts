@@ -3,6 +3,7 @@ export { NewConsultationScreen } from "./NewConsultationScreen";
 export { IntakeWizardScreen } from "./IntakeWizardScreen";
 export { DynamicIntakeSessionScreen } from "./DynamicIntakeSessionScreen";
 export { CareMatchingScreen } from "./CareMatchingScreen";
+export { BookingScreen } from "./BookingScreen";
 export { DataSharingCenterScreen } from "./DataSharingCenterScreen";
 export { ConsultationCasesScreen } from "./ConsultationCasesScreen";
 export { ConsultationCaseDetailScreen } from "./ConsultationCaseDetailScreen";

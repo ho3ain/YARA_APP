@@ -5,6 +5,7 @@ import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import { Routes } from "../routes";
 import type { ConsultationStackParamList } from "../types";
 import {
+  BookingScreen,
   CareMatchingScreen,
   ConsultationCaseDetailScreen,
   ConsultationCasesScreen,
@@ -37,6 +38,7 @@ export function ConsultationStackNavigator() {
       <Stack.Screen name={Routes.Consultation.IntakeWizard} component={IntakeWizardScreen} />
       <Stack.Screen name={Routes.Consultation.IntakeSession} component={DynamicIntakeSessionScreen} />
       <Stack.Screen name={Routes.Consultation.CareMatching} component={CareMatchingScreen} />
+      <Stack.Screen name={Routes.Consultation.Booking} component={BookingScreen} />
       <Stack.Screen name={Routes.Consultation.DataSharingCenter} component={DataSharingCenterScreen} />
       <Stack.Screen name={Routes.Consultation.Cases} component={ConsultationCasesScreen} />
       <Stack.Screen

@@ -156,6 +156,7 @@ export const Routes = {
     IntakeWizard: "Consultation.IntakeWizard",
     IntakeSession: "Consultation.IntakeSession",
     CareMatching: "Consultation.CareMatching",
+    Booking: "Consultation.Booking",
     DataSharingCenter: "Consultation.DataSharingCenter",
     Cases: "Consultation.Cases",
     CaseDetail: "Consultation.CaseDetail",

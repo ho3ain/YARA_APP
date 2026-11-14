@@ -348,6 +348,11 @@ export type ConsultationStackParamList = {
         intakeSessionId?: string;
       }
     | undefined;
+  [Routes.Consultation.Booking]:
+    | {
+        provider_user_id?: string;
+      }
+    | undefined;
   [Routes.Consultation.DataSharingCenter]: undefined;
   [Routes.Consultation.Cases]: undefined;
   [Routes.Consultation.CaseDetail]: { caseId: string };
