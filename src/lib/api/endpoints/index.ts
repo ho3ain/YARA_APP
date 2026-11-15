@@ -106,6 +106,7 @@ export type {
 } from "./dataSharing";
 export { careMatchingApi } from "./careMatching";
 export { bookingApi } from "./booking";
+export { consultationApi } from "./consultation";
 export type {
   AvailabilitySlotDto,
   BookingDto,

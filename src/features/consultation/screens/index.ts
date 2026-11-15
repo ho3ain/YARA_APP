@@ -10,3 +10,11 @@ export { ConsultationCaseDetailScreen } from "./ConsultationCaseDetailScreen";
 export { SecureFileViewerScreen } from "./SecureFileViewerScreen";
 export { ConsultationWalletScreen } from "./ConsultationWalletScreen";
 export { ConsultationPlansScreen } from "./ConsultationPlansScreen";
+// Phase 5 — Consultation Lifecycle & Communication
+export { ConsultationChatScreen } from "./ConsultationChatScreen";
+export { ClinicalRecordScreen } from "./ClinicalRecordScreen";
+export { CallScreen } from "./CallScreen";
+export { ReferralScreen } from "./ReferralScreen";
+export { FollowUpScreen } from "./FollowUpScreen";
+export { ConsultationHistoryScreen } from "./ConsultationHistoryScreen";
+export { AttachmentScreen } from "./AttachmentScreen";
