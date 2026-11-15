@@ -1,0 +1,63 @@
+// src/navigation/navigators/CommunityStackNavigator.tsx
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
+import React from "react";
+import { Routes } from "../routes";
+import type { CommunityStackParamList } from "../types";
+
+import { CommunityDiscoveryScreen } from "@/src/features/community/screens/CommunityDiscoveryScreen";
+import { CommunityFeedScreen } from "@/src/features/community/screens/CommunityFeedScreen";
+import { CommunityDetailScreen } from "@/src/features/community/screens/CommunityDetailScreen";
+import { PostDetailScreen } from "@/src/features/community/screens/PostDetailScreen";
+import { CreatePostScreen } from "@/src/features/community/screens/CreatePostScreen";
+import { MyCommunitiesScreen } from "@/src/features/community/screens/MyCommunitiesScreen";
+import { CommunityModerationScreen } from "@/src/features/community/screens/CommunityModerationScreen";
+import { CommunityNotificationsScreen } from "@/src/features/community/screens/CommunityNotificationsScreen";
+
+/**
+ * Phase 6 Care Community Foundation Stack, mounted as `Root.Community`.
+ *
+ * It is a full-screen flow providing independent health education, Q&A, and
+ * provider-led community spaces while strictly preserving clinical isolation.
+ */
+const Stack = createNativeStackNavigator<CommunityStackParamList>();
+
+export function CommunityStackNavigator() {
+  const nativeStackScreenOptions = useNativeStackScreenOptions();
+  return (
+    <Stack.Navigator screenOptions={nativeStackScreenOptions}>
+      <Stack.Screen
+        name={Routes.Community.Discovery}
+        component={CommunityDiscoveryScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Feed}
+        component={CommunityFeedScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Detail}
+        component={CommunityDetailScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.PostDetail}
+        component={PostDetailScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.CreatePost}
+        component={CreatePostScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.MyCommunities}
+        component={MyCommunitiesScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Moderation}
+        component={CommunityModerationScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Notifications}
+        component={CommunityNotificationsScreen}
+      />
+    </Stack.Navigator>
+  );
+}

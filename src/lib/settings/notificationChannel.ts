@@ -124,7 +124,7 @@ export async function readNotificationPermission(): Promise<{
 
   if (Platform.OS === "web") return { granted: false, canAsk: false, readable: false };
   try {
-    const status = await loadNotificationsModule().getPermissionsAsync();
+    const status: any = await loadNotificationsModule().getPermissionsAsync();
     return {
       granted: status.granted === true,
       canAsk: status.canAskAgain !== false,

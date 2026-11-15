@@ -73,6 +73,17 @@ export type ContentStackParamList = {
   [Routes.Content.Journey]: { journeyId: string };
 };
 
+export type CommunityStackParamList = {
+  [Routes.Community.Discovery]: undefined;
+  [Routes.Community.Feed]: undefined;
+  [Routes.Community.Detail]: { communityId: string };
+  [Routes.Community.PostDetail]: { postId: string };
+  [Routes.Community.CreatePost]: { communityId: string };
+  [Routes.Community.MyCommunities]: undefined;
+  [Routes.Community.Moderation]: { communityId: string };
+  [Routes.Community.Notifications]: { communityId: string };
+};
+
 export type ProgressStackParamList = {
   [Routes.Progress.Home]: undefined;
 
@@ -413,6 +424,7 @@ export type RootStackParamList = {
   [Routes.Root.Consultation]: NavigatorScreenParams<ConsultationStackParamList>;
   [Routes.Root
     .Professionals]: NavigatorScreenParams<ProfessionalsStackParamList>;
+  [Routes.Root.Community]: NavigatorScreenParams<CommunityStackParamList>;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 
@@ -431,6 +443,7 @@ export type GlobalRouteParamList = RootStackParamList &
   TodayStackParamList &
   ProgressStackParamList &
   ContentStackParamList &
+  CommunityStackParamList &
   SupportStackParamList &
   TreatmentStackParamList &
   AccountStackParamList &

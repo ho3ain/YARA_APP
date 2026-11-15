@@ -107,6 +107,27 @@ export type {
 export { careMatchingApi } from "./careMatching";
 export { bookingApi } from "./booking";
 export { consultationApi } from "./consultation";
+export { communityApi } from "./community";
+export type {
+  Community,
+  CommunityAccessMode,
+  CommunityComment,
+  CommunityMembership,
+  CommunityNotificationPreferences,
+  CommunityPost,
+  CommunityReport,
+  CommunityRule,
+  CommunityStatus,
+  MembershipRole,
+  MembershipStatus,
+  ModerationAction,
+  ModerationActionType,
+  PostStatus,
+  PostType,
+  ProviderFollow,
+  ReportTargetType,
+  ViolationCategory,
+} from "./community";
 export type {
   AvailabilitySlotDto,
   BookingDto,

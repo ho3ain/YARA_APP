@@ -669,7 +669,7 @@ export async function getLocalNotificationAvailability(): Promise<LocalNotificat
     const Notifications = loadNotificationsModule();
     if (typeof Notifications.getPermissionsAsync === "function") {
       const permissions = await Notifications.getPermissionsAsync();
-      if (permissions.status !== "granted") return "permission_denied";
+      if ((permissions as any).status !== "granted") return "permission_denied";
     }
     return "available";
   } catch {

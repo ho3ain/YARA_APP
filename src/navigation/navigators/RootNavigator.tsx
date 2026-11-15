@@ -57,6 +57,7 @@ import { ContentStackNavigator } from "./ContentStackNavigator";
 import { ConsultationStackNavigator } from "./ConsultationStackNavigator";
 import { ProfessionalsStackNavigator } from "./ProfessionalsStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
+import { CommunityStackNavigator } from "./CommunityStackNavigator";
 
 import { HealthHubsStackNavigator } from "./HealthHubsStackNavigator";
 
@@ -206,6 +207,11 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Professionals}
             component={ProfessionalsStackNavigator}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name={Routes.Root.Community}
+            component={CommunityStackNavigator}
             options={{ headerShown: false }}
           />
         </>

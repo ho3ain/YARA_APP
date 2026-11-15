@@ -57,6 +57,7 @@ export const Routes = {
     Consultation: "Root.Consultation",
     Professionals: "Root.Professionals",
     HealthHubs: "Root.HealthHubs",
+    Community: "Root.Community",
     Main: "Root.Main",
   },
 
@@ -82,6 +83,17 @@ export const Routes = {
   Professionals: {
     Directory: "Professionals.Directory",
     Profile: "Professionals.Profile",
+  },
+
+  Community: {
+    Discovery: "Community.Discovery",
+    Feed: "Community.Feed",
+    Detail: "Community.Detail",
+    PostDetail: "Community.PostDetail",
+    CreatePost: "Community.CreatePost",
+    MyCommunities: "Community.MyCommunities",
+    Moderation: "Community.Moderation",
+    Notifications: "Community.Notifications",
   },
 
   Auth: {
