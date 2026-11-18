@@ -1,40 +1,59 @@
-import React, { useState } from 'react';
+/**
+ * Follow-up Scheduling Screen (Workstream 5: Referrals & Follow-ups).
+ *
+ * Clinician-driven follow-up recommendation and reminder setup.
+ */
+
+import React, { useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+} from "react-native";
+import { useRoute } from "@react-navigation/native";
+import { useNetInfo } from "@react-native-community/netinfo";
 
-import { consultationApi } from '@/src/lib/api/endpoints/consultation';
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
+import { Chip } from "@/src/components/ui/Chip";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+import { consultationApi } from "@/src/lib/api/endpoints/consultation";
 
 interface RouteParams {
   serviceCaseId: string;
 }
 
 const FOLLOW_UP_TYPES = [
-  { value: 'RECOMMENDATION', label: 'Recommendation' },
-  { value: 'REMINDER', label: 'Reminder' },
-  { value: 'STATUS_CHECK', label: 'Status Check' },
-  { value: 'NEW_CONSULTATION_REQUEST', label: 'New Consultation Request' },
-  { value: 'NEW_BOOKING', label: 'New Booking' },
+  { value: "RECOMMENDATION", label: "توصیه عمومی" },
+  { value: "REMINDER", label: "یادآور مصرف دارو" },
+  { value: "STATUS_CHECK", label: "بررسی وضعیت بهبودی" },
+  { value: "NEW_CONSULTATION_REQUEST", label: "درخواست مشاوره مجدد" },
 ];
 
 export function FollowUpScreen() {
   const route = useRoute();
-  const { serviceCaseId } = route.params as RouteParams;
+  const { serviceCaseId } = (route.params as RouteParams) || { serviceCaseId: "" };
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { isConnected } = useNetInfo();
+  const isOnline = isConnected !== false;
 
-  const [followUpType, setFollowUpType] = useState('RECOMMENDATION');
-  const [notes, setNotes] = useState('');
+  const [followUpType, setFollowUpType] = useState("RECOMMENDATION");
+  const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   const handleCreate = async () => {
+    if (!serviceCaseId || loading || !isOnline) return;
     setLoading(true);
     setError(null);
     try {
@@ -44,186 +63,146 @@ export function FollowUpScreen() {
         notes: notes.trim() || undefined,
       });
       setSuccess(true);
-    } catch (err) {
-      setError('Failed to create follow-up');
+    } catch (err: any) {
+      setError(err?.message || "خطا در ثبت پیگیری بالینی");
     } finally {
       setLoading(false);
     }
   };
 
-  if (success) {
-    return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.successText}>Follow-up created successfully</Text>
-        <Text style={styles.infoText}>
-          The follow-up is now scheduled. It will not automatically create a new consultation or booking.
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Create Follow-up</Text>
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
+      <Header
+        title="برنامه‌ریزی پیگیری (Follow-up)"
+        subtitle="تعیین زمان‌بندی و توصیه‌های بعدی بیمار"
+        showBack
+        onBackPress={() => navigationRef.goBack()}
+      />
 
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Follow-up Type</Text>
-        {FOLLOW_UP_TYPES.map((type) => (
-          <TouchableOpacity
-            key={type.value}
-            style={[
-              styles.typeButton,
-              followUpType === type.value && styles.typeButtonActive,
-            ]}
-            onPress={() => setFollowUpType(type.value)}
-          >
-            <Text
-              style={[
-                styles.typeText,
-                followUpType === type.value && styles.typeTextActive,
-              ]}
-            >
-              {type.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Notes</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Follow-up notes..."
-          multiline
-        />
-      </View>
-
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleCreate}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
+      <ScrollView contentContainerStyle={styles.content}>
+        {success ? (
+          <Card variant="default" padding="lg" style={styles.successCard}>
+            <AppIcon name="CheckCircle" size={48} color={theme.colors.status.success} />
+            <AppText variant="headingMd" weight="bold" style={styles.centerText}>
+              پیگیری با موفقیت ثبت شد
+            </AppText>
+            <AppText variant="bodyMd" color="secondary" style={styles.centerText}>
+              اطلاعیه و برنامه پیگیری به پرونده بیمار افزوده شد.
+            </AppText>
+            <Button
+              title="بازگشت به پرونده"
+              variant="primary"
+              fullWidth
+              onPress={() => navigationRef.goBack()}
+              style={styles.backBtn}
+            />
+          </Card>
         ) : (
-          <Text style={styles.buttonText}>Create Follow-up</Text>
-        )}
-      </TouchableOpacity>
+          <>
+            {error && (
+              <Card variant="default" padding="md" style={styles.errorCard}>
+                <AppText variant="bodySm" color="primary" style={styles.errorText}>
+                  {error}
+                </AppText>
+              </Card>
+            )}
 
-      <View style={styles.info}>
-        <Text style={styles.infoText}>
-          Note: Follow-up does not automatically create a new consultation or booking.
-          If a new clinical interaction is needed, use the standard request/booking flow.
-        </Text>
-      </View>
-    </ScrollView>
+            {/* Type selector */}
+            <Card variant="default" padding="lg" style={styles.sectionCard}>
+              <AppText variant="bodyMd" weight="bold" style={styles.sectionTitle}>
+                نوع پیگیری
+              </AppText>
+              <View style={styles.chipRow}>
+                {FOLLOW_UP_TYPES.map((t) => (
+                  <Chip
+                    key={t.value}
+                    label={t.label}
+                    variant={followUpType === t.value ? "info" : "neutral"}
+                    size="sm"
+                    onPress={() => setFollowUpType(t.value)}
+                  />
+                ))}
+              </View>
+            </Card>
+
+            {/* Notes */}
+            <Card variant="default" padding="lg" style={styles.sectionCard}>
+              <AppText variant="bodyMd" weight="bold" style={styles.sectionTitle}>
+                یادداشت و دستورالعمل پیگیری
+              </AppText>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.text.primary,
+                    borderColor: theme.colors.border.secondary,
+                    backgroundColor: theme.colors.background.elevated,
+                  },
+                ]}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder="توضیحات تکمیلی برای بیمار..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                multiline
+              />
+            </Card>
+
+            <Button
+              title="ثبت برنامه پیگیری"
+              variant="primary"
+              fullWidth
+              onPress={handleCreate}
+              loading={loading}
+              disabled={!isOnline}
+            />
+          </>
+        )}
+      </ScrollView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  content: {
-    padding: 16,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 24,
-  },
-  errorBanner: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#991b1b',
-  },
-  successText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#065f46',
-    marginBottom: 8,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
-  textArea: {
-    minHeight: 100,
-  },
-  typeButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    marginBottom: 8,
-  },
-  typeButtonActive: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
-  },
-  typeText: {
-    color: '#374151',
-    fontSize: 16,
-  },
-  typeTextActive: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  button: {
-    backgroundColor: '#3b82f6',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    backgroundColor: '#9ca3af',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  info: {
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 8,
-  },
-  infoText: {
-    color: '#6b7280',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing["6xl"],
+      gap: theme.spacing.md,
+    },
+    successCard: {
+      alignItems: "center",
+      gap: theme.spacing.md,
+    },
+    centerText: {
+      textAlign: "center",
+    },
+    backBtn: {
+      marginTop: theme.spacing.md,
+    },
+    errorCard: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: theme.colors.background.tinted,
+    },
+    errorText: {
+      textAlign: "right",
+    },
+    sectionCard: {
+      gap: theme.spacing.sm,
+    },
+    sectionTitle: {
+      textAlign: "right",
+    },
+    chipRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
+    },
+    input: {
+      minHeight: 80,
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.sm,
+      textAlign: "right",
+      fontSize: 14,
+    },
+  });

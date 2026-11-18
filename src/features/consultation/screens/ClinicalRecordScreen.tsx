@@ -1,19 +1,39 @@
-import React, { useCallback, useEffect, useState } from 'react';
+/**
+ * Clinical Record Screen (Workstream 5 & 6: Structured Record & Prescriptions).
+ *
+ * Patient-accessible read-only view with structured sections (Assessment, Findings,
+ * Care Plans, Recommendations). Provider-accessible editor for authorized clinicians.
+ */
+
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+} from "react-native";
+import { useRoute } from "@react-navigation/native";
+import { useNetInfo } from "@react-native-community/netinfo";
 
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
+import { Chip } from "@/src/components/ui/Chip";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 import {
   consultationApi,
+  type CarePlanItem,
+  type ClinicalFinding,
   type ClinicalRecord,
-} from '@/src/lib/api/endpoints/consultation';
+} from "@/src/lib/api/endpoints/consultation";
 
 interface RouteParams {
   recordId: string;
@@ -22,40 +42,60 @@ interface RouteParams {
 
 export function ClinicalRecordScreen() {
   const route = useRoute();
-  const { recordId, isProvider } = route.params as RouteParams;
+  const { recordId, isProvider } = (route.params as RouteParams) || {
+    recordId: "",
+    isProvider: false,
+  };
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { isConnected } = useNetInfo();
+  const isOnline = isConnected !== false;
 
   const [record, setRecord] = useState<ClinicalRecord | null>(null);
+  const [findings, setFindings] = useState<ClinicalFinding[]>([]);
+  const [carePlans, setCarePlans] = useState<CarePlanItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
 
-  // Editable fields
-  const [reasonForVisit, setReasonForVisit] = useState('');
-  const [providerAssessment, setProviderAssessment] = useState('');
-  const [recommendations, setRecommendations] = useState('');
+  // Editable fields for clinicians
+  const [reasonForVisit, setReasonForVisit] = useState("");
+  const [providerAssessment, setProviderAssessment] = useState("");
+  const [recommendations, setRecommendations] = useState("");
+  const [newFindingDesc, setNewFindingDesc] = useState("");
+  const [newCarePlanDesc, setNewCarePlanDesc] = useState("");
 
-  const loadRecord = useCallback(async () => {
+  const loadData = useCallback(async () => {
+    if (!recordId) return;
+    setLoading(true);
+    setError(null);
     try {
-      const data = await consultationApi.getClinicalRecord(recordId);
-      setRecord(data);
-      setReasonForVisit(data.reason_for_visit || '');
-      setProviderAssessment(data.provider_assessment || '');
-      setRecommendations(data.recommendations || '');
-      setError(null);
-    } catch (err) {
-      setError('Failed to load clinical record');
+      const rec = await consultationApi.getClinicalRecord(recordId);
+      setRecord(rec);
+      setReasonForVisit(rec.reason_for_visit || "");
+      setProviderAssessment(rec.provider_assessment || "");
+      setRecommendations(rec.recommendations || "");
+
+      const [fList, cpList] = await Promise.all([
+        consultationApi.listFindings(recordId).catch(() => []),
+        consultationApi.listCarePlanItems(recordId).catch(() => []),
+      ]);
+      setFindings(Array.isArray(fList) ? fList : []);
+      setCarePlans(Array.isArray(cpList) ? cpList : []);
+    } catch (err: any) {
+      setError(err?.message || "خطا در دریافت پرونده بالینی");
     } finally {
       setLoading(false);
     }
   }, [recordId]);
 
   useEffect(() => {
-    loadRecord();
-  }, [loadRecord]);
+    loadData();
+  }, [loadData]);
 
-  const handleSave = async () => {
-    if (!record) return;
+  const handleSaveDraft = async () => {
+    if (!recordId || saving) return;
     setSaving(true);
     try {
       const updated = await consultationApi.updateClinicalRecord(recordId, {
@@ -65,233 +105,407 @@ export function ClinicalRecordScreen() {
       });
       setRecord(updated);
       setEditMode(false);
-    } catch (err) {
-      setError('Failed to save changes');
+    } catch (err: any) {
+      setError(err?.message || "خطا در ذخیره پیش‌نویس");
     } finally {
       setSaving(false);
     }
   };
 
   const handleFinalize = async () => {
+    if (!recordId || saving) return;
     setSaving(true);
     try {
-      const updated = await consultationApi.finalizeClinicalRecord(recordId);
-      setRecord(updated);
-    } catch (err) {
-      setError('Failed to finalize record');
+      const finalized = await consultationApi.finalizeClinicalRecord(recordId);
+      setRecord(finalized);
+      setEditMode(false);
+    } catch (err: any) {
+      setError(err?.message || "خطا در نهایی‌سازی پرونده");
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
-  }
+  const handleAddFinding = async () => {
+    if (!newFindingDesc.trim() || saving) return;
+    try {
+      const item = await consultationApi.createFinding(recordId, {
+        finding_type: "OBSERVATION",
+        description: newFindingDesc.trim(),
+        source: "CLINICIAN",
+      });
+      setFindings((prev) => [...prev, item]);
+      setNewFindingDesc("");
+    } catch (err: any) {
+      setError(err?.message || "خطا در افزودن یافته بالینی");
+    }
+  };
 
-  if (!record) {
-    return (
-      <View style={styles.centerContainer}>
-        <Text>Record not found</Text>
-      </View>
-    );
-  }
+  const handleAddCarePlan = async () => {
+    if (!newCarePlanDesc.trim() || saving) return;
+    try {
+      const cp = await consultationApi.createCarePlanItem(recordId, {
+        item_type: "ACTION_ITEM",
+        description: newCarePlanDesc.trim(),
+      });
+      setCarePlans((prev) => [...prev, cp]);
+      setNewCarePlanDesc("");
+    } catch (err: any) {
+      setError(err?.message || "خطا در افزودن برنامه مراقبتی");
+    }
+  };
+
+  const getStatusChip = (status?: string) => {
+    switch (status) {
+      case "FINALIZED":
+        return <Chip label="نهایی شده" variant="success" size="sm" />;
+      case "AMENDED":
+        return <Chip label="اصلاح شده" variant="info" size="sm" />;
+      case "DRAFT":
+        return <Chip label="پیش‌نویس" variant="neutral" size="sm" />;
+      default:
+        return <Chip label={status || "نامشخص"} variant="neutral" size="sm" />;
+    }
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Clinical Record</Text>
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>{record.status}</Text>
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
+      <Header
+        title="پرونده بالینی مشاوره"
+        subtitle={record ? `نسخه ${record.version} — ${record.status}` : undefined}
+        showBack
+        onBackPress={() => navigationRef.goBack()}
+      />
+
+      {loading ? (
+        <LoadingState message="در حال دریافت پرونده بالینی..." />
+      ) : error && !record ? (
+        <View style={styles.errorContainer}>
+          <ErrorState
+            message="عدم دسترسی به پرونده"
+            detail={error}
+            onRetry={loadData}
+            retryLabel="تلاش مجدد"
+          />
         </View>
-        <Text style={styles.meta}>
-          Version {record.version} • {record.author_role}
-        </Text>
-      </View>
+      ) : record ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          {/* Header Card */}
+          <Card variant="default" padding="lg" style={styles.headerCard}>
+            <View style={styles.topRow}>
+              <View style={styles.recordIdGroup}>
+                <AppText variant="captionSm" color="tertiary">
+                  شناسه پرونده
+                </AppText>
+                <AppText variant="captionMd" weight="medium" style={styles.monoText}>
+                  {record.record_id.substring(0, 8)}...
+                </AppText>
+              </View>
+              {getStatusChip(record.status)}
+            </View>
 
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
+            {isProvider && record.status === "DRAFT" && (
+              <Button
+                title={editMode ? "لغو ویرایش" : "ویرایش پرونده"}
+                variant={editMode ? "ghost" : "outline"}
+                size="sm"
+                onPress={() => setEditMode((prev) => !prev)}
+                style={styles.editToggleBtn}
+              />
+            )}
+          </Card>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Reason for Visit</Text>
-        {editMode && isProvider ? (
-          <TextInput
-            style={styles.input}
-            value={reasonForVisit}
-            onChangeText={setReasonForVisit}
-            multiline
-          />
-        ) : (
-          <Text style={styles.text}>{record.reason_for_visit || 'Not specified'}</Text>
-        )}
-      </View>
+          {/* Reason For Visit */}
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="FileText" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodyMd" weight="bold">
+                علت مراجعه و شرح حال
+              </AppText>
+            </View>
+            {editMode ? (
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.text.primary,
+                    borderColor: theme.colors.border.secondary,
+                    backgroundColor: theme.colors.background.elevated,
+                  },
+                ]}
+                value={reasonForVisit}
+                onChangeText={setReasonForVisit}
+                placeholder="شرح علت مراجعه بیمار..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                multiline
+              />
+            ) : (
+              <AppText variant="bodyMd" color="secondary" style={styles.valueText}>
+                {record.reason_for_visit || "شرح حالی ثبت نشده است."}
+              </AppText>
+            )}
+          </Card>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Provider Assessment</Text>
-        {editMode && isProvider ? (
-          <TextInput
-            style={styles.input}
-            value={providerAssessment}
-            onChangeText={setProviderAssessment}
-            multiline
-          />
-        ) : (
-          <Text style={styles.text}>{record.provider_assessment || 'Not specified'}</Text>
-        )}
-      </View>
+          {/* Provider Assessment */}
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="Stethoscope" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodyMd" weight="bold">
+                ارزیابی و تشخیص پزشک
+              </AppText>
+            </View>
+            {editMode ? (
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.text.primary,
+                    borderColor: theme.colors.border.secondary,
+                    backgroundColor: theme.colors.background.elevated,
+                  },
+                ]}
+                value={providerAssessment}
+                onChangeText={setProviderAssessment}
+                placeholder="ارزیابی بالینی و تشخیص اولیه..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                multiline
+              />
+            ) : (
+              <AppText variant="bodyMd" color="secondary" style={styles.valueText}>
+                {record.provider_assessment || "ارزیابی پزشکی هنوز تکمیل نشده است."}
+              </AppText>
+            )}
+          </Card>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recommendations</Text>
-        {editMode && isProvider ? (
-          <TextInput
-            style={styles.input}
-            value={recommendations}
-            onChangeText={setRecommendations}
-            multiline
-          />
-        ) : (
-          <Text style={styles.text}>{record.recommendations || 'Not specified'}</Text>
-        )}
-      </View>
+          {/* Findings */}
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="Activity" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodyMd" weight="bold">
+                یافته‌های بالینی (Findings)
+              </AppText>
+            </View>
+            {findings.length === 0 ? (
+              <AppText variant="captionMd" color="tertiary" style={styles.valueText}>
+                یافته‌ای ثبت نشده است.
+              </AppText>
+            ) : (
+              findings.map((f, i) => (
+                <View key={f.finding_id || i} style={styles.bulletItem}>
+                  <AppIcon name="CheckCircle" size={14} color={theme.colors.status.success} />
+                  <AppText variant="bodySm" color="primary" style={styles.bulletText}>
+                    {f.description}
+                  </AppText>
+                </View>
+              ))
+            )}
+            {editMode && (
+              <View style={styles.addItemRow}>
+                <TextInput
+                  style={[
+                    styles.inputSmall,
+                    {
+                      color: theme.colors.text.primary,
+                      borderColor: theme.colors.border.secondary,
+                      backgroundColor: theme.colors.background.elevated,
+                    },
+                  ]}
+                  value={newFindingDesc}
+                  onChangeText={setNewFindingDesc}
+                  placeholder="افزودن یافته جدید..."
+                  placeholderTextColor={theme.colors.text.tertiary}
+                />
+                <Button
+                  title="افزودن"
+                  size="sm"
+                  onPress={handleAddFinding}
+                  disabled={!newFindingDesc.trim()}
+                />
+              </View>
+            )}
+          </Card>
 
-      {isProvider && record.status === 'DRAFT' && (
-        <View style={styles.actions}>
-          {editMode ? (
-            <>
-              <TouchableOpacity
-                style={[styles.button, styles.primaryButton]}
-                onPress={handleSave}
-                disabled={saving}
-              >
-                <Text style={styles.buttonText}>
-                  {saving ? 'Saving...' : 'Save'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, styles.secondaryButton]}
-                onPress={() => setEditMode(false)}
-              >
-                <Text style={styles.buttonText}>Cancel</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={[styles.button, styles.primaryButton]}
-                onPress={() => setEditMode(true)}
-              >
-                <Text style={styles.buttonText}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, styles.secondaryButton]}
+          {/* Care Plans */}
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="ClipboardList" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodyMd" weight="bold">
+                برنامه مراقبتی (Care Plan)
+              </AppText>
+            </View>
+            {carePlans.length === 0 ? (
+              <AppText variant="captionMd" color="tertiary" style={styles.valueText}>
+                برنامه مراقبتی ثبت نشده است.
+              </AppText>
+            ) : (
+              carePlans.map((cp, i) => (
+                <View key={cp.plan_id || i} style={styles.bulletItem}>
+                  <AppIcon name="ArrowLeft" size={14} color={theme.colors.action.primary} />
+                  <AppText variant="bodySm" color="primary" style={styles.bulletText}>
+                    {cp.description}
+                  </AppText>
+                </View>
+              ))
+            )}
+            {editMode && (
+              <View style={styles.addItemRow}>
+                <TextInput
+                  style={[
+                    styles.inputSmall,
+                    {
+                      color: theme.colors.text.primary,
+                      borderColor: theme.colors.border.secondary,
+                      backgroundColor: theme.colors.background.elevated,
+                    },
+                  ]}
+                  value={newCarePlanDesc}
+                  onChangeText={setNewCarePlanDesc}
+                  placeholder="افزودن برنامه مراقبت..."
+                  placeholderTextColor={theme.colors.text.tertiary}
+                />
+                <Button
+                  title="افزودن"
+                  size="sm"
+                  onPress={handleAddCarePlan}
+                  disabled={!newCarePlanDesc.trim()}
+                />
+              </View>
+            )}
+          </Card>
+
+          {/* Recommendations */}
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="Shield" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodyMd" weight="bold">
+                توصیه‌ها و دستورات دارویی
+              </AppText>
+            </View>
+            {editMode ? (
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.text.primary,
+                    borderColor: theme.colors.border.secondary,
+                    backgroundColor: theme.colors.background.elevated,
+                  },
+                ]}
+                value={recommendations}
+                onChangeText={setRecommendations}
+                placeholder="توصیه‌های تکمیلی پزشک..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                multiline
+              />
+            ) : (
+              <AppText variant="bodyMd" color="secondary" style={styles.valueText}>
+                {record.recommendations || "توصیه‌ای ثبت نشده است."}
+              </AppText>
+            )}
+          </Card>
+
+          {/* Actions for Clinicians */}
+          {isProvider && editMode && (
+            <View style={styles.actionButtons}>
+              <Button
+                title="ذخیره پیش‌نویس"
+                variant="outline"
+                fullWidth
+                onPress={handleSaveDraft}
+                loading={saving}
+              />
+              <Button
+                title="تایید و نهایی‌سازی پرونده"
+                variant="primary"
+                fullWidth
                 onPress={handleFinalize}
-                disabled={saving}
-              >
-                <Text style={styles.buttonText}>
-                  {saving ? 'Finalizing...' : 'Finalize'}
-                </Text>
-              </TouchableOpacity>
-            </>
+                loading={saving}
+              />
+            </View>
           )}
-        </View>
-      )}
-    </ScrollView>
+        </ScrollView>
+      ) : null}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  content: {
-    padding: 16,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  header: {
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  statusBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#dbeafe',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginBottom: 8,
-  },
-  statusText: {
-    color: '#1e40af',
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-  meta: {
-    color: '#6b7280',
-    fontSize: 14,
-  },
-  errorBanner: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#991b1b',
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  text: {
-    fontSize: 16,
-    color: '#374151',
-    lineHeight: 24,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    minHeight: 80,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  primaryButton: {
-    backgroundColor: '#3b82f6',
-  },
-  secondaryButton: {
-    backgroundColor: '#6b7280',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-});
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    errorContainer: {
+      flex: 1,
+      padding: theme.spacing.lg,
+      justifyContent: "center",
+    },
+    content: {
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing["6xl"],
+      gap: theme.spacing.md,
+    },
+    headerCard: {
+      gap: theme.spacing.sm,
+    },
+    topRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    recordIdGroup: {
+      alignItems: "flex-end",
+    },
+    monoText: {
+      fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    },
+    editToggleBtn: {
+      alignSelf: "flex-start",
+      marginTop: theme.spacing.xs,
+    },
+    sectionCard: {
+      gap: theme.spacing.sm,
+    },
+    sectionTitleRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    valueText: {
+      textAlign: "right",
+      lineHeight: 22,
+    },
+    bulletItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xxs,
+    },
+    bulletText: {
+      flex: 1,
+      textAlign: "right",
+    },
+    input: {
+      minHeight: 70,
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.sm,
+      textAlign: "right",
+      fontSize: 14,
+    },
+    inputSmall: {
+      flex: 1,
+      height: 38,
+      borderWidth: 1,
+      borderRadius: theme.radius.sm,
+      paddingHorizontal: theme.spacing.sm,
+      textAlign: "right",
+      fontSize: 13,
+    },
+    addItemRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      marginTop: theme.spacing.xs,
+    },
+    actionButtons: {
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.md,
+    },
+  });

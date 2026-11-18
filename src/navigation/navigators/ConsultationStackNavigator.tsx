@@ -5,17 +5,23 @@ import { useNativeStackScreenOptions } from "../useNativeStackScreenOptions";
 import { Routes } from "../routes";
 import type { ConsultationStackParamList } from "../types";
 import {
+  AttachmentScreen,
   BookingScreen,
+  CallScreen,
   CareMatchingScreen,
+  ClinicalRecordScreen,
   ConsultationCaseDetailScreen,
   ConsultationCasesScreen,
+  ConsultationChatScreen,
   ConsultationHomeScreen,
   ConsultationPlansScreen,
   ConsultationWalletScreen,
   DataSharingCenterScreen,
   DynamicIntakeSessionScreen,
+  FollowUpScreen,
   IntakeWizardScreen,
   NewConsultationScreen,
+  ReferralScreen,
   SecureFileViewerScreen,
 } from "@/src/features/consultation/screens";
 
@@ -51,6 +57,15 @@ export function ConsultationStackNavigator() {
       />
       <Stack.Screen name={Routes.Consultation.Wallet} component={ConsultationWalletScreen} />
       <Stack.Screen name={Routes.Consultation.Plans} component={ConsultationPlansScreen} />
+      <Stack.Screen name={Routes.Consultation.Chat} component={ConsultationChatScreen} />
+      <Stack.Screen name={Routes.Consultation.Call} component={CallScreen} />
+      <Stack.Screen
+        name={Routes.Consultation.ClinicalRecord}
+        component={ClinicalRecordScreen}
+      />
+      <Stack.Screen name={Routes.Consultation.Attachment} component={AttachmentScreen} />
+      <Stack.Screen name={Routes.Consultation.FollowUp} component={FollowUpScreen} />
+      <Stack.Screen name={Routes.Consultation.Referral} component={ReferralScreen} />
     </Stack.Navigator>
   );
 }

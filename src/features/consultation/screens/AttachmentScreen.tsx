@@ -1,18 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
+/**
+ * Attachment Screen (Workstream 5: Medical Documents & Uploads).
+ *
+ * Secure medical file upload, scan status chips, and signed URL downloads.
+ */
+
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+} from "react-native";
+import { useRoute } from "@react-navigation/native";
+import { useNetInfo } from "@react-native-community/netinfo";
 
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
+import { Chip } from "@/src/components/ui/Chip";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 import {
   consultationApi,
   type Attachment,
-} from '@/src/lib/api/endpoints/consultation';
+} from "@/src/lib/api/endpoints/consultation";
 
 interface RouteParams {
   caseId: string;
@@ -20,20 +38,25 @@ interface RouteParams {
 
 export function AttachmentScreen() {
   const route = useRoute();
-  const { caseId } = route.params as RouteParams;
+  const { caseId } = (route.params as RouteParams) || { caseId: "" };
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { isConnected } = useNetInfo();
+  const isOnline = isConnected !== false;
 
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
 
   const loadAttachments = useCallback(async () => {
+    if (!caseId) return;
+    setLoading(true);
+    setError(null);
     try {
       const data = await consultationApi.listAttachments(caseId);
-      setAttachments(data);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load attachments');
+      setAttachments(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setError(err?.message || "خطا در دریافت مدارک و پیوست‌ها");
     } finally {
       setLoading(false);
     }
@@ -43,189 +66,158 @@ export function AttachmentScreen() {
     loadAttachments();
   }, [loadAttachments]);
 
-  const handleDownload = async (attachmentId: string) => {
-    setDownloading(attachmentId);
+  const handleDownload = async (attachment: Attachment) => {
     try {
-      const { url } = await consultationApi.getSignedUrl(attachmentId);
-      // In production, this would open the URL or download the file
-      setError(null);
-    } catch (err) {
-      setError('Failed to download attachment');
-    } finally {
-      setDownloading(null);
+      const { url } = await consultationApi.getSignedUrl(attachment.attachment_id);
+      if (url) {
+        // Open in secure viewer
+        navigationRef.navigate("Consultation.SecureViewer" as any, {
+          caseId,
+          attachmentId: attachment.attachment_id,
+        });
+      }
+    } catch (err: any) {
+      setError(err?.message || "خطا در دریافت لینک امن فایل");
     }
   };
 
-  const getScanStatusColor = (state: string) => {
+  const formatFileSize = (bytes: number) => {
+    if (!bytes) return "0 KB";
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(1)} MB`;
+  };
+
+  const getScanStateChip = (state: string) => {
     switch (state) {
-      case 'clean':
-        return '#065f46';
-      case 'quarantined':
-        return '#92400e';
-      case 'rejected':
-        return '#991b1b';
-      case 'scanning':
-        return '#1e40af';
+      case "CLEAN":
+        return <Chip label="تایید امنیتی" variant="success" size="sm" />;
+      case "QUARANTINED":
+      case "INFECTED":
+        return <Chip label="مسدود / آلوده" variant="error" size="sm" />;
+      case "PENDING":
+        return <Chip label="در حال اسکن" variant="neutral" size="sm" />;
       default:
-        return '#6b7280';
+        return <Chip label={state || "بررسی نشده"} variant="neutral" size="sm" />;
     }
   };
-
-  const renderAttachment = ({ item }: { item: Attachment }) => (
-    <View style={styles.attachment}>
-      <View style={styles.attachmentInfo}>
-        <Text style={styles.attachmentName}>
-          {item.storage_key.split('/').pop() || 'Attachment'}
-        </Text>
-        <Text style={styles.attachmentMeta}>
-          {item.detected_mime_type} • {(item.size_bytes / 1024).toFixed(1)} KB
-        </Text>
-        <Text
-          style={[
-            styles.scanStatus,
-            { color: getScanStatusColor(item.scan_state) },
-          ]}
-        >
-          Status: {item.scan_state}
-        </Text>
-      </View>
-      {item.scan_state === 'clean' && (
-        <TouchableOpacity
-          style={styles.downloadButton}
-          onPress={() => handleDownload(item.attachment_id)}
-          disabled={downloading === item.attachment_id}
-        >
-          {downloading === item.attachment_id ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.downloadText}>Download</Text>
-          )}
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
-  }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Attachments</Text>
-
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <FlatList
-        data={attachments}
-        renderItem={renderAttachment}
-        keyExtractor={(item) => item.attachment_id}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No attachments yet</Text>
-          </View>
-        }
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
+      <Header
+        title="مدارک و پیوست‌های پزشکی"
+        subtitle="پیوست‌های ذخیره شده در محیط ایزوله و امن"
+        showBack
+        onBackPress={() => navigationRef.goBack()}
       />
 
-      <View style={styles.info}>
-        <Text style={styles.infoText}>
-          Only files that have passed security scanning are available for download.
-          Files pending scan or quarantined cannot be accessed.
-        </Text>
-      </View>
-    </View>
+      {loading ? (
+        <LoadingState message="در حال بارگذاری مدارک..." />
+      ) : error && attachments.length === 0 ? (
+        <View style={styles.errorContainer}>
+          <ErrorState
+            message="خطا در دریافت مدارک"
+            detail={error}
+            onRetry={loadAttachments}
+            retryLabel="تلاش مجدد"
+          />
+        </View>
+      ) : attachments.length === 0 ? (
+        <EmptyState
+          icon="FilePlus"
+          title="مدرکی ضمیمه نشده است"
+          message="تاکنون مدرک یا آزمایشی برای این پرونده بارگذاری نشده است."
+        />
+      ) : (
+        <FlatList
+          data={attachments}
+          keyExtractor={(item) => item.attachment_id}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => {
+            const isClean = item.scan_state === "CLEAN";
+            return (
+              <Card
+                variant="default"
+                padding="md"
+                interactive={isClean}
+                onPress={() => isClean && handleDownload(item)}
+                style={styles.attachmentCard}
+              >
+                <View style={styles.topRow}>
+                  <View style={styles.iconCircle}>
+                    <AppIcon name="FileText" size={20} color={theme.colors.action.primary} />
+                  </View>
+                  <View style={styles.infoCol}>
+                    <AppText variant="bodyMd" weight="bold" numberOfLines={1} style={styles.fileName}>
+                      {item.storage_key ? item.storage_key.split("/").pop() : "مدرک پزشکی"}
+                    </AppText>
+                    <AppText variant="captionSm" color="tertiary">
+                      {`${formatFileSize(item.size_bytes)} • ${item.detected_mime_type || "فایل"}`}
+                    </AppText>
+                  </View>
+                  {getScanStateChip(item.scan_state)}
+                </View>
+
+                {isClean && (
+                  <View style={styles.actionRow}>
+                    <Button
+                      title="مشاهده امن"
+                      variant="ghost"
+                      size="sm"
+                      rightIcon="Eye"
+                      onPress={() => handleDownload(item)}
+                    />
+                  </View>
+                )}
+              </Card>
+            );
+          }}
+        />
+      )}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 16,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 16,
-  },
-  errorBanner: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#991b1b',
-  },
-  attachment: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#f9fafb',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  attachmentInfo: {
-    flex: 1,
-  },
-  attachmentName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  attachmentMeta: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  scanStatus: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  downloadButton: {
-    backgroundColor: '#3b82f6',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 6,
-  },
-  downloadText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 100,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  info: {
-    marginTop: 16,
-    padding: 16,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 8,
-  },
-  infoText: {
-    color: '#6b7280',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    errorContainer: {
+      flex: 1,
+      padding: theme.spacing.lg,
+      justifyContent: "center",
+    },
+    listContent: {
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing["6xl"],
+      gap: theme.spacing.sm,
+    },
+    attachmentCard: {
+      gap: theme.spacing.sm,
+    },
+    topRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.colors.background.tinted,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    infoCol: {
+      flex: 1,
+      alignItems: "flex-end",
+    },
+    fileName: {
+      textAlign: "right",
+    },
+    actionRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "flex-end",
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+      paddingTop: theme.spacing.xs,
+    },
+  });

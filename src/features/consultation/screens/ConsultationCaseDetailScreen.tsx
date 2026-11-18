@@ -387,6 +387,97 @@ export function ConsultationCaseDetailScreen({ route }: Props) {
             </View>
           )}
 
+          {/* Consultation Room & Clinical Actions Suite */}
+          <SectionHeader title="اتاق مشاوره و ارتباط بالینی" />
+          <Card variant="default" padding="md" style={{ gap: theme.spacing.sm }}>
+            <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.xs }}>
+              <Button
+                title="ورود به گفتگوی متنی (چت)"
+                size="sm"
+                variant="primary"
+                leftIcon="MessageSquare"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.Chat, {
+                    conversationId: caseId,
+                    caseId,
+                    isClosed: isTerminalCaseStatus(status),
+                  })
+                }
+              />
+              <Button
+                title="تماس صوتی امن"
+                size="sm"
+                variant="outline"
+                leftIcon="Phone"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.Call, {
+                    serviceCaseId: caseId,
+                    callType: "AUDIO",
+                  })
+                }
+              />
+              <Button
+                title="تماس تصویری"
+                size="sm"
+                variant="outline"
+                leftIcon="Video"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.Call, {
+                    serviceCaseId: caseId,
+                    callType: "VIDEO",
+                  })
+                }
+              />
+            </View>
+            <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: theme.spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border.secondary, paddingTop: theme.spacing.xs }}>
+              <Button
+                title="پرونده بالینی و تشخیص"
+                size="sm"
+                variant="ghost"
+                leftIcon="FileText"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.ClinicalRecord, {
+                    recordId: caseId,
+                    isProvider: false,
+                  })
+                }
+              />
+              <Button
+                title="مدارک و پیوست‌ها"
+                size="sm"
+                variant="ghost"
+                leftIcon="Paperclip"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.Attachment, {
+                    caseId,
+                  })
+                }
+              />
+              <Button
+                title="ارجاع به متخصص"
+                size="sm"
+                variant="ghost"
+                leftIcon="Share2"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.Referral, {
+                    caseId,
+                  })
+                }
+              />
+              <Button
+                title="برنامه پیگیری"
+                size="sm"
+                variant="ghost"
+                leftIcon="Calendar"
+                onPress={() =>
+                  navigationRef.navigate(Routes.Consultation.FollowUp, {
+                    serviceCaseId: caseId,
+                  })
+                }
+              />
+            </View>
+          </Card>
+
           <SectionHeader title={CONSULTATION_COPY.fileViewerTitle} />
           <UnavailableState
             title={CONSULTATION_COPY.fileViewerTtlMissing}

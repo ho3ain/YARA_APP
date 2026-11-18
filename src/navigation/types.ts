@@ -374,6 +374,29 @@ export type ConsultationStackParamList = {
   };
   [Routes.Consultation.Wallet]: undefined;
   [Routes.Consultation.Plans]: undefined;
+  [Routes.Consultation.Chat]: {
+    conversationId: string;
+    caseId: string;
+    isClosed?: boolean;
+  };
+  [Routes.Consultation.Call]: {
+    serviceCaseId: string;
+    callType: "AUDIO" | "VIDEO";
+  };
+  [Routes.Consultation.ClinicalRecord]: {
+    recordId: string;
+    isProvider?: boolean;
+  };
+  [Routes.Consultation.Attachment]: {
+    caseId: string;
+  };
+  [Routes.Consultation.FollowUp]: {
+    serviceCaseId: string;
+  };
+  [Routes.Consultation.Referral]: {
+    caseId: string;
+    isProvider?: boolean;
+  };
 };
 
 export type HealthHubsStackParamList = {
@@ -425,6 +448,8 @@ export type RootStackParamList = {
   [Routes.Root
     .Professionals]: NavigatorScreenParams<ProfessionalsStackParamList>;
   [Routes.Root.Community]: NavigatorScreenParams<CommunityStackParamList>;
+  [Routes.Root.Notifications]: undefined;
+  [Routes.Root.ProviderRegistration]: undefined;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 

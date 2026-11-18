@@ -1,244 +1,242 @@
-import React, { useState } from 'react';
+/**
+ * Referral Screen (Workstream 5: Inter-specialty Referrals).
+ *
+ * Clinician-authorized referrals to specialist domains with consent boundaries.
+ */
+
+import React, { useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+} from "react-native";
+import { useRoute } from "@react-navigation/native";
+import { useNetInfo } from "@react-native-community/netinfo";
 
-import { consultationApi } from '@/src/lib/api/endpoints/consultation';
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
+import { Chip } from "@/src/components/ui/Chip";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+import { consultationApi } from "@/src/lib/api/endpoints/consultation";
 
 interface RouteParams {
   caseId: string;
   isProvider?: boolean;
 }
 
+const SPECIALTIES = [
+  { value: "CARDIOLOGY", label: "قلب و عروق" },
+  { value: "ENDOCRINOLOGY", label: "غدد و متابولیسم" },
+  { value: "NEUROLOGY", label: "مغز و اعصاب" },
+  { value: "GASTROENTEROLOGY", label: "گوارش و کبد" },
+  { value: "PULMONOLOGY", label: "ریه و دستگاه تنفسی" },
+  { value: "PHARMACOTHERAPY", label: "دارودرمانی تخصصی" },
+];
+
+const PRIORITIES = [
+  { value: "routine", label: "عادی" },
+  { value: "urgent", label: "فوری" },
+];
+
 export function ReferralScreen() {
   const route = useRoute();
-  const { caseId, isProvider } = route.params as RouteParams;
+  const { caseId, isProvider } = (route.params as RouteParams) || {
+    caseId: "",
+    isProvider: false,
+  };
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+  const { isConnected } = useNetInfo();
+  const isOnline = isConnected !== false;
 
-  const [targetDomain, setTargetDomain] = useState('');
-  const [priority, setPriority] = useState<'routine' | 'urgent' | 'emergency'>('routine');
-  const [summary, setSummary] = useState('');
+  const [targetDomain, setTargetDomain] = useState("CARDIOLOGY");
+  const [priority, setPriority] = useState<"routine" | "urgent">("routine");
+  const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   const handleCreate = async () => {
-    if (!targetDomain.trim()) {
-      setError('Target specialty is required');
+    if (!caseId || loading || !isOnline) return;
+    if (!targetDomain) {
+      setError("لطفاً تخصص مقصد را انتخاب کنید.");
       return;
     }
-
     setLoading(true);
     setError(null);
     try {
       await consultationApi.createReferral({
         case_id: caseId,
-        target_domain: targetDomain.trim(),
+        target_domain: targetDomain,
         priority,
         summary: summary.trim() || undefined,
       });
       setSuccess(true);
-    } catch (err) {
-      setError('Failed to create referral');
+    } catch (err: any) {
+      setError(err?.message || "خطا در ثبت ارجاع بالینی");
     } finally {
       setLoading(false);
     }
   };
 
-  if (success) {
-    return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.successText}>Referral created successfully</Text>
-        <Text style={styles.infoText}>
-          The referral is now in DRAFT status. Patient consent is required before transfer.
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Create Referral</Text>
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
+      <Header
+        title="ارجاع به متخصص (Referral)"
+        subtitle="ارجاع پرونده به حوزه تخصصی دیگر با رضایت بیمار"
+        showBack
+        onBackPress={() => navigationRef.goBack()}
+      />
 
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Target Specialty *</Text>
-        <TextInput
-          style={styles.input}
-          value={targetDomain}
-          onChangeText={setTargetDomain}
-          placeholder="e.g., cardiology, dermatology"
-        />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Priority</Text>
-        <View style={styles.priorityContainer}>
-          {(['routine', 'urgent', 'emergency'] as const).map((p) => (
-            <TouchableOpacity
-              key={p}
-              style={[
-                styles.priorityButton,
-                priority === p && styles.priorityButtonActive,
-              ]}
-              onPress={() => setPriority(p)}
-            >
-              <Text
-                style={[
-                  styles.priorityText,
-                  priority === p && styles.priorityTextActive,
-                ]}
-              >
-                {p}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>Summary</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          value={summary}
-          onChangeText={setSummary}
-          placeholder="Clinical summary for referral..."
-          multiline
-        />
-      </View>
-
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleCreate}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
+      <ScrollView contentContainerStyle={styles.content}>
+        {success ? (
+          <Card variant="default" padding="lg" style={styles.successCard}>
+            <AppIcon name="CheckCircle" size={48} color={theme.colors.status.success} />
+            <AppText variant="headingMd" weight="bold" style={styles.centerText}>
+              ارجاع بالینی با موفقیت ثبت شد
+            </AppText>
+            <AppText variant="bodyMd" color="secondary" style={styles.centerText}>
+              اطلاعات ارجاع و خلاصه پرونده به شبکه تخصصی ارسال شد.
+            </AppText>
+            <Button
+              title="بازگشت به پرونده"
+              variant="primary"
+              fullWidth
+              onPress={() => navigationRef.goBack()}
+              style={styles.backBtn}
+            />
+          </Card>
         ) : (
-          <Text style={styles.buttonText}>Create Referral</Text>
-        )}
-      </TouchableOpacity>
+          <>
+            {error && (
+              <Card variant="default" padding="md" style={styles.errorCard}>
+                <AppText variant="bodySm" color="primary" style={styles.errorText}>
+                  {error}
+                </AppText>
+              </Card>
+            )}
 
-      <View style={styles.info}>
-        <Text style={styles.infoText}>
-          Note: Referral requires explicit patient consent before information transfer.
-          The referral will be in DRAFT status until consent is granted.
-        </Text>
-      </View>
-    </ScrollView>
+            {/* Target Specialty */}
+            <Card variant="default" padding="lg" style={styles.sectionCard}>
+              <AppText variant="bodyMd" weight="bold" style={styles.sectionTitle}>
+                تخصص مقصد
+              </AppText>
+              <View style={styles.chipRow}>
+                {SPECIALTIES.map((s) => (
+                  <Chip
+                    key={s.value}
+                    label={s.label}
+                    variant={targetDomain === s.value ? "info" : "neutral"}
+                    size="sm"
+                    onPress={() => setTargetDomain(s.value)}
+                  />
+                ))}
+              </View>
+            </Card>
+
+            {/* Priority */}
+            <Card variant="default" padding="lg" style={styles.sectionCard}>
+              <AppText variant="bodyMd" weight="bold" style={styles.sectionTitle}>
+                اولویت ارجاع
+              </AppText>
+              <View style={styles.chipRow}>
+                {PRIORITIES.map((p) => (
+                  <Chip
+                    key={p.value}
+                    label={p.label}
+                    variant={priority === p.value ? "info" : "neutral"}
+                    size="sm"
+                    onPress={() => setPriority(p.value as "routine" | "urgent")}
+                  />
+                ))}
+              </View>
+            </Card>
+
+            {/* Clinical Summary */}
+            <Card variant="default" padding="lg" style={styles.sectionCard}>
+              <AppText variant="bodyMd" weight="bold" style={styles.sectionTitle}>
+                خلاصه بالینی و علت ارجاع
+              </AppText>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: theme.colors.text.primary,
+                    borderColor: theme.colors.border.secondary,
+                    backgroundColor: theme.colors.background.elevated,
+                  },
+                ]}
+                value={summary}
+                onChangeText={setSummary}
+                placeholder="توضیحات تشخیصی و راهنمای پزشک مقصد..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                multiline
+              />
+            </Card>
+
+            <Button
+              title="ثبت و ارسال ارجاع"
+              variant="primary"
+              fullWidth
+              onPress={handleCreate}
+              loading={loading}
+              disabled={!isOnline}
+            />
+          </>
+        )}
+      </ScrollView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  content: {
-    padding: 16,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 24,
-  },
-  errorBanner: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#991b1b',
-  },
-  successText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#065f46',
-    marginBottom: 8,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
-  textArea: {
-    minHeight: 100,
-  },
-  priorityContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  priorityButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    alignItems: 'center',
-  },
-  priorityButtonActive: {
-    backgroundColor: '#3b82f6',
-    borderColor: '#3b82f6',
-  },
-  priorityText: {
-    color: '#374151',
-    fontWeight: 'bold',
-  },
-  priorityTextActive: {
-    color: '#fff',
-  },
-  button: {
-    backgroundColor: '#3b82f6',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  buttonDisabled: {
-    backgroundColor: '#9ca3af',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  info: {
-    marginTop: 24,
-    padding: 16,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 8,
-  },
-  infoText: {
-    color: '#6b7280',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    content: {
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing["6xl"],
+      gap: theme.spacing.md,
+    },
+    successCard: {
+      alignItems: "center",
+      gap: theme.spacing.md,
+    },
+    centerText: {
+      textAlign: "center",
+    },
+    backBtn: {
+      marginTop: theme.spacing.md,
+    },
+    errorCard: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: theme.colors.background.tinted,
+    },
+    errorText: {
+      textAlign: "right",
+    },
+    sectionCard: {
+      gap: theme.spacing.sm,
+    },
+    sectionTitle: {
+      textAlign: "right",
+    },
+    chipRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
+    },
+    input: {
+      minHeight: 90,
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.sm,
+      textAlign: "right",
+      fontSize: 14,
+    },
+  });

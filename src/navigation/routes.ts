@@ -58,6 +58,8 @@ export const Routes = {
     Professionals: "Root.Professionals",
     HealthHubs: "Root.HealthHubs",
     Community: "Root.Community",
+    Notifications: "Root.Notifications",
+    ProviderRegistration: "Root.ProviderRegistration",
     Main: "Root.Main",
   },
 
@@ -175,6 +177,12 @@ export const Routes = {
     SecureViewer: "Consultation.SecureViewer",
     Wallet: "Consultation.Wallet",
     Plans: "Consultation.Plans",
+    Chat: "Consultation.Chat",
+    Call: "Consultation.Call",
+    ClinicalRecord: "Consultation.ClinicalRecord",
+    Attachment: "Consultation.Attachment",
+    FollowUp: "Consultation.FollowUp",
+    Referral: "Consultation.Referral",
   },
 
   Treatment: {
