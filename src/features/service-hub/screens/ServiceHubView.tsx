@@ -255,8 +255,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               pressed && styles.pressed,
             ]}
             onPress={() => {
-              setAllExpanded(true);
-              scrollTo("activity");
+              openFeature("pharmacy_hub");
             }}
           >
             <AppText variant="labelSm" color="secondary">
@@ -305,7 +304,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                   variant="labelSm"
                   style={{ color: theme.colors.health.primary }}
                 >
-                  ورود به خدمات
+                  ورود به هاب پزشک
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"
@@ -317,7 +316,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
             <Pressable
               testID="service-hub-pharmacist"
               accessibilityRole="button"
-              accessibilityLabel="ورود به خدمات داروساز"
+              accessibilityLabel="ورود به هاب داروساز"
               style={({ pressed }) => [
                 styles.specialistCard,
                 pressed && styles.pressed,
@@ -334,14 +333,14 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 خدمات داروساز
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                دارو، محصول و خدمات داروسازی
+                مشاوره دارویی، تمدید و داروها
               </AppText>
               <View style={styles.inlineLink}>
                 <AppText
                   variant="labelSm"
                   style={{ color: theme.colors.health.primary }}
                 >
-                  ورود به خدمات
+                  ورود به هاب داروساز
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"

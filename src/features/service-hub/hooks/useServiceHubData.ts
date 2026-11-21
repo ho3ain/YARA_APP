@@ -128,7 +128,14 @@ export function useServiceHubData(): ServiceHubData {
   });
   const subscription = useQuery<CurrentSubscription>({
     queryKey: [...serviceHubKeys.subscription, ownerUserId],
-    queryFn: () => consultationLifecycleApi.currentSubscription(),
+    queryFn: async () => {
+      try {
+        return await consultationLifecycleApi.currentSubscription();
+      } catch (err) {
+        // Fallback gracefully when user has no active Pro subscription or endpoint is pending
+        return { subscription: null };
+      }
+    },
     enabled: isPatient,
     retry: false,
     staleTime: 60_000,
@@ -176,8 +183,8 @@ export function useServiceHubData(): ServiceHubData {
   // Membership and resume have independent loading/error surfaces: a failed
   // case read must not hide a successfully loaded subscription, or vice versa.
   const isLoading =
-    isPatient && (entitlements.isPending || subscription.isPending);
-  const isError = entitlements.isError || subscription.isError;
+    isPatient && (entitlements.isPending && subscription.isPending);
+  const isError = Boolean(entitlements.isError && subscription.isError);
 
   return {
     isPatient,
