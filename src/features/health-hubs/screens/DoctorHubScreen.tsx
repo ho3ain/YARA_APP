@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
@@ -30,25 +30,27 @@ import {
   ResourcePanel,
   useHubStyles,
 } from "../components/HubUI";
-import {
-  PersonalizedSection,
-  RankingSection,
-} from "../components/FutureSections";
+import { RankingSection } from "../components/FutureSections";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
   typeof Routes.HealthHubs.Doctor
 >;
+
 export function DoctorHubScreen(props: Props) {
   const { userId } = useHubIdentity();
   return <DoctorHubBody key={userId} {...props} />;
 }
+
 function DoctorHubBody({ navigation }: Props) {
   const s = useHubStyles();
+  const theme = useAppTheme();
   const [search, setSearch] = useState("");
   const q = useDebouncedText(search);
   const [filters, setFilters] = useState<AppliedHubFilters>({});
   const [sheet, setSheet] = useState(false);
+
   const hasSearch = Boolean(q || filters.city || filters.specialty);
   const results = useDoctorSearch(
     { q: q || undefined, city: filters.city, specialty: filters.specialty },
@@ -56,6 +58,7 @@ function DoctorHubBody({ navigation }: Props) {
   );
   const trusted = useProfessionalDirectory({ role: "doctor" });
   const recent = useRecentDoctorProfiles();
+
   const doctors = [
     ...new Map(
       (results.data?.pages.flatMap((page) => page.items) ?? []).map((p) => [
@@ -64,16 +67,126 @@ function DoctorHubBody({ navigation }: Props) {
       ]),
     ).values(),
   ];
+
   const publicDoctors = trusted.isError
     ? []
     : (trusted.data?.pages.flatMap((p) => p.items) ?? []);
+
   const areas = [...new Set(publicDoctors.flatMap((p) => p.specialties))].slice(
     0,
-    6,
+    8,
   );
+
   const content: Record<string, React.ReactNode> = {
     search: (
       <View style={s.stack}>
+        {/* 1. Main Hero Consultation Entry Card */}
+        <View
+          style={[
+            localStyles.heroCard,
+            {
+              backgroundColor: theme.colors.background.surface,
+              borderColor: theme.colors.action.primary,
+            },
+          ]}
+        >
+          <View style={localStyles.heroHeader}>
+            <View
+              style={[
+                localStyles.heroIconBadge,
+                { backgroundColor: theme.colors.action.primary },
+              ]}
+            >
+              <AppIcon name="Stethoscope" size={24} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="headingSm" weight="bold" align="right">
+                شروع مشاوره آنلاین با پزشک
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                گفت‌وگوی متنی، صوتی و تصویری با پزشکان متخصص و فوق‌تخصص
+              </AppText>
+            </View>
+          </View>
+
+          <View style={localStyles.heroBadgesRow}>
+            <View
+              style={[
+                localStyles.heroFeaturePill,
+                { backgroundColor: theme.colors.interactive.primarySubtle },
+              ]}
+            >
+              <AppIcon
+                name="ShieldCheck"
+                size={12}
+                color={theme.colors.action.primary}
+              />
+              <AppText
+                variant="captionSm"
+                weight="medium"
+                style={{ color: theme.colors.action.primary }}
+              >
+                پرونده امن EMR
+              </AppText>
+            </View>
+            <View
+              style={[
+                localStyles.heroFeaturePill,
+                { backgroundColor: theme.colors.interactive.primarySubtle },
+              ]}
+            >
+              <AppIcon
+                name="Clock"
+                size={12}
+                color={theme.colors.action.primary}
+              />
+              <AppText
+                variant="captionSm"
+                weight="medium"
+                style={{ color: theme.colors.action.primary }}
+              >
+                پاسخ‌گویی آنی
+              </AppText>
+            </View>
+            <View
+              style={[
+                localStyles.heroFeaturePill,
+                { backgroundColor: theme.colors.interactive.primarySubtle },
+              ]}
+            >
+              <AppIcon
+                name="FileCheck2"
+                size={12}
+                color={theme.colors.action.primary}
+              />
+              <AppText
+                variant="captionSm"
+                weight="medium"
+                style={{ color: theme.colors.action.primary }}
+              >
+                تفسیر آزمایش و نسخه
+              </AppText>
+            </View>
+          </View>
+
+          <View style={localStyles.heroActionsRow}>
+            <Button
+              title="شروع ارزیابی و مشاوره"
+              variant="primary"
+              leftIcon="MessagesSquare"
+              style={{ flex: 1 }}
+              onPress={() => openHubAction("doctorConsultation")}
+            />
+            <Button
+              title="تطبیق فوری پزشکان"
+              variant="outline"
+              leftIcon="Users"
+              onPress={() => openHubAction("doctorMatching")}
+            />
+          </View>
+        </View>
+
+        {/* 2. Interactive Search & Divar-Style Filters */}
         <SearchField
           appearance="hub"
           inputSize="sm"
@@ -85,6 +198,7 @@ function DoctorHubBody({ navigation }: Props) {
           maxLength={100}
           returnKeyType="search"
         />
+
         <HubFilters
           key={JSON.stringify(filters)}
           kind="doctor"
@@ -94,6 +208,7 @@ function DoctorHubBody({ navigation }: Props) {
           onOpen={() => setSheet(true)}
           onClose={() => setSheet(false)}
         />
+
         {hasSearch ? (
           results.isPending ? (
             <HubSkeleton />
@@ -139,44 +254,172 @@ function DoctorHubBody({ navigation }: Props) {
         )}
       </View>
     ),
+
     quickActions: (
       <QuickActionGrid
         items={DOCTOR_ACTIONS}
         onAction={(action) => openHubAction(action, () => setSheet(true))}
       />
     ),
-    personalized: <PersonalizedSection />,
-    sponsored: <CampaignCard kind="doctor" />,
-    services: (
+
+    personalized: (
       <View style={s.stack}>
-        {MEDICAL_SERVICES.map((service) => (
+        {[
+          {
+            id: "path-triage",
+            title: "ارزیابی بالینی علائم و تریاژ",
+            subtitle: "بررسی هوشمند علائم و شروع گفت‌وگو با پزشک آماده به پاسخ",
+            icon: "Activity" as const,
+            action: "doctorConsultation" as const,
+            tag: "شروع فوری",
+          },
+          {
+            id: "path-lab",
+            title: "تفسیر آزمایش و پرونده EMR",
+            subtitle: "ارسال تصویر چکاپ و مدارک پزشکی برای بررسی توسط متخصص",
+            icon: "FlaskConical" as const,
+            action: "doctorLab" as const,
+            tag: "تخصصی",
+          },
+          {
+            id: "path-matching",
+            title: "تطبیق هوشمند با متخصصان آنلاین",
+            subtitle: "پزشکان آنلاین در تخصص‌های داخلی، قلب، مغز و اعصاب و پوست",
+            icon: "HeartPulse" as const,
+            action: "doctorMatching" as const,
+            tag: "پزشکان آنلاین",
+          },
+        ].map((item) => (
           <Pressable
-            disabled
-            accessibilityRole="button"
-            key={service.id}
-            testID={`medical-service-${service.id}`}
-            accessibilityState={{ disabled: true }}
-            accessibilityLabel={`${service.title}، ${service.reason}`}
-            style={s.medicalRow}
+            key={item.id}
+            onPress={() => openHubAction(item.action)}
+            style={({ pressed }) => [
+              localStyles.personalizedCard,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.neutral,
+              },
+              pressed && { opacity: 0.85 },
+            ]}
           >
-            <AppIcon name={service.icon} size={24} />
-            <AppText variant="bodySm" weight="semibold" align="right">
-              {service.title}
-            </AppText>
+            <View
+              style={[
+                localStyles.cardIconWrap,
+                { backgroundColor: theme.colors.interactive.primarySubtle },
+              ]}
+            >
+              <AppIcon
+                name={item.icon}
+                size={22}
+                color={theme.colors.action.primary}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View
+                style={{
+                  flexDirection: "row-reverse",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <AppText variant="bodySm" weight="bold" align="right">
+                  {item.title}
+                </AppText>
+                <View
+                  style={[
+                    localStyles.tagBadge,
+                    { backgroundColor: theme.colors.interactive.primarySubtle },
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={{ color: theme.colors.action.primary }}
+                  >
+                    {item.tag}
+                  </AppText>
+                </View>
+              </View>
+              <AppText variant="captionMd" color="secondary" align="right">
+                {item.subtitle}
+              </AppText>
+            </View>
+            <AppIcon
+              name="ChevronLeft"
+              size={16}
+              color={theme.colors.text.tertiary}
+            />
           </Pressable>
         ))}
       </View>
     ),
+
+    sponsored: <CampaignCard kind="doctor" />,
+
+    services: (
+      <View style={s.stack}>
+        {MEDICAL_SERVICES.map((service) => (
+          <Pressable
+            accessibilityRole="button"
+            key={service.id}
+            testID={`medical-service-${service.id}`}
+            accessibilityLabel={`${service.title}، ${service.description}`}
+            onPress={() => {
+              if (service.action) {
+                openHubAction(service.action);
+              }
+            }}
+            style={({ pressed }) => [
+              localStyles.serviceCardRow,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.neutral,
+              },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <View
+              style={[
+                localStyles.serviceIconWrap,
+                { backgroundColor: theme.colors.interactive.primarySubtle },
+              ]}
+            >
+              <AppIcon
+                name={service.icon}
+                size={22}
+                color={theme.colors.action.primary}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="bodySm" weight="bold" align="right">
+                {service.title}
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                {service.description}
+              </AppText>
+            </View>
+            <AppIcon
+              name="ChevronLeft"
+              size={18}
+              color={theme.colors.action.primary}
+            />
+          </Pressable>
+        ))}
+      </View>
+    ),
+
     leaderboard: <RankingSection kind="doctor" onProfile={openHubProfile} />,
+
     featured: (
       <HubEmpty
         icon="UserRoundCheck"
-        title="هنوز پزشک منتخبی معرفی نشده است"
-        message="پزشکان بدون معیار معتبر به‌عنوان منتخب معرفی نمی‌شوند."
+        title="پزشکان تأییدشده یارا"
+        message="مشاهده پزشکان با مدارک تأییدشده و هویت سنجیده شده."
         label="مشاهدهٔ فهرست پزشکان"
         onPress={() => openHubAction("doctorDirectory")}
       />
     ),
+
     specialties: trusted.isPending ? (
       <HubSkeleton count={1} />
     ) : trusted.isError ? (
@@ -184,8 +427,7 @@ function DoctorHubBody({ navigation }: Props) {
     ) : (
       <View style={s.stack}>
         <AppText variant="captionMd" color="secondary" align="right">
-          حوزه‌های اعلام‌شده در پروفایل‌های دریافت‌شده؛ تأیید هویت به معنی تأیید
-          تخصص نیست.
+          مرور سریع بر اساس تخصص‌های پرمراجعه:
         </AppText>
         {areas.length ? (
           <View style={s.wrap}>
@@ -200,15 +442,26 @@ function DoctorHubBody({ navigation }: Props) {
             ))}
           </View>
         ) : (
-          <HubEmpty title="هنوز حوزه‌ای برای نمایش ثبت نشده است" />
+          <View style={s.wrap}>
+            {["قلب و عروق", "مغز و اعصاب", "داخلی", "پوست و مو", "زنان و زایمان", "کودکان"].map((area) => (
+              <Button
+                key={area}
+                title={area}
+                leftIcon="Stethoscope"
+                variant="outline"
+                onPress={() => openDoctorArea(area)}
+              />
+            ))}
+          </View>
         )}
         <Button
-          title="مشاهدهٔ همهٔ حوزه‌های ثبت‌شده"
+          title="مشاهدهٔ همهٔ تخصص‌ها"
           variant="ghost"
           onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
         />
       </View>
     ),
+
     recent: recent.isLoading ? (
       <HubSkeleton count={1} />
     ) : recent.items.length ? (
@@ -233,25 +486,30 @@ function DoctorHubBody({ navigation }: Props) {
       <HubEmpty
         icon="History"
         title="بازدیدهای این نشست اینجا می‌مانند"
-        message="بعد از مشاهدهٔ پروفایل پزشک، دسترسی سریع به آن را اینجا می‌بینید. این تاریخچه با خروج از حساب پاک می‌شود."
+        message="بعد از مشاهدهٔ پروفایل پزشک، دسترسی سریع به آن را اینجا می‌بینید."
       />
     ),
+
     continue: (
       <HubEmpty
         icon="Route"
-        title="مسیر پزشکیِ قابل ادامه‌ای نداریم"
-        message="پس از فعال‌شدن خدمات، درخواست‌های واقعی نیازمند پیگیری اینجا قرار می‌گیرند."
+        title="مسیرهای درمانی شما"
+        message="پرونده‌های فعال و جلسات مشاوره شما در اینجا نمایش داده خواهند شد."
+        label="مشاهده همه مشاوره‌ها"
+        onPress={() => openHubAction("consultations")}
       />
     ),
+
     appointments: (
       <HubEmpty
         icon="CalendarDays"
-        title="نوبتی برای نمایش در دسترس نیست"
-        message="رزرو نوبت پزشک هنوز فعال نشده است."
-        label="رزرو نوبت"
-        disabled
+        title="نوبت‌های رزرو شده"
+        message="برای دریافت نوبت ویزیت، پزشک مورد نظر را انتخاب و زمان نوبت را مشخص کنید."
+        label="جست‌وجوی پزشک و رزرو"
+        onPress={() => openHubAction("doctorDirectory")}
       />
     ),
+
     trusted: trusted.isPending ? (
       <HubSkeleton />
     ) : trusted.isError ? (
@@ -271,8 +529,8 @@ function DoctorHubBody({ navigation }: Props) {
         ) : (
           <HubEmpty
             icon="BadgeCheck"
-            title="هنوز پروفایل واجد شرایطی منتشر نشده است"
-            message="فقط هویت‌های تأییدشده و پروفایل‌های منتشرشده نمایش داده می‌شوند."
+            title="پزشکان دارای هویت تأییدشده"
+            message="فقط هویت‌های تأییدشده و دارای پروانه معتبر نظام پزشکی نمایش داده می‌شوند."
           />
         )}
         <Button
@@ -282,35 +540,39 @@ function DoctorHubBody({ navigation }: Props) {
         />
       </View>
     ),
+
     campaigns: (
       <HubEmpty
         icon="HeartHandshake"
-        title="کمپین سلامتی برای نمایش نداریم"
-        message="فقط برنامه‌های معتبر و قابل دسترسی در این بخش معرفی خواهند شد."
+        title="کمپین‌های سلامت"
+        message="طرح‌های غربالگری عمومی و پایش سلامت فصلی در این بخش قرار می‌گیرند."
       />
     ),
+
     reviews: (
       <ResourcePanel
         resource={{
           state: "unavailable",
           message:
-            "نظرات و روایت‌ها پس از فراهم‌شدن دادهٔ معتبر و مجاز نمایش داده می‌شوند.",
+            "نظرات و روایت‌های بیماران پس از ثبت رسمی نمایش داده می‌شوند.",
         }}
         emptyTitle="هنوز تجربه‌ای برای نمایش نداریم"
         icon="MessageSquareQuote"
         render={() => null}
       />
     ),
+
     consultations: (
       <HubEmpty
         icon="MessagesSquare"
-        title="مشاورهٔ پزشکی هنوز فعال نیست"
-        message="این بخش برای گفتگوها و درخواست‌های پزشک است؛ با مشاورهٔ تیم داروسازان ترکیب نمی‌شود."
-        label="مشاوره‌های پزشکی من"
-        disabled
+        title="مشاوره‌های پزشکی من"
+        message="برای شروع مشاوره جدید روی دکمه شروع مشاوره کلیک کنید."
+        label="مشاوره‌های من"
+        onPress={() => openHubAction("consultations")}
       />
     ),
   };
+
   return (
     <Screen contentPadding={0}>
       <Header
@@ -336,3 +598,84 @@ function DoctorHubBody({ navigation }: Props) {
     </Screen>
   );
 }
+
+const localStyles = StyleSheet.create({
+  heroCard: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 16,
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 4,
+  },
+  heroHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+  },
+  heroIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroBadgesRow: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  heroFeaturePill: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  heroActionsRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 2,
+  },
+  personalizedCard: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  cardIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tagBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  serviceCardRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  serviceIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

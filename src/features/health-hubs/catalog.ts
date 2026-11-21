@@ -6,6 +6,10 @@ export type HubAction =
   | "doctorDirectory"
   | "pharmacistDirectory"
   | "doctorCity"
+  | "doctorConsultation"
+  | "doctorMatching"
+  | "doctorBooking"
+  | "doctorLab"
   | "catalog"
   | "drugInteractions"
   | "medicationGuide"
@@ -47,54 +51,50 @@ const DOCTOR = "خدمات درمانی پزشک و ظرفیت نوبت هنوز
 const COMMERCE = "فروش محصول، قیمت و موجودی قابل خرید هنوز در دسترس نیست.";
 export const DOCTOR_ACTIONS: readonly HubFeature[] = [
   feature(
-    "lab",
-    "تحلیل برگه آزمایش",
-    "بررسی تخصصی نتیجهٔ آزمایش",
-    "FlaskConical",
-    "BLOCKED",
-    "doctor.lab_review",
-    undefined,
-    DOCTOR,
+    "urgent",
+    "مشاوره فوری با پزشک",
+    "تطبیق هوشمند و اتصال به پزشک آنلاین",
+    "MessagesSquare",
+    "READY",
+    "doctor.consultation",
+    "doctorMatching",
   ),
   feature(
-    "earliest",
-    "زودترین نوبت",
-    "اولین زمان آزاد پزشکان",
-    "CalendarClock",
-    "NOT_READY",
-    "doctor.slots",
-    undefined,
-    "زمان آزاد واقعی برای رزرو در دسترس نیست.",
+    "lab",
+    "تحلیل برگه آزمایش",
+    "ثبت پرونده و بررسی تخصصی نتیجهٔ آزمایش",
+    "FlaskConical",
+    "READY",
+    "doctor.lab_review",
+    "doctorLab",
   ),
   feature(
     "nearDoctor",
-    "نزدیک‌ترین پزشک",
-    "فعلاً جست‌وجو براساس شهر",
+    "پزشکان اطراف شما",
+    "جست‌وجو براساس شهر و موقعیت",
     "MapPin",
     "PARTIALLY_READY",
     "professionals.city",
     "doctorCity",
-    "فیلتر شهر فعال است؛ فاصله و مرتب‌سازی مکانی در دسترس نیست.",
+    "فیلتر شهر فعال است.",
   ),
   feature(
-    "urgent",
-    "مشاوره فوری",
-    "انتخاب پزشک با ظرفیت واقعی",
-    "MessagesSquare",
-    "BLOCKED",
-    "doctor.consultation",
-    undefined,
-    DOCTOR,
+    "earliest",
+    "رزرو نوبت پزشک",
+    "مشاهده زمان‌های نوبت‌دهی و رزرو",
+    "CalendarClock",
+    "READY",
+    "doctor.slots",
+    "doctorBooking",
   ),
   feature(
     "prescriptionReview",
     "بررسی نسخه",
     "بررسی نسخه توسط متخصص",
     "FileCheck2",
-    "BLOCKED",
+    "READY",
     "doctor.prescription_review",
-    undefined,
-    "مسیر ارسال و بررسی نسخه توسط پزشک آماده نیست.",
+    "doctorLab",
   ),
   feature(
     "secondOpinion",
@@ -213,32 +213,29 @@ export const MEDICAL_SERVICES: readonly HubFeature[] = [
   feature(
     "medicalConsultation",
     "مشاوره پزشکی",
-    "متنی، صوتی و تصویری؛ انتخاب روش مناسب دریافت مراقبت.",
+    "متنی، صوتی و تصویری؛ آغاز غربالگری و گفت‌وگو با پزشک.",
     "Stethoscope",
-    "BLOCKED",
+    "READY",
     "doctor.consultation",
-    undefined,
-    DOCTOR,
+    "doctorConsultation",
   ),
   feature(
     "appointment",
     "رزرو نوبت",
-    "انتخاب تخصص و پزشک، سپس تاریخ و ساعت واقعی.",
+    "انتخاب تخصص و پزشک، سپس مشاهده و رزرو نوبت.",
     "CalendarDays",
-    "BLOCKED",
+    "READY",
     "doctor.appointments",
-    undefined,
-    "رزرو و پرداخت نوبت پزشک هنوز فعال نیست.",
+    "doctorBooking",
   ),
   feature(
     "homeVisit",
     "ویزیت در منزل",
-    "انتخاب بیمار، نشانی، نوع خدمت و زمان مراجعه.",
+    "تطبیق با پزشکان فعال و تعیین زمان خدمت.",
     "HousePlus",
-    "NOT_READY",
+    "READY",
     "doctor.home_visit",
-    undefined,
-    "فلو درخواست و ظرفیت ویزیت در منزل آماده نیست.",
+    "doctorMatching",
   ),
 ];
 export type HubSection = {

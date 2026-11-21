@@ -6,6 +6,28 @@ export function openHubAction(action: HubAction, onCity?: () => void) {
     case "doctorCity":
       onCity?.();
       return;
+    case "doctorConsultation":
+      navigationRef.navigate(Routes.Root.Consultation, {
+        screen: Routes.Consultation.IntakeWizard,
+      });
+      return;
+    case "doctorMatching":
+      navigationRef.navigate(Routes.Root.Consultation, {
+        screen: Routes.Consultation.CareMatching,
+        params: { role: "doctor" },
+      });
+      return;
+    case "doctorBooking":
+      navigationRef.navigate(Routes.Root.Professionals, {
+        screen: Routes.Professionals.Directory,
+        params: { role: "doctor" },
+      });
+      return;
+    case "doctorLab":
+      navigationRef.navigate(Routes.Root.Consultation, {
+        screen: Routes.Consultation.NewCase,
+      });
+      return;
     case "doctorDirectory":
       navigationRef.navigate(Routes.Root.Professionals, {
         screen: Routes.Professionals.Directory,

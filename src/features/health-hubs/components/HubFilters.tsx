@@ -1,7 +1,7 @@
+import React, { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { HubOptionPicker, type PickerKind } from "./HubOptionPicker";
-import React, { useState } from "react";
-import { Pressable, View } from "react-native";
 import { IconButton } from "@/src/components/ui/IconButton";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -10,14 +10,26 @@ import { Input } from "@/src/components/ui/Input";
 import { Sheet } from "@/src/components/ui/Sheet";
 import type { HubKind } from "../catalog";
 import { HubRail, useHubStyles } from "./HubUI";
+
 export type AppliedHubFilters = {
   specialty?: string;
   city?: string;
   brand?: string;
+  modality?: string;
+  gender?: string;
 };
+
 export const filterCount = (value: AppliedHubFilters) =>
-  Object.values(value).filter((v) => v?.trim()).length;
-const labelFor = { specialty: "تخصص", city: "شهر", brand: "برند" } as const;
+  Object.values(value).filter((v) => Boolean(v?.trim())).length;
+
+const labelFor: Record<string, string> = {
+  specialty: "تخصص",
+  city: "شهر",
+  brand: "برند",
+  modality: "نوع خدمت",
+  gender: "جنسیت",
+};
+
 export function HubFilters({
   kind,
   value,
@@ -38,86 +50,173 @@ export function HubFilters({
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [draft, setDraft] = useState(value);
   const doctor = kind === "doctor";
-  const quick: { title: string; key: keyof AppliedHubFilters | null }[] = doctor
+
+  // Quick filter definition with direct access to modal picker
+  const quickFilters: {
+    id: string;
+    title: string;
+    key: keyof AppliedHubFilters | null;
+    pickerKind?: PickerKind;
+    activeValue?: string;
+  }[] = doctor
     ? [
-        { title: "تخصص", key: "specialty" },
-        { title: "شهر", key: "city" },
-        { title: "نوبت خالی", key: null },
-        { title: "نوع خدمت", key: null },
+        {
+          id: "specialty",
+          title: "تخصص",
+          key: "specialty",
+          pickerKind: "specialty",
+          activeValue: value.specialty,
+        },
+        {
+          id: "city",
+          title: "شهر",
+          key: "city",
+          pickerKind: "city",
+          activeValue: value.city,
+        },
+        {
+          id: "modality",
+          title: "نوع مشاوره",
+          key: "modality",
+          activeValue: value.modality,
+        },
+        {
+          id: "gender",
+          title: "جنسیت",
+          key: "gender",
+          activeValue: value.gender,
+        },
       ]
     : [
-        { title: "دسته‌بندی", key: null },
-        { title: "برند", key: "brand" },
-        { title: "تخفیف‌دارها", key: null },
-        { title: "موجود", key: null },
+        {
+          id: "brand",
+          title: "برند",
+          key: "brand",
+          pickerKind: "brand",
+          activeValue: value.brand,
+        },
+        {
+          id: "category",
+          title: "دسته‌بندی",
+          key: null,
+          activeValue: undefined,
+        },
+        {
+          id: "discount",
+          title: "تخفیف‌دارها",
+          key: null,
+          activeValue: undefined,
+        },
+        {
+          id: "in_stock",
+          title: "موجود",
+          key: null,
+          activeValue: undefined,
+        },
       ];
+
   const remove = (key: keyof AppliedHubFilters) => {
     const next = { ...value };
     delete next[key];
     onChange(next);
     setDraft(next);
   };
-  const normalized = () =>
-    Object.fromEntries(
-      Object.entries(draft)
-        .map(([key, v]) => [key, v?.trim()])
-        .filter(([, v]) => v),
-    );
+
+  const setSingleFilter = (key: keyof AppliedHubFilters, val: string | undefined) => {
+    const next = { ...value };
+    if (val && val.trim()) {
+      next[key] = val.trim();
+    } else {
+      delete next[key];
+    }
+    onChange(next);
+    setDraft(next);
+  };
+
+  const totalCount = filterCount(value);
+
   return (
     <View style={s.stack}>
-      <View style={s.emptyRow}>
-        <View style={s.flex}>
-          <HubRail
-            items={quick}
-            itemKey={(chip) => chip.title}
-            renderItem={(chip, i) => (
+      {/* Top Filter Buttons Row with Badges and Active Styling */}
+      <View style={styles.filterRowContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterScrollContent}
+        >
+          {quickFilters.map((filter) => {
+            const isActive = Boolean(filter.activeValue);
+            return (
               <Pressable
-                testID={`quick-filter-${i}`}
+                key={filter.id}
+                testID={`quick-filter-${filter.id}`}
                 accessibilityRole="button"
-                accessibilityLabel={chip.title}
-                accessibilityState={{ disabled: !chip.key }}
-                disabled={!chip.key}
+                accessibilityLabel={`${filter.title}${isActive ? `، انتخاب شده: ${filter.activeValue}` : ""}`}
                 onPress={() => {
-                  setPicker(chip.key);
-                  onOpen();
+                  if (filter.pickerKind) {
+                    setPicker(filter.pickerKind);
+                    onOpen();
+                  } else {
+                    onOpen();
+                  }
                 }}
-                style={{
-                  minHeight: theme.accessibility.touchTarget,
-                  justifyContent: "center",
-                }}
+                style={({ pressed }) => [
+                  styles.filterBox,
+                  {
+                    backgroundColor: isActive
+                      ? theme.colors.interactive.primarySubtle
+                      : theme.colors.background.surface,
+                    borderColor: isActive
+                      ? theme.colors.action.primary
+                      : theme.colors.border.neutral,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
               >
-                <View
-                  style={[
-                    s.compactPill,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      flexDirection: "row-reverse",
-                      alignItems: "center",
-                      gap: theme.spacing.xs,
-                    },
-                  ]}
-                >
+                {/* Badge Counter at Top-Left if selected */}
+                {isActive ? (
+                  <View
+                    style={[
+                      styles.topLeftBadge,
+                      { backgroundColor: theme.colors.action.primary },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: "#FFFFFF", fontSize: 10, lineHeight: 12 }}
+                    >
+                      1
+                    </AppText>
+                  </View>
+                ) : null}
+
+                <View style={styles.filterBoxInner}>
                   <AppText
                     variant="captionSm"
-                    color={chip.key ? "primary" : "disabled"}
+                    weight={isActive ? "bold" : "medium"}
+                    color={isActive ? "primary" : "secondary"}
+                    numberOfLines={1}
                   >
-                    {chip.title}
+                    {isActive ? `${filter.title}: ${filter.activeValue}` : filter.title}
                   </AppText>
                   <AppIcon
-                    name={chip.key ? "ChevronDown" : "LockKeyhole"}
-                    size={14}
+                    name={isActive ? "Check" : "ChevronDown"}
+                    size={13}
                     color={
-                      chip.key
-                        ? theme.colors.text.primary
-                        : theme.colors.text.disabled
+                      isActive
+                        ? theme.colors.action.primary
+                        : theme.colors.text.secondary
                     }
                   />
                 </View>
               </Pressable>
-            )}
-          />
-        </View>
-        <View style={s.emptyRow}>
+            );
+          })}
+        </ScrollView>
+
+        {/* Master Filter Button with Total Active Count */}
+        <View style={styles.masterFilterWrapper}>
           <IconButton
             testID="hub-all-filters"
             icon="SlidersHorizontal"
@@ -125,42 +224,73 @@ export function HubFilters({
             color={theme.colors.header.primary.foreground}
             style={{
               ...theme.shadows.sm,
-              backgroundColor: theme.colors.header.primary.to,
+              backgroundColor: theme.colors.action.primary,
+              width: 38,
+              height: 38,
+              borderRadius: 12,
             }}
-            accessibilityLabel={`همهٔ فیلترها، ${filterCount(value)} فیلتر فعال`}
-            onPress={onOpen}
+            accessibilityLabel={`همهٔ فیلترها، ${totalCount} فیلتر فعال`}
+            onPress={() => {
+              setPicker(null);
+              onOpen();
+            }}
           />
-          {filterCount(value) ? (
-            <AppText variant="captionMd" weight="bold">
-              {new Intl.NumberFormat("fa-IR").format(filterCount(value))}
-            </AppText>
+          {totalCount > 0 ? (
+            <View
+              style={[
+                styles.totalBadge,
+                { backgroundColor: theme.colors.status.accent },
+              ]}
+            >
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: "#FFFFFF", fontSize: 11 }}
+              >
+                {new Intl.NumberFormat("fa-IR").format(totalCount)}
+              </AppText>
+            </View>
           ) : null}
         </View>
       </View>
-      {filterCount(value) ? (
-        <View style={s.wrap}>
+
+      {/* Active Filter Tags */}
+      {totalCount > 0 ? (
+        <View style={styles.activeTagsRow}>
           {Object.entries(value)
-            .filter(([, v]) => v)
+            .filter(([, v]) => Boolean(v?.trim()))
             .map(([key, v]) => (
               <Pressable
                 key={key}
                 testID={`remove-filter-${key}`}
                 accessibilityRole="button"
-                accessibilityLabel={`حذف فیلتر ${labelFor[key as keyof AppliedHubFilters]} ${v}`}
+                accessibilityLabel={`حذف فیلتر ${labelFor[key] || key} ${v}`}
                 onPress={() => remove(key as keyof AppliedHubFilters)}
-                style={[s.tab, { maxWidth: "100%" }]}
+                style={[
+                  styles.activeTagChip,
+                  {
+                    backgroundColor: theme.colors.interactive.primarySubtle,
+                    borderColor: theme.colors.action.primary,
+                  },
+                ]}
               >
-                <View style={s.emptyRow}>
-                  <AppText
-                    variant="captionMd"
-                    style={s.flex}
-                  >{`${labelFor[key as keyof AppliedHubFilters]}: ${v}`}</AppText>
-                  <AppIcon name="X" size={14} />
-                </View>
+                <AppText
+                  variant="captionSm"
+                  weight="medium"
+                  style={{ color: theme.colors.action.primary }}
+                >
+                  {`${labelFor[key] || key}: ${v}`}
+                </AppText>
+                <AppIcon
+                  name="X"
+                  size={13}
+                  color={theme.colors.action.primary}
+                />
               </Pressable>
             ))}
+
           <Button
-            title="حذف همهٔ فیلترها"
+            title="پاک کردن همه"
             variant="ghost"
             size="sm"
             onPress={() => {
@@ -170,6 +300,8 @@ export function HubFilters({
           />
         </View>
       ) : null}
+
+      {/* Main Filter Bottom Sheet */}
       <Sheet
         visible={open}
         onClose={() => {
@@ -181,9 +313,9 @@ export function HubFilters({
         onBack={picker ? () => setPicker(null) : undefined}
         title={
           picker
-            ? `انتخاب ${labelFor[picker]}`
+            ? `انتخاب ${labelFor[picker] || picker}`
             : doctor
-              ? "فیلتر پزشکان"
+              ? "فیلتر پیشرفته پزشکان"
               : "فیلتر محصولات"
         }
         scrollable
@@ -195,7 +327,7 @@ export function HubFilters({
                 testID="apply-hub-filters"
                 title={`اعمال فیلترها (${new Intl.NumberFormat("fa-IR").format(filterCount(draft))})`}
                 onPress={() => {
-                  onChange(normalized());
+                  onChange(draft);
                   onClose();
                 }}
               />
@@ -203,7 +335,10 @@ export function HubFilters({
                 testID="clear-hub-filters"
                 title="پاک کردن همه"
                 variant="ghost"
-                onPress={() => setDraft({})}
+                onPress={() => {
+                  setDraft({});
+                  onChange({});
+                }}
               />
             </View>
           )
@@ -214,7 +349,9 @@ export function HubFilters({
             kind={picker}
             value={draft[picker]}
             onSelect={(selected) => {
-              setDraft((v) => ({ ...v, [picker]: selected }));
+              const updated = { ...draft, [picker]: selected };
+              setDraft(updated);
+              onChange(updated);
               setPicker(null);
             }}
           />
@@ -230,81 +367,98 @@ export function HubFilters({
                 />
                 <FilterChoice
                   testID="filter-city"
-                  title="شهر"
+                  title="شهر فعالیت"
                   value={draft.city}
                   onPress={() => setPicker("city")}
                 />
-                <AppText variant="bodySm" weight="semibold" align="right">
-                  نوع خدمت
+
+                <AppText variant="labelMd" weight="bold" align="right">
+                  نوع مشاوره و خدمت
                 </AppText>
-                <View style={s.wrap}>
-                  {["مشاوره آنلاین", "نوبت حضوری", "ویزیت در منزل"].map(
-                    (label) => (
-                      <Button
-                        key={label}
-                        title={label}
-                        disabled
-                        variant="outline"
-                        leftIcon="LockKeyhole"
-                        size="sm"
-                      />
-                    ),
-                  )}
+                <View style={styles.choiceGroup}>
+                  {[
+                    { label: "همه روش‌ها", val: undefined },
+                    { label: "مشاوره آنلاین متنی", val: "آنلاین متنی" },
+                    { label: "مشاوره تلفنی", val: "تلفنی" },
+                    { label: "مشاوره تصویری", val: "تصویری" },
+                    { label: "نوبت حضوری مطب", val: "حضوری" },
+                  ].map((item) => {
+                    const isSelected = draft.modality === item.val;
+                    return (
+                      <Pressable
+                        key={item.label}
+                        onPress={() => {
+                          setDraft((d) => ({ ...d, modality: item.val }));
+                        }}
+                        style={[
+                          styles.modalityPill,
+                          isSelected && {
+                            backgroundColor: theme.colors.action.primary,
+                            borderColor: theme.colors.action.primary,
+                          },
+                        ]}
+                      >
+                        <AppText
+                          variant="captionSm"
+                          weight={isSelected ? "bold" : "medium"}
+                          style={{ color: isSelected ? "#FFFFFF" : theme.colors.text.primary }}
+                        >
+                          {item.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-                <FutureFilter label="نوبت خالی" value="در دسترس نیست" />
-                <FutureFilter
-                  label="تاریخ یا بازهٔ زمانی"
-                  value="پس از اتصال نوبت‌های واقعی"
-                />
+
+                <AppText variant="labelMd" weight="bold" align="right">
+                  جنسیت پزشک
+                </AppText>
+                <View style={styles.choiceGroup}>
+                  {[
+                    { label: "همه", val: undefined },
+                    { label: "خانم", val: "خانم" },
+                    { label: "آقا", val: "آقا" },
+                  ].map((item) => {
+                    const isSelected = draft.gender === item.val;
+                    return (
+                      <Pressable
+                        key={item.label}
+                        onPress={() => {
+                          setDraft((d) => ({ ...d, gender: item.val }));
+                        }}
+                        style={[
+                          styles.modalityPill,
+                          isSelected && {
+                            backgroundColor: theme.colors.action.primary,
+                            borderColor: theme.colors.action.primary,
+                          },
+                        ]}
+                      >
+                        <AppText
+                          variant="captionSm"
+                          weight={isSelected ? "bold" : "medium"}
+                          style={{ color: isSelected ? "#FFFFFF" : theme.colors.text.primary }}
+                        >
+                          {item.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </>
             ) : (
               <>
-                <FutureFilter
-                  label="دسته محصول"
-                  value="کاتالوگ تجاری هنوز متصل نیست"
-                />
                 <FilterChoice
                   testID="filter-brand"
                   title="برند"
                   value={draft.brand}
                   onPress={() => setPicker("brand")}
                 />
-                {[
-                  "بازه قیمت",
-                  "تخفیف‌دارها",
-                  "وضعیت موجودی",
-                  "زمان تحویل",
-                  "نوع محصول",
-                ].map((label) => (
-                  <FutureFilter key={label} label={label} />
-                ))}
               </>
             )}
           </View>
         )}
       </Sheet>
-    </View>
-  );
-}
-
-/** Disabled capability is announced but never takes keyboard focus or accepts taps. */
-function FutureFilter({
-  label,
-  value = "هنوز در دسترس نیست",
-}: {
-  label: string;
-  value?: string;
-}) {
-  return (
-    <View pointerEvents="none">
-      <Input
-        label={label}
-        value={value}
-        editable={false}
-        inputContainerStyle={{ borderWidth: 0 }}
-        focusable={false}
-        tabIndex={-1}
-      />
     </View>
   );
 }
@@ -321,9 +475,10 @@ function FilterChoice({
   onPress: () => void;
 }) {
   const s = useHubStyles();
+  const theme = useAppTheme();
   return (
     <View style={s.stack}>
-      <AppText variant="labelMd" align="right">
+      <AppText variant="labelMd" weight="bold" align="right">
         {title}
       </AppText>
       <Pressable
@@ -331,11 +486,12 @@ function FilterChoice({
         accessibilityRole="button"
         accessibilityLabel={title}
         onPress={onPress}
-        style={s.medicalRow}
+        style={[s.medicalRow, value ? { borderColor: theme.colors.action.primary } : null]}
       >
         <View style={s.flex}>
           <AppText
             variant="bodySm"
+            weight={value ? "bold" : "normal"}
             color={value ? "primary" : "secondary"}
             align="right"
           >
@@ -347,3 +503,92 @@ function FilterChoice({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  filterRowContainer: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginVertical: 4,
+  },
+  filterScrollContent: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 4,
+  },
+  filterBox: {
+    position: "relative",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.2,
+    minHeight: 38,
+    justifyContent: "center",
+  },
+  filterBoxInner: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+  },
+  topLeftBadge: {
+    position: "absolute",
+    top: -5,
+    left: -5,
+    width: 17,
+    height: 17,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  masterFilterWrapper: {
+    position: "relative",
+  },
+  totalBadge: {
+    position: "absolute",
+    top: -4,
+    left: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 3,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  activeTagsRow: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  activeTagChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  choiceGroup: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 8,
+    marginVertical: 4,
+  },
+  modalityPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+  },
+});

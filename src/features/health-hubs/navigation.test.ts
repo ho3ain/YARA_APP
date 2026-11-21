@@ -7,6 +7,26 @@ jest.mock("@/src/navigation/navigationRef", () => ({
 beforeEach(() => jest.clearAllMocks());
 it.each([
   [
+    "doctorConsultation",
+    Routes.Root.Consultation,
+    { screen: Routes.Consultation.IntakeWizard },
+  ],
+  [
+    "doctorMatching",
+    Routes.Root.Consultation,
+    { screen: Routes.Consultation.CareMatching, params: { role: "doctor" } },
+  ],
+  [
+    "doctorBooking",
+    Routes.Root.Professionals,
+    { screen: Routes.Professionals.Directory, params: { role: "doctor" } },
+  ],
+  [
+    "doctorLab",
+    Routes.Root.Consultation,
+    { screen: Routes.Consultation.NewCase },
+  ],
+  [
     "doctorDirectory",
     Routes.Root.Professionals,
     { screen: Routes.Professionals.Directory, params: { role: "doctor" } },
