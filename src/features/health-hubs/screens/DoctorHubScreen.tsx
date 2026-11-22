@@ -1,11 +1,9 @@
 import React, { useState, useRef, useMemo } from "react";
 import {
-  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
-  TextInput,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
@@ -14,8 +12,6 @@ import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
-import { Chip } from "@/src/components/ui/Chip";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { useProfessionalDirectory } from "@/src/features/professionals/hooks";
 import { Routes } from "@/src/navigation/routes";
@@ -33,12 +29,10 @@ import {
   HubFailure,
   HubSkeleton,
   ProfessionalPreviewCard,
-  useHubStyles,
 } from "../components/HubUI";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
 import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
-import { MASTER_MEDICAL_SPECIALTIES } from "../data/iranLocationsAndSpecialties";
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
@@ -51,7 +45,6 @@ export function DoctorHubScreen(props: Props) {
 }
 
 function DoctorHubBody({ navigation }: Props) {
-  const s = useHubStyles();
   const theme = useAppTheme();
   const { isPatient, userId } = useHubIdentity();
 
@@ -63,7 +56,7 @@ function DoctorHubBody({ navigation }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const searchSectionY = useRef<number>(0);
 
-  // Active cases query for Section 2 (Conditional Resume)
+  // Active cases query for Section 2 (Conditional Care Continuation)
   const caseListQuery = useQuery({
     queryKey: ["doctor-hub-cases", userId],
     queryFn: loadServiceHubCases,
@@ -76,7 +69,10 @@ function DoctorHubBody({ navigation }: Props) {
     [isPatient, caseListQuery.data?.items],
   );
 
-  const hasSearch = Boolean(q || filters.city || filters.specialty || filters.modality || filters.gender);
+  const hasSearch = Boolean(
+    q || filters.city || filters.specialty || filters.modality || filters.gender,
+  );
+
   const results = useDoctorSearch(
     {
       q: q || undefined,
@@ -111,7 +107,7 @@ function DoctorHubBody({ navigation }: Props) {
 
   const scrollToSearch = () => {
     scrollRef.current?.scrollTo({
-      y: Math.max(0, searchSectionY.current - 16),
+      y: Math.max(0, searchSectionY.current - 12),
       animated: true,
     });
   };
@@ -174,45 +170,51 @@ function DoctorHubBody({ navigation }: Props) {
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={localStyles.scrollContent}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {/* ========================================================================= */}
         {/* ۱. سکشن شروع دریافت خدمات پزشکی (Main Hero Entry)                        */}
         {/* ========================================================================= */}
-        <View style={localStyles.sectionWrapper}>
+        <View style={styles.sectionContainer}>
           <View
             style={[
-              localStyles.heroCard,
+              styles.heroCard,
               {
                 backgroundColor: theme.colors.background.surface,
                 borderColor: theme.colors.border.secondary,
+                ...theme.shadows.sm,
               },
             ]}
           >
-            <View style={localStyles.heroHeader}>
+            <View style={styles.heroTopRow}>
               <View
                 style={[
-                  localStyles.heroIconBadge,
+                  styles.heroIconBadge,
                   { backgroundColor: theme.colors.action.primarySoft },
                 ]}
               >
                 <AppIcon
                   name="Stethoscope"
-                  size={26}
+                  size={28}
                   color={theme.colors.action.primary}
                 />
               </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <AppText variant="headingSm" weight="bold" align="right">
+              <View style={styles.heroTextContainer}>
+                <AppText
+                  variant="headingSm"
+                  weight="bold"
+                  align="right"
+                  style={styles.heroTitle}
+                >
                   برای دریافت خدمات پزشکی از اینجا شروع کنید
                 </AppText>
                 <AppText
-                  variant="captionMd"
+                  variant="bodySm"
                   color="secondary"
                   align="right"
-                  style={{ lineHeight: 20 }}
+                  style={styles.heroSubtitle}
                 >
                   می‌توانید مسیر مناسب را پیدا کنید، پزشک موردنظرتان را جست‌وجو
                   کنید یا برای دریافت مشاوره اقدام کنید.
@@ -220,13 +222,13 @@ function DoctorHubBody({ navigation }: Props) {
               </View>
             </View>
 
-            <View style={localStyles.heroActionsRow}>
+            <View style={styles.heroActionsRow}>
               {/* Primary Action */}
               <Button
                 title="شروع راهنمایی و انتخاب پزشک"
                 variant="primary"
                 leftIcon="MessagesSquare"
-                style={{ flex: 1.3 }}
+                style={styles.primaryHeroBtn}
                 onPress={() => openHubAction("doctorConsultation")}
               />
 
@@ -235,7 +237,7 @@ function DoctorHubBody({ navigation }: Props) {
                 title="جست‌وجوی پزشک"
                 variant="outline"
                 leftIcon="Search"
-                style={{ flex: 0.9 }}
+                style={styles.secondaryHeroBtn}
                 onPress={scrollToSearch}
               />
             </View>
@@ -246,19 +248,28 @@ function DoctorHubBody({ navigation }: Props) {
         {/* ۲. سکشن ادامه مراقبت و پیگیری‌های شما (Care Continuation - Conditional)  */}
         {/* ========================================================================= */}
         {resumeCase ? (
-          <View style={localStyles.sectionWrapper}>
-            <View style={localStyles.sectionHeaderRow}>
-              <AppText variant="headingSm" weight="bold" align="right">
-                ادامه مراقبت شما
-              </AppText>
+          <View style={styles.sectionContainer}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.headerTitleWithDot}>
+                <View
+                  style={[
+                    styles.activePulseDot,
+                    { backgroundColor: theme.colors.status.success },
+                  ]}
+                />
+                <AppText variant="headingSm" weight="bold" align="right">
+                  ادامه مراقبت شما
+                </AppText>
+              </View>
               <Pressable
                 onPress={() => openHubAction("consultations")}
                 accessibilityRole="button"
                 accessibilityLabel="مشاهده همه مشاوره‌ها"
+                style={({ pressed }) => [pressed && { opacity: 0.7 }]}
               >
                 <AppText
                   variant="labelSm"
-                  weight="medium"
+                  weight="bold"
                   style={{ color: theme.colors.action.primary }}
                 >
                   مشاهده همه
@@ -277,18 +288,19 @@ function DoctorHubBody({ navigation }: Props) {
                 );
               }}
               style={({ pressed }) => [
-                localStyles.resumeCard,
+                styles.resumeCard,
                 {
                   backgroundColor: theme.colors.background.surface,
                   borderColor: theme.colors.action.primary,
+                  ...theme.shadows.xs,
                 },
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <View style={localStyles.resumeTopRow}>
+              <View style={styles.resumeTopRow}>
                 <View
                   style={[
-                    localStyles.resumeStatusBadge,
+                    styles.resumeStatusBadge,
                     { backgroundColor: theme.colors.action.primarySoft },
                   ]}
                 >
@@ -301,7 +313,7 @@ function DoctorHubBody({ navigation }: Props) {
                   </AppText>
                 </View>
                 <AppText variant="captionMd" color="secondary">
-                  پرونده در جریان
+                  پرونده فعال
                 </AppText>
               </View>
 
@@ -309,7 +321,7 @@ function DoctorHubBody({ navigation }: Props) {
                 {resumeCase.caption}
               </AppText>
 
-              <View style={localStyles.resumeCtaRow}>
+              <View style={styles.resumeCtaRow}>
                 <AppText
                   variant="labelSm"
                   weight="bold"
@@ -330,8 +342,8 @@ function DoctorHubBody({ navigation }: Props) {
         {/* ========================================================================= */}
         {/* ۳. سکشن دسترسی سریع به خدمات پزشکی (What service do you need?)            */}
         {/* ========================================================================= */}
-        <View style={localStyles.sectionWrapper}>
-          <View style={{ gap: 2, marginBottom: 8 }}>
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeaderWrap}>
             <AppText variant="headingSm" weight="bold" align="right">
               چه خدمتی نیاز دارید؟
             </AppText>
@@ -340,7 +352,7 @@ function DoctorHubBody({ navigation }: Props) {
             </AppText>
           </View>
 
-          <View style={localStyles.servicesGrid}>
+          <View style={styles.servicesGrid}>
             {quickMedicalServices.map((service) => (
               <Pressable
                 key={service.id}
@@ -355,28 +367,36 @@ function DoctorHubBody({ navigation }: Props) {
                   }
                 }}
                 style={({ pressed }) => [
-                  localStyles.serviceGridCard,
+                  styles.serviceGridCard,
                   {
                     backgroundColor: theme.colors.background.surface,
                     borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.xs,
                   },
                   pressed && { opacity: 0.8 },
                 ]}
               >
-                <View
-                  style={[
-                    localStyles.serviceGridIconWrap,
-                    { backgroundColor: theme.colors.action.primarySoft },
-                  ]}
-                >
+                <View style={styles.serviceCardTopRow}>
+                  <View
+                    style={[
+                      styles.serviceGridIconWrap,
+                      { backgroundColor: theme.colors.action.primarySoft },
+                    ]}
+                  >
+                    <AppIcon
+                      name={service.icon}
+                      size={24}
+                      color={theme.colors.action.primary}
+                    />
+                  </View>
                   <AppIcon
-                    name={service.icon}
-                    size={22}
-                    color={theme.colors.action.primary}
+                    name="ChevronLeft"
+                    size={16}
+                    color={theme.colors.text.tertiary}
                   />
                 </View>
 
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={styles.serviceTextWrap}>
                   <AppText
                     variant="bodySm"
                     weight="bold"
@@ -390,7 +410,7 @@ function DoctorHubBody({ navigation }: Props) {
                     color="secondary"
                     align="right"
                     numberOfLines={2}
-                    style={{ lineHeight: 16 }}
+                    style={styles.serviceDescription}
                   >
                     {service.description}
                   </AppText>
@@ -404,18 +424,18 @@ function DoctorHubBody({ navigation }: Props) {
         {/* ۴. سکشن جست‌وجو و پیدا کردن پزشک (Find your Doctor)                        */}
         {/* ========================================================================= */}
         <View
-          style={localStyles.sectionWrapper}
+          style={styles.sectionContainer}
           onLayout={(e) => {
             searchSectionY.current = e.nativeEvent.layout.y;
           }}
         >
-          <View style={{ gap: 2, marginBottom: 8 }}>
+          <View style={styles.sectionHeaderWrap}>
             <AppText variant="headingSm" weight="bold" align="right">
               پزشک موردنظر خود را پیدا کنید
             </AppText>
           </View>
 
-          {/* Search Field */}
+          {/* Search Input */}
           <SearchField
             appearance="hub"
             inputSize="sm"
@@ -428,7 +448,7 @@ function DoctorHubBody({ navigation }: Props) {
             returnKeyType="search"
           />
 
-          {/* 4 Interactive Filter Chips with Badge Counters */}
+          {/* 4 Interactive Filter Chips with Top-Left Badge Counters */}
           <HubFilters
             key={JSON.stringify(filters)}
             kind="doctor"
@@ -446,7 +466,7 @@ function DoctorHubBody({ navigation }: Props) {
             ) : results.isError ? (
               <HubFailure retry={() => void results.refetch()} />
             ) : doctors.length ? (
-              <View style={s.stack}>
+              <View style={styles.doctorsListStack}>
                 {doctors.map((profile) => (
                   <ProfessionalPreviewCard
                     key={profile.id}
@@ -476,7 +496,7 @@ function DoctorHubBody({ navigation }: Props) {
             )
           ) : (
             /* Default Doctor Directory Showcase */
-            <View style={s.stack}>
+            <View style={styles.doctorsListStack}>
               {publicDoctors.length ? (
                 publicDoctors
                   .slice(0, 5)
@@ -499,10 +519,10 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۵. مرور براساس تخصص‌ها و دسترسی‌های تکمیلی                               */}
+        {/* ۵. مرور براساس تخصص‌ها                                                   */}
         {/* ========================================================================= */}
-        <View style={localStyles.sectionWrapper}>
-          <View style={localStyles.sectionHeaderRow}>
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeaderRow}>
             <AppText variant="headingSm" weight="bold" align="right">
               مرور براساس تخصص
             </AppText>
@@ -510,10 +530,11 @@ function DoctorHubBody({ navigation }: Props) {
               onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
               accessibilityRole="button"
               accessibilityLabel="مشاهده همه تخصص‌ها"
+              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
             >
               <AppText
                 variant="labelSm"
-                weight="medium"
+                weight="bold"
                 style={{ color: theme.colors.action.primary }}
               >
                 همهٔ تخصص‌ها
@@ -521,7 +542,7 @@ function DoctorHubBody({ navigation }: Props) {
             </Pressable>
           </View>
 
-          <View style={s.wrap}>
+          <View style={styles.specialtiesWrap}>
             {(areas.length
               ? areas
               : ["قلب و عروق", "مغز و اعصاب", "داخلی", "پوست و مو", "زنان و زایمان", "کودکان"]
@@ -540,8 +561,8 @@ function DoctorHubBody({ navigation }: Props) {
 
         {/* Recent Doctor Profiles if any */}
         {recent.items.length ? (
-          <View style={localStyles.sectionWrapper}>
-            <View style={localStyles.sectionHeaderRow}>
+          <View style={styles.sectionContainer}>
+            <View style={styles.sectionHeaderRow}>
               <AppText variant="headingSm" weight="bold" align="right">
                 پزشکانی که اخیراً دیده‌اید
               </AppText>
@@ -551,7 +572,7 @@ function DoctorHubBody({ navigation }: Props) {
                 </AppText>
               </Pressable>
             </View>
-            <View style={s.stack}>
+            <View style={styles.doctorsListStack}>
               {recent.items.map((profile) => (
                 <ProfessionalPreviewCard
                   key={profile.id}
@@ -567,56 +588,83 @@ function DoctorHubBody({ navigation }: Props) {
   );
 }
 
-const localStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 32,
-    gap: 20,
+    paddingTop: 12,
+    paddingBottom: 36,
+    gap: 22,
   },
-  sectionWrapper: {
-    gap: 10,
+  sectionContainer: {
+    gap: 12,
+  },
+  sectionHeaderWrap: {
+    gap: 4,
+    marginBottom: 2,
   },
   sectionHeaderRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  headerTitleWithDot: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+  },
+  activePulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   heroCard: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 16,
-    gap: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    padding: 18,
+    gap: 16,
   },
-  heroHeader: {
+  heroTopRow: {
     flexDirection: "row-reverse",
     alignItems: "flex-start",
-    gap: 12,
+    gap: 14,
   },
   heroIconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 52,
+    height: 52,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+  },
+  heroTextContainer: {
+    flex: 1,
+    gap: 6,
+  },
+  heroTitle: {
+    lineHeight: 24,
+  },
+  heroSubtitle: {
+    lineHeight: 20,
   },
   heroActionsRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     marginTop: 2,
   },
+  primaryHeroBtn: {
+    flex: 1.35,
+    minHeight: 48,
+  },
+  secondaryHeroBtn: {
+    flex: 0.85,
+    minHeight: 48,
+  },
   resumeCard: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1.2,
-    padding: 14,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   resumeTopRow: {
     flexDirection: "row-reverse",
@@ -625,7 +673,7 @@ const localStyles = StyleSheet.create({
   },
   resumeStatusBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 12,
   },
   resumeCtaRow: {
@@ -637,23 +685,42 @@ const localStyles = StyleSheet.create({
   servicesGrid: {
     flexDirection: "row-reverse",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 12,
     justifyContent: "space-between",
   },
   serviceGridCard: {
-    width: "48.5%",
-    minHeight: 110,
-    borderRadius: 16,
+    width: "48.2%",
+    minHeight: 120,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 12,
-    gap: 8,
+    padding: 14,
+    gap: 10,
+    justifyContent: "space-between",
+  },
+  serviceCardTopRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
     justifyContent: "space-between",
   },
   serviceGridIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  serviceTextWrap: {
+    gap: 4,
+  },
+  serviceDescription: {
+    lineHeight: 17,
+  },
+  doctorsListStack: {
+    gap: 12,
+  },
+  specialtiesWrap: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 8,
   },
 });
