@@ -1,9 +1,11 @@
 import { useMemo, useCallback } from "react";
 import { useForYouStore } from "../store/forYouStore";
 import { PersonalizationEngine } from "../engine/PersonalizationEngine";
+import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import type {
   RecommendationItem,
   RecommendationCategory,
+  AuthorizedCareContext,
 } from "../types";
 import type { PublicProfessional } from "@/src/features/professionals/types";
 
@@ -40,13 +42,39 @@ export function useForYouRecommendations(options: UseForYouOptions = {}) {
   const submitFeedback = useForYouStore((state) => state.submitFeedback);
   const toggleCategoryExpanded = useForYouStore((state) => state.toggleCategoryExpanded);
 
+  // Connect real local medication records to build live care context
+  const medicationRecords = useLocalMedicationReminderStore((s) => s.records);
+
+  const careContext: AuthorizedCareContext = useMemo(() => {
+    const activePrescriptions = (medicationRecords || [])
+      .filter((r) => r.activeState === "active")
+      .map((r) => {
+        const inv = r.management?.inventory;
+        const needsRefill = inv
+          ? inv.currentUnits <= inv.refillThresholdUnits
+          : false;
+        return {
+          id: r.localId,
+          name: r.draft.name,
+          scheduleDescription: r.draft.scheduleDescription || "برنامه مصرف دارویی منظم",
+          needsRefill,
+        };
+      });
+
+    return {
+      activeWorkflows: [],
+      activePrescriptions,
+      followupReminders: [],
+    };
+  }, [medicationRecords]);
+
   // Run the 7-stage personalization pipeline
   const pipelineResult = useMemo(() => {
     return PersonalizationEngine.runPipeline({
       context,
       preferences,
       consent,
-      careContext: null,
+      careContext,
       recentInteractions,
       dismissedIds,
       completedIds,
@@ -59,6 +87,7 @@ export function useForYouRecommendations(options: UseForYouOptions = {}) {
     context,
     preferences,
     consent,
+    careContext,
     recentInteractions,
     dismissedIds,
     completedIds,

@@ -119,6 +119,32 @@ export class CareIntelligenceEngine {
       }
     }
 
+    // 4. Active Prescriptions & Refill Alerts
+    if (careContext?.activePrescriptions) {
+      for (const rx of careContext.activePrescriptions) {
+        if (rx.needsRefill) {
+          candidates.push({
+            id: `rx-refill-${rx.id}`,
+            category: "CARE_CONTINUITY",
+            title: `یادآوری تمدید داروی ${rx.name}`,
+            subtitle: rx.scheduleDescription,
+            description: `موجودی داروی ${rx.name} رو به اتمام است. برای ثبت درخواست تمدید نسخه کلیک کنید.`,
+            badge: "نیاز به تمدید",
+            icon: "Pill",
+            source: "authorized_care",
+            reasonCode: "CARE_MEDICATION_REFILL",
+            reasonExplanation: "بر اساس موجودی ثبت‌شده داروی فعال در پرونده شما",
+            action: {
+              type: "open_action",
+              ctaLabel: "تمدید نسخه دارویی ←",
+              route: "doctorLab",
+              params: { prescriptionId: rx.id },
+            },
+          });
+        }
+      }
+    }
+
     return candidates;
   }
 }
