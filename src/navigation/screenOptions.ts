@@ -17,4 +17,5 @@ export const nativeStackScreenOptions: NativeStackNavigationOptions = {
   animationMatchesGesture: true,
   animationTypeForReplace: "push",
   gestureEnabled: true,
+  animationDuration: 280,
 };

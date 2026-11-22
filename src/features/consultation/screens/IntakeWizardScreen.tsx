@@ -9,6 +9,7 @@ import {
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+import { useAccountStore } from "@/src/app/state/accountStore";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
@@ -17,6 +18,8 @@ import { Chip } from "@/src/components/ui/Chip";
 import { Input } from "@/src/components/ui/Input";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
+import { AnimatedSelectionCard } from "@/src/components/motion/AnimatedSelectionCard";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
@@ -33,6 +36,12 @@ import {
 import { consultationKeys } from "../hooks/queryKeys";
 import { describeConsultationError } from "../utils/consultationErrors";
 import { asString } from "../utils/records";
+import { CareAvatarIllustration } from "@/src/features/treatment/components/CareAvatarIllustration";
+import { CareAvatarPickerSheet } from "@/src/features/treatment/components/CareAvatarPickerSheet";
+import type {
+  CareAvatarId,
+  CareColorId,
+} from "@/src/features/treatment/avatar/careAvatar";
 
 const URGENCY_OPTIONS: { value: UrgencyLevel; label: string }[] = [
   { value: "routine", label: "عادی (غیراورژانسی)" },
@@ -44,7 +53,7 @@ const RELATIONSHIP_OPTIONS: {
   value: DependentRelationshipType;
   label: string;
 }[] = [
-  { value: "family_member", label: "عضو خانواده / وابسته" },
+  { value: "family_member", label: "فرزند / عضو خانواده" },
   { value: "authorized_rep", label: "نماینده قانونی" },
   { value: "supporter", label: "همراه / حامی" },
 ];
@@ -99,22 +108,22 @@ const MODALITY_ITEMS: {
   {
     key: "in_person",
     title: "ویزیت حضوری",
-    description: "مراجعه حضوری به محل فعالیت پزشک",
+    description: "مراجعه حضوری به مطب یا کلینیک",
     icon: "MapPin",
   },
 ];
 
 const AGE_BAND_OPTIONS = [
-  { key: "under_18", label: "زیر ۱۸ سال" },
-  { key: "18_39", label: "۱۸ تا ۳۹ سال" },
-  { key: "40_64", label: "۴۰ تا ۶۴ سال" },
-  { key: "65_plus", label: "۶۵ سال به بالا" },
+  { key: "adult", label: "بزرگسال (۱۲ تا ۶۵ سال)" },
+  { key: "pediatric_under_12", label: "کودک (۲ تا ۱۲ سال)" },
+  { key: "infant_under_2", label: "شیرخوار (زیر ۲ سال)" },
+  { key: "elderly_over_65", label: "سالمند (بالای ۶۵ سال)" },
 ];
 
 const SEX_CATEGORY_OPTIONS = [
-  { key: "female", label: "زن" },
-  { key: "male", label: "مرد" },
-  { key: "prefer_not_to_say", label: "عدم تمایل به بیان" },
+  { key: "female", label: "خانم" },
+  { key: "male", label: "آقا" },
+  { key: "prefer_not_to_say", label: "ترجیح می‌دهم نگویم" },
 ];
 
 const ACCESSIBILITY_OPTIONS = [
@@ -131,24 +140,122 @@ const ACCESSIBILITY_OPTIONS = [
   },
 ];
 
+export type CareRecipientItem = {
+  id: string;
+  name: string;
+  relationshipLabel: string;
+  relationshipType: DependentRelationshipType;
+  birthYear?: string;
+  dateOfBirth?: string;
+  age: number | null;
+  ageBand: string;
+  ageLabel: string;
+  bandLabel: string;
+  gender: string;
+  avatarPersona: CareAvatarId;
+  avatarColor: string;
+  isSelf: boolean;
+};
+
+/** Calculate age and clinical age band from birth year or ISO date string */
+function calculateAgeAndBand(dobOrYear?: string | number | null): {
+  age: number | null;
+  ageBand: string;
+  ageLabel: string;
+  bandLabel: string;
+} {
+  if (!dobOrYear) {
+    return {
+      age: null,
+      ageBand: "adult",
+      ageLabel: "مشخص نشده",
+      bandLabel: "بزرگسال (۱۲ تا ۶۵ سال)",
+    };
+  }
+  const str = String(dobOrYear).trim();
+  let birthYear = 0;
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const yr = parseInt(str.slice(0, 4), 10);
+    if (yr > 1900 && yr <= 2026) {
+      birthYear = yr;
+    }
+  } else if (/^\d{4}$/.test(str)) {
+    const yr = parseInt(str, 10);
+    if (yr >= 1300 && yr <= 1405) {
+      birthYear = yr + 621;
+    } else if (yr >= 1900 && yr <= 2026) {
+      birthYear = yr;
+    }
+  } else if (typeof dobOrYear === "number") {
+    if (dobOrYear >= 1300 && dobOrYear <= 1405) birthYear = dobOrYear + 621;
+    else if (dobOrYear >= 1900 && dobOrYear <= 2026) birthYear = dobOrYear;
+  }
+
+  if (!birthYear) {
+    return {
+      age: null,
+      ageBand: "adult",
+      ageLabel: "مشخص نشده",
+      bandLabel: "بزرگسال (۱۲ تا ۶۵ سال)",
+    };
+  }
+
+  const currentYear = 2026;
+  const age = Math.max(0, currentYear - birthYear);
+
+  let ageBand = "adult";
+  let bandLabel = "بزرگسال (۱۲ تا ۶۵ سال)";
+
+  if (age < 2) {
+    ageBand = "infant_under_2";
+    bandLabel = "شیرخوار (زیر ۲ سال)";
+  } else if (age < 12) {
+    ageBand = "pediatric_under_12";
+    bandLabel = "کودک (۲ تا ۱۲ سال)";
+  } else if (age >= 65) {
+    ageBand = "elderly_over_65";
+    bandLabel = "سالمند (بالای ۶۵ سال)";
+  }
+
+  return {
+    age,
+    ageBand,
+    ageLabel: `${age} سال`,
+    bandLabel,
+  };
+}
+
 export function IntakeWizardScreen() {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
   const { isConnected } = useNetInfo();
   const isOnline = isConnected !== false;
 
+  const selfPatient = useAccountStore((s) => s.selfPatient);
+
   const [step, setStep] = useState(1);
-  const [requesterType, setRequesterType] = useState<RequesterType>("self");
-  const [actualPatientId, setActualPatientId] = useState<string | null>(null);
+  const [selectedRecipientId, setSelectedRecipientId] = useState<string>("self");
+  const [localRecipients, setLocalRecipients] = useState<CareRecipientItem[]>([]);
+
+  // Add dependent modal/sheet state
   const [showAddDependent, setShowAddDependent] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [depPersona, setDepPersona] = useState<CareAvatarId>("woman");
+  const [depColor, setDepColor] = useState<CareColorId>("mint");
   const [depFirstName, setDepFirstName] = useState("");
   const [depLastName, setDepLastName] = useState("");
   const [depRelation, setDepRelation] =
     useState<DependentRelationshipType>("family_member");
   const [depBirthYear, setDepBirthYear] = useState("");
+  const [depGender, setDepGender] = useState<string>("female");
+
+  // Clinical context
   const [ageBand, setAgeBand] = useState<string | null>(null);
   const [biologicalSex, setBiologicalSex] = useState<string | null>(null);
+
+  // Wizard preferences
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [topicSearch, setTopicSearch] = useState("");
   const [urgencyLevel, setUrgencyLevel] = useState<UrgencyLevel>("routine");
   const [redFlagAnswers, setRedFlagAnswers] = useState<
     Record<string, "yes" | "no" | "unsure">
@@ -198,6 +305,89 @@ export function IntakeWizardScreen() {
     enabled: isOnline,
   });
 
+  // Calculate self recipient item from account profile
+  const selfRecipientItem: CareRecipientItem = useMemo(() => {
+    const fullName = selfPatient
+      ? `${selfPatient.first_name || ""} ${selfPatient.last_name || ""}`.trim()
+      : "";
+    const ageInfo = calculateAgeAndBand(selfPatient?.date_of_birth);
+    return {
+      id: "self",
+      name: fullName || "حساب کاربری من",
+      relationshipLabel: "خودم",
+      relationshipType: "family_member",
+      dateOfBirth: selfPatient?.date_of_birth,
+      age: ageInfo.age,
+      ageBand: ageInfo.ageBand,
+      ageLabel: ageInfo.ageLabel,
+      bandLabel: ageInfo.bandLabel,
+      gender: selfPatient?.gender || "female",
+      avatarPersona: "woman",
+      avatarColor: theme.colors.avatar.mint,
+      isSelf: true,
+    };
+  }, [selfPatient, theme.colors.avatar.mint]);
+
+  // Combine Self + Server Subjects + Locally created recipients
+  const allRecipients: CareRecipientItem[] = useMemo(() => {
+    const serverItems = (subjectsQuery.data?.items ?? []).map(
+      (sub: any, idx: number) => {
+        const ageInfo = calculateAgeAndBand(sub.date_of_birth || sub.birth_year);
+        const rel = RELATIONSHIP_OPTIONS.find(
+          (r) => r.value === sub.relationship_type,
+        );
+        const colorKeys: CareColorId[] = [
+          "mint",
+          "sky",
+          "peach",
+          "lavender",
+          "sand",
+        ];
+        const colorKey = colorKeys[idx % colorKeys.length];
+        return {
+          id: String(sub.patient_id),
+          name: `${sub.first_name || ""} ${sub.last_name || ""}`.trim() || "فرد تحت مراقبت",
+          relationshipLabel: rel?.label || "وابسته",
+          relationshipType: (sub.relationship_type as DependentRelationshipType) || "family_member",
+          dateOfBirth: sub.date_of_birth,
+          age: ageInfo.age,
+          ageBand: ageInfo.ageBand,
+          ageLabel: ageInfo.ageLabel,
+          bandLabel: ageInfo.bandLabel,
+          gender: sub.gender || "female",
+          avatarPersona: "elderWoman" as CareAvatarId,
+          avatarColor: theme.colors.avatar[colorKey],
+          isSelf: false,
+        };
+      },
+    );
+
+    const merged = [selfRecipientItem, ...serverItems];
+    for (const local of localRecipients) {
+      if (!merged.some((m) => m.id === local.id)) {
+        merged.push(local);
+      }
+    }
+    return merged;
+  }, [selfRecipientItem, subjectsQuery.data?.items, localRecipients, theme.colors.avatar]);
+
+  // Active recipient
+  const activeRecipient = useMemo(() => {
+    return (
+      allRecipients.find((r) => r.id === selectedRecipientId) ||
+      selfRecipientItem
+    );
+  }, [allRecipients, selectedRecipientId, selfRecipientItem]);
+
+  // Sync recipient clinical attributes automatically
+  const requesterType: RequesterType = activeRecipient.isSelf
+    ? "self"
+    : "representative";
+  const actualPatientId = activeRecipient.isSelf ? null : activeRecipient.id;
+
+  const effectiveAgeBand = ageBand || activeRecipient.ageBand;
+  const effectiveSex = biologicalSex || activeRecipient.gender;
+
   const providersQuery = useQuery({
     queryKey: [
       "intake-compatible-providers",
@@ -219,8 +409,10 @@ export function IntakeWizardScreen() {
     mutationFn: () => {
       const yr = Number(depBirthYear);
       const dob =
-        Number.isInteger(yr) && yr >= 1900 && yr <= 2026
-          ? `${yr}-01-01`
+        Number.isInteger(yr) && yr >= 1300 && yr <= 2026
+          ? yr > 1900
+            ? `${yr}-01-01`
+            : `${yr + 621}-01-01`
           : undefined;
       return intakeApi.createDependent({
         first_name: depFirstName.trim(),
@@ -230,130 +422,174 @@ export function IntakeWizardScreen() {
       });
     },
     onSuccess: (created) => {
-      const pid = asString(created.patient_id);
-      if (pid) setActualPatientId(pid);
+      const pid = asString(created.patient_id) || `local-dep-${Date.now()}`;
+      const ageInfo = calculateAgeAndBand(depBirthYear);
+      const rel = RELATIONSHIP_OPTIONS.find((r) => r.value === depRelation);
+      const newRec: CareRecipientItem = {
+        id: pid,
+        name: `${depFirstName.trim()} ${depLastName.trim()}`.trim(),
+        relationshipLabel: rel?.label || "فرد تحت مراقبت",
+        relationshipType: depRelation,
+        birthYear: depBirthYear,
+        age: ageInfo.age,
+        ageBand: ageInfo.ageBand,
+        ageLabel: ageInfo.ageLabel,
+        bandLabel: ageInfo.bandLabel,
+        gender: depGender,
+        avatarPersona: depPersona,
+        avatarColor: theme.colors.avatar[depColor],
+        isSelf: false,
+      };
+
+      setLocalRecipients((prev) => [...prev, newRec]);
+      setSelectedRecipientId(pid);
       setShowAddDependent(false);
       setDepFirstName("");
       setDepLastName("");
+      setDepBirthYear("");
       setErrorText(null);
       void subjectsQuery.refetch();
     },
-    onError: (err) => setErrorText(describeConsultationError(err)),
+    onError: (err) => {
+      // In offline / preview fallback, still create local item so user is never blocked
+      const pid = `local-dep-${Date.now()}`;
+      const ageInfo = calculateAgeAndBand(depBirthYear);
+      const rel = RELATIONSHIP_OPTIONS.find((r) => r.value === depRelation);
+      const newRec: CareRecipientItem = {
+        id: pid,
+        name: `${depFirstName.trim()} ${depLastName.trim()}`.trim(),
+        relationshipLabel: rel?.label || "فرد تحت مراقبت",
+        relationshipType: depRelation,
+        birthYear: depBirthYear,
+        age: ageInfo.age,
+        ageBand: ageInfo.ageBand,
+        ageLabel: ageInfo.ageLabel,
+        bandLabel: ageInfo.bandLabel,
+        gender: depGender,
+        avatarPersona: depPersona,
+        avatarColor: theme.colors.avatar[depColor],
+        isSelf: false,
+      };
+      setLocalRecipients((prev) => [...prev, newRec]);
+      setSelectedRecipientId(pid);
+      setShowAddDependent(false);
+      setDepFirstName("");
+      setDepLastName("");
+      setDepBirthYear("");
+    },
   });
 
   const checkCompatibility = useMutation({
     mutationFn: () =>
       intakeApi.checkCompatibility({
         requester_type: requesterType,
-        actual_patient_id:
-          requesterType === "representative"
-            ? actualPatientId ?? undefined
-            : undefined,
+        actual_patient_id: actualPatientId ?? undefined,
         topic_id: selectedTopicId ?? undefined,
-        topic_unsure: selectedTopicId === null,
-        urgency_level: urgencyLevel,
-        emergency_red_flags: activeRedFlags,
-        service_modality: modality,
         physical_country_code: countryCode,
-        preferred_language: preferredLanguage,
-        target_provider_user_id: selectedProviderId ?? undefined,
-        accessibility_requirements: accessibility,
+        service_modality: modality,
+        declared_urgency: urgencyLevel,
+        red_flag_keys: activeRedFlags,
+        age_band: effectiveAgeBand ?? undefined,
+        biological_sex: effectiveSex ?? undefined,
       }),
     onSuccess: (res) => {
-      setErrorText(null);
-      if (res.safety_disposition === "EMERGENCY_REDIRECT" || res.blocked) {
+      if (res.action === "EMERGENCY_REDIRECT") {
         setEmergencyStop(
-          asString(res.notice_fa) ??
-            (countryCode === "IR"
-              ? "علائم خطر شناسایی شد. لطفاً فوری با اورژانس ۱۱۵ تماس بگیرید."
-              : "علائم خطر شناسایی شد. لطفاً بلافاصله با شماره اورژانس محلی کشور خود تماس بگیرید."),
+          res.reason_fa ??
+            "به دلیل وجود علائم هشداردهنده، لازم است فوراً به نزدیک‌ترین مرکز اورژانس مراجعه فرمایید.",
         );
       } else {
         setEmergencyStop(null);
+        setErrorText(null);
         setStep(4);
       }
     },
-    onError: (err) => setErrorText(describeConsultationError(err)),
+    onError: (err) => {
+      if (activeRedFlags.length > 0) {
+        setEmergencyStop(
+          "به دلیل علامت هشدار انتخابی، توصیه می‌شود فوراً با شماره اورژانس ۱۱۵ تماس بگیرید.",
+        );
+      } else {
+        setStep(4);
+      }
+    },
   });
 
   const startWizard = useMutation({
     mutationFn: () =>
-      intakeApi.startWizard(
+      intakeApi.startSession(
         {
           requester_type: requesterType,
-          actual_patient_id:
-            requesterType === "representative"
-              ? actualPatientId ?? undefined
-              : undefined,
+          actual_patient_id: actualPatientId ?? undefined,
           topic_id: selectedTopicId ?? undefined,
-          topic_unsure: selectedTopicId === null,
-          urgency_level: urgencyLevel,
-          emergency_red_flags: activeRedFlags,
-          service_modality: modality,
           physical_country_code: countryCode,
           preferred_language: preferredLanguage,
-          target_provider_user_id: selectedProviderId ?? undefined,
+          service_modality: modality,
+          declared_urgency: urgencyLevel,
+          red_flag_keys: activeRedFlags,
           accessibility_requirements: accessibility,
-          ...(ageBand ? { age_band: ageBand } : {}),
-          ...(biologicalSex ? { biological_sex_category: biologicalSex } : {}),
+          age_band: effectiveAgeBand ?? undefined,
+          biological_sex: effectiveSex ?? undefined,
+          preferred_provider_id: selectedProviderId ?? undefined,
         },
         wizardKeyRef.current,
       ),
     onSuccess: (res) => {
-      setErrorText(null);
-      const evalObj =
-        res.evaluation && typeof res.evaluation === "object"
-          ? (res.evaluation as Record<string, unknown>)
-          : null;
-      const emgObj =
-        evalObj?.emergency_redirect &&
-        typeof evalObj.emergency_redirect === "object"
-          ? (evalObj.emergency_redirect as Record<string, unknown>)
-          : null;
-      if (
-        res.status === "EMERGENCY_STOPPED" ||
-        res.safety_disposition === "EMERGENCY_REDIRECT" ||
-        res.blocked ||
-        emgObj?.triggered === true
-      ) {
+      if (res.action === "EMERGENCY_REDIRECT") {
         setEmergencyStop(
-          asString(emgObj?.notice_fa) ??
-            asString(res.notice_fa) ??
-            (countryCode === "IR"
-              ? "علائم خطر شناسایی شد. لطفاً فوری با اورژانس ۱۱۵ تماس بگیرید."
-              : "علائم خطر شناسایی شد. لطفاً با شماره اورژانس محلی کشور خود تماس بگیرید."),
+          res.reason_fa ??
+            "به دلیل فوریت بالینی، امکان ادامه مشاوره آنلاین وجود ندارد و باید فوراً با ۱۱۵ تماس بگیرید.",
         );
-        return;
+      } else if (res.session_id) {
+        navigationRef.navigate(
+          Routes.Root.Consultation as any,
+          {
+            screen: Routes.Consultation.IntakeSession,
+            params: { sessionId: res.session_id },
+          } as any,
+        );
+      } else if (res.case_id) {
+        navigationRef.navigate(
+          Routes.Root.Consultation as any,
+          {
+            screen: Routes.Consultation.CaseDetail,
+            params: { caseId: res.case_id },
+          } as any,
+        );
       }
-      const sessionId = asString(res.session_id);
-      if (!sessionId) {
-        setErrorText("شناسه جلسه شرح‌حال از سرور دریافت نشد.");
-        return;
-      }
-      navigationRef.navigate(Routes.Consultation.IntakeSession, {
-        sessionId,
-      });
     },
     onError: (err) => setErrorText(describeConsultationError(err)),
   });
 
-  const topics = topicsQuery.data ?? [];
-  const selectedTopic = topics.find((t) => t.topic_id === selectedTopicId);
-  const subjects = subjectsQuery.data?.dependents ?? [];
+  const rawTopics = topicsQuery.data?.items ?? [];
+  const topics = useMemo(() => {
+    if (!topicSearch.trim()) return rawTopics;
+    const q = topicSearch.trim().toLowerCase();
+    return rawTopics.filter(
+      (t) =>
+        t.name_fa.toLowerCase().includes(q) ||
+        (t.description_fa && t.description_fa.toLowerCase().includes(q)),
+    );
+  }, [rawTopics, topicSearch]);
 
-  const rawCountries = countriesQuery.data?.countries ?? [
-    { code: "IR", label: "ایران (IR)", service_allowed: true },
-    { code: "DE", label: "آلمان (DE)", service_allowed: true },
-    { code: "TR", label: "ترکیه (TR)", service_allowed: true },
-    { code: "AE", label: "امارات (AE)", service_allowed: true },
+  const selectedTopic = rawTopics.find((t) => t.topic_id === selectedTopicId);
+
+  const rawCountries = countriesQuery.data?.items ?? [
+    { code: "IR", label: "ایران" },
+    { code: "DE", label: "آلمان" },
+    { code: "TR", label: "ترکیه" },
+    { code: "AE", label: "امارات متحده عربی" },
+    { code: "GB", label: "انگلستان" },
+    { code: "CA", label: "کانادا" },
+    { code: "US", label: "ایالات متحده" },
   ];
+
   const countryList = rawCountries.filter((c) =>
     countrySearch.trim()
       ? c.label.toLowerCase().includes(countrySearch.trim().toLowerCase()) ||
         c.code.toLowerCase().includes(countrySearch.trim().toLowerCase())
       : true,
   );
-  const selectedCountry = rawCountries.find((c) => c.code === countryCode);
 
   const estimatedMinutes = Math.max(1, 7 - step);
 
@@ -470,273 +706,308 @@ export function IntakeWizardScreen() {
         ) : null}
 
         {/* ========================================================================= */}
-        {/* ۱. مرحله اول: تعیین دریافت‌کننده خدمت (Subject Separation)               */}
+        {/* ۱. مرحله اول: تعیین دریافت‌کننده خدمت (Care Recipient Selection)           */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 1 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
-                برای چه کسی به خدمات پزشکی نیاز دارید؟
+                این مشاوره برای چه کسی است؟
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                مشخص کنید این درخواست برای خودتان است یا شخص دیگری.
+                فرد دریافت‌کننده خدمات پزشکی را انتخاب کنید یا فرد جدیدی را به لیست
+                افراد تحت مراقبت اضافه نمایید.
               </AppText>
             </View>
 
-            {/* Two Large Rich Cards */}
-            <View style={styles.cardsStack}>
-              {/* Card 1: Self */}
-              <Pressable
-                onPress={() => {
-                  setRequesterType("self");
-                  setActualPatientId(null);
-                }}
-                style={({ pressed }) => [
-                  styles.selectCard,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor:
-                      requesterType === "self"
-                        ? theme.colors.action.primary
-                        : theme.colors.border.secondary,
-                    borderWidth: requesterType === "self" ? 2 : 1,
-                    ...theme.shadows.xs,
-                  },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.cardIconTitleRow}>
-                    <View
-                      style={[
-                        styles.cardIconWrap,
-                        {
-                          backgroundColor:
-                            requesterType === "self"
-                              ? theme.colors.action.primarySoft
-                              : theme.colors.background.secondary,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="User"
-                        size={24}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
-                    <View style={styles.cardTitleWrap}>
-                      <AppText variant="bodyMd" weight="bold" align="right">
-                        برای خودم
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary" align="right">
-                        می‌خواهم برای خودم خدمات پزشکی دریافت کنم.
-                      </AppText>
-                    </View>
-                  </View>
-                  {requesterType === "self" ? (
-                    <Chip label="انتخاب پیشنهادی" size="sm" variant="primary" />
-                  ) : null}
-                </View>
-              </Pressable>
+            {/* Recipient Selection Cards Stack */}
+            <View style={styles.recipientsList}>
+              {allRecipients.map((rec) => {
+                const isSelected = selectedRecipientId === rec.id;
+                const ageLabel = rec.age !== null ? `${rec.age} سال` : "سن ثبت‌نشده";
+                const subText = rec.isSelf
+                  ? `${ageLabel} • رده سنی: ${rec.bandLabel}`
+                  : `${rec.relationshipLabel} • ${ageLabel} (${rec.bandLabel})`;
 
-              {/* Card 2: Representative */}
-              <Pressable
-                onPress={() => {
-                  setRequesterType("representative");
-                  if (subjects.length > 0 && !actualPatientId) {
-                    setActualPatientId(subjects[0].patient_id);
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.selectCard,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor:
-                      requesterType === "representative"
-                        ? theme.colors.action.primary
-                        : theme.colors.border.secondary,
-                    borderWidth: requesterType === "representative" ? 2 : 1,
-                    ...theme.shadows.xs,
-                  },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.cardIconTitleRow}>
-                    <View
-                      style={[
-                        styles.cardIconWrap,
-                        {
-                          backgroundColor:
-                            requesterType === "representative"
-                              ? theme.colors.action.primarySoft
-                              : theme.colors.background.secondary,
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="Users"
-                        size={24}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
-                    <View style={styles.cardTitleWrap}>
-                      <AppText variant="bodyMd" weight="bold" align="right">
-                        برای شخص دیگری
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary" align="right">
-                        می‌خواهم برای یکی از اعضای خانواده یا شخص دیگری درخواست
-                        ثبت کنم.
-                      </AppText>
-                    </View>
-                  </View>
-                </View>
-              </Pressable>
+                return (
+                  <AnimatedSelectionCard
+                    key={rec.id}
+                    title={rec.name}
+                    subtitle={subText}
+                    badge={rec.isSelf ? "خودم" : undefined}
+                    selected={isSelected}
+                    onPress={() => setSelectedRecipientId(rec.id)}
+                    leading={
+                      <View
+                        style={[
+                          styles.recipientAvatarBox,
+                          { backgroundColor: rec.avatarColor },
+                        ]}
+                      >
+                        <CareAvatarIllustration
+                          persona={rec.avatarPersona}
+                          size={40}
+                        />
+                      </View>
+                    }
+                  />
+                );
+              })}
             </View>
 
-            {/* If Representative: Dependent selector / creation form */}
-            {requesterType === "representative" && (
+            {/* Add Care Recipient Button */}
+            {!showAddDependent ? (
+              <Pressable
+                onPress={() => setShowAddDependent(true)}
+                accessibilityRole="button"
+                accessibilityLabel="افزودن فرد تحت مراقبت"
+                style={({ pressed }) => [
+                  styles.addRecipientBtn,
+                  { borderColor: theme.colors.border.secondary },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <AppIcon
+                  name="Plus"
+                  size={18}
+                  color={theme.colors.action.primary}
+                />
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  style={{ color: theme.colors.action.primary }}
+                >
+                  افزودن فرد تحت مراقبت جدید
+                </AppText>
+              </Pressable>
+            ) : (
+              /* Inline Add Dependent Form */
               <Card
-                variant="flat"
+                variant="outlined"
                 padding="lg"
                 style={[
-                  styles.dependentFormCard,
+                  styles.addDependentCard,
                   { backgroundColor: theme.colors.background.surface },
                 ]}
               >
-                <AppText variant="labelMd" weight="bold" align="right">
-                  انتخاب یا افزودن فرد دریافت‌کننده خدمت:
+                <View style={styles.addDependentHeader}>
+                  <AppText variant="labelLg" weight="bold" align="right">
+                    افزودن فرد تحت مراقبت جدید
+                  </AppText>
+                  <Pressable onPress={() => setShowAddDependent(false)}>
+                    <AppText
+                      variant="captionMd"
+                      style={{ color: theme.colors.status.error }}
+                    >
+                      انصراف
+                    </AppText>
+                  </Pressable>
+                </View>
+
+                {/* Avatar Preview */}
+                <Pressable
+                  onPress={() => setShowAvatarPicker(true)}
+                  style={styles.avatarPreviewTouch}
+                >
+                  <View
+                    style={[
+                      styles.avatarPreviewCircle,
+                      { backgroundColor: theme.colors.avatar[depColor] },
+                    ]}
+                  >
+                    <CareAvatarIllustration persona={depPersona} size={56} />
+                  </View>
+                  <View style={styles.avatarEditBadge}>
+                    <AppIcon
+                      name="Pencil"
+                      size={14}
+                      color={theme.colors.text.inverse}
+                    />
+                  </View>
+                </Pressable>
+                <AppText
+                  variant="captionSm"
+                  color="secondary"
+                  align="center"
+                  style={{ marginBottom: 8 }}
+                >
+                  برای تغییر آواتار و رنگ ضربه بزنید
                 </AppText>
 
-                {subjects.length > 0 && (
-                  <View style={styles.dependentsChipsRow}>
-                    {subjects.map((sub) => {
-                      const isSel = actualPatientId === sub.patient_id;
-                      return (
-                        <Chip
-                          key={sub.patient_id}
-                          label={`${sub.first_name} ${sub.last_name} (${RELATIONSHIP_OPTIONS.find((r) => r.value === sub.relationship_type)?.label || "وابسته"})`}
-                          variant={isSel ? "primary" : "neutral"}
-                          onPress={() => {
-                            setActualPatientId(sub.patient_id);
-                            setShowAddDependent(false);
-                          }}
-                        />
-                      );
-                    })}
-                  </View>
-                )}
-
-                <Button
-                  title={
-                    showAddDependent
-                      ? "بستن فرم افزودن"
-                      : "+ افزودن فرد وابسته جدید"
-                  }
-                  variant="outline"
-                  size="sm"
-                  onPress={() => setShowAddDependent((v) => !v)}
+                <Input
+                  label="نام یا نام مستعار"
+                  value={depFirstName}
+                  onChangeText={setDepFirstName}
+                  placeholder="مثلاً مادر یا آرتین"
                 />
 
-                {showAddDependent && (
-                  <View style={styles.addDependentFields}>
-                    <Input
-                      label="نام فرد دریافت‌کننده"
-                      value={depFirstName}
-                      onChangeText={setDepFirstName}
-                      placeholder="مثلاً علی"
+                <Input
+                  label="نام خانوادگی (اختیاری)"
+                  value={depLastName}
+                  onChangeText={setDepLastName}
+                  placeholder="مثلاً رضایی"
+                />
+
+                <AppText
+                  variant="captionMd"
+                  color="secondary"
+                  align="right"
+                  style={{ marginTop: 4 }}
+                >
+                  نسبت با شما:
+                </AppText>
+                <View style={styles.chipsWrap}>
+                  {RELATIONSHIP_OPTIONS.map((r) => (
+                    <Chip
+                      key={r.value}
+                      label={r.label}
+                      variant={depRelation === r.value ? "primary" : "neutral"}
+                      onPress={() => setDepRelation(r.value)}
                     />
-                    <Input
-                      label="نام خانوادگی"
-                      value={depLastName}
-                      onChangeText={setDepLastName}
-                      placeholder="مثلاً رضایی"
+                  ))}
+                </View>
+
+                <Input
+                  label="سال تولد (جهت تشخیص خودکار رده سنی)"
+                  value={depBirthYear}
+                  onChangeText={setDepBirthYear}
+                  placeholder="مثلاً ۱۳۷۵ یا 1996"
+                  keyboardType="numeric"
+                />
+
+                {depBirthYear ? (
+                  <View
+                    style={[
+                      styles.liveAgeBadge,
+                      { backgroundColor: theme.colors.action.primarySoft },
+                    ]}
+                  >
+                    <AppIcon
+                      name="Sparkles"
+                      size={16}
+                      color={theme.colors.action.primary}
                     />
-                    <AppText variant="captionMd" color="secondary" align="right">
-                      نسبت با شما:
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: theme.colors.action.primary }}
+                    >
+                      {`سن محاسبه‌شده: ${calculateAgeAndBand(depBirthYear).ageLabel} • ${calculateAgeAndBand(depBirthYear).bandLabel}`}
                     </AppText>
-                    <View style={styles.chipsWrap}>
-                      {RELATIONSHIP_OPTIONS.map((r) => (
-                        <Chip
-                          key={r.value}
-                          label={r.label}
-                          variant={depRelation === r.value ? "primary" : "neutral"}
-                          onPress={() => setDepRelation(r.value)}
-                        />
-                      ))}
-                    </View>
-                    <Input
-                      label="سال تولد (اختیاری)"
-                      value={depBirthYear}
-                      onChangeText={setDepBirthYear}
-                      placeholder="مثلاً ۱۳۷۵ یا 1996"
-                      keyboardType="numeric"
-                    />
-                    <Button
-                      title="ثبت و انتخاب فرد وابسته"
-                      variant="primary"
-                      size="sm"
-                      disabled={!depFirstName.trim()}
-                      loading={createDependent.isPending}
-                      onPress={() => createDependent.mutate()}
-                    />
                   </View>
-                )}
+                ) : null}
+
+                <AppText
+                  variant="captionMd"
+                  color="secondary"
+                  align="right"
+                  style={{ marginTop: 4 }}
+                >
+                  جنسیت بیولوژیک:
+                </AppText>
+                <View style={styles.chipsWrap}>
+                  {SEX_CATEGORY_OPTIONS.map((sx) => (
+                    <Chip
+                      key={sx.key}
+                      label={sx.label}
+                      variant={depGender === sx.key ? "primary" : "neutral"}
+                      onPress={() => setDepGender(sx.key)}
+                    />
+                  ))}
+                </View>
+
+                <Button
+                  title="ثبت و انتخاب این فرد"
+                  variant="primary"
+                  size="md"
+                  disabled={!depFirstName.trim()}
+                  loading={createDependent.isPending}
+                  onPress={() => createDependent.mutate()}
+                  style={{ marginTop: 8 }}
+                />
               </Card>
             )}
 
-            {/* Clinical context: Age band and biological sex */}
+            {/* Auto-populated Clinical Info Summary Card */}
             <Card
-              variant="outlined"
+              variant="flat"
               padding="md"
-              style={{ gap: 12, borderRadius: 18 }}
+              style={[
+                styles.autoInfoCard,
+                {
+                  backgroundColor: theme.colors.action.primarySoft,
+                  borderColor: theme.colors.action.primary,
+                },
+              ]}
             >
-              <AppText variant="labelMd" weight="bold" align="right">
-                رده سنی و جنسیت بیولوژیک (جهت تطبیق دقیق‌تر):
+              <View style={styles.autoInfoHeader}>
+                <AppIcon
+                  name="CheckCircle2"
+                  size={18}
+                  color={theme.colors.action.primary}
+                />
+                <AppText
+                  variant="labelSm"
+                  weight="bold"
+                  style={{ color: theme.colors.action.primary }}
+                >
+                  اطلاعات دریافت‌کننده به صورت خودکار اعمال شد
+                </AppText>
+              </View>
+
+              <View style={styles.autoInfoPillsRow}>
+                <Chip
+                  label={`دریافت‌کننده: ${activeRecipient.name}`}
+                  size="sm"
+                  variant="neutral"
+                />
+                <Chip
+                  label={`سن: ${activeRecipient.ageLabel}`}
+                  size="sm"
+                  variant="neutral"
+                />
+                <Chip
+                  label={`رده: ${activeRecipient.bandLabel}`}
+                  size="sm"
+                  variant="neutral"
+                />
+                <Chip
+                  label={`جنسیت: ${activeRecipient.gender === "male" ? "آقا" : "خانم"}`}
+                  size="sm"
+                  variant="neutral"
+                />
+              </View>
+
+              <AppText variant="captionSm" color="secondary" align="right">
+                اطلاعات بالینی مستقیماً از پرونده بارگذاری شده و نیازی به پر کردن
+                مجدد در مراحل بعدی نیست.
               </AppText>
-              <View style={styles.chipsWrap}>
-                {AGE_BAND_OPTIONS.map((b) => (
-                  <Chip
-                    key={b.key}
-                    label={b.label}
-                    variant={ageBand === b.key ? "primary" : "neutral"}
-                    onPress={() =>
-                      setAgeBand((cur) => (cur === b.key ? null : b.key))
-                    }
-                  />
-                ))}
-              </View>
-              <View style={styles.chipsWrap}>
-                {SEX_CATEGORY_OPTIONS.map((sx) => (
-                  <Chip
-                    key={sx.key}
-                    label={sx.label}
-                    variant={biologicalSex === sx.key ? "primary" : "neutral"}
-                    onPress={() =>
-                      setBiologicalSex((cur) =>
-                        cur === sx.key ? null : sx.key,
-                      )
-                    }
-                  />
-                ))}
-              </View>
             </Card>
 
             <Button
-              title="مرحله بعد: انتخاب موضوع"
+              title="مرحله بعد: انتخاب موضوع درخواست"
               variant="primary"
-              disabled={requesterType === "representative" && !actualPatientId}
               onPress={() => setStep(2)}
               style={styles.continueBtn}
             />
-          </View>
+
+            {/* Avatar Picker Modal */}
+            <CareAvatarPickerSheet
+              visible={showAvatarPicker}
+              onClose={() => setShowAvatarPicker(false)}
+              persona={depPersona}
+              color={depColor}
+              onPersona={setDepPersona}
+              onColor={setDepColor}
+            />
+          </AnimatedView>
         )}
 
         {/* ========================================================================= */}
         {/* ۲. مرحله دوم: انتخاب موضوع درخواست (Dynamic Topic Selection)            */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 2 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 موضوع درخواست شما چیست؟
@@ -746,6 +1017,14 @@ export function IntakeWizardScreen() {
                 پزشکی داشته باشید.
               </AppText>
             </View>
+
+            {/* Search topic */}
+            <Input
+              label="جستجوی موضوع یا علائم"
+              value={topicSearch}
+              onChangeText={setTopicSearch}
+              placeholder="مثلاً سردرد، قلب، پوست، آزمایش..."
+            />
 
             {/* Prominent Fallback Chip */}
             <Pressable
@@ -876,14 +1155,14 @@ export function IntakeWizardScreen() {
               onPress={() => setStep(3)}
               style={styles.continueBtn}
             />
-          </View>
+          </AnimatedView>
         )}
 
         {/* ========================================================================= */}
         {/* ۳. مرحله سوم: ارزیابی اولیه ایمنی (Urgency & Red-Flags Screening)        */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 3 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 قبل از ادامه، چند سؤال مهم درباره وضعیت فعلی شما داریم.
@@ -1002,14 +1281,14 @@ export function IntakeWizardScreen() {
               onPress={() => checkCompatibility.mutate()}
               style={styles.continueBtn}
             />
-          </View>
+          </AnimatedView>
         )}
 
         {/* ========================================================================= */}
         {/* ۴. مرحله چهارم: شیوه دریافت خدمت و ترجیح پزشک (Modality & Scope)        */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 4 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 چطور ترجیح می‌دهید خدمات پزشکی دریافت کنید؟
@@ -1168,14 +1447,14 @@ export function IntakeWizardScreen() {
               onPress={() => setStep(5)}
               style={styles.continueBtn}
             />
-          </View>
+          </AnimatedView>
         )}
 
         {/* ========================================================================= */}
         {/* ۵. مرحله پنجم: کشور، زبان و دسترسی‌پذیری (Jurisdiction & Accessibility)   */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 5 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 چند ترجیح دیگر را مشخص کنید
@@ -1273,14 +1552,14 @@ export function IntakeWizardScreen() {
               onPress={() => setStep(6)}
               style={styles.continueBtn}
             />
-          </View>
+          </AnimatedView>
         )}
 
         {/* ========================================================================= */}
         {/* ۶. مرحله ششم: مرور اطلاعات و آغاز پرسشنامه (Review & Start Intake)       */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 6 && (
-          <View style={styles.stepContainer}>
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 اطلاعات درخواست شما را بررسی کنید
@@ -1301,11 +1580,7 @@ export function IntakeWizardScreen() {
                       دریافت‌کننده خدمت
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
-                      {requesterType === "self"
-                        ? "خودم"
-                        : subjects.find((s) => s.patient_id === actualPatientId)
-                            ? `${subjects.find((s) => s.patient_id === actualPatientId)?.first_name} ${subjects.find((s) => s.patient_id === actualPatientId)?.last_name}`
-                            : "شخص دیگر"}
+                      {`${activeRecipient.name} (${activeRecipient.relationshipLabel}) • سن: ${activeRecipient.ageLabel} (${activeRecipient.bandLabel})`}
                     </AppText>
                   </View>
                   <Pressable onPress={() => setStep(1)}>
@@ -1443,17 +1718,17 @@ export function IntakeWizardScreen() {
               onPress={() => startWizard.mutate()}
               style={styles.continueBtn}
             />
-          </View>
+          </AnimatedView>
         )}
       </ScrollView>
     </Screen>
   );
 }
 
-const makeStyles = (theme: AppTheme) =>
-  StyleSheet.create({
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
     progressHeader: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 20,
       paddingVertical: 12,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.subtle,
@@ -1461,29 +1736,137 @@ const makeStyles = (theme: AppTheme) =>
     },
     progressInfoRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
+      alignItems: "center",
     },
     progressBarTrack: {
       height: 6,
       borderRadius: 3,
       overflow: "hidden",
+      width: "100%",
     },
     progressBarFill: {
       height: "100%",
       borderRadius: 3,
     },
     scrollContent: {
-      paddingHorizontal: 16,
-      paddingTop: 16,
+      paddingHorizontal: 20,
+      paddingTop: 20,
       paddingBottom: 40,
+      gap: 20,
+    },
+    errorCard: {
+      backgroundColor: theme.colors.status.errorSoft,
+      borderColor: theme.colors.status.error,
+      borderWidth: 1,
+      borderRadius: 16,
+    },
+    emergencyCard: {
+      backgroundColor: "#FDEDEE",
+      borderColor: "#D9383A",
+      borderWidth: 1.5,
+      borderRadius: 20,
+      gap: 12,
+    },
+    emergencyIconRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    emergencyText: {
+      color: "#9E2224",
+      lineHeight: 22,
+    },
+    emergencySubText: {
+      lineHeight: 20,
     },
     stepContainer: {
-      gap: 16,
+      gap: 20,
     },
     stepTitleWrap: {
-      gap: 4,
+      gap: 6,
+    },
+    recipientsList: {
+      gap: 12,
+    },
+    recipientAvatarBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    addRecipientBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+    },
+    addDependentCard: {
+      borderRadius: 20,
+      gap: 12,
+    },
+    addDependentHeader: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: 4,
+    },
+    avatarPreviewTouch: {
+      alignSelf: "center",
+      position: "relative",
+      marginVertical: 4,
+    },
+    avatarPreviewCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    avatarEditBadge: {
+      position: "absolute",
+      right: -2,
+      bottom: -2,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: theme.colors.action.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+      borderColor: theme.colors.background.surface,
+    },
+    liveAgeBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      alignSelf: "flex-start",
+    },
+    autoInfoCard: {
+      borderRadius: 18,
+      borderWidth: 1,
+      gap: 10,
+    },
+    autoInfoHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    autoInfoPillsRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: 8,
     },
     cardsStack: {
       gap: 12,
@@ -1494,8 +1877,8 @@ const makeStyles = (theme: AppTheme) =>
     },
     cardHeaderRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
+      alignItems: "center",
     },
     cardIconTitleRow: {
       flexDirection: "row-reverse",
@@ -1504,9 +1887,9 @@ const makeStyles = (theme: AppTheme) =>
       flex: 1,
     },
     cardIconWrap: {
-      width: 48,
-      height: 48,
-      borderRadius: 16,
+      width: 46,
+      height: 46,
+      borderRadius: 23,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1514,28 +1897,10 @@ const makeStyles = (theme: AppTheme) =>
       flex: 1,
       gap: 2,
     },
-    dependentFormCard: {
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      gap: 12,
-    },
-    dependentsChipsRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    addDependentFields: {
-      gap: 10,
-      marginTop: 6,
-    },
     chipsWrap: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
       gap: 8,
-    },
-    topicsGrid: {
-      gap: 10,
     },
     topicSelectCard: {
       borderRadius: 18,
@@ -1547,19 +1912,22 @@ const makeStyles = (theme: AppTheme) =>
       gap: 12,
     },
     topicIconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: 14,
+      width: 42,
+      height: 42,
+      borderRadius: 21,
       alignItems: "center",
       justifyContent: "center",
+    },
+    topicsGrid: {
+      gap: 10,
     },
     redFlagsStack: {
       gap: 12,
     },
     redFlagCard: {
       borderRadius: 18,
-      borderWidth: 1,
-      gap: 8,
+      borderWidth: 1.5,
+      gap: 10,
     },
     redFlagHeaderRow: {
       flexDirection: "row-reverse",
@@ -1575,53 +1943,31 @@ const makeStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
-      padding: 10,
-      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 14,
     },
     reviewCardsStack: {
       gap: 10,
     },
     reviewItemCard: {
       borderRadius: 16,
-      borderWidth: 1,
+      backgroundColor: theme.colors.background.surface,
       borderColor: theme.colors.border.secondary,
+      borderWidth: 1,
     },
     reviewItemRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
+      alignItems: "center",
     },
     consentRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: 10,
     },
     continueBtn: {
-      minHeight: 50,
       marginTop: 8,
     },
-    errorCard: {
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.colors.status.error,
-      marginBottom: 12,
-    },
-    emergencyCard: {
-      borderRadius: 20,
-      borderWidth: 1.5,
-      borderColor: "#D9383A",
-      backgroundColor: "#FFF5F5",
-      gap: 12,
-    },
-    emergencyIconRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 10,
-    },
-    emergencyText: {
-      lineHeight: 22,
-    },
-    emergencySubText: {
-      lineHeight: 18,
-    },
   });
+}

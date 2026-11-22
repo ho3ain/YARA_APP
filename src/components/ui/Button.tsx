@@ -7,6 +7,13 @@ import type {
   ViewStyle,
 } from "react-native";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { useMotion } from "@/src/lib/motion/accessibility";
 import { AppIcon, IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
@@ -56,10 +63,14 @@ export function Button({
   style,
   textStyle,
   onPress,
+  onPressIn,
+  onPressOut,
   ...props
 }: ButtonProps) {
   const theme = useAppTheme();
+  const motion = useMotion();
   const [focused, setFocused] = React.useState(false);
+  const pressed = useSharedValue(0);
 
   const isDisabled = disabled || loading || success;
 
@@ -103,8 +114,6 @@ export function Button({
         };
 
       case "ghost":
-        // P0 §14: tertiary/ghost text is the brand primary (light #174A46 /
-        // dark #8FD3B5) — a quiet action still reads as brand action.
         return {
           backgroundColor: "transparent",
           borderColor: "transparent",
@@ -133,9 +142,6 @@ export function Button({
 
   const variantStyle = getVariantStyle();
 
-  // P1-6 §3.4 — explicit state matrix. Focus gets the semantic focus border
-  // (visible with hardware keyboards / TV; a no-op for pure touch) and is
-  // suppressed for non-interactive states.
   const focusOutline: ViewStyle | null =
     focused && !isDisabled && variant !== "primary"
       ? { borderColor: theme.colors.border.focus }
@@ -143,19 +149,50 @@ export function Button({
 
   const contentOpacity = loading ? 0 : 1;
 
+  const fastDuration = motion.duration("fast");
+  const reducedMotion = motion.reduced;
+  const pressedOpacity = motion.pressed.opacity;
+  const pressedScale = motion.pressed.scale;
+
+  const animatedPressStyle = useAnimatedStyle(() => {
+    const isPressed = pressed.value === 1 && !isDisabled;
+    const targetScale = isPressed && !reducedMotion ? pressedScale : 1;
+    const targetOpacity = isDisabled ? 0.5 : isPressed ? pressedOpacity : 1;
+
+    return {
+      opacity: withTiming(targetOpacity, { duration: fastDuration }),
+      transform: [
+        {
+          scale: withSpring(targetScale, {
+            damping: 38,
+            stiffness: 360,
+            mass: 1,
+          }),
+        },
+      ],
+    };
+  });
+
   return (
     <Pressable
       {...props}
       onPress={onPress}
+      onPressIn={(event) => {
+        if (!isDisabled) {
+          pressed.value = 1;
+        }
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        pressed.value = 0;
+        onPressOut?.(event);
+      }}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? title}
       accessibilityState={{
         disabled: isDisabled,
         busy: loading,
-        // `selected` carries the success state to screen readers ("selected"
-        // is the closest supported boolean; combined with busy=false and the
-        // spoken label it reads as a completed action).
         ...(success ? { selected: true } : {}),
       }}
       onFocus={(event) => {
@@ -166,103 +203,97 @@ export function Button({
         setFocused(false);
         props.onBlur?.(event);
       }}
-      style={({ pressed }) => [
-        {
-          borderRadius: theme.radius.lg,
-          borderWidth: variant === "ghost" ? 0 : 1,
-          justifyContent: "center",
-          alignItems: "center",
-          flexDirection: "row",
-          alignSelf: fullWidth ? "stretch" : "auto",
-          // Pressed feedback ONLY when the button is truly interactive —
-          // a disabled/loading/success button must never react to touch.
-          opacity: isDisabled ? 0.5 : pressed ? theme.motion.pressed.opacity : 1,
-          backgroundColor: variantStyle.backgroundColor,
-          borderColor: variantStyle.borderColor,
-        },
-        focusOutline,
-        sizeMap[size],
-        style,
-      ]}
+      style={{ alignSelf: fullWidth ? "stretch" : "auto" }}
     >
-      {/* Structurally stable content (P1 §3.5): label + icons stay mounted so
-          loading/success never shift the button's size; only their opacity
-          changes. The indicator/check is centered on top. */}
-      <View style={{ flexDirection: "row", alignItems: "center", opacity: contentOpacity }}>
-        {leftIcon ? (
-          <View style={{ marginEnd: theme.spacing[8] }}>
-            <AppIcon
-              name={leftIcon}
-              size={iconSizeMap[size]}
-              color={variantStyle.textColor}
-            />
-          </View>
-        ) : null}
+      <Animated.View
+        style={[
+          {
+            borderRadius: theme.radius.lg,
+            borderWidth: variant === "ghost" ? 0 : 1,
+            justifyContent: "center",
+            alignItems: "center",
+            flexDirection: "row",
+            backgroundColor: variantStyle.backgroundColor,
+            borderColor: variantStyle.borderColor,
+          },
+          focusOutline,
+          sizeMap[size],
+          style,
+          animatedPressStyle,
+        ]}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", opacity: contentOpacity }}>
+          {leftIcon ? (
+            <View style={{ marginEnd: theme.spacing[8] }}>
+              <AppIcon
+                name={leftIcon}
+                size={iconSizeMap[size]}
+                color={variantStyle.textColor}
+              />
+            </View>
+          ) : null}
 
-        <AppText
-          variant={size === "sm" ? "labelMd" : "labelLg"}
-          style={[
-            {
-              color: variantStyle.textColor,
-            },
-            textStyle,
-          ]}
-        >
-          {title}
-        </AppText>
+          <AppText
+            variant={size === "sm" ? "labelMd" : "labelLg"}
+            style={[
+              {
+                color: variantStyle.textColor,
+              },
+              textStyle,
+            ]}
+          >
+            {title}
+          </AppText>
 
-        {rightIcon ? (
-          <View style={{ marginStart: theme.spacing[8] }}>
-            <AppIcon
-              name={rightIcon}
-              size={iconSizeMap[size]}
-              color={variantStyle.textColor}
-            />
-          </View>
-        ) : null}
-      </View>
+          {rightIcon ? (
+            <View style={{ marginStart: theme.spacing[8] }}>
+              <AppIcon
+                name={rightIcon}
+                size={iconSizeMap[size]}
+                color={variantStyle.textColor}
+              />
+            </View>
+          ) : null}
+        </View>
 
-      {loading ? (
-        <View
-          pointerEvents="none"
-          style={{
-            ...({
+        {loading ? (
+          <View
+            pointerEvents="none"
+            style={{
               position: "absolute",
               top: 0,
               bottom: 0,
               left: 0,
               right: 0,
-            } as ViewStyle),
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ActivityIndicator color={variantStyle.indicatorColor} />
-        </View>
-      ) : null}
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ActivityIndicator color={variantStyle.indicatorColor} />
+          </View>
+        ) : null}
 
-      {success && !loading ? (
-        <View
-          pointerEvents="none"
-          style={{
-            ...({
+        {success && !loading ? (
+          <View
+            pointerEvents="none"
+            style={{
               position: "absolute",
               top: 0,
               bottom: 0,
               left: 0,
               right: 0,
-            } as ViewStyle),
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <AppIcon
-            name="CircleCheck"
-            size={iconSizeMap[size]}
-            color={variantStyle.textColor}
-          />
-        </View>
-      ) : null}
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <AppIcon
+              name="CircleCheck"
+              size={iconSizeMap[size]}
+              color={variantStyle.textColor}
+            />
+          </View>
+        ) : null}
+      </Animated.View>
     </Pressable>
   );
 }

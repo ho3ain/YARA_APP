@@ -6,6 +6,9 @@ import { nativeStackScreenOptions } from "./screenOptions";
 export function useNativeStackScreenOptions(): NativeStackNavigationOptions {
   const theme = useAppTheme();
   const reduced = (theme.motion.normal as number) === 0;
-  return { ...nativeStackScreenOptions, animation: reduced ? "none" : "slide_from_right", animationDuration: reduced ? 0 : theme.motion.duration.emphasized };
+  return {
+    ...nativeStackScreenOptions,
+    animation: reduced ? "none" : "slide_from_right",
+    animationDuration: reduced ? 0 : 280,
+  };
 }
-
