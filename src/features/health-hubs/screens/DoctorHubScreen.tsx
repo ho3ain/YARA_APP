@@ -617,29 +617,10 @@ function DoctorHubBody({ navigation }: Props) {
         {/* ۵. سکشن جست‌وجو بر اساس تخصص (Popular Specialties Grid)                   */}
         {/* ========================================================================= */}
         <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionHeaderWrap}>
-              <AppText variant="headingSm" weight="bold" align="right">
-                جست‌وجو بر اساس تخصص
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                تخصص موردنظر خود را انتخاب کنید و پزشکان مرتبط را ببینید.
-              </AppText>
-            </View>
-            <Pressable
-              onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
-              accessibilityRole="button"
-              accessibilityLabel="مشاهده همه تخصص‌ها"
-              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
-            >
-              <AppText
-                variant="labelSm"
-                weight="bold"
-                style={{ color: theme.colors.action.primary }}
-              >
-                همهٔ تخصص‌ها
-              </AppText>
-            </Pressable>
+          <View style={styles.sectionHeaderWrap}>
+            <AppText variant="headingSm" weight="bold" align="right">
+              جست‌وجو بر اساس تخصص
+            </AppText>
           </View>
 
           <View style={styles.specialties6Grid}>
@@ -682,6 +663,16 @@ function DoctorHubBody({ navigation }: Props) {
               </Pressable>
             ))}
           </View>
+
+          {/* All Specialties Button at the Bottom of Section 5 */}
+          <Button
+            title="مشاهده همهٔ تخصص‌های پزشکی (۲۴+)"
+            variant="outline"
+            size="md"
+            fullWidth
+            onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
+            style={{ marginTop: 8 }}
+          />
         </View>
 
         {/* ========================================================================= */}
@@ -692,9 +683,6 @@ function DoctorHubBody({ navigation }: Props) {
             <View style={styles.sectionHeaderWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 پیشنهادهایی برای شما
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                بر اساس فعالیت شما در یارا، ممکن است این گزینه‌ها برایتان مفید باشند.
               </AppText>
             </View>
 
@@ -759,9 +747,6 @@ function DoctorHubBody({ navigation }: Props) {
             <View style={styles.sectionHeaderWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
                 پزشکان یارا
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                پزشکان تأییدشده را بررسی کنید و پزشک موردنظر خود را انتخاب کنید.
               </AppText>
             </View>
 
@@ -882,9 +867,6 @@ function DoctorHubBody({ navigation }: Props) {
             <AppText variant="headingSm" weight="bold" align="right">
               برنامه‌های سلامت یارا
             </AppText>
-            <AppText variant="captionMd" color="secondary" align="right">
-              اطلاعات و برنامه‌های کاربردی برای مراقبت بهتر از سلامت شما.
-            </AppText>
           </View>
 
           <View style={styles.campaignsStack}>
@@ -943,9 +925,6 @@ function DoctorHubBody({ navigation }: Props) {
           <View style={styles.sectionHeaderWrap}>
             <AppText variant="headingSm" weight="bold" align="right">
               تجربه کاربران یارا
-            </AppText>
-            <AppText variant="captionMd" color="secondary" align="right">
-              تجربه افرادی که از خدمات یارا استفاده کرده‌اند.
             </AppText>
           </View>
 
