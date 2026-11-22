@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { HubOptionPicker, type PickerKind } from "./HubOptionPicker";
 import { IconButton } from "@/src/components/ui/IconButton";
