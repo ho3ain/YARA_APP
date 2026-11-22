@@ -5,7 +5,14 @@ import { Pressable, View } from "react-native";
 import { AppIcon, IconName } from "./AppIcon";
 import { AppText } from "./AppText";
 
-export type ChipVariant = "success" | "warning" | "error" | "info" | "neutral";
+export type ChipVariant =
+  | "primary"
+  | "brand"
+  | "success"
+  | "warning"
+  | "error"
+  | "info"
+  | "neutral";
 export type ChipSize = "sm" | "md";
 
 type ChipProps = {
@@ -40,6 +47,14 @@ export function Chip({
     ChipVariant,
     { backgroundColor: string; color: string }
   > = {
+    primary: {
+      backgroundColor: theme.colors.action.primarySoft,
+      color: theme.colors.action.primary,
+    },
+    brand: {
+      backgroundColor: theme.colors.action.primarySoft,
+      color: theme.colors.action.primary,
+    },
     success: {
       backgroundColor: theme.colors.status.successSoft,
       color: theme.colors.status.successText,
@@ -73,7 +88,12 @@ export function Chip({
     },
   };
 
-  const selectedColors = colorMap[variant];
+  const selectedColors =
+    colorMap[variant as ChipVariant] ??
+    colorMap.info ?? {
+      backgroundColor: theme.colors.action.primarySoft,
+      color: theme.colors.action.primary,
+    };
 
   const chrome = [
     {
