@@ -38,6 +38,7 @@ import {
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
 import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
+import { ForYouHubSection } from "@/src/features/for-you";
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
@@ -676,68 +677,17 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۶. سکشن پیشنهادهای مرتبط با شما (Smart Explainable Suggestions - Cond.)   */}
+        {/* ۶. سکشن پیشرفته پیشنهادهای برای شما (Care Intelligence & For You Engine) */}
         {/* ========================================================================= */}
-        {smartSuggestions.length > 0 ? (
-          <View style={styles.sectionContainer}>
-            <View style={styles.sectionHeaderWrap}>
-              <AppText variant="headingSm" weight="bold" align="right">
-                پیشنهادهایی برای شما
-              </AppText>
-            </View>
-
-            <View style={styles.suggestionsStack}>
-              {smartSuggestions.map((sug) => (
-                <Pressable
-                  key={sug.id}
-                  onPress={sug.action}
-                  style={({ pressed }) => [
-                    styles.suggestionCard,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      borderColor: theme.colors.border.secondary,
-                      ...theme.shadows.xs,
-                    },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={styles.suggestionTopRow}>
-                    <View
-                      style={[
-                        styles.suggestionIconWrap,
-                        { backgroundColor: theme.colors.action.primarySoft },
-                      ]}
-                    >
-                      <AppIcon
-                        name={sug.icon}
-                        size={20}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
-                    <View style={styles.suggestionTextWrap}>
-                      <AppText
-                        variant="captionSm"
-                        weight="medium"
-                        style={{ color: theme.colors.action.primary }}
-                        align="right"
-                      >
-                        {sug.reason}
-                      </AppText>
-                      <AppText variant="bodySm" weight="bold" align="right">
-                        {sug.title}
-                      </AppText>
-                    </View>
-                    <AppIcon
-                      name="ChevronLeft"
-                      size={18}
-                      color={theme.colors.action.primary}
-                    />
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : null}
+        <ForYouHubSection
+          availableDoctors={doctorDirectory.data?.pages.flatMap((p) => p.items) ?? []}
+          recentDoctorProfiles={recent.items}
+          currentSearchSpecialty={filters.specialty}
+          resumeCase={resumeCase}
+          onNavigateArea={(spec) => openDoctorArea(spec)}
+          onNavigateDoctor={(docId) => openHubProfile(docId)}
+          onNavigateAction={(actionId, params) => openHubAction(actionId as any, params)}
+        />
 
         {/* ========================================================================= */}
         {/* ۷. سکشن پزشکان یارا (Yara Doctors Showcase & Sort Tabs)                   */}
