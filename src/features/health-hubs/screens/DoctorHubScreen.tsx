@@ -680,7 +680,7 @@ function DoctorHubBody({ navigation }: Props) {
         {/* ۶. سکشن پیشرفته پیشنهادهای برای شما (Care Intelligence & For You Engine) */}
         {/* ========================================================================= */}
         <ForYouHubSection
-          availableDoctors={doctorDirectory.data?.pages.flatMap((p) => p.items) ?? []}
+          availableDoctors={publicDoctors}
           recentDoctorProfiles={recent.items}
           currentSearchSpecialty={filters.specialty}
           resumeCase={resumeCase}
