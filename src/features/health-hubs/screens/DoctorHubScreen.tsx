@@ -722,9 +722,8 @@ function DoctorHubBody({ navigation }: Props) {
                     <View style={styles.doctorTableTopRow}>
                       <View style={styles.doctorAvatarWithStatus}>
                         <ProfessionalAvatar
-                          uri={professionalMediaUri(profile.avatar_url)}
+                          profile={profile}
                           size={54}
-                          role={profile.role}
                         />
                         <View
                           style={[
@@ -868,9 +867,8 @@ function DoctorHubBody({ navigation }: Props) {
                   ]}
                 >
                   <ProfessionalAvatar
-                    uri={professionalMediaUri(profile.avatar_url)}
+                    profile={profile}
                     size={46}
-                    role={profile.role}
                   />
                   <AppText
                     variant="captionSm"

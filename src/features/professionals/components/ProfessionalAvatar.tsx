@@ -5,17 +5,37 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { professionalMediaUri } from "../api";
 import type { PublicProfessional } from "../types";
 
+export type ProfessionalAvatarProps = {
+  profile?: PublicProfessional | null;
+  uri?: string | null;
+  role?: "doctor" | "pharmacist" | string;
+  displayName?: string;
+  size?: number;
+  large?: boolean;
+};
+
 export function ProfessionalAvatar({
   profile,
+  uri: directUri,
+  role: directRole,
+  displayName: directDisplayName,
+  size: directSize,
   large = false,
-}: {
-  profile: PublicProfessional;
-  large?: boolean;
-}) {
+}: ProfessionalAvatarProps) {
   const theme = useAppTheme();
   const [failed, setFailed] = useState<string | undefined>();
-  const uri = professionalMediaUri(profile.avatar_url);
-  const size = large ? 96 : 64;
+
+  // Determine avatar media URI safely
+  const resolvedUri = directUri !== undefined
+    ? directUri
+    : profile?.avatar_url
+      ? professionalMediaUri(profile.avatar_url)
+      : undefined;
+
+  const role = directRole || profile?.role || "doctor";
+  const displayName = directDisplayName || profile?.display_name || "متخصص";
+  const size = directSize ?? (large ? 96 : 56);
+
   return (
     <View
       style={{
@@ -23,27 +43,27 @@ export function ProfessionalAvatar({
         height: size,
         borderRadius: size / 2,
         overflow: "hidden",
-        borderWidth: theme.borders.thick,
-        borderColor: theme.colors.background.surface,
+        borderWidth: theme.borders.thin,
+        borderColor: theme.colors.border.secondary,
         backgroundColor: theme.colors.action.primarySoft,
         alignItems: "center",
         justifyContent: "center",
       }}
       accessible
-      accessibilityLabel={`عکس ${profile.display_name}`}
+      accessibilityLabel={`عکس ${displayName}`}
     >
-      {uri && failed !== uri ? (
+      {resolvedUri && failed !== resolvedUri ? (
         <Image
-          source={{ uri }}
+          source={{ uri: resolvedUri }}
           style={{ width: size, height: size }}
-          onError={() => setFailed(uri)}
+          onError={() => setFailed(resolvedUri)}
           accessible={false}
         />
       ) : (
         <AppIcon
-          name={profile.role === "doctor" ? "Stethoscope" : "Pill"}
-          size={large ? theme.icons.xl : theme.icons.lg}
-          color={theme.colors.health.primary}
+          name={role === "doctor" ? "Stethoscope" : "Pill"}
+          size={Math.round(size * 0.48)}
+          color={theme.colors.action.primary}
         />
       )}
     </View>
