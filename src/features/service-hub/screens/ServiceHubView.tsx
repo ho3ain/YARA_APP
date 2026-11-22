@@ -60,7 +60,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
   const { width } = useWindowDimensions();
   const suggestionWidth = Math.min(width, theme.layout.contentMaxWidth) * 0.7;
   const { scrollRef, onSectionLayout, scrollTo, open } = navigation;
-  const [allExpanded, setAllExpanded] = useState(false);
   const resume = useMemo(() => selectResumeCase(data.cases), [data.cases]);
   const subscription = data.subscription?.subscription;
   const active = subscription
@@ -96,15 +95,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
           />
         }
       >
-        {isConnected === false ? (
-          <View style={styles.notice} accessibilityRole="alert">
-            <AppText variant="captionMd" color="secondary" align="right">
-              آفلاین هستید؛ اطلاعات قبلی نمایش داده می‌شود. ادامهٔ خدمات آنلاین
-              به اتصال نیاز دارد.
-            </AppText>
-          </View>
-        ) : null}
-
         {/* 1 — One next step, before every discovery surface. */}
         <View testID="service-hub-resume" onLayout={onSectionLayout("resume")}>
           {data.isCasesLoading ? (
@@ -586,31 +576,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               onPress={() => openFeature("quick_help_center")}
             />
           </ProfileGroup>
-          {allExpanded ? (
-            <Button
-              title="بستن فهرست خدمات"
-              variant="ghost"
-              size="sm"
-              testID="service-hub-all-services-toggle"
-              onPress={() => setAllExpanded(false)}
-            />
-          ) : null}
-          {allExpanded ? (
-            <View testID="service-hub-all" onLayout={onSectionLayout("all")}>
-              <HubSectionTitle
-                title="همهٔ خدمات"
-                caption="وضعیت دسترسی هر خدمت مشخص شده است."
-              />
-              {SERVICE_HUB_FEATURES.map((feature) => (
-                <ServiceRow
-                  key={feature.id}
-                  feature={feature}
-                  onPress={() => open(feature)}
-                  testID={`all-${feature.id}`}
-                />
-              ))}
-            </View>
-          ) : null}
         </View>
         <Pressable
           testID="service-hub-support-button"

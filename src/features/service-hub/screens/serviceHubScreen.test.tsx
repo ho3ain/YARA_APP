@@ -144,27 +144,12 @@ describe("Services home", () => {
     );
   });
 
-  it("keeps all services behind progressive disclosure and unready items disabled", () => {
+  it("uses the top All Services link to navigate directly to the services catalog", () => {
     render(<ServiceHubScreen />);
     fireEvent.press(screen.getByTestId("service-hub-all-services-link"));
-    for (const id of [
-      "all_health_store",
-      "doctor_booking",
-      "pro_purchase_cta",
-    ]) {
-      const row = screen.getByTestId(`all-${id}`);
-      expect(row.props.accessibilityState).toMatchObject({ disabled: true });
-      expect(row.props.onPress).toBeUndefined();
-    }
-    expect(mockOpen).not.toHaveBeenCalled();
-  });
-
-  it("uses the top All Services link to reveal the catalog", () => {
-    render(<ServiceHubScreen />);
-    fireEvent.press(screen.getByTestId("service-hub-all-services-link"));
-    expect(screen.getByTestId("service-hub-all")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("service-hub-all-services-toggle"));
-    expect(screen.queryByTestId("service-hub-all")).toBeNull();
+    expect(mockOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "pharmacy_hub" }),
+    );
   });
 
   it("shows an honest empty state instead of a fake active chat", () => {

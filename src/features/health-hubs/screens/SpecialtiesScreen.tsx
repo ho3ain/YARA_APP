@@ -86,7 +86,7 @@ export function SpecialtiesScreen({ navigation }: Props) {
             <View
               style={[
                 styles.iconWrap,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon

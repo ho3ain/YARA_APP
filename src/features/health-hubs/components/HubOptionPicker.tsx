@@ -141,7 +141,7 @@ export function HubOptionPicker({
                   style={[
                     localStyles.popularChip,
                     isSelected && {
-                      backgroundColor: theme.colors.interactive.primarySubtle,
+                      backgroundColor: theme.colors.action.primarySoft,
                       borderColor: theme.colors.action.primary,
                     },
                   ]}
@@ -177,7 +177,7 @@ export function HubOptionPicker({
                     style={[
                       localStyles.popularChip,
                       isSelected && {
-                        backgroundColor: theme.colors.interactive.primarySubtle,
+                        backgroundColor: theme.colors.action.primarySoft,
                         borderColor: theme.colors.action.primary,
                       },
                     ]}
@@ -223,7 +223,7 @@ export function HubOptionPicker({
                 style={[
                   s.medicalRow,
                   isSelected && {
-                    backgroundColor: theme.colors.interactive.primarySubtle,
+                    backgroundColor: theme.colors.action.primarySoft,
                     borderColor: theme.colors.action.primary,
                   },
                 ]}

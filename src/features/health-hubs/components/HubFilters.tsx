@@ -164,7 +164,7 @@ export function HubFilters({
                   styles.filterBox,
                   {
                     backgroundColor: isActive
-                      ? theme.colors.interactive.primarySubtle
+                      ? theme.colors.action.primarySoft
                       : theme.colors.background.surface,
                     borderColor: isActive
                       ? theme.colors.action.primary
@@ -269,7 +269,7 @@ export function HubFilters({
                 style={[
                   styles.activeTagChip,
                   {
-                    backgroundColor: theme.colors.interactive.primarySubtle,
+                    backgroundColor: theme.colors.action.primarySoft,
                     borderColor: theme.colors.action.primary,
                   },
                 ]}

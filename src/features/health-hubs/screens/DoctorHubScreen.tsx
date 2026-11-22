@@ -113,7 +113,7 @@ function DoctorHubBody({ navigation }: Props) {
             <View
               style={[
                 localStyles.heroFeaturePill,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon
@@ -132,7 +132,7 @@ function DoctorHubBody({ navigation }: Props) {
             <View
               style={[
                 localStyles.heroFeaturePill,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon
@@ -151,7 +151,7 @@ function DoctorHubBody({ navigation }: Props) {
             <View
               style={[
                 localStyles.heroFeaturePill,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon
@@ -305,7 +305,7 @@ function DoctorHubBody({ navigation }: Props) {
             <View
               style={[
                 localStyles.cardIconWrap,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon
@@ -328,7 +328,7 @@ function DoctorHubBody({ navigation }: Props) {
                 <View
                   style={[
                     localStyles.tagBadge,
-                    { backgroundColor: theme.colors.interactive.primarySubtle },
+                    { backgroundColor: theme.colors.action.primarySoft },
                   ]}
                 >
                   <AppText
@@ -381,7 +381,7 @@ function DoctorHubBody({ navigation }: Props) {
             <View
               style={[
                 localStyles.serviceIconWrap,
-                { backgroundColor: theme.colors.interactive.primarySubtle },
+                { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
               <AppIcon
