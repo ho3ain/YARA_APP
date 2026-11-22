@@ -12,6 +12,7 @@ import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { SpecialtyIcon } from "@/src/components/ui/SpecialtyIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Chip } from "@/src/components/ui/Chip";
 import { SearchField } from "@/src/components/ui/SearchField";
@@ -664,9 +665,9 @@ function DoctorHubBody({ navigation }: Props) {
                     { backgroundColor: theme.colors.action.primarySoft },
                   ]}
                 >
-                  <AppIcon
-                    name={spec.icon}
-                    size={24}
+                  <SpecialtyIcon
+                    name={spec.name}
+                    size={28}
                     color={theme.colors.action.primary}
                   />
                 </View>

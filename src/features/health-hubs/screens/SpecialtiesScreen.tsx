@@ -14,6 +14,7 @@ import { openDoctorArea } from "../navigation";
 import { useHubStyles } from "../components/HubUI";
 import { MASTER_MEDICAL_SPECIALTIES } from "../data/iranLocationsAndSpecialties";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { SpecialtyIcon } from "@/src/components/ui/SpecialtyIcon";
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
@@ -89,9 +90,9 @@ export function SpecialtiesScreen({ navigation }: Props) {
                 { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
-              <AppIcon
-                name="Stethoscope"
-                size={20}
+              <SpecialtyIcon
+                name={item.label}
+                size={22}
                 color={theme.colors.action.primary}
               />
             </View>
