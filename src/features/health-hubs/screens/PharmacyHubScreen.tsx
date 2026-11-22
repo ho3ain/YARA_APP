@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { FlatList, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
@@ -8,6 +8,7 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { SearchField } from "@/src/components/ui/SearchField";
+import { Sheet } from "@/src/components/ui/Sheet";
 import { Routes } from "@/src/navigation/routes";
 import type { HealthHubsStackParamList } from "@/src/navigation/types";
 import {
@@ -23,6 +24,7 @@ import {
 } from "../hooks";
 import { openHubAction, openHubProfile } from "../navigation";
 import { HubFilters, type AppliedHubFilters } from "../components/HubFilters";
+import { HubOptionPicker } from "../components/HubOptionPicker";
 import {
   CampaignCard,
   HubEmpty,
@@ -39,35 +41,46 @@ import {
   RankingSection,
 } from "../components/FutureSections";
 import { MedicationReminderSection } from "../components/MedicationReminderSection";
+import type { MedicationReference } from "../api";
+
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
   typeof Routes.HealthHubs.Pharmacy
 >;
+
 export function PharmacyHubScreen(props: Props) {
   const { userId } = useHubIdentity();
-  return <PharmacyHubBody key={userId} {...props} />;
+  return <PharmacyHubBody key={userId ?? "guest"} {...props} />;
 }
+
 function PharmacyHubBody({ navigation }: Props) {
   const s = useHubStyles();
   const [search, setSearch] = useState("");
   const q = useDebouncedText(search);
   const [filters, setFilters] = useState<AppliedHubFilters>({});
   const [sheet, setSheet] = useState(false);
+
   const identity = useHubIdentity();
   const { isPatient, canReadCatalog } = identity;
   const actions = actionsForIdentity(PHARMACY_ACTIONS, identity);
   const hasSearch = Boolean(q || filters.brand);
   const query = useMedicationCatalog({ q, brand: filters.brand }, hasSearch);
-  const items = [
-    ...new Map(
-      (query.data?.pages.flatMap((page) => page.items) ?? []).map((item) => [
-        item.medication_id,
-        item,
-      ]),
-    ).values(),
-  ];
+
+  const items = useMemo(() => {
+    const rawPages = query.data?.pages ?? [];
+    const flatItems = rawPages.flatMap((page) => page?.items || []);
+    return [
+      ...new Map(
+        flatItems
+          .filter((item): item is MedicationReference => Boolean(item && item.medication_id))
+          .map((item) => [item.medication_id, item]),
+      ).values(),
+    ];
+  }, [query.data]);
+
   const unavailable = (id: string) => {
-    const section = PHARMACY_SECTIONS.find((section) => section.id === id)!;
+    const section = PHARMACY_SECTIONS.find((s) => s.id === id);
+    if (!section) return null;
     return (
       <HubEmpty
         icon={section.icon}
@@ -80,6 +93,7 @@ function PharmacyHubBody({ navigation }: Props) {
       />
     );
   };
+
   const content: Record<string, React.ReactNode> = {
     search: (
       <View style={s.stack}>
@@ -285,6 +299,7 @@ function PharmacyHubBody({ navigation }: Props) {
       </Card>
     ),
   };
+
   return (
     <Screen contentPadding={0}>
       <Header
@@ -307,6 +322,23 @@ function PharmacyHubBody({ navigation }: Props) {
         keyboardShouldPersistTaps="handled"
         testID="pharmacy-hub"
       />
+
+      {/* Brand Selection Bottom Sheet */}
+      <Sheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        title="انتخاب برند محصول"
+        titleAlign="center"
+      >
+        <HubOptionPicker
+          kind="brand"
+          value={filters.brand}
+          onSelect={(brand) => {
+            setFilters((prev) => ({ ...prev, brand }));
+            setSheet(false);
+          }}
+        />
+      </Sheet>
     </Screen>
   );
 }

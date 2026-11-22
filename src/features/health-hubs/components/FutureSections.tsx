@@ -80,7 +80,6 @@ export function RankingSection({
       resource.state === "empty" ||
       (resource.state === "ready" && !resource.items.length) ? (
         <View
-          role="table"
           testID="ranking-empty-table"
           accessibilityLabel={`جدول ${tab}؛ هنوز داده‌ای برای نمایش وجود ندارد`}
           style={s.emptyTable}
@@ -88,11 +87,10 @@ export function RankingSection({
           {[0, 1, 2].map((index) => (
             <View
               key={index}
-              role="row"
               testID={`ranking-empty-row-${index}`}
               style={[s.notice, s.emptyTableRow]}
             >
-              <View role="cell">
+              <View>
                 <AppText variant="captionMd" color="tertiary" align="center">
                   —
                 </AppText>

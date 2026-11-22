@@ -40,9 +40,10 @@ import {
   hubFeature,
   selectResumeCase,
 } from "../utils/serviceHubPresentation";
-
-const doctorImage = require("../../../../assets/images/support-doctor.png");
-const pharmacistImage = require("../../../../assets/images/support-pharmacist.png");
+import {
+  DoctorSpecialistSvg,
+  PharmacistSpecialistSvg,
+} from "@/src/components/illustrations";
 
 type Props = {
   data: ServiceHubData;
@@ -277,12 +278,9 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               accessibilityLabel="ورود به خدمات پزشک"
               onPress={() => openFeature("doctor_hub")}
             >
-              <Image
-                source={doctorImage}
-                style={styles.portrait}
-                resizeMode="contain"
-                accessible={false}
-              />
+              <View style={styles.portraitWrap}>
+                <DoctorSpecialistSvg size={96} />
+              </View>
               <AppText variant="bodyMd" weight="bold" align="right">
                 خدمات پزشک
               </AppText>
@@ -313,12 +311,9 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               ]}
               onPress={() => openFeature("pharmacy_hub")}
             >
-              <Image
-                source={pharmacistImage}
-                style={styles.portrait}
-                resizeMode="contain"
-                accessible={false}
-              />
+              <View style={styles.portraitWrap}>
+                <PharmacistSpecialistSvg size={96} />
+              </View>
               <AppText variant="bodyMd" weight="bold" align="right">
                 خدمات داروساز
               </AppText>
@@ -701,6 +696,12 @@ function makeStyles(theme: AppTheme) {
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
+    },
+    portraitWrap: {
+      width: "100%",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: theme.spacing.xs,
     },
     portrait: {
       width: "100%",

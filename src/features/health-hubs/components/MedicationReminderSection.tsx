@@ -3,23 +3,29 @@ import {
   useLocalMedicationReminderStore,
   selectLocalMedicationReminders,
 } from "@/src/features/reminder/local/localMedicationReminderStore";
+import { toPersianDigits } from "@/src/utils/digits";
 import { useHubIdentity } from "../hooks";
 import { openHubAction } from "../navigation";
 import { HubEmpty, HubFailure, HubSkeleton } from "./HubUI";
+
 export function MedicationReminderSection() {
   const { userId } = useHubIdentity();
   const records = useLocalMedicationReminderStore((s) => s.records);
   const hydrated = useLocalMedicationReminderStore((s) => s.hydrated);
   const error = useLocalMedicationReminderStore((s) => s.hydrateError);
   const hydrate = useLocalMedicationReminderStore((s) => s.hydrate);
+
   useEffect(() => {
     if (userId) void hydrate();
   }, [hydrate, userId]);
+
   const reminders = useMemo(
     () => selectLocalMedicationReminders(records, userId),
     [records, userId],
   );
+
   if (userId && !hydrated && !error) return <HubSkeleton count={1} />;
+
   if (error)
     return (
       <HubFailure
@@ -33,12 +39,13 @@ export function MedicationReminderSection() {
         }}
       />
     );
+
   return (
     <HubEmpty
       icon="BellRing"
       title={
         reminders.length
-          ? `${new Intl.NumberFormat("fa-IR").format(reminders.length)} یادآوری دارویی روی این دستگاه`
+          ? `${toPersianDigits(reminders.length)} یادآوری دارویی روی این دستگاه`
           : "زمان مصرف داروهایتان را مدیریت کنید"
       }
       message={
