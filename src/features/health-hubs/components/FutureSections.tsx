@@ -1,10 +1,13 @@
 /** Render-only slots for the explicitly deferred epics; no selectors, rules or requests. */
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { Chip } from "@/src/components/ui/Chip";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { professionalMediaUri } from "@/src/features/professionals/api";
 import type { PublicProfessional } from "@/src/features/professionals/types";
 import {
   DOCTOR_RANK_TABS,
@@ -173,39 +176,139 @@ export function ProductShowcase({
 export type AppointmentPresentation = {
   id: string;
   doctorName: string;
+  subtitle?: string;
+  avatarUrl?: string | null;
   dateLabel: string;
   timeLabel: string;
-  serviceLabel: string;
-  statusLabel: string;
+  serviceLabel?: string;
+  statusLabel?: string;
   onDetails?: () => void;
   operations?: { label: string; onPress: () => void }[];
 };
 export function AppointmentCard({ item }: { item: AppointmentPresentation }) {
-  const s = useHubStyles();
+  const theme = useAppTheme();
+  const uri = professionalMediaUri(item.avatarUrl ?? null);
+
   return (
-    <Card variant="outlined" style={s.stack}>
-      <AppText variant="bodyMd" weight="bold" align="right">
-        {item.doctorName}
-      </AppText>
-      <AppText variant="bodySm" align="right">
-        {[item.dateLabel, item.timeLabel, item.serviceLabel].join(" · ")}
-      </AppText>
-      <Chip label={item.statusLabel} size="sm" variant="neutral" />
-      <Button
-        title="جزئیات نوبت"
-        variant="outline"
-        disabled={!item.onDetails}
-        onPress={item.onDetails}
-      />
-      {item.operations?.map((op) => (
-        <Button
-          key={op.label}
-          title={op.label}
-          onPress={op.onPress}
-          variant="ghost"
+    <Pressable
+      onPress={item.onDetails}
+      accessibilityRole="button"
+      accessibilityLabel={`نوبت ${item.doctorName}`}
+      style={({ pressed }) => [
+        {
+          backgroundColor: theme.colors.background.surface,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: theme.colors.border.secondary,
+          padding: 16,
+          gap: 14,
+          ...theme.shadows.xs,
+        },
+        pressed && { opacity: 0.85 },
+      ]}
+    >
+      {/* Top Row: Doctor Avatar + Name/Institute + Teal Chevron */}
+      <View
+        style={{
+          flexDirection: "row-reverse",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row-reverse",
+            alignItems: "center",
+            gap: 12,
+            flex: 1,
+          }}
+        >
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              overflow: "hidden",
+              borderWidth: 1.5,
+              borderColor: theme.colors.border.secondary,
+              backgroundColor: theme.colors.action.primarySoft,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {uri ? (
+              <Image source={{ uri }} style={{ width: 48, height: 48 }} />
+            ) : (
+              <AppIcon
+                name="Stethoscope"
+                size={24}
+                color={theme.colors.action.primary}
+              />
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="bodyMd" weight="bold" align="right">
+              {item.doctorName}
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              {item.subtitle || item.serviceLabel || "کلینیک تخصصی سلامت یارا"}
+            </AppText>
+          </View>
+        </View>
+
+        <AppIcon
+          name="ChevronLeft"
+          size={20}
+          color={theme.colors.action.primary}
         />
-      ))}
-    </Card>
+      </View>
+
+      {/* Bottom Metadata: Time & Date */}
+      <View
+        style={{
+          flexDirection: "row-reverse",
+          alignItems: "center",
+          gap: 18,
+          paddingTop: 12,
+          borderTopWidth: 1,
+          borderTopColor: theme.colors.border.subtle,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row-reverse",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
+          <AppIcon
+            name="Clock"
+            size={16}
+            color={theme.colors.action.primary}
+          />
+          <AppText variant="captionSm" color="secondary" align="right">
+            {item.timeLabel}
+          </AppText>
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row-reverse",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
+          <AppIcon
+            name="Calendar"
+            size={16}
+            color={theme.colors.action.primary}
+          />
+          <AppText variant="captionSm" color="secondary" align="right">
+            {item.dateLabel}
+          </AppText>
+        </View>
+      </View>
+    </Pressable>
   );
 }
 export type OrderPresentation = {

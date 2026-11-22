@@ -56,7 +56,7 @@ function DoctorHubBody({ navigation }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const searchSectionY = useRef<number>(0);
 
-  // Active cases query for Section 2 (Conditional Care Continuation)
+  // Active cases query for Section 2 (Conditional Care Continuation / Upcoming Appointments)
   const caseListQuery = useQuery({
     queryKey: ["doctor-hub-cases", userId],
     queryFn: loadServiceHubCases,
@@ -238,7 +238,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۲. سکشن ادامه مراقبت و پیگیری‌های شما (Care Continuation - Conditional)  */}
+        {/* ۲. سکشن نوبت‌های پیش‌رو و ادامه مراقبت (Upcoming Appointments Style)     */}
         {/* ========================================================================= */}
         {resumeCase ? (
           <View style={styles.sectionContainer}>
@@ -251,7 +251,7 @@ function DoctorHubBody({ navigation }: Props) {
                   ]}
                 />
                 <AppText variant="headingSm" weight="bold" align="right">
-                  ادامه مراقبت شما
+                  نوبت‌های پیش‌رو
                 </AppText>
               </View>
               <Pressable
@@ -281,52 +281,89 @@ function DoctorHubBody({ navigation }: Props) {
                 );
               }}
               style={({ pressed }) => [
-                styles.resumeCard,
+                styles.appointmentBoxCard,
                 {
                   backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.action.primary,
+                  borderColor: theme.colors.border.secondary,
                   ...theme.shadows.xs,
                 },
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <View style={styles.resumeTopRow}>
-                <View
-                  style={[
-                    styles.resumeStatusBadge,
-                    { backgroundColor: theme.colors.action.primarySoft },
-                  ]}
-                >
-                  <AppText
-                    variant="captionSm"
-                    weight="bold"
-                    style={{ color: theme.colors.action.primary }}
+              {/* Top Row: Doctor Avatar + Name/Institute + Cyan/Teal Chevron */}
+              <View style={styles.appointmentTopRow}>
+                <View style={styles.appointmentDoctorInfoWrap}>
+                  <View
+                    style={[
+                      styles.appointmentAvatarWrap,
+                      {
+                        borderColor: theme.colors.border.secondary,
+                        backgroundColor: theme.colors.action.primarySoft,
+                      },
+                    ]}
                   >
-                    {resumeCase.title}
-                  </AppText>
+                    <AppIcon
+                      name="Stethoscope"
+                      size={24}
+                      color={theme.colors.action.primary}
+                    />
+                  </View>
+                  <View style={styles.appointmentDoctorTextColumn}>
+                    <AppText
+                      variant="bodyMd"
+                      weight="bold"
+                      align="right"
+                      style={styles.appointmentDoctorName}
+                    >
+                      {resumeCase.title || "دکتر متخصص یارا"}
+                    </AppText>
+                    <AppText
+                      variant="captionMd"
+                      color="secondary"
+                      align="right"
+                      style={styles.appointmentDoctorSubtitle}
+                    >
+                      {resumeCase.caption || "کلینیک تخصصی سلامت یارا"}
+                    </AppText>
+                  </View>
                 </View>
-                <AppText variant="captionMd" color="secondary">
-                  پرونده فعال
-                </AppText>
-              </View>
 
-              <AppText variant="bodySm" color="secondary" align="right">
-                {resumeCase.caption}
-              </AppText>
-
-              <View style={styles.resumeCtaRow}>
-                <AppText
-                  variant="labelSm"
-                  weight="bold"
-                  style={{ color: theme.colors.action.primary }}
-                >
-                  {resumeCase.cta}
-                </AppText>
+                {/* Sleek Forward Chevron */}
                 <AppIcon
                   name="ChevronLeft"
-                  size={16}
+                  size={20}
                   color={theme.colors.action.primary}
                 />
+              </View>
+
+              {/* Bottom Metadata: Time & Date */}
+              <View
+                style={[
+                  styles.appointmentMetaRow,
+                  { borderTopColor: theme.colors.border.subtle },
+                ]}
+              >
+                <View style={styles.appointmentMetaItem}>
+                  <AppIcon
+                    name="Clock"
+                    size={16}
+                    color={theme.colors.action.primary}
+                  />
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    ساعت ۱۱:۰۰ تا ۱۳:۰۰
+                  </AppText>
+                </View>
+
+                <View style={styles.appointmentMetaItem}>
+                  <AppIcon
+                    name="Calendar"
+                    size={16}
+                    color={theme.colors.action.primary}
+                  />
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    ۲۴ خرداد ۱۴۰۴
+                  </AppText>
+                </View>
               </View>
             </Pressable>
           </View>
@@ -629,27 +666,54 @@ const styles = StyleSheet.create({
     width: "100%",
     minHeight: 48,
   },
-  resumeCard: {
-    borderRadius: 18,
-    borderWidth: 1.2,
+  // Upcoming Appointment Style Box (Matching Image Specification)
+  appointmentBoxCard: {
+    borderRadius: 22,
+    borderWidth: 1,
     padding: 16,
-    gap: 10,
+    gap: 14,
   },
-  resumeTopRow: {
+  appointmentTopRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  resumeStatusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  resumeCtaRow: {
+  appointmentDoctorInfoWrap: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 4,
-    marginTop: 4,
+    gap: 12,
+    flex: 1,
+  },
+  appointmentAvatarWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    overflow: "hidden",
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  appointmentDoctorTextColumn: {
+    flex: 1,
+    gap: 3,
+  },
+  appointmentDoctorName: {
+    lineHeight: 22,
+  },
+  appointmentDoctorSubtitle: {
+    lineHeight: 18,
+  },
+  appointmentMetaRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 18,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  appointmentMetaItem: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
   },
   servicesGrid: {
     flexDirection: "row-reverse",
