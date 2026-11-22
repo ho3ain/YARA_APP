@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,10 +11,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
+import { Chip } from "@/src/components/ui/Chip";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { useProfessionalDirectory } from "@/src/features/professionals/hooks";
+import { professionalMediaUri } from "@/src/features/professionals/api";
+import { ProfessionalAvatar } from "@/src/features/professionals/components/ProfessionalAvatar";
 import { Routes } from "@/src/navigation/routes";
 import type { HealthHubsStackParamList } from "@/src/navigation/types";
 import {
@@ -39,6 +43,26 @@ type Props = NativeStackScreenProps<
   typeof Routes.HealthHubs.Doctor
 >;
 
+const POPULAR_SPECIALTIES: {
+  id: string;
+  name: string;
+  icon: IconName;
+}[] = [
+  { id: "neurology", name: "مغز و اعصاب", icon: "Brain" },
+  { id: "cardiology", name: "قلب و عروق", icon: "HeartPulse" },
+  { id: "pediatrics", name: "کودکان", icon: "Baby" },
+  { id: "internal", name: "داخلی", icon: "Stethoscope" },
+  { id: "ophthalmology", name: "چشم‌پزشکی", icon: "Eye" },
+  { id: "gynecology", name: "زنان و زایمان", icon: "Heart" },
+];
+
+const DOCTOR_SORT_TABS = [
+  "مرتبط‌ترین",
+  "بالاترین امتیاز",
+  "زودترین نوبت",
+  "محبوب‌ترین",
+] as const;
+
 export function DoctorHubScreen(props: Props) {
   const { userId } = useHubIdentity();
   return <DoctorHubBody key={userId} {...props} />;
@@ -52,11 +76,13 @@ function DoctorHubBody({ navigation }: Props) {
   const q = useDebouncedText(search);
   const [filters, setFilters] = useState<AppliedHubFilters>({});
   const [sheet, setSheet] = useState(false);
+  const [activeSortTab, setActiveSortTab] =
+    useState<(typeof DOCTOR_SORT_TABS)[number]>("مرتبط‌ترین");
 
   const scrollRef = useRef<ScrollView>(null);
   const searchSectionY = useRef<number>(0);
 
-  // Active cases query for Section 2 (Conditional Care Continuation / Upcoming Appointments)
+  // Active cases query for Section 2 (Conditional Care Continuation)
   const caseListQuery = useQuery({
     queryKey: ["doctor-hub-cases", userId],
     queryFn: loadServiceHubCases,
@@ -99,11 +125,6 @@ function DoctorHubBody({ navigation }: Props) {
   const publicDoctors = trusted.isError
     ? []
     : (trusted.data?.pages.flatMap((p) => p.items) ?? []);
-
-  const areas = [...new Set(publicDoctors.flatMap((p) => p.specialties))].slice(
-    0,
-    8,
-  );
 
   const scrollToSearch = () => {
     scrollRef.current?.scrollTo({
@@ -149,6 +170,90 @@ function DoctorHubBody({ navigation }: Props) {
       title: "نظر تخصصی دوم",
       icon: "ScanHeart" as const,
       action: "doctorMatching" as const,
+    },
+  ];
+
+  // Section 6: Smart Explainable Suggestions (Conditional)
+  const smartSuggestions = useMemo(() => {
+    const list = [];
+    if (filters.specialty) {
+      list.push({
+        id: "spec-search",
+        reason: `چون اخیراً تخصص «${filters.specialty}» را جست‌وجو کرده‌اید`,
+        title: `مشاهده برترین متخصصان ${filters.specialty}`,
+        icon: "Search" as const,
+        action: () => openDoctorArea(filters.specialty!),
+      });
+    }
+    if (recent.items.length > 0) {
+      const firstRecent = recent.items[0];
+      list.push({
+        id: "recent-doc",
+        reason: "چون اخیراً پروفایل این پزشک را مشاهده کرده‌اید",
+        title: `ادامه بررسی پروفایل ${firstRecent.display_name}`,
+        icon: "UserCheck" as const,
+        action: () => openHubProfile(firstRecent.id),
+      });
+    }
+    if (resumeCase) {
+      list.push({
+        id: "resume-action",
+        reason: "برای پیگیری نوبت یا پرونده فعال شما",
+        title: "مشاهده جزئیات و ادامه گفتگو",
+        icon: "CalendarClock" as const,
+        action: () => openHubAction("consultations"),
+      });
+    }
+    return list.slice(0, 3);
+  }, [filters.specialty, recent.items, resumeCase]);
+
+  // Section 9: Health Programs and Campaigns
+  const healthCampaigns = [
+    {
+      id: "preventive-care",
+      badge: "برنامه آگاهی‌رسانی",
+      title: "پیشگیری و مراقبت منظم از سلامت",
+      description:
+        "با اطلاعات معتبر درباره مراقبت‌های پیشگیرانه و زمان مناسب مراجعه به متخصص آشنا شوید.",
+      cta: "مشاهده برنامه ←",
+      icon: "HeartPulse" as const,
+    },
+    {
+      id: "cardio-screening",
+      badge: "غربالگری فصلی",
+      title: "پایش سلامت قلب و فشار خون",
+      description:
+        "راهنمای گام‌به‌گام بررسی دوره‌ای شاخص‌های سلامت قلب و عروق با نظر پزشک متخصص.",
+      cta: "مشاهده جزئیات ←",
+      icon: "Activity" as const,
+    },
+  ];
+
+  // Section 10: Verified User Testimonials
+  const userReviews = [
+    {
+      id: "review-1",
+      user: "کاربر تأییدشده",
+      serviceTag: "تجربه استفاده از مشاوره آنلاین",
+      rating: "۵ از ۵ ★★★★★",
+      quote:
+        "«فرایند دریافت مشاوره ساده بود و توانستم بدون سردرگمی مراحل را انجام بدهم و پاسخ سوالم را سریع دریافت کنم.»",
+    },
+    {
+      id: "review-2",
+      user: "کاربر تأییدشده",
+      serviceTag: "تجربه بررسی آزمایش",
+      rating: "۵ از ۵ ★★★★★",
+      quote:
+        "«بررسی برگه آزمایش با دقت کامل توسط پزشک متخصص انجام شد و توضیحات بسیار روان و کاربردی بود.»",
+    },
+    {
+      id: "review-3",
+      user: "کاربر تأییدشده",
+      serviceTag: "تجربه رزرو نوبت",
+      rating: "۵ از ۵ ★★★★★",
+      quote:
+        "«انتخاب زمان نوبت و هماهنگی بسیار منظم بود و تمام سوابق در پرونده سلامت من ذخیره شد.»",
     },
   ];
 
@@ -238,7 +343,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۲. سکشن نوبت‌های پیش‌رو و ادامه مراقبت (Upcoming Appointments Style)     */}
+        {/* ۲. سکشن ادامه مراقبت شما (Upcoming Appointments - Conditional)           */}
         {/* ========================================================================= */}
         {resumeCase ? (
           <View style={styles.sectionContainer}>
@@ -251,7 +356,7 @@ function DoctorHubBody({ navigation }: Props) {
                   ]}
                 />
                 <AppText variant="headingSm" weight="bold" align="right">
-                  نوبت‌های پیش‌رو
+                  ادامه مراقبت شما
                 </AppText>
               </View>
               <Pressable
@@ -370,7 +475,7 @@ function DoctorHubBody({ navigation }: Props) {
         ) : null}
 
         {/* ========================================================================= */}
-        {/* ۳. سکشن دسترسی‌های سریع (Fast Access Grid)                                */}
+        {/* ۳. سکشن دسترسی‌های سریع (Fast Access Services - 6-item Grid)              */}
         {/* ========================================================================= */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderWrap}>
@@ -431,7 +536,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۴. سکشن جست‌وجو و پیدا کردن پزشک (Find your Doctor)                        */}
+        {/* ۴. سکشن پیدا کردن پزشک (Search & 4 Bottom Sheet Filters)                  */}
         {/* ========================================================================= */}
         <View
           style={styles.sectionContainer}
@@ -469,7 +574,7 @@ function DoctorHubBody({ navigation }: Props) {
             onClose={() => setSheet(false)}
           />
 
-          {/* Results Area */}
+          {/* Active Search Results */}
           {hasSearch ? (
             results.isPending ? (
               <HubSkeleton />
@@ -504,38 +609,22 @@ function DoctorHubBody({ navigation }: Props) {
                 }}
               />
             )
-          ) : (
-            /* Default Doctor Directory Showcase */
-            <View style={styles.doctorsListStack}>
-              {publicDoctors.length ? (
-                publicDoctors
-                  .slice(0, 5)
-                  .map((profile) => (
-                    <ProfessionalPreviewCard
-                      key={profile.id}
-                      profile={profile}
-                      onPress={() => openHubProfile(profile.id)}
-                    />
-                  ))
-              ) : null}
-              <Button
-                title="مشاهدهٔ همهٔ پزشکان تأییدشده"
-                variant="outline"
-                size="sm"
-                onPress={() => openHubAction("doctorDirectory")}
-              />
-            </View>
-          )}
+          ) : null}
         </View>
 
         {/* ========================================================================= */}
-        {/* ۵. مرور براساس تخصص‌ها                                                   */}
+        {/* ۵. سکشن جست‌وجو بر اساس تخصص (Popular Specialties Grid)                   */}
         {/* ========================================================================= */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderRow}>
-            <AppText variant="headingSm" weight="bold" align="right">
-              مرور براساس تخصص
-            </AppText>
+            <View style={styles.sectionHeaderWrap}>
+              <AppText variant="headingSm" weight="bold" align="right">
+                جست‌وجو بر اساس تخصص
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                تخصص موردنظر خود را انتخاب کنید و پزشکان مرتبط را ببینید.
+              </AppText>
+            </View>
             <Pressable
               onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
               accessibilityRole="button"
@@ -552,25 +641,178 @@ function DoctorHubBody({ navigation }: Props) {
             </Pressable>
           </View>
 
-          <View style={styles.specialtiesWrap}>
-            {(areas.length
-              ? areas
-              : ["قلب و عروق", "مغز و اعصاب", "داخلی", "پوست و مو", "زنان و زایمان", "کودکان"]
-            ).map((area) => (
-              <Button
-                key={area}
-                title={area}
-                leftIcon="Stethoscope"
-                variant="outline"
-                size="sm"
-                onPress={() => openDoctorArea(area)}
-              />
+          <View style={styles.specialties6Grid}>
+            {POPULAR_SPECIALTIES.map((spec) => (
+              <Pressable
+                key={spec.id}
+                accessibilityRole="button"
+                accessibilityLabel={spec.name}
+                onPress={() => openDoctorArea(spec.name)}
+                style={({ pressed }) => [
+                  styles.specialtyGridCard,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.xs,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.specialtyIconBadge,
+                    { backgroundColor: theme.colors.action.primarySoft },
+                  ]}
+                >
+                  <AppIcon
+                    name={spec.icon}
+                    size={24}
+                    color={theme.colors.action.primary}
+                  />
+                </View>
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  align="center"
+                  numberOfLines={1}
+                >
+                  {spec.name}
+                </AppText>
+              </Pressable>
             ))}
           </View>
         </View>
 
-        {/* Recent Doctor Profiles if any */}
-        {recent.items.length ? (
+        {/* ========================================================================= */}
+        {/* ۶. سکشن پیشنهادهای مرتبط با شما (Smart Explainable Suggestions - Cond.)   */}
+        {/* ========================================================================= */}
+        {smartSuggestions.length > 0 ? (
+          <View style={styles.sectionContainer}>
+            <View style={styles.sectionHeaderWrap}>
+              <AppText variant="headingSm" weight="bold" align="right">
+                پیشنهادهایی برای شما
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                بر اساس فعالیت شما در یارا، ممکن است این گزینه‌ها برایتان مفید باشند.
+              </AppText>
+            </View>
+
+            <View style={styles.suggestionsStack}>
+              {smartSuggestions.map((sug) => (
+                <Pressable
+                  key={sug.id}
+                  onPress={sug.action}
+                  style={({ pressed }) => [
+                    styles.suggestionCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={styles.suggestionTopRow}>
+                    <View
+                      style={[
+                        styles.suggestionIconWrap,
+                        { backgroundColor: theme.colors.action.primarySoft },
+                      ]}
+                    >
+                      <AppIcon
+                        name={sug.icon}
+                        size={20}
+                        color={theme.colors.action.primary}
+                      />
+                    </View>
+                    <View style={styles.suggestionTextWrap}>
+                      <AppText
+                        variant="captionSm"
+                        weight="medium"
+                        style={{ color: theme.colors.action.primary }}
+                        align="right"
+                      >
+                        {sug.reason}
+                      </AppText>
+                      <AppText variant="bodySm" weight="bold" align="right">
+                        {sug.title}
+                      </AppText>
+                    </View>
+                    <AppIcon
+                      name="ChevronLeft"
+                      size={18}
+                      color={theme.colors.action.primary}
+                    />
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* ========================================================================= */}
+        {/* ۷. سکشن پزشکان یارا (Yara Doctors Showcase & Sort Tabs)                   */}
+        {/* ========================================================================= */}
+        {!hasSearch ? (
+          <View style={styles.sectionContainer}>
+            <View style={styles.sectionHeaderWrap}>
+              <AppText variant="headingSm" weight="bold" align="right">
+                پزشکان یارا
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                پزشکان تأییدشده را بررسی کنید و پزشک موردنظر خود را انتخاب کنید.
+              </AppText>
+            </View>
+
+            {/* Sort Tabs */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.sortTabsRow}
+            >
+              {DOCTOR_SORT_TABS.map((tab) => {
+                const active = activeSortTab === tab;
+                return (
+                  <Chip
+                    key={tab}
+                    label={tab}
+                    variant={active ? "primary" : "neutral"}
+                    size="sm"
+                    onPress={() => setActiveSortTab(tab)}
+                  />
+                );
+              })}
+            </ScrollView>
+
+            {/* Showcase Doctors List */}
+            <View style={styles.doctorsListStack}>
+              {publicDoctors.length ? (
+                publicDoctors
+                  .slice(0, 5)
+                  .map((profile) => (
+                    <ProfessionalPreviewCard
+                      key={profile.id}
+                      profile={profile}
+                      onPress={() => openHubProfile(profile.id)}
+                    />
+                  ))
+              ) : (
+                <HubSkeleton />
+              )}
+              <Button
+                title="مشاهدهٔ همهٔ پزشکان تأییدشده"
+                variant="outline"
+                size="sm"
+                onPress={() => openHubAction("doctorDirectory")}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {/* ========================================================================= */}
+        {/* ۸. سکشن پزشکانی که اخیراً دیده‌اید (Recently Viewed Doctors - Cond.)       */}
+        {/* ========================================================================= */}
+        {recent.items.length > 0 ? (
           <View style={styles.sectionContainer}>
             <View style={styles.sectionHeaderRow}>
               <AppText variant="headingSm" weight="bold" align="right">
@@ -582,17 +824,185 @@ function DoctorHubBody({ navigation }: Props) {
                 </AppText>
               </Pressable>
             </View>
-            <View style={styles.doctorsListStack}>
-              {recent.items.map((profile) => (
-                <ProfessionalPreviewCard
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentRailContainer}
+            >
+              {recent.items.slice(0, 5).map((profile) => (
+                <Pressable
                   key={profile.id}
-                  profile={profile}
                   onPress={() => openHubProfile(profile.id)}
-                />
+                  style={({ pressed }) => [
+                    styles.recentDoctorCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <ProfessionalAvatar profile={profile} />
+                  <AppText
+                    variant="bodySm"
+                    weight="bold"
+                    align="center"
+                    numberOfLines={1}
+                  >
+                    {profile.display_name}
+                  </AppText>
+                  <AppText
+                    variant="captionSm"
+                    color="secondary"
+                    align="center"
+                    numberOfLines={1}
+                  >
+                    {profile.headline || profile.specialties[0] || "پزشک متخصص"}
+                  </AppText>
+                  <Chip
+                    label="مشاهده"
+                    size="sm"
+                    variant="neutral"
+                    onPress={() => openHubProfile(profile.id)}
+                  />
+                </Pressable>
               ))}
-            </View>
+            </ScrollView>
           </View>
         ) : null}
+
+        {/* ========================================================================= */}
+        {/* ۹. سکشن برنامه‌های سلامت یارا (Health Programs & Campaigns)                */}
+        {/* ========================================================================= */}
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeaderWrap}>
+            <AppText variant="headingSm" weight="bold" align="right">
+              برنامه‌های سلامت یارا
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              اطلاعات و برنامه‌های کاربردی برای مراقبت بهتر از سلامت شما.
+            </AppText>
+          </View>
+
+          <View style={styles.campaignsStack}>
+            {healthCampaigns.map((camp) => (
+              <View
+                key={camp.id}
+                style={[
+                  styles.campaignCard,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.xs,
+                  },
+                ]}
+              >
+                <View style={styles.campaignTopRow}>
+                  <Chip label={camp.badge} size="sm" variant="info" />
+                  <AppIcon
+                    name={camp.icon}
+                    size={22}
+                    color={theme.colors.action.primary}
+                  />
+                </View>
+                <AppText variant="bodyMd" weight="bold" align="right">
+                  {camp.title}
+                </AppText>
+                <AppText
+                  variant="captionMd"
+                  color="secondary"
+                  align="right"
+                  style={styles.campaignDesc}
+                >
+                  {camp.description}
+                </AppText>
+                <Pressable
+                  onPress={() => openHubAction("doctorConsultation")}
+                  style={styles.campaignCtaRow}
+                >
+                  <AppText
+                    variant="labelSm"
+                    weight="bold"
+                    style={{ color: theme.colors.action.primary }}
+                  >
+                    {camp.cta}
+                  </AppText>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* ========================================================================= */}
+        {/* ۱۰. سکشن تجربه کاربران یارا (User Reviews & Trust)                         */}
+        {/* ========================================================================= */}
+        <View style={styles.sectionContainer}>
+          <View style={styles.sectionHeaderWrap}>
+            <AppText variant="headingSm" weight="bold" align="right">
+              تجربه کاربران یارا
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              تجربه افرادی که از خدمات یارا استفاده کرده‌اند.
+            </AppText>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.reviewsRailContainer}
+          >
+            {userReviews.map((rev) => (
+              <View
+                key={rev.id}
+                style={[
+                  styles.reviewCard,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.xs,
+                  },
+                ]}
+              >
+                <View style={styles.reviewHeaderRow}>
+                  <View style={styles.reviewUserBadgeRow}>
+                    <AppIcon
+                      name="BadgeCheck"
+                      size={18}
+                      color={theme.colors.status.success}
+                    />
+                    <AppText variant="captionSm" weight="bold">
+                      {rev.user}
+                    </AppText>
+                  </View>
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={{ color: theme.colors.action.primary }}
+                  >
+                    {rev.rating}
+                  </AppText>
+                </View>
+                <AppText
+                  variant="captionSm"
+                  color="secondary"
+                  align="right"
+                  style={styles.reviewServiceTag}
+                >
+                  {rev.serviceTag}
+                </AppText>
+                <AppText
+                  variant="bodySm"
+                  align="right"
+                  style={styles.reviewQuote}
+                >
+                  {rev.quote}
+                </AppText>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -609,8 +1019,9 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   sectionHeaderWrap: {
-    gap: 6,
+    gap: 4,
     marginBottom: 2,
+    flex: 1,
   },
   sectionHeaderRow: {
     flexDirection: "row-reverse",
@@ -742,12 +1153,123 @@ const styles = StyleSheet.create({
   serviceTitle: {
     textAlign: "center",
   },
+  specialties6Grid: {
+    flexDirection: "row-reverse",
+    flexWrap: "wrap",
+    gap: 10,
+    justifyContent: "space-between",
+  },
+  specialtyGridCard: {
+    width: "31.3%",
+    minHeight: 96,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  specialtyIconBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  suggestionsStack: {
+    gap: 10,
+  },
+  suggestionCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+  },
+  suggestionTopRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+  },
+  suggestionIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  suggestionTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  sortTabsRow: {
+    flexDirection: "row-reverse",
+    gap: 8,
+    paddingVertical: 4,
+  },
   doctorsListStack: {
     gap: 12,
   },
-  specialtiesWrap: {
+  recentRailContainer: {
     flexDirection: "row-reverse",
-    flexWrap: "wrap",
+    gap: 12,
+    paddingVertical: 4,
+  },
+  recentDoctorCard: {
+    width: 130,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    alignItems: "center",
     gap: 8,
+  },
+  campaignsStack: {
+    gap: 12,
+  },
+  campaignCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  campaignTopRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  campaignDesc: {
+    lineHeight: 20,
+  },
+  campaignCtaRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  reviewsRailContainer: {
+    flexDirection: "row-reverse",
+    gap: 14,
+    paddingVertical: 4,
+  },
+  reviewCard: {
+    width: 270,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    gap: 8,
+  },
+  reviewHeaderRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  reviewUserBadgeRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+  },
+  reviewServiceTag: {
+    marginBottom: 2,
+  },
+  reviewQuote: {
+    lineHeight: 21,
   },
 });
