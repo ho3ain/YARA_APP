@@ -38,6 +38,16 @@ import {
   scenarioCatalogue,
 } from "./consultation-seed.mjs";
 
+let PROFESSIONALS_FIXTURES = [];
+try {
+  const pPath = path.join(path.dirname(new URL(import.meta.url).pathname), "professionals", "fixtures.json");
+  if (fs.existsSync(pPath)) {
+    PROFESSIONALS_FIXTURES = JSON.parse(fs.readFileSync(pPath, "utf8"));
+  }
+} catch {
+  // fallback if fixtures file not found
+}
+
 const PORT = Number(process.env.QA_PORT ?? 3099);
 const HOST = "0.0.0.0";
 const STATE_FILE =
@@ -805,6 +815,103 @@ function resolve(method, pathname, query, body) {
     };
     runtime.lifecycle.reports.push(row);
     return ok({ report_id: row.report_id, status: row.status });
+  }
+
+  // ── professionals directory & public profile detail ──
+  if (method === "GET" && pathname === "/professionals") {
+    const role = query.get("role");
+    const city = query.get("city");
+    const specialty = query.get("specialty");
+    const q = query.get("q")?.toLowerCase();
+    let list = PROFESSIONALS_FIXTURES;
+    if (role) list = list.filter((p) => p.role === role);
+    if (city) list = list.filter((p) => p.city === city);
+    if (specialty) list = list.filter((p) => p.specialties?.includes(specialty));
+    if (q) list = list.filter((p) => p.display_name?.toLowerCase().includes(q) || p.headline?.toLowerCase().includes(q));
+    const page = Number(query.get("page") ?? 1);
+    const limit = Number(query.get("limit") ?? 20);
+    return ok({ items: list, total: list.length, page, limit });
+  }
+
+  const profMatch = pathname.match(/^\/professionals\/([0-9a-f-]+)$/i);
+  if (method === "GET" && profMatch) {
+    const id = profMatch[1];
+    const found = PROFESSIONALS_FIXTURES.find((p) => p.id === id);
+    if (found) return ok(found);
+    return ok({
+      id,
+      role: "doctor",
+      display_name: "پزشک متخصص یارا",
+      license_number: "ن-۱۲۳۴۵",
+      identity_verified: true,
+      headline: "متخصص بیماری‌های داخلی و سلامت خانواده",
+      about: "پزشک متخصص و مشاور مورد اعتماد سامانه سلامت هوشمند یارا با سابقه ارائه خدمات درمانی و مشاوره‌های آنلاین تخصصی.",
+      city: "تهران",
+      practice_address: "تهران، خیابان ولیعصر، کلینیک تخصصی سلامت یارا",
+      specialties: ["داخلی", "مراقبت اولیه", "آموزش سلامت"],
+      skills: ["ویزیت آنلاین", "بررسی آزمایش", "مدیریت بیماری‌های مزمن"],
+      languages: ["فارسی", "انگلیسی"],
+      experience: [
+        {
+          title: "پزشک معالج و مشاور سلامت",
+          organization: "مرکز آموزشی درمانی یارا",
+          period: "۱۴۰۰ تا اکنون",
+          description: "ارائه خدمات تشخیصی و مشاوره‌ای به بیماران."
+        }
+      ],
+      education: [
+        {
+          title: "دکترای حرفه‌ای پزشکی و تخصص داخلی",
+          organization: "دانشگاه علوم پزشکی تهران",
+          period: "۱۳۹۸",
+          description: "فارغ‌التحصیل با رتبه ممتاز."
+        }
+      ],
+      awards: [],
+      avatar_url: null,
+      banner_url: null,
+      claims_source: "self_declared",
+      consultation: {
+        direct_booking_enabled: false,
+        provider_selection_enabled: false
+      }
+    });
+  }
+
+  if (method === "GET" && pathname === "/professionals/filter-options") {
+    const kind = query.get("kind") ?? "city";
+    if (kind === "city") {
+      return ok({
+        items: [
+          { key: "tehran", label: "تهران", value: "تهران" },
+          { key: "isfahan", label: "اصفهان", value: "اصفهان" },
+          { key: "mashhad", label: "مشهد", value: "مشهد" },
+          { key: "shiraz", label: "شیراز", value: "شیراز" },
+          { key: "tabriz", label: "تبریز", value: "تبریز" },
+          { key: "karaj", label: "کرج", value: "کرج" },
+          { key: "ahvaz", label: "اهواز", value: "اهواز" },
+          { key: "qom", label: "قم", value: "قم" },
+          { key: "rasht", label: "رشت", value: "رشت" },
+          { key: "kermanshah", label: "کرمانشاه", value: "کرمانشاه" }
+        ],
+        total: 10,
+        page: 1,
+        limit: 20
+      });
+    }
+    return ok({
+      items: [
+        { key: "cardiology", label: "قلب و عروق", value: "قلب و عروق" },
+        { key: "neurology", label: "مغز و اعصاب", value: "مغز و اعصاب" },
+        { key: "pediatric", label: "کودکان و نوزادان", value: "کودکان و نوزادان" },
+        { key: "internal", label: "بیماری‌های داخلی", value: "بیماری‌های داخلی" },
+        { key: "dermatology", label: "پوست و مو", value: "پوست و مو" },
+        { key: "gynecology", label: "زنان و زایمان", value: "زنان و زایمان" }
+      ],
+      total: 6,
+      page: 1,
+      limit: 20
+    });
   }
 
   return fail(404, GENERIC[404], "QA_FIXTURE_ROUTE_NOT_FOUND", pathname);

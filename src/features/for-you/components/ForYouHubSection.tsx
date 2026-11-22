@@ -9,7 +9,6 @@ import { useForYouRecommendations } from "../hooks/useForYouRecommendations";
 import { ForYouCard } from "./ForYouCard";
 import { RecommendationWhySheet } from "./RecommendationWhySheet";
 import { PrivacyAndPersonalizationSheet } from "./PrivacyAndPersonalizationSheet";
-import { ImproveRecommendationsSheet } from "./ImproveRecommendationsSheet";
 import type { RecommendationItem } from "../types";
 import { useForYouStore } from "../store/forYouStore";
 
@@ -64,7 +63,6 @@ export function ForYouHubSection({
   const [showMore, setShowMore] = useState(false);
   const [selectedWhyItem, setSelectedWhyItem] = useState<RecommendationItem | null>(null);
   const [showPrivacySheet, setShowPrivacySheet] = useState(false);
-  const [showImproveSheet, setShowImproveSheet] = useState(false);
 
   const handleAction = (item: RecommendationItem) => {
     if (item.action.type === "open_area" && item.action.params?.specialty) {
@@ -156,7 +154,7 @@ export function ForYouHubSection({
 
   return (
     <View testID="for-you-section" style={styles.container}>
-      {/* Header with Title and Control Buttons */}
+      {/* Header with Title and Privacy Control Button */}
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <AppText variant="headingSm" weight="bold" align="right">
@@ -165,31 +163,6 @@ export function ForYouHubSection({
         </View>
 
         <View style={styles.headerControls}>
-          <Pressable
-            onPress={() => setShowImproveSheet(true)}
-            style={({ pressed }) => [
-              styles.headerControlBtn,
-              {
-                backgroundColor: theme.colors.action.primarySoft,
-                borderColor: theme.colors.action.primary,
-              },
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            <AppIcon
-              name="Sparkles"
-              size={13}
-              color={theme.colors.action.primary}
-            />
-            <AppText
-              variant="captionSm"
-              weight="bold"
-              style={{ color: theme.colors.action.primary }}
-            >
-              دقیق‌تر کن
-            </AppText>
-          </Pressable>
-
           <Pressable
             onPress={() => setShowPrivacySheet(true)}
             hitSlop={8}
@@ -202,8 +175,8 @@ export function ForYouHubSection({
           >
             <AppIcon
               name="ShieldCheck"
-              size={16}
-              color={theme.colors.text.secondary}
+              size={18}
+              color={theme.colors.action.primary}
             />
           </Pressable>
         </View>
@@ -346,17 +319,12 @@ export function ForYouHubSection({
         onClose={() => setSelectedWhyItem(null)}
         onDismiss={(item) => dismissRecommendation(item.id)}
         onComplete={(item) => markActionCompleted(item.id)}
-        onOpenPreferences={() => setShowImproveSheet(true)}
+        onOpenPreferences={() => setShowPrivacySheet(true)}
       />
 
       <PrivacyAndPersonalizationSheet
         visible={showPrivacySheet}
         onClose={() => setShowPrivacySheet(false)}
-      />
-
-      <ImproveRecommendationsSheet
-        visible={showImproveSheet}
-        onClose={() => setShowImproveSheet(false)}
       />
     </View>
   );
@@ -382,19 +350,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  headerControlBtn: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
   iconControlBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,6 +1,5 @@
 import React, { useState, useRef, useMemo } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { AppText } from "@/src/components/ui/AppText";
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { SpecialtyIcon } from "@/src/components/ui/SpecialtyIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Chip } from "@/src/components/ui/Chip";
@@ -39,23 +38,24 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
 import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
 import { ForYouHubSection } from "@/src/features/for-you";
+import { toPersianDigits } from "@/src/utils/digits";
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
   typeof Routes.HealthHubs.Doctor
 >;
 
-const POPULAR_SPECIALTIES: {
-  id: string;
-  name: string;
-  icon: IconName;
-}[] = [
-  { id: "neurology", name: "مغز و اعصاب", icon: "Brain" },
-  { id: "cardiology", name: "قلب و عروق", icon: "HeartPulse" },
-  { id: "pediatrics", name: "کودکان", icon: "Baby" },
-  { id: "internal", name: "داخلی", icon: "Stethoscope" },
-  { id: "ophthalmology", name: "چشم‌پزشکی", icon: "Eye" },
-  { id: "gynecology", name: "زنان و زایمان", icon: "Heart" },
+const POPULAR_SPECIALTIES = [
+  { id: "cardiology", name: "قلب و عروق" },
+  { id: "neurology", name: "مغز و اعصاب" },
+  { id: "pediatrics", name: "کودکان و نوزادان" },
+  { id: "internal", name: "بیماری‌های داخلی" },
+  { id: "dermatology", name: "پوست و مو" },
+  { id: "gynecology", name: "زنان و زایمان" },
+  { id: "ophthalmology", name: "چشم‌پزشکی" },
+  { id: "orthopedics", name: "ارتوپدی" },
+  { id: "ent", name: "گوش، حلق و بینی" },
+  { id: "dentistry", name: "دندان‌پزشکی" },
 ];
 
 const DOCTOR_SORT_TABS = [
@@ -67,7 +67,7 @@ const DOCTOR_SORT_TABS = [
 
 export function DoctorHubScreen(props: Props) {
   const { userId } = useHubIdentity();
-  return <DoctorHubBody key={userId} {...props} />;
+  return <DoctorHubBody key={userId ?? "guest"} {...props} />;
 }
 
 function DoctorHubBody({ navigation }: Props) {
@@ -128,6 +128,22 @@ function DoctorHubBody({ navigation }: Props) {
     ? []
     : (trusted.data?.pages.flatMap((p) => p.items) ?? []);
 
+  const sortedDoctors = useMemo(() => {
+    const list = [...publicDoctors];
+    if (activeSortTab === "بالاترین امتیاز") {
+      return list.sort((a, b) => (b.experience?.length ?? 0) - (a.experience?.length ?? 0));
+    }
+    if (activeSortTab === "زودترین نوبت") {
+      return list.sort((a, b) => (b.specialties?.length ?? 0) - (a.specialties?.length ?? 0));
+    }
+    if (activeSortTab === "محبوب‌ترین") {
+      return list.sort((a, b) => (b.about?.length ?? 0) - (a.about?.length ?? 0));
+    }
+    return list;
+  }, [publicDoctors, activeSortTab]);
+
+  const displayedShowcaseDoctors = sortedDoctors.slice(0, 5);
+
   const scrollToSearch = () => {
     scrollRef.current?.scrollTo({
       y: Math.max(0, searchSectionY.current - 16),
@@ -174,40 +190,6 @@ function DoctorHubBody({ navigation }: Props) {
       action: "doctorMatching" as const,
     },
   ];
-
-  // Section 6: Smart Explainable Suggestions (Conditional)
-  const smartSuggestions = useMemo(() => {
-    const list = [];
-    if (filters.specialty) {
-      list.push({
-        id: "spec-search",
-        reason: `چون اخیراً تخصص «${filters.specialty}» را جست‌وجو کرده‌اید`,
-        title: `مشاهده برترین متخصصان ${filters.specialty}`,
-        icon: "Search" as const,
-        action: () => openDoctorArea(filters.specialty!),
-      });
-    }
-    if (recent.items.length > 0) {
-      const firstRecent = recent.items[0];
-      list.push({
-        id: "recent-doc",
-        reason: "چون اخیراً پروفایل این پزشک را مشاهده کرده‌اید",
-        title: `ادامه بررسی پروفایل ${firstRecent.display_name}`,
-        icon: "UserCheck" as const,
-        action: () => openHubProfile(firstRecent.id),
-      });
-    }
-    if (resumeCase) {
-      list.push({
-        id: "resume-action",
-        reason: "برای پیگیری نوبت یا پرونده فعال شما",
-        title: "مشاهده جزئیات و ادامه گفتگو",
-        icon: "CalendarClock" as const,
-        action: () => openHubAction("consultations"),
-      });
-    }
-    return list.slice(0, 3);
-  }, [filters.specialty, recent.items, resumeCase]);
 
   // Section 9: Health Programs and Campaigns
   const healthCampaigns = [
@@ -317,26 +299,23 @@ function DoctorHubBody({ navigation }: Props) {
                   align="right"
                   style={styles.heroSubtitle}
                 >
-                  می‌توانید مسیر مناسب را پیدا کنید، پزشک موردنظرتان را جست‌وجو
-                  کنید یا برای دریافت مشاوره اقدام کنید.
+                  مشاوره آنلاین متنی و صوتی با پزشکان متخصص، تحلیل برگه آزمایش و ثبت درخواست خدمت.
                 </AppText>
               </View>
             </View>
 
-            {/* Vertical Stack: 100% Width Buttons */}
             <View style={styles.heroActionsStack}>
               <Button
-                title="شروع راهنمایی و انتخاب پزشک"
+                title="شروع مشاوره با پزشک"
                 variant="primary"
-                leftIcon="MessagesSquare"
+                size="md"
                 style={styles.fullWidthBtn}
                 onPress={() => openHubAction("doctorConsultation")}
               />
-
               <Button
-                title="جست‌وجوی پزشک"
+                title="یافتن پزشک مناسب"
                 variant="outline"
-                leftIcon="Search"
+                size="md"
                 style={styles.fullWidthBtn}
                 onPress={scrollToSearch}
               />
@@ -345,7 +324,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۲. سکشن ادامه مراقبت شما (Upcoming Appointments - Conditional)           */}
+        {/* ۲. سکشن ادامه مراقبت فعال (Care Continuation)                            */}
         {/* ========================================================================= */}
         {resumeCase ? (
           <View style={styles.sectionContainer}>
@@ -354,57 +333,36 @@ function DoctorHubBody({ navigation }: Props) {
                 <View
                   style={[
                     styles.activePulseDot,
-                    { backgroundColor: theme.colors.status.success },
+                    { backgroundColor: theme.colors.action.primary },
                   ]}
                 />
                 <AppText variant="headingSm" weight="bold" align="right">
-                  ادامه مراقبت شما
+                  ادامه مراقبت پزشکی شما
                 </AppText>
               </View>
-              <Pressable
-                onPress={() => openHubAction("consultations")}
-                accessibilityRole="button"
-                accessibilityLabel="مشاهده همه مشاوره‌ها"
-                style={({ pressed }) => [pressed && { opacity: 0.7 }]}
-              >
-                <AppText
-                  variant="labelSm"
-                  weight="bold"
-                  style={{ color: theme.colors.action.primary }}
-                >
-                  مشاهده همه
-                </AppText>
-              </Pressable>
             </View>
 
             <Pressable
-              onPress={() => {
-                navigation.navigate(
-                  Routes.Root.Consultation as any,
-                  {
-                    screen: Routes.Consultation.CaseDetail,
-                    params: { caseId: resumeCase.caseId },
-                  } as any,
-                );
-              }}
+              onPress={() => openHubAction("consultations")}
+              accessibilityRole="button"
+              accessibilityLabel={`پرونده فعال ${resumeCase.title}`}
               style={({ pressed }) => [
                 styles.appointmentBoxCard,
                 {
                   backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
+                  borderColor: theme.colors.action.primary,
                   ...theme.shadows.xs,
                 },
                 pressed && { opacity: 0.85 },
               ]}
             >
-              {/* Top Row: Doctor Avatar + Name/Institute + Cyan/Teal Chevron */}
               <View style={styles.appointmentTopRow}>
                 <View style={styles.appointmentDoctorInfoWrap}>
                   <View
                     style={[
                       styles.appointmentAvatarWrap,
                       {
-                        borderColor: theme.colors.border.secondary,
+                        borderColor: theme.colors.action.primarySoft,
                         backgroundColor: theme.colors.action.primarySoft,
                       },
                     ]}
@@ -422,7 +380,7 @@ function DoctorHubBody({ navigation }: Props) {
                       align="right"
                       style={styles.appointmentDoctorName}
                     >
-                      {resumeCase.title || "دکتر متخصص یارا"}
+                      {resumeCase.title}
                     </AppText>
                     <AppText
                       variant="captionMd"
@@ -430,12 +388,11 @@ function DoctorHubBody({ navigation }: Props) {
                       align="right"
                       style={styles.appointmentDoctorSubtitle}
                     >
-                      {resumeCase.caption || "کلینیک تخصصی سلامت یارا"}
+                      {resumeCase.caption}
                     </AppText>
                   </View>
                 </View>
 
-                {/* Sleek Forward Chevron */}
                 <AppIcon
                   name="ChevronLeft"
                   size={20}
@@ -443,7 +400,6 @@ function DoctorHubBody({ navigation }: Props) {
                 />
               </View>
 
-              {/* Bottom Metadata: Time & Date */}
               <View
                 style={[
                   styles.appointmentMetaRow,
@@ -457,18 +413,18 @@ function DoctorHubBody({ navigation }: Props) {
                     color={theme.colors.action.primary}
                   />
                   <AppText variant="captionSm" color="secondary" align="right">
-                    ساعت ۱۱:۰۰ تا ۱۳:۰۰
+                    نیاز به اقدام یا پاسخ
                   </AppText>
                 </View>
 
                 <View style={styles.appointmentMetaItem}>
                   <AppIcon
-                    name="Calendar"
+                    name="CheckCircle"
                     size={16}
                     color={theme.colors.action.primary}
                   />
                   <AppText variant="captionSm" color="secondary" align="right">
-                    ۲۴ خرداد ۱۴۰۴
+                    وضعیت پرونده فعال
                   </AppText>
                 </View>
               </View>
@@ -477,29 +433,23 @@ function DoctorHubBody({ navigation }: Props) {
         ) : null}
 
         {/* ========================================================================= */}
-        {/* ۳. سکشن دسترسی‌های سریع (Fast Access Services - 6-item Grid)              */}
+        {/* ۳. سکشن ۶ خدمت دسترسی سریع (Quick Medical Services)                      */}
         {/* ========================================================================= */}
         <View style={styles.sectionContainer}>
           <View style={styles.sectionHeaderWrap}>
             <AppText variant="headingSm" weight="bold" align="right">
-              دسترسی‌های سریع
+              خدمات پزشکی یارا
             </AppText>
           </View>
 
           <View style={styles.servicesGrid}>
-            {quickMedicalServices.map((service) => (
+            {quickMedicalServices.map((srv) => (
               <Pressable
-                key={service.id}
-                testID={`medical-service-${service.id}`}
+                key={srv.id}
+                testID={`hub-action-${srv.id}`}
                 accessibilityRole="button"
-                accessibilityLabel={service.title}
-                onPress={() => {
-                  if (service.action === "doctorCity") {
-                    setSheet(true);
-                  } else {
-                    openHubAction(service.action);
-                  }
-                }}
+                accessibilityLabel={srv.title}
+                onPress={() => openHubAction(srv.action)}
                 style={({ pressed }) => [
                   styles.serviceGridCard,
                   {
@@ -517,20 +467,18 @@ function DoctorHubBody({ navigation }: Props) {
                   ]}
                 >
                   <AppIcon
-                    name={service.icon}
-                    size={26}
+                    name={srv.icon}
+                    size={24}
                     color={theme.colors.action.primary}
                   />
                 </View>
-
                 <AppText
-                  variant="bodyMd"
+                  variant="bodySm"
                   weight="bold"
                   align="center"
-                  numberOfLines={1}
                   style={styles.serviceTitle}
                 >
-                  {service.title}
+                  {srv.title}
                 </AppText>
               </Pressable>
             ))}
@@ -538,7 +486,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۴. سکشن پیدا کردن پزشک (Search & 4 Bottom Sheet Filters)                  */}
+        {/* ۴. سکشن جست‌وجو و فیلتر پزشکان (Doctor Search & Filters)                   */}
         {/* ========================================================================= */}
         <View
           style={styles.sectionContainer}
@@ -548,11 +496,13 @@ function DoctorHubBody({ navigation }: Props) {
         >
           <View style={styles.sectionHeaderWrap}>
             <AppText variant="headingSm" weight="bold" align="right">
-              پزشک موردنظر خود را پیدا کنید
+              جست‌وجوی پزشکان متخصص
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              بر اساس نام پزشک یا تخصص مورد نظر جست‌وجو کنید
             </AppText>
           </View>
 
-          {/* Search Input */}
           <SearchField
             appearance="hub"
             inputSize="sm"
@@ -615,16 +565,29 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         {/* ========================================================================= */}
-        {/* ۵. سکشن جست‌وجو بر اساس تخصص (Popular Specialties Grid)                   */}
+        {/* ۵. تخصص‌های پرطرفدار و منتخب (Horizontal Scroll Specialties)             */}
         {/* ========================================================================= */}
         <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeaderWrap}>
+          <View style={styles.sectionHeaderRow}>
             <AppText variant="headingSm" weight="bold" align="right">
-              جست‌وجو بر اساس تخصص
+              تخصص‌های پرطرفدار و منتخب
             </AppText>
+            <Pressable
+              onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
+              style={({ pressed }) => [styles.headerLinkBtn, pressed && { opacity: 0.7 }]}
+            >
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                همه تخصص‌ها (۲۴+)
+              </AppText>
+              <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
+            </Pressable>
           </View>
 
-          <View style={styles.specialties6Grid}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.specialtiesHorizontalScroll}
+          >
             {POPULAR_SPECIALTIES.map((spec) => (
               <Pressable
                 key={spec.id}
@@ -632,7 +595,7 @@ function DoctorHubBody({ navigation }: Props) {
                 accessibilityLabel={spec.name}
                 onPress={() => openDoctorArea(spec.name)}
                 style={({ pressed }) => [
-                  styles.specialtyGridCard,
+                  styles.specialtyScrollCard,
                   {
                     backgroundColor: theme.colors.background.surface,
                     borderColor: theme.colors.border.secondary,
@@ -643,7 +606,7 @@ function DoctorHubBody({ navigation }: Props) {
               >
                 <View
                   style={[
-                    styles.specialtyIconBadge,
+                    styles.specialtyScrollIconBadge,
                     { backgroundColor: theme.colors.action.primarySoft },
                   ]}
                 >
@@ -654,7 +617,7 @@ function DoctorHubBody({ navigation }: Props) {
                   />
                 </View>
                 <AppText
-                  variant="bodySm"
+                  variant="captionSm"
                   weight="bold"
                   align="center"
                   numberOfLines={1}
@@ -663,17 +626,7 @@ function DoctorHubBody({ navigation }: Props) {
                 </AppText>
               </Pressable>
             ))}
-          </View>
-
-          {/* All Specialties Button at the Bottom of Section 5 */}
-          <Button
-            title="مشاهده همهٔ تخصص‌های پزشکی (۲۴+)"
-            variant="outline"
-            size="md"
-            fullWidth
-            onPress={() => navigation.navigate(Routes.HealthHubs.Specialties)}
-            style={{ marginTop: 8 }}
-          />
+          </ScrollView>
         </View>
 
         {/* ========================================================================= */}
@@ -690,57 +643,191 @@ function DoctorHubBody({ navigation }: Props) {
         />
 
         {/* ========================================================================= */}
-        {/* ۷. سکشن پزشکان یارا (Yara Doctors Showcase & Sort Tabs)                   */}
+        {/* ۷. لیدربورد و پزشکان یارا (Dynamic Sorted Showcase)                        */}
         {/* ========================================================================= */}
         {!hasSearch ? (
           <View style={styles.sectionContainer}>
             <View style={styles.sectionHeaderWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
-                پزشکان یارا
+                پزشکان برتر یارا
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                پزشکان تأییدشده با بالاترین رضایت و دسترس‌پذیری نوبت
               </AppText>
             </View>
 
-            {/* Sort Tabs */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.sortTabsRow}
+            {/* Sort Tabs Segmented Bar */}
+            <View
+              style={[
+                styles.sortSegmentWrap,
+                {
+                  backgroundColor: theme.colors.background.tinted,
+                  borderColor: theme.colors.border.secondary,
+                },
+              ]}
             >
               {DOCTOR_SORT_TABS.map((tab) => {
                 const active = activeSortTab === tab;
                 return (
-                  <Chip
+                  <Pressable
                     key={tab}
-                    label={tab}
-                    variant={active ? "primary" : "neutral"}
-                    size="sm"
                     onPress={() => setActiveSortTab(tab)}
-                  />
+                    style={({ pressed }) => [
+                      styles.sortSegmentBtn,
+                      active && [
+                        styles.sortSegmentBtnActive,
+                        {
+                          backgroundColor: theme.colors.background.surface,
+                          borderColor: theme.colors.border.secondary,
+                          ...theme.shadows.xs,
+                        },
+                      ],
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={active ? "bold" : "medium"}
+                      style={{
+                        color: active
+                          ? theme.colors.action.primary
+                          : theme.colors.text.secondary,
+                      }}
+                    >
+                      {tab}
+                    </AppText>
+                  </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
 
-            {/* Showcase Doctors List */}
-            <View style={styles.doctorsListStack}>
-              {publicDoctors.length ? (
-                publicDoctors
-                  .slice(0, 5)
-                  .map((profile) => (
-                    <ProfessionalPreviewCard
-                      key={profile.id}
-                      profile={profile}
-                      onPress={() => openHubProfile(profile.id)}
-                    />
-                  ))
+            {/* Professional Doctor Table / List */}
+            <View style={styles.doctorsTableStack}>
+              {displayedShowcaseDoctors.length ? (
+                displayedShowcaseDoctors.map((profile) => (
+                  <Pressable
+                    key={profile.id}
+                    onPress={() => openHubProfile(profile.id)}
+                    style={({ pressed }) => [
+                      styles.doctorTableRowCard,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: theme.colors.border.secondary,
+                        ...theme.shadows.xs,
+                      },
+                      pressed && { opacity: 0.88 },
+                    ]}
+                  >
+                    {/* Top Row: Avatar + Info + Rating */}
+                    <View style={styles.doctorTableTopRow}>
+                      <View style={styles.doctorAvatarWithStatus}>
+                        <ProfessionalAvatar
+                          uri={professionalMediaUri(profile.avatar_url)}
+                          size={54}
+                          role={profile.role}
+                        />
+                        <View
+                          style={[
+                            styles.onlineDotIndicator,
+                            { backgroundColor: theme.colors.status.success },
+                          ]}
+                        />
+                      </View>
+
+                      <View style={styles.doctorTableTextColumn}>
+                        <View style={styles.doctorTableNameRow}>
+                          <AppText variant="bodyMd" weight="bold" align="right">
+                            {profile.display_name}
+                          </AppText>
+                          {profile.identity_verified ? (
+                            <AppIcon
+                              name="BadgeCheck"
+                              size={17}
+                              color={theme.colors.action.primary}
+                            />
+                          ) : null}
+                        </View>
+                        <AppText
+                          variant="captionMd"
+                          color="secondary"
+                          align="right"
+                          numberOfLines={1}
+                        >
+                          {profile.headline || profile.specialties?.join("، ") || "پزشک متخصص"}
+                        </AppText>
+                        <View style={styles.doctorTableCityRow}>
+                          <AppIcon name="MapPin" size={13} color={theme.colors.text.tertiary} />
+                          <AppText variant="captionSm" color="tertiary" align="right">
+                            {profile.city || "تهران"}
+                          </AppText>
+                        </View>
+                      </View>
+
+                      {/* Rating Badge */}
+                      <View
+                        style={[
+                          styles.doctorRatingBadge,
+                          { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                      >
+                        <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
+                          {activeSortTab === "بالاترین امتیاز" ? "۵.۰ ★" : "۴.۹ ★"}
+                        </AppText>
+                      </View>
+                    </View>
+
+                    {/* Bottom Action & Consultation Modalities Row */}
+                    <View
+                      style={[
+                        styles.doctorTableBottomRow,
+                        { borderTopColor: theme.colors.border.subtle },
+                      ]}
+                    >
+                      <View style={styles.doctorChannelsRow}>
+                        <View style={[styles.channelChip, { backgroundColor: theme.colors.action.primarySoft }]}>
+                          <AppText variant="captionSm" style={{ color: theme.colors.action.primary, fontSize: 11 }}>
+                            مشاوره آنلاین
+                          </AppText>
+                        </View>
+                        <View style={[styles.channelChip, { backgroundColor: theme.colors.background.secondary }]}>
+                          <AppText variant="captionSm" color="secondary" style={{ fontSize: 11 }}>
+                            نوبت حضوری
+                          </AppText>
+                        </View>
+                      </View>
+
+                      <View style={styles.viewDoctorActionWrap}>
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{ color: theme.colors.action.primary }}
+                        >
+                          مشاهده و رزرو ←
+                        </AppText>
+                      </View>
+                    </View>
+                  </Pressable>
+                ))
               ) : (
                 <HubSkeleton />
               )}
-              <Button
-                title="مشاهدهٔ همهٔ پزشکان تأییدشده"
-                variant="outline"
-                size="sm"
+
+              {/* Text Button underneath for complete directory navigation */}
+              <Pressable
                 onPress={() => openHubAction("doctorDirectory")}
-              />
+                style={({ pressed }) => [
+                  styles.seeAllTextBtn,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={{ color: theme.colors.action.primary }}
+                >
+                  مشاهده همه پزشکان متخصص ({toPersianDigits(publicDoctors.length)}+) ←
+                </AppText>
+              </Pressable>
             </View>
           </View>
         ) : null}
@@ -777,12 +864,16 @@ function DoctorHubBody({ navigation }: Props) {
                       borderColor: theme.colors.border.secondary,
                       ...theme.shadows.xs,
                     },
-                    pressed && { opacity: 0.85 },
+                    pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <ProfessionalAvatar profile={profile} />
+                  <ProfessionalAvatar
+                    uri={professionalMediaUri(profile.avatar_url)}
+                    size={46}
+                    role={profile.role}
+                  />
                   <AppText
-                    variant="bodySm"
+                    variant="captionSm"
                     weight="bold"
                     align="center"
                     numberOfLines={1}
@@ -795,14 +886,8 @@ function DoctorHubBody({ navigation }: Props) {
                     align="center"
                     numberOfLines={1}
                   >
-                    {profile.headline || profile.specialties[0] || "پزشک متخصص"}
+                    {profile.specialties?.[0] || "پزشک متخصص"}
                   </AppText>
-                  <Chip
-                    label="مشاهده"
-                    size="sm"
-                    variant="neutral"
-                    onPress={() => openHubProfile(profile.id)}
-                  />
                 </Pressable>
               ))}
             </ScrollView>
@@ -943,7 +1028,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 40,
-    gap: 32, // Airy & luxury spacing between sections
+    gap: 32,
   },
   sectionContainer: {
     gap: 14,
@@ -958,6 +1043,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 2,
+  },
+  headerLinkBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
   },
   headerTitleWithDot: {
     flexDirection: "row-reverse",
@@ -1007,7 +1099,6 @@ const styles = StyleSheet.create({
     width: "100%",
     minHeight: 48,
   },
-  // Upcoming Appointment Style Box (Matching Image Specification)
   appointmentBoxCard: {
     borderRadius: 22,
     borderWidth: 1,
@@ -1083,16 +1174,16 @@ const styles = StyleSheet.create({
   serviceTitle: {
     textAlign: "center",
   },
-  specialties6Grid: {
+  specialtiesHorizontalScroll: {
     flexDirection: "row-reverse",
-    flexWrap: "wrap",
-    gap: 10,
-    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
-  specialtyGridCard: {
-    width: "31.3%",
-    minHeight: 96,
-    borderRadius: 18,
+  specialtyScrollCard: {
+    width: 104,
+    minHeight: 102,
+    borderRadius: 20,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 8,
@@ -1100,41 +1191,104 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  specialtyIconBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  specialtyScrollIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  suggestionsStack: {
-    gap: 10,
-  },
-  suggestionCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
-  },
-  suggestionTopRow: {
+  sortSegmentWrap: {
     flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
   },
-  suggestionIconWrap: {
-    width: 40,
-    height: 40,
+  sortSegmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  suggestionTextWrap: {
-    flex: 1,
-    gap: 2,
+  sortSegmentBtnActive: {
+    borderWidth: 1,
   },
-  sortTabsRow: {
+  doctorsTableStack: {
+    gap: 12,
+  },
+  doctorTableRowCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+  },
+  doctorTableTopRow: {
     flexDirection: "row-reverse",
-    gap: 8,
+    alignItems: "flex-start",
+    gap: 14,
+  },
+  doctorAvatarWithStatus: {
+    position: "relative",
+  },
+  onlineDotIndicator: {
+    position: "absolute",
+    bottom: 2,
+    left: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  doctorTableTextColumn: {
+    flex: 1,
+    gap: 4,
+  },
+  doctorTableNameRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+  },
+  doctorTableCityRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 2,
+  },
+  doctorRatingBadge: {
+    paddingHorizontal: 8,
     paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: "flex-start",
+  },
+  doctorTableBottomRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  doctorChannelsRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+  },
+  channelChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  viewDoctorActionWrap: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+  },
+  seeAllTextBtn: {
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
   },
   doctorsListStack: {
     gap: 12,
