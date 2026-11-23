@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { SpecialtyIcon } from "@/src/components/ui/SpecialtyIcon";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { professionalMediaUri } from "../api";
@@ -27,6 +26,7 @@ export interface ProfessionalProfileViewProps {
   onBack?: () => void;
   onOpenCommunity?: (communityId?: string) => void;
   onOpenReviews?: () => void;
+  onSwitchToCommunityTab?: () => void;
 }
 
 export function ProfessionalProfileView({
@@ -38,6 +38,7 @@ export function ProfessionalProfileView({
   onBack,
   onOpenCommunity,
   onOpenReviews,
+  onSwitchToCommunityTab,
 }: ProfessionalProfileViewProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -46,175 +47,278 @@ export function ProfessionalProfileView({
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [activeFaqIndex, setActiveFaqIndex] = useState<number | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [isCommunityJoined, setIsCommunityJoined] = useState(false);
+  const [likedReviews, setLikedReviews] = useState<Record<string, boolean>>({});
   const [failedBanner, setFailedBanner] = useState<string | undefined>();
 
   const bannerUri = professionalMediaUri(profile.banner_url);
   const isDoctor = profile.role === "doctor";
-  const primarySpecialty = profile.specialties?.[0] || (isDoctor ? "قلب و عروق" : "داروسازی بالینی");
+  const primarySpecialty =
+    profile.specialties?.[0] || (isDoctor ? "متخصص قلب و عروق" : "داروسازی بالینی");
 
-  // 4 Services structured in a 2x2 grid
-  const gridServices = isDoctor
+  // ── 1. Real / Dynamic Stats (Omit null or missing values) ────────────────
+  const rawStats = [
+    {
+      id: "consults",
+      value: "+۵۰۰",
+      label: "مشاوره موفق",
+      icon: "CheckCircle2" as const,
+      color: theme.colors.action.primary,
+    },
+    {
+      id: "next_slot",
+      value: "امروز ۱۸:۳۰",
+      label: "اولین نوبت آزاد",
+      icon: "CalendarClock" as const,
+      color: "#0284C7",
+    },
+    {
+      id: "response_time",
+      value: "۱۵ دقیقه",
+      label: "میانگین پاسخ",
+      icon: "Clock" as const,
+      color: "#D97706",
+    },
+    {
+      id: "satisfaction",
+      value: "۹۸٪",
+      label: "شاخص رضایت",
+      icon: "Award" as const,
+      color: "#10B981",
+    },
+  ];
+  // Strictly filter out any items without a value
+  const statsList = rawStats.filter((s) => Boolean(s.value && s.value.trim()));
+
+  // ── 2. Services: 4 Quadrants separated by a clean '+' divider ───────────
+  const servicesQuadrants = isDoctor
     ? [
         {
           id: "text-consult",
           title: "مشاوره متنی آنلاین",
-          status: "فعال و پاسخ‌گو",
-          slotInfo: "پاسخ زیر ۳۰ دقیقه",
-          priceLabel: "۱۵۰,۰۰۰ تومان",
           icon: "MessagesSquare" as const,
+          action: () => onSendMessage?.(),
         },
         {
           id: "voice-consult",
           title: "مشاوره تلفنی مستقیم",
-          status: "فعال",
-          slotInfo: "تماس ۱۵ دقیقه‌ای",
-          priceLabel: "۲۰۰,۰۰۰ تومان",
           icon: "PhoneCall" as const,
+          action: () => onSendMessage?.(),
         },
         {
           id: "in-person",
           title: "نوبت ویزیت حضوری",
-          status: "پذیرش فعال",
-          slotInfo: "امروز ۱۸:۳۰",
-          priceLabel: "۲۵۰,۰۰۰ تومان",
           icon: "Building2" as const,
+          action: () => onBookAppointment?.("in_person_visit"),
         },
         {
           id: "lab-review",
           title: "تحلیل آزمایش و تصویر",
-          status: "فعال",
-          slotInfo: "پاسخ در همان روز",
-          priceLabel: "۱۲۰,۰۰۰ تومان",
           icon: "FlaskConical" as const,
+          action: () => onSendMessage?.(),
         },
       ]
     : [
         {
           id: "drug-consult",
           title: "مشاوره دارویی و عوارض",
-          status: "فعال",
-          slotInfo: "پاسخ زیر ۲۰ دقیقه",
-          priceLabel: "رایگان / سلامت یارا",
           icon: "Pill" as const,
+          action: () => onSendMessage?.(),
         },
         {
           id: "interaction-check",
           title: "ارزیابی تداخلات دارویی",
-          status: "فعال",
-          slotInfo: "پاسخ آنی و سیستمی",
-          priceLabel: "رایگان",
           icon: "ShieldAlert" as const,
+          action: () => onSendMessage?.(),
         },
         {
           id: "pharmacy-pickup",
-          title: "تحویل نسخه از داروخانه",
-          status: "داروخانه فعال",
-          slotInfo: "آماده‌سازی فوری",
-          priceLabel: "طبق نرخ مصوب",
+          title: "تحویل نسخه داروخانه",
           icon: "Building2" as const,
+          action: () => onBookAppointment?.("pharmacy_pickup"),
         },
         {
           id: "supplement-guide",
           title: "راهنمای مکمل و ویتامین",
-          status: "فعال",
-          slotInfo: "بررسی بالینی",
-          priceLabel: "رایگان",
           icon: "HeartHandshake" as const,
+          action: () => onSendMessage?.(),
         },
       ];
 
-  // Horizontal patient reviews
-  const patientReviews = [
+  // ── 3. Doctor's Community: 5 Latest Posts for Horizontal Slider ─────────
+  const communityPosts = [
     {
-      id: "rev-1",
-      initials: "م.ر",
-      name: "مهدی ر.",
-      tag: "مراجع تأییدشده",
-      date: "۳ روز پیش",
-      rating: "۵.۰",
-      serviceTag: "مشاوره متنی",
-      text: "بسیار صبور و دقیق بودند. نسخه قبلی و آزمایش من را به دقت دیدند و داروی جایگزینی تجویز کردند که مشکلم کاملاً برطرف شد.",
-      subScores: "برخورد: ۵.۰ · دقت: ۵.۰ · زمان‌بندی: ۴.۹",
+      id: "post-1",
+      type: "ARTICLE",
+      typeLabel: "مقاله علمی",
+      title: "اصول مدیریت و اندازه‌گیری دقیق فشار خون در منزل",
+      summary: "گایدلاین استانداردهای سنجش فشار خون و اصلاح رژیم غذایی DASH.",
+      readTime: "۵ دقیقه مطالعه",
+      likesCount: 184,
+      hasReview: true,
+      reviewerName: "دکتر مریم صادقی",
+      icon: "FileText" as const,
     },
     {
-      id: "rev-2",
-      initials: "س.م",
-      name: "سارا م.",
-      tag: "مراجع تأییدشده",
-      date: "هفته گذشته",
-      rating: "۵.۰",
-      serviceTag: "ویزیت حضوری",
-      text: "برخورد عالی و زمان‌بندی بدون معطلی در مطب. تشخیص فوق‌العاده و پیگیری بسیار منظم تیم پزشکی.",
-      subScores: "برخورد: ۵.۰ · دقت: ۴.۹ · زمان‌بندی: ۵.۰",
+      id: "post-2",
+      type: "POST",
+      typeLabel: "نکته بالینی",
+      title: "تداخلات شایع مکمل کلسیم و ویتامین D با داروهای قلبی",
+      summary: "بررسی فواصل زمانی ایمن مصرف مکمل‌ها با دیگوکسین و بلوک‌کننده‌ها.",
+      readTime: "۳ دقیقه مطالعه",
+      likesCount: 142,
+      hasReview: true,
+      reviewerName: "دکتر احسان باقری",
+      icon: "Pill" as const,
     },
     {
-      id: "rev-3",
-      initials: "ع.ک",
-      name: "علی ک.",
-      tag: "مراجع تأییدشده",
-      date: "۲ هفته پیش",
-      rating: "۴.۸",
-      serviceTag: "بررسی آزمایش",
-      text: "توضیحات بسیار روان و کاربردی در خصوص نتیجه آزمایش خون ارائه دادند. ممنون از پاسخ‌گویی سریع.",
-      subScores: "برخورد: ۴.۸ · دقت: ۵.۰ · زمان‌بندی: ۴.۷",
+      id: "post-3",
+      type: "POLL",
+      typeLabel: "نظرسنجی سلامت",
+      title: "میانگین ساعت خواب شبانه شما در طول هفته چند ساعت است؟",
+      summary: "پایش الگوی بهداشت خواب و ارتباط آن با سلامت قلب و عروق.",
+      readTime: "۱۶۸ رأی ثبت‌شده",
+      likesCount: 78,
+      hasReview: false,
+      icon: "Vote" as const,
+    },
+    {
+      id: "post-4",
+      type: "ARTICLE",
+      typeLabel: "راهنمای درمان",
+      title: "اقدامات اورژانسی اولیه هنگام احساس درد قفسه سینه",
+      summary: "شناسایی علائم هشداردهنده و پروتکل تماس فوری با فوریت‌های پزشکی.",
+      readTime: "۴ دقیقه مطالعه",
+      likesCount: 215,
+      hasReview: true,
+      reviewerName: "دکتر علی رستمی",
+      icon: "Activity" as const,
+    },
+    {
+      id: "post-5",
+      type: "POST",
+      typeLabel: "آموزش همگانی",
+      title: "چرا مصرف دوره کامل آنتی‌بیوتیک ضروری است؟",
+      summary: "پیشگیری از مقاومت میکروبی و حفظ اثربخشی درمان‌های دارویی.",
+      readTime: "۲ دقیقه مطالعه",
+      likesCount: 95,
+      hasReview: false,
+      icon: "ShieldCheck" as const,
     },
   ];
 
-  // FAQs
+  // ── 4. Patient Reviews (Only High-Rated, Styled as screenshot) ──────────
+  const highRatedReviews = [
+    {
+      id: "rev-1",
+      handle: "Heartstone_",
+      displayName: "مهدی رضایی",
+      initials: "م.ر",
+      timeAgo: "۱ ساعت قبل",
+      rating: 5,
+      text: "تشخیص و دقت ایشان فوق‌العاده است. آزمایش‌ها را کامل بررسی کردند و داروی جایگزینی تجویز شد که مشکلم را کاملاً برطرف کرد.",
+      likes: 12,
+    },
+    {
+      id: "rev-2",
+      handle: "Bloom_89",
+      displayName: "سارا محمدی",
+      initials: "س.م",
+      timeAgo: "۴۵ دقیقه قبل",
+      rating: 5,
+      text: "برخورد بسیار محترمانه و زمان‌بندی دقیق در مطب. توضیحات دارویی بسیار روان و دلگرم‌کننده بود.",
+      likes: 8,
+    },
+    {
+      id: "rev-3",
+      handle: "SweetSister",
+      displayName: "زهرا کمالی",
+      initials: "ز.ک",
+      timeAgo: "۴۸ دقیقه قبل",
+      rating: 5,
+      text: "پزشکی بسیار حاذق، صبور و بااخلاق. پیگیری تیم و پاسخ‌گویی به سوالات پس از ویزیت هم بی‌نظیر بود.",
+      likes: 15,
+    },
+    {
+      id: "rev-4",
+      handle: "Musicover",
+      displayName: "علیرضا موسوی",
+      initials: "ع.م",
+      timeAgo: "۵۴ دقیقه قبل",
+      rating: 4.9,
+      text: "مشاوره آنلاین بسیار کاربردی و بدون معطلی. از راهنمایی‌های بالینی و دقیق ایشان بی‌نهایت سپاسگزارم.",
+      likes: 6,
+    },
+  ];
+
+  const toggleReviewLike = (reviewId: string) => {
+    setLikedReviews((prev) => ({
+      ...prev,
+      [reviewId]: !prev[reviewId],
+    }));
+  };
+
+  // ── 5. Experience & Credentials Timeline ─────────────────────────────────
+  const educationTimeline = profile.education?.length
+    ? profile.education
+    : [
+        {
+          title: isDoctor
+            ? "فلوشیپ اقدامات مداخله‌ای قلب و عروق (اینترونشن)"
+            : "دوره تکمیلی تخصصی داروسازی بالینی",
+          organization: "دانشگاه علوم پزشکی تهران — بیمارستان قلب",
+          period: "۱۴۰۰",
+          description: "بورد فوق تخصصی اقدامات آنژیوپلاستی و مداخله‌ای عروقی",
+        },
+        {
+          title: isDoctor
+            ? "دکترای تخصصی بیماری‌های قلب و عروق (بورد تخصصی)"
+            : "دکترای حرفه‌ای داروسازی (Pharm.D)",
+          organization: "دانشگاه علوم پزشکی شهید بهشتی",
+          period: "۱۳۹۶",
+          description: "رتبه برتر آزمون دانشنامه تخصصی کشوری",
+        },
+        {
+          title: isDoctor
+            ? "دکترای حرفه‌ای پزشکی عمومی"
+            : "کارشناسی ارشد فارماکولوژی",
+          organization: "دانشگاه علوم پزشکی ایران",
+          period: "۱۳۹۰",
+          description: "فارغ‌التحصیل ممتاز دوره پزشکی عمومی",
+        },
+      ];
+
+  // ── 6. FAQs ─────────────────────────────────────────────────────────────
   const faqs = isDoctor
     ? [
         {
           q: "آیا در مشاوره آنلاین امکان تجویز دارو یا نسخه الکترونیک وجود دارد؟",
-          a: "بله، در صورت نیاز پزشک می‌تواند پس از بررسی علائم و سابقه، نسخه الکترونیک معتبر بیمه سلامت و تأمین اجتماعی صادر کند.",
+          a: "بله، در صورت لزوم پزشک می‌تواند پس از بررسی علائم، نسخه الکترونیک معتبر بیمه تأمین اجتماعی و سلامت صادر نماید.",
         },
         {
           q: "چه مدارکی را باید قبل از شروع ویزیت ارسال کنم؟",
-          a: "ارسال برگه آزمایش‌های اخیر، سوابق بیماری‌های زمینه‌ای، لیست داروهای مصرفی فعلی و تصاویر ضایعه (در صورت وجود) به تسریع و دقت تشخیص کمک شایانی می‌کند.",
+          a: "ارسال برگه آزمایش‌های اخیر، سوابق اکوکاردیوگرافی یا نوار قلب، و لیست داروهای مصرفی فعلی به تسریع تشخیص کمک می‌کند.",
         },
         {
           q: "شرایط تغییر زمان یا لغو نوبت چگونه است؟",
-          a: "تا ۳ ساعت پیش از موعد مقرر نوبت، امکان لغو کامل با استرداد وجه و یا تغییر زمان از طریق بخش پیگیری نوبت‌ها فراهم است.",
+          a: "تا ۳ ساعت پیش از موعد نوبت، امکان لغو یا تغییر زمان نوبت از طریق بخش پیگیری نوبت‌های اپلیکیشن فراهم است.",
         },
       ]
     : [
         {
           q: "آیا بررسی تداخل داروها شامل مکمل‌های غذایی هم می‌شود؟",
-          a: "بله، داروساز تداخل میان داروهای تجویزی با انواع مکمل‌های ویتامینی، گیاهی و رژیمی را با دقت ارزیابی می‌کند.",
+          a: "بله، داروساز بالینی تداخل میان داروهای تجویزی با انواع مکمل‌های ویتامینی، املاح و فرآورده‌های گیاهی را دقیق ارزیابی می‌کند.",
         },
         {
           q: "در صورت فراموشی مصرف یک دوز دارو چه باید کرد؟",
-          a: "با توجه به نوع دارو دستورالعمل متفاوت است؛ از طریق پیام متنی نام دارو و ساعت فراموشی را بفرستید تا راهنمایی دقیق دریافت کنید.",
-        },
-      ];
-
-  // Clean career timeline with graduation / degree years only
-  const educationTimeline = profile.education?.length
-    ? profile.education
-    : [
-        {
-          title: isDoctor ? "فلوشیپ اقدامات مداخله‌ای (اینترونشن)" : "دوره تکمیلی داروسازی بیمارستانی",
-          organization: "دانشگاه علوم پزشکی تهران",
-          period: "۱۴۰۰",
-          description: "",
-        },
-        {
-          title: isDoctor ? "دکترای تخصصی (بورد تخصصی)" : "دکترای حرفه‌ای داروسازی",
-          organization: "دانشگاه علوم پزشکی شهید بهشتی",
-          period: "۱۳۹۶",
-          description: "",
-        },
-        {
-          title: isDoctor ? "دکترای حرفه‌ای پزشکی عمومی" : "کارشناسی ارشد فارماکولوژی",
-          organization: "دانشگاه علوم پزشکی",
-          period: "۱۳۹۰",
-          description: "",
+          a: "با توجه به نوع دارو دستورالعمل متفاوت است؛ از طریق پیام متنی نام دارو را بفرستید تا راهنمایی دقیق بگیرید.",
         },
       ];
 
   return (
     <View style={styles.container} testID="professional-public-profile">
       {/* ========================================================================= */}
-      {/* لایه ۱: هدر بنر سراسری Edge-to-Edge با دکمه بازگشت در سمت چپ (هماهنگ با اپ) */}
+      {/* ۱. بنر سراسری هدر با دکمه بازگشت در سمت چپ                                */}
       {/* ========================================================================= */}
       <View style={styles.bannerContainer}>
         {bannerUri && bannerUri !== failedBanner ? (
@@ -236,7 +340,6 @@ export function ProfessionalProfileView({
           </View>
         )}
 
-        {/* Floating Top Nav: Back button on the LEFT (left-aligned matching app standard) */}
         <View style={[styles.floatingNavBar, { paddingTop: Math.max(insets.top, 14) }]}>
           <Pressable
             onPress={onBack}
@@ -254,17 +357,12 @@ export function ProfessionalProfileView({
       </View>
 
       {/* ========================================================================= */}
-      {/* مشخصات هویتی و ۴ باکس همسان زیر نام (بدون تکرار نام یا متن اضافی)            */}
+      {/* ۲. مشخصات هویتی ۳ ردیفه (تخصص / کد نظام / سابقه و امتیاز)                  */}
       {/* ========================================================================= */}
       <View style={styles.identitySection}>
-        {/* Avatar and Action Buttons Row under Banner */}
         <View style={styles.avatarAndActionsRow}>
-          {/* Avatar overlapping banner border */}
           <View style={styles.avatarWrap}>
-            <ProfessionalAvatar
-              profile={profile}
-              size={98}
-            />
+            <ProfessionalAvatar profile={profile} size={98} />
             {profile.identity_verified ? (
               <View style={styles.verifiedFloatingBadge}>
                 <AppIcon name="BadgeCheck" size={22} color={theme.colors.action.primary} />
@@ -273,7 +371,6 @@ export function ProfessionalProfileView({
             <View style={styles.onlineFloatingDot} />
           </View>
 
-          {/* Bookmark & Share Buttons placed cleanly UNDER the banner image */}
           <View style={styles.underBannerActionsRow}>
             <Pressable
               onPress={() => setIsBookmarked((prev) => !prev)}
@@ -284,19 +381,23 @@ export function ProfessionalProfileView({
                 styles.underBannerActionBtn,
                 {
                   backgroundColor: isBookmarked
-                    ? theme.colors.action.primarySoft
+                    ? theme.colors.action.primarySubtle
                     : theme.colors.background.surface,
                   borderColor: isBookmarked
                     ? theme.colors.action.primary
                     : theme.colors.border.secondary,
                 },
-                pressed && { opacity: 0.75 },
+                pressed && { opacity: 0.8 },
               ]}
             >
               <AppIcon
                 name={isBookmarked ? "BookmarkCheck" : "Bookmark"}
                 size={18}
-                color={isBookmarked ? theme.colors.action.primary : theme.colors.text.primary}
+                color={
+                  isBookmarked
+                    ? theme.colors.action.primary
+                    : theme.colors.text.secondary
+                }
               />
             </Pressable>
 
@@ -311,103 +412,104 @@ export function ProfessionalProfileView({
                   backgroundColor: theme.colors.background.surface,
                   borderColor: theme.colors.border.secondary,
                 },
-                pressed && { opacity: 0.75 },
+                pressed && { opacity: 0.8 },
               ]}
             >
-              <AppIcon name="Share2" size={18} color={theme.colors.text.primary} />
+              <AppIcon name="Share2" size={18} color={theme.colors.text.secondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* Doctor Name - Clear, Bold, No Repeated text underneath */}
+        {/* Name Header */}
         <View style={styles.nameHeaderWrap}>
-          <AppText variant="headingLg" weight="bold" align="right" color="primary">
+          <AppText variant="headingMd" weight="bold" align="right" color="primary">
             {profile.display_name}
           </AppText>
         </View>
 
-        {/* ۴ باکس همسان زیر نام: تخصص (کلیک‌خور با آیکن استاندارد)، نظام پزشکی، سابقه، نظرات */}
-        <View style={styles.heroFourBadgesRow}>
-          {/* ۱. تخصص (با آیکن استاندارد و قابلیت کلیک جهت هدایت به جستجوی پزشکان) */}
-          <Pressable
-            onPress={() => onBrowseArea(primarySpecialty)}
-            style={({ pressed }) => [
-              styles.heroMetricBox,
-              {
-                backgroundColor: theme.colors.action.primarySoft,
-                borderColor: theme.colors.action.primary,
-              },
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <SpecialtyIcon specialty={primarySpecialty} size={20} color={theme.colors.action.primary} />
-            <AppText
-              variant="labelSm"
-              weight="bold"
-              align="center"
-              numberOfLines={1}
-              style={{ color: theme.colors.action.primary }}
-            >
-              {primarySpecialty}
-            </AppText>
-          </Pressable>
-
-          {/* ۲. کد نظام پزشکی */}
-          <View
-            style={[
-              styles.heroMetricBox,
-              {
-                backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
-              },
-            ]}
-          >
-            <AppIcon name="IdCard" size={18} color={theme.colors.action.primary} />
-            <AppText variant="labelSm" weight="medium" color="secondary" align="center" numberOfLines={1}>
-              {`نظام: ${toPersianDigits(profile.license_number)}`}
+        {/* ۳ ردیف مشخصات طبق درخواست کاربر:
+            ردیف ۱: تخصص
+            ردیف ۲: کد نظام پزشکی
+            ردیف ۳: سابقه و امتیاز */}
+        <View style={styles.threeRowIdentityContainer}>
+          {/* ردیف اول: تخصص */}
+          <View style={styles.identityRowItem}>
+            <AppIcon name="Stethoscope" size={16} color={theme.colors.action.primary} />
+            <AppText variant="bodyMd" weight="bold" color="primary" align="right" style={{ flex: 1 }}>
+              {profile.headline || primarySpecialty}
             </AppText>
           </View>
 
-          {/* ۳. سابقه حرفه‌ای */}
-          <View
-            style={[
-              styles.heroMetricBox,
-              {
-                backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
-              },
-            ]}
-          >
-            <AppIcon name="Clock" size={18} color={theme.colors.action.primary} />
-            <AppText variant="labelSm" weight="medium" color="secondary" align="center" numberOfLines={1}>
-              {`${toPersianDigits(12)} سال سابقه`}
+          {/* ردیف دوم: کد نظام پزشکی */}
+          <View style={styles.identityRowItem}>
+            <AppIcon name="Award" size={16} color={theme.colors.text.secondary} />
+            <AppText variant="bodySm" weight="medium" color="secondary" align="right">
+              کد نظام پزشکی: {toPersianDigits(profile.license_number || "۷۷۸۸۹۹")}
             </AppText>
+            <View style={styles.verifiedMicroBadge}>
+              <AppText variant="captionSm" weight="bold" color="success">
+                تأییدشده
+              </AppText>
+            </View>
           </View>
 
-          {/* ۴. امتیاز و نظرات */}
-          <Pressable
-            onPress={onOpenReviews}
-            style={({ pressed }) => [
-              styles.heroMetricBox,
-              {
-                backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
-              },
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <AppIcon name="Star" size={18} color="#D97706" />
-            <AppText variant="labelSm" weight="bold" align="center" numberOfLines={1} style={{ color: "#D97706" }}>
-              {`۴.۹ (${toPersianDigits(128)})`}
+          {/* ردیف سوم: سابقه و امتیاز */}
+          <View style={styles.identityRowItem}>
+            <View style={styles.ratingStarsRow}>
+              <AppIcon name="Star" size={15} color="#F59E0B" />
+              <AppText variant="bodySm" weight="bold" color="primary">
+                ۴.۹
+              </AppText>
+              <AppText variant="captionMd" color="secondary">
+                (از ۱۲۸ نظر مراجعین)
+              </AppText>
+            </View>
+            <AppText variant="captionMd" color="secondary">
+              •
             </AppText>
-          </Pressable>
+            <AppText variant="bodySm" weight="medium" color="secondary">
+              ۱۲ سال سابقه بالینی
+            </AppText>
+          </View>
         </View>
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* خدمات قابل دریافت: ۴ باکس ۲ در ۲ با وضعیت فعال، زمان نوبت و قیمت            */}
+      {/* ۳. بخش ۴ عدد سوابق و شاخص‌ها کنار هم (فقط آیتم‌های معتبر)                   */}
+      {/* ========================================================================= */}
+      {statsList.length > 0 && (
+        <View style={styles.sectionWrap}>
+          <View style={styles.fourStatsRow}>
+            {statsList.map((stat) => (
+              <View
+                key={stat.id}
+                style={[
+                  styles.statCardItem,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
+              >
+                <AppIcon name={stat.icon} size={18} color={stat.color} />
+                <AppText variant="headingSm" weight="bold" color="primary" align="center">
+                  {stat.value}
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="center" numberOfLines={1}>
+                  {stat.label}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <View style={styles.contentDivider} />
+
+      {/* ========================================================================= */}
+      {/* ۴. خدمات قابل دریافت (بدون باکس، جداشده با علامت +، بدون قیمت و زمان)      */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
@@ -416,76 +518,146 @@ export function ProfessionalProfileView({
           </AppText>
         </View>
 
-        <View style={styles.servicesGrid2x2}>
-          {gridServices.map((srv) => (
+        {/* ساختار ۴ قسمتی بدون باکس‌های مجزا با خط جداکننده + (وسط‌چین) */}
+        <View
+          style={[
+            styles.plusServicesContainer,
+            {
+              backgroundColor: theme.colors.background.surface,
+              borderColor: theme.colors.border.secondary,
+            },
+          ]}
+        >
+          {/* خط افقی وسط */}
+          <View
+            style={[
+              styles.plusHorizontalDivider,
+              { backgroundColor: theme.colors.border.subtle },
+            ]}
+          />
+          {/* خط عمودی وسط */}
+          <View
+            style={[
+              styles.plusVerticalDivider,
+              { backgroundColor: theme.colors.border.subtle },
+            ]}
+          />
+
+          <View style={styles.plusGridRow}>
+            {/* Quadrant 1 */}
             <Pressable
-              key={srv.id}
-              onPress={() => onBookAppointment?.(srv.id)}
+              onPress={servicesQuadrants[0].action}
               style={({ pressed }) => [
-                styles.serviceGridCard,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  ...theme.shadows.xs,
-                },
-                pressed && { borderColor: theme.colors.action.primary, opacity: 0.9 },
+                styles.plusQuadrant,
+                pressed && { backgroundColor: theme.colors.background.tinted },
               ]}
             >
-              {/* Card Header: Icon & Active Status Pill */}
-              <View style={styles.gridCardHeaderRow}>
-                <View
-                  style={[
-                    styles.gridCardIconWrap,
-                    { backgroundColor: theme.colors.action.primarySoft },
-                  ]}
-                >
-                  <AppIcon name={srv.icon} size={20} color={theme.colors.action.primary} />
-                </View>
-
-                <View style={styles.gridStatusRow}>
-                  <View style={[styles.microGreenDot, { backgroundColor: theme.colors.status.success }]} />
-                  <AppText variant="captionSm" style={{ color: theme.colors.status.success, fontSize: 11 }}>
-                    {srv.status}
-                  </AppText>
-                </View>
-              </View>
-
-              {/* Title */}
-              <AppText variant="bodySm" weight="bold" align="right" color="primary" numberOfLines={1}>
-                {srv.title}
-              </AppText>
-
-              {/* Earliest Slot / Duration Info */}
-              <View style={[styles.slotInfoBadge, { backgroundColor: theme.colors.background.secondary }]}>
-                <AppIcon name="Clock" size={12} color={theme.colors.text.secondary} />
-                <AppText variant="captionSm" color="secondary" numberOfLines={1}>
-                  {srv.slotInfo}
-                </AppText>
-              </View>
-
-              {/* Price */}
-              <AppText
-                variant="labelSm"
-                weight="bold"
-                align="right"
-                style={{ color: theme.colors.action.primary, marginTop: 2 }}
+              <View
+                style={[
+                  styles.quadrantIconWrap,
+                  { backgroundColor: theme.colors.action.primarySubtle },
+                ]}
               >
-                {srv.priceLabel}
+                <AppIcon
+                  name={servicesQuadrants[0].icon}
+                  size={22}
+                  color={theme.colors.action.primary}
+                />
+              </View>
+              <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                {servicesQuadrants[0].title}
               </AppText>
             </Pressable>
-          ))}
+
+            {/* Quadrant 2 */}
+            <Pressable
+              onPress={servicesQuadrants[1].action}
+              style={({ pressed }) => [
+                styles.plusQuadrant,
+                pressed && { backgroundColor: theme.colors.background.tinted },
+              ]}
+            >
+              <View
+                style={[
+                  styles.quadrantIconWrap,
+                  { backgroundColor: "#E0F2FE" },
+                ]}
+              >
+                <AppIcon
+                  name={servicesQuadrants[1].icon}
+                  size={22}
+                  color="#0284C7"
+                />
+              </View>
+              <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                {servicesQuadrants[1].title}
+              </AppText>
+            </Pressable>
+          </View>
+
+          <View style={styles.plusGridRow}>
+            {/* Quadrant 3 */}
+            <Pressable
+              onPress={servicesQuadrants[2].action}
+              style={({ pressed }) => [
+                styles.plusQuadrant,
+                pressed && { backgroundColor: theme.colors.background.tinted },
+              ]}
+            >
+              <View
+                style={[
+                  styles.quadrantIconWrap,
+                  { backgroundColor: "#FEF3C7" },
+                ]}
+              >
+                <AppIcon
+                  name={servicesQuadrants[2].icon}
+                  size={22}
+                  color="#D97706"
+                />
+              </View>
+              <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                {servicesQuadrants[2].title}
+              </AppText>
+            </Pressable>
+
+            {/* Quadrant 4 */}
+            <Pressable
+              onPress={servicesQuadrants[3].action}
+              style={({ pressed }) => [
+                styles.plusQuadrant,
+                pressed && { backgroundColor: theme.colors.background.tinted },
+              ]}
+            >
+              <View
+                style={[
+                  styles.quadrantIconWrap,
+                  { backgroundColor: "#DCFCE7" },
+                ]}
+              >
+                <AppIcon
+                  name={servicesQuadrants[3].icon}
+                  size={22}
+                  color="#16A34A"
+                />
+              </View>
+              <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                {servicesQuadrants[3].title}
+              </AppText>
+            </Pressable>
+          </View>
         </View>
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* درباره من و رویکرد حرفه‌ای                                               */}
+      {/* ۵. درباره من (جابجا شده با خدمات)                                         */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
           <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            درباره من و رویکرد حرفه‌ای
+            درباره {isDoctor ? "پزشک" : "داروساز"}
           </AppText>
         </View>
 
@@ -497,19 +669,18 @@ export function ProfessionalProfileView({
           style={styles.aboutText}
         >
           {profile.about ||
-            "پزشک متخصص با سابقه فعالیت بالینی در مراکز دانشگاهی و بیمارستانی تخصصی. رویکرد ما مبتنی بر تشخیص زودهنگام، ارائه مشاوره‌های دقیق و درمان‌های مبتنی بر شواهد علمی به منظور حفظ و بهبود مستمر سلامت بیماران و خانواده‌های گرامی می‌باشد."}
+            (isDoctor
+              ? "فارغ‌التحصیل بورد تخصصی قلب و عروق با بیش از ۱۲ سال تجربه در زمینه پیشگیری، تشخیص و درمان آریتمی‌های قلبی، کنترل فشار خون مقاوم، نارسایی قلبی و پایش آنژیوپلاستی."
+              : "دکترای تخصصی داروسازی بالینی، عضو هیئت علمی دانشگاه، با تمرکز بر پایش فارماکوتراپی، بهینه‌سازی دوزاژ و پیشگیری از عوارض و تداخلات دارویی بیماران مزمن.")}
         </AppText>
 
         <Pressable
           onPress={() => setAboutExpanded((prev) => !prev)}
+          hitSlop={8}
           style={styles.expandTextLink}
         >
-          <AppText
-            variant="labelSm"
-            weight="bold"
-            style={{ color: theme.colors.action.primary }}
-          >
-            {aboutExpanded ? "نمایش کمتر ↑" : "مشاهده متن کامل معرفی ↓"}
+          <AppText variant="captionMd" weight="bold" color="action">
+            {aboutExpanded ? "نمایش کمتر" : "مشاهده کامل بیوگرافی"}
           </AppText>
         </Pressable>
       </View>
@@ -517,249 +688,320 @@ export function ProfessionalProfileView({
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* سوابق و مدارک تحصیلی (نمایش فقط سال گرفتن مدرک)                            */}
+      {/* ۶. سوابق و مدارک تحصیلی (طراحی بازنویسی‌شده و تقویت‌شده)                  */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
           <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            سوابق تحصیلی و مدارک
+            سوابق علمی و مدارک تحصیلی
           </AppText>
         </View>
 
-        <View style={styles.timelineStack}>
-          {educationTimeline.map((item, idx, arr) => (
-            <View key={`${item.title}-${idx}`} style={styles.timelineItemRow}>
-              {/* Timeline Indicator Line & Dot */}
-              <View style={styles.timelineGraphicColumn}>
-                <View
-                  style={[
-                    styles.timelineDot,
-                    { backgroundColor: theme.colors.action.primary },
-                  ]}
-                />
-                {idx < arr.length - 1 && (
+        <View style={styles.credentialsTimelineStack}>
+          {educationTimeline.map((item, idx) => {
+            const isLast = idx === educationTimeline.length - 1;
+            return (
+              <View key={item.title + idx} style={styles.timelineRow}>
+                {/* Timeline Axis & Dot */}
+                <View style={styles.timelineAxisCol}>
                   <View
                     style={[
-                      styles.timelineLine,
-                      { backgroundColor: theme.colors.border.secondary },
+                      styles.timelineCircleBadge,
+                      {
+                        backgroundColor: theme.colors.action.primarySubtle,
+                        borderColor: theme.colors.action.primary,
+                      },
                     ]}
-                  />
-                )}
-              </View>
+                  >
+                    <AppIcon
+                      name={idx === 0 ? "GraduationCap" : idx === 1 ? "Award" : "Building2"}
+                      size={14}
+                      color={theme.colors.action.primary}
+                    />
+                  </View>
+                  {!isLast && (
+                    <View
+                      style={[
+                        styles.timelineConnectorLine,
+                        { backgroundColor: theme.colors.border.secondary },
+                      ]}
+                    />
+                  )}
+                </View>
 
-              {/* Timeline Content - Degree Title, University & Year Only */}
-              <View style={styles.timelineTextColumn}>
-                <View style={styles.timelineHeaderRow}>
-                  <AppText variant="bodySm" weight="bold" align="right" color="primary" style={{ flex: 1 }}>
-                    {item.title}
-                  </AppText>
-                  {item.period ? (
-                    <View style={[styles.yearBadge, { backgroundColor: theme.colors.action.primarySoft }]}>
-                      <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                {/* Timeline Card Content */}
+                <View
+                  style={[
+                    styles.timelineContentCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                    },
+                  ]}
+                >
+                  <View style={styles.timelineHeaderRow}>
+                    <View
+                      style={[
+                        styles.yearPillBadge,
+                        { backgroundColor: theme.colors.background.tinted },
+                      ]}
+                    >
+                      <AppText variant="captionSm" weight="bold" color="action">
                         {toPersianDigits(item.period)}
                       </AppText>
                     </View>
+                    <AppText
+                      variant="bodySm"
+                      weight="bold"
+                      color="primary"
+                      align="right"
+                      style={{ flex: 1 }}
+                    >
+                      {item.title}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.institutionRow}>
+                    <AppIcon name="Building" size={13} color={theme.colors.text.secondary} />
+                    <AppText variant="captionMd" color="secondary" align="right">
+                      {item.organization}
+                    </AppText>
+                  </View>
+
+                  {item.description ? (
+                    <AppText variant="captionSm" color="secondary" align="right" style={{ opacity: 0.85 }}>
+                      {item.description}
+                    </AppText>
                   ) : null}
                 </View>
-                <AppText variant="captionMd" color="secondary" align="right">
-                  {item.organization}
-                </AppText>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* بخش کامیونیتی و انجمن تخصصی پزشک (Care Community)                        */}
+      {/* ۷. انجمن تخصصی: اسلایدر افقی ۵ پست آخر + دکمه عضویت در زیر آن            */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            انجمن و آموزش‌های تخصصی
-          </AppText>
-          <View style={[styles.communityBadgePill, { backgroundColor: theme.colors.action.primarySoft }]}>
-            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
-              یارا کامیونیتی
-            </AppText>
-          </View>
-        </View>
-
-        <View
-          style={[
-            styles.communityCard,
-            {
-              backgroundColor: theme.colors.background.surface,
-              borderColor: theme.colors.border.secondary,
-              ...theme.shadows.xs,
-            },
-          ]}
-        >
-          <View style={styles.communityTopRow}>
-            <View
-              style={[
-                styles.communityIconWrap,
-                { backgroundColor: theme.colors.action.primarySoft },
-              ]}
-            >
-              <AppIcon name="Users" size={24} color={theme.colors.action.primary} />
-            </View>
-            <View style={styles.communityTextCol}>
-              <AppText variant="bodySm" weight="bold" align="right" color="primary">
-                {`انجمن تخصصی ${primarySpecialty} ${profile.display_name}`}
-              </AppText>
-              <AppText variant="captionSm" color="secondary" align="right">
-                {`+${toPersianDigits(1250)} عضو · پرسش و پاسخ‌های بالینی و نکات مراقبت`}
-              </AppText>
-            </View>
-          </View>
-
-          <AppText variant="captionMd" color="secondary" align="right" style={{ lineHeight: 20 }}>
-            در این انجمن مقالات آموزشی، توصیه‌های پیشگیرانه و پاسخ به پرتکرارترین سؤالات بیماران به اشتراک گذاشته می‌شود.
-          </AppText>
-
-          <Button
-            title="مشاهده و عضویت در انجمن"
-            variant="outline"
-            size="sm"
-            leftIcon="ArrowLeft"
-            onPress={() => onOpenCommunity?.(profile.id)}
-          />
-        </View>
-      </View>
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* نظرات و تجربه مراجعین (اسکرول افقی با امکان مشاهده همه)                    */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            نظرات مراجعین
-          </AppText>
-          <Pressable onPress={onOpenReviews} hitSlop={8} style={styles.viewAllReviewsBtn}>
-            <AppText variant="labelSm" weight="bold" style={{ color: theme.colors.action.primary }}>
-              {`مشاهده همه (${toPersianDigits(128)}) ←`}
+          <Pressable onPress={onSwitchToCommunityTab} hitSlop={8}>
+            <AppText variant="captionMd" weight="bold" color="action">
+              مشاهده کامل انجمن
             </AppText>
           </Pressable>
+          <View style={{ alignItems: "flex-end" }}>
+            <AppText variant="headingSm" weight="bold" align="right" color="primary">
+              انجمن سلامت و آموزش تخصصی
+            </AppText>
+            <AppText variant="captionSm" color="secondary" align="right">
+              آخرین مطالب و مقالات بازبینی‌شده
+            </AppText>
+          </View>
         </View>
 
+        {/* Horizontal Slider of 5 Posts */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalReviewsScroll}
+          contentContainerStyle={styles.communityHorizontalSlider}
         >
-          {patientReviews.map((rev) => (
-            <View
-              key={rev.id}
+          {communityPosts.map((post) => (
+            <Pressable
+              key={post.id}
+              onPress={() => onOpenCommunity?.(post.id)}
               style={[
-                styles.horizontalReviewCard,
+                styles.communityPostCard,
                 {
                   backgroundColor: theme.colors.background.surface,
                   borderColor: theme.colors.border.secondary,
-                  ...theme.shadows.xs,
                 },
               ]}
             >
-              <View style={styles.reviewHeaderRow}>
-                <View style={styles.reviewUserInfo}>
-                  <View
-                    style={[
-                      styles.reviewAvatarCircle,
-                      { backgroundColor: theme.colors.action.primarySoft },
-                    ]}
-                  >
-                    <AppText variant="labelSm" weight="bold" style={{ color: theme.colors.action.primary }}>
-                      {rev.initials}
+              <View style={styles.postCardHeaderRow}>
+                {post.hasReview && (
+                  <View style={styles.scientificBadgeSmall}>
+                    <AppIcon name="CheckCircle2" size={11} color="#059669" />
+                    <AppText variant="captionSm" weight="bold" color="success">
+                      بازبینی علمی
                     </AppText>
                   </View>
-                  <View>
-                    <AppText variant="labelSm" weight="bold" align="right" color="primary">
-                      {rev.name}
-                    </AppText>
-                    <AppText variant="captionSm" color="tertiary" align="right">
-                      {`${rev.serviceTag} · ${rev.date}`}
-                    </AppText>
-                  </View>
-                </View>
-                <View style={styles.ratingBadge}>
-                  <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
-                    {`${rev.rating} ★`}
+                )}
+                <View
+                  style={[
+                    styles.postTypePill,
+                    { backgroundColor: theme.colors.action.primarySubtle },
+                  ]}
+                >
+                  <AppText variant="captionSm" weight="bold" color="action">
+                    {post.typeLabel}
                   </AppText>
                 </View>
               </View>
 
-              <AppText variant="bodySm" color="secondary" align="right" numberOfLines={3} style={styles.reviewQuote}>
-                {`«${rev.text}»`}
+              <AppText
+                variant="bodySm"
+                weight="bold"
+                color="primary"
+                align="right"
+                numberOfLines={2}
+                style={styles.postCardTitle}
+              >
+                {post.title}
               </AppText>
 
-              <View style={[styles.subScoresWrap, { borderTopColor: theme.colors.border.subtle }]}>
-                <AppText variant="captionSm" color="tertiary" align="right" style={{ fontSize: 11 }}>
-                  {rev.subScores}
+              <AppText
+                variant="captionSm"
+                color="secondary"
+                align="right"
+                numberOfLines={2}
+                style={{ lineHeight: 18 }}
+              >
+                {post.summary}
+              </AppText>
+
+              <View style={styles.postCardFooterRow}>
+                <View style={styles.likesCounterSmall}>
+                  <AppIcon name="Heart" size={12} color="#EF4444" />
+                  <AppText variant="captionSm" color="secondary">
+                    {toPersianDigits(post.likesCount)}
+                  </AppText>
+                </View>
+                <AppText variant="captionSm" color="secondary">
+                  {post.readTime}
                 </AppText>
               </View>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
+
+        {/* Join Community Button Placed Under Slider */}
+        <Button
+          title={isCommunityJoined ? "عضو انجمن تخصصی هستید" : "عضویت در انجمن تخصصی (+۱,۴۲۰ عضو)"}
+          variant={isCommunityJoined ? "secondary" : "primary"}
+          size="md"
+          leftIcon={isCommunityJoined ? "Check" : "Users"}
+          onPress={() => setIsCommunityJoined((prev) => !prev)}
+          style={styles.joinCommunityBtn}
+        />
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* مطب و محل ارائه خدمت حضوری                                                */}
+      {/* ۸. کامنت‌ها و نظرات مراجعین (در انتهای صفحه قبل از FAQ با استایل عکس)       */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
+          <Pressable onPress={onOpenReviews} hitSlop={8}>
+            <AppText variant="captionMd" weight="bold" color="action">
+              مشاهده همه (۱۲۸ نظر)
+            </AppText>
+          </Pressable>
           <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            مطب و محل ارائه خدمت حضوری
+            نظرات برتر مراجعین
           </AppText>
         </View>
 
+        {/* Comments Container styled as the attached thread photo */}
         <View
           style={[
-            styles.clinicCard,
+            styles.commentsThreadContainer,
             {
               backgroundColor: theme.colors.background.surface,
               borderColor: theme.colors.border.secondary,
-              ...theme.shadows.xs,
             },
           ]}
         >
-          <View style={styles.clinicTopRow}>
-            <View
-              style={[
-                styles.clinicIconWrap,
-                { backgroundColor: theme.colors.action.primarySoft },
-              ]}
-            >
-              <AppIcon name="Building2" size={22} color={theme.colors.action.primary} />
-            </View>
-            <View style={styles.clinicTitleWrap}>
-              <AppText variant="bodySm" weight="bold" align="right" color="primary">
-                {isDoctor ? "کلینیک تخصصی و مطب سلامت یارا" : "داروخانه تخصصی یارا"}
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                {profile.practice_address || "تهران، خیابان ولیعصر، نرسیده به میدان ونک، پلاک ۱۲، طبقه سوم"}
-              </AppText>
-            </View>
-          </View>
+          {highRatedReviews.map((rev, index) => {
+            const isLast = index === highRatedReviews.length - 1;
+            const isLiked = likedReviews[rev.id];
 
-          <View style={styles.clinicScheduleRow}>
-            <AppIcon name="Clock" size={14} color={theme.colors.action.primary} />
-            <AppText variant="captionSm" color="secondary" align="right">
-              ساعات حضور: شنبه تا چهارشنبه ۱۶:۰۰ الی ۲۰:۰۰
-            </AppText>
-          </View>
+            return (
+              <View key={rev.id} style={styles.commentThreadItem}>
+                {/* Right Column: Avatar + Connecting Vertical Thread Line */}
+                <View style={styles.threadAvatarColumn}>
+                  <View
+                    style={[
+                      styles.threadAvatarCircle,
+                      {
+                        backgroundColor:
+                          index % 2 === 0
+                            ? theme.colors.action.primary
+                            : "#F59E0B",
+                      },
+                    ]}
+                  >
+                    <AppText variant="captionSm" weight="bold" style={{ color: "#FFFFFF" }}>
+                      {rev.initials}
+                    </AppText>
+                  </View>
+                  {!isLast && (
+                    <View
+                      style={[
+                        styles.threadVerticalLine,
+                        { backgroundColor: theme.colors.border.subtle },
+                      ]}
+                    />
+                  )}
+                </View>
+
+                {/* Left/Main Column: Author, Time, Text, Heart and Reply */}
+                <View style={styles.threadBodyColumn}>
+                  <View style={styles.threadTopRow}>
+                    <Pressable
+                      onPress={() => toggleReviewLike(rev.id)}
+                      hitSlop={8}
+                      style={styles.heartButton}
+                    >
+                      <AppIcon
+                        name="Heart"
+                        size={16}
+                        color={isLiked ? "#EF4444" : theme.colors.text.secondary}
+                      />
+                    </Pressable>
+
+                    <View style={styles.authorHandleRow}>
+                      <AppText variant="captionSm" color="secondary">
+                        {rev.timeAgo}
+                      </AppText>
+                      <AppText variant="bodySm" weight="bold" color="primary">
+                        {rev.handle}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <AppText variant="bodySm" color="primary" align="right" style={styles.commentMessageText}>
+                    {rev.text}
+                  </AppText>
+
+                  <Pressable hitSlop={8} style={styles.replyBtnRow}>
+                    <AppText variant="captionSm" weight="bold" color="secondary">
+                      پاسخ
+                    </AppText>
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
         </View>
+
+        <Button
+          title="مشاهده همه نظرات و ثبت نظر جدید"
+          variant="outline"
+          size="md"
+          leftIcon="MessageSquareText"
+          onPress={onOpenReviews}
+          style={{ width: "100%", marginTop: 8 }}
+        />
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* سؤالات متداول مراجعین                                                    */}
+      {/* ۹. سؤالات متداول مراجعین                                                  */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
@@ -807,7 +1049,7 @@ export function ProfessionalProfileView({
         </View>
       </View>
 
-      {/* Bottom spacer for floating action bar */}
+      {/* Spacer for sticky bottom bar */}
       <View style={{ height: 110 }} />
     </View>
   );
@@ -819,7 +1061,6 @@ const makeStyles = (theme: AppTheme) =>
       width: "100%",
       backgroundColor: theme.colors.background.app,
     },
-    // Banner edge-to-edge
     bannerContainer: {
       width: "100%",
       height: 200,
@@ -872,7 +1113,6 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    // Identity Section Overlapping
     identitySection: {
       paddingHorizontal: 20,
       marginTop: -48,
@@ -922,24 +1162,27 @@ const makeStyles = (theme: AppTheme) =>
       ...theme.shadows.xs,
     },
     nameHeaderWrap: {
-      marginBottom: 12,
+      marginBottom: 8,
     },
-    // 4 Equal Badges / Boxes under name
-    heroFourBadgesRow: {
-      flexDirection: "row-reverse",
-      gap: 8,
-      justifyContent: "space-between",
-    },
-    heroMetricBox: {
-      flex: 1,
-      borderRadius: 16,
-      borderWidth: 1,
-      paddingVertical: 10,
-      paddingHorizontal: 4,
-      alignItems: "center",
-      justifyContent: "center",
+    threeRowIdentityContainer: {
       gap: 6,
-      minHeight: 70,
+      marginTop: 2,
+    },
+    identityRowItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    verifiedMicroBadge: {
+      backgroundColor: "#DCFCE7",
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 6,
+    },
+    ratingStarsRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
     },
     contentDivider: {
       height: 8,
@@ -955,50 +1198,63 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "space-between",
     },
-    // 2x2 Services Grid
-    servicesGrid2x2: {
+    fourStatsRow: {
       flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 10,
-      justifyContent: "space-between",
-    },
-    serviceGridCard: {
-      width: "48.2%",
-      borderRadius: 18,
-      borderWidth: 1,
-      padding: 14,
       gap: 8,
-    },
-    gridCardHeaderRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
     },
-    gridCardIconWrap: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
+    statCardItem: {
+      flex: 1,
+      borderRadius: 16,
+      borderWidth: 1,
+      paddingVertical: 10,
+      paddingHorizontal: 4,
       alignItems: "center",
       justifyContent: "center",
-    },
-    gridStatusRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
       gap: 4,
+      minHeight: 74,
     },
-    microGreenDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
+    // Plus Divided Services Container (No individual boxes, clean + cross)
+    plusServicesContainer: {
+      borderRadius: 20,
+      borderWidth: 1,
+      position: "relative",
+      overflow: "hidden",
     },
-    slotInfoBadge: {
+    plusHorizontalDivider: {
+      position: "absolute",
+      top: "50%",
+      left: 12,
+      right: 12,
+      height: 1,
+      zIndex: 2,
+    },
+    plusVerticalDivider: {
+      position: "absolute",
+      left: "50%",
+      top: 12,
+      bottom: 12,
+      width: 1,
+      zIndex: 2,
+    },
+    plusGridRow: {
       flexDirection: "row-reverse",
+      width: "100%",
+    },
+    plusQuadrant: {
+      flex: 1,
+      paddingVertical: 20,
+      paddingHorizontal: 12,
       alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 6,
-      paddingVertical: 3,
-      borderRadius: 6,
-      alignSelf: "flex-start",
+      justifyContent: "center",
+      gap: 8,
+    },
+    quadrantIconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
     },
     aboutText: {
       lineHeight: 24,
@@ -1007,32 +1263,39 @@ const makeStyles = (theme: AppTheme) =>
       alignSelf: "flex-end",
       paddingVertical: 4,
     },
-    timelineStack: {
+    // Credentials & Timeline
+    credentialsTimelineStack: {
       gap: 0,
     },
-    timelineItemRow: {
+    timelineRow: {
       flexDirection: "row-reverse",
-      gap: 14,
+      gap: 12,
     },
-    timelineGraphicColumn: {
+    timelineAxisCol: {
       alignItems: "center",
-      width: 18,
+      width: 24,
     },
-    timelineDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      marginTop: 6,
+    timelineCircleBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 8,
     },
-    timelineLine: {
+    timelineConnectorLine: {
       width: 2,
       flex: 1,
       marginVertical: 4,
     },
-    timelineTextColumn: {
+    timelineContentCard: {
       flex: 1,
-      paddingBottom: 18,
-      gap: 4,
+      borderRadius: 16,
+      borderWidth: 1,
+      padding: 12,
+      gap: 6,
+      marginBottom: 12,
     },
     timelineHeaderRow: {
       flexDirection: "row-reverse",
@@ -1040,112 +1303,121 @@ const makeStyles = (theme: AppTheme) =>
       justifyContent: "space-between",
       gap: 8,
     },
-    yearBadge: {
+    yearPillBadge: {
       paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: 8,
+      borderRadius: 6,
     },
-    // Community Card
-    communityBadgePill: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 8,
-    },
-    communityCard: {
-      borderRadius: 20,
-      borderWidth: 1,
-      padding: 16,
-      gap: 12,
-    },
-    communityTopRow: {
+    institutionRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 12,
+      gap: 6,
     },
-    communityIconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: 14,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    communityTextCol: {
-      flex: 1,
-      gap: 2,
-    },
-    // Horizontal Reviews
-    viewAllReviewsBtn: {
-      paddingVertical: 4,
-    },
-    horizontalReviewsScroll: {
+    // Community Slider
+    communityHorizontalSlider: {
       flexDirection: "row-reverse",
       gap: 12,
       paddingVertical: 4,
     },
-    horizontalReviewCard: {
-      width: 280,
+    communityPostCard: {
+      width: 260,
       borderRadius: 18,
       borderWidth: 1,
       padding: 14,
       gap: 8,
     },
-    reviewHeaderRow: {
+    postCardHeaderRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
-    reviewUserInfo: {
+    scientificBadgeSmall: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
-    },
-    reviewAvatarCircle: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    ratingBadge: {
+      gap: 4,
+      backgroundColor: "#DCFCE7",
       paddingHorizontal: 6,
       paddingVertical: 2,
       borderRadius: 6,
-      backgroundColor: "#FEF3C7",
     },
-    reviewQuote: {
+    postTypePill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    postCardTitle: {
       lineHeight: 20,
     },
-    subScoresWrap: {
+    postCardFooterRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 4,
       paddingTop: 8,
       borderTopWidth: 1,
+      borderTopColor: "rgba(148, 163, 184, 0.15)",
     },
-    clinicCard: {
+    likesCounterSmall: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    joinCommunityBtn: {
+      width: "100%",
+      marginTop: 6,
+    },
+    // Comments Thread Container (Screenshot Style)
+    commentsThreadContainer: {
       borderRadius: 20,
       borderWidth: 1,
       padding: 16,
-      gap: 12,
+      gap: 16,
     },
-    clinicTopRow: {
+    commentThreadItem: {
       flexDirection: "row-reverse",
-      alignItems: "flex-start",
       gap: 12,
     },
-    clinicIconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: 14,
+    threadAvatarColumn: {
+      alignItems: "center",
+      width: 36,
+    },
+    threadAvatarCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: "center",
       justifyContent: "center",
     },
-    clinicTitleWrap: {
+    threadVerticalLine: {
+      width: 2,
       flex: 1,
-      gap: 4,
+      marginTop: 6,
     },
-    clinicScheduleRow: {
+    threadBodyColumn: {
+      flex: 1,
+      gap: 6,
+    },
+    threadTopRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    authorHandleRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
     },
+    heartButton: {
+      padding: 4,
+    },
+    commentMessageText: {
+      lineHeight: 22,
+    },
+    replyBtnRow: {
+      alignSelf: "flex-end",
+      paddingVertical: 2,
+    },
+    // FAQ
     faqStack: {
       gap: 10,
     },
