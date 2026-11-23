@@ -1,12 +1,11 @@
 import React, { useEffect } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View, Pressable } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -17,7 +16,6 @@ import type { ProfessionalsStackParamList } from "@/src/navigation/types";
 import { usePublicProfessional } from "../hooks";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { toPersianDigits } from "@/src/utils/digits";
 
 type Props = NativeStackScreenProps<
   ProfessionalsStackParamList,
@@ -44,7 +42,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       params: {
         initialMode: "SPECIFIC_PROVIDER",
         targetProfileId: query.data?.id,
-        serviceTypeKey: serviceType || "text_consultation",
+        serviceTypeKey: serviceType || "in_person_visit",
       },
     });
   };
@@ -52,6 +50,13 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const handleSendMessage = () => {
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.NewCase,
+    });
+  };
+
+  const handleOpenCommunity = (communityId?: string) => {
+    navigationRef.navigate(Routes.Root.Community, {
+      screen: Routes.Community.Feed,
+      params: { providerId: query.data?.id, communityId },
     });
   };
 
@@ -113,40 +118,38 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               onConsultTeam={handleSendMessage}
               onBookAppointment={handleBookAppointment}
               onSendMessage={handleSendMessage}
+              onOpenCommunity={handleOpenCommunity}
+              onOpenReviews={() => {}}
             />
           </ScrollView>
 
-          {/* Floating Sticky Bottom Bar for Instant Booking */}
+          {/* Floating Sticky Bottom Bar with Margins and Dual Action Buttons */}
           <View
             style={[
-              styles.floatingBottomBar,
+              styles.floatingBottomPill,
               {
-                paddingBottom: Math.max(insets.bottom, 12),
+                bottom: Math.max(insets.bottom, 12),
                 backgroundColor: theme.colors.background.surface,
-                borderTopColor: theme.colors.border.secondary,
-                ...theme.shadows.md,
+                borderColor: theme.colors.border.secondary,
+                ...theme.shadows.lg,
               },
             ]}
           >
-            <View style={styles.bottomBarTextCol}>
-              <View style={styles.earliestBadgeRow}>
-                <View style={[styles.greenDot, { backgroundColor: theme.colors.status.success }]} />
-                <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.success }}>
-                  زودترین نوبت: امروز ۱۸:۳۰
-                </AppText>
-              </View>
-              <AppText variant="bodyMd" weight="bold" align="right">
-                {query.data.role === "doctor" ? "ویزیت آنلاین و حضوری" : "مشاوره تخصصی دارویی"}
-              </AppText>
-            </View>
-
             <Button
-              title="رزرو نوبت / مشاوره"
+              title="دریافت نوبت ویزیت"
               variant="primary"
               size="md"
               leftIcon="CalendarClock"
-              style={styles.bottomBarCta}
+              style={styles.pillActionBtnPrimary}
               onPress={() => handleBookAppointment()}
+            />
+            <Button
+              title="مشاوره آنلاین"
+              variant="outline"
+              size="md"
+              leftIcon="MessagesSquare"
+              style={styles.pillActionBtnSecondary}
+              onPress={() => handleSendMessage()}
             />
           </View>
         </View>
@@ -160,34 +163,24 @@ const styles = StyleSheet.create({
     flex: 1,
     position: "relative",
   },
-  floatingBottomBar: {
+  floatingBottomPill: {
     position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
+    left: 16,
+    right: 16,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    zIndex: 20,
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 24,
+    borderWidth: 1,
+    zIndex: 25,
   },
-  bottomBarTextCol: {
+  pillActionBtnPrimary: {
+    flex: 1.15,
+  },
+  pillActionBtnSecondary: {
     flex: 1,
-    gap: 2,
-  },
-  earliestBadgeRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 6,
-  },
-  greenDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  bottomBarCta: {
-    minWidth: 170,
   },
 });
