@@ -7,6 +7,14 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+function useSafeInsets() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, bottom: 0, left: 0, right: 0 };
+  }
+}
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
@@ -34,7 +42,7 @@ type TabKey = "profile" | "community";
 
 export function PublicProfessionalScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useSafeInsets();
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
@@ -313,7 +321,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                     <View
                       style={[
                         styles.communityHeroAvatarWrap,
-                        { backgroundColor: theme.colors.action.primarySubtle },
+                        { backgroundColor: theme.colors.action.primaryFaint },
                       ]}
                     >
                       <AppIcon
@@ -461,14 +469,14 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                               styles.fullPostTypeTag,
                               {
                                 backgroundColor:
-                                  theme.colors.action.primarySubtle,
+                                  theme.colors.action.primaryFaint,
                               },
                             ]}
                           >
                             <AppText
                               variant="captionSm"
                               weight="bold"
-                              color="action"
+                              color="brand"
                             >
                               {post.typeLabel}
                             </AppText>
@@ -507,14 +515,14 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                                 {
                                   backgroundColor:
                                     theme.colors.background.tinted,
-                                  borderColor: theme.colors.border.subtle,
+                                  borderColor: theme.colors.border.secondary,
                                 },
                               ]}
                             >
                               <AppText
                                 variant="captionSm"
                                 weight="bold"
-                                color="action"
+                                color="brand"
                               >
                                 {opt.percent}
                               </AppText>
