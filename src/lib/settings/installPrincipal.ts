@@ -59,6 +59,7 @@ export async function getInstallPrincipalHeaders(): Promise<InstallHeaders | nul
     }
 
     const response = await apiClient.post<{ principal_id: string }>("/auth/device/register", {
+      secret,
       install_secret: secret,
       platform: Platform.OS,
     });

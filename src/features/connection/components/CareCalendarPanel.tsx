@@ -51,7 +51,10 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     queryFn: () => reminderApi.getOccurrenceRange(range.from, range.to, patientId),
     retry: false,
   });
-  const tasks = useCareTasks({ patient_id: patientId, limit: 100 });
+  const tasks = useCareTasks(
+    { patient_id: patientId, limit: 100 },
+    Boolean(patientId && patientId !== "undefined"),
+  );
 
   const dayOccurrences = (occurrences.data ?? []).filter(
     (o) => dayKey(new Date(o.due_at)) === selected,

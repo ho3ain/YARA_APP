@@ -570,34 +570,46 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
             )}
           </ScrollView>
 
-          {/* Floating Sticky Bottom Bar */}
+          {/* Floating Dark Capsule Bottom Pill Bar (Styled as uploaded design) */}
           <View
             style={[
-              styles.floatingBottomPill,
+              styles.floatingDarkPillBar,
               {
-                bottom: Math.max(insets.bottom, 12),
-                backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
-                ...theme.shadows.lg,
+                bottom: Math.max(insets.bottom, 8),
               },
             ]}
           >
-            <Button
-              title="دریافت نوبت ویزیت"
-              variant="primary"
-              size="md"
-              leftIcon="CalendarClock"
-              style={styles.pillActionBtnPrimary}
+            <Pressable
               onPress={() => handleBookAppointment()}
-            />
-            <Button
-              title="مشاوره آنلاین"
-              variant="outline"
-              size="md"
-              leftIcon="MessagesSquare"
-              style={styles.pillActionBtnSecondary}
+              style={({ pressed }) => [
+                styles.darkPillItem,
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="دریافت نوبت ویزیت"
+            >
+              <AppIcon name="CalendarClock" size={17} color="#FFFFFF" />
+              <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
+                دریافت نوبت ویزیت
+              </AppText>
+            </Pressable>
+
+            <View style={styles.darkPillDivider} />
+
+            <Pressable
               onPress={() => handleSendMessage()}
-            />
+              style={({ pressed }) => [
+                styles.darkPillItem,
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="مشاوره آنلاین"
+            >
+              <AppIcon name="MessagesSquare" size={17} color="#38BDF8" />
+              <AppText variant="bodySm" weight="bold" style={{ color: "#38BDF8" }}>
+                مشاوره آنلاین
+              </AppText>
+            </Pressable>
           </View>
         </View>
       ) : null}
@@ -762,25 +774,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  // Floating Action Bottom Pill
-  floatingBottomPill: {
+  // Floating Dark Capsule Action Bar (Matching uploaded screenshot)
+  floatingDarkPillBar: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 24,
+    right: 24,
+    height: 52,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    backgroundColor: "#0F172A",
+    borderRadius: 26,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 24,
     borderWidth: 1,
-    zIndex: 25,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    elevation: 10,
+    zIndex: 30,
   },
-  pillActionBtnPrimary: {
-    flex: 1.15,
-  },
-  pillActionBtnSecondary: {
+  darkPillItem: {
     flex: 1,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: "100%",
+  },
+  darkPillDivider: {
+    width: 1,
+    height: 22,
+    backgroundColor: "rgba(255, 255, 255, 0.18)",
+    marginHorizontal: 4,
   },
 });
