@@ -22,7 +22,7 @@ import {
   type EmojiReactionType,
   type ViolationCategory,
 } from "@/src/lib/api/endpoints/community";
-import { toPersianDigits } from "@/src/utils/digits";
+import { RichContentRenderer } from "../components/RichContentRenderer";
 
 export function PostDetailScreen() {
   const theme = useAppTheme();
@@ -319,10 +319,12 @@ export function PostDetailScreen() {
           </View>
         ) : null}
 
-        {/* Main Body */}
-        <AppText variant="bodyMd" color="primary" align="right" style={styles.articleBodyText}>
-          {post.body}
-        </AppText>
+        {/* Main Body with Structured Rich Content Renderer */}
+        <RichContentRenderer
+          blocks={post.blocks_data}
+          rawText={post.body}
+          references={post.references_data}
+        />
 
         {/* Poll Component */}
         {isPoll && post.poll_data && (

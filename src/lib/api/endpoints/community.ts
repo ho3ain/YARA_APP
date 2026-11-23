@@ -148,6 +148,8 @@ export interface CommunityPost {
   has_bookmarked?: boolean;
   poll_data?: PollData | null;
   scientific_review?: ScientificReviewInfo | null;
+  blocks_data?: any[] | null;
+  references_data?: any[] | null;
   media_keys: string[];
   created_at: string;
   published_at: string;
