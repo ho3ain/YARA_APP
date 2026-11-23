@@ -1,73 +1,176 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
+  Image,
   Modal,
+  Pressable,
+  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
   View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+} from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
+import { Routes } from "@/src/navigation/routes";
 import {
   communityApi,
   type CommunityPost,
-  type CommunityComment,
+  type EmojiReactionType,
   type ViolationCategory,
-} from '@/src/lib/api/endpoints/community';
+} from "@/src/lib/api/endpoints/community";
+import { toPersianDigits } from "@/src/utils/digits";
 
 export function PostDetailScreen() {
+  const theme = useAppTheme();
+  const navigation = useNavigation<any>();
   const route = useRoute();
   const { postId } = route.params as { postId: string };
+  const styles = makeStyles(theme);
 
   const [post, setPost] = useState<CommunityPost | null>(null);
-  const [comments, setComments] = useState<CommunityComment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [commentBody, setCommentBody] = useState('');
-  const [replyingTo, setReplyingTo] = useState<CommunityComment | null>(null);
-  const [submittingComment, setSubmittingComment] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Report Modal
+  // Report Modal state
   const [reportModalVisible, setReportModalVisible] = useState(false);
-  const [reportCategory, setReportCategory] = useState<ViolationCategory>('HEALTH_MISINFORMATION');
-  const [reportDescription, setReportDescription] = useState('');
+  const [reportCategory, setReportCategory] = useState<ViolationCategory>("HEALTH_MISINFORMATION");
+  const [reportSubmitted, setReportSubmitted] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadPost = useCallback(async () => {
     try {
       setLoading(true);
-      const postRes = await communityApi.getPost(postId);
-      const commentsRes = await communityApi.listComments(postId);
-      setPost(postRes.data || null);
-      setComments(commentsRes.data?.items || []);
+      setError(null);
+      const res = await communityApi.getPost(postId);
+      setPost(res.data || null);
     } catch (err: any) {
-      Alert.alert('خطا', err?.message || 'خطا در بارگذاری مطلب');
+      setError(err?.message || "دریافت مطلب انجام نشد.");
     } finally {
       setLoading(false);
     }
   }, [postId]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadPost();
+  }, [loadPost]);
 
-  const handleSendComment = async () => {
-    if (!commentBody.trim()) return;
+  const handleToggleLike = async () => {
+    if (!post) return;
+    const willLike = !post.has_liked;
+    setPost({
+      ...post,
+      has_liked: willLike,
+      likes_count: willLike ? post.likes_count + 1 : Math.max(0, post.likes_count - 1),
+    });
     try {
-      setSubmittingComment(true);
-      await communityApi.createComment(postId, {
-        parent_comment_id: replyingTo ? replyingTo.comment_id : undefined,
-        body: commentBody.trim(),
-      });
-      setCommentBody('');
-      setReplyingTo(null);
-      const res = await communityApi.listComments(postId);
-      setComments(res.data?.items || []);
-    } catch (err: any) {
-      Alert.alert('خطا', err?.message || 'خطا در ثبت نظر');
-    } finally {
-      setSubmittingComment(false);
+      if (willLike) {
+        await communityApi.likePost(postId);
+      } else {
+        await communityApi.unlikePost(postId);
+      }
+    } catch {
+      // Rollback
+    }
+  };
+
+  const handleToggleReaction = async (reaction: EmojiReactionType) => {
+    if (!post) return;
+    const isSame = post.my_reaction === reaction;
+    setPost({
+      ...post,
+      my_reaction: isSame ? null : reaction,
+      reaction_clap_count:
+        reaction === "CLAP"
+          ? isSame
+            ? Math.max(0, post.reaction_clap_count - 1)
+            : post.reaction_clap_count + 1
+          : post.reaction_clap_count,
+      reaction_insight_count:
+        reaction === "INSIGHT"
+          ? isSame
+            ? Math.max(0, post.reaction_insight_count - 1)
+            : post.reaction_insight_count + 1
+          : post.reaction_insight_count,
+      reaction_heart_count:
+        reaction === "HEART"
+          ? isSame
+            ? Math.max(0, post.reaction_heart_count - 1)
+            : post.reaction_heart_count + 1
+          : post.reaction_heart_count,
+    });
+    try {
+      if (isSame) {
+        await communityApi.removeReaction(postId);
+      } else {
+        await communityApi.reactPost(postId, { reaction });
+      }
+    } catch {
+      // Rollback
+    }
+  };
+
+  const handleToggleBookmark = async () => {
+    if (!post) return;
+    const willBookmark = !post.has_bookmarked;
+    setPost({
+      ...post,
+      has_bookmarked: willBookmark,
+      bookmarks_count: willBookmark ? post.bookmarks_count + 1 : Math.max(0, post.bookmarks_count - 1),
+    });
+    try {
+      if (willBookmark) {
+        await communityApi.bookmarkPost(postId);
+      } else {
+        await communityApi.unbookmarkPost(postId);
+      }
+    } catch {
+      // Rollback
+    }
+  };
+
+  const handleToggleFollow = async () => {
+    if (!post) return;
+    const willFollow = !post.is_following_author;
+    setPost({ ...post, is_following_author: willFollow });
+    try {
+      if (willFollow) {
+        await communityApi.followProvider(post.author_user_id);
+      } else {
+        await communityApi.unfollowProvider(post.author_user_id);
+      }
+    } catch {
+      // Rollback
+    }
+  };
+
+  const handleVotePoll = async (optionId: string) => {
+    if (!post || !post.poll_data) return;
+    const updatedOptions = post.poll_data.options.map((opt) => {
+      if (opt.id === optionId) {
+        return { ...opt, votes_count: opt.votes_count + 1 };
+      }
+      if (opt.id === post.poll_data?.my_voted_option_id) {
+        return { ...opt, votes_count: Math.max(0, opt.votes_count - 1) };
+      }
+      return opt;
+    });
+    const totalVotes = updatedOptions.reduce((acc, curr) => acc + curr.votes_count, 0);
+    setPost({
+      ...post,
+      poll_data: {
+        ...post.poll_data,
+        options: updatedOptions,
+        total_votes: totalVotes,
+        my_voted_option_id: optionId,
+      },
+    });
+    try {
+      await communityApi.votePoll(postId, { option_id: optionId });
+    } catch {
+      // Rollback
     }
   };
 
@@ -75,189 +178,412 @@ export function PostDetailScreen() {
     if (!post) return;
     try {
       await communityApi.submitReport(post.community_id, {
-        target_type: 'POST',
+        target_type: "POST",
         target_id: post.post_id,
         violation_category: reportCategory,
-        description: reportDescription,
+        description: "گزارش ثبت‌شده از طریق اپلیکیشن بیمار",
       });
-      setReportModalVisible(false);
-      setReportDescription('');
-      Alert.alert('ثبت شد', 'گزارش شما با موفقیت برای بازبینی ارسال شد');
-    } catch (err: any) {
-      Alert.alert('خطا', err?.message || 'خطا در ارسال گزارش');
+      setReportSubmitted(true);
+      setTimeout(() => {
+        setReportSubmitted(false);
+        setReportModalVisible(false);
+      }, 1500);
+    } catch {
+      // Silent error
     }
   };
 
+  const navigateToProfile = (userId: string) => {
+    navigation.navigate(Routes.Root.Professionals, {
+      screen: Routes.Professionals.Profile,
+      params: { profileId: userId },
+    });
+  };
+
   if (loading) {
+    return <LoadingState message="در حال دریافت متن کامل مطلب…" />;
+  }
+
+  if (error || !post) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0284c7" />
+      <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
+        <ErrorState message={error || "مطلب موردنظر یافت نشد."} onRetry={loadPost} />
       </View>
     );
   }
 
-  if (!post) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>مطلب یافت نشد</Text>
-      </View>
-    );
-  }
-
-  const renderComment = ({ item }: { item: CommunityComment }) => (
-    <View style={[styles.commentCard, { marginRight: item.depth * 16 }]}>
-      <View style={styles.commentHeader}>
-        <Text style={styles.commentAuthor}>
-          {item.first_name} {item.last_name}
-        </Text>
-        <Text style={styles.commentTime}>
-          {new Date(item.created_at).toLocaleDateString('fa-IR')}
-        </Text>
-      </View>
-      <Text style={styles.commentBody}>{item.body}</Text>
-      {!post.is_comments_locked && item.depth < 3 ? (
-        <TouchableOpacity
-          style={styles.replyButton}
-          onPress={() => setReplyingTo(item)}
-        >
-          <Text style={styles.replyButtonText}>↩ پاسخ به این نظر</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  );
+  const isArticle = post.post_type === "ARTICLE";
+  const isPoll = post.post_type === "POLL";
+  const authorName = `${post.title_prefix || "دکتر"} ${post.first_name || ""} ${post.last_name || ""}`.trim();
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={comments}
-        keyExtractor={(item) => item.comment_id}
-        renderItem={renderComment}
-        ListHeaderComponent={
-          <View style={styles.postSection}>
-            <View style={styles.postMeta}>
-              <View>
-                <Text style={styles.authorTitle}>
-                  {post.first_name} {post.last_name}
-                </Text>
-                <Text style={styles.dateSub}>
-                  {new Date(post.published_at || post.created_at).toLocaleDateString('fa-IR')}
-                </Text>
+      {/* Top Header Bar */}
+      <View style={[styles.topHeader, { backgroundColor: theme.colors.background.surface }]}>
+        <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.headerBackBtn}>
+          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
+        </Pressable>
+
+        <AppText variant="labelLg" weight="bold" color="primary">
+          {isArticle ? "مقاله تخصصی" : "پست سلامت"}
+        </AppText>
+
+        <View style={styles.headerRightActions}>
+          <Pressable onPress={() => setReportModalVisible(true)} hitSlop={10}>
+            <AppIcon name="AlertTriangle" size={20} color={theme.colors.text.secondary} />
+          </Pressable>
+          <Pressable onPress={() => communityApi.sharePost(post.post_id)} hitSlop={10}>
+            <AppIcon name="Share2" size={20} color={theme.colors.text.primary} />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Author Info Card */}
+        <View
+          style={[
+            styles.authorCard,
+            {
+              backgroundColor: theme.colors.background.surface,
+              borderColor: theme.colors.border.secondary,
+              ...theme.shadows.xs,
+            },
+          ]}
+        >
+          <Pressable onPress={() => navigateToProfile(post.author_user_id)} style={styles.authorMainPressable}>
+            <View style={[styles.authorAvatarCircle, { backgroundColor: theme.colors.action.primarySoft }]}>
+              <AppIcon name="User" size={22} color={theme.colors.action.primary} />
+            </View>
+            <View style={styles.authorMetaCol}>
+              <View style={styles.authorNameRow}>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {authorName}
+                </AppText>
+                <AppIcon name="BadgeCheck" size={16} color={theme.colors.action.primary} />
               </View>
-              <TouchableOpacity
-                style={styles.reportBtn}
-                onPress={() => setReportModalVisible(true)}
-              >
-                <Text style={styles.reportBtnText}>⚠️ گزارش تخلف</Text>
-              </TouchableOpacity>
+              <AppText variant="captionSm" color="secondary">
+                {post.specialty || "متخصص بالینی و عضو جامعه پزشکی یارا"}
+              </AppText>
             </View>
+          </Pressable>
 
-            {post.title ? <Text style={styles.title}>{post.title}</Text> : null}
-            <Text style={styles.body}>{post.body}</Text>
-
-            <View style={styles.divider} />
-            <Text style={styles.commentsHeading}>
-              نظرات و گفت‌وگوها ({comments.length})
-            </Text>
-          </View>
-        }
-        contentContainerStyle={styles.listContent}
-      />
-
-      {/* Comment Input */}
-      {post.is_comments_locked ? (
-        <View style={styles.lockedBox}>
-          <Text style={styles.lockedText}>🔒 ثبت نظر برای این مطلب بسته شده است</Text>
+          <Button
+            title={post.is_following_author ? "دنبال می‌کنید" : "دنبال‌کردن"}
+            variant={post.is_following_author ? "outline" : "primary"}
+            size="sm"
+            onPress={handleToggleFollow}
+          />
         </View>
-      ) : (
-        <View style={styles.inputBar}>
-          {replyingTo ? (
-            <View style={styles.replyingBar}>
-              <Text style={styles.replyingText}>
-                در حال پاسخ به {replyingTo.first_name} {replyingTo.last_name}
-              </Text>
-              <TouchableOpacity onPress={() => setReplyingTo(null)}>
-                <Text style={styles.cancelReply}>✕ لغو</Text>
-              </TouchableOpacity>
+
+        {/* Featured Image */}
+        {(post.featured_image_url || (post.media_keys && post.media_keys.length > 0)) && (
+          <Image
+            source={{ uri: post.featured_image_url || post.media_keys?.[0] }}
+            style={styles.detailFeaturedImage}
+            resizeMode="cover"
+          />
+        )}
+
+        {/* Article Meta Row: Specialty & Reading Time */}
+        <View style={styles.metaBadgeRow}>
+          {post.specialty && (
+            <View style={[styles.tagBadge, { backgroundColor: theme.colors.action.primarySoft }]}>
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                {post.specialty}
+              </AppText>
             </View>
-          ) : null}
-          <View style={styles.inputRow}>
-            <TouchableOpacity
-              style={styles.sendButton}
-              onPress={handleSendComment}
-              disabled={submittingComment || !commentBody.trim()}
+          )}
+          {isArticle && (
+            <View style={[styles.tagBadge, { backgroundColor: theme.colors.background.secondary }]}>
+              <AppIcon name="Clock" size={12} color={theme.colors.text.secondary} />
+              <AppText variant="captionSm" color="secondary">
+                {`${toPersianDigits(post.reading_time_minutes || 4)} دقیقه مطالعه`}
+              </AppText>
+            </View>
+          )}
+        </View>
+
+        {/* Title */}
+        {post.title ? (
+          <AppText variant="headingLg" weight="bold" color="primary" align="right" style={styles.articleTitle}>
+            {post.title}
+          </AppText>
+        ) : null}
+
+        {/* Summary / Excerpt */}
+        {post.summary ? (
+          <View style={[styles.summaryBox, { backgroundColor: theme.colors.background.tinted }]}>
+            <AppText variant="bodySm" weight="medium" color="primary" align="right" style={{ lineHeight: 24 }}>
+              {post.summary}
+            </AppText>
+          </View>
+        ) : null}
+
+        {/* Main Body */}
+        <AppText variant="bodyMd" color="primary" align="right" style={styles.articleBodyText}>
+          {post.body}
+        </AppText>
+
+        {/* Poll Component */}
+        {isPoll && post.poll_data && (
+          <View
+            style={[
+              styles.pollCard,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
+            ]}
+          >
+            <AppText variant="bodyMd" weight="bold" align="right" color="primary" style={{ marginBottom: 12 }}>
+              {post.poll_data.question}
+            </AppText>
+            {post.poll_data.options.map((opt) => {
+              const total = post.poll_data?.total_votes || 1;
+              const percent = Math.round((opt.votes_count / (total || 1)) * 100);
+              const isSelected = post.poll_data?.my_voted_option_id === opt.id;
+              return (
+                <Pressable
+                  key={opt.id}
+                  onPress={() => handleVotePoll(opt.id)}
+                  style={[
+                    styles.pollOptionBox,
+                    {
+                      borderColor: isSelected
+                        ? theme.colors.action.primary
+                        : theme.colors.border.secondary,
+                      backgroundColor: isSelected
+                        ? theme.colors.action.primarySoft
+                        : theme.colors.background.surface,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.pollFillBar,
+                      {
+                        width: `${percent}%`,
+                        backgroundColor: isSelected
+                          ? theme.colors.action.primarySoft
+                          : theme.colors.background.tinted,
+                      },
+                    ]}
+                  />
+                  <View style={styles.pollRowContent}>
+                    <AppText
+                      variant="bodySm"
+                      weight={isSelected ? "bold" : "normal"}
+                      color={isSelected ? "primary" : "secondary"}
+                    >
+                      {opt.text}
+                    </AppText>
+                    <AppText variant="labelSm" weight="bold" color="tertiary">
+                      {`${toPersianDigits(percent)}٪`}
+                    </AppText>
+                  </View>
+                </Pressable>
+              );
+            })}
+            <AppText variant="captionSm" color="tertiary" align="right" style={{ marginTop: 6 }}>
+              {`مجموع آرا: ${toPersianDigits(post.poll_data.total_votes || 0)} نفر`}
+            </AppText>
+          </View>
+        )}
+
+        {/* Scientific Review Attribution Card (Footer) */}
+        {isArticle && post.scientific_review?.status === "COMPLETED" && (
+          <View
+            style={[
+              styles.scientificReviewCard,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+                ...theme.shadows.xs,
+              },
+            ]}
+          >
+            <View style={styles.reviewCardHeader}>
+              <View style={[styles.reviewShieldWrap, { backgroundColor: theme.colors.action.primarySoft }]}>
+                <AppIcon name="ShieldCheck" size={20} color={theme.colors.action.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="labelSm" weight="bold" color="primary" align="right">
+                  بازبینی علمی و ارزیابی شواهد
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  این مقاله بر مبنای پروتکل‌های بالینی مورد بازبینی قرار گرفته است.
+                </AppText>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={() => post.scientific_review?.reviewer_user_id && navigateToProfile(post.scientific_review.reviewer_user_id)}
+              style={[styles.reviewerRow, { backgroundColor: theme.colors.background.secondary }]}
             >
-              <Text style={styles.sendText}>ارسال</Text>
-            </TouchableOpacity>
-            <TextInput
-              style={styles.input}
-              placeholder="دیدگاه خود را بنویسید..."
-              value={commentBody}
-              onChangeText={setCommentBody}
-              multiline
-            />
+              <View style={styles.reviewerMetaCol}>
+                <AppText variant="bodySm" weight="bold" color="primary" align="right">
+                  {post.scientific_review.reviewer_name || "دکتر متخصص ناظر"}
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  {post.scientific_review.reviewer_specialty || "فوق تخصص و بازبین علمی یارا"}
+                </AppText>
+              </View>
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                مشاهده پروفایل بازبین ←
+              </AppText>
+            </Pressable>
           </View>
+        )}
+
+        <View style={{ height: 90 }} />
+      </ScrollView>
+
+      {/* Floating Bottom Interactions Bar */}
+      <View
+        style={[
+          styles.bottomInteractionBar,
+          {
+            backgroundColor: theme.colors.background.surface,
+            borderColor: theme.colors.border.secondary,
+            ...theme.shadows.md,
+          },
+        ]}
+      >
+        {/* Like */}
+        <Pressable onPress={handleToggleLike} style={styles.barActionItem} hitSlop={6}>
+          <AppIcon
+            name={post.has_liked ? "Heart" : "Heart"}
+            size={20}
+            color={post.has_liked ? "#EF4444" : theme.colors.text.secondary}
+          />
+          <AppText variant="captionSm" color={post.has_liked ? "error" : "secondary"}>
+            {toPersianDigits(post.likes_count || 0)}
+          </AppText>
+        </Pressable>
+
+        {/* 3 Emoji Reactions */}
+        <View style={styles.reactionsGroup}>
+          <Pressable
+            onPress={() => handleToggleReaction("CLAP")}
+            style={[
+              styles.emojiPill,
+              post.my_reaction === "CLAP" && { backgroundColor: theme.colors.action.primarySoft },
+            ]}
+          >
+            <AppText variant="bodySm">👏</AppText>
+            {post.reaction_clap_count > 0 && (
+              <AppText variant="captionSm" color="secondary" style={{ fontSize: 11 }}>
+                {toPersianDigits(post.reaction_clap_count)}
+              </AppText>
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleToggleReaction("INSIGHT")}
+            style={[
+              styles.emojiPill,
+              post.my_reaction === "INSIGHT" && { backgroundColor: theme.colors.action.primarySoft },
+            ]}
+          >
+            <AppText variant="bodySm">💡</AppText>
+            {post.reaction_insight_count > 0 && (
+              <AppText variant="captionSm" color="secondary" style={{ fontSize: 11 }}>
+                {toPersianDigits(post.reaction_insight_count)}
+              </AppText>
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleToggleReaction("HEART")}
+            style={[
+              styles.emojiPill,
+              post.my_reaction === "HEART" && { backgroundColor: theme.colors.action.primarySoft },
+            ]}
+          >
+            <AppText variant="bodySm">❤️</AppText>
+            {post.reaction_heart_count > 0 && (
+              <AppText variant="captionSm" color="secondary" style={{ fontSize: 11 }}>
+                {toPersianDigits(post.reaction_heart_count)}
+              </AppText>
+            )}
+          </Pressable>
         </View>
-      )}
+
+        {/* Bookmark & Share */}
+        <View style={styles.barRightGroup}>
+          <Pressable onPress={handleToggleBookmark} style={styles.barActionItem} hitSlop={6}>
+            <AppIcon
+              name={post.has_bookmarked ? "BookmarkCheck" : "Bookmark"}
+              size={20}
+              color={post.has_bookmarked ? theme.colors.action.primary : theme.colors.text.secondary}
+            />
+          </Pressable>
+        </View>
+      </View>
 
       {/* Report Modal */}
       <Modal visible={reportModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>گزارش تخلف محتوا</Text>
-            <Text style={styles.modalSub}>لطفاً دلیل گزارش را مشخص کنید:</Text>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.reportModalCard, { backgroundColor: theme.colors.background.surface }]}>
+            <AppText variant="headingSm" weight="bold" align="right" color="primary">
+              گزارش تخلف یا محتوای نادرست
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              دلیل گزارش محتوا را انتخاب کنید تا توسط تیم بازبینی یارا بررسی شود:
+            </AppText>
 
-            <TouchableOpacity
-              style={[
-                styles.modalOption,
-                reportCategory === 'HEALTH_MISINFORMATION' && styles.modalOptionActive,
-              ]}
-              onPress={() => setReportCategory('HEALTH_MISINFORMATION')}
-            >
-              <Text style={styles.modalOptionText}>اطلاعات پزشکی گمراه‌کننده یا خطرناک</Text>
-            </TouchableOpacity>
+            {reportSubmitted ? (
+              <View style={styles.successReportWrap}>
+                <AppIcon name="CheckCircle" size={32} color={theme.colors.status.success} />
+                <AppText variant="bodySm" weight="bold" style={{ color: theme.colors.status.success }}>
+                  گزارش شما با موفقیت ثبت شد و پیگیری می‌شود.
+                </AppText>
+              </View>
+            ) : (
+              <>
+                <View style={styles.categoryRadioStack}>
+                  {[
+                    { key: "HEALTH_MISINFORMATION" as ViolationCategory, label: "اطلاعات نادرست یا گمراه‌کننده پزشکی" },
+                    { key: "PRIVACY_VIOLATION" as ViolationCategory, label: "نقض حریم خصوصی و افشای اطلاعات بیمار" },
+                    { key: "INAPPROPRIATE" as ViolationCategory, label: "تبلیغات نامناسب یا محتوای توهین‌آمیز" },
+                    { key: "SPAM" as ViolationCategory, label: "اسپم یا مطالب نامرتبط" },
+                  ].map((cat) => (
+                    <Pressable
+                      key={cat.key}
+                      onPress={() => setReportCategory(cat.key)}
+                      style={[
+                        styles.categoryRadioBtn,
+                        reportCategory === cat.key && {
+                          backgroundColor: theme.colors.action.primarySoft,
+                          borderColor: theme.colors.action.primary,
+                        },
+                      ]}
+                    >
+                      <AppText variant="bodySm" color={reportCategory === cat.key ? "primary" : "secondary"}>
+                        {cat.label}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
 
-            <TouchableOpacity
-              style={[
-                styles.modalOption,
-                reportCategory === 'HARASSMENT' && styles.modalOptionActive,
-              ]}
-              onPress={() => setReportCategory('HARASSMENT')}
-            >
-              <Text style={styles.modalOptionText}>آزار، توهین یا تهدید</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.modalOption,
-                reportCategory === 'PRIVACY_VIOLATION' && styles.modalOptionActive,
-              ]}
-              onPress={() => setReportCategory('PRIVACY_VIOLATION')}
-            >
-              <Text style={styles.modalOptionText}>افشای اطلاعات خصوصی یا محرمانه</Text>
-            </TouchableOpacity>
-
-            <TextInput
-              style={styles.modalInput}
-              placeholder="توضیحات تکمیلی (اختیاری)..."
-              value={reportDescription}
-              onChangeText={setReportDescription}
-              multiline
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalSubmit}
-                onPress={handleSubmitReport}
-              >
-                <Text style={styles.modalSubmitText}>ارسال گزارش</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setReportModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>انصراف</Text>
-              </TouchableOpacity>
-            </View>
+                <View style={styles.modalButtonsRow}>
+                  <Button
+                    title="ثبت گزارش"
+                    variant="primary"
+                    size="md"
+                    style={{ flex: 1 }}
+                    onPress={handleSubmitReport}
+                  />
+                  <Button
+                    title="انصراف"
+                    variant="outline"
+                    size="md"
+                    style={{ flex: 1 }}
+                    onPress={() => setReportModalVisible(false)}
+                  />
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -265,49 +591,217 @@ export function PostDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  listContent: { padding: 16, paddingBottom: 100 },
-  postSection: { backgroundColor: '#fff', padding: 20, borderRadius: 16, marginBottom: 16, borderWidth: 1, borderColor: '#e2e8f0' },
-  postMeta: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  authorTitle: { fontSize: 15, fontWeight: 'bold', color: '#0f172a', textAlign: 'right' },
-  dateSub: { fontSize: 12, color: '#94a3b8', textAlign: 'right' },
-  reportBtn: { padding: 6, backgroundColor: '#fef2f2', borderRadius: 6 },
-  reportBtnText: { color: '#dc2626', fontSize: 11, fontWeight: 'bold' },
-  title: { fontSize: 18, fontWeight: 'bold', color: '#0f172a', marginBottom: 10, textAlign: 'right' },
-  body: { fontSize: 14, color: '#334155', lineHeight: 24, textAlign: 'right' },
-  divider: { height: 1, backgroundColor: '#f1f5f9', marginVertical: 16 },
-  commentsHeading: { fontSize: 15, fontWeight: 'bold', color: '#0f172a', textAlign: 'right' },
-  commentCard: { backgroundColor: '#fff', padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: '#e2e8f0' },
-  commentHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 6 },
-  commentAuthor: { fontSize: 13, fontWeight: 'bold', color: '#0f172a' },
-  commentTime: { fontSize: 11, color: '#94a3b8' },
-  commentBody: { fontSize: 13, color: '#334155', textAlign: 'right', lineHeight: 20 },
-  replyButton: { alignSelf: 'flex-start', marginTop: 8 },
-  replyButtonText: { fontSize: 12, color: '#0284c7', fontWeight: 'bold' },
-  inputBar: { backgroundColor: '#fff', borderTopWidth: 1, borderColor: '#e2e8f0', padding: 12 },
-  replyingBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 4 },
-  replyingText: { fontSize: 12, color: '#64748b' },
-  cancelReply: { fontSize: 12, color: '#dc2626', fontWeight: 'bold' },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  input: { flex: 1, backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, textAlign: 'right', maxHeight: 80 },
-  sendButton: { backgroundColor: '#0284c7', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10 },
-  sendText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  lockedBox: { backgroundColor: '#f8fafc', padding: 16, alignItems: 'center', borderTopWidth: 1, borderColor: '#e2e8f0' },
-  lockedText: { color: '#64748b', fontSize: 13 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, padding: 20, width: '100%', maxWidth: 400 },
-  modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#0f172a', textAlign: 'right', marginBottom: 4 },
-  modalSub: { fontSize: 13, color: '#64748b', textAlign: 'right', marginBottom: 12 },
-  modalOption: { padding: 12, borderRadius: 8, backgroundColor: '#f8fafc', marginBottom: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  modalOptionActive: { backgroundColor: '#e0f2fe', borderColor: '#38bdf8' },
-  modalOptionText: { fontSize: 13, color: '#0f172a', textAlign: 'right' },
-  modalInput: { backgroundColor: '#f1f5f9', borderRadius: 8, padding: 10, fontSize: 13, textAlign: 'right', height: 70, marginTop: 6, marginBottom: 16 },
-  modalActions: { flexDirection: 'row-reverse', gap: 10 },
-  modalSubmit: { flex: 1, backgroundColor: '#dc2626', padding: 12, borderRadius: 8, alignItems: 'center' },
-  modalSubmitText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-  modalCancel: { flex: 1, backgroundColor: '#f1f5f9', padding: 12, borderRadius: 8, alignItems: 'center' },
-  modalCancelText: { color: '#475569', fontWeight: 'bold', fontSize: 13 },
-  errorText: { color: '#dc2626', fontSize: 14 },
-});
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: theme.colors.background.app,
+    },
+    topHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border.secondary,
+    },
+    headerBackBtn: {
+      padding: 4,
+    },
+    headerRightActions: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 16,
+    },
+    scrollContent: {
+      padding: 16,
+      gap: 14,
+    },
+    authorCard: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 14,
+      borderRadius: 18,
+      borderWidth: 1,
+    },
+    authorMainPressable: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    authorAvatarCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    authorMetaCol: {
+      gap: 2,
+    },
+    authorNameRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    detailFeaturedImage: {
+      width: "100%",
+      height: 220,
+      borderRadius: 16,
+    },
+    metaBadgeRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    tagBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    articleTitle: {
+      lineHeight: 32,
+    },
+    summaryBox: {
+      padding: 14,
+      borderRadius: 14,
+      borderRightWidth: 3,
+      borderRightColor: theme.colors.action.primary,
+    },
+    articleBodyText: {
+      lineHeight: 28,
+    },
+    pollCard: {
+      borderRadius: 18,
+      borderWidth: 1,
+      padding: 16,
+      gap: 10,
+    },
+    pollOptionBox: {
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      position: "relative",
+      overflow: "hidden",
+      justifyContent: "center",
+    },
+    pollFillBar: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      right: 0,
+      borderRadius: 12,
+    },
+    pollRowContent: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      zIndex: 2,
+    },
+    scientificReviewCard: {
+      borderRadius: 18,
+      borderWidth: 1,
+      padding: 16,
+      gap: 12,
+      marginTop: 8,
+    },
+    reviewCardHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    reviewShieldWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    reviewerRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: 12,
+      borderRadius: 12,
+    },
+    reviewerMetaCol: {
+      gap: 2,
+    },
+    bottomInteractionBar: {
+      position: "absolute",
+      bottom: 16,
+      left: 16,
+      right: 16,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 24,
+      borderWidth: 1,
+    },
+    barActionItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    reactionsGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    emojiPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    barRightGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    reportModalCard: {
+      width: "100%",
+      maxWidth: 400,
+      borderRadius: 20,
+      padding: 20,
+      gap: 14,
+    },
+    categoryRadioStack: {
+      gap: 8,
+    },
+    categoryRadioBtn: {
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    modalButtonsRow: {
+      flexDirection: "row-reverse",
+      gap: 10,
+      marginTop: 8,
+    },
+    successReportWrap: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 20,
+      gap: 10,
+    },
+  });

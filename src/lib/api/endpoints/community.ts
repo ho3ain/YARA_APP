@@ -4,9 +4,19 @@ export type CommunityAccessMode = 'PUBLIC' | 'APPROVAL_REQUIRED' | 'INVITE_ONLY'
 export type CommunityStatus = 'DRAFT' | 'PENDING_REVIEW' | 'ACTIVE' | 'PAUSED' | 'SUSPENDED' | 'ARCHIVED';
 export type MembershipRole = 'OWNER' | 'MODERATOR' | 'MEMBER';
 export type MembershipStatus = 'INVITED' | 'PENDING_APPROVAL' | 'ACTIVE' | 'LEFT' | 'REMOVED' | 'BANNED' | 'EXPIRED';
-export type PostType = 'ANNOUNCEMENT' | 'EDUCATIONAL_POST' | 'COMMUNITY_QA' | 'MEMBER_DISCUSSION';
-export type PostStatus = 'DRAFT' | 'PUBLISHED' | 'HIDDEN' | 'REMOVED' | 'ARCHIVED';
+export type PostType =
+  | 'ARTICLE'
+  | 'POST'
+  | 'IMAGE'
+  | 'POLL'
+  | 'ANNOUNCEMENT'
+  | 'EDUCATIONAL_POST'
+  | 'COMMUNITY_QA'
+  | 'MEMBER_DISCUSSION';
+export type PostStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'HIDDEN' | 'REMOVED' | 'ARCHIVED';
 export type CommentStatus = 'PUBLISHED' | 'HIDDEN' | 'REMOVED';
+export type EmojiReactionType = 'CLAP' | 'INSIGHT' | 'HEART';
+export type ScientificReviewStatus = 'NOT_REVIEWED' | 'IN_PROGRESS' | 'COMPLETED' | 'REVISED_PENDING_REVIEW';
 export type ReportTargetType = 'POST' | 'COMMENT' | 'COMMUNITY' | 'MEMBER';
 export type ViolationCategory =
   | 'HARASSMENT'
@@ -36,6 +46,32 @@ export interface CommunityRule {
   id: string;
   title: string;
   description: string;
+}
+
+export interface PollOptionItem {
+  id: string;
+  text: string;
+  votes_count: number;
+}
+
+export interface PollData {
+  question: string;
+  options: PollOptionItem[];
+  ends_at?: string;
+  is_closed?: boolean;
+  total_votes?: number;
+  my_voted_option_id?: string | null;
+}
+
+export interface ScientificReviewInfo {
+  reviewer_user_id?: string;
+  reviewer_name?: string;
+  reviewer_specialty?: string;
+  reviewed_at?: string;
+  revision?: number;
+  status?: ScientificReviewStatus;
+  scope?: string;
+  is_public_attributed?: boolean;
 }
 
 export interface Community {
@@ -90,12 +126,28 @@ export interface CommunityPost {
   author_role: string;
   post_type: PostType;
   title?: string | null;
+  summary?: string | null;
   body: string;
+  featured_image_url?: string | null;
+  specialty?: string | null;
+  topics?: string[];
+  reading_time_minutes?: number;
   status: PostStatus;
   is_pinned: boolean;
   is_comments_locked: boolean;
   comments_count: number;
   views_count: number;
+  likes_count: number;
+  reaction_clap_count: number;
+  reaction_insight_count: number;
+  reaction_heart_count: number;
+  bookmarks_count: number;
+  shares_count: number;
+  has_liked?: boolean;
+  my_reaction?: EmojiReactionType | null;
+  has_bookmarked?: boolean;
+  poll_data?: PollData | null;
+  scientific_review?: ScientificReviewInfo | null;
   media_keys: string[];
   created_at: string;
   published_at: string;
@@ -106,6 +158,8 @@ export interface CommunityPost {
   first_name?: string;
   last_name?: string;
   title_prefix?: string;
+  author_avatar_url?: string | null;
+  is_following_author?: boolean;
 }
 
 export interface CommunityComment {
@@ -172,12 +226,15 @@ export interface ModerationAction {
 }
 
 export const communityApi = {
-  // ── Discovery & Community CRUD ─────────────────────────────────────
+  // ── Discovery & Feed ───────────────────────────────────────────────
   discoverCommunities: (params?: { category?: string; search?: string; limit?: number; offset?: number }) =>
     apiClient.get<{ items: Community[]; total: number }>('/community/discover', { params }),
 
-  getHomeFeed: (params?: { limit?: number; offset?: number }) =>
+  getHomeFeed: (params?: { tab?: 'for_you' | 'following' | 'knowledge_hub'; limit?: number; offset?: number }) =>
     apiClient.get<{ items: CommunityPost[]; total: number }>('/community/feed/home', { params }),
+
+  getKnowledgeHub: (params?: { specialty?: string; topic?: string; limit?: number; offset?: number }) =>
+    apiClient.get<{ items: CommunityPost[]; total: number }>('/community/feed/knowledge-hub', { params }),
 
   getMyOwnedCommunity: () =>
     apiClient.get<Community | null>('/community/my/owned'),
@@ -211,15 +268,6 @@ export const communityApi = {
     },
   ) => apiClient.patch<Community>(`/community/${communityId}`, data),
 
-  pauseCommunity: (communityId: string) =>
-    apiClient.post<Community>(`/community/${communityId}/pause`),
-
-  resumeCommunity: (communityId: string) =>
-    apiClient.post<Community>(`/community/${communityId}/resume`),
-
-  archiveCommunity: (communityId: string) =>
-    apiClient.delete<Community>(`/community/${communityId}`),
-
   // ── Memberships ────────────────────────────────────────────────────
   getMyMemberships: () =>
     apiClient.get<Array<{
@@ -248,28 +296,6 @@ export const communityApi = {
   leaveCommunity: (communityId: string) =>
     apiClient.post<CommunityMembership>(`/community/${communityId}/leave`),
 
-  listMembers: (
-    communityId: string,
-    params?: { role?: string; status?: string; limit?: number; offset?: number },
-  ) => apiClient.get<{ items: CommunityMembership[]; total: number }>(`/community/${communityId}/members`, { params }),
-
-  reviewMembershipRequest: (
-    communityId: string,
-    targetUserId: string,
-    data: { decision: 'APPROVE' | 'REJECT'; reason?: string },
-  ) => apiClient.post<CommunityMembership>(`/community/${communityId}/members/${targetUserId}/review`, data),
-
-  updateMemberRole: (
-    communityId: string,
-    targetUserId: string,
-    data: { role: MembershipRole },
-  ) => apiClient.patch<CommunityMembership>(`/community/${communityId}/members/${targetUserId}/role`, data),
-
-  createInvitation: (
-    communityId: string,
-    data: { invitee_user_id?: string; expires_in_days?: number },
-  ) => apiClient.post<{ invitation_id: string; invite_code: string; expires_at: string }>(`/community/${communityId}/invitations`, data),
-
   // ── Provider Follow ────────────────────────────────────────────────
   followProvider: (providerUserId: string) =>
     apiClient.post<{ success: boolean; follow_id: string }>(`/community/follow/${providerUserId}`),
@@ -280,7 +306,7 @@ export const communityApi = {
   getMyFollows: () =>
     apiClient.get<ProviderFollow[]>('/community/my/follows'),
 
-  // ── Posts ──────────────────────────────────────────────────────────
+  // ── Posts & Publishing ─────────────────────────────────────────────
   listCommunityPosts: (
     communityId: string,
     params?: { post_type?: string; limit?: number; offset?: number },
@@ -291,7 +317,12 @@ export const communityApi = {
     data: {
       post_type?: PostType;
       title?: string;
+      summary?: string;
       body: string;
+      featured_image_url?: string;
+      specialty?: string;
+      topics?: string[];
+      poll_data?: PollData;
       media_keys?: string[];
       status?: PostStatus;
     },
@@ -304,36 +335,42 @@ export const communityApi = {
     postId: string,
     data: {
       title?: string;
+      summary?: string;
       body?: string;
+      featured_image_url?: string;
+      specialty?: string;
+      topics?: string[];
       media_keys?: string[];
-      edit_summary?: string;
     },
   ) => apiClient.patch<CommunityPost>(`/community/posts/${postId}`, data),
 
   pinPost: (postId: string, data: { pinned: boolean }) =>
     apiClient.post<CommunityPost>(`/community/posts/${postId}/pin`, data),
 
-  lockComments: (postId: string, data: { locked: boolean }) =>
-    apiClient.post<CommunityPost>(`/community/posts/${postId}/lock-comments`, data),
+  // ── Interactions (Like, Reactions, Bookmark, Poll Vote, Share) ──────
+  likePost: (postId: string) =>
+    apiClient.post<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
 
-  // ── Comments ───────────────────────────────────────────────────────
-  listComments: (
-    postId: string,
-    params?: { limit?: number; offset?: number },
-  ) => apiClient.get<{ items: CommunityComment[]; total: number }>(`/community/posts/${postId}/comments`, { params }),
+  unlikePost: (postId: string) =>
+    apiClient.delete<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
 
-  createComment: (
-    postId: string,
-    data: { parent_comment_id?: string; body: string },
-  ) => apiClient.post<CommunityComment>(`/community/posts/${postId}/comments`, data),
+  reactPost: (postId: string, data: { reaction: EmojiReactionType }) =>
+    apiClient.post<{ success: boolean; reaction: EmojiReactionType }>(`/community/posts/${postId}/react`, data),
 
-  updateComment: (
-    commentId: string,
-    data: { body: string },
-  ) => apiClient.patch<CommunityComment>(`/community/comments/${commentId}`, data),
+  removeReaction: (postId: string) =>
+    apiClient.delete<{ success: boolean }>(`/community/posts/${postId}/react`),
 
-  deleteComment: (commentId: string) =>
-    apiClient.delete<CommunityComment>(`/community/comments/${commentId}`),
+  bookmarkPost: (postId: string) =>
+    apiClient.post<{ success: boolean; has_bookmarked: boolean }>(`/community/posts/${postId}/bookmark`),
+
+  unbookmarkPost: (postId: string) =>
+    apiClient.delete<{ success: boolean; has_bookmarked: boolean }>(`/community/posts/${postId}/bookmark`),
+
+  votePoll: (postId: string, data: { option_id: string }) =>
+    apiClient.post<{ success: boolean; poll_data: PollData }>(`/community/posts/${postId}/poll/vote`, data),
+
+  sharePost: (postId: string) =>
+    apiClient.post<{ success: boolean; shares_count: number }>(`/community/posts/${postId}/share`),
 
   // ── Reports & Moderation ───────────────────────────────────────────
   submitReport: (
@@ -345,33 +382,6 @@ export const communityApi = {
       description?: string;
     },
   ) => apiClient.post<CommunityReport>(`/community/${communityId}/reports`, data),
-
-  listCommunityReports: (
-    communityId: string,
-    params?: { status?: string; limit?: number; offset?: number },
-  ) => apiClient.get<{ items: CommunityReport[]; total: number }>(`/community/${communityId}/reports`, { params }),
-
-  resolveReport: (
-    reportId: string,
-    data: { status: 'ACTIONED' | 'REJECTED' | 'CLOSED'; resolution_reason?: string },
-  ) => apiClient.post<CommunityReport>(`/community/reports/${reportId}/resolve`, data),
-
-  executeModerationAction: (
-    communityId: string,
-    data: {
-      target_type: ReportTargetType;
-      target_id: string;
-      action_type: ModerationActionType;
-      reason: string;
-      report_id?: string;
-      expires_at?: string;
-    },
-  ) => apiClient.post<ModerationAction>(`/community/${communityId}/moderation/actions`, data),
-
-  submitAppeal: (
-    actionId: string,
-    data: { reason: string },
-  ) => apiClient.post<{ appeal_id: string; status: string }>(`/community/moderation/actions/${actionId}/appeal`, data),
 
   // ── Notification Preferences ───────────────────────────────────────
   getNotificationPreferences: (communityId: string) =>
