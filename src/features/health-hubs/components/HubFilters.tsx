@@ -111,26 +111,39 @@ const GENDER_OPTIONS = [
 
 export function HubFilters({
   kind,
+  role,
   value,
+  applied,
   onChange,
+  onApply,
   open,
+  visible,
   onOpen,
   onClose,
 }: {
-  kind: HubKind;
-  value: AppliedHubFilters;
-  onChange: (value: AppliedHubFilters) => void;
-  open: boolean;
-  onOpen: () => void;
-  onClose: () => void;
+  kind?: HubKind;
+  role?: HubKind;
+  value?: AppliedHubFilters;
+  applied?: AppliedHubFilters;
+  onChange?: (value: AppliedHubFilters) => void;
+  onApply?: (value: AppliedHubFilters) => void;
+  open?: boolean;
+  visible?: boolean;
+  onOpen?: () => void;
+  onClose?: () => void;
 }) {
+  const effectiveValue = value ?? applied ?? {};
+  const effectiveKind = kind ?? role ?? "doctor";
+  const effectiveOpen = open ?? visible ?? false;
+  const effectiveOnChange = onChange ?? onApply ?? (() => {});
+
   const s = useHubStyles();
   const theme = useAppTheme();
-  const doctor = kind === "doctor";
+  const doctor = effectiveKind === "doctor";
 
   // Master sheet state
   const [picker, setPicker] = useState<PickerKind | null>(null);
-  const [masterDraft, setMasterDraft] = useState<AppliedHubFilters>(value);
+  const [masterDraft, setMasterDraft] = useState<AppliedHubFilters>(effectiveValue);
 
   // Dedicated Sheet visibility states
   const [specialtySheetOpen, setSpecialtySheetOpen] = useState(false);
@@ -139,16 +152,16 @@ export function HubFilters({
   const [genderSheetOpen, setGenderSheetOpen] = useState(false);
 
   // Draft filter selections
-  const [draftSpecialty, setDraftSpecialty] = useState<string | undefined>(value.specialty);
-  const [draftCity, setDraftCity] = useState<string | undefined>(value.city);
-  const [draftModality, setDraftModality] = useState<string | undefined>(value.modality);
-  const [draftGender, setDraftGender] = useState<string | undefined>(value.gender);
+  const [draftSpecialty, setDraftSpecialty] = useState<string | undefined>(effectiveValue.specialty);
+  const [draftCity, setDraftCity] = useState<string | undefined>(effectiveValue.city);
+  const [draftModality, setDraftModality] = useState<string | undefined>(effectiveValue.modality);
+  const [draftGender, setDraftGender] = useState<string | undefined>(effectiveValue.gender);
 
   // Search queries inside sheets
   const [specialtySearch, setSpecialtySearch] = useState("");
   const [citySearch, setCitySearch] = useState("");
 
-  const activeCount = filterCount(value);
+  const activeCount = filterCount(effectiveValue);
 
   // Filtered Specialties list for Specialty Sheet
   const filteredSpecialties = useMemo(() => {
@@ -172,46 +185,46 @@ export function HubFilters({
 
   // Apply Handlers with Confirmation
   const handleApplySpecialty = () => {
-    const next = { ...value };
+    const next = { ...effectiveValue };
     if (draftSpecialty && draftSpecialty !== "all") {
       next.specialty = draftSpecialty;
     } else {
       delete next.specialty;
     }
-    onChange(next);
+    effectiveOnChange(next);
     setSpecialtySheetOpen(false);
   };
 
   const handleApplyCity = () => {
-    const next = { ...value };
+    const next = { ...effectiveValue };
     if (draftCity) {
       next.city = draftCity;
     } else {
       delete next.city;
     }
-    onChange(next);
+    effectiveOnChange(next);
     setCitySheetOpen(false);
   };
 
   const handleApplyModality = () => {
-    const next = { ...value };
+    const next = { ...effectiveValue };
     if (draftModality) {
       next.modality = draftModality;
     } else {
       delete next.modality;
     }
-    onChange(next);
+    effectiveOnChange(next);
     setModalitySheetOpen(false);
   };
 
   const handleApplyGender = () => {
-    const next = { ...value };
+    const next = { ...effectiveValue };
     if (draftGender) {
       next.gender = draftGender;
     } else {
       delete next.gender;
     }
-    onChange(next);
+    effectiveOnChange(next);
     setGenderSheetOpen(false);
   };
 
@@ -220,7 +233,7 @@ export function HubFilters({
     setDraftCity(undefined);
     setDraftModality(undefined);
     setDraftGender(undefined);
-    onChange({});
+    effectiveOnChange({});
   };
 
   if (!doctor) {
@@ -233,17 +246,17 @@ export function HubFilters({
             style={[
               styles.filterChipBox,
               {
-                backgroundColor: value.brand
+                backgroundColor: effectiveValue.brand
                   ? theme.colors.action.primarySoft
                   : theme.colors.background.surface,
-                borderColor: value.brand
+                borderColor: effectiveValue.brand
                   ? theme.colors.action.primary
                   : theme.colors.border.secondary,
               },
             ]}
           >
             <AppText variant="captionSm" weight="medium">
-              {value.brand ? `برند: ${value.brand}` : "انتخاب برند"}
+              {effectiveValue.brand ? `برند: ${effectiveValue.brand}` : "انتخاب برند"}
             </AppText>
             <AppIcon name="ChevronDown" size={14} />
           </Pressable>
@@ -265,18 +278,18 @@ export function HubFilters({
           <Pressable
             testID="quick-filter-specialty"
             accessibilityRole="button"
-            accessibilityLabel={`فیلتر تخصص ${value.specialty ? `انتخاب شده: ${value.specialty}` : ""}`}
+            accessibilityLabel={`فیلتر تخصص ${effectiveValue.specialty ? `انتخاب شده: ${effectiveValue.specialty}` : ""}`}
             onPress={() => {
-              setDraftSpecialty(value.specialty);
+              setDraftSpecialty(effectiveValue.specialty);
               setSpecialtySheetOpen(true);
             }}
             style={({ pressed }) => [
               styles.filterChipBox,
               {
-                backgroundColor: value.specialty
+                backgroundColor: effectiveValue.specialty
                   ? theme.colors.action.primarySoft
                   : theme.colors.background.surface,
-                borderColor: value.specialty
+                borderColor: effectiveValue.specialty
                   ? theme.colors.action.primary
                   : theme.colors.border.secondary,
               },
@@ -287,27 +300,27 @@ export function HubFilters({
               name="Stethoscope"
               size={14}
               color={
-                value.specialty
+                effectiveValue.specialty
                   ? theme.colors.action.primary
                   : theme.colors.text.secondary
               }
             />
             <AppText
               variant="captionSm"
-              weight={value.specialty ? "bold" : "medium"}
+              weight={effectiveValue.specialty ? "bold" : "medium"}
               style={{
-                color: value.specialty
+                color: effectiveValue.specialty
                   ? theme.colors.action.primary
                   : theme.colors.text.primary,
               }}
             >
-              {value.specialty ? `تخصص: ${value.specialty}` : "تخصص"}
+              {effectiveValue.specialty ? `تخصص: ${effectiveValue.specialty}` : "تخصص"}
             </AppText>
             <AppIcon
               name="ChevronDown"
               size={13}
               color={
-                value.specialty
+                effectiveValue.specialty
                   ? theme.colors.action.primary
                   : theme.colors.text.tertiary
               }
@@ -318,18 +331,18 @@ export function HubFilters({
           <Pressable
             testID="quick-filter-city"
             accessibilityRole="button"
-            accessibilityLabel={`فیلتر شهر ${value.city ? `انتخاب شده: ${value.city}` : ""}`}
+            accessibilityLabel={`فیلتر شهر ${effectiveValue.city ? `انتخاب شده: ${effectiveValue.city}` : ""}`}
             onPress={() => {
-              setDraftCity(value.city);
+              setDraftCity(effectiveValue.city);
               setCitySheetOpen(true);
             }}
             style={({ pressed }) => [
               styles.filterChipBox,
               {
-                backgroundColor: value.city
+                backgroundColor: effectiveValue.city
                   ? theme.colors.action.primarySoft
                   : theme.colors.background.surface,
-                borderColor: value.city
+                borderColor: effectiveValue.city
                   ? theme.colors.action.primary
                   : theme.colors.border.secondary,
               },
@@ -340,27 +353,27 @@ export function HubFilters({
               name="MapPin"
               size={14}
               color={
-                value.city
+                effectiveValue.city
                   ? theme.colors.action.primary
                   : theme.colors.text.secondary
               }
             />
             <AppText
               variant="captionSm"
-              weight={value.city ? "bold" : "medium"}
+              weight={effectiveValue.city ? "bold" : "medium"}
               style={{
-                color: value.city
+                color: effectiveValue.city
                   ? theme.colors.action.primary
                   : theme.colors.text.primary,
               }}
             >
-              {value.city ? `شهر: ${value.city}` : "شهر"}
+              {effectiveValue.city ? `شهر: ${effectiveValue.city}` : "شهر"}
             </AppText>
             <AppIcon
               name="ChevronDown"
               size={13}
               color={
-                value.city
+                effectiveValue.city
                   ? theme.colors.action.primary
                   : theme.colors.text.tertiary
               }
@@ -371,18 +384,18 @@ export function HubFilters({
           <Pressable
             testID="quick-filter-modality"
             accessibilityRole="button"
-            accessibilityLabel={`نوع مشاوره ${value.modality ? `انتخاب شده: ${value.modality}` : ""}`}
+            accessibilityLabel={`نوع مشاوره ${effectiveValue.modality ? `انتخاب شده: ${effectiveValue.modality}` : ""}`}
             onPress={() => {
-              setDraftModality(value.modality);
+              setDraftModality(effectiveValue.modality);
               setModalitySheetOpen(true);
             }}
             style={({ pressed }) => [
               styles.filterChipBox,
               {
-                backgroundColor: value.modality
+                backgroundColor: effectiveValue.modality
                   ? theme.colors.action.primarySoft
                   : theme.colors.background.surface,
-                borderColor: value.modality
+                borderColor: effectiveValue.modality
                   ? theme.colors.action.primary
                   : theme.colors.border.secondary,
               },
@@ -393,27 +406,27 @@ export function HubFilters({
               name="MessagesSquare"
               size={14}
               color={
-                value.modality
+                effectiveValue.modality
                   ? theme.colors.action.primary
                   : theme.colors.text.secondary
               }
             />
             <AppText
               variant="captionSm"
-              weight={value.modality ? "bold" : "medium"}
+              weight={effectiveValue.modality ? "bold" : "medium"}
               style={{
-                color: value.modality
+                color: effectiveValue.modality
                   ? theme.colors.action.primary
                   : theme.colors.text.primary,
               }}
             >
-              {value.modality ? `نوع ویزیت: ${value.modality}` : "نوع مشاوره"}
+              {effectiveValue.modality ? `نوع ویزیت: ${effectiveValue.modality}` : "نوع مشاوره"}
             </AppText>
             <AppIcon
               name="ChevronDown"
               size={13}
               color={
-                value.modality
+                effectiveValue.modality
                   ? theme.colors.action.primary
                   : theme.colors.text.tertiary
               }
@@ -424,18 +437,18 @@ export function HubFilters({
           <Pressable
             testID="quick-filter-gender"
             accessibilityRole="button"
-            accessibilityLabel={`جنسیت پزشک ${value.gender ? `انتخاب شده: ${value.gender}` : ""}`}
+            accessibilityLabel={`جنسیت پزشک ${effectiveValue.gender ? `انتخاب شده: ${effectiveValue.gender}` : ""}`}
             onPress={() => {
-              setDraftGender(value.gender);
+              setDraftGender(effectiveValue.gender);
               setGenderSheetOpen(true);
             }}
             style={({ pressed }) => [
               styles.filterChipBox,
               {
-                backgroundColor: value.gender
+                backgroundColor: effectiveValue.gender
                   ? theme.colors.action.primarySoft
                   : theme.colors.background.surface,
-                borderColor: value.gender
+                borderColor: effectiveValue.gender
                   ? theme.colors.action.primary
                   : theme.colors.border.secondary,
               },
@@ -446,27 +459,27 @@ export function HubFilters({
               name="User"
               size={14}
               color={
-                value.gender
+                effectiveValue.gender
                   ? theme.colors.action.primary
                   : theme.colors.text.secondary
               }
             />
             <AppText
               variant="captionSm"
-              weight={value.gender ? "bold" : "medium"}
+              weight={effectiveValue.gender ? "bold" : "medium"}
               style={{
-                color: value.gender
+                color: effectiveValue.gender
                   ? theme.colors.action.primary
                   : theme.colors.text.primary,
               }}
             >
-              {value.gender ? `جنسیت: ${value.gender}` : "جنسیت پزشک"}
+              {effectiveValue.gender ? `جنسیت: ${effectiveValue.gender}` : "جنسیت پزشک"}
             </AppText>
             <AppIcon
               name="ChevronDown"
               size={13}
               color={
-                value.gender
+                effectiveValue.gender
                   ? theme.colors.action.primary
                   : theme.colors.text.tertiary
               }
@@ -529,9 +542,9 @@ export function HubFilters({
                 fullWidth
                 onPress={() => {
                   setDraftSpecialty(undefined);
-                  const next = { ...value };
+                  const next = { ...effectiveValue };
                   delete next.specialty;
-                  onChange(next);
+                  effectiveOnChange(next);
                   setSpecialtySheetOpen(false);
                 }}
               />
@@ -661,9 +674,9 @@ export function HubFilters({
                 fullWidth
                 onPress={() => {
                   setDraftCity(undefined);
-                  const next = { ...value };
+                  const next = { ...effectiveValue };
                   delete next.city;
-                  onChange(next);
+                  effectiveOnChange(next);
                   setCitySheetOpen(false);
                 }}
               />
@@ -991,10 +1004,10 @@ export function HubFilters({
       {/* Master Filter Sheet (for open/onClose test and comprehensive sheet)        */}
       {/* ========================================================================= */}
       <Sheet
-        visible={open}
+        visible={effectiveOpen}
         onClose={() => {
           setPicker(null);
-          onClose();
+          onClose?.();
         }}
         showCloseButton={false}
         titleAlign="center"
@@ -1021,8 +1034,8 @@ export function HubFilters({
                 variant="primary"
                 fullWidth
                 onPress={() => {
-                  onChange(masterDraft);
-                  onClose();
+                  effectiveOnChange(masterDraft);
+                  onClose?.();
                 }}
               />
               <Button
@@ -1031,7 +1044,7 @@ export function HubFilters({
                 variant="ghost"
                 onPress={() => {
                   setMasterDraft({});
-                  onChange({});
+                  effectiveOnChange({});
                 }}
               />
             </View>
