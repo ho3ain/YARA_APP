@@ -59,7 +59,6 @@ import { ProfessionalsStackNavigator } from "./ProfessionalsStackNavigator";
 import { ProgressStackNavigator } from "./ProgressStackNavigator";
 import { CommunityStackNavigator } from "./CommunityStackNavigator";
 import { NotificationsCenterScreen } from "@/src/features/notifications/screens/NotificationsCenterScreen";
-import { ProviderRegistrationScreen } from "@/src/features/provider-registration/ProviderRegistrationScreen";
 
 import { HealthHubsStackNavigator } from "./HealthHubsStackNavigator";
 
@@ -219,11 +218,6 @@ export function RootNavigator() {
           <Stack.Screen
             name={Routes.Root.Notifications}
             component={NotificationsCenterScreen}
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name={Routes.Root.ProviderRegistration}
-            component={ProviderRegistrationScreen}
             options={{ headerShown: false }}
           />
         </>
