@@ -68,4 +68,44 @@ describe("Phase 4 bookingApi contract", () => {
       { params: { service_type_key: "text_consultation" } },
     );
   });
+
+  it("handles waitlist operations", async () => {
+    (apiClient.post as jest.Mock).mockResolvedValue({
+      data: { waitlist_id: "wl-1", status: "WAITING" },
+    });
+    const joinRes = await bookingApi.joinWaitlist({
+      provider_user_id: "prov-1",
+      preferred_date_from: "2026-11-10",
+      preferred_date_to: "2026-11-15",
+    });
+    expect(joinRes.status).toBe("WAITING");
+
+    (apiClient.get as jest.Mock).mockResolvedValue({ data: [{ waitlist_id: "wl-1" }] });
+    const listRes = await bookingApi.listMyWaitlist();
+    expect(listRes.length).toBe(1);
+
+    (apiClient.post as jest.Mock).mockResolvedValue({
+      data: { booking_id: "bk-2", status: "HELD" },
+    });
+    const claimRes = await bookingApi.claimWaitlistSlot("wl-1", "slot-99");
+    expect(claimRes.status).toBe("HELD");
+  });
+
+  it("fetches provider services and provider locations", async () => {
+    (apiClient.get as jest.Mock).mockResolvedValue({
+      data: [
+        { service_type_key: "text_consultation", duration_minutes: 20 },
+      ],
+    });
+    const services = await bookingApi.getProviderServices("prov-1");
+    expect(apiClient.get).toHaveBeenCalledWith("/booking/providers/prov-1/services");
+    expect(services[0].duration_minutes).toBe(20);
+
+    (apiClient.get as jest.Mock).mockResolvedValue({
+      data: [{ location_id: "loc-1", title: "مطب نیاوران" }],
+    });
+    const locations = await bookingApi.listProviderLocations("prov-1");
+    expect(apiClient.get).toHaveBeenCalledWith("/booking/providers/prov-1/locations");
+    expect(locations[0].title).toBe("مطب نیاوران");
+  });
 });

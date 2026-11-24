@@ -173,4 +173,73 @@ export const bookingApi = {
     );
     return Array.isArray(data) ? data : [];
   },
+
+  async getProviderServices(providerUserId: string): Promise<Array<{
+    service_type_key: string;
+    title: string;
+    duration_minutes: number;
+    buffer_after_minutes: number;
+    price_amount_minor: number;
+    currency: string;
+    hold_ttl_minutes: number;
+    modality: string;
+  }>> {
+    const { data } = await apiClient.get<any>(
+      `/booking/providers/${providerUserId}/services`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async listProviderLocations(providerUserId: string): Promise<Array<{
+    location_id: string;
+    title: string;
+    address: string;
+    city: string;
+    phone?: string;
+    timezone: string;
+  }>> {
+    const { data } = await apiClient.get<any>(
+      `/booking/providers/${providerUserId}/locations`,
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async joinWaitlist(payload: {
+    provider_user_id: string;
+    preferred_date_from: string;
+    preferred_date_to: string;
+    preferred_time_of_day?: string;
+    notes?: string;
+  }): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.post<Record<string, unknown>>(
+      "/booking/waitlist",
+      payload,
+    );
+    return data;
+  },
+
+  async listMyWaitlist(): Promise<Record<string, unknown>[]> {
+    const { data } = await apiClient.get<Record<string, unknown>[]>(
+      "/booking/waitlist",
+    );
+    return Array.isArray(data) ? data : [];
+  },
+
+  async leaveWaitlist(waitlistId: string): Promise<Record<string, unknown>> {
+    const { data } = await apiClient.delete<Record<string, unknown>>(
+      `/booking/waitlist/${waitlistId}`,
+    );
+    return data;
+  },
+
+  async claimWaitlistSlot(
+    waitlistId: string,
+    slotId: string,
+  ): Promise<BookingDto> {
+    const { data } = await apiClient.post<BookingDto>(
+      `/booking/waitlist/${waitlistId}/claim`,
+      { slot_id: slotId },
+    );
+    return data;
+  },
 };
