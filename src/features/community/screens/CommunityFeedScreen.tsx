@@ -1,22 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
-  Alert,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Chip } from "@/src/components/ui/Chip";
-import { Card } from "@/src/components/ui/Card";
-import { Spacer } from "@/src/components/ui/Spacer";
 import { Screen } from "@/src/components/layout/Screen";
-import { Header } from "@/src/components/layout/Header";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -25,9 +18,9 @@ import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
 import {
   communityApi,
-  type EmojiReactionType,
 } from "@/src/lib/api/endpoints/community";
 import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
+import { CommunityPostCard, type PostCardItem } from "../components/CommunityPostCard";
 
 type FeedTab = "for_you" | "following" | "latest";
 
@@ -37,7 +30,7 @@ export function CommunityFeedScreen() {
   const styles = makeStyles(theme);
 
   const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<PostCardItem[]>([]);
   const [trendingTags, setTrendingTags] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,134 +90,32 @@ export function CommunityFeedScreen() {
     loadFeed();
   };
 
-  const handleToggleLike = async (postId: string) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.post_id !== postId) return p;
-        const willLike = !p.is_liked_by_me;
-        return {
-          ...p,
-          is_liked_by_me: willLike,
-          likes_count: willLike ? p.likes_count + 1 : Math.max(0, p.likes_count - 1),
-        };
-      })
-    );
-    try {
-      const target = posts.find((p) => p.post_id === postId);
-      if (target?.is_liked_by_me) {
-        await communityApi.unlikePost(postId);
-      } else {
-        await communityApi.likePost(postId);
-      }
-    } catch {
-      //
-    }
+  const handleUpdatePost = (updated: PostCardItem) => {
+    setPosts((prev) => prev.map((p) => (p.post_id === updated.post_id ? updated : p)));
   };
 
-  const handleSetReaction = async (postId: string, reaction: EmojiReactionType) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.post_id !== postId) return p;
-        const isSame = p.my_reaction === reaction;
-        const newReaction = isSame ? null : reaction;
-        return {
-          ...p,
-          my_reaction: newReaction,
-          reaction_clap_count:
-            reaction === "CLAP"
-              ? isSame ? Math.max(0, p.reaction_clap_count - 1) : p.reaction_clap_count + 1
-              : p.reaction_clap_count,
-          reaction_insight_count:
-            reaction === "INSIGHT"
-              ? isSame ? Math.max(0, p.reaction_insight_count - 1) : p.reaction_insight_count + 1
-              : p.reaction_insight_count,
-          reaction_heart_count:
-            reaction === "HEART"
-              ? isSame ? Math.max(0, p.reaction_heart_count - 1) : p.reaction_heart_count + 1
-              : p.reaction_heart_count,
-        };
-      })
-    );
-    try {
-      await communityApi.reactPost(postId, { reaction });
-    } catch {
-      //
-    }
-  };
-
-  const handleToggleBookmark = async (postId: string) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.post_id !== postId) return p;
-        const willBm = !p.is_bookmarked_by_me;
-        return {
-          ...p,
-          is_bookmarked_by_me: willBm,
-          bookmarks_count: willBm ? p.bookmarks_count + 1 : Math.max(0, p.bookmarks_count - 1),
-        };
-      })
-    );
-    try {
-      const target = posts.find((p) => p.post_id === postId);
-      if (target?.is_bookmarked_by_me) {
-        await communityApi.unbookmarkPost(postId);
-      } else {
-        await communityApi.bookmarkPost(postId);
-      }
-    } catch {
-      //
-    }
-  };
-
-  const handleOverflowAction = (post: any) => {
-    Alert.alert(
-      "مدیریت نمایش مطلب",
-      "گزینه مورد نظر خود را انتخاب فرمایید:",
-      [
-        {
-          text: "عدم علاقه به این موضوع (Not Interested)",
-          onPress: async () => {
-            await communityApi.notInterested(post.post_id);
-            setPosts((prev) => prev.filter((p) => p.post_id !== post.post_id));
-          },
-        },
-        {
-          text: "پنهان کردن مطالب این نویسنده (Hide)",
-          onPress: async () => {
-            await communityApi.hideContent(post.post_id);
-            setPosts((prev) => prev.filter((p) => p.post_id !== post.post_id));
-          },
-        },
-        {
-          text: "گزارش تخلف محتوا (Report)",
-          style: "destructive",
-          onPress: () => {
-            Alert.alert("ثبت گزارش", "گزارش شما برای تیم نظارت علمی یارا ارسال شد.");
-          },
-        },
-        { text: "انصراف", style: "cancel" },
-      ]
-    );
+  const handleHidePost = (postId: string) => {
+    setPosts((prev) => prev.filter((p) => p.post_id !== postId));
   };
 
   return (
     <Screen>
-      {/* Top Header with title, settings button */}
+      {/* ── Top Bar Header ── */}
       <View style={styles.topHeader}>
-        <AppText variant="headingMd" style={styles.headerTitle}>
-          فید جامعه سلامت یارا
+        <AppText variant="headingLg" style={styles.headerTitle}>
+          Community
         </AppText>
         <TouchableOpacity
           onPress={() => navigation.navigate(Routes.Community.Preferences)}
           style={styles.settingsBtn}
         >
-          <AppText variant="labelSm" style={{ color: theme.colors.action.primary }}>
+          <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
             ⚙ علایق فید
           </AppText>
         </TouchableOpacity>
       </View>
 
-      {/* 3 Main Tabs */}
+      {/* ── 3 Main Feed Tabs ── */}
       <View style={styles.tabBar}>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === "for_you" && styles.activeTabButton]}
@@ -254,10 +145,15 @@ export function CommunityFeedScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Hashtag Discovery Carousel */}
+      {/* ── Explore Groups / Trending Hashtags Carousel ── */}
       {trendingTags.length > 0 && (
         <View style={styles.tagsCarouselContainer}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tagsCarousel}>
+            <View style={styles.exploreChip}>
+              <AppText variant="captionMd" style={styles.exploreChipText}>
+                🔍 کاوش موضوعات (Explore Groups)
+              </AppText>
+            </View>
             {trendingTags.map((tag) => (
               <TouchableOpacity
                 key={tag.hashtag_id}
@@ -269,7 +165,7 @@ export function CommunityFeedScreen() {
                 }
               >
                 <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
-                  {tag.display_name}
+                  #{tag.display_name.replace(/^#/, "")}
                 </AppText>
               </TouchableOpacity>
             ))}
@@ -277,6 +173,7 @@ export function CommunityFeedScreen() {
         </View>
       )}
 
+      {/* ── Main Feed Content ── */}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -296,127 +193,34 @@ export function CommunityFeedScreen() {
             ) : (
               <EmptyState
                 title="محتوایی یافت نشد"
-                message="به‌زودی جدیدترین مطالب منتشر شده نمایش داده خواهند شد."
+                message="به‌زودی جدیدترین مطالب و تصاویر منتخب نمایش داده خواهند شد."
               />
             )
           }
           renderItem={({ item }) => (
-            <Card style={styles.postCard}>
-              {/* Author & Attribution Header */}
-              <View style={styles.authorRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <AppText variant="labelMd" style={{ fontWeight: "700" }}>
-                      {item.author_name}
-                    </AppText>
-                    {item.author_is_verified && (
-                      <AppText variant="captionMd" style={{ color: theme.colors.action.primary }}>
-                        ✓
-                      </AppText>
-                    )}
-                  </View>
-                  <AppText variant="captionMd" color="secondary">
-                    {item.author_specialty || "متخصص سلامت"} • {new Date(item.published_at).toLocaleDateString("fa-IR")}
-                  </AppText>
-                </View>
-
-                {item.scientific_review_attributed && (
-                  <Chip label="داوری علمی شده" />
-                )}
-
-                <TouchableOpacity onPress={() => handleOverflowAction(item)} style={{ padding: 4 }}>
-                  <AppText variant="labelLg" color="secondary">
-                    ⋮
-                  </AppText>
-                </TouchableOpacity>
-              </View>
-
-              {/* Title & Body */}
-              {item.title ? (
-                <AppText variant="headingSm" style={styles.postTitle}>
-                  {item.title}
-                </AppText>
-              ) : null}
-
-              <AppText variant="bodySm" numberOfLines={4} style={styles.postBody}>
-                {item.body}
-              </AppText>
-
-              {/* Topics / Hashtags */}
-              {item.topics && item.topics.length > 0 && (
-                <View style={styles.postTagsRow}>
-                  {item.topics.map((t: string, idx: number) => (
-                    <TouchableOpacity
-                      key={idx}
-                      onPress={() =>
-                        navigation.navigate(Routes.Community.HashtagDetail, {
-                          slug: t.replace(/^#/, ""),
-                        })
-                      }
-                    >
-                      <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
-                        #{t.replace(/^#/, "")}{" "}
-                      </AppText>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-
-              <Spacer size={12} />
-              <View style={styles.divider} />
-              <Spacer size={8} />
-
-              {/* Interactions Bar: Reactions, Like, Bookmark */}
-              <View style={styles.interactionBar}>
-                <View style={styles.reactionsRow}>
-                  <TouchableOpacity
-                    style={[styles.reactBtn, item.my_reaction === "CLAP" && styles.activeReactBtn]}
-                    onPress={() => handleSetReaction(item.post_id, "CLAP")}
-                  >
-                    <AppText variant="captionMd">👏 {item.reaction_clap_count}</AppText>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.reactBtn, item.my_reaction === "INSIGHT" && styles.activeReactBtn]}
-                    onPress={() => handleSetReaction(item.post_id, "INSIGHT")}
-                  >
-                    <AppText variant="captionMd">💡 {item.reaction_insight_count}</AppText>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.reactBtn, item.my_reaction === "HEART" && styles.activeReactBtn]}
-                    onPress={() => handleSetReaction(item.post_id, "HEART")}
-                  >
-                    <AppText variant="captionMd">❤️ {item.reaction_heart_count}</AppText>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.actionsRight}>
-                  <TouchableOpacity
-                    style={[styles.iconAction, item.is_liked_by_me && styles.activeIconAction]}
-                    onPress={() => handleToggleLike(item.post_id)}
-                  >
-                    <AppText variant="labelSm" style={item.is_liked_by_me ? { color: theme.colors.status.error.foreground } : undefined}>
-                      {item.is_liked_by_me ? "♥" : "♡"} {item.likes_count}
-                    </AppText>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.iconAction}
-                    onPress={() => handleToggleBookmark(item.post_id)}
-                  >
-                    <AppText variant="labelSm" style={item.is_bookmarked_by_me ? { color: theme.colors.action.primary } : undefined}>
-                      {item.is_bookmarked_by_me ? "★" : "☆"}
-                    </AppText>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </Card>
+            <CommunityPostCard
+              post={item}
+              onPostUpdated={handleUpdatePost}
+              onHidePost={handleHidePost}
+            />
           )}
         />
       )}
 
-      {/* First-time Onboarding Sheet */}
+      {/* ── Floating Action Button (Write a post) ── */}
+      <TouchableOpacity
+        style={styles.fabButton}
+        onPress={() => navigation.navigate(Routes.Community.CreatePost, { communityId: "global" })}
+      >
+        <AppText variant="labelLg" style={{ color: "#ffffff" }}>
+          ✏️
+        </AppText>
+        <AppText variant="labelMd" style={styles.fabText}>
+          ایجاد مطلب (Write a post)
+        </AppText>
+      </TouchableOpacity>
+
+      {/* ── First-time Onboarding Sheet ── */}
       <FeedOnboardingSheet
         visible={showOnboarding}
         onboardingData={onboardingData}
@@ -440,23 +244,26 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingTop: 12,
+      paddingBottom: 8,
     },
     headerTitle: {
-      fontWeight: "700",
+      fontWeight: "800",
       color: theme.colors.text.primary,
     },
     settingsBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
       backgroundColor: theme.colors.background.secondary,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
     },
     tabBar: {
       flexDirection: "row",
       backgroundColor: theme.colors.background.secondary,
       marginHorizontal: 16,
-      borderRadius: 8,
+      borderRadius: 10,
       padding: 3,
       marginBottom: 8,
     },
@@ -464,10 +271,15 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
       paddingVertical: 8,
       alignItems: "center",
-      borderRadius: 6,
+      borderRadius: 8,
     },
     activeTabButton: {
       backgroundColor: theme.colors.background.surface,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      elevation: 2,
     },
     tabText: {
       color: theme.colors.text.secondary,
@@ -479,80 +291,59 @@ function makeStyles(theme: AppTheme) {
     tagsCarouselContainer: {
       paddingVertical: 6,
       borderBottomWidth: 1,
-      borderColor: theme.colors.border.primary,
+      borderColor: theme.colors.border.secondary,
       marginBottom: 8,
     },
     tagsCarousel: {
       paddingHorizontal: 16,
       gap: 8,
+      alignItems: "center",
+    },
+    exploreChip: {
+      backgroundColor: "#fef3c7",
+      borderWidth: 1,
+      borderColor: "#fde68a",
+      borderRadius: 18,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    exploreChipText: {
+      color: "#92400e",
+      fontWeight: "700",
     },
     trendingChip: {
       backgroundColor: theme.colors.background.secondary,
       borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      borderRadius: 16,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: 18,
       paddingHorizontal: 12,
-      paddingVertical: 4,
+      paddingVertical: 6,
     },
     listContainer: {
-      padding: 16,
-      gap: 12,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 80,
     },
-    postCard: {
-      padding: 16,
-      marginBottom: 10,
-    },
-    authorRow: {
+    fabButton: {
+      position: "absolute",
+      bottom: 24,
+      right: 20,
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: 8,
       gap: 8,
+      backgroundColor: "#1c1917",
+      paddingHorizontal: 18,
+      paddingVertical: 12,
+      borderRadius: 28,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 6,
+      elevation: 6,
     },
-    postTitle: {
+    fabText: {
+      color: "#ffffff",
       fontWeight: "700",
-      marginBottom: 6,
     },
-    postBody: {
-      lineHeight: 22,
-      color: theme.colors.text.primary,
-    },
-    postTagsRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      marginTop: 8,
-    },
-    divider: {
-      height: 1,
-      backgroundColor: theme.colors.border.primary,
-    },
-    interactionBar: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    reactionsRow: {
-      flexDirection: "row",
-      gap: 6,
-    },
-    reactBtn: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: 14,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    activeReactBtn: {
-      backgroundColor: theme.colors.action.primaryFaint,
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
-    },
-    actionsRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-    },
-    iconAction: {
-      padding: 4,
-    },
-    activeIconAction: {},
   });
 }
