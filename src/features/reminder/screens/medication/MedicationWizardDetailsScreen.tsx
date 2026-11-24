@@ -186,6 +186,17 @@ function createStyles(theme: AppTheme) {
     counter: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
     counterButton: { width: theme.accessibility.touchTarget, height: theme.accessibility.touchTarget, borderRadius: theme.radius.md, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.background.secondary },
     warning: { gap: theme.spacing.sm, padding: theme.spacing.md },
-    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
+    footer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: theme.colors.background.primary,
+      borderTopWidth: theme.borders.thin,
+      borderTopColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
+    },
   });
 }

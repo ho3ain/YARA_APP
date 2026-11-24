@@ -1,4 +1,5 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { getFocusedRouteNameFromRoute } from "@react-navigation/native";
 import React, { useMemo } from "react";
 import type { ComponentType } from "react";
 
@@ -30,18 +31,42 @@ const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
   [Routes.Tabs.Profile]: AccountStackNavigator,
 };
 
+const TREATMENT_WIZARD_ROUTES = new Set<string>([
+  Routes.Treatment.SelectMedication,
+  Routes.Treatment.MedicationRecipient,
+  Routes.Treatment.SelectMedicationUnit,
+  Routes.Treatment.MedicationCondition,
+  Routes.Treatment.MedicationConditionSearch,
+  Routes.Treatment.AddCareRecipient,
+  Routes.Treatment.ItemDetail,
+  Routes.Treatment.MedicationInformation,
+  Routes.Treatment.MedicationIntakeAdvice,
+  Routes.Treatment.MedicationInventoryManagement,
+  Routes.Treatment.MedicationReminderSettings,
+  "Treatment.SelectMeasurement",
+  "Treatment.MeasurementConfiguration",
+  "Treatment.MeasurementRecipient",
+  "Treatment.SelectActivity",
+  "Treatment.ActivityRecipient",
+  "Treatment.SelectSymptom",
+  "Treatment.SymptomRecipient",
+  Routes.Treatment.SymptomEntry,
+  Routes.Reminder.Pattern,
+  Routes.Reminder.Details,
+  Routes.Reminder.Review,
+  Routes.Reminder.Frequency,
+  Routes.Reminder.Advanced,
+  Routes.Reminder.MedicationDetails,
+  Routes.Reminder.Inventory,
+  Routes.Reminder.MedicationReview,
+]);
+
 /**
  * The tab shell.
  *
  * `tabBar` is the app's own `MainTabBar` — one implementation that owns the
  * height, safe-area handling, icon size, label typography, spacing, colours and
- * active state. No screen can influence any of them: the navigator only decides
- * which destination is active.
- *
- * The previous configuration set `height`/`paddingBottom` per platform inside
- * every screen's `screenOptions`, so the bar was 88dp on iOS (inset baked in)
- * and 64dp on Android (inset added on top) — the variable-height defect this
- * replaces.
+ * active state.
  */
 export function BottomTabsNavigator() {
   const theme = useAppTheme();
@@ -50,8 +75,6 @@ export function BottomTabsNavigator() {
     () => ({
       headerShown: false,
       animation: "fade" as const,
-      // Colours are read by MainTabBar from the theme directly; these two are
-      // kept for any nested navigator that still queries the tab options.
       tabBarActiveTintColor: theme.colors.action.primary,
       tabBarInactiveTintColor: theme.colors.text.tertiary,
     }),
@@ -62,8 +85,6 @@ export function BottomTabsNavigator() {
     <Tab.Navigator
       initialRouteName={Routes.Tabs.Today}
       screenOptions={screenOptions}
-      // The bottom navigation is always visible (product decision: the bar
-      // is the app's primary wayfinding and is never hidden per-screen).
       tabBar={(props) => <MainTabBar {...props} />}
     >
       {MAIN_TABS.map((tab) => (
@@ -71,7 +92,18 @@ export function BottomTabsNavigator() {
           key={tab.route}
           name={tab.route}
           component={TAB_COMPONENTS[tab.route]}
-          options={{ tabBarLabel: tab.label }}
+          options={({ route }) => {
+            const focusedRoute = getFocusedRouteNameFromRoute(route);
+            const isTreatmentStack = tab.route === Routes.Tabs.Treatment;
+            const hideTabBar =
+              isTreatmentStack &&
+              focusedRoute !== undefined &&
+              TREATMENT_WIZARD_ROUTES.has(focusedRoute);
+            return {
+              tabBarLabel: tab.label,
+              ...(hideTabBar ? { tabBarStyle: { display: "none" } } : {}),
+            };
+          }}
         />
       ))}
     </Tab.Navigator>

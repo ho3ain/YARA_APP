@@ -106,9 +106,9 @@ const createStyles = (theme: AppTheme) =>
 
     footer: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
+      paddingTop: theme.spacing.sm,
       paddingBottom:
-        Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
+        Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
       backgroundColor: theme.colors.background.primary,
       borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,

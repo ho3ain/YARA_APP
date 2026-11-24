@@ -92,7 +92,12 @@ export function AnimatedSelectionCard({
 
         <View style={styles.textColumn}>
           <View style={styles.titleRow}>
-            <AppText variant="bodyMd" weight="bold" style={styles.title}>
+            <AppText
+              variant="bodyMd"
+              weight="bold"
+              numberOfLines={1}
+              style={styles.title}
+            >
               {title}
             </AppText>
             {badge ? (
@@ -103,6 +108,7 @@ export function AnimatedSelectionCard({
             <AppText
               variant="captionMd"
               color={selected ? "primary" : "secondary"}
+              numberOfLines={2}
               style={styles.subtitle}
             >
               {subtitle}
@@ -147,10 +153,12 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "flex-start",
       gap: theme.spacing.xs,
+      flexWrap: "nowrap",
     },
     title: {
       textAlign: "right",
       color: theme.colors.text.primary,
+      flexShrink: 1,
     },
     subtitle: {
       textAlign: "right",

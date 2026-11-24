@@ -120,22 +120,42 @@ export function MedicationRecipientScreen() {
       return;
     }
 
-    // Enter the 7-step medication wizard. The draft store keeps everything
-    // (state survives back-nav and the caregiver round-trip by construction).
-    startWizard({
-      medicationId: route.params.medicationId,
-      medicationName: route.params.medicationName,
-      dosageForm: route.params.medicationDosageForm,
-      isCustom: route.params.medicationId === undefined, // Using undefined as isCustom indicator from SelectMedication
-      unitLabel: route.params.medicationUnitLabel ?? unitForMedicationType(route.params.medicationType),
-    });
-    setRecipient({
-      patientId: selectedRecipient.isMe ? undefined : selectedRecipient.id,
-      name: selectedRecipient.name,
-      isSelf: selectedRecipient.isMe ?? false,
-    });
+    const isCustom = Boolean(
+      route.params.isCustom || !route.params.medicationId,
+    );
 
-    navigation.navigate(Routes.Reminder.Frequency);
+    if (isCustom) {
+      startWizard({
+        medicationId: undefined,
+        medicationName: route.params.medicationName,
+        isCustom: true,
+      });
+      setRecipient({
+        patientId: selectedRecipient.isMe ? undefined : selectedRecipient.id,
+        name: selectedRecipient.name,
+        isSelf: selectedRecipient.isMe ?? false,
+      });
+      navigation.navigate(Routes.Treatment.SelectMedicationUnit, {
+        medicationName: route.params.medicationName,
+        isCustom: true,
+      });
+    } else {
+      startWizard({
+        medicationId: route.params.medicationId,
+        medicationName: route.params.medicationName,
+        dosageForm: route.params.medicationDosageForm,
+        isCustom: false,
+        unitLabel:
+          route.params.medicationUnitLabel ??
+          unitForMedicationType(route.params.medicationType),
+      });
+      setRecipient({
+        patientId: selectedRecipient.isMe ? undefined : selectedRecipient.id,
+        name: selectedRecipient.name,
+        isSelf: selectedRecipient.isMe ?? false,
+      });
+      navigation.navigate(Routes.Reminder.Frequency);
+    }
   };
 
   return (
@@ -219,12 +239,12 @@ const createStyles = (theme: AppTheme) =>
       right: 0,
       bottom: 0,
       backgroundColor: theme.colors.background.primary,
-      borderTopWidth: 1,
+      borderTopWidth: theme.borders.thin,
       borderTopColor: theme.colors.border.secondary,
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
+      paddingTop: theme.spacing.sm,
       paddingBottom:
-        Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
+        Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
     },
 
   });

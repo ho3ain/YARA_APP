@@ -45,6 +45,21 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const add = () => navigation.navigate(Routes.Treatment.AddCareRecipient, { returnFlow: flow, [keys[flow]]: details });
   const next = () => {
     if (!selected || localOnlyRecipient) return;
+
+    if (flow === "measurement" && details?.isCustom) {
+      navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
+        isCustom: true,
+        displayName: details.displayName,
+        defaultUnitCode: details.unitCode || "mg/dL",
+        allowedUnitCodes: details.allowedUnitCodes || ["mg/dL", "mmHg", "bpm", "kg", "°C", "%", "mmol/L", "عدد", "بار"],
+        supportsGoal: true,
+        valueType: "single",
+        recipientId: selected.id,
+        recipientName: selected.name,
+      });
+      return;
+    }
+
     navigation.navigate(Routes.Reminder.Pattern, { targetType: flow, [keys[flow]]: details, recipientId: selected.id, recipientName: selected.name });
   };
   return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
@@ -60,5 +75,16 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
 function createStyles(theme: AppTheme) { return StyleSheet.create({
   scroll: { flex: 1 }, content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
   titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs }, name: { color: theme.colors.text.tertiary, textAlign: "right" }, title: { color: theme.colors.text.primary, textAlign: "right" },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
+  footer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.colors.background.primary,
+    borderTopWidth: theme.borders.thin,
+    borderTopColor: theme.colors.border.secondary,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
+  },
 }); }

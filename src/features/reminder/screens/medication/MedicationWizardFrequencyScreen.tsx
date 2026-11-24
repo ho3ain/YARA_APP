@@ -46,32 +46,86 @@ export function MedicationWizardFrequencyScreen() {
       <MedicationSelectionHeader title="الگوی تکرار" onBack={() => navigation.goBack()} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.titleSection}>
-          {draft.medication?.medicationName ? <AppText variant="captionMd" weight="medium" style={styles.medicationName}>{draft.medication.medicationName}</AppText> : null}
-          <AppText variant="headingMd" weight="bold" style={styles.title}>این دارو را هر چند وقت یک‌بار مصرف می‌کنید؟</AppText>
+          {draft.medication?.medicationName ? (
+            <AppText
+              variant="captionMd"
+              weight="medium"
+              numberOfLines={1}
+              style={styles.medicationName}
+            >
+              {draft.medication.medicationName}
+            </AppText>
+          ) : null}
+          <AppText
+            variant="headingSm"
+            weight="bold"
+            numberOfLines={1}
+            style={styles.title}
+          >
+            این دارو را هر چند وقت یک‌بار مصرف می‌کنید؟
+          </AppText>
         </View>
         <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="گزینه‌های الگوی تکرار">
-          {OPTIONS.map((option) => <AnimatedSelectionCard key={option.mode} title={option.title}
-            selected={draft.frequencyMode === option.mode} onPress={() => {
-              if (draft.frequencyMode !== option.mode) setFrequencyMode(option.mode);
-            }} />)}
+          {OPTIONS.map((option) => (
+            <AnimatedSelectionCard
+              key={option.mode}
+              title={option.title}
+              selected={draft.frequencyMode === option.mode}
+              onPress={() => {
+                if (draft.frequencyMode !== option.mode) setFrequencyMode(option.mode);
+              }}
+            />
+          ))}
         </View>
       </ScrollView>
       <View style={styles.footer}>
-        <Button title="ادامه" onPress={handleContinue} disabled={!draft.frequencyMode} fullWidth /><MedicationWizardProgress step={2} />
+        <Button
+          title="ادامه"
+          onPress={handleContinue}
+          disabled={!draft.frequencyMode}
+          fullWidth
+        />
+        <MedicationWizardProgress step={draft.medication?.isCustom ? 3 : 2} />
       </View>
     </Screen>
   );
 }
+
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     scroll: { flex: 1 },
-    content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
-    titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
-    medicationName: { color: theme.colors.text.tertiary, textAlign: "right" },
-    title: { color: theme.colors.text.primary, textAlign: "right" },
-    list: { gap: theme.spacing.md },
-    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary,
-      borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.layout.footerClearance,
+    },
+    titleSection: {
+      marginTop: theme.spacing.lg,
+      marginBottom: theme.spacing.xl,
+      gap: theme.spacing.xs,
+    },
+    medicationName: {
+      color: theme.colors.text.tertiary,
+      textAlign: "right",
+    },
+    title: {
+      color: theme.colors.text.primary,
+      textAlign: "right",
+    },
+    list: {
+      gap: theme.spacing.md,
+    },
+    footer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: theme.colors.background.primary,
+      borderTopWidth: theme.borders.thin,
+      borderTopColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
+    },
   });
 }

@@ -89,6 +89,15 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
     [unreadCount],
   );
 
+  const activeRoute = state.routes[state.index];
+  const activeOptions = descriptors[activeRoute?.key]?.options;
+  if (
+    activeOptions?.tabBarStyle &&
+    (activeOptions.tabBarStyle as { display?: string }).display === "none"
+  ) {
+    return null;
+  }
+
   return (
     <Animated.View style={{ transform: [{ translateY }] }}>
       <View

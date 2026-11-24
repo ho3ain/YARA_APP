@@ -1,25 +1,30 @@
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
+import { Button } from "@/src/components/ui/Button";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import {
-    NativeStackNavigationProp,
-    NativeStackScreenProps,
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
 import {
-    Platform,
-    Pressable,
-    StyleSheet,
-    View,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
 } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { Routes } from "@/src/navigation/routes";
-import { TreatmentStackParamList } from "@/src/navigation/types";
-import { AppTheme } from "@/src/theme/types";
+import type { TreatmentStackParamList } from "@/src/navigation/types";
+import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
+import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import { MedicationUnitPickerSheet } from "../components/MedicationUnitPickerSheet";
-import { MedicationUnitOption } from "../constants/medicationUnits";
+import type { MedicationUnitOption } from "../constants/medicationUnits";
 
 type SelectMedicationUnitRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
@@ -59,8 +64,9 @@ export function SelectMedicationUnitScreen() {
   const navigation = useNavigation<SelectMedicationUnitNavigationProp>();
   const route = useRoute<SelectMedicationUnitRouteProp>();
 
-  const { medicationName, medicationId, medicationType, isCustom } =
-    route.params;
+  const { medicationName } = route.params;
+
+  const { setMedication, draft } = useMedicationWizardStore();
 
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState<MedicationUnitOption | null>(
@@ -85,57 +91,58 @@ export function SelectMedicationUnitScreen() {
       return;
     }
 
-    navigation.navigate(Routes.Treatment.MedicationRecipient, {
-      medicationId,
-      medicationName,
-      medicationType,
-      isCustom,
-      medicationUnit: selectedUnit.value,
-      medicationUnitLabel: selectedUnit.label,
+    setMedication({
+      ...draft.medication,
+      medicationName:
+        medicationName || draft.medication?.medicationName || "",
+      dosageForm: selectedUnit.value,
+      unitLabel: selectedUnit.label,
+      isCustom: true,
     });
+
+    navigation.navigate(Routes.Reminder.Frequency);
   };
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+      <MedicationSelectionHeader
+        title="فرم دارو"
+        onBack={() => navigation.goBack()}
+      />
 
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          hitSlop={theme.accessibility.hitSlop}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <AppIcon
-            name="ChevronLeft"
-            size={theme.icons.lg}
-            color={theme.colors.text.primary}
-          />
-        </Pressable>
-      </View>
-
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <MotionGraphicPlaceholder />
 
         <View style={styles.titleBlock}>
-          <AppText
-            variant="captionMd"
-            weight="medium"
-            style={styles.medicationName}
-          >
-            {medicationName}
-          </AppText>
+          {medicationName ? (
+            <AppText
+              variant="captionMd"
+              weight="medium"
+              numberOfLines={1}
+              style={styles.medicationName}
+            >
+              {medicationName}
+            </AppText>
+          ) : null}
 
-          <AppText variant="headingMd" weight="bold" style={styles.title}>
+          <AppText
+            variant="headingMd"
+            weight="bold"
+            numberOfLines={1}
+            style={styles.title}
+          >
             فرم این دارو چیست؟
           </AppText>
         </View>
 
         <Pressable
           onPress={handleOpenPicker}
+          accessibilityRole="button"
+          accessibilityLabel={`واحد مصرف دارو: ${selectedUnit?.label ?? "انتخاب کنید"}`}
           style={({ pressed }) => [
             styles.unitField,
             pressed && styles.unitFieldPressed,
@@ -171,26 +178,19 @@ export function SelectMedicationUnitScreen() {
           </View>
         </Pressable>
 
-        <AppText variant="captionMd" weight="medium" style={styles.tipText}>
-          نکته: اگر می‌خواهید به امکانات بیشتری از RAHA دسترسی داشته باشید،
-          برگردید و داروی خود را از دیتابیس ما انتخاب کنید.
+        <AppText variant="captionMd" color="secondary" style={styles.tipText}>
+          نکته: در صورت نیاز می‌توانید داروی خود را از بانک دارویی یارا جست‌وجو و انتخاب کنید تا اطلاعات بالینی آن کامل‌تر باشد.
         </AppText>
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable
+        <Button
+          title="ادامه"
           onPress={handleNext}
           disabled={!selectedUnit}
-          style={({ pressed }) => [
-            styles.nextButton,
-            pressed && styles.nextButtonPressed,
-            !selectedUnit && styles.nextButtonDisabled,
-          ]}
-        >
-          <AppText variant="bodyMd" weight="bold" style={styles.nextButtonText}>
-            ادامه
-          </AppText>
-        </Pressable>
+          fullWidth
+        />
+        <MedicationWizardProgress step={2} total={7} />
       </View>
 
       <MedicationUnitPickerSheet
@@ -207,26 +207,14 @@ export default SelectMedicationUnitScreen;
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-
-    header: {
-      height: theme.layout.header.height,
-      justifyContent: "center",
-      alignItems: "flex-start",
-      paddingHorizontal: theme.layout.screen.horizontalPadding,
-    },
-
-    backButton: {
-      width: theme.accessibility.touchTarget,
-      height: theme.accessibility.touchTarget,
-      borderRadius: theme.radius.full,
-      alignItems: "center",
-      justifyContent: "center",
+    scroll: {
+      flex: 1,
     },
 
     content: {
-      flex: 1,
       paddingHorizontal: theme.layout.screen.horizontalPadding,
-      paddingTop: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.layout.footerClearance,
     },
 
     titleBlock: {
@@ -289,44 +277,23 @@ const createStyles = (theme: AppTheme) =>
     },
 
     tipText: {
-      color: theme.colors.status.error,
       textAlign: "right",
       marginTop: theme.spacing.md,
       lineHeight: theme.typography.caption.md.lineHeight,
     },
 
     footer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
       backgroundColor: theme.colors.background.primary,
-      borderTopWidth: 1,
+      borderTopWidth: theme.borders.thin,
       borderTopColor: theme.colors.border.secondary,
-      paddingHorizontal: theme.layout.screen.horizontalPadding,
-      paddingTop: theme.spacing.md,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
       paddingBottom:
-        Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg,
-    },
-
-    nextButton: {
-      height: 56,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-
-    nextButtonPressed: {
-      backgroundColor: theme.colors.action.primaryPressed,
-    },
-
-    nextButtonDisabled: {
-      backgroundColor: theme.colors.action.disabled,
-    },
-
-    nextButtonText: {
-      color: theme.colors.text.inverse,
-    },
-
-    pressed: {
-      opacity: theme.motion.pressed.opacity,
+        Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
     },
   });
 
@@ -335,13 +302,13 @@ const createMotionStyles = (theme: AppTheme) =>
     container: {
       alignItems: "center",
       justifyContent: "center",
-      marginTop: theme.spacing.xl,
-      marginBottom: theme.spacing.xxl,
+      marginTop: theme.spacing.md,
+      marginBottom: theme.spacing.xl,
     },
 
     circleOuter: {
-      width: 180,
-      height: 180,
+      width: 140,
+      height: 140,
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
@@ -349,8 +316,8 @@ const createMotionStyles = (theme: AppTheme) =>
     },
 
     circleMiddle: {
-      width: 132,
-      height: 132,
+      width: 104,
+      height: 104,
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.background.surface,
       alignItems: "center",
@@ -359,8 +326,8 @@ const createMotionStyles = (theme: AppTheme) =>
     },
 
     circleInner: {
-      width: 88,
-      height: 88,
+      width: 68,
+      height: 68,
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.background.primary,
       alignItems: "center",

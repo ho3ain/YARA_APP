@@ -55,14 +55,23 @@ beforeEach(() => {
 });
 
 describe("SelectMeasurementScreen", () => {
-  it("shows all definitions while disabling those without reminder support", () => {
+  it("filters out definitions without reminder support and offers top custom creation", () => {
     render(<SelectMeasurementScreen />);
 
     expect(screen.getByText("وزن بدن")).toBeTruthy();
-    expect(screen.getByText("قد")).toBeTruthy();
-    expect(screen.getByLabelText("قد").props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByLabelText("قد"));
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByText("قد")).toBeNull();
+    expect(screen.getByText("افزودن اندازه‌گیری با نام دلخواه")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("افزودن اندازه‌گیری با نام دلخواه"));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.Treatment.MeasurementRecipient,
+      expect.objectContaining({
+        isCustom: true,
+        measurementDetails: expect.objectContaining({
+          displayName: "اندازه‌گیری دلخواه",
+          isCustom: true,
+        }),
+      }),
+    );
   });
 
   it("passes the selected reminder-supported Definition to configuration", () => {

@@ -139,10 +139,10 @@ export function ReminderPatternScreen() {
     <ReminderScreenLayout title="الگوی تکرار" onBack={() => navigation.goBack()}>
       <MedicationWizardProgress step={2} total={4} label="پیشرفت ثبت یادآور" />
       <View style={styles.header}>
-        <AppText variant="headingMd" weight="bold">
+        <AppText variant="headingSm" weight="bold" numberOfLines={1}>
           الگوی یادآوری
         </AppText>
-        <AppText variant="bodyMd" color="secondary">
+        <AppText variant="bodyMd" color="secondary" numberOfLines={1}>
           مشخص کنید این مورد چگونه یادآوری شود
         </AppText>
       </View>

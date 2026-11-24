@@ -86,6 +86,17 @@ function createStyles(theme: AppTheme) {
     rowLabel: { flex: 1, textAlign: "right" },
     separator: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border.secondary, marginHorizontal: theme.spacing.md },
     fields: { gap: theme.spacing.xs },
-    footer: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background.primary, borderTopWidth: theme.borders.thin, borderTopColor: theme.colors.border.secondary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: Platform.OS === "ios" ? theme.spacing.xl : theme.spacing.lg },
+    footer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: theme.colors.background.primary,
+      borderTopWidth: theme.borders.thin,
+      borderTopColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
+    },
   });
 }
