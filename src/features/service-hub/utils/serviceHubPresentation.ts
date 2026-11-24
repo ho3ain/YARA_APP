@@ -6,6 +6,8 @@ import {
   type ServiceFeature,
 } from "../catalog/serviceHubCatalog";
 
+export { loadServiceHubCases } from "./loadServiceHubCases";
+
 export function hubFeature(id: string): ServiceFeature {
   const feature = SERVICE_HUB_FEATURES.find((item) => item.id === id);
   if (!feature) throw new Error(`SERVICE_HUB_FEATURE_MISSING:${id}`);
