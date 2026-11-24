@@ -59,7 +59,6 @@ export const Routes = {
     HealthHubs: "Root.HealthHubs",
     Community: "Root.Community",
     Notifications: "Root.Notifications",
-    ProviderRegistration: "Root.ProviderRegistration",
     Main: "Root.Main",
   },
 
@@ -96,6 +95,8 @@ export const Routes = {
     MyCommunities: "Community.MyCommunities",
     Moderation: "Community.Moderation",
     Notifications: "Community.Notifications",
+    Preferences: "Community.Preferences",
+    HashtagDetail: "Community.HashtagDetail",
   },
 
   Auth: {

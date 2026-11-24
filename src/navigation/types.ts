@@ -82,6 +82,8 @@ export type CommunityStackParamList = {
   [Routes.Community.MyCommunities]: undefined;
   [Routes.Community.Moderation]: { communityId: string };
   [Routes.Community.Notifications]: { communityId: string };
+  [Routes.Community.Preferences]: undefined;
+  [Routes.Community.HashtagDetail]: { slug: string };
 };
 
 export type ProgressStackParamList = {
@@ -449,7 +451,6 @@ export type RootStackParamList = {
     .Professionals]: NavigatorScreenParams<ProfessionalsStackParamList>;
   [Routes.Root.Community]: NavigatorScreenParams<CommunityStackParamList>;
   [Routes.Root.Notifications]: undefined;
-  [Routes.Root.ProviderRegistration]: undefined;
   [Routes.Root.Main]: NavigatorScreenParams<MainTabParamList>;
 };
 

@@ -270,6 +270,15 @@ export const communityApi = {
     },
   ) => apiClient.patch<Community>(`/community/${communityId}`, data),
 
+  pauseCommunity: (communityId: string) =>
+    apiClient.post<Community>(`/community/${communityId}/pause`),
+
+  resumeCommunity: (communityId: string) =>
+    apiClient.post<Community>(`/community/${communityId}/resume`),
+
+  archiveCommunity: (communityId: string) =>
+    apiClient.delete<Community>(`/community/${communityId}`),
+
   // ── Memberships ────────────────────────────────────────────────────
   getMyMemberships: () =>
     apiClient.get<Array<{
@@ -297,6 +306,22 @@ export const communityApi = {
 
   leaveCommunity: (communityId: string) =>
     apiClient.post<CommunityMembership>(`/community/${communityId}/leave`),
+
+  listMembers: (
+    communityId: string,
+    params?: { role?: string; limit?: number; offset?: number },
+  ) => apiClient.get<CommunityMembership[]>(`/community/${communityId}/members`, { params }),
+
+  reviewMembershipRequest: (
+    communityId: string,
+    membershipId: string,
+    data: { decision: 'APPROVE' | 'REJECT' },
+  ) => apiClient.post<CommunityMembership>(`/community/${communityId}/members/${membershipId}/review`, data),
+
+  createInvitation: (
+    communityId: string,
+    data?: { expires_in_days?: number },
+  ) => apiClient.post<{ invitation_code: string; expires_at: string }>(`/community/${communityId}/invitations`, data ?? {}),
 
   // ── Provider Follow ────────────────────────────────────────────────
   followProvider: (providerUserId: string) =>
@@ -349,6 +374,29 @@ export const communityApi = {
   pinPost: (postId: string, data: { pinned: boolean }) =>
     apiClient.post<CommunityPost>(`/community/posts/${postId}/pin`, data),
 
+  lockComments: (postId: string, data: { locked: boolean }) =>
+    apiClient.post<any>(`/community/posts/${postId}/lock-comments`, data),
+
+  createComment: (postId: string, data: { body: string; parent_comment_id?: string }) =>
+    apiClient.post<any>(`/community/posts/${postId}/comments`, data),
+
+  listComments: (postId: string, params?: { limit?: number; offset?: number }) =>
+    apiClient.get<{ items: any[]; total: number }>(`/community/posts/${postId}/comments`, { params }),
+
+  executeModerationAction: (
+    communityId: string,
+    data: {
+      target_type: ReportTargetType;
+      target_id: string;
+      action_type: ModerationActionType;
+      reason: string;
+      duration_days?: number;
+    },
+  ) => apiClient.post<any>(`/community/${communityId}/moderation/actions`, data),
+
+  submitAppeal: (actionId: string, data: { statement: string }) =>
+    apiClient.post<any>(`/community/moderation/actions/${actionId}/appeal`, data),
+
   // ── Interactions (Like, Reactions, Bookmark, Poll Vote, Share) ──────
   likePost: (postId: string) =>
     apiClient.post<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
@@ -393,4 +441,70 @@ export const communityApi = {
     communityId: string,
     data: Partial<CommunityNotificationPreferences>,
   ) => apiClient.patch<CommunityNotificationPreferences>(`/community/${communityId}/notifications/preferences`, data),
+
+  // ── Community Feed V1 (For You, Following, Latest, Hashtags, Onboarding) ───
+  getForYouFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<any>('/community/feed/for-you', { params }),
+
+  getFollowingFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<any>('/community/feed/following', { params }),
+
+  getLatestFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<any>('/community/feed/latest', { params }),
+
+  getOnboardingData: () =>
+    apiClient.get<any>('/community/feed/onboarding'),
+
+  completeOnboarding: (data: {
+    selected_hashtag_ids?: string[];
+    followed_publisher_ids?: string[];
+    preferred_content_types?: string[];
+  }) => apiClient.post<any>('/community/feed/onboarding/complete', data),
+
+  skipOnboarding: () =>
+    apiClient.post<any>('/community/feed/onboarding/skip'),
+
+  getFeedPreferences: () =>
+    apiClient.get<any>('/community/feed/preferences'),
+
+  updateFeedPreferences: (data: {
+    personalization_enabled?: boolean;
+    preferred_content_types?: string[];
+  }) => apiClient.patch<any>('/community/feed/preferences', data),
+
+  resetFeedPreferences: () =>
+    apiClient.post<any>('/community/feed/preferences/reset'),
+
+  listHashtags: (params?: { search?: string; featured_only?: boolean; limit?: number }) =>
+    apiClient.get<any[]>('/community/hashtags', { params }),
+
+  getHashtagDetail: (slug: string) =>
+    apiClient.get<any>(`/community/hashtags/${slug}`),
+
+  getHashtagFeed: (slug: string, params?: { limit?: number }) =>
+    apiClient.get<any>(`/community/hashtags/${slug}/feed`, { params }),
+
+  followHashtag: (hashtagId: string) =>
+    apiClient.post<{ followed: boolean }>(`/community/hashtags/${hashtagId}/follow`),
+
+  unfollowHashtag: (hashtagId: string) =>
+    apiClient.delete<{ unfollowed: boolean }>(`/community/hashtags/${hashtagId}/follow`),
+
+  followPublisher: (publisherUserId: string) =>
+    apiClient.post<{ followed: boolean }>(`/community/publishers/${publisherUserId}/follow`),
+
+  unfollowPublisher: (publisherUserId: string) =>
+    apiClient.delete<{ unfollowed: boolean }>(`/community/publishers/${publisherUserId}/follow`),
+
+  requestPublisherPermission: (notes?: string) =>
+    apiClient.post<any>('/community/publishers/request', { notes }),
+
+  getMyPublisherStatus: () =>
+    apiClient.get<any>('/community/publishers/status'),
+
+  hideContent: (postId: string, reason?: string) =>
+    apiClient.post<{ recorded: boolean }>(`/community/content/${postId}/hide`, { reason }),
+
+  notInterested: (postId: string, reason?: string) =>
+    apiClient.post<{ recorded: boolean }>(`/community/content/${postId}/not-interested`, { reason }),
 };

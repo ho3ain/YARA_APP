@@ -13,6 +13,8 @@ import { CreatePostScreen } from "@/src/features/community/screens/CreatePostScr
 import { MyCommunitiesScreen } from "@/src/features/community/screens/MyCommunitiesScreen";
 import { CommunityModerationScreen } from "@/src/features/community/screens/CommunityModerationScreen";
 import { CommunityNotificationsScreen } from "@/src/features/community/screens/CommunityNotificationsScreen";
+import { FeedPreferencesScreen } from "@/src/features/community/screens/FeedPreferencesScreen";
+import { HashtagDetailScreen } from "@/src/features/community/screens/HashtagDetailScreen";
 
 /**
  * Phase 6 Care Community Foundation Stack, mounted as `Root.Community`.
@@ -57,6 +59,14 @@ export function CommunityStackNavigator() {
       <Stack.Screen
         name={Routes.Community.Notifications}
         component={CommunityNotificationsScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Preferences}
+        component={FeedPreferencesScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.HashtagDetail}
+        component={HashtagDetailScreen}
       />
     </Stack.Navigator>
   );
