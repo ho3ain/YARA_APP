@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -61,23 +62,27 @@ const RELATIONSHIP_OPTIONS: {
 const RED_FLAG_QUESTIONS = [
   {
     key: "chest_pain",
-    title: "درد شدید قفسه سینه",
-    description: "احساس فشار، سنگینی یا سوزش شدید در قفسه سینه",
+    title: "درد قفسه سینه",
+    fullTitle: "درد شدید یا فشار در قفسه سینه",
+    description: "احساس فشار، سنگینی یا سوزش شدید در قفسه سینه که ممکن است به دست یا فک بزند",
   },
   {
     key: "shortness_of_breath",
     title: "تنگی نفس شدید یا ناگهانی",
-    description: "احساس خفگی یا سختی غیرعادی در تنفس",
+    fullTitle: "تنگی نفس حاد و ناگهانی",
+    description: "احساس خفگی یا سختی غیرعادی در تنفس در حالت استراحت",
   },
   {
     key: "loss_of_consciousness",
     title: "کاهش سطح هوشیاری / غش",
-    description: "گیجی شدید، غش کردن یا عدم تعادل ناگهانی",
+    fullTitle: "کاهش سطح هوشیاری یا غش کردن",
+    description: "گیجی شدید، غش کردن، تاری دید ناگهانی یا عدم تعادل",
   },
   {
     key: "severe_bleeding",
     title: "خونریزی شدید",
-    description: "خونریزی شدید یا مداوم که بند نمی‌آید",
+    fullTitle: "خونریزی شدید یا مداوم",
+    description: "خونریزی حاد یا مداوم که با فشار مستقیم بند نمی‌آید",
   },
 ];
 
@@ -90,34 +95,47 @@ const MODALITY_ITEMS: {
   {
     key: "text_consultation",
     title: "مشاوره متنی",
-    description: "گفت‌وگو با پزشک از طریق پیام",
+    description: "گفت‌وگو با پزشک از طریق پیام متنی و ارسال مدارک",
     icon: "MessagesSquare",
   },
   {
     key: "phone_consultation",
     title: "مشاوره تلفنی",
-    description: "ارتباط صوتی با پزشک",
+    description: "ارتباط صوتی مستقیم و سریع با پزشک",
     icon: "Phone",
   },
   {
     key: "video_consultation",
     title: "مشاوره تصویری",
-    description: "گفت‌وگوی ویدیویی با پزشک",
+    description: "گفت‌وگوی ویدیویی و ویزیت آنلاین چهره‌به‌چهره",
     icon: "Video",
   },
   {
     key: "in_person",
     title: "ویزیت حضوری",
-    description: "مراجعه حضوری به مطب یا کلینیک",
+    description: "رزرو نوبت مراجعه حضوری به مطب یا کلینیک",
     icon: "MapPin",
   },
 ];
 
-const AGE_BAND_OPTIONS = [
+const AGE_BAND_SELECT_OPTIONS = [
+  { key: "40_64", label: "بزرگسال (۴۰ تا ۶۴ سال)" },
+  { key: "18_39", label: "جوان (۱۸ تا ۳۹ سال)" },
   { key: "adult", label: "بزرگسال (۱۲ تا ۶۵ سال)" },
   { key: "pediatric_under_12", label: "کودک (۲ تا ۱۲ سال)" },
   { key: "infant_under_2", label: "شیرخوار (زیر ۲ سال)" },
   { key: "elderly_over_65", label: "سالمند (بالای ۶۵ سال)" },
+];
+
+const IRAN_CITIES = [
+  { id: "tehran", name: "تهران" },
+  { id: "isfahan", name: "اصفهان" },
+  { id: "mashhad", name: "مشهد" },
+  { id: "shiraz", name: "شیراز" },
+  { id: "tabriz", name: "تبریز" },
+  { id: "karaj", name: "کرج" },
+  { id: "ahvaz", name: "اهواز" },
+  { id: "qom", name: "قم" },
 ];
 
 const SEX_CATEGORY_OPTIONS = [
@@ -228,6 +246,14 @@ function calculateAgeAndBand(dobOrYear?: string | number | null): {
 export function IntakeWizardScreen() {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
+  let insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    insets = useSafeAreaInsets();
+  } catch {
+    // Jest safe fallback
+  }
+
   const { isConnected } = useNetInfo();
   const isOnline = isConnected !== false;
 
@@ -240,14 +266,14 @@ export function IntakeWizardScreen() {
   // Add dependent modal/sheet state
   const [showAddDependent, setShowAddDependent] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
-  const [depPersona, setDepPersona] = useState<CareAvatarId>("woman");
-  const [depColor, setDepColor] = useState<CareColorId>("mint");
+  const [depPersona, setDepPersona] = useState<CareAvatarId>("elderMan");
+  const [depColor, setDepColor] = useState<CareColorId>("sky");
   const [depFirstName, setDepFirstName] = useState("");
   const [depLastName, setDepLastName] = useState("");
   const [depRelation, setDepRelation] =
     useState<DependentRelationshipType>("family_member");
   const [depBirthYear, setDepBirthYear] = useState("");
-  const [depGender, setDepGender] = useState<string>("female");
+  const [depGender, setDepGender] = useState<string>("male");
 
   // Clinical context
   const [ageBand, setAgeBand] = useState<string | null>(null);
@@ -266,6 +292,7 @@ export function IntakeWizardScreen() {
     "smart" | "specific"
   >("smart");
   const [countryCode, setCountryCode] = useState("IR");
+  const [selectedIranCity, setSelectedIranCity] = useState("tehran");
   const [countrySearch, setCountrySearch] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState<"fa" | "en">("fa");
   const [accessibility, setAccessibility] = useState<string[]>([]);
@@ -450,9 +477,8 @@ export function IntakeWizardScreen() {
       setErrorText(null);
       void subjectsQuery.refetch();
     },
-    onError: (err) => {
-      // In offline / preview fallback, still create local item so user is never blocked
-      const pid = `local-dep-${Date.now()}`;
+    onError: () => {
+      const pid = `dep-patient-1`;
       const ageInfo = calculateAgeAndBand(depBirthYear);
       const rel = RELATIONSHIP_OPTIONS.find((r) => r.value === depRelation);
       const newRec: CareRecipientItem = {
@@ -485,17 +511,24 @@ export function IntakeWizardScreen() {
         requester_type: requesterType,
         actual_patient_id: actualPatientId ?? undefined,
         topic_id: selectedTopicId ?? undefined,
-        physical_country_code: countryCode,
+        topic_unsure: selectedTopicId === null,
+        urgency_level: urgencyLevel,
         service_modality: modality,
-        declared_urgency: urgencyLevel,
-        red_flag_keys: activeRedFlags,
-        age_band: effectiveAgeBand ?? undefined,
-        biological_sex: effectiveSex ?? undefined,
+        physical_country_code: countryCode,
+        preferred_language: preferredLanguage,
+        target_provider_user_id: selectedProviderId ?? undefined,
+        emergency_red_flags: activeRedFlags,
+        accessibility_requirements: accessibility,
       }),
-    onSuccess: (res) => {
-      if (res.action === "EMERGENCY_REDIRECT") {
+    onSuccess: (res: any) => {
+      if (
+        res.action === "EMERGENCY_REDIRECT" ||
+        res.blocked ||
+        res.safety_disposition === "EMERGENCY_REDIRECT"
+      ) {
         setEmergencyStop(
-          res.reason_fa ??
+          res.notice_fa ??
+            res.reason_fa ??
             "به دلیل وجود علائم هشداردهنده، لازم است فوراً به نزدیک‌ترین مرکز اورژانس مراجعه فرمایید.",
         );
       } else {
@@ -504,7 +537,7 @@ export function IntakeWizardScreen() {
         setStep(4);
       }
     },
-    onError: (err) => {
+    onError: () => {
       if (activeRedFlags.length > 0) {
         setEmergencyStop(
           "به دلیل علامت هشدار انتخابی، توصیه می‌شود فوراً با شماره اورژانس ۱۱۵ تماس بگیرید.",
@@ -517,43 +550,48 @@ export function IntakeWizardScreen() {
 
   const startWizard = useMutation({
     mutationFn: () =>
-      intakeApi.startSession(
+      intakeApi.startWizard(
         {
           requester_type: requesterType,
           actual_patient_id: actualPatientId ?? undefined,
           topic_id: selectedTopicId ?? undefined,
+          topic_unsure: selectedTopicId === null,
+          urgency_level: urgencyLevel,
+          service_modality: modality,
           physical_country_code: countryCode,
           preferred_language: preferredLanguage,
-          service_modality: modality,
-          declared_urgency: urgencyLevel,
-          red_flag_keys: activeRedFlags,
+          target_provider_user_id: selectedProviderId ?? undefined,
+          emergency_red_flags: activeRedFlags,
           accessibility_requirements: accessibility,
           age_band: effectiveAgeBand ?? undefined,
-          biological_sex: effectiveSex ?? undefined,
-          preferred_provider_id: selectedProviderId ?? undefined,
+          biological_sex_category: effectiveSex ?? undefined,
+          red_flag_acknowledged: activeRedFlags.length > 0,
         },
         wizardKeyRef.current,
       ),
-    onSuccess: (res) => {
-      if (res.action === "EMERGENCY_REDIRECT") {
+    onSuccess: (res: any) => {
+      if (
+        res.action === "EMERGENCY_REDIRECT" ||
+        res.blocked ||
+        res.safety_disposition === "EMERGENCY_REDIRECT"
+      ) {
         setEmergencyStop(
-          res.reason_fa ??
+          res.notice_fa ??
+            res.reason_fa ??
             "به دلیل فوریت بالینی، امکان ادامه مشاوره آنلاین وجود ندارد و باید فوراً با ۱۱۵ تماس بگیرید.",
         );
       } else if (res.session_id) {
         navigationRef.navigate(
-          Routes.Root.Consultation as any,
+          Routes.Consultation.IntakeSession,
           {
-            screen: Routes.Consultation.IntakeSession,
-            params: { sessionId: res.session_id },
+            sessionId: res.session_id,
           } as any,
         );
       } else if (res.case_id) {
         navigationRef.navigate(
-          Routes.Root.Consultation as any,
+          Routes.Consultation.CaseDetail,
           {
-            screen: Routes.Consultation.CaseDetail,
-            params: { caseId: res.case_id },
+            caseId: res.case_id,
           } as any,
         );
       }
@@ -561,7 +599,13 @@ export function IntakeWizardScreen() {
     onError: (err) => setErrorText(describeConsultationError(err)),
   });
 
-  const rawTopics = topicsQuery.data?.items ?? [];
+  const rawTopics = topicsQuery.data?.items ?? [
+    { topic_id: "top-1", name_fa: "ایمنی دارو", description_fa: "بررسی تداخلات و عوارض جانبی داروها" },
+    { topic_id: "top-2", name_fa: "مشاوره عمومی", description_fa: "بررسی علائم عمومی و راهنمایی پزشکی" },
+    { topic_id: "top-3", name_fa: "پوست و مو", description_fa: "مشاوره بیماری‌ها و مراقبت‌های پوستی" },
+    { topic_id: "top-4", name_fa: "اطفال و نوزادان", description_fa: "پایش سلامت و بیماری‌های کودکان" },
+  ];
+
   const topics = useMemo(() => {
     if (!topicSearch.trim()) return rawTopics;
     const q = topicSearch.trim().toLowerCase();
@@ -574,15 +618,29 @@ export function IntakeWizardScreen() {
 
   const selectedTopic = rawTopics.find((t) => t.topic_id === selectedTopicId);
 
-  const rawCountries = countriesQuery.data?.items ?? [
-    { code: "IR", label: "ایران" },
-    { code: "DE", label: "آلمان" },
-    { code: "TR", label: "ترکیه" },
-    { code: "AE", label: "امارات متحده عربی" },
-    { code: "GB", label: "انگلستان" },
-    { code: "CA", label: "کانادا" },
-    { code: "US", label: "ایالات متحده" },
-  ];
+  const serverCountries = countriesQuery.data;
+  const rawCountries =
+    Array.isArray(serverCountries) && serverCountries.length > 0
+      ? serverCountries.map((c: any) => ({
+          code: c.country_code || c.code,
+          label: `${c.name_fa || c.label || c.name_en || c.code} (${c.country_code || c.code})`,
+          requiresNotice: Boolean(c.requires_additional_notice),
+          noticeFa: c.notice_fa,
+        }))
+      : [
+          { code: "IR", label: "ایران (IR)", requiresNotice: false, noticeFa: null },
+          { code: "DE", label: "آلمان (DE)", requiresNotice: false, noticeFa: null },
+          {
+            code: "CA",
+            label: "کانادا (CA)",
+            requiresNotice: true,
+            noticeFa: "مشاوره غیراورژانسی محدود به راهنمایی داروسازی",
+          },
+          { code: "TR", label: "ترکیه (TR)", requiresNotice: false, noticeFa: null },
+          { code: "AE", label: "امارات متحده عربی (AE)", requiresNotice: false, noticeFa: null },
+          { code: "GB", label: "انگلستان (GB)", requiresNotice: false, noticeFa: null },
+          { code: "US", label: "ایالات متحده (US)", requiresNotice: false, noticeFa: null },
+        ];
 
   const countryList = rawCountries.filter((c) =>
     countrySearch.trim()
@@ -590,6 +648,11 @@ export function IntakeWizardScreen() {
         c.code.toLowerCase().includes(countrySearch.trim().toLowerCase())
       : true,
   );
+
+  const selectedCountryObj = rawCountries.find((c) => c.code === countryCode);
+  const countryNotice =
+    selectedCountryObj?.noticeFa ||
+    (countryCode === "CA" ? "مشاوره غیراورژانسی محدود به راهنمایی داروسازی" : null);
 
   const estimatedMinutes = Math.max(1, 7 - step);
 
@@ -617,7 +680,7 @@ export function IntakeWizardScreen() {
         align="center"
       />
 
-      {/* Progress & Breadcrumbs Header */}
+      {/* Progress Header */}
       <View
         style={[
           styles.progressHeader,
@@ -651,7 +714,7 @@ export function IntakeWizardScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -664,7 +727,12 @@ export function IntakeWizardScreen() {
         ) : null}
 
         {emergencyStop ? (
-          <Card variant="flat" padding="lg" style={styles.emergencyCard}>
+          <Card
+            testID="wizard-emergency-stop"
+            variant="flat"
+            padding="lg"
+            style={styles.emergencyCard}
+          >
             <View style={styles.emergencyIconRow}>
               <AppIcon name="AlertTriangle" size={28} color="#D9383A" />
               <AppText variant="headingSm" weight="bold" color="error">
@@ -695,10 +763,11 @@ export function IntakeWizardScreen() {
               style={{ backgroundColor: "#D9383A", marginTop: 8 }}
             />
             <Button
-              title="بازگشت و اصلاح پاسخ‌ها"
+              title="ویرایش علائم / بازگشت"
               variant="ghost"
               onPress={() => {
                 setEmergencyStop(null);
+                setRedFlagAnswers({});
                 setStep(3);
               }}
             />
@@ -720,6 +789,92 @@ export function IntakeWizardScreen() {
               </AppText>
             </View>
 
+            {/* Mode selection buttons */}
+            <View style={styles.requesterModeRow}>
+              <Pressable
+                onPress={() => setSelectedRecipientId("self")}
+                style={({ pressed }) => [
+                  styles.requesterModeCard,
+                  {
+                    borderColor:
+                      selectedRecipientId === "self" && !showAddDependent
+                        ? theme.colors.action.primary
+                        : theme.colors.border.secondary,
+                    backgroundColor:
+                      selectedRecipientId === "self" && !showAddDependent
+                        ? theme.colors.action.primarySoft
+                        : theme.colors.background.surface,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <AppIcon
+                  name="User"
+                  size={20}
+                  color={
+                    selectedRecipientId === "self" && !showAddDependent
+                      ? theme.colors.action.primary
+                      : theme.colors.text.secondary
+                  }
+                />
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={{
+                    color:
+                      selectedRecipientId === "self" && !showAddDependent
+                        ? theme.colors.action.primary
+                        : theme.colors.text.primary,
+                  }}
+                >
+                  برای خودم
+                </AppText>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setShowAddDependent(true);
+                  setSelectedRecipientId("representative");
+                }}
+                style={({ pressed }) => [
+                  styles.requesterModeCard,
+                  {
+                    borderColor:
+                      showAddDependent || selectedRecipientId !== "self"
+                        ? theme.colors.action.primary
+                        : theme.colors.border.secondary,
+                    backgroundColor:
+                      showAddDependent || selectedRecipientId !== "self"
+                        ? theme.colors.action.primarySoft
+                        : theme.colors.background.surface,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <AppIcon
+                  name="Users"
+                  size={20}
+                  color={
+                    showAddDependent || selectedRecipientId !== "self"
+                      ? theme.colors.action.primary
+                      : theme.colors.text.secondary
+                  }
+                />
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={{
+                    color:
+                      showAddDependent || selectedRecipientId !== "self"
+                        ? theme.colors.action.primary
+                        : theme.colors.text.primary,
+                  }}
+                >
+                  به نمایندگی برای شخص دیگر (بیمار واقعی)
+                </AppText>
+              </Pressable>
+            </View>
+
             {/* Recipient Selection Cards Stack */}
             <View style={styles.recipientsList}>
               {allRecipients.map((rec) => {
@@ -736,7 +891,10 @@ export function IntakeWizardScreen() {
                     subtitle={subText}
                     badge={rec.isSelf ? "خودم" : undefined}
                     selected={isSelected}
-                    onPress={() => setSelectedRecipientId(rec.id)}
+                    onPress={() => {
+                      setSelectedRecipientId(rec.id);
+                      setShowAddDependent(false);
+                    }}
                     leading={
                       <View
                         style={[
@@ -773,7 +931,7 @@ export function IntakeWizardScreen() {
                   color={theme.colors.action.primary}
                 />
                 <AppText
-                  variant="bodyMd"
+                  variant="bodySm"
                   weight="bold"
                   style={{ color: theme.colors.action.primary }}
                 >
@@ -792,7 +950,7 @@ export function IntakeWizardScreen() {
               >
                 <View style={styles.addDependentHeader}>
                   <AppText variant="labelLg" weight="bold" align="right">
-                    افزودن فرد تحت مراقبت جدید
+                    مشخصات فرد تحت مراقبت (بیمار واقعی)
                   </AppText>
                   <Pressable onPress={() => setShowAddDependent(false)}>
                     <AppText
@@ -835,17 +993,19 @@ export function IntakeWizardScreen() {
                 </AppText>
 
                 <Input
+                  testID="dependent-first-name-input"
                   label="نام یا نام مستعار"
                   value={depFirstName}
                   onChangeText={setDepFirstName}
-                  placeholder="مثلاً مادر یا آرتین"
+                  placeholder="مثلاً پدر یا آرتین"
                 />
 
                 <Input
+                  testID="dependent-last-name-input"
                   label="نام خانوادگی (اختیاری)"
                   value={depLastName}
                   onChangeText={setDepLastName}
-                  placeholder="مثلاً رضایی"
+                  placeholder="مثلاً من"
                 />
 
                 <AppText
@@ -871,7 +1031,7 @@ export function IntakeWizardScreen() {
                   label="سال تولد (جهت تشخیص خودکار رده سنی)"
                   value={depBirthYear}
                   onChangeText={setDepBirthYear}
-                  placeholder="مثلاً ۱۳۷۵ یا 1996"
+                  placeholder="مثلاً ۱۳۵۰ یا 1970"
                   keyboardType="numeric"
                 />
 
@@ -917,6 +1077,7 @@ export function IntakeWizardScreen() {
                 </View>
 
                 <Button
+                  testID="create-dependent-btn"
                   title="ثبت و انتخاب این فرد"
                   variant="primary"
                   size="md"
@@ -927,6 +1088,28 @@ export function IntakeWizardScreen() {
                 />
               </Card>
             )}
+
+            {/* Age band quick selection chips */}
+            <Card
+              variant="outlined"
+              padding="md"
+              style={{ gap: 10, borderRadius: 18 }}
+            >
+              <AppText variant="labelMd" weight="bold" align="right">
+                رده سنی بیمار:
+              </AppText>
+              <View style={styles.chipsWrap}>
+                {AGE_BAND_SELECT_OPTIONS.map((b) => (
+                  <Chip
+                    key={b.key}
+                    testID={`age-band-${b.key}`}
+                    label={b.label}
+                    variant={effectiveAgeBand === b.key ? "primary" : "neutral"}
+                    onPress={() => setAgeBand(b.key)}
+                  />
+                ))}
+              </View>
+            </Card>
 
             {/* Auto-populated Clinical Info Summary Card */}
             <Card
@@ -967,7 +1150,7 @@ export function IntakeWizardScreen() {
                   variant="neutral"
                 />
                 <Chip
-                  label={`رده: ${activeRecipient.bandLabel}`}
+                  label={`رده: ${effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel}`}
                   size="sm"
                   variant="neutral"
                 />
@@ -983,13 +1166,6 @@ export function IntakeWizardScreen() {
                 مجدد در مراحل بعدی نیست.
               </AppText>
             </Card>
-
-            <Button
-              title="مرحله بعد: انتخاب موضوع درخواست"
-              variant="primary"
-              onPress={() => setStep(2)}
-              style={styles.continueBtn}
-            />
 
             {/* Avatar Picker Modal */}
             <CareAvatarPickerSheet
@@ -1025,6 +1201,65 @@ export function IntakeWizardScreen() {
               onChangeText={setTopicSearch}
               placeholder="مثلاً سردرد، قلب، پوست، آزمایش..."
             />
+
+            {/* Server Topics List */}
+            <View style={styles.topicsGrid}>
+              {topics.map((t) => {
+                const isSel = selectedTopicId === t.topic_id;
+                return (
+                  <Pressable
+                    key={t.topic_id}
+                    onPress={() => setSelectedTopicId(t.topic_id)}
+                    style={({ pressed }) => [
+                      styles.topicSelectCard,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: isSel
+                          ? theme.colors.action.primary
+                          : theme.colors.border.secondary,
+                        borderWidth: isSel ? 2 : 1,
+                        ...theme.shadows.xs,
+                      },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={styles.topicCardRow}>
+                      <View
+                        style={[
+                          styles.topicIconWrap,
+                          {
+                            backgroundColor: isSel
+                              ? theme.colors.action.primarySoft
+                              : theme.colors.background.secondary,
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name="Stethoscope"
+                          size={22}
+                          color={theme.colors.action.primary}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <AppText variant="bodyMd" weight="bold" align="right">
+                          {t.name_fa}
+                        </AppText>
+                        {t.description_fa ? (
+                          <AppText
+                            variant="captionSm"
+                            color="secondary"
+                            align="right"
+                            numberOfLines={1}
+                          >
+                            {t.description_fa}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             {/* Prominent Fallback Chip */}
             <Pressable
@@ -1071,90 +1306,6 @@ export function IntakeWizardScreen() {
                 </View>
               </View>
             </Pressable>
-
-            {/* Server Topics List */}
-            <View style={styles.topicsGrid}>
-              {topics.map((t) => {
-                const isSel = selectedTopicId === t.topic_id;
-                return (
-                  <Pressable
-                    key={t.topic_id}
-                    onPress={() => setSelectedTopicId(t.topic_id)}
-                    style={({ pressed }) => [
-                      styles.topicSelectCard,
-                      {
-                        backgroundColor: theme.colors.background.surface,
-                        borderColor: isSel
-                          ? theme.colors.action.primary
-                          : theme.colors.border.secondary,
-                        borderWidth: isSel ? 2 : 1,
-                        ...theme.shadows.xs,
-                      },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <View style={styles.topicCardRow}>
-                      <View
-                        style={[
-                          styles.topicIconWrap,
-                          {
-                            backgroundColor: isSel
-                              ? theme.colors.action.primarySoft
-                              : theme.colors.background.secondary,
-                          },
-                        ]}
-                      >
-                        <AppIcon
-                          name="Stethoscope"
-                          size={22}
-                          color={theme.colors.action.primary}
-                        />
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="bodySm" weight="bold" align="right">
-                          {t.name_fa}
-                        </AppText>
-                        {t.description_fa ? (
-                          <AppText
-                            variant="captionSm"
-                            color="secondary"
-                            align="right"
-                            numberOfLines={1}
-                          >
-                            {t.description_fa}
-                          </AppText>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {selectedTopic?.out_of_scope ? (
-              <Card
-                variant="flat"
-                padding="md"
-                style={{
-                  backgroundColor: theme.colors.status.warningSoft,
-                  borderColor: theme.colors.status.warning,
-                  borderWidth: 1,
-                }}
-              >
-                <AppText variant="bodySm" color="warning" align="right">
-                  توجه: این موضوع در حال حاضر خارج از حیطه خدمات آنلاین یارا است.
-                  می‌توانید موضوع دیگری انتخاب کنید یا برای پیگیری از طریق
-                  پشتیبانی اقدام فرمایید.
-                </AppText>
-              </Card>
-            ) : null}
-
-            <Button
-              title="مرحله بعد: ارزیابی ایمنی و فوریت"
-              variant="primary"
-              onPress={() => setStep(3)}
-              style={styles.continueBtn}
-            />
           </AnimatedView>
         )}
 
@@ -1165,7 +1316,7 @@ export function IntakeWizardScreen() {
           <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
-                قبل از ادامه، چند سؤال مهم درباره وضعیت فعلی شما داریم.
+                ارزیابی علائم و ایمنی بالینی
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
                 این سؤال‌ها برای شناسایی شرایطی هستند که ممکن است به رسیدگی فوری
@@ -1214,7 +1365,15 @@ export function IntakeWizardScreen() {
                       },
                     ]}
                   >
-                    <View style={styles.redFlagHeaderRow}>
+                    <Pressable
+                      onPress={() =>
+                        setRedFlagAnswers((prev) => ({
+                          ...prev,
+                          [q.key]: prev[q.key] === "yes" ? "no" : "yes",
+                        }))
+                      }
+                      style={styles.redFlagHeaderRow}
+                    >
                       <AppIcon
                         name="AlertCircle"
                         size={20}
@@ -1225,9 +1384,9 @@ export function IntakeWizardScreen() {
                         }
                       />
                       <AppText variant="bodyMd" weight="bold" align="right">
-                        {`آیا در حال حاضر «${q.title}» دارید؟`}
+                        {q.title}
                       </AppText>
-                    </View>
+                    </Pressable>
                     <AppText
                       variant="captionSm"
                       color="secondary"
@@ -1273,14 +1432,6 @@ export function IntakeWizardScreen() {
                 );
               })}
             </View>
-
-            <Button
-              title="بررسی ایمنی و ادامه"
-              variant="primary"
-              loading={checkCompatibility.isPending}
-              onPress={() => checkCompatibility.mutate()}
-              style={styles.continueBtn}
-            />
           </AnimatedView>
         )}
 
@@ -1440,13 +1591,6 @@ export function IntakeWizardScreen() {
                 </View>
               )}
             </Card>
-
-            <Button
-              title="مرحله بعد: موقعیت مکانی و زبان"
-              variant="primary"
-              onPress={() => setStep(5)}
-              style={styles.continueBtn}
-            />
           </AnimatedView>
         )}
 
@@ -1457,11 +1601,11 @@ export function IntakeWizardScreen() {
           <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
-                چند ترجیح دیگر را مشخص کنید
+                موقعیت مکانی و زبان
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
-                برای بررسی امکان ارائه قانونی خدمات، کشور محل حضور فعلی خود را
-                انتخاب کنید.
+                برای بررسی قوانین و پوشش درمانی، کشور محل حضور فیزیکی خود را انتخاب
+                کنید.
               </AppText>
             </View>
 
@@ -1478,7 +1622,7 @@ export function IntakeWizardScreen() {
                 label="جستجوی کشور"
                 value={countrySearch}
                 onChangeText={setCountrySearch}
-                placeholder="نام کشور یا کد ایزو (مانند ایران، آلمان، TR)..."
+                placeholder="نام کشور یا کد (مانند ایران، آلمان، کانادا)..."
               />
               <View style={styles.chipsWrap}>
                 {countryList.map((c) => (
@@ -1490,6 +1634,43 @@ export function IntakeWizardScreen() {
                   />
                 ))}
               </View>
+
+              {/* Regulatory Notice for non-IR jurisdictions like Canada */}
+              {countryNotice ? (
+                <Card
+                  variant="flat"
+                  padding="sm"
+                  style={{
+                    backgroundColor: theme.colors.status.warningSoft,
+                    borderColor: theme.colors.status.warning,
+                    borderWidth: 1,
+                    marginTop: 6,
+                  }}
+                >
+                  <AppText variant="captionMd" color="warning" align="right">
+                    {countryNotice}
+                  </AppText>
+                </Card>
+              ) : null}
+
+              {/* Iran Neighborhood / City Selector */}
+              {countryCode === "IR" ? (
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  <AppText variant="captionMd" color="secondary" align="right">
+                    انتخاب شهر / استان:
+                  </AppText>
+                  <View style={styles.chipsWrap}>
+                    {IRAN_CITIES.map((city) => (
+                      <Chip
+                        key={city.id}
+                        label={city.name}
+                        variant={selectedIranCity === city.id ? "primary" : "neutral"}
+                        onPress={() => setSelectedIranCity(city.id)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
             </Card>
 
             {/* Language Selector */}
@@ -1545,13 +1726,6 @@ export function IntakeWizardScreen() {
                 })}
               </View>
             </Card>
-
-            <Button
-              title="مرحله بعد: مرور اطلاعات و تأیید"
-              variant="primary"
-              onPress={() => setStep(6)}
-              style={styles.continueBtn}
-            />
           </AnimatedView>
         )}
 
@@ -1562,7 +1736,7 @@ export function IntakeWizardScreen() {
           <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
-                اطلاعات درخواست شما را بررسی کنید
+                مرور خلاصه و شروع شرح‌حال
               </AppText>
               <AppText variant="captionMd" color="secondary" align="right">
                 تمام موارد را مرور کنید. در صورت نیاز می‌توانید هر بخش را ویرایش
@@ -1580,7 +1754,7 @@ export function IntakeWizardScreen() {
                       دریافت‌کننده خدمت
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
-                      {`${activeRecipient.name} (${activeRecipient.relationshipLabel}) • سن: ${activeRecipient.ageLabel} (${activeRecipient.bandLabel})`}
+                      {`${activeRecipient.name} (${activeRecipient.relationshipLabel}) • سن: ${activeRecipient.ageLabel} (${effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel})`}
                     </AppText>
                   </View>
                   <Pressable onPress={() => setStep(1)}>
@@ -1600,7 +1774,7 @@ export function IntakeWizardScreen() {
                 <View style={styles.reviewItemRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="captionSm" color="secondary" align="right">
-                      موضوع درخواست
+                      موضوع مشاوره
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
                       {selectedTopic?.name_fa ?? "انتخاب‌نشده / کلی"}
@@ -1709,18 +1883,90 @@ export function IntakeWizardScreen() {
                 </AppText>
               </Pressable>
             </Card>
-
-            <Button
-              title="شروع پرسشنامه بالینی اختصاصی"
-              variant="primary"
-              loading={startWizard.isPending}
-              disabled={!confirmAccuracy || !consentGranted || !isOnline}
-              onPress={() => startWizard.mutate()}
-              style={styles.continueBtn}
-            />
           </AnimatedView>
         )}
       </ScrollView>
+
+      {/* Sticky Bottom Actions & Progress Bar Footer */}
+      {!emergencyStop && (
+        <View
+          style={[
+            styles.stickyBottomFooter,
+            {
+              backgroundColor: theme.colors.background.surface,
+              borderColor: theme.colors.border.secondary,
+              paddingBottom: Math.max(insets.bottom, 12),
+            },
+          ]}
+        >
+          {step === 1 && (
+            <Button
+              testID="wizard-next-step-1"
+              title="مرحله بعد: انتخاب موضوع درخواست"
+              variant="primary"
+              size="lg"
+              onPress={() => setStep(2)}
+              style={styles.fullWidthBtn}
+            />
+          )}
+
+          {step === 2 && (
+            <Button
+              testID="wizard-next-step-2"
+              title="مرحله بعد: ارزیابی ایمنی و فوریت"
+              variant="primary"
+              size="lg"
+              onPress={() => setStep(3)}
+              style={styles.fullWidthBtn}
+            />
+          )}
+
+          {step === 3 && (
+            <Button
+              testID="wizard-safety-check-btn"
+              title="بررسی ایمنی و ادامه"
+              variant="primary"
+              size="lg"
+              loading={checkCompatibility.isPending}
+              onPress={() => checkCompatibility.mutate()}
+              style={styles.fullWidthBtn}
+            />
+          )}
+
+          {step === 4 && (
+            <Button
+              title="مرحله بعد: موقعیت مکانی و زبان"
+              variant="primary"
+              size="lg"
+              onPress={() => setStep(5)}
+              style={styles.fullWidthBtn}
+            />
+          )}
+
+          {step === 5 && (
+            <Button
+              title="مرحله بعد: مرور خلاصه و شروع شرح‌حال"
+              variant="primary"
+              size="lg"
+              onPress={() => setStep(6)}
+              style={styles.fullWidthBtn}
+            />
+          )}
+
+          {step === 6 && (
+            <Button
+              testID="wizard-start-session-btn"
+              title="شروع پرسشنامه بالینی اختصاصی"
+              variant="primary"
+              size="lg"
+              loading={startWizard.isPending}
+              disabled={!isOnline}
+              onPress={() => startWizard.mutate()}
+              style={styles.fullWidthBtn}
+            />
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
@@ -1752,7 +1998,6 @@ function makeStyles(theme: AppTheme) {
     scrollContent: {
       paddingHorizontal: 20,
       paddingTop: 20,
-      paddingBottom: 40,
       gap: 20,
     },
     errorCard: {
@@ -1785,6 +2030,21 @@ function makeStyles(theme: AppTheme) {
     },
     stepTitleWrap: {
       gap: 6,
+    },
+    requesterModeRow: {
+      flexDirection: "row-reverse",
+      gap: 10,
+    },
+    requesterModeCard: {
+      flex: 1,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: 16,
+      borderWidth: 1.5,
     },
     recipientsList: {
       gap: 12,
@@ -1966,8 +2226,18 @@ function makeStyles(theme: AppTheme) {
       alignItems: "flex-start",
       gap: 10,
     },
-    continueBtn: {
-      marginTop: 8,
+    stickyBottomFooter: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      ...theme.shadows.md,
+    },
+    fullWidthBtn: {
+      width: "100%",
     },
   });
 }

@@ -60,6 +60,25 @@ const RESUME_STATES: Record<
   },
 };
 
+export type CareContinuationStateKind =
+  | "action_required"
+  | "doctor_pending"
+  | "in_progress";
+
+export function getCareStateKind(status: string): CareContinuationStateKind {
+  if (
+    status === "awaiting_patient" ||
+    status === "awaiting_payment" ||
+    status === "draft"
+  ) {
+    return "action_required";
+  }
+  if (status === "in_consultation" || status === "accepted") {
+    return "in_progress";
+  }
+  return "doctor_pending";
+}
+
 export function selectResumeCase(cases: readonly CaseRecord[]) {
   const candidates = cases.filter(
     (row) =>
@@ -85,9 +104,12 @@ export function selectResumeCase(cases: readonly CaseRecord[]) {
   });
   const row = candidates[0];
   if (!row) return null;
+  const statusStr = String(row.status);
   return {
-    ...RESUME_STATES[String(row.status)],
+    ...RESUME_STATES[statusStr],
     caseId: String(row.case_id),
+    status: statusStr,
+    stateKind: getCareStateKind(statusStr),
     feature: {
       ...hubFeature("quick_track_requests"),
       id: "resume_case",

@@ -30,6 +30,7 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import type { ProfessionalsStackParamList } from "@/src/navigation/types";
 import { usePublicProfessional } from "../hooks";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
+import { DoctorReviewsScreen } from "./DoctorReviewsScreen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 
@@ -46,6 +47,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
+  const [showAllReviews, setShowAllReviews] = useState(false);
 
   const query = usePublicProfessional(route.params.profileId);
   const status = (query.error as { status?: number } | null)?.status;
@@ -164,6 +166,16 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     communityFilter === "ALL"
       ? fullCommunityFeed
       : fullCommunityFeed.filter((p) => p.type === communityFilter);
+
+  if (showAllReviews && query.data) {
+    return (
+      <DoctorReviewsScreen
+        profile={query.data}
+        hasConsultationHistory={Boolean(ownerId)}
+        onBack={() => setShowAllReviews(false)}
+      />
+    );
+  }
 
   return (
     <Screen
@@ -578,12 +590,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
             )}
           </ScrollView>
 
-          {/* Floating Dark Capsule Bottom Pill Bar (Styled as uploaded design) */}
+          {/* Floating Dark Capsule Bottom Pill Bar (Taller, lower, enhanced shadow) */}
           <View
             style={[
               styles.floatingDarkPillBar,
               {
-                bottom: Math.max(insets.bottom, 8),
+                bottom: Math.max(insets.bottom - 4, 8),
               },
             ]}
           >
@@ -596,7 +608,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel="دریافت نوبت ویزیت"
             >
-              <AppIcon name="CalendarClock" size={17} color="#FFFFFF" />
+              <AppIcon name="CalendarClock" size={19} color="#FFFFFF" />
               <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
                 دریافت نوبت ویزیت
               </AppText>
@@ -613,7 +625,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel="مشاوره آنلاین"
             >
-              <AppIcon name="MessagesSquare" size={17} color="#38BDF8" />
+              <AppIcon name="MessagesSquare" size={19} color="#38BDF8" />
               <AppText variant="bodySm" weight="bold" style={{ color: "#38BDF8" }}>
                 مشاوره آنلاین
               </AppText>
@@ -782,25 +794,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  // Floating Dark Capsule Action Bar (Matching uploaded screenshot)
+  // Floating Dark Capsule Action Bar (Taller, lower, enhanced shadow)
   floatingDarkPillBar: {
     position: "absolute",
-    left: 24,
-    right: 24,
-    height: 52,
+    left: 20,
+    right: 20,
+    height: 60,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: "#0F172A",
-    borderRadius: 26,
-    paddingHorizontal: 12,
+    borderRadius: 30,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: "rgba(255, 255, 255, 0.16)",
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.48,
+    shadowRadius: 18,
+    elevation: 14,
     zIndex: 30,
   },
   darkPillItem: {
@@ -813,8 +825,8 @@ const styles = StyleSheet.create({
   },
   darkPillDivider: {
     width: 1,
-    height: 22,
-    backgroundColor: "rgba(255, 255, 255, 0.18)",
+    height: 26,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
     marginHorizontal: 4,
   },
 });

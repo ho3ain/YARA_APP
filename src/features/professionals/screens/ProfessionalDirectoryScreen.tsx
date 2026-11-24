@@ -209,9 +209,8 @@ function ProfessionalDirectoryBody({ route, navigation }: Props) {
               ) : null}
               <View style={styles.tags}>
                 <Chip
-                  label="هویت تأییدشده"
-                  icon="BadgeCheck"
-                  variant="success"
+                  label={item.role === "doctor" ? "پزشک متخصص" : "داروساز"}
+                  variant="neutral"
                   size="sm"
                 />
               </View>

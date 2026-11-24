@@ -3,6 +3,14 @@ import { StyleSheet, View } from "react-native";
 // The sheet is a modal outside Screen; its bottom controls must clear the system inset.
 // eslint-disable-next-line no-restricted-imports
 import { useSafeAreaInsets } from "react-native-safe-area-context"; // ui-audit:allow(safearea-import)
+
+function useSafeInsets() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, bottom: 0, left: 0, right: 0 };
+  }
+}
 import { AnimatedPressable } from "@/src/components/motion/AnimatedPressable";
 import { AnimatedSelectionFrame } from "@/src/components/motion/AnimatedSelectionFrame";
 import { Sheet } from "@/src/components/ui/Sheet";
@@ -16,7 +24,7 @@ type Props = { visible: boolean; onClose: () => void; persona: CareAvatarId; col
 /** Changes the creation form directly, never the profile API. */
 export function CareAvatarPickerSheet({ visible, onClose, persona, color, onPersona, onColor }: Props) {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useSafeInsets();
   const styles = createStyles(theme);
   return (
     <Sheet visible={visible} onClose={onClose}>

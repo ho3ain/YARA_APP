@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, View, Pressable } from "react-native";
+import { toPersianDigits } from "@/src/utils/digits";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -143,14 +144,10 @@ export function ForYouHubSection({
     return null;
   }
 
-  // Visible items based on showMore toggle
-  const primaryDoctors = suggestedDoctors.slice(0, 2);
-  const primaryGoals = healthGoals.slice(0, 2);
-  const primaryServices = relevantServices.slice(0, 2);
-
-  const extraDoctors = suggestedDoctors.slice(2);
-  const extraGoals = healthGoals.slice(2);
-  const extraServices = relevantServices.slice(2);
+  // Limit initial display to exactly 5 items
+  const initialItems = allRecommendations.slice(0, 5);
+  const remainingItems = allRecommendations.slice(5);
+  const hasMore = remainingItems.length > 0;
 
   return (
     <View testID="for-you-section" style={styles.container}>
@@ -182,8 +179,8 @@ export function ForYouHubSection({
         </View>
       </View>
 
-      {/* 1. Next Best Actions (Urgent Workflow Step) */}
-      {nextBestActions.map((item) => (
+      {/* Primary 5 Recommendation Cards */}
+      {initialItems.map((item) => (
         <ForYouCard
           key={item.id}
           item={item}
@@ -194,101 +191,10 @@ export function ForYouHubSection({
         />
       ))}
 
-      {/* 2. Suggested Doctors */}
-      {primaryDoctors.map((item) => (
-        <ForYouCard
-          key={item.id}
-          item={item}
-          onPressAction={handleAction}
-          onPressWhy={setSelectedWhyItem}
-          onPressDismiss={dismissRecommendation}
-          onPressComplete={markActionCompleted}
-        />
-      ))}
-
-      {/* 3. Health Goals */}
-      {primaryGoals.map((item) => (
-        <ForYouCard
-          key={item.id}
-          item={item}
-          onPressAction={handleAction}
-          onPressWhy={setSelectedWhyItem}
-          onPressDismiss={dismissRecommendation}
-          onPressComplete={markActionCompleted}
-        />
-      ))}
-
-      {/* 4. Relevant Services */}
-      {primaryServices.map((item) => (
-        <ForYouCard
-          key={item.id}
-          item={item}
-          onPressAction={handleAction}
-          onPressWhy={setSelectedWhyItem}
-          onPressDismiss={dismissRecommendation}
-          onPressComplete={markActionCompleted}
-        />
-      ))}
-
-      {/* 5. Expanded items when showMore is true */}
-      {showMore && (
+      {/* Expanded items when showMore is true */}
+      {showMore && hasMore && (
         <View style={styles.expandedStack}>
-          {extraDoctors.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-
-          {extraGoals.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-
-          {careContinuity.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-
-          {educationalContent.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-
-          {extraServices.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-
-          {discovery.map((item) => (
+          {remainingItems.map((item) => (
             <ForYouCard
               key={item.id}
               item={item}
@@ -302,15 +208,21 @@ export function ForYouHubSection({
       )}
 
       {/* Show More / Show Less Button */}
-      <View style={styles.showMoreContainer}>
-        <Button
-          title={showMore ? "نمایش کمتر ↑" : "نمایش موارد بیشتر ↓"}
-          variant="ghost"
-          size="sm"
-          fullWidth
-          onPress={() => setShowMore((prev) => !prev)}
-        />
-      </View>
+      {hasMore && (
+        <View style={styles.showMoreContainer}>
+          <Button
+            title={
+              showMore
+                ? "نمایش کمتر ↑"
+                : `بیشتر (${toPersianDigits(remainingItems.length)} پیشنهاد دیگر) ↓`
+            }
+            variant="ghost"
+            size="sm"
+            fullWidth
+            onPress={() => setShowMore((prev) => !prev)}
+          />
+        </View>
+      )}
 
       {/* Sheets */}
       <RecommendationWhySheet

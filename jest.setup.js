@@ -7,6 +7,10 @@
 // official jest setup mocks the native module so render tests can mount it.
 require("react-native-gesture-handler/jestSetup");
 
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock")
+);
+
 // TanStack Query arms long GC/stale timers even for test-only clients that
 // keep the library defaults. In Node those referenced timers can hold a Jest
 // worker open for five minutes after its assertions finish. Unref only

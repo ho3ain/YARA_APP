@@ -7,6 +7,7 @@ import { Button } from "@/src/components/ui/Button";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { SpecialtyIcon, type SpecialtyIconKey } from "@/src/components/ui/SpecialtyIcon";
+import { HubOptionPicker, type PickerKind } from "./HubOptionPicker";
 import type { HubKind } from "../catalog";
 import { useHubStyles } from "./HubUI";
 import {
@@ -126,6 +127,10 @@ export function HubFilters({
   const s = useHubStyles();
   const theme = useAppTheme();
   const doctor = kind === "doctor";
+
+  // Master sheet state
+  const [picker, setPicker] = useState<PickerKind | null>(null);
+  const [masterDraft, setMasterDraft] = useState<AppliedHubFilters>(value);
 
   // Dedicated Sheet visibility states
   const [specialtySheetOpen, setSpecialtySheetOpen] = useState(false);
@@ -258,7 +263,7 @@ export function HubFilters({
         >
           {/* 1. Specialty Filter Button */}
           <Pressable
-            testID="filter-specialty"
+            testID="quick-filter-specialty"
             accessibilityRole="button"
             accessibilityLabel={`فیلتر تخصص ${value.specialty ? `انتخاب شده: ${value.specialty}` : ""}`}
             onPress={() => {
@@ -311,7 +316,7 @@ export function HubFilters({
 
           {/* 2. City Filter Button */}
           <Pressable
-            testID="filter-city"
+            testID="quick-filter-city"
             accessibilityRole="button"
             accessibilityLabel={`فیلتر شهر ${value.city ? `انتخاب شده: ${value.city}` : ""}`}
             onPress={() => {
@@ -364,7 +369,7 @@ export function HubFilters({
 
           {/* 3. Modality Filter Button */}
           <Pressable
-            testID="filter-modality"
+            testID="quick-filter-modality"
             accessibilityRole="button"
             accessibilityLabel={`نوع مشاوره ${value.modality ? `انتخاب شده: ${value.modality}` : ""}`}
             onPress={() => {
@@ -417,7 +422,7 @@ export function HubFilters({
 
           {/* 4. Gender Filter Button */}
           <Pressable
-            testID="filter-gender"
+            testID="quick-filter-gender"
             accessibilityRole="button"
             accessibilityLabel={`جنسیت پزشک ${value.gender ? `انتخاب شده: ${value.gender}` : ""}`}
             onPress={() => {
@@ -499,7 +504,7 @@ export function HubFilters({
       </View>
 
       {/* ========================================================================= */}
-      {/* A. Dedicated Specialty Sheet (Search + 1x1 Boxes Slider + Confirm Button) */}
+      {/* A. Dedicated Specialty Sheet (Search + Vertical Stack List + Confirm)      */}
       {/* ========================================================================= */}
       <Sheet
         visible={specialtySheetOpen}
@@ -508,6 +513,7 @@ export function HubFilters({
         title="انتخاب تخصص پزشکی"
         titleAlign="center"
         scrollable
+        maxHeight="expanded"
         footer={
           <View style={styles.sheetFooterWrap}>
             <Button
@@ -545,17 +551,18 @@ export function HubFilters({
             onChangeText={setSpecialtySearch}
           />
 
-          {/* 1x1 Square Boxes Horizontal Slider */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.specialtySliderScroll}
-          >
-            {filteredSpecialties.map((spec) => {
+          {/* Vertical Stack List (matching City picker, removing horizontal scroll) */}
+          <View style={styles.zebraTableContainer}>
+            {filteredSpecialties.map((spec, index) => {
               const isSelected =
                 spec.id === "all"
                   ? !draftSpecialty
-                  : draftSpecialty === spec.id;
+                  : draftSpecialty === spec.id || draftSpecialty === spec.title;
+
+              const rowBg =
+                index % 2 === 0
+                  ? theme.colors.background.surface
+                  : theme.colors.background.tinted;
 
               return (
                 <Pressable
@@ -564,64 +571,67 @@ export function HubFilters({
                   accessibilityRole="button"
                   accessibilityLabel={spec.title}
                   onPress={() =>
-                    setDraftSpecialty(spec.id === "all" ? undefined : spec.id)
+                    setDraftSpecialty(spec.id === "all" ? undefined : spec.title)
                   }
                   style={({ pressed }) => [
-                    styles.specialty1x1Box,
+                    styles.zebraRow,
                     {
                       backgroundColor: isSelected
                         ? theme.colors.action.primarySoft
-                        : theme.colors.background.surface,
-                      borderColor: isSelected
-                        ? theme.colors.action.primary
-                        : theme.colors.border.secondary,
-                      borderWidth: isSelected ? 2 : 1,
-                      ...theme.shadows.xs,
+                        : rowBg,
+                      borderBottomColor: theme.colors.border.subtle,
                     },
-                    pressed && { opacity: 0.85 },
+                    pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.specialtyIconWrap,
-                      {
-                        backgroundColor: isSelected
-                          ? theme.colors.background.surface
-                          : theme.colors.background.secondary,
-                      },
-                    ]}
-                  >
-                    <SpecialtyIcon
-                      specialty={spec.iconKey}
-                      size={28}
-                      color={
-                        isSelected
-                          ? theme.colors.action.primary
-                          : theme.colors.text.secondary
-                      }
-                    />
+                  <View style={styles.optionIconTitleWrap}>
+                    <View
+                      style={[
+                        styles.specialtyListIconWrap,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.colors.action.primary
+                            : theme.colors.background.secondary,
+                        },
+                      ]}
+                    >
+                      <SpecialtyIcon
+                        specialty={spec.iconKey}
+                        size={22}
+                        color={
+                          isSelected ? "#FFFFFF" : theme.colors.action.primary
+                        }
+                      />
+                    </View>
+                    <View style={styles.zebraTextColumn}>
+                      <AppText
+                        variant="bodySm"
+                        weight={isSelected ? "bold" : "normal"}
+                        align="right"
+                        style={{
+                          color: isSelected
+                            ? theme.colors.action.primary
+                            : theme.colors.text.primary,
+                        }}
+                      >
+                        {spec.title}
+                      </AppText>
+                    </View>
                   </View>
 
-                  <AppText
-                    variant="captionSm"
-                    weight={isSelected ? "bold" : "medium"}
-                    align="center"
-                    numberOfLines={2}
-                    style={[
-                      styles.specialtyBoxText,
-                      {
-                        color: isSelected
-                          ? theme.colors.action.primary
-                          : theme.colors.text.primary,
-                      },
-                    ]}
-                  >
-                    {spec.title}
-                  </AppText>
+                  <AppIcon
+                    name={isSelected ? "CheckCircle2" : "Circle"}
+                    size={20}
+                    color={
+                      isSelected
+                        ? theme.colors.action.primary
+                        : theme.colors.text.tertiary
+                    }
+                  />
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
         </View>
       </Sheet>
 
@@ -977,6 +987,146 @@ export function HubFilters({
           })}
         </View>
       </Sheet>
+      {/* ========================================================================= */}
+      {/* Master Filter Sheet (for open/onClose test and comprehensive sheet)        */}
+      {/* ========================================================================= */}
+      <Sheet
+        visible={open}
+        onClose={() => {
+          setPicker(null);
+          onClose();
+        }}
+        showCloseButton={false}
+        titleAlign="center"
+        onBack={picker ? () => setPicker(null) : undefined}
+        title={
+          picker
+            ? picker === "city"
+              ? "انتخاب شهر"
+              : picker === "specialty"
+                ? "انتخاب تخصص"
+                : "انتخاب برند"
+            : doctor
+              ? "فیلتر پیشرفته پزشکان"
+              : "فیلتر محصولات"
+        }
+        scrollable
+        maxHeight="expanded"
+        footer={
+          picker ? undefined : (
+            <View style={styles.sheetFooterWrap}>
+              <Button
+                testID="apply-hub-filters"
+                title={`اعمال فیلترها (${new Intl.NumberFormat("fa-IR").format(filterCount(masterDraft))})`}
+                variant="primary"
+                fullWidth
+                onPress={() => {
+                  onChange(masterDraft);
+                  onClose();
+                }}
+              />
+              <Button
+                testID="clear-hub-filters"
+                title="پاک کردن همه"
+                variant="ghost"
+                onPress={() => {
+                  setMasterDraft({});
+                  onChange({});
+                }}
+              />
+            </View>
+          )
+        }
+      >
+        {picker ? (
+          <HubOptionPicker
+            kind={picker}
+            value={masterDraft[picker]}
+            onSelect={(selected) => {
+              const updated = { ...masterDraft, [picker]: selected };
+              setMasterDraft(updated);
+              setPicker(null);
+            }}
+          />
+        ) : (
+          <View style={{ gap: 14, paddingBottom: 16 }}>
+            {doctor ? (
+              <>
+                <FilterChoice
+                  testID="filter-specialty"
+                  title="تخصص پزشک"
+                  value={masterDraft.specialty}
+                  onPress={() => setPicker("specialty")}
+                />
+
+                <FilterChoice
+                  testID="filter-city"
+                  title="شهر فعالیت"
+                  value={masterDraft.city}
+                  onPress={() => setPicker("city")}
+                />
+
+                <Pressable
+                  testID="quick-filter-2"
+                  disabled
+                  accessibilityRole="button"
+                  accessibilityLabel="فیلتر غیرفعال"
+                  accessibilityState={{ disabled: true }}
+                  style={[
+                    styles.filterChipBox,
+                    { opacity: 0.5, borderColor: theme.colors.border.secondary, marginTop: 4 },
+                  ]}
+                >
+                  <AppText variant="captionSm" color="secondary">
+                    پزشکان با نوبت امروز (به‌زودی)
+                  </AppText>
+                </Pressable>
+              </>
+            ) : (
+              <FilterChoice
+                testID="filter-brand"
+                title="برند"
+                value={masterDraft.brand}
+                onPress={() => setPicker("brand")}
+              />
+            )}
+          </View>
+        )}
+      </Sheet>
+    </View>
+  );
+}
+
+function FilterChoice({
+  title,
+  value,
+  testID,
+  onPress,
+}: {
+  title: string;
+  value?: string;
+  testID: string;
+  onPress: () => void;
+}) {
+  const s = useHubStyles();
+  const theme = useAppTheme();
+  return (
+    <View style={s.stack}>
+      <AppText variant="labelMd" weight="bold" align="right">
+        {title}
+      </AppText>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={onPress}
+        style={[s.medicalRow, value ? { borderColor: theme.colors.action.primary } : null]}
+      >
+        <AppText variant="bodySm" weight={value ? "bold" : "normal"}>
+          {value || `همهٔ ${title}`}
+        </AppText>
+        <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.secondary} />
+      </Pressable>
     </View>
   );
 }
@@ -1034,6 +1184,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 6,
     gap: 6,
+  },
+  specialtyListIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   specialtyIconWrap: {
     width: 38,

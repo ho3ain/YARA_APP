@@ -396,14 +396,6 @@ export function ProfessionalPreviewCard({
         <AppIcon name="ChevronLeft" size={18} />
       </View>
       <View style={s.wrap}>
-        {profile.identity_verified ? (
-          <Chip
-            label="هویت تأییدشده"
-            icon="BadgeCheck"
-            variant="success"
-            size="sm"
-          />
-        ) : null}
         {metrics?.ratingLabel ? (
           <Chip
             label={metrics.ratingLabel}

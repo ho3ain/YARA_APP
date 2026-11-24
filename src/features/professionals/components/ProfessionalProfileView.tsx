@@ -406,67 +406,8 @@ export function ProfessionalProfileView({
 
       <View style={styles.contentDivider} />
 
-      {/* Pharmacist Team Consultation Callout */}
-      {!isDoctor && onConsultTeam && (
-        <>
-          <View style={styles.sectionWrap}>
-            <View
-              style={[
-                styles.pharmacistTeamBox,
-                {
-                  backgroundColor: theme.colors.action.primaryFaint,
-                  borderColor: theme.colors.action.primary,
-                },
-              ]}
-            >
-              <AppText variant="captionMd" color="primary" align="right">
-                انتخاب این فرد در نسخهٔ فعلی امکان‌پذیر نیست. مشاوره به نزدیک‌ترین داروساز در دسترس ارجاع می‌شود.
-              </AppText>
-              <Button
-                title="مشاوره با تیم داروسازان"
-                variant="primary"
-                onPress={onConsultTeam}
-              />
-            </View>
-          </View>
-          <View style={styles.contentDivider} />
-        </>
-      )}
-
       {/* ========================================================================= */}
-      {/* ۳. بخش ۴ عدد سوابق و شاخص‌ها                                              */}
-      {/* ========================================================================= */}
-      {statsList.length > 0 && (
-        <View style={styles.sectionWrap}>
-          <View style={styles.fourStatsRow}>
-            {statsList.map((stat) => (
-              <View
-                key={stat.id}
-                style={[
-                  styles.statCardItem,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor: theme.colors.border.secondary,
-                  },
-                ]}
-              >
-                <AppIcon name={stat.icon} size={18} color={stat.color} />
-                <AppText variant="headingSm" weight="bold" color="primary" align="center">
-                  {stat.value}
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="center" numberOfLines={1}>
-                  {stat.label}
-                </AppText>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۴. دربارهٔ من                                                             */}
+      {/* ۳. دربارهٔ من / دربارهٔ پزشک (Moved above stats boxes)                     */}
       {/* ========================================================================= */}
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
@@ -495,6 +436,73 @@ export function ProfessionalProfileView({
       </View>
 
       <View style={styles.contentDivider} />
+
+      {/* ========================================================================= */}
+      {/* ۴. بخش ۴ عدد سوابق و شاخص‌ها (Equalized dimensions & reduced gap)          */}
+      {/* ========================================================================= */}
+      {statsList.length > 0 && (
+        <View style={styles.sectionWrap}>
+          <View style={styles.fourStatsRow}>
+            {statsList.map((stat) => (
+              <View
+                key={stat.id}
+                style={[
+                  styles.statCardItem,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.xs,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statIconWrap,
+                    { backgroundColor: `${stat.color}15` },
+                  ]}
+                >
+                  <AppIcon name={stat.icon} size={18} color={stat.color} />
+                </View>
+                <AppText variant="labelLg" weight="bold" color="primary" align="center">
+                  {stat.value}
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="center" numberOfLines={1}>
+                  {stat.label}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <View style={styles.contentDivider} />
+
+      {/* Pharmacist Team Consultation Callout */}
+      {!isDoctor && onConsultTeam && (
+        <>
+          <View style={styles.sectionWrap}>
+            <View
+              style={[
+                styles.pharmacistTeamBox,
+                {
+                  backgroundColor: theme.colors.action.primaryFaint,
+                  borderColor: theme.colors.action.primary,
+                },
+              ]}
+            >
+              <AppText variant="captionMd" color="primary" align="right">
+                انتخاب این فرد در نسخهٔ فعلی امکان‌پذیر نیست. مشاوره به نزدیک‌ترین داروساز در دسترس ارجاع می‌شود.
+              </AppText>
+              <Button
+                title="مشاوره با تیم داروسازان"
+                variant="primary"
+                onPress={onConsultTeam}
+              />
+            </View>
+          </View>
+          <View style={styles.contentDivider} />
+        </>
+      )}
 
       {/* ========================================================================= */}
       {/* ۵. حوزه‌های فعالیت                                                        */}
@@ -672,63 +680,156 @@ export function ProfessionalProfileView({
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* ۷. سوابق حرفه‌ای                                                         */}
+      {/* ۷. سوابق حرفه‌ای                                                           */}
       {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            سوابق حرفه‌ای
-          </AppText>
-        </View>
-        <View style={styles.timelineStack}>
-          {experiences.map((exp, idx) => (
-            <View key={idx} style={styles.timelineItem}>
-              <View style={[styles.timelineDot, { backgroundColor: theme.colors.action.primary }]} />
-              <View style={styles.timelineContent}>
-                <AppText variant="bodySm" weight="bold" color="primary" align="right">
-                  {exp.title}
-                </AppText>
-                <AppText variant="captionMd" color="secondary" align="right">
-                  {exp.organization} • {exp.period}
-                </AppText>
-                {exp.description ? (
-                  <AppText variant="captionSm" color="secondary" align="right" style={{ marginTop: 2 }}>
-                    {exp.description}
-                  </AppText>
-                ) : null}
-              </View>
+      {experiences.length > 0 ? (
+        <>
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                سوابق حرفه‌ای
+              </AppText>
             </View>
-          ))}
-        </View>
-      </View>
 
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۸. تحصیلات                                                               */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            تحصیلات
-          </AppText>
-        </View>
-        <View style={styles.timelineStack}>
-          {education.map((edu, idx) => (
-            <View key={idx} style={styles.timelineItem}>
-              <View style={[styles.timelineDot, { backgroundColor: "#0284C7" }]} />
-              <View style={styles.timelineContent}>
-                <AppText variant="bodySm" weight="bold" color="primary" align="right">
-                  {edu.title}
-                </AppText>
-                <AppText variant="captionMd" color="secondary" align="right">
-                  {edu.organization} • {edu.period}
-                </AppText>
-              </View>
+            <View style={styles.credentialsStack}>
+              {experiences.map((exp, idx) => (
+                <View
+                  key={`exp-${idx}`}
+                  style={[
+                    styles.credentialCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.credentialIconBox,
+                      { backgroundColor: theme.colors.action.primaryFaint },
+                    ]}
+                  >
+                    <AppIcon
+                      name="Briefcase"
+                      size={24}
+                      color={theme.colors.action.primary}
+                    />
+                  </View>
+                  <View style={styles.credentialBody}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                      {exp.title}
+                    </AppText>
+                    <AppText variant="captionMd" color="secondary" align="right">
+                      {exp.organization}
+                    </AppText>
+                    <View style={styles.periodPillRow}>
+                      <View
+                        style={[
+                          styles.periodPill,
+                          { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                      >
+                        <AppIcon name="Clock" size={13} color={theme.colors.text.secondary} />
+                        <AppText variant="captionSm" color="secondary">
+                          {exp.period}
+                        </AppText>
+                      </View>
+                    </View>
+                    {exp.description ? (
+                      <AppText
+                        variant="captionSm"
+                        color="secondary"
+                        align="right"
+                        style={{ lineHeight: 20, marginTop: 4 }}
+                      >
+                        {exp.description}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-      </View>
+          </View>
+          <View style={styles.contentDivider} />
+        </>
+      ) : null}
+
+      {/* ========================================================================= */}
+      {/* ۸. تحصیلات                                                                */}
+      {/* ========================================================================= */}
+      {education.length > 0 ? (
+        <>
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                تحصیلات
+              </AppText>
+            </View>
+
+            <View style={styles.credentialsStack}>
+              {education.map((edu, idx) => (
+                <View
+                  key={`edu-${idx}`}
+                  style={[
+                    styles.credentialCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.credentialIconBox,
+                      { backgroundColor: "#E0F2FE" },
+                    ]}
+                  >
+                    <AppIcon
+                      name="GraduationCap"
+                      size={24}
+                      color="#0284C7"
+                    />
+                  </View>
+                  <View style={styles.credentialBody}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                      {edu.title}
+                    </AppText>
+                    <AppText variant="captionMd" color="secondary" align="right">
+                      {edu.organization}
+                    </AppText>
+                    <View style={styles.periodPillRow}>
+                      <View
+                        style={[
+                          styles.periodPill,
+                          { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                      >
+                        <AppIcon name="Award" size={13} color="#0284C7" />
+                        <AppText variant="captionSm" color="secondary">
+                          {`فارغ‌التحصیلی ${edu.period}`}
+                        </AppText>
+                      </View>
+                    </View>
+                    {edu.description ? (
+                      <AppText
+                        variant="captionSm"
+                        color="secondary"
+                        align="right"
+                        style={{ lineHeight: 20, marginTop: 4 }}
+                      >
+                        {edu.description}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+          <View style={styles.contentDivider} />
+        </>
+      ) : null}
 
       <View style={styles.contentDivider} />
 
@@ -1109,7 +1210,7 @@ const makeStyles = (theme: AppTheme) =>
     },
     fourStatsRow: {
       flexDirection: "row-reverse",
-      gap: 8,
+      gap: 6,
       justifyContent: "space-between",
     },
     statCardItem: {
@@ -1120,8 +1221,51 @@ const makeStyles = (theme: AppTheme) =>
       paddingHorizontal: 4,
       alignItems: "center",
       justifyContent: "center",
+      gap: 3,
+      minHeight: 76,
+    },
+    statIconWrap: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 2,
+    },
+    credentialsStack: {
+      gap: 12,
+    },
+    credentialCard: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: 14,
+      borderRadius: 18,
+      borderWidth: 1,
+      padding: 16,
+    },
+    credentialIconBox: {
+      width: 48,
+      height: 48,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    credentialBody: {
+      flex: 1,
       gap: 4,
-      minHeight: 74,
+    },
+    periodPillRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      marginTop: 2,
+    },
+    periodPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
     },
     chipsRow: {
       flexDirection: "row-reverse",

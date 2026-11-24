@@ -167,7 +167,7 @@ export function ConsultationCasesScreen() {
           message={
             searchQuery || activeTab !== "ALL"
               ? "هیچ مشاوره‌ای با این فیلتر یا عبارت جستجو مطابقت ندارد."
-              : "هنوز هیچ درخواست یا پرونده مشاوره‌ای ثبت نکرده‌اید."
+              : CONSULTATION_COPY.casesEmpty
           }
           actionLabel="ثبت درخواست مشاوره جدید"
           onAction={() => navigationRef.navigate(Routes.Consultation.NewCase)}
@@ -195,6 +195,7 @@ export function ConsultationCasesScreen() {
 
             return (
               <Card
+                testID={`case-card-${caseId}`}
                 variant="default"
                 padding="md"
                 interactive
