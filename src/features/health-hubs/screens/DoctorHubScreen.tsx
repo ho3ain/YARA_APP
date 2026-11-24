@@ -220,12 +220,15 @@ function DoctorHubBody({ navigation }: Props) {
 
   const publicDoctors = trusted.isError
     ? []
-    : (trusted.data?.pages.flatMap((p) => p.items) ?? []);
+    : (trusted.data?.pages?.flatMap((p) => p?.items ?? []) ?? []);
 
-  const areas = [...new Set(publicDoctors.flatMap((p) => p.specialties))].slice(
-    0,
-    8,
-  );
+  const areas = [
+    ...new Set(
+      publicDoctors.flatMap((p) =>
+        Array.isArray(p?.specialties) ? p.specialties : [],
+      ),
+    ),
+  ].slice(0, 8);
 
   const careStateKind = resumeCase ? resolveCareKind(resumeCase) : null;
   const careBadge = careStateKind
@@ -637,7 +640,14 @@ function DoctorHubBody({ navigation }: Props) {
             {`${careActionLabel} ←`}
           </AppText>
           <AppText variant="captionSm" color="tertiary">
-            {`شماره پرونده: ${resumeCase.case_number || resumeCase.case_id.slice(0, 8)}`}
+            {`شماره پرونده: ${
+              resumeCase.case_number ||
+              (typeof resumeCase.case_id === "string"
+                ? resumeCase.case_id.slice(0, 8)
+                : typeof (resumeCase as any).id === "string"
+                  ? (resumeCase as any).id.slice(0, 8)
+                  : "—")
+            }`}
           </AppText>
         </View>
       </Pressable>
