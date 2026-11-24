@@ -58,6 +58,7 @@ import {
   useSkipOccurrence,
   type OccurrenceActionFailure,
 } from "../hooks/useReminders";
+import { ReminderSkipModal } from "../components/ReminderSkipModal";
 import { Routes } from "@/src/navigation";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
@@ -100,6 +101,10 @@ export function TodayScreen() {
   const [actionFailure, setActionFailure] =
     useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [skipTarget, setSkipTarget] = useState<{
+    id: string;
+    name?: string;
+  } | null>(null);
 
   /**
    * Which way the day changed. The body enters from that side, so a swap reads
@@ -218,9 +223,22 @@ export function TodayScreen() {
       completeMutation.mutate({ id });
     }
   };
-  const handleSkip = (id: string) => {
+  const handleOpenSkipModal = (id: string) => {
     setActionFailure(null);
-    skipMutation.mutate({ id });
+    const item = reminders.find((r) => r.occurrence_id === id);
+    const name =
+      item?.reminder?.entity?.custom_name ||
+      item?.reminder?.entity?.medication?.name ||
+      item?.reminder?.metadata?.title ||
+      "نوبت دارو";
+    setSkipTarget({ id, name });
+  };
+
+  const handleConfirmSkipModal = (reason?: string) => {
+    if (!skipTarget) return;
+    const { id } = skipTarget;
+    setSkipTarget(null);
+    skipMutation.mutate({ id, reason });
   };
 
   const pendingReminders = reminders.filter((r) => r.status !== "COMPLETED");
@@ -488,7 +506,8 @@ export function TodayScreen() {
                         ? {}
                         : {
                             onComplete: () => handleComplete(r.occurrence_id),
-                            onSkip: () => handleSkip(r.occurrence_id),
+                            onSkip: () =>
+                              handleOpenSkipModal(r.occurrence_id),
                           })}
                       isLoadingAction={
                         completeMutation.isPending || skipMutation.isPending
@@ -541,6 +560,14 @@ export function TodayScreen() {
         visible={addSheetVisible}
         onClose={() => setAddSheetVisible(false)}
         onSelectSection={openAddFlow}
+      />
+
+      <ReminderSkipModal
+        visible={!!skipTarget}
+        onClose={() => setSkipTarget(null)}
+        onConfirmSkip={handleConfirmSkipModal}
+        medicationName={skipTarget?.name}
+        loading={skipMutation.isPending}
       />
     </Screen>
   );

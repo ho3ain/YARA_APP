@@ -35,6 +35,11 @@ import {
   parseLocalOccurrenceId,
   type LocalMedicationReminderRecord,
 } from "@/src/features/reminder/local/localMedicationReminder.types";
+import {
+  applyLocalInventoryConsumption,
+  revertLocalInventoryConsumption,
+  parseDoseQuantity,
+} from "@/src/features/reminder/local/localMedicationManagement";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
@@ -139,6 +144,20 @@ async function applyLocalOccurrenceAction(
   if (!record) throw new Error("local medication reminder not found");
   const dueKey = parsed.dueAt.toISOString();
   const existing = record.occurrenceActions[dueKey];
+
+  if (status === "completed" && existing?.status !== "completed") {
+    const doseQty = parseDoseQuantity(
+      patch.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
+    );
+    await store.applyManagementUpdate(record.localId, (curr) =>
+      applyLocalInventoryConsumption(curr, {
+        quantity: doseQty,
+        clientEventId: uuidv4(),
+        reason: "مصرف دارو",
+      }),
+    );
+  }
+
   await store.setOccurrenceAction(record.localId, dueKey, {
     status:
       status === "edited" && existing && existing.status !== "edited"
@@ -157,6 +176,40 @@ async function applyLocalOccurrenceAction(
     ownerUserId,
   );
   void reconcileLocalMedicationNotifications(records).catch(() => undefined);
+}
+
+async function applyLocalOccurrenceUndo(id: string): Promise<void> {
+  const parsed = parseLocalOccurrenceId(id);
+  if (!parsed) return;
+  const store = useLocalMedicationReminderStore.getState();
+  await store.hydrate();
+  const ownerUserId = useAuthStore.getState().user?.user_id;
+  const record = store.records.find(
+    (item) =>
+      item.localId === parsed.localId && item.ownerUserId === ownerUserId,
+  );
+  if (!record) return;
+  const dueKey = parsed.dueAt.toISOString();
+  const existing = record.occurrenceActions[dueKey];
+  if (existing?.status === "completed") {
+    const doseQty = parseDoseQuantity(
+      existing.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
+    );
+    await store.applyManagementUpdate(record.localId, (curr) =>
+      revertLocalInventoryConsumption(curr, {
+        quantity: doseQty,
+        clientEventId: uuidv4(),
+        reason: "لغو ثبت مصرف دارو",
+      }),
+    );
+  }
+  const nextActions = { ...record.occurrenceActions };
+  delete nextActions[dueKey];
+  await store.updateRecord(record.localId, (r) => ({
+    ...r,
+    occurrenceActions: nextActions,
+    updatedAt: new Date().toISOString(),
+  }));
 }
 
 export function useTodayReminders(patientId?: string, date?: string) {
@@ -422,6 +475,150 @@ export function useUpdateOccurrence() {
     onSettled: () => {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+      }
+    },
+  });
+}
+
+export function useSnoozeOccurrence() {
+  const queryClient = useQueryClient();
+  const { isConnected } = useNetInfo();
+  const { addOperation } = useOfflineQueue();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      minutes,
+      snoozeUntil,
+    }: {
+      id: string;
+      minutes: number;
+      snoozeUntil: Date;
+    }) => {
+      const payload = {
+        override_time: snoozeUntil.toISOString(),
+        note: `به تعویق افتاده (${minutes} دقیقه)`,
+      };
+      if (isLocalOccurrenceId(id)) {
+        await applyLocalOccurrenceAction(id, "edited", {
+          overrideTime: payload.override_time,
+          note: payload.note,
+        });
+        return;
+      }
+      const idempotencyKey = uuidv4();
+      if (!isConnected) {
+        addOperation({
+          ownerUserId: useAuthStore.getState().user?.user_id,
+          occurrenceId: id,
+          action: "UPDATE",
+          payload,
+          idempotencyKey,
+        });
+        return;
+      }
+      return reminderApi.updateOccurrence(id, payload, idempotencyKey);
+    },
+    onMutate: async ({ id, minutes, snoozeUntil }) => {
+      await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
+      const snapshot = queryClient.getQueriesData({
+        queryKey: reminderKeys.todays(),
+      });
+      queryClient.setQueriesData(
+        { queryKey: reminderKeys.todays() },
+        (old: any) => {
+          if (!old) return old;
+          return old.map((occ: ReminderOccurrence) =>
+            occ.occurrence_id === id
+              ? {
+                  ...occ,
+                  override_time: snoozeUntil.toISOString(),
+                  note: `به تعویق افتاده (${minutes} دقیقه)`,
+                }
+              : occ,
+          );
+        },
+      );
+      return { snapshot };
+    },
+    onError: (err, variables, context: any) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([key, value]: any) => {
+          queryClient.setQueryData(key, value);
+        });
+      }
+    },
+    onSettled: () => {
+      if (isConnected) {
+        queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+      }
+    },
+  });
+}
+
+export function useUndoOccurrence() {
+  const queryClient = useQueryClient();
+  const { isConnected } = useNetInfo();
+  const { addOperation } = useOfflineQueue();
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }) => {
+      if (isLocalOccurrenceId(id)) {
+        await applyLocalOccurrenceUndo(id);
+        return;
+      }
+      const idempotencyKey = uuidv4();
+      const payload = {
+        override_time: undefined,
+        override_dose: undefined,
+        note: undefined,
+      };
+      if (!isConnected) {
+        addOperation({
+          ownerUserId: useAuthStore.getState().user?.user_id,
+          occurrenceId: id,
+          action: "UPDATE",
+          payload,
+          idempotencyKey,
+        });
+        return;
+      }
+      return reminderApi.updateOccurrence(id, payload, idempotencyKey);
+    },
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
+      const snapshot = queryClient.getQueriesData({
+        queryKey: reminderKeys.todays(),
+      });
+      queryClient.setQueriesData(
+        { queryKey: reminderKeys.todays() },
+        (old: any) => {
+          if (!old) return old;
+          return old.map((occ: ReminderOccurrence) =>
+            occ.occurrence_id === id
+              ? {
+                  ...occ,
+                  status: "DUE" as const,
+                  actioned_at: null,
+                  action_reason: null,
+                }
+              : occ,
+          );
+        },
+      );
+      return { snapshot };
+    },
+    onError: (err, variables, context: any) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([key, value]: any) => {
+          queryClient.setQueryData(key, value);
+        });
+      }
+    },
+    onSettled: () => {
+      if (isConnected) {
+        queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
       }
     },
   });

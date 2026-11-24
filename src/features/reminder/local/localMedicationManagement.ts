@@ -420,3 +420,112 @@ export function applyLocalInventorySettings(
     },
   };
 }
+
+export function parseDoseQuantity(doseString?: string | number | null): number {
+  if (typeof doseString === "number") {
+    return Number.isFinite(doseString) && doseString > 0 ? doseString : 1;
+  }
+  if (!doseString || typeof doseString !== "string") {
+    return 1;
+  }
+  // Convert Persian/Arabic digits to Latin
+  const normalized = doseString
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+
+  const match = normalized.match(/(\d+(\.\d+)?)/);
+  if (match) {
+    const parsed = parseFloat(match[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return Math.round(parsed);
+  }
+  return 1;
+}
+
+export function applyLocalInventoryConsumption(
+  record: LocalMedicationReminderRecord,
+  input: {
+    quantity: number;
+    clientEventId: string;
+    reason?: string;
+    now?: Date;
+  },
+): LocalMedicationReminderRecord {
+  const management = getLocalMedicationManagement(record);
+  const inventory = management.inventory;
+  if (!inventory) return record; // No-op if inventory is not configured
+
+  const qty = Math.max(1, Math.round(input.quantity));
+  const newRemaining = Math.max(0, inventory.remainingCount - qty);
+  const delta = newRemaining - inventory.remainingCount;
+
+  if (delta === 0) return record;
+
+  const event: LocalMedicationInventoryEvent = {
+    clientEventId: input.clientEventId,
+    type: "consumption",
+    deltaCount: delta,
+    beforeCount: inventory.remainingCount,
+    afterCount: newRemaining,
+    reason: input.reason?.trim() || "مصرف دارو",
+    occurredAt: (input.now ?? new Date()).toISOString(),
+    syncStatus: "pending",
+  };
+
+  return {
+    ...record,
+    management: {
+      ...management,
+      inventory: {
+        ...inventory,
+        remainingCount: newRemaining,
+        events: [...inventory.events, event],
+      },
+    },
+  };
+}
+
+export function revertLocalInventoryConsumption(
+  record: LocalMedicationReminderRecord,
+  input: {
+    quantity: number;
+    clientEventId: string;
+    reason?: string;
+    now?: Date;
+  },
+): LocalMedicationReminderRecord {
+  const management = getLocalMedicationManagement(record);
+  const inventory = management.inventory;
+  if (!inventory) return record; // No-op if inventory is not configured
+
+  const qty = Math.max(1, Math.round(input.quantity));
+  const newRemaining = Math.min(
+    inventory.initialCount,
+    inventory.remainingCount + qty,
+  );
+  const delta = newRemaining - inventory.remainingCount;
+
+  if (delta === 0) return record;
+
+  const event: LocalMedicationInventoryEvent = {
+    clientEventId: input.clientEventId,
+    type: "manual_adjustment",
+    deltaCount: delta,
+    beforeCount: inventory.remainingCount,
+    afterCount: newRemaining,
+    reason: input.reason?.trim() || "لغو ثبت مصرف دارو",
+    occurredAt: (input.now ?? new Date()).toISOString(),
+    syncStatus: "pending",
+  };
+
+  return {
+    ...record,
+    management: {
+      ...management,
+      inventory: {
+        ...inventory,
+        remainingCount: newRemaining,
+        events: [...inventory.events, event],
+      },
+    },
+  };
+}

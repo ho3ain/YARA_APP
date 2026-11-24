@@ -5,7 +5,13 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import React, { useState } from "react";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -13,7 +19,14 @@ import { Routes } from "@/src/navigation/routes";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { useTodayReminders, useUpdateOccurrence } from "../hooks/useReminders";
+import {
+  useTodayReminders,
+  useUpdateOccurrence,
+  useCompleteOccurrence,
+  useSkipOccurrence,
+  useSnoozeOccurrence,
+  useUndoOccurrence,
+} from "../hooks/useReminders";
 import { ReminderTimePickerModal } from "@/src/features/reminder/components/time-picker/ReminderTimePickerModal";
 import type { TimeValue } from "@/src/features/treatment/types/timePicker";
 import { formatTimeValue } from "@/src/features/treatment/utils/timePicker";
@@ -27,8 +40,21 @@ import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
+import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
+import { celebrate } from "@/src/lib/celebration";
+import { InjectionSiteMap } from "../components/InjectionSiteMap";
+import {
+  ReminderSnoozeModal,
+  type SnoozeDurationMinutes,
+} from "../components/ReminderSnoozeModal";
+import { ReminderSkipModal } from "../components/ReminderSkipModal";
+import {
+  isInjectableMedication,
+  type InjectionSiteId,
+} from "../types/injectionSite.types";
+import { usePatientInjectionHistoryStore } from "../state/patientInjectionHistoryStore";
 
-/** The note limit this screen has always enforced (no different contract limit exists). */
+/** The maximum note length allowed. */
 const NOTE_MAX_LENGTH = 150;
 
 /** «HH:mm» from an occurrence instant, in 24h — the value the picker seeds from. */
@@ -39,45 +65,32 @@ function toPickerSeed(instant?: string | null): TimeValue | null {
   return { hour: date.getHours(), minute: date.getMinutes() };
 }
 
-/**
- * Occurrence detail & edit.
- *
- * Phase 7 repair (UX-013/026): time entry was a free-text «HH:mm» input with
- * `Alert.alert` validation, while the app already owns a canonical, tested
- * clock picker. Now:
- *  - time is a canonical read-only field that opens `ReminderTimePickerModal`
- *    (the same dialog every reminder/medication field uses — one picker, not a
- *    second one);
- *  - dose and note use the canonical `Input` with inline, field-adjacent
- *    validation and a Persian digit counter — `Alert.alert` is gone;
- *  - save is the canonical `Button` (pending replaces the label, duplicate
- *    submission impossible); a failed save keeps every entered value and shows
- *    a classified Persian banner with an in-place retry.
- */
 export function ReminderOccurrenceDetailScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const navigation = useNavigation<NativeStackNavigationProp<TodayStackParamList, "Today.ReminderDetail">>();
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<TodayStackParamList, "Today.ReminderDetail">
+    >();
   type DetailRoute = RouteProp<TodayStackParamList, "Today.ReminderDetail">;
   const route = useRoute<DetailRoute>();
   const { occurrenceId } = route.params;
 
-  // A local occurrence ID carries its exact due instant. Ask the merged
-  // Today read model for that device-local day instead of assuming the
-  // dose belongs to today (tomorrow's row and a notification opened after
-  // midnight must still resolve).
+  // Resolve local record & patient ID
   const localOccurrence = parseLocalOccurrenceId(occurrenceId);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
     ownerUserId && localOccurrence
-      ? state.records.find((record) => record.ownerUserId === ownerUserId && record.localId === localOccurrence.localId)
+      ? state.records.find(
+          (record) =>
+            record.ownerUserId === ownerUserId &&
+            record.localId === localOccurrence.localId,
+        )
       : undefined,
   );
-  // A pre-transfer notification can still be tapped after a local move. Its
-  // occurrence id is stable; trust the current account-scoped record over an
-  // old payload's patient id. Other links can use their supplied context.
+
   const patientId = localOccurrence
-    ? localRecord?.subjectPatientId ?? localRecord?.submission.patientId
+    ? localRecord?.subjectPatientId ?? localRecord?.submission?.patientId
     : route.params.patientId;
   const localDateParam = localOccurrence
     ? [
@@ -86,19 +99,67 @@ export function ReminderOccurrenceDetailScreen() {
         String(localOccurrence.dueAt.getDate()).padStart(2, "0"),
       ].join("-")
     : undefined;
+
   const { data: reminders } = useTodayReminders(patientId, localDateParam);
-  const occurrence = reminders?.find(r => r.occurrence_id === occurrenceId);
+  const occurrence = reminders?.find((r) => r.occurrence_id === occurrenceId);
 
-  const [note, setNote] = useState(occurrence?.note || occurrence?.action_reason || "");
-  const [dose, setDose] = useState(occurrence?.override_dose || "");
+  // Management & Inventory state
+  const management =
+    localRecord && localRecord.submission?.patientMedication
+      ? getLocalMedicationManagement(localRecord)
+      : undefined;
+  const inventoryState = management?.inventory;
+
+  // Injection store
+  const recordInjection = usePatientInjectionHistoryStore?.(
+    (state) => state.recordInjection,
+  );
+  const removeInjection = usePatientInjectionHistoryStore?.(
+    (state) => state.removeInjectionByOccurrence,
+  );
+
+  // Mutations
+  const updateMutation = useUpdateOccurrence();
+  const completeMutation = useCompleteOccurrence?.() ?? {
+    mutate: () => {},
+    isPending: false,
+  };
+  const skipMutation = useSkipOccurrence?.() ?? {
+    mutate: () => {},
+    isPending: false,
+  };
+  const snoozeMutation = useSnoozeOccurrence?.() ?? {
+    mutate: () => {},
+    isPending: false,
+  };
+  const undoMutation = useUndoOccurrence?.() ?? {
+    mutate: () => {},
+    isPending: false,
+  };
+
+  // Form states
+  const scheduledDoseDefault =
+    occurrence?.override_dose ||
+    occurrence?.reminder?.schedule_config?.quantity_per_dose ||
+    "";
+  const [note, setNote] = useState(
+    occurrence?.note || occurrence?.action_reason || "",
+  );
+  const [dose, setDose] = useState(scheduledDoseDefault);
+  const [selectedSiteId, setSelectedSiteId] = useState<InjectionSiteId | null>(
+    null,
+  );
+
+  // Modals
+  const [snoozeModalVisible, setSnoozeModalVisible] = useState(false);
+  const [skipModalVisible, setSkipModalVisible] = useState(false);
+  const [voidConfirmVisible, setVoidConfirmVisible] = useState(false);
+
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
-  const timePolicy = useSettingsStore((state) => state.server.recorded_time_policy);
+  const timePolicy = useSettingsStore(
+    (state) => state.server.recorded_time_policy,
+  );
 
-  // Two different instants live in this sheet and they must not be confused.
-  // The field the patient edits is the plan (a moved dose defaults to where it
-  // was moved to), while the readable line underneath follows the account's
-  // «مبنای زمان ثبت»: a planned account sees that plan hour, an actual account
-  // sees the moment the dose was recorded (`actioned_at`, set by the server).
   const planTime = occurrence?.override_time ?? occurrence?.due_at;
   const recordTime = occurrence
     ? selectRecordedAt(
@@ -110,9 +171,6 @@ export function ReminderOccurrenceDetailScreen() {
       ) ?? planTime
     : undefined;
 
-  // The picker edits a TimeValue; what the user is *shown* as the readable
-  // form is their own clock format — previously this screen read the device
-  // locale instead of the account setting.
   const [timeValue, setTimeValue] = useState<TimeValue | null>(() =>
     toPickerSeed(recordTime ?? occurrence?.due_at),
   );
@@ -122,13 +180,15 @@ export function ReminderOccurrenceDetailScreen() {
   const [seededOccurrenceId, setSeededOccurrenceId] = useState<string | null>(
     occurrence ? occurrenceId : null,
   );
+
   if (occurrence && seededOccurrenceId !== occurrenceId) {
-    // The occurrence can arrive after the first render (server fetch or
-    // local-store hydration). Seed the editable fields once it exists;
-    // otherwise a perfectly valid dose would open with an empty time.
     setSeededOccurrenceId(occurrenceId);
     setNote(occurrence.note || occurrence.action_reason || "");
-    setDose(occurrence.override_dose || "");
+    setDose(
+      occurrence.override_dose ||
+        occurrence.reminder?.schedule_config?.quantity_per_dose ||
+        "",
+    );
     setTimeValue(toPickerSeed(recordTime ?? occurrence.due_at));
   }
 
@@ -139,8 +199,6 @@ export function ReminderOccurrenceDetailScreen() {
       })
     : null;
 
-  const updateMutation = useUpdateOccurrence();
-
   if (!occurrence) {
     return (
       <Screen contentPadding={0} edges={["top"]}>
@@ -149,14 +207,46 @@ export function ReminderOccurrenceDetailScreen() {
     );
   }
 
-  const occurrenceStatus = String(occurrence.status).toUpperCase();
+  const status = String(occurrence.status).toUpperCase();
+  const isPending = status === "DUE" || status === "PENDING";
+  const isCompleted = status === "COMPLETED";
+  const isSkipped = status === "SKIPPED";
+  const isMissed = status === "MISSED";
+
+  const medicationName =
+    occurrence.reminder?.entity?.custom_name ||
+    occurrence.reminder?.entity?.medication?.name ||
+    occurrence.reminder?.metadata?.title ||
+    localRecord?.medicationName ||
+    "یادآور";
+
+  const genericName =
+    occurrence.reminder?.entity?.medication?.generic_name ||
+    localRecord?.genericName;
+
+  const dosageForm =
+    occurrence.reminder?.entity?.medication?.dosage_form ||
+    occurrence.reminder?.metadata?.dosage_form;
+
+  const isInjectable =
+    occurrence.reminder?.entity_type !== "symptom_plan" &&
+    occurrence.reminder?.entity_type !== "measurement_plan" &&
+    occurrence.reminder?.entity_type !== "activity_plan" &&
+    isInjectableMedication({
+      name: medicationName,
+      genericName,
+      dosageForm,
+      metadata: occurrence.reminder?.metadata,
+    });
+
   const symptomMetadata =
     occurrence.reminder?.metadata ??
     occurrence.reminder?.schedule_config?.metadata ??
     null;
   const isActionableSymptomOccurrence =
     occurrence.reminder?.entity_type === "symptom_plan" &&
-    !["COMPLETED", "SKIPPED", "CANCELLED"].includes(occurrenceStatus);
+    !["COMPLETED", "SKIPPED", "CANCELLED"].includes(status);
+
   const openSymptomEntry = () => {
     navigation.navigate(Routes.Today.SymptomEntry, {
       occurrenceId,
@@ -166,11 +256,114 @@ export function ReminderOccurrenceDetailScreen() {
     });
   };
 
-  const handleSave = () => {
+  // 1-Tap / Manual Dose Completion
+  const handleConfirmTaken = async () => {
     setSaveError(null);
+    let chosenTimeIso: string | undefined;
+    if (timeValue) {
+      const [h, m] = formatTimeValue(timeValue).split(":").map(Number);
+      const d = new Date(recordTime ?? occurrence.due_at);
+      d.setHours(h, m, 0, 0);
+      chosenTimeIso = d.toISOString();
+    }
 
-    // Inline validation, adjacent to the field — never a console-only or
-    // dialog-only response.
+    if (isInjectable && selectedSiteId && recordInjection) {
+      await recordInjection({
+        patientId: occurrence.patient_id || patientId || "self",
+        siteId: selectedSiteId,
+        medicationName,
+        injectedAt: chosenTimeIso || new Date().toISOString(),
+        occurrenceId: occurrence.occurrence_id,
+        dose,
+        note,
+      });
+    }
+
+    celebrate("occurrenceCompleted");
+
+    if (dose || chosenTimeIso || note) {
+      updateMutation.mutate(
+        {
+          id: occurrenceId,
+          payload: {
+            override_dose: dose,
+            override_time: chosenTimeIso,
+            note,
+          },
+        },
+        {
+          onSuccess: () => {
+            completeMutation.mutate(
+              { id: occurrenceId, reason: note || undefined },
+              {
+                onSuccess: () => navigation.goBack(),
+                onError: () =>
+                  setSaveError("خطا در ثبت مصرف دارو. دوباره تلاش کنید."),
+              },
+            );
+          },
+          onError: () =>
+            setSaveError("خطا در به‌روزرسانی نوبت. دوباره تلاش کنید."),
+        },
+      );
+    } else {
+      completeMutation.mutate(
+        { id: occurrenceId, reason: note || undefined },
+        {
+          onSuccess: () => navigation.goBack(),
+          onError: () =>
+            setSaveError("خطا در ثبت مصرف دارو. دوباره تلاش کنید."),
+        },
+      );
+    }
+  };
+
+  // Snooze handler
+  const handleConfirmSnooze = (
+    minutes: SnoozeDurationMinutes,
+    snoozeUntil: Date,
+  ) => {
+    setSnoozeModalVisible(false);
+    snoozeMutation.mutate(
+      { id: occurrenceId, minutes, snoozeUntil },
+      {
+        onSuccess: () => navigation.goBack(),
+        onError: () =>
+          setSaveError("خطا در به تعویق انداختن یادآور. دوباره تلاش کنید."),
+      },
+    );
+  };
+
+  // Skip handler
+  const handleConfirmSkip = (reason?: string) => {
+    setSkipModalVisible(false);
+    skipMutation.mutate(
+      { id: occurrenceId, reason },
+      {
+        onSuccess: () => navigation.goBack(),
+        onError: () => setSaveError("خطا در رد کردن نوبت. دوباره تلاش کنید."),
+      },
+    );
+  };
+
+  // Void / Undo dose handler
+  const handleConfirmVoid = async () => {
+    setVoidConfirmVisible(false);
+    if (removeInjection) {
+      await removeInjection(occurrence.occurrence_id);
+    }
+    undoMutation.mutate(
+      { id: occurrenceId },
+      {
+        onSuccess: () => navigation.goBack(),
+        onError: () => setSaveError("خطا در لغو ثبت. دوباره تلاش کنید."),
+      },
+    );
+  };
+
+  // Save changes handler
+  const handleSave = async () => {
+    setSaveError(null);
     if (!timeValue) {
       setTimeError("زمان مصرف را انتخاب کنید.");
       return;
@@ -178,11 +371,20 @@ export function ReminderOccurrenceDetailScreen() {
     setTimeError(null);
 
     const [h, m] = formatTimeValue(timeValue).split(":").map(Number);
-    // Editing starts from the instant the row is actually about, so an
-    // "actual"-time account does not overwrite its own record time with a
-    // shifted version of the scheduled one.
     const d = new Date(recordTime ?? occurrence.due_at);
     d.setHours(h, m, 0, 0);
+
+    if (isInjectable && selectedSiteId && recordInjection) {
+      await recordInjection({
+        patientId: occurrence.patient_id || patientId || "self",
+        siteId: selectedSiteId,
+        medicationName,
+        injectedAt: d.toISOString(),
+        occurrenceId: occurrence.occurrence_id,
+        dose,
+        note,
+      });
+    }
 
     updateMutation.mutate(
       {
@@ -196,25 +398,62 @@ export function ReminderOccurrenceDetailScreen() {
       {
         onSuccess: () => navigation.goBack(),
         onError: () => {
-          // Every entered value stays on screen; the failure is classified,
-          // visible Persian — and the banner carries the retry action.
-          setSaveError("ذخیره تغییرات ناموفق بود. اتصال خود را بررسی کنید و دوباره تلاش کنید.");
+          setSaveError(
+            "ذخیره تغییرات ناموفق بود. اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+          );
         },
       },
     );
   };
 
+  const isSaving =
+    updateMutation.isPending ||
+    completeMutation.isPending ||
+    skipMutation.isPending ||
+    snoozeMutation.isPending ||
+    undoMutation.isPending;
+
   return (
     <Screen contentPadding={0} edges={["top"]}>
+      {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="بستن">
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.iconBtn}
+          accessibilityRole="button"
+          accessibilityLabel="بستن"
+        >
           <AppIcon name="X" size={24} color={theme.colors.text.primary} />
         </Pressable>
-        <AppText variant="headingMd" weight="bold">ویرایش یادآور</AppText>
-        <View style={styles.iconBtn} />
+
+        <AppText variant="headingMd" weight="bold">
+          {isCompleted
+            ? "ویرایش ثبت دارو"
+            : isSkipped
+              ? "نوبت رد شده"
+              : "ویرایش یادآور"}
+        </AppText>
+
+        {isCompleted ? (
+          <Pressable
+            onPress={() => setVoidConfirmVisible(true)}
+            style={styles.voidHeaderBtn}
+            accessibilityRole="button"
+            accessibilityLabel="لغو ثبت مصرف این نوبت"
+          >
+            <AppText variant="captionMd" color="error" weight="bold">
+              لغو ثبت
+            </AppText>
+          </Pressable>
+        ) : (
+          <View style={styles.iconBtn} />
+        )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {saveError ? (
           <View style={styles.saveErrorWrap}>
             <ErrorBanner
@@ -226,7 +465,36 @@ export function ReminderOccurrenceDetailScreen() {
           </View>
         ) : null}
 
-        <AppText variant="bodyMd" weight="bold" style={styles.label}>زمان مصرف</AppText>
+        {/* Inventory balance banner if tracked */}
+        {inventoryState ? (
+          <View style={styles.inventoryBanner}>
+            <AppIcon
+              name="Package"
+              size={theme.icons.sm}
+              color={
+                inventoryState.remainingCount <= inventoryState.refillThreshold
+                  ? theme.colors.status.warning
+                  : theme.colors.action.primary
+              }
+            />
+            <View style={styles.inventoryTextWrap}>
+              <AppText variant="captionMd" weight="bold" color="primary">
+                {`موجودی تخمینی: ${toPersianDigits(inventoryState.remainingCount)} واحد`}
+              </AppText>
+              {inventoryState.remainingCount <=
+              inventoryState.refillThreshold ? (
+                <AppText variant="captionSm" color="error">
+                  موجودی رو به اتمام است؛ نیاز به تمدید نسخه
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Time Selector */}
+        <AppText variant="bodyMd" weight="bold" style={styles.label}>
+          زمان مصرف
+        </AppText>
         <Pressable
           onPress={() => setPickerVisible(true)}
           accessibilityRole="button"
@@ -251,7 +519,11 @@ export function ReminderOccurrenceDetailScreen() {
                 })()
               : "انتخاب زمان"}
           </AppText>
-          <AppIcon name="Clock" size={theme.icons.md} color={theme.colors.text.secondary} />
+          <AppIcon
+            name="Clock"
+            size={theme.icons.md}
+            color={theme.colors.text.secondary}
+          />
         </Pressable>
         {timeError ? (
           <AppText variant="captionMd" color="error" style={styles.fieldError}>
@@ -259,7 +531,11 @@ export function ReminderOccurrenceDetailScreen() {
           </AppText>
         ) : null}
         {readableTime ? (
-          <AppText variant="captionMd" color="tertiary" style={styles.readableLine}>
+          <AppText
+            variant="captionMd"
+            color="tertiary"
+            style={styles.readableLine}
+          >
             {`نمایش در برنامه: ${toPersianDigits(readableTime.time)}${readableTime.period ? ` ${readableTime.period}` : ""}`}
             {timePolicy === "actual"
               ? " · بر پایهٔ زمان ثبت"
@@ -267,24 +543,30 @@ export function ReminderOccurrenceDetailScreen() {
           </AppText>
         ) : null}
 
+        {/* Dose input */}
         <Input
           label="مقدار مصرف"
           placeholder="مثلاً: ۱ قرص"
           value={dose}
           onChangeText={setDose}
-          editable={!updateMutation.isPending}
+          editable={!isSaving}
         />
 
         <View style={styles.noteGap} />
 
+        {/* Note input */}
         <Input
           label="یادداشت"
           placeholder="یادداشت خود را بنویسید..."
           value={note}
           onChangeText={(text) => setNote(text.slice(0, NOTE_MAX_LENGTH + 50))}
           multiline
-          editable={!updateMutation.isPending}
-          error={note.length > NOTE_MAX_LENGTH ? `یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد` : undefined}
+          editable={!isSaving}
+          error={
+            note.length > NOTE_MAX_LENGTH
+              ? `یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد`
+              : undefined
+          }
         />
         <AppText
           variant="captionSm"
@@ -295,6 +577,37 @@ export function ReminderOccurrenceDetailScreen() {
           {`${toPersianDigits(note.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
         </AppText>
 
+        {/* Injection Site Section (if applicable) */}
+        {isInjectable ? (
+          <View style={styles.injectionSection}>
+            <View style={styles.injectionHeader}>
+              <AppIcon
+                name="MapPin"
+                size={theme.icons.sm}
+                color={theme.colors.action.primary}
+              />
+              <AppText variant="bodyMd" weight="bold" color="primary">
+                محل تزریق (نقشهٔ اشتراکی بیمار)
+              </AppText>
+            </View>
+            <AppText
+              variant="captionMd"
+              color="secondary"
+              style={styles.injectionHint}
+            >
+              برای جلوگیری از آسیب بافتی، محل تزریق را بچرخانید و از مناطق قرمز
+              استفاده نکنید.
+            </AppText>
+            <InjectionSiteMap
+              selectedSiteId={selectedSiteId}
+              onSelectSite={setSelectedSiteId}
+              patientId={occurrence.patient_id || patientId}
+              readOnly={isSaving}
+            />
+          </View>
+        ) : null}
+
+        {/* Symptom plan entry CTA */}
         {isActionableSymptomOccurrence ? (
           <Button
             title="ثبت حال و علائم"
@@ -306,20 +619,59 @@ export function ReminderOccurrenceDetailScreen() {
           />
         ) : null}
 
+        {/* Quick actions for pending medication */}
+        {(isPending || isMissed) &&
+        occurrence.reminder?.entity_type !== "symptom_plan" &&
+        occurrence.reminder?.entity_type !== "measurement_plan" &&
+        occurrence.reminder?.entity_type !== "activity_plan" ? (
+          <View style={styles.quickActionsContainer}>
+            <Button
+              title="مصرف کردم"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={handleConfirmTaken}
+              loading={isSaving}
+              disabled={isSaving || note.length > NOTE_MAX_LENGTH}
+              style={styles.confirmBtn}
+            />
+            <View style={styles.secondaryActionsRow}>
+              <Button
+                title="به تعویق انداختن"
+                variant="outline"
+                size="md"
+                onPress={() => setSnoozeModalVisible(true)}
+                disabled={isSaving}
+                style={styles.secondaryBtn}
+              />
+              <Button
+                title="رد کردن نوبت"
+                variant="outline"
+                size="md"
+                onPress={() => setSkipModalVisible(true)}
+                disabled={isSaving}
+                style={styles.secondaryBtn}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {/* Save Edits button */}
         <Button
           title="ذخیره تغییرات"
           onPress={handleSave}
           loading={updateMutation.isPending}
-          disabled={updateMutation.isPending || note.length > NOTE_MAX_LENGTH}
+          disabled={isSaving || note.length > NOTE_MAX_LENGTH}
           fullWidth
           size="lg"
           style={[
             styles.saveBtn,
-            !isActionableSymptomOccurrence && { marginTop: theme.spacing.xl },
+            !isActionableSymptomOccurrence && { marginTop: theme.spacing.lg },
           ]}
         />
       </ScrollView>
 
+      {/* Time Picker Modal */}
       <ReminderTimePickerModal
         visible={pickerVisible}
         value={timeValue}
@@ -331,6 +683,74 @@ export function ReminderOccurrenceDetailScreen() {
           setPickerVisible(false);
         }}
       />
+
+      {/* Snooze Bottom Sheet */}
+      <ReminderSnoozeModal
+        visible={snoozeModalVisible}
+        onClose={() => setSnoozeModalVisible(false)}
+        onConfirmSnooze={handleConfirmSnooze}
+        medicationName={medicationName}
+        loading={snoozeMutation.isPending}
+      />
+
+      {/* Skip Reasons Modal */}
+      <ReminderSkipModal
+        visible={skipModalVisible}
+        onClose={() => setSkipModalVisible(false)}
+        onConfirmSkip={handleConfirmSkip}
+        medicationName={medicationName}
+        loading={skipMutation.isPending}
+      />
+
+      {/* Void / Undo Confirmation Modal */}
+      <Modal
+        visible={voidConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVoidConfirmVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.confirmDialog}>
+            <AppIcon
+              name="TriangleAlert"
+              size={36}
+              color={theme.colors.status.warning}
+            />
+            <AppText
+              variant="headingSm"
+              weight="bold"
+              style={styles.dialogTitle}
+            >
+              لغو ثبت مصرف دارو
+            </AppText>
+            <AppText
+              variant="bodyMd"
+              color="secondary"
+              style={styles.dialogMessage}
+            >
+              آیا از لغو ثبت مصرف این نوبت مطمئن هستید؟ با این کار، نوبت دوباره
+              به وضعیت «مصرف‌نشده» برمی‌گردد و مقدار کسر شده به موجودی دارو
+              بازگردانده می‌شود.
+            </AppText>
+            <View style={styles.dialogActions}>
+              <Button
+                title="بله، لغو شود"
+                variant="primary"
+                onPress={handleConfirmVoid}
+                loading={undoMutation.isPending}
+                style={styles.dialogBtn}
+              />
+              <Button
+                title="انصراف"
+                variant="outline"
+                onPress={() => setVoidConfirmVisible(false)}
+                disabled={undoMutation.isPending}
+                style={styles.dialogBtn}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -338,21 +758,42 @@ export function ReminderOccurrenceDetailScreen() {
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     header: {
-      flexDirection: 'row-reverse',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
       padding: theme.spacing.lg,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
     },
-    iconBtn: { padding: theme.spacing.xs, minWidth: 40, alignItems: 'center' },
+    iconBtn: { padding: theme.spacing.xs, minWidth: 40, alignItems: "center" },
+    voidHeaderBtn: {
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
+      minWidth: 40,
+      alignItems: "center",
+    },
     content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl },
     saveErrorWrap: { marginBottom: theme.spacing.lg },
-    label: { marginBottom: theme.spacing.sm, textAlign: 'right' },
+    inventoryBanner: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      marginBottom: theme.spacing.lg,
+    },
+    inventoryTextWrap: {
+      alignItems: "flex-end",
+      gap: 2,
+    },
+    label: { marginBottom: theme.spacing.sm, textAlign: "right" },
     timeField: {
-      flexDirection: 'row-reverse',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
       borderRadius: theme.radius.md,
@@ -360,10 +801,74 @@ const createStyles = (theme: AppTheme) =>
       paddingHorizontal: theme.spacing.md,
       height: 48,
     },
-    fieldError: { marginTop: theme.spacing.xs, textAlign: 'right' },
-    readableLine: { marginTop: theme.spacing.sm, textAlign: 'right' },
+    fieldError: { marginTop: theme.spacing.xs, textAlign: "right" },
+    readableLine: { marginTop: theme.spacing.sm, textAlign: "right" },
     noteGap: { height: theme.spacing.lg },
     counter: { marginTop: theme.spacing.xs },
+    injectionSection: {
+      marginTop: theme.spacing.xl,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
+      paddingTop: theme.spacing.lg,
+    },
+    injectionHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      marginBottom: 2,
+    },
+    injectionHint: {
+      textAlign: "right",
+      marginBottom: theme.spacing.sm,
+    },
+    quickActionsContainer: {
+      marginTop: theme.spacing.xl,
+      gap: theme.spacing.md,
+    },
+    confirmBtn: {
+      minHeight: 48,
+    },
+    secondaryActionsRow: {
+      flexDirection: "row-reverse",
+      gap: theme.spacing.md,
+    },
+    secondaryBtn: {
+      flex: 1,
+    },
     symptomEntryBtn: { marginTop: theme.spacing.xl },
     saveBtn: { marginTop: theme.spacing.md },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: theme.spacing.xl,
+    },
+    confirmDialog: {
+      width: "100%",
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.xl,
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      ...theme.shadows.lg,
+    },
+    dialogTitle: {
+      marginTop: theme.spacing.md,
+      marginBottom: theme.spacing.xs,
+      textAlign: "center",
+    },
+    dialogMessage: {
+      textAlign: "center",
+      marginBottom: theme.spacing.lg,
+    },
+    dialogActions: {
+      flexDirection: "row-reverse",
+      gap: theme.spacing.md,
+      width: "100%",
+    },
+    dialogBtn: {
+      flex: 1,
+    },
   });
