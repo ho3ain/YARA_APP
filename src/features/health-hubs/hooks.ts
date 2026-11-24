@@ -107,7 +107,7 @@ export function usePharmacyDirectory(search: string) {
 export function useRecentDoctorProfiles() {
   const { userId } = useHubIdentity();
   const state = useRecentDoctors();
-  const ids = state.owner === userId ? state.ids : [];
+  const ids = state?.owner === userId ? state?.ids || [] : [];
   const queries = useQueries({
     queries: ids.map((id) => ({
       queryKey: ["public-professionals", "detail", id],
@@ -117,20 +117,21 @@ export function useRecentDoctorProfiles() {
       retry: false,
     })),
   });
+  const queryList = Array.isArray(queries) ? queries : [];
   return {
-    items: queries.flatMap((q) =>
-      q.data && !q.isError && q.data.role === "doctor" ? [q.data] : [],
+    items: queryList.flatMap((q) =>
+      q?.data && !q.isError && q.data.role === "doctor" ? [q.data] : [],
     ),
-    isLoading: queries.some((q) => q.isPending),
-    isError: queries.some(
+    isLoading: queryList.some((q) => q?.isPending),
+    isError: queryList.some(
       (q) =>
-        q.isError &&
+        q?.isError &&
         ![403, 404].includes(
           Number((q.error as { status?: number } | null)?.status),
         ),
     ),
-    retry: () => queries.forEach((q) => void q.refetch()),
-    clear: state.clear,
+    retry: () => queryList.forEach((q) => void q?.refetch?.()),
+    clear: state?.clear || (() => {}),
   };
 }
 

@@ -48,17 +48,97 @@ import {
 import { RankingSection, PersonalizedSection } from "../components/FutureSections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ForYouHubSection } from "@/src/features/for-you/components/ForYouHubSection";
-import {
-  getCareStateBadgeColor,
-  getCareStateBadgeLabel,
-  getCareStateButtonLabel,
-  getCareStateIcon,
-  getCareStateKind,
-  getDoctorSpecialtyLabel,
-  loadServiceHubCases,
-  selectResumeCase,
-} from "@/src/features/service-hub/utils/serviceHubPresentation";
+import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
+import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
 import { toPersianDigits } from "@/src/utils/digits";
+
+type CareStateKind = "action_required" | "doctor_pending" | "in_progress";
+
+function resolveCareKind(status: any): CareStateKind {
+  const statusStr = typeof status === "object" && status !== null
+    ? (status.stateKind || status.status || "")
+    : String(status || "");
+
+  if (
+    statusStr === "action_required" ||
+    statusStr === "awaiting_patient" ||
+    statusStr === "awaiting_payment" ||
+    statusStr === "draft"
+  ) {
+    return "action_required";
+  }
+  if (
+    statusStr === "in_progress" ||
+    statusStr === "in_consultation" ||
+    statusStr === "accepted"
+  ) {
+    return "in_progress";
+  }
+  return "doctor_pending";
+}
+
+function resolveCareBadge(kind: CareStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ یا اقدام شما لازم است";
+    case "in_progress":
+      return "مشاوره فعال";
+    case "doctor_pending":
+    default:
+      return "در انتظار پاسخ پزشک";
+  }
+}
+
+function resolveCareAction(kind: CareStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ به پزشک / ادامه";
+    case "in_progress":
+      return "ورود به گفت‌وگو";
+    case "doctor_pending":
+    default:
+      return "پیگیری وضعیت درخواست";
+  }
+}
+
+function resolveCareIcon(kind: CareStateKind): "AlertCircle" | "Clock" | "MessagesSquare" {
+  switch (kind) {
+    case "action_required":
+      return "AlertCircle";
+    case "in_progress":
+      return "MessagesSquare";
+    case "doctor_pending":
+    default:
+      return "Clock";
+  }
+}
+
+function resolveCareColors(kind: CareStateKind, theme: any) {
+  switch (kind) {
+    case "action_required":
+      return {
+        bg: theme?.colors?.status?.warningSoft || "#FEF3C7",
+        text: theme?.colors?.status?.warning || "#D97706",
+        border: theme?.colors?.status?.warning || "#F59E0B",
+        cardBg: theme?.colors?.status?.warningSoft || "#FFFBEB",
+      };
+    case "in_progress":
+      return {
+        bg: theme?.colors?.status?.successSoft || "#D1FAE5",
+        text: theme?.colors?.status?.success || "#059669",
+        border: theme?.colors?.status?.success || "#10B981",
+        cardBg: theme?.colors?.status?.successSoft || "#ECFDF5",
+      };
+    case "doctor_pending":
+    default:
+      return {
+        bg: theme?.colors?.status?.infoSoft || "#DBEAFE",
+        text: theme?.colors?.status?.info || "#2563EB",
+        border: theme?.colors?.status?.info || "#3B82F6",
+        cardBg: theme?.colors?.status?.infoSoft || "#EFF6FF",
+      };
+  }
+}
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
@@ -147,17 +227,22 @@ function DoctorHubBody({ navigation }: Props) {
     8,
   );
 
-  const careStateKind = resumeCase ? getCareStateKind(resumeCase) : null;
+  const careStateKind = resumeCase ? resolveCareKind(resumeCase) : null;
   const careBadge = careStateKind
-    ? getCareStateBadgeLabel(careStateKind)
+    ? resolveCareBadge(careStateKind)
     : "در حال پیگیری";
   const careActionLabel = careStateKind
-    ? getCareStateButtonLabel(careStateKind)
+    ? resolveCareAction(careStateKind)
     : "ادامه مشاوره";
-  const careIcon = careStateKind ? getCareStateIcon(careStateKind) : "Clock";
+  const careIcon = careStateKind ? resolveCareIcon(careStateKind) : "Clock";
   const careBadgeColors = careStateKind
-    ? getCareStateBadgeColor(careStateKind, theme)
-    : { bg: theme.colors.action.primarySoft, text: theme.colors.action.primary };
+    ? resolveCareColors(careStateKind, theme)
+    : {
+        bg: theme.colors.action.primarySoft,
+        text: theme.colors.action.primary,
+        border: theme.colors.action.primary,
+        cardBg: theme.colors.background.surface,
+      };
 
   const content: Record<string, React.ReactNode> = {
     search: (
