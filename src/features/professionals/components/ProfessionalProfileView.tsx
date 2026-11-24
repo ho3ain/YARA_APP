@@ -696,7 +696,7 @@ export function ProfessionalProfileView({
                 <View
                   key={`exp-${idx}`}
                   style={[
-                    styles.credentialCard,
+                    styles.credentialCardCentered,
                     {
                       backgroundColor: theme.colors.background.surface,
                       borderColor: theme.colors.border.secondary,
@@ -706,24 +706,24 @@ export function ProfessionalProfileView({
                 >
                   <View
                     style={[
-                      styles.credentialIconBox,
+                      styles.credentialIconBoxLarge,
                       { backgroundColor: theme.colors.action.primaryFaint },
                     ]}
                   >
                     <AppIcon
                       name="Briefcase"
-                      size={24}
+                      size={26}
                       color={theme.colors.action.primary}
                     />
                   </View>
-                  <View style={styles.credentialBody}>
-                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  <View style={styles.credentialBodyCentered}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
                       {exp.title}
                     </AppText>
-                    <AppText variant="captionMd" color="secondary" align="right">
+                    <AppText variant="captionMd" color="secondary" align="center">
                       {exp.organization}
                     </AppText>
-                    <View style={styles.periodPillRow}>
+                    <View style={styles.periodPillRowCentered}>
                       <View
                         style={[
                           styles.periodPill,
@@ -740,7 +740,7 @@ export function ProfessionalProfileView({
                       <AppText
                         variant="captionSm"
                         color="secondary"
-                        align="right"
+                        align="center"
                         style={{ lineHeight: 20, marginTop: 4 }}
                       >
                         {exp.description}
@@ -772,7 +772,7 @@ export function ProfessionalProfileView({
                 <View
                   key={`edu-${idx}`}
                   style={[
-                    styles.credentialCard,
+                    styles.credentialCardCentered,
                     {
                       backgroundColor: theme.colors.background.surface,
                       borderColor: theme.colors.border.secondary,
@@ -782,24 +782,24 @@ export function ProfessionalProfileView({
                 >
                   <View
                     style={[
-                      styles.credentialIconBox,
+                      styles.credentialIconBoxLarge,
                       { backgroundColor: "#E0F2FE" },
                     ]}
                   >
                     <AppIcon
                       name="GraduationCap"
-                      size={24}
+                      size={26}
                       color="#0284C7"
                     />
                   </View>
-                  <View style={styles.credentialBody}>
-                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  <View style={styles.credentialBodyCentered}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
                       {edu.title}
                     </AppText>
-                    <AppText variant="captionMd" color="secondary" align="right">
+                    <AppText variant="captionMd" color="secondary" align="center">
                       {edu.organization}
                     </AppText>
-                    <View style={styles.periodPillRow}>
+                    <View style={styles.periodPillRowCentered}>
                       <View
                         style={[
                           styles.periodPill,
@@ -816,7 +816,7 @@ export function ProfessionalProfileView({
                       <AppText
                         variant="captionSm"
                         color="secondary"
-                        align="right"
+                        align="center"
                         style={{ lineHeight: 20, marginTop: 4 }}
                       >
                         {edu.description}
@@ -1000,6 +1000,16 @@ export function ProfessionalProfileView({
             </View>
           ))}
         </View>
+
+        {onOpenReviews && (
+          <Button
+            title="مشاهده همه نظرات مراجعین"
+            variant="outline"
+            fullWidth
+            onPress={onOpenReviews}
+            style={{ marginTop: 12 }}
+          />
+        )}
       </View>
 
       <View style={styles.contentDivider} />
@@ -1243,6 +1253,14 @@ const makeStyles = (theme: AppTheme) =>
       borderWidth: 1,
       padding: 16,
     },
+    credentialCardCentered: {
+      flexDirection: "column",
+      alignItems: "center",
+      gap: 12,
+      borderRadius: 20,
+      borderWidth: 1,
+      padding: 18,
+    },
     credentialIconBox: {
       width: 48,
       height: 48,
@@ -1250,13 +1268,32 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    credentialIconBoxLarge: {
+      width: 54,
+      height: 54,
+      borderRadius: 27,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 2,
+    },
     credentialBody: {
       flex: 1,
       gap: 4,
     },
+    credentialBodyCentered: {
+      alignItems: "center",
+      gap: 6,
+      width: "100%",
+    },
     periodPillRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      marginTop: 2,
+    },
+    periodPillRowCentered: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
       marginTop: 2,
     },
     periodPill: {

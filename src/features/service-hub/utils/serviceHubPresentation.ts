@@ -67,18 +67,94 @@ export type CareContinuationStateKind =
   | "doctor_pending"
   | "in_progress";
 
-export function getCareStateKind(status: string): CareContinuationStateKind {
+export function getCareStateKind(status: string | { status?: string; stateKind?: CareContinuationStateKind }): CareContinuationStateKind {
+  const statusStr = typeof status === "object" && status !== null
+    ? (status.stateKind || status.status || "")
+    : String(status || "");
+
   if (
-    status === "awaiting_patient" ||
-    status === "awaiting_payment" ||
-    status === "draft"
+    statusStr === "action_required" ||
+    statusStr === "awaiting_patient" ||
+    statusStr === "awaiting_payment" ||
+    statusStr === "draft"
   ) {
     return "action_required";
   }
-  if (status === "in_consultation" || status === "accepted") {
+  if (
+    statusStr === "in_progress" ||
+    statusStr === "in_consultation" ||
+    statusStr === "accepted"
+  ) {
     return "in_progress";
   }
   return "doctor_pending";
+}
+
+export function getCareStateBadgeLabel(kind: CareContinuationStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ یا اقدام شما لازم است";
+    case "in_progress":
+      return "مشاوره فعال";
+    case "doctor_pending":
+    default:
+      return "در انتظار پاسخ پزشک";
+  }
+}
+
+export function getCareStateButtonLabel(kind: CareContinuationStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ به پزشک / ادامه";
+    case "in_progress":
+      return "ورود به گفت‌وگو";
+    case "doctor_pending":
+    default:
+      return "پیگیری وضعیت درخواست";
+  }
+}
+
+export function getCareStateIcon(kind: CareContinuationStateKind): "AlertCircle" | "Clock" | "MessagesSquare" {
+  switch (kind) {
+    case "action_required":
+      return "AlertCircle";
+    case "in_progress":
+      return "MessagesSquare";
+    case "doctor_pending":
+    default:
+      return "Clock";
+  }
+}
+
+export function getCareStateBadgeColor(kind: CareContinuationStateKind, theme?: any) {
+  switch (kind) {
+    case "action_required":
+      return {
+        bg: theme?.colors?.status?.warningSoft || "#FEF3C7",
+        text: theme?.colors?.status?.warning || "#D97706",
+        border: theme?.colors?.status?.warning || "#F59E0B",
+        cardBg: theme?.colors?.status?.warningSoft || "#FFFBEB",
+      };
+    case "in_progress":
+      return {
+        bg: theme?.colors?.status?.successSoft || "#D1FAE5",
+        text: theme?.colors?.status?.success || "#059669",
+        border: theme?.colors?.status?.success || "#10B981",
+        cardBg: theme?.colors?.status?.successSoft || "#ECFDF5",
+      };
+    case "doctor_pending":
+    default:
+      return {
+        bg: theme?.colors?.status?.infoSoft || "#DBEAFE",
+        text: theme?.colors?.status?.info || "#2563EB",
+        border: theme?.colors?.status?.info || "#3B82F6",
+        cardBg: theme?.colors?.status?.infoSoft || "#EFF6FF",
+      };
+  }
+}
+
+export function getDoctorSpecialtyLabel(specialty?: string): string {
+  return specialty || "پزشک عمومی و متخصص";
 }
 
 export function selectResumeCase(cases: readonly CaseRecord[]) {

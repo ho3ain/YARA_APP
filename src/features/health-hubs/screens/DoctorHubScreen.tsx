@@ -504,8 +504,9 @@ function DoctorHubBody({ navigation }: Props) {
         style={({ pressed }) => [
           localStyles.continuationCard,
           {
-            backgroundColor: theme.colors.background.surface,
-            borderColor: careBadgeColors.text,
+            backgroundColor: careBadgeColors.cardBg,
+            borderColor: careBadgeColors.border,
+            borderWidth: 1.5,
             ...theme.shadows.xs,
           },
           pressed && { opacity: 0.9 },
@@ -513,7 +514,7 @@ function DoctorHubBody({ navigation }: Props) {
       >
         <View style={localStyles.careHeaderRow}>
           <View style={localStyles.careDoctorInfo}>
-            <AppIcon name="Stethoscope" size={18} color={theme.colors.action.primary} />
+            <AppIcon name="Stethoscope" size={18} color={careBadgeColors.text} />
             <AppText variant="labelMd" weight="bold" color="primary">
               {resumeCase.assigned_provider_name
                 ? `پزشک معالج: ${resumeCase.assigned_provider_name}`

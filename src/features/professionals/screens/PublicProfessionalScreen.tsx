@@ -311,7 +311,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 onBookAppointment={handleBookAppointment}
                 onSendMessage={handleSendMessage}
                 onOpenCommunity={handleOpenCommunity}
-                onOpenReviews={() => {}}
+                onOpenReviews={() => setShowAllReviews(true)}
                 onSwitchToCommunityTab={() => setActiveTab("community")}
               />
             ) : (

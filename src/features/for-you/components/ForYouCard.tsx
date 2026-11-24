@@ -12,6 +12,7 @@ export interface ForYouCardProps {
   onPressWhy: (item: RecommendationItem) => void;
   onPressDismiss?: (item: RecommendationItem) => void;
   onPressComplete?: (item: RecommendationItem) => void;
+  carousel?: boolean;
 }
 
 export function ForYouCard({
@@ -20,6 +21,7 @@ export function ForYouCard({
   onPressWhy,
   onPressDismiss,
   onPressComplete,
+  carousel = false,
 }: ForYouCardProps) {
   const theme = useAppTheme();
 
@@ -29,6 +31,7 @@ export function ForYouCard({
     <View
       style={[
         styles.card,
+        carousel ? styles.carouselCard : styles.fullWidthCard,
         {
           backgroundColor: theme.colors.background.surface,
           borderColor: isUrgent
@@ -111,7 +114,7 @@ export function ForYouCard({
         >
           {item.specialtyKey ? (
             <SpecialtyIcon
-              name={item.specialtyKey}
+              specialty={item.specialtyKey}
               size={24}
               color={
                 isUrgent
@@ -163,6 +166,7 @@ export function ForYouCard({
               weight="bold"
               style={{ flex: 1, color: theme.colors.text.primary }}
               align="right"
+              numberOfLines={1}
             >
               {item.title}
             </AppText>
@@ -174,6 +178,7 @@ export function ForYouCard({
               weight="medium"
               style={{ color: theme.colors.action.primary, marginTop: 2 }}
               align="right"
+              numberOfLines={1}
             >
               {item.subtitle}
             </AppText>
@@ -187,6 +192,7 @@ export function ForYouCard({
               lineHeight: 18,
             }}
             align="right"
+            numberOfLines={carousel ? 2 : 3}
           >
             {item.description}
           </AppText>
@@ -281,11 +287,18 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     padding: 14,
-    marginVertical: 5,
+    marginVertical: 4,
+    overflow: "hidden",
+    justifyContent: "space-between",
+  },
+  carouselCard: {
+    width: 290,
+    minHeight: 180,
+  },
+  fullWidthCard: {
     width: "100%",
     maxWidth: "100%",
     minWidth: 0,
-    overflow: "hidden",
   },
   topMetaRow: {
     flexDirection: "row-reverse",

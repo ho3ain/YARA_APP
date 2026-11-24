@@ -43,6 +43,7 @@ import type {
   CareAvatarId,
   CareColorId,
 } from "@/src/features/treatment/avatar/careAvatar";
+import { toPersianDigits } from "@/src/utils/digits";
 
 const URGENCY_OPTIONS: { value: UrgencyLevel; label: string }[] = [
   { value: "routine", label: "عادی (غیراورژانسی)" },
@@ -680,41 +681,8 @@ export function IntakeWizardScreen() {
         align="center"
       />
 
-      {/* Progress Header */}
-      <View
-        style={[
-          styles.progressHeader,
-          { backgroundColor: theme.colors.background.surface },
-        ]}
-      >
-        <View style={styles.progressInfoRow}>
-          <AppText variant="labelSm" weight="bold">
-            {`مرحله ${step} از ۶`}
-          </AppText>
-          <AppText variant="captionSm" color="secondary">
-            {`حدود ${estimatedMinutes} دقیقه تا پایان این مرحله`}
-          </AppText>
-        </View>
-        <View
-          style={[
-            styles.progressBarTrack,
-            { backgroundColor: theme.colors.background.secondary },
-          ]}
-        >
-          <View
-            style={[
-              styles.progressBarFill,
-              {
-                backgroundColor: theme.colors.action.primary,
-                width: `${(step / 6) * 100}%`,
-              },
-            ]}
-          />
-        </View>
-      </View>
-
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 110 + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 130 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -1125,46 +1093,54 @@ export function IntakeWizardScreen() {
             >
               <View style={styles.autoInfoHeader}>
                 <AppIcon
-                  name="CheckCircle2"
-                  size={18}
+                  name="ShieldCheck"
+                  size={20}
                   color={theme.colors.action.primary}
                 />
-                <AppText
-                  variant="labelSm"
-                  weight="bold"
-                  style={{ color: theme.colors.action.primary }}
-                >
-                  اطلاعات دریافت‌کننده به صورت خودکار اعمال شد
-                </AppText>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText
+                    variant="labelMd"
+                    weight="bold"
+                    style={{ color: theme.colors.action.primary }}
+                    align="right"
+                  >
+                    ارسال امن سوابق و اطلاعات بالینی بیمار
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    جهت تسریع روند بررسی پزشک، اطلاعات زیر به درخواست پیوست می‌شود:
+                  </AppText>
+                </View>
               </View>
 
-              <View style={styles.autoInfoPillsRow}>
-                <Chip
-                  label={`دریافت‌کننده: ${activeRecipient.name}`}
-                  size="sm"
-                  variant="neutral"
-                />
-                <Chip
-                  label={`سن: ${activeRecipient.ageLabel}`}
-                  size="sm"
-                  variant="neutral"
-                />
-                <Chip
-                  label={`رده: ${effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel}`}
-                  size="sm"
-                  variant="neutral"
-                />
-                <Chip
-                  label={`جنسیت: ${activeRecipient.gender === "male" ? "آقا" : "خانم"}`}
-                  size="sm"
-                  variant="neutral"
-                />
-              </View>
+              <View style={styles.sharedDataList}>
+                <View style={styles.sharedDataItem}>
+                  <AppIcon name="User" size={14} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" color="primary" align="right">
+                    نام دریافت‌کننده: {activeRecipient.name}
+                  </AppText>
+                </View>
 
-              <AppText variant="captionSm" color="secondary" align="right">
-                اطلاعات بالینی مستقیماً از پرونده بارگذاری شده و نیازی به پر کردن
-                مجدد در مراحل بعدی نیست.
-              </AppText>
+                <View style={styles.sharedDataItem}>
+                  <AppIcon name="Calendar" size={14} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" color="primary" align="right">
+                    سن و رده سنی: {activeRecipient.ageLabel} ({effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel})
+                  </AppText>
+                </View>
+
+                <View style={styles.sharedDataItem}>
+                  <AppIcon name="HeartPulse" size={14} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" color="primary" align="right">
+                    جنسیت بیولوژیک: {activeRecipient.gender === "male" ? "آقا" : "خانم"}
+                  </AppText>
+                </View>
+
+                <View style={styles.sharedDataItem}>
+                  <AppIcon name="FileText" size={14} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" color="primary" align="right">
+                    سوابق پزشکی و پرونده‌های درمانی ثبت‌شده
+                  </AppText>
+                </View>
+              </View>
             </Card>
 
             {/* Avatar Picker Modal */}
@@ -1899,6 +1875,34 @@ export function IntakeWizardScreen() {
             },
           ]}
         >
+          {/* Bottom Progress Bar */}
+          <View style={styles.bottomProgressBarContainer}>
+            <View style={styles.bottomProgressTextRow}>
+              <AppText variant="captionSm" weight="bold" color="secondary">
+                {`مرحله ${toPersianDigits(step)} از ${toPersianDigits(6)}`}
+              </AppText>
+              <AppText variant="captionSm" color="tertiary">
+                {`حدود ${estimatedMinutes} دقیقه`}
+              </AppText>
+            </View>
+            <View
+              style={[
+                styles.progressBarTrack,
+                { backgroundColor: theme.colors.background.secondary },
+              ]}
+            >
+              <View
+                style={[
+                  styles.progressBarFill,
+                  {
+                    backgroundColor: theme.colors.action.primary,
+                    width: `${(step / 6) * 100}%`,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+
           {step === 1 && (
             <Button
               testID="wizard-next-step-1"
@@ -2234,7 +2238,29 @@ function makeStyles(theme: AppTheme) {
       paddingHorizontal: 20,
       paddingTop: 12,
       borderTopWidth: 1,
+      gap: 10,
       ...theme.shadows.md,
+    },
+    bottomProgressBarContainer: {
+      gap: 6,
+      width: "100%",
+    },
+    bottomProgressTextRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    sharedDataList: {
+      gap: 8,
+      marginTop: 8,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(0, 0, 0, 0.06)",
+    },
+    sharedDataItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
     },
     fullWidthBtn: {
       width: "100%",

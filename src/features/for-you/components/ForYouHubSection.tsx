@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, View, Pressable } from "react-native";
+import { StyleSheet, View, Pressable, ScrollView } from "react-native";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
@@ -179,17 +179,24 @@ export function ForYouHubSection({
         </View>
       </View>
 
-      {/* Primary 5 Recommendation Cards */}
-      {initialItems.map((item) => (
-        <ForYouCard
-          key={item.id}
-          item={item}
-          onPressAction={handleAction}
-          onPressWhy={setSelectedWhyItem}
-          onPressDismiss={dismissRecommendation}
-          onPressComplete={markActionCompleted}
-        />
-      ))}
+      {/* Primary 5 Recommendation Cards in Horizontal Scroll */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.horizontalScrollContent}
+      >
+        {initialItems.map((item) => (
+          <ForYouCard
+            key={item.id}
+            item={item}
+            carousel
+            onPressAction={handleAction}
+            onPressWhy={setSelectedWhyItem}
+            onPressDismiss={dismissRecommendation}
+            onPressComplete={markActionCompleted}
+          />
+        ))}
+      </ScrollView>
 
       {/* Expanded items when showMore is true */}
       {showMore && hasMore && (
@@ -270,10 +277,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   expandedStack: {
-    marginTop: 4,
+    marginTop: 8,
+  },
+  horizontalScrollContent: {
+    flexDirection: "row-reverse",
+    gap: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   showMoreContainer: {
-    marginTop: 6,
+    marginTop: 8,
   },
   offStateCard: {
     padding: 16,
