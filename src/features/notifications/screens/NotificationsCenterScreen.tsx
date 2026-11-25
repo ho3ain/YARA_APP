@@ -88,7 +88,10 @@ export function NotificationsCenterScreen() {
     const meta = item.metadata ?? {};
     if (meta.caseId || meta.service_case_id) {
       const caseId = (meta.caseId || meta.service_case_id) as string;
-      navigationRef.navigate(Routes.Consultation.CaseDetail, { caseId });
+      navigationRef.navigate(Routes.Root.Consultation, {
+        screen: Routes.Consultation.CaseDetail,
+        params: { caseId },
+      });
     } else if (meta.communityId || meta.postId) {
       navigationRef.navigate(Routes.Community.Discovery);
     }
