@@ -1,5 +1,13 @@
-import React, { useState } from "react";
-import { StyleSheet, View, Pressable, ScrollView } from "react-native";
+import React, { useState, useCallback } from "react";
+import {
+  StyleSheet,
+  View,
+  Pressable,
+  FlatList,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
@@ -26,6 +34,8 @@ export interface ForYouHubSectionProps {
   onNavigateArea?: (specialty: string) => void;
   onNavigateDoctor?: (doctorId: string) => void;
   onNavigateAction?: (actionId: string, params?: Record<string, unknown>) => void;
+  onSelectDoctor?: (doctorId: string) => void;
+  onOpenAction?: (actionId: string) => void;
 }
 
 export function ForYouHubSection({
@@ -36,19 +46,13 @@ export function ForYouHubSection({
   onNavigateArea,
   onNavigateDoctor,
   onNavigateAction,
+  onSelectDoctor,
+  onOpenAction,
 }: ForYouHubSectionProps) {
   const theme = useAppTheme();
 
   const {
-    sections,
     allRecommendations,
-    nextBestActions,
-    suggestedDoctors,
-    careContinuity,
-    relevantServices,
-    healthGoals,
-    educationalContent,
-    discovery,
     isPersonalizationEnabled,
     dismissRecommendation,
     markActionCompleted,
@@ -61,7 +65,8 @@ export function ForYouHubSection({
 
   const setConsent = useForYouStore((state) => state.setConsent);
 
-  const [showMore, setShowMore] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [selectedWhyItem, setSelectedWhyItem] = useState<RecommendationItem | null>(null);
   const [showPrivacySheet, setShowPrivacySheet] = useState(false);
 
@@ -69,11 +74,36 @@ export function ForYouHubSection({
     if (item.action.type === "open_area" && item.action.params?.specialty) {
       onNavigateArea?.(item.action.params.specialty as string);
     } else if (item.action.type === "open_doctor" && item.action.params?.doctorId) {
-      onNavigateDoctor?.(item.action.params.doctorId as string);
+      if (onSelectDoctor) {
+        onSelectDoctor(item.action.params.doctorId as string);
+      } else {
+        onNavigateDoctor?.(item.action.params.doctorId as string);
+      }
     } else if (item.action.type === "open_action" && item.action.route) {
-      onNavigateAction?.(item.action.route, item.action.params);
+      if (onOpenAction) {
+        onOpenAction(item.action.route);
+      } else {
+        onNavigateAction?.(item.action.route, item.action.params);
+      }
     }
   };
+
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0 && w !== containerWidth) {
+      setContainerWidth(w);
+    }
+  }, [containerWidth]);
+
+  const handleMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (containerWidth <= 0) return;
+      const offset = e.nativeEvent.contentOffset.x;
+      const index = Math.round(offset / containerWidth);
+      setActiveIndex(index);
+    },
+    [containerWidth],
+  );
 
   if (!isPersonalizationEnabled) {
     return (
@@ -139,19 +169,15 @@ export function ForYouHubSection({
     );
   }
 
-  const hasAnyRecs = allRecommendations.length > 0;
-  if (!hasAnyRecs) {
+  // Exactly maximum 5 items for the clean slider
+  const sliderItems = allRecommendations.slice(0, 5);
+  if (sliderItems.length === 0) {
     return null;
   }
 
-  // Limit initial display to exactly 5 items
-  const initialItems = allRecommendations.slice(0, 5);
-  const remainingItems = allRecommendations.slice(5);
-  const hasMore = remainingItems.length > 0;
-
   return (
-    <View testID="for-you-section" style={styles.container}>
-      {/* Header with Title and Privacy Control Button */}
+    <View testID="for-you-section" style={styles.container} onLayout={handleLayout}>
+      {/* Header with Title and Privacy Button */}
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <AppText variant="headingSm" weight="bold" align="right">
@@ -179,55 +205,56 @@ export function ForYouHubSection({
         </View>
       </View>
 
-      {/* Primary 5 Recommendation Cards in Horizontal Scroll */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.horizontalScrollContent}
-      >
-        {initialItems.map((item) => (
-          <ForYouCard
-            key={item.id}
-            item={item}
-            carousel
-            onPressAction={handleAction}
-            onPressWhy={setSelectedWhyItem}
-            onPressDismiss={dismissRecommendation}
-            onPressComplete={markActionCompleted}
-          />
-        ))}
-      </ScrollView>
-
-      {/* Expanded items when showMore is true */}
-      {showMore && hasMore && (
-        <View style={styles.expandedStack}>
-          {remainingItems.map((item) => (
-            <ForYouCard
-              key={item.id}
-              item={item}
-              onPressAction={handleAction}
-              onPressWhy={setSelectedWhyItem}
-              onPressDismiss={dismissRecommendation}
-              onPressComplete={markActionCompleted}
-            />
-          ))}
-        </View>
+      {/* 100% Width Horizontal Paging Slider */}
+      {containerWidth > 0 ? (
+        <FlatList
+          data={sliderItems}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(item) => item.id}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          renderItem={({ item }) => (
+            <View style={{ width: containerWidth }}>
+              <ForYouCard
+                item={item}
+                carousel={false}
+                onPressAction={handleAction}
+                onPressWhy={setSelectedWhyItem}
+                onPressDismiss={dismissRecommendation}
+                onPressComplete={markActionCompleted}
+              />
+            </View>
+          )}
+        />
+      ) : (
+        <ForYouCard
+          item={sliderItems[0]}
+          carousel={false}
+          onPressAction={handleAction}
+          onPressWhy={setSelectedWhyItem}
+          onPressDismiss={dismissRecommendation}
+          onPressComplete={markActionCompleted}
+        />
       )}
 
-      {/* Show More / Show Less Button */}
-      {hasMore && (
-        <View style={styles.showMoreContainer}>
-          <Button
-            title={
-              showMore
-                ? "نمایش کمتر ↑"
-                : `بیشتر (${toPersianDigits(remainingItems.length)} پیشنهاد دیگر) ↓`
-            }
-            variant="ghost"
-            size="sm"
-            fullWidth
-            onPress={() => setShowMore((prev) => !prev)}
-          />
+      {/* Pagination Dots Indicator */}
+      {sliderItems.length > 1 && (
+        <View style={styles.paginationRow}>
+          {sliderItems.map((_, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.dot,
+                  isActive
+                    ? [styles.activeDot, { backgroundColor: theme.colors.action.primary }]
+                    : [styles.inactiveDot, { backgroundColor: theme.colors.border.secondary }],
+                ]}
+              />
+            );
+          })}
         </View>
       )}
 
@@ -251,15 +278,17 @@ export function ForYouHubSection({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 0,
+    paddingTop: 8,
     paddingBottom: 4,
+    width: "100%",
   },
   headerRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 8,
+    paddingHorizontal: 4,
   },
   titleWrap: {
     flex: 1,
@@ -276,22 +305,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  expandedStack: {
-    marginTop: 8,
+  paginationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 10,
+    marginBottom: 4,
   },
-  horizontalScrollContent: {
-    flexDirection: "row-reverse",
-    gap: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+  dot: {
+    height: 6,
+    borderRadius: 3,
   },
-  showMoreContainer: {
-    marginTop: 8,
+  activeDot: {
+    width: 20,
+  },
+  inactiveDot: {
+    width: 6,
   },
   offStateCard: {
-    padding: 16,
     borderRadius: 16,
     borderWidth: 1,
+    padding: 16,
     gap: 12,
   },
   offStateTopRow: {
