@@ -29,6 +29,10 @@ jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: mockUnreadCount }),
 }));
 
+jest.mock("@/src/features/today/hooks/useReminders", () => ({
+  useTodayPendingCount: () => mockUnreadCount,
+}));
+
 /**
  * A stack stand-in that renders its own name. `require`d inside the component
  * because a `jest.mock` factory may not close over the module's imports.

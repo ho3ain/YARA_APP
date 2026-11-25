@@ -29,7 +29,7 @@ export const layout = {
   sheetMaxWidth: 640,
 
   tabBar: {
-    height: 64,
+    height: 56,
   },
 
   /**

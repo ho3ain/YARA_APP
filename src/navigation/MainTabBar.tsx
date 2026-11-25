@@ -12,6 +12,7 @@ import {
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useUnreadCount } from "@/src/features/notifications/hooks/useNotifications";
+import { useTodayPendingCount } from "@/src/features/today/hooks/useReminders";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { motion as motionTokens } from "@/src/constants/motion";
@@ -49,6 +50,7 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { data: unreadCount = 0 } = useUnreadCount();
+  const todayPendingCount = useTodayPendingCount();
 
   const contentHeight = theme.layout.tabBar.height;
   const bottomInset = insets?.bottom ?? 0;
@@ -82,11 +84,13 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
 
   const badgeFor = useCallback(
     (tab: MainTabConfig): number | undefined => {
-      // Today is also the notification center's door (§28/A); zero shows nothing.
-      if (tab.route !== MAIN_TABS[0].route) return undefined;
-      return unreadCount > 0 ? unreadCount : undefined;
+      // On Today tab: show number of remaining tasks for that day
+      if (tab.route === MAIN_TABS[0].route) {
+        return todayPendingCount > 0 ? todayPendingCount : undefined;
+      }
+      return undefined;
     },
-    [unreadCount],
+    [todayPendingCount],
   );
 
   const activeRoute = state.routes[state.index];

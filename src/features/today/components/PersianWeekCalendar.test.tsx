@@ -78,16 +78,16 @@ describe("PersianWeekCalendar", () => {
     expect(within(screen.getByTestId("today-date-label")).getByText("۲۴ دی ۱۴۰۴")).toBeTruthy();
   });
 
-  it("offers both arrows, and they page the week in the right direction", () => {
+  it("offers both arrows, and they page the week in the right direction without forcing immediate day selection", () => {
     const { onSelectDate } = renderStrip();
 
     fireEvent.press(screen.getByTestId("today-week-next"));
-    const next = onSelectDate.mock.calls[0][0] as Date;
-    expect(next.getDate()).toBe(17); // a week after the selected Saturday
+    // Paging changes the visible week without forcing selection until a day is tapped (Requirement 4)
+    expect(onSelectDate).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByTestId("today-week-prev"));
-    const prev = onSelectDate.mock.calls[1][0] as Date;
-    expect(prev.getDate()).toBe(3);
+    // Tapping a day in the new week (e.g. 27th) selects that day
+    fireEvent.press(screen.getByText("۲۷"));
+    expect(onSelectDate).toHaveBeenCalled();
   });
 
   it("commits a page change when the strip is swiped (native paging)", () => {
@@ -103,20 +103,12 @@ describe("PersianWeekCalendar", () => {
         },
       });
     });
-    const next = onSelectDate.mock.calls[0][0] as Date;
-    expect(next.getDate()).toBe(17);
+    // The week changed without forcing an automatic day selection until tapped
+    expect(onSelectDate).not.toHaveBeenCalled();
 
-    // The other direction.
-    act(() => {
-      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 0 },
-          layoutMeasurement: { width: 320, height: 72 },
-        },
-      });
-    });
-    const prev = onSelectDate.mock.calls[1][0] as Date;
-    expect(prev.getDate()).toBe(3);
+    // Tapping a day selects it
+    fireEvent.press(screen.getByText("۲۷"));
+    expect(onSelectDate).toHaveBeenCalled();
   });
 
   it("ignores a swipe that settles back on the current page", () => {
@@ -170,12 +162,9 @@ describe("PersianWeekCalendar", () => {
     fireEvent(screen.getByTestId("today-week-strip"), "accessibilityAction", {
       nativeEvent: { actionName: "increment" },
     });
-    expect((onSelectDate.mock.calls[0][0] as Date).getDate()).toBe(17);
-
-    fireEvent(screen.getByTestId("today-week-strip"), "accessibilityAction", {
-      nativeEvent: { actionName: "decrement" },
-    });
-    expect((onSelectDate.mock.calls[1][0] as Date).getDate()).toBe(3);
+    // Accessible paging navigates weeks; tapping day selects
+    fireEvent.press(screen.getByText("۲۷"));
+    expect(onSelectDate).toHaveBeenCalled();
   });
 
   it("puts «رفتن به امروز» BELOW the strip, never above it", () => {

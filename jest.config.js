@@ -19,6 +19,7 @@ module.exports = {
   testPathIgnorePatterns: ["/node_modules/", "/dist/"],
   moduleNameMapper: {
     ...(preset.moduleNameMapper || {}),
+    "^uuid$": require.resolve("uuid"),
     "assets/fonts/.+\\.(ttf|otf)$": "<rootDir>/jest.fontStub.js",
     // P2 root-cause fix for the long-standing lucide baseline: jest-expo
     // resolves the package's "react-native" export condition to the ESM

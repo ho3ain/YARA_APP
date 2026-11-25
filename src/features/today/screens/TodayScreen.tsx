@@ -60,7 +60,13 @@ import {
 } from "../hooks/useReminders";
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
 import { Routes } from "@/src/navigation";
-import { toPersianDigits } from "@/src/lib/settings/format";
+import {
+  deviceIs24Hour,
+  formatClockTime,
+  selectRecordedAt,
+  toPersianDigits,
+} from "@/src/lib/settings/format";
+import { useSettingsStore } from "@/src/app/state/settingsStore";
 import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
 
 /**
@@ -96,6 +102,10 @@ export function TodayScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCompleted, setShowCompleted] = useState(false);
+  const clockFormat = useSettingsStore((state) => state.server.clock_format);
+  const timePolicy = useSettingsStore(
+    (state) => state.server.recorded_time_policy,
+  );
   // UX-008: a failed optimistic action becomes a visible, recoverable state —
   // never a silent rollback.
   const [actionFailure, setActionFailure] =
@@ -244,6 +254,52 @@ export function TodayScreen() {
   const pendingReminders = reminders.filter((r) => r.status !== "COMPLETED");
   const completedReminders = reminders.filter((r) => r.status === "COMPLETED");
   const allDoneToday = reminders.length > 0 && pendingReminders.length === 0;
+
+  const groupedPendingReminders = useMemo(() => {
+    const sorted = [...pendingReminders].sort((a, b) => {
+      const timeA = new Date(a.override_time ?? a.due_at).getTime();
+      const timeB = new Date(b.override_time ?? b.due_at).getTime();
+      return timeA - timeB;
+    });
+
+    const groups: {
+      timeKey: string;
+      timeLabel: string;
+      items: typeof pendingReminders;
+    }[] = [];
+
+    for (const item of sorted) {
+      const recordTime =
+        selectRecordedAt(
+          {
+            scheduled_at: item.override_time ?? item.due_at,
+            taken_at: item.actioned_at ?? undefined,
+          },
+          timePolicy,
+        ) ?? item.due_at;
+
+      const { time, period } = formatClockTime(recordTime, {
+        clockFormat,
+        deviceIs24Hour: deviceIs24Hour(),
+      });
+      const formatted = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
+      const label = `ساعت ${formatted}`;
+      const key = formatted;
+
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.timeKey === key) {
+        lastGroup.items.push(item);
+      } else {
+        groups.push({
+          timeKey: key,
+          timeLabel: label,
+          items: [item],
+        });
+      }
+    }
+
+    return groups;
+  }, [pendingReminders, timePolicy, clockFormat]);
 
   /**
    * Row sync state derived from the real queue (TS-TODAY-STATE-001): an
@@ -487,52 +543,78 @@ export function TodayScreen() {
                   </View>
                 )}
 
-                {pendingReminders.map((r) => {
-                  // B2 (§41) — swipe shortcut for the row's own primary action.
-                  // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
-                  // buttons (B2's non-gesture alternative rule). Past days stay
-                  // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
-                  // panel over a row whose buttons are hidden would be a trap.
-                  const row = (
-                    <ReminderTimelineItem
-                      item={r}
-                      onPress={() =>
-                        navigation.navigate(Routes.Today.ReminderDetail, {
-                          occurrenceId: r.occurrence_id,
-                        })
-                      }
-                      syncState={syncStateFor(r.occurrence_id)}
-                      {...(isPast
-                        ? {}
-                        : {
-                            onComplete: () => handleComplete(r.occurrence_id),
-                            onSkip: () =>
-                              handleOpenSkipModal(r.occurrence_id),
-                          })}
-                      isLoadingAction={
-                        completeMutation.isPending || skipMutation.isPending
-                      }
-                      hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
-                    />
-                  );
-                  if (isPast)
-                    return <View key={`row-${r.occurrence_id}`}>{row}</View>;
-                  return (
-                    <SwipeActionRow
-                      key={`swipe-${r.occurrence_id}`}
-                      action={{
-                        key: `complete-${r.occurrence_id}`,
-                        label: "انجامش دادم",
-                        icon: "Check",
-                        disabled:
-                          completeMutation.isPending || skipMutation.isPending,
-                        onPress: () => handleComplete(r.occurrence_id),
-                      }}
+                {groupedPendingReminders.map((group) => (
+                  <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
+                    <View
+                      style={styles.timeSectionHeader}
+                      testID={`time-section-${group.timeKey}`}
                     >
-                      {row}
-                    </SwipeActionRow>
-                  );
-                })}
+                      <View style={styles.timeBadge}>
+                        <AppIcon
+                          name="Clock"
+                          size={13}
+                          color={theme.colors.action.primary}
+                        />
+                        <AppText variant="captionMd" weight="bold" color="primary">
+                          {group.timeLabel}
+                        </AppText>
+                      </View>
+                      <View style={styles.timeSectionLine} />
+                    </View>
+
+                    {group.items.map((r) => {
+                      // B2 (§41) — swipe shortcut for the row's own primary action.
+                      // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
+                      // buttons (B2's non-gesture alternative rule). Past days stay
+                      // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
+                      // panel over a row whose buttons are hidden would be a trap.
+                      const row = (
+                        <ReminderTimelineItem
+                          item={r}
+                          onPress={() =>
+                            navigation.navigate(Routes.Today.ReminderDetail, {
+                              occurrenceId: r.occurrence_id,
+                            })
+                          }
+                          syncState={syncStateFor(r.occurrence_id)}
+                          {...(isPast
+                            ? {}
+                            : {
+                                onComplete: () =>
+                                  handleComplete(r.occurrence_id),
+                                onSkip: () =>
+                                  handleOpenSkipModal(r.occurrence_id),
+                              })}
+                          isLoadingAction={
+                            completeMutation.isPending ||
+                            skipMutation.isPending
+                          }
+                          hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
+                        />
+                      );
+                      if (isPast)
+                        return (
+                          <View key={`row-${r.occurrence_id}`}>{row}</View>
+                        );
+                      return (
+                        <SwipeActionRow
+                          key={`swipe-${r.occurrence_id}`}
+                          action={{
+                            key: `complete-${r.occurrence_id}`,
+                            label: "انجامش دادم",
+                            icon: "Check",
+                            disabled:
+                              completeMutation.isPending ||
+                              skipMutation.isPending,
+                            onPress: () => handleComplete(r.occurrence_id),
+                          }}
+                        >
+                          {row}
+                        </SwipeActionRow>
+                      );
+                    })}
+                  </View>
+                ))}
               </>
             )}
 
@@ -617,4 +699,28 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.sm,
     },
     failedSyncText: { flex: 1, textAlign: "right" },
+    timeGroup: {
+      marginBottom: theme.spacing.md,
+    },
+    timeSectionHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
+      marginTop: theme.spacing.xs,
+    },
+    timeBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 3,
+      borderRadius: theme.radius.sm,
+    },
+    timeSectionLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: theme.colors.border.secondary,
+    },
   });

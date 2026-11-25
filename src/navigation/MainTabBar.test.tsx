@@ -24,6 +24,10 @@ jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: 0, refetch: jest.fn() }),
 }));
 
+jest.mock("@/src/features/today/hooks/useReminders", () => ({
+  useTodayPendingCount: () => 0,
+}));
+
 
 type State = BottomTabBarProps["state"];
 
@@ -58,13 +62,13 @@ describe("MainTabBar", () => {
     });
   });
 
-  it("is 64pt of content plus the inset — the inset is never baked in", () => {
+  it("is 56pt of content plus the inset — the inset is never baked in", () => {
     const props = buildProps(0, 34);
     render(<MainTabBar {...props} />);
     const bar = screen.getByTestId("main-tab-bar");
     const flat = Object.assign({}, ...[bar.props.style].flat(Infinity));
-    expect(lightTheme.layout.tabBar.height).toBe(64);
-    expect(flat.height).toBe(64 + 34);
+    expect(lightTheme.layout.tabBar.height).toBe(56);
+    expect(flat.height).toBe(56 + 34);
     expect(flat.paddingBottom).toBe(34);
   });
 
@@ -72,7 +76,7 @@ describe("MainTabBar", () => {
     render(<MainTabBar {...buildProps(0, 0)} />);
     const bar = screen.getByTestId("main-tab-bar");
     const flat = Object.assign({}, ...[bar.props.style].flat(Infinity));
-    expect(flat.height).toBe(64);
+    expect(flat.height).toBe(56);
   });
 
   it("marks only the active destination as selected — from router state", () => {

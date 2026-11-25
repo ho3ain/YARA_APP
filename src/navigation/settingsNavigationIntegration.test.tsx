@@ -9,6 +9,7 @@ jest.mock("@react-native-async-storage/async-storage", () => jest.requireActual(
 jest.mock("uuid", () => ({ v4: () => "integration-test-id" }));
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => jest.requireActual("@/src/theme/light").lightTheme }));
 jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: 0 }) }));
+jest.mock("@/src/features/today/hooks/useReminders", () => ({ useTodayPendingCount: () => 0 }));
 
 jest.mock("./navigators/TodayStackNavigator", () => ({
   TodayStackNavigator: () => jest.requireActual("react").createElement(jest.requireActual("react-native").View, { testID: "today-home" }),

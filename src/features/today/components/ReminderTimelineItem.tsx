@@ -175,178 +175,259 @@ export function ReminderTimelineItem({
         },
       ]}
     >
-      <View style={styles.timeLine}>
-        <AppText variant="bodyMd" weight="bold" color="primary">
-          {toPersianDigits(time)}
-          {period ? ` ${period}` : ""}
-        </AppText>
-        {shownTime ? (
-          <AppText variant="captionSm" color="tertiary" align="right">
-            زمان ثبت
-          </AppText>
-        ) : null}
+      {/* 90% Section: Medication Information & Metadata */}
+      <View style={styles.infoSection}>
+        <View style={styles.medicationRow}>
+          {/* Medication Icon */}
+          <View style={styles.iconCircle}>
+            <AppIcon
+              name={entityIcon}
+              size={20}
+              color={theme.colors.action.primary}
+            />
+          </View>
+
+          {/* Medication Name & Dose/Unit underneath */}
+          <View style={styles.textContainer}>
+            <View style={styles.titleRow}>
+              <AppText
+                variant="bodyMd"
+                weight="bold"
+                color={isMissed ? "error" : "primary"}
+                numberOfLines={1}
+                style={styles.titleText}
+              >
+                {title}
+              </AppText>
+              {item.note && !isSnoozed && (
+                <AppIcon
+                  name="FileText"
+                  size={14}
+                  color={theme.colors.text.tertiary}
+                />
+              )}
+              <View style={styles.timeTag}>
+                <AppText variant="captionMd" color="secondary" weight="medium">
+                  {toPersianDigits(time)}
+                  {period ? ` ${period}` : ""}
+                </AppText>
+                {shownTime ? (
+                  <AppText variant="captionSm" color="tertiary">
+                    زمان ثبت
+                  </AppText>
+                ) : null}
+              </View>
+            </View>
+
+            {/* Dose and Unit placed underneath the name */}
+            {!!dose && !isMeasurement ? (
+              <AppText variant="captionMd" color="secondary">
+                {toPersianDigits(dose)}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Badges / Status row */}
+        {(inventory?.remainingCount !== undefined ||
+          effectiveSyncState ||
+          isCompleted ||
+          isSkipped ||
+          isMissed ||
+          isSnoozed) && (
+          <View style={styles.metaRow}>
+            {inventory && inventory.remainingCount !== undefined && (
+              <View style={styles.inventoryBadge}>
+                <AppIcon
+                  name="Package"
+                  size={12}
+                  color={
+                    inventory.remainingCount <= (inventory.refillThreshold ?? 5)
+                      ? theme.colors.status.warning
+                      : theme.colors.text.tertiary
+                  }
+                />
+                <AppText variant="captionSm" color="tertiary">
+                  {`موجودی: ${toPersianDigits(inventory.remainingCount)}`}
+                </AppText>
+              </View>
+            )}
+
+            {isCompleted && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="CircleCheck"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.success}
+                />
+                <AppText variant="captionMd" color="success">
+                  انجام شد
+                </AppText>
+              </View>
+            )}
+            {isSkipped && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="CircleSlash"
+                  size={theme.icons.sm}
+                  color={theme.colors.text.tertiary}
+                />
+                <AppText variant="captionMd" color="tertiary">
+                  رد شد
+                </AppText>
+              </View>
+            )}
+            {isMissed && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="TriangleAlert"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.error}
+                />
+                <AppText variant="captionMd" color="error">
+                  فراموش شد
+                </AppText>
+              </View>
+            )}
+            {isSnoozed && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="Clock"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.warning}
+                />
+                <AppText variant="captionMd" color="warning">
+                  به تعویق افتاده
+                </AppText>
+              </View>
+            )}
+
+            {effectiveSyncState === "queued" && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="CloudUpload"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.info}
+                />
+                <AppText variant="captionMd" color="secondary">
+                  ثبت شد؛ در انتظار همگام‌سازی
+                </AppText>
+              </View>
+            )}
+            {effectiveSyncState === "failed" && (
+              <View style={styles.statusPill}>
+                <AppIcon
+                  name="CloudOff"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.warning}
+                />
+                <AppText variant="captionMd" color="secondary">
+                  همگام‌سازی نشد؛ دوباره تلاش می‌کنیم
+                </AppText>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Secondary Action Buttons */}
+        {(isPending || isSnoozed) && !hideActions && onComplete && onSkip && (
+          <View style={styles.actions}>
+            {isLoadingAction ? (
+              <Spinner />
+            ) : (
+              <>
+                <Button
+                  title="رد کردن"
+                  variant="outline"
+                  size="sm"
+                  onPress={onSkip}
+                  style={styles.actionBtn}
+                />
+                <Button
+                  title={
+                    isMeasurement
+                      ? "ورود مقدار"
+                      : isActivity
+                        ? "ثبت فعالیت"
+                        : isSymptom
+                          ? "ثبت حال و علائم"
+                          : "مصرف کردم"
+                  }
+                  variant="primary"
+                  size="sm"
+                  onPress={onComplete}
+                  style={styles.actionBtn}
+                />
+              </>
+            )}
+          </View>
+        )}
       </View>
 
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <View style={styles.iconCircle}>
+      {/* 10% Section: Circular Quick-Action Target */}
+      <View style={styles.actionCircleSection}>
+        {(isPending || isSnoozed) && !hideActions && onComplete ? (
+          <Pressable
+            testID="quick-action-circle"
+            accessibilityRole="button"
+            accessibilityLabel={
+              isMeasurement
+                ? "ورود مقدار"
+                : isActivity
+                  ? "ثبت فعالیت"
+                  : isSymptom
+                    ? "ثبت حال و علائم"
+                    : "ثبت سریع مصرف دارو"
+            }
+            onPress={(e) => {
+              e.stopPropagation();
+              onComplete();
+            }}
+            style={({ pressed }) => [
+              styles.quickCircle,
+              pressed && {
+                opacity: 0.7,
+                backgroundColor: theme.colors.action.primarySoft,
+              },
+            ]}
+          >
+            {isLoadingAction ? (
+              <Spinner size="small" />
+            ) : (
               <AppIcon
-                name={entityIcon}
+                name="Check"
                 size={18}
                 color={theme.colors.action.primary}
               />
-            </View>
-            <AppText
-              variant="bodyMd"
-              weight="bold"
-              color={isMissed ? "error" : "primary"}
-            >
-              {title}
-            </AppText>
-          </View>
-          {item.note && !isSnoozed && (
+            )}
+          </Pressable>
+        ) : isCompleted ? (
+          <View style={[styles.quickCircle, styles.quickCircleCompleted]}>
             <AppIcon
-              name="FileText"
+              name="Check"
+              size={18}
+              color={theme.colors.status.success}
+            />
+          </View>
+        ) : isSkipped ? (
+          <View style={[styles.quickCircle, styles.quickCircleMuted]}>
+            <AppIcon
+              name="Minus"
               size={16}
               color={theme.colors.text.tertiary}
             />
-          )}
-        </View>
-
-        <View style={styles.metaRow}>
-          {!!dose && !isMeasurement && (
-            <AppText variant="captionMd" color="secondary">
-              {dose}
-            </AppText>
-          )}
-
-          {inventory && inventory.remainingCount !== undefined && (
-            <View style={styles.inventoryBadge}>
-              <AppIcon
-                name="Package"
-                size={12}
-                color={
-                  inventory.remainingCount <= (inventory.refillThreshold ?? 5)
-                    ? theme.colors.status.warning
-                    : theme.colors.text.tertiary
-                }
-              />
-              <AppText variant="captionSm" color="tertiary">
-                {`موجودی: ${toPersianDigits(inventory.remainingCount)}`}
-              </AppText>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.statusRow}>
-          {isCompleted && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="CircleCheck"
-                size={theme.icons.sm}
-                color={theme.colors.status.success}
-              />
-              <AppText variant="captionMd" color="success">
-                انجام شد
-              </AppText>
-            </View>
-          )}
-          {isSkipped && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="CircleSlash"
-                size={theme.icons.sm}
-                color={theme.colors.text.tertiary}
-              />
-              <AppText variant="captionMd" color="tertiary">
-                رد شد
-              </AppText>
-            </View>
-          )}
-          {isMissed && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="TriangleAlert"
-                size={theme.icons.sm}
-                color={theme.colors.status.error}
-              />
-              <AppText variant="captionMd" color="error">
-                فراموش شد
-              </AppText>
-            </View>
-          )}
-          {isSnoozed && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="Clock"
-                size={theme.icons.sm}
-                color={theme.colors.status.warning}
-              />
-              <AppText variant="captionMd" color="warning">
-                به تعویق افتاده
-              </AppText>
-            </View>
-          )}
-
-          {effectiveSyncState === "queued" && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="CloudUpload"
-                size={theme.icons.sm}
-                color={theme.colors.status.info}
-              />
-              <AppText variant="captionMd" color="secondary">
-                ثبت شد؛ در انتظار همگام‌سازی
-              </AppText>
-            </View>
-          )}
-          {effectiveSyncState === "failed" && (
-            <View style={styles.statusPill}>
-              <AppIcon
-                name="CloudOff"
-                size={theme.icons.sm}
-                color={theme.colors.status.warning}
-              />
-              <AppText variant="captionMd" color="secondary">
-                همگام‌سازی نشد؛ دوباره تلاش می‌کنیم
-              </AppText>
-            </View>
-          )}
-
-          {(isPending || isSnoozed) && !hideActions && onComplete && onSkip && (
-            <View style={styles.actions}>
-              {isLoadingAction ? (
-                <Spinner />
-              ) : (
-                <>
-                  <Button
-                    title="رد کردن"
-                    variant="outline"
-                    size="sm"
-                    onPress={onSkip}
-                    style={styles.actionBtn}
-                  />
-                  <Button
-                    title={
-                      isMeasurement
-                        ? "ورود مقدار"
-                        : isActivity
-                          ? "ثبت فعالیت"
-                          : isSymptom
-                            ? "ثبت حال و علائم"
-                            : "مصرف کردم"
-                    }
-                    variant="primary"
-                    size="sm"
-                    onPress={onComplete}
-                    style={styles.actionBtn}
-                  />
-                </>
-              )}
-            </View>
-          )}
-        </View>
+          </View>
+        ) : isMissed ? (
+          <View style={[styles.quickCircle, styles.quickCircleMissed]}>
+            <AppIcon
+              name="TriangleAlert"
+              size={16}
+              color={theme.colors.status.error}
+            />
+          </View>
+        ) : (
+          <View style={[styles.quickCircle, styles.quickCircleMuted]} />
+        )}
       </View>
     </Pressable>
   );
@@ -356,46 +437,53 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       flexDirection: "row-reverse",
-      padding: theme.spacing.lg,
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: theme.spacing.md,
       borderRadius: theme.radius.lg,
       borderWidth: 1,
-      marginBottom: theme.spacing.md,
+      marginBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
-    timeLine: {
-      width: 64,
-      alignItems: "center",
-      borderLeftWidth: 2,
-      borderLeftColor: theme.colors.border.secondary,
-      paddingStart: theme.spacing.md,
-      gap: theme.spacing.xxs,
-    },
-    content: {
+    infoSection: {
       flex: 1,
-      paddingEnd: theme.spacing.md,
+      gap: theme.spacing.xs,
     },
-    header: {
+    medicationRow: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: theme.spacing.xs,
+      gap: theme.spacing.sm,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textContainer: {
+      flex: 1,
+      gap: 2,
     },
     titleRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      justifyContent: "space-between",
+      gap: 6,
     },
-    iconCircle: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.colors.background.primary,
+    titleText: {
+      flexShrink: 1,
+    },
+    timeTag: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
+      gap: 4,
     },
     metaRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
+      gap: theme.spacing.sm,
       marginTop: 2,
     },
     inventoryBadge: {
@@ -407,23 +495,46 @@ const createStyles = (theme: AppTheme) =>
       paddingVertical: 2,
       borderRadius: theme.radius.xs,
     },
-    statusRow: {
-      marginTop: theme.spacing.md,
+    statusPill: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
+      gap: theme.spacing.xs,
     },
     actions: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
+      marginTop: theme.spacing.xs,
     },
     actionBtn: {
-      minHeight: 36,
+      minHeight: 34,
+      paddingHorizontal: theme.spacing.sm,
     },
-    statusPill: {
-      flexDirection: "row-reverse",
+    actionCircleSection: {
       alignItems: "center",
-      gap: theme.spacing.xs,
+      justifyContent: "center",
+      paddingStart: theme.spacing.xs,
+    },
+    quickCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.background.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    quickCircleCompleted: {
+      borderColor: theme.colors.status.success,
+      backgroundColor: theme.colors.status.successSoft,
+    },
+    quickCircleMuted: {
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.primary,
+    },
+    quickCircleMissed: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: theme.colors.status.warningSoft,
     },
   });

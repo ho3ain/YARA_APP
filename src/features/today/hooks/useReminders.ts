@@ -268,6 +268,14 @@ export function useTodayReminders(patientId?: string, date?: string) {
   return { ...query, data, hasPatientContext, refetch };
 }
 
+export function useTodayPendingCount(patientId?: string): number {
+  const { data: reminders = [] } = useTodayReminders(patientId);
+  return useMemo(
+    () => reminders.filter((r) => r.status !== "COMPLETED").length,
+    [reminders],
+  );
+}
+
 export function useReminderPerformance(patientId?: string, from?: string, to?: string) {
   const hasPatientContext = useRequestedPatientContext(patientId);
   const query = useQuery({

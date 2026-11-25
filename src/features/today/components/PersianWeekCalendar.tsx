@@ -18,8 +18,29 @@ import { toPersianDigits } from "@/src/lib/settings/format";
 
 const PERSIAN_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 /** Full day names for accessible labels (short letters are not self-explanatory to SR). */
-const PERSIAN_DAY_NAMES = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
-const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const PERSIAN_DAY_NAMES = [
+  "شنبه",
+  "یکشنبه",
+  "دوشنبه",
+  "سه‌شنبه",
+  "چهارشنبه",
+  "پنجشنبه",
+  "جمعه",
+];
+const MONTHS = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
 
 /** The middle page index — the strip always lives here at rest. */
 const CENTRE_PAGE = 1;
@@ -50,24 +71,11 @@ interface Props {
   onGoToToday: () => void;
 }
 
-/**
- * The day picker.
- *
- * Three weeks are laid out side by side in a native horizontal pager
- * (`pagingEnabled`), so the incoming week is visible WHILE the finger moves and
- * the snap is the platform's own — the previous hand-rolled gesture could be
- * cancelled by a few pixels of vertical drift and silently did nothing.
- *
- * At rest the pager sits on the middle page. When the reader pages, the parent
- * moves the selected date by ±7 days, the pages recompute around the new week,
- * and the pager returns to the middle with no animation: the pixels at the
- * middle are the same pixels that were just dragged in, so nothing jumps.
- *
- * The arrows page the same way for people who prefer a target to a gesture, and
- * screen readers keep `accessibilityActions`. The date caption above the strip
- * is the SELECTED day in full («۵ آبان ۱۴۰۵») — it follows every pick.
- */
-export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }: Props) {
+export function PersianWeekCalendar({
+  selectedDate,
+  onSelectDate,
+  onGoToToday,
+}: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -78,10 +86,21 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
   }, []);
   const isToday = sameDay(selectedDate, today);
 
-  const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate]);
+  const selectedWeekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate]);
+  const [viewingWeekStart, setViewingWeekStart] = useState<Date>(selectedWeekStart);
+
+  // Sync viewing week if selectedDate moves outside current viewing window
+  useEffect(() => {
+    setViewingWeekStart(selectedWeekStart);
+  }, [selectedWeekStart]);
+
   const pages = useMemo(
-    () => [addDays(weekStart, -7), weekStart, addDays(weekStart, 7)],
-    [weekStart],
+    () => [
+      addDays(viewingWeekStart, -7),
+      viewingWeekStart,
+      addDays(viewingWeekStart, 7),
+    ],
+    [viewingWeekStart],
   );
 
   const listRef = useRef<FlatList<Date>>(null);
@@ -92,20 +111,21 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
     setWidth((prev) => (prev === next ? prev : next));
   }, []);
 
-  // Recentre whenever the week (and therefore the page data) changes: the
-  // middle page is the truth, so the strip must rest on it again.
   useEffect(() => {
     if (width === 0) return;
-    listRef.current?.scrollToOffset({ offset: width * CENTRE_PAGE, animated: false });
-  }, [weekStart, width]);
+    listRef.current?.scrollToOffset({
+      offset: width * CENTRE_PAGE,
+      animated: false,
+    });
+  }, [viewingWeekStart, width]);
 
   const goPrevWeek = useCallback(() => {
-    onSelectDate(addDays(selectedDate, -7));
-  }, [selectedDate, onSelectDate]);
+    setViewingWeekStart((prev) => addDays(prev, -7));
+  }, []);
 
   const goNextWeek = useCallback(() => {
-    onSelectDate(addDays(selectedDate, 7));
-  }, [selectedDate, onSelectDate]);
+    setViewingWeekStart((prev) => addDays(prev, 7));
+  }, []);
 
   const handleMomentumEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -123,7 +143,7 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
     selectedDate.getMonth() + 1,
     selectedDate.getDate(),
   );
-  // «۵ آبان ۱۴۰۵» — the selected day, not just the month it belongs to.
+  // Full Persian date label
   const dateLabel = `${toPersianDigits(jalali.jd)} ${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
 
   const renderWeek = useCallback(
@@ -131,7 +151,11 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
       <View style={[styles.week, { width }]} testID="today-week-days">
         {Array.from({ length: 7 }).map((_, i) => {
           const date = addDays(item, i);
-          const day = toJalaali(date.getFullYear(), date.getMonth() + 1, date.getDate());
+          const day = toJalaali(
+            date.getFullYear(),
+            date.getMonth() + 1,
+            date.getDate(),
+          );
           const isSelected = sameDay(date, selectedDate);
           const isDateToday = sameDay(date, today);
 
@@ -144,24 +168,39 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
                 styles.dayCol,
-                isSelected && { backgroundColor: theme.colors.action.primary },
-                pressed && !isSelected && { opacity: theme.motion.pressed.opacity },
+                isSelected && styles.dayColSelected,
+                pressed && !isSelected && { opacity: 0.7 },
               ]}
             >
               <AppText
                 variant="captionSm"
+                weight={isSelected ? "bold" : "regular"}
                 color={isSelected ? "inverse" : "tertiary"}
                 style={styles.dayName}
               >
                 {PERSIAN_DAYS[i]}
               </AppText>
-              <AppText
-                variant="bodyMd"
-                weight="bold"
-                color={isSelected ? "inverse" : isDateToday ? "primary" : "secondary"}
+              <View
+                style={[
+                  styles.dayNumberBox,
+                  isSelected && styles.dayNumberBoxSelected,
+                  isDateToday && !isSelected && styles.dayNumberBoxToday,
+                ]}
               >
-                {toPersianDigits(day.jd)}
-              </AppText>
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  color={
+                    isSelected
+                      ? "inverse"
+                      : isDateToday
+                        ? "primary"
+                        : "secondary"
+                  }
+                >
+                  {toPersianDigits(day.jd)}
+                </AppText>
+              </View>
             </Pressable>
           );
         })}
@@ -173,39 +212,49 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
       today,
       onSelectDate,
       styles,
-      theme.colors.action.primary,
-      theme.motion.pressed.opacity,
     ],
   );
 
   return (
     <View style={styles.container} testID="today-day-picker">
-      {/* The selected date, in full — it follows every pick. */}
-      <AppText
-        variant="headingSm"
-        weight="bold"
-        align="center"
-        accessibilityRole="header"
-        testID="today-date-label"
-      >
-        {dateLabel}
-      </AppText>
+      {/* Date Header */}
+      <View style={styles.headerRow}>
+        <AppText
+          variant="headingSm"
+          weight="bold"
+          align="center"
+          accessibilityRole="header"
+          testID="today-date-label"
+        >
+          {dateLabel}
+        </AppText>
+      </View>
 
+      {/* Week Strip with Navigation Arrows */}
       <View style={styles.stripRow}>
+        {/* Next week arrow on the left in RTL */}
         <Pressable
-          onPress={goPrevWeek}
+          onPress={goNextWeek}
           style={({ pressed }) => [
             styles.arrow,
             pressed && { opacity: theme.motion.pressed.opacity },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="هفته قبل"
-          testID="today-week-prev"
+          accessibilityLabel="هفته بعد"
+          testID="today-week-next"
         >
-          <AppIcon name="ChevronRight" size={theme.icons.md} color={theme.colors.text.secondary} />
+          <AppIcon
+            name="ChevronLeft"
+            size={22}
+            color={theme.colors.text.secondary}
+          />
         </Pressable>
 
-        <View style={styles.pagerBox} onLayout={handleLayout} testID="today-week-pager">
+        <View
+          style={styles.pagerBox}
+          onLayout={handleLayout}
+          testID="today-week-pager"
+        >
           <FlatList
             ref={listRef}
             testID="today-week-strip"
@@ -216,10 +265,13 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item) => `week-${item.getTime()}`}
             renderItem={renderWeek}
-            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+            getItemLayout={(_, index) => ({
+              length: width,
+              offset: width * index,
+              index,
+            })}
             initialScrollIndex={CENTRE_PAGE}
             onMomentumScrollEnd={handleMomentumEnd}
-            // The strip pages; it never scrolls the screen it sits in.
             directionalLockEnabled
             accessibilityLabel={`هفتهٔ ${dateLabel}`}
             accessibilityActions={[
@@ -233,20 +285,26 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
           />
         </View>
 
+        {/* Prev week arrow on the right in RTL */}
         <Pressable
-          onPress={goNextWeek}
+          onPress={goPrevWeek}
           style={({ pressed }) => [
             styles.arrow,
             pressed && { opacity: theme.motion.pressed.opacity },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="هفته بعد"
-          testID="today-week-next"
+          accessibilityLabel="هفته قبل"
+          testID="today-week-prev"
         >
-          <AppIcon name="ChevronLeft" size={theme.icons.md} color={theme.colors.text.secondary} />
+          <AppIcon
+            name="ChevronRight"
+            size={22}
+            color={theme.colors.text.secondary}
+          />
         </Pressable>
       </View>
 
+      {/* Pure Text Button for "رفتن به امروز" without icon or container bg */}
       {!isToday ? (
         <View style={styles.footer}>
           <Pressable
@@ -255,16 +313,16 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
             accessibilityLabel="رفتن به امروز"
             testID="today-week-return"
             style={({ pressed }) => [
-              styles.todayButton,
-              pressed && { opacity: theme.motion.pressed.opacity },
+              styles.todayTextBtn,
+              pressed && { opacity: 0.6 },
             ]}
           >
-            <AppIcon
-              name="CalendarCheck"
-              size={theme.icons.sm}
-              color={theme.colors.action.primary}
-            />
-            <AppText variant="captionMd" color="primary" weight="medium">
+            <AppText
+              variant="bodyMd"
+              color="primary"
+              weight="bold"
+              style={styles.todayTextLabel}
+            >
               رفتن به امروز
             </AppText>
           </Pressable>
@@ -277,26 +335,30 @@ export function PersianWeekCalendar({ selectedDate, onSelectDate, onGoToToday }:
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
-      // Its own surface, so the picker reads as a distinct block against the
-      // page rather than as more of the body.
-      marginHorizontal: theme.spacing.lg,
-      marginTop: theme.spacing.md,
-      paddingVertical: theme.spacing.md,
-      paddingHorizontal: theme.spacing.sm,
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
+      width: "100%",
+      marginHorizontal: 0,
+      marginTop: 0,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xs,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
-      gap: theme.spacing.sm,
+      gap: theme.spacing.xs,
+    },
+    headerRow: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingTop: 2,
     },
     stripRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing.xxs,
+      width: "100%",
     },
     arrow: {
-      width: theme.accessibility.touchTarget - theme.spacing.md,
-      height: theme.accessibility.touchTarget,
+      width: 36,
+      height: 48,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -305,32 +367,54 @@ const createStyles = (theme: AppTheme) =>
       overflow: "hidden",
     },
     week: {
-      // Left → right regardless of the device's RTL flag (product decision),
-      // so Saturday is always the leftmost cell.
       flexDirection: "row",
       direction: "ltr",
-      alignItems: "stretch",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 2,
     },
     dayCol: {
       flex: 1,
       alignItems: "center",
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.lg,
+      justifyContent: "center",
+      paddingVertical: 6,
+      marginHorizontal: 2,
+      borderRadius: 14,
+    },
+    dayColSelected: {
+      backgroundColor: theme.colors.action.primary,
+      ...theme.shadows.xs,
     },
     dayName: {
-      marginBottom: theme.spacing.xxs,
+      marginBottom: 3,
+      fontSize: 11,
+    },
+    dayNumberBox: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dayNumberBoxSelected: {
+      backgroundColor: "transparent",
+    },
+    dayNumberBoxToday: {
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
     },
     footer: {
       alignItems: "center",
-      paddingTop: theme.spacing.xxs,
+      paddingVertical: 2,
     },
-    todayButton: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.xxs,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.action.primarySoft,
+    todayTextBtn: {
+      paddingVertical: 4,
+      paddingHorizontal: 12,
+      backgroundColor: "transparent",
+    },
+    todayTextLabel: {
+      fontSize: 14,
+      color: theme.colors.action.primary,
+      textDecorationLine: "underline",
     },
   });
