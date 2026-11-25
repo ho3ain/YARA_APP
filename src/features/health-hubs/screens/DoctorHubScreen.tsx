@@ -6,7 +6,6 @@ import {
   StyleSheet,
   View,
   Animated,
-  Dimensions,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
@@ -22,18 +21,17 @@ import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { SearchField } from "@/src/components/ui/SearchField";
 import { useProfessionalDirectory } from "@/src/features/professionals/hooks";
-import { ProfessionalAvatar } from "@/src/features/professionals/components/ProfessionalAvatar";
 import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import type { HealthHubsStackParamList } from "@/src/navigation/types";
-import { DOCTOR_ACTIONS, DOCTOR_SECTIONS, MEDICAL_SERVICES } from "../catalog";
+import { DOCTOR_ACTIONS, DOCTOR_SECTIONS } from "../catalog";
 import {
   useDebouncedText,
   useHubIdentity,
   useDoctorSearch,
   useRecentDoctorProfiles,
 } from "../hooks";
-import { openDoctorArea, openHubAction, openHubProfile } from "../navigation";
+import { openHubAction, openHubProfile } from "../navigation";
 import { HubFilters, type AppliedHubFilters } from "../components/HubFilters";
 import {
   CampaignCard,
@@ -49,7 +47,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ForYouHubSection } from "@/src/features/for-you/components/ForYouHubSection";
 import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
 import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
-import { toPersianDigits } from "@/src/utils/digits";
+import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
+import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryRow";
 
 type CareStateKind = "action_required" | "doctor_pending" | "in_progress";
 
@@ -309,12 +308,11 @@ function DoctorHubBody({ navigation }: Props) {
   ];
 
   const content: Record<string, React.ReactNode> = {
-    // 1. Hero Box + Care Continuation Box immediately below
+    // 1 & 2: Dedicated Search Section (Hero Box, Care Continuation, and Doctor Search/Filters)
     search: (
       <View style={s.stack}>
         {/* Requirement 1: First Box - Glossy, Full Width, Centered White Title, 2 Full-Width Stacked Buttons */}
         <View style={localStyles.heroGlossyContainer}>
-          {/* Subtle glossy glass shine reflection */}
           <View style={localStyles.heroShineOverlay} />
 
           <AppText
@@ -368,7 +366,7 @@ function DoctorHubBody({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Requirement 2: Second Box - Care Continuation right below Hero without H1 header */}
+        {/* Requirement 2: Care Continuation right below Hero without H1 header */}
         {resumeCase && (
           <Pressable
             onPress={() =>
@@ -451,10 +449,79 @@ function DoctorHubBody({ navigation }: Props) {
             </View>
           </Pressable>
         )}
+
+        {/* Dedicated Search & Filter Bar (Requirement 2: Separated from Leaderboard) */}
+        <View style={localStyles.searchSectionBox}>
+          <SearchField
+            appearance="hub"
+            inputSize="sm"
+            testID="hub-search"
+            accessibilityLabel="جست‌وجوی پزشک یا تخصص"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="نام پزشک، تخصص، یا شهر فعالیت..."
+            maxLength={100}
+            returnKeyType="search"
+          />
+
+          <HubFilters
+            key={JSON.stringify(filters)}
+            kind="doctor"
+            value={filters}
+            onChange={setFilters}
+            open={sheet}
+            onOpen={() => setSheet(true)}
+            onClose={() => setSheet(false)}
+          />
+
+          {hasSearch ? (
+            results.isPending ? (
+              <HubSkeleton />
+            ) : results.isError ? (
+              <HubFailure retry={() => void results.refetch()} />
+            ) : doctors.length ? (
+              <View style={s.stack}>
+                {doctors.map((profile) => (
+                  <ProfessionalPreviewCard
+                    key={profile.id}
+                    profile={profile}
+                    onPress={() => openHubProfile(profile.id)}
+                  />
+                ))}
+                {results.hasNextPage ? (
+                  <Button
+                    title="نتایج بیشتر"
+                    variant="outline"
+                    loading={results.isFetchingNextPage}
+                    onPress={() => void results.fetchNextPage()}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <HubEmpty
+                title="پزشکی با این مشخصات پیدا نشد"
+                message="عبارت یا فیلترها را تغییر دهید."
+                label="پاک کردن جست‌وجو و فیلترها"
+                onPress={() => {
+                  setSearch("");
+                  setFilters({});
+                }}
+              />
+            )
+          ) : (
+            <Button
+              title="مشاهدهٔ همهٔ پزشکان"
+              variant="ghost"
+              size="sm"
+              style={s.elevatedControl}
+              onPress={() => openHubAction("doctorDirectory")}
+            />
+          )}
+        </View>
       </View>
     ),
 
-    // 3. Quick Actions - Compact padding, larger icons, no sub-label
+    // Requirement 1: Quick Actions - No icon background, compact padding, larger icon
     quickActions: (
       <View style={localStyles.compactQuickGrid}>
         {DOCTOR_ACTIONS.map((item) => {
@@ -481,15 +548,11 @@ function DoctorHubBody({ navigation }: Props) {
                 pressed && !isSecondOpinion && { opacity: 0.8 },
               ]}
             >
-              <View
-                style={[
-                  localStyles.quickIconWrap,
-                  { backgroundColor: theme.colors.action.primarySoft },
-                ]}
-              >
+              {/* Direct Transparent Icon without Background Box */}
+              <View style={localStyles.quickIconDirect}>
                 <AppIcon
                   name={item.icon}
-                  size={28}
+                  size={32}
                   color={
                     isSecondOpinion
                       ? theme.colors.text.tertiary
@@ -512,7 +575,7 @@ function DoctorHubBody({ navigation }: Props) {
       </View>
     ),
 
-    // 3-B. For-You Section - Paging Carousel with Indicators
+    // For-You Section - Paging Carousel with Indicators
     personalized: (
       <View style={s.stack}>
         <ForYouHubSection
@@ -527,10 +590,10 @@ function DoctorHubBody({ navigation }: Props) {
       </View>
     ),
 
-    // 8. Health Campaigns
+    // Health Campaigns
     sponsored: <CampaignCard kind="doctor" />,
 
-    // 4. Three Main Medical Services - No border, R-to-L gradient, no icon bg, larger bold title, 3 distinct colors
+    // Three Main Medical Services - No border, R-to-L gradient, no icon bg, larger bold title, 3 distinct colors
     services: (
       <View style={localStyles.servicesStack}>
         {serviceConfigs.map((service) => (
@@ -592,7 +655,7 @@ function DoctorHubBody({ navigation }: Props) {
       </View>
     ),
 
-    // 5. Doctors Directory & Table Showcase - Distinct background, centered tabs, luxury active state, slide animation
+    // Requirements 2 & 4: Doctors Showcase / Leaderboard without "جدول پزشکان" label and separated from search
     leaderboard: (
       <View
         style={[
@@ -606,17 +669,6 @@ function DoctorHubBody({ navigation }: Props) {
           },
         ]}
       >
-        <View style={localStyles.tableHeaderRow}>
-          <AppIcon
-            name="Stethoscope"
-            size={20}
-            color={theme.colors.action.primary}
-          />
-          <AppText variant="headingSm" weight="bold" color="primary">
-            جدول و جست‌وجوی پزشکان
-          </AppText>
-        </View>
-
         {/* Tab Pills with Centered Text */}
         <ScrollView
           horizontal
@@ -662,94 +714,33 @@ function DoctorHubBody({ navigation }: Props) {
           })}
         </ScrollView>
 
-        {/* Search & Filter Bar */}
-        <View style={localStyles.tableSearchBox}>
-          <SearchField
-            appearance="hub"
-            inputSize="sm"
-            testID="hub-search"
-            accessibilityLabel="جست‌وجوی پزشک یا تخصص"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="نام پزشک، تخصص، یا شهر فعالیت..."
-            maxLength={100}
-            returnKeyType="search"
-          />
-
-          <HubFilters
-            key={JSON.stringify(filters)}
-            kind="doctor"
-            value={filters}
-            onChange={setFilters}
-            open={sheet}
-            onOpen={() => setSheet(true)}
-            onClose={() => setSheet(false)}
-          />
-        </View>
-
-        {/* Animated Table Content */}
+        {/* Animated Showcase Content */}
         <Animated.View
           style={[
             s.stack,
             { transform: [{ translateX: tableSlideAnim }] },
           ]}
         >
-          {hasSearch ? (
-            results.isPending ? (
-              <HubSkeleton />
-            ) : results.isError ? (
-              <HubFailure retry={() => void results.refetch()} />
-            ) : doctors.length ? (
-              <View style={s.stack}>
-                {doctors.map((profile) => (
-                  <ProfessionalPreviewCard
-                    key={profile.id}
-                    profile={profile}
-                    onPress={() => openHubProfile(profile.id)}
-                  />
-                ))}
-                {results.hasNextPage ? (
-                  <Button
-                    title="نتایج بیشتر"
-                    variant="outline"
-                    loading={results.isFetchingNextPage}
-                    onPress={() => void results.fetchNextPage()}
-                  />
-                ) : null}
-              </View>
-            ) : (
-              <HubEmpty
-                title="پزشکی با این مشخصات پیدا نشد"
-                message="عبارت یا فیلترها را تغییر دهید."
-                label="پاک کردن جست‌وجو و فیلترها"
-                onPress={() => {
-                  setSearch("");
-                  setFilters({});
-                }}
+          <View style={s.stack}>
+            {publicDoctors.slice(0, 4).map((profile) => (
+              <ProfessionalPreviewCard
+                key={profile.id}
+                profile={profile}
+                onPress={() => openHubProfile(profile.id)}
               />
-            )
-          ) : (
-            <View style={s.stack}>
-              {publicDoctors.slice(0, 4).map((profile) => (
-                <ProfessionalPreviewCard
-                  key={profile.id}
-                  profile={profile}
-                  onPress={() => openHubProfile(profile.id)}
-                />
-              ))}
-              <Button
-                title="مشاهدهٔ همهٔ پزشکان"
-                variant="outline"
-                size="sm"
-                onPress={() => openHubAction("doctorDirectory")}
-              />
-            </View>
-          )}
+            ))}
+            <Button
+              title="مشاهدهٔ همهٔ پزشکان"
+              variant="outline"
+              size="sm"
+              onPress={() => openHubAction("doctorDirectory")}
+            />
+          </View>
         </Animated.View>
       </View>
     ),
 
-    // 6. Removed Sections (Clean Empty Render)
+    // Removed Sections (Clean Empty Render)
     featured: null,
     specialties: null,
     trusted: null,
@@ -778,7 +769,7 @@ function DoctorHubBody({ navigation }: Props) {
     continue: null,
     appointments: null,
 
-    // 8. Health Campaigns
+    // Health Campaigns
     campaigns: (
       <HubEmpty
         icon="HeartHandshake"
@@ -789,204 +780,45 @@ function DoctorHubBody({ navigation }: Props) {
 
     reviews: null,
 
-    // 7. User Action Cards (Profile Style)
+    // Requirement 3: User Action Section matched 1:1 with ProfileEntryRow & ProfileGroup
     consultations: (
-      <View
-        style={[
-          localStyles.userHubSectionCard,
-          {
-            backgroundColor: theme.colors.background.surface,
-            borderColor: theme.colors.border.secondary,
-            ...theme.shadows.xs,
-          },
-        ]}
-      >
-        <View style={localStyles.userHubHeader}>
-          <AppIcon
-            name="User"
-            size={18}
-            color={theme.colors.action.primary}
+      <View style={s.stack}>
+        <ProfileGroup title="سوابق و بخش اختصاصی شما">
+          <ProfileEntryRow
+            icon="MessagesSquare"
+            title="پرونده‌ها و مشاوره‌های من"
+            subtitle="مشاهده سوابق و پیام‌های مشاوره‌های قبلی"
+            onPress={() => openHubAction("consultations")}
           />
-          <AppText variant="labelMd" weight="bold" color="primary">
-            سوابق و بخش اختصاصی شما
-          </AppText>
-        </View>
-
-        {/* 1. My Consultations */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openHubAction("consultations")}
-          style={({ pressed }) => [
-            localStyles.userActionRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <View
-            style={[
-              localStyles.userActionIconWrap,
-              { backgroundColor: theme.colors.action.primarySoft },
-            ]}
-          >
-            <AppIcon
-              name="MessagesSquare"
-              size={18}
-              color={theme.colors.action.primary}
-            />
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="bodyMd" weight="bold" align="right">
-              پرونده‌ها و مشاوره‌های من
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="right">
-              مشاهده سوابق و پیام‌های مشاوره‌های قبلی
-            </AppText>
-          </View>
-          <AppIcon
-            name="ChevronLeft"
-            size={18}
-            color={theme.colors.text.tertiary}
+          <ProfileEntryRow
+            icon="CalendarDays"
+            title="نوبت‌های رزرو شده من"
+            subtitle="مدیریت و پیگیری زمان نوبت‌های حضوری"
+            onPress={() => openHubAction("doctorBooking")}
           />
-        </Pressable>
-
-        <View style={localStyles.userDivider} />
-
-        {/* 2. My Booked Appointments */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openHubAction("doctorBooking")}
-          style={({ pressed }) => [
-            localStyles.userActionRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <View
-            style={[
-              localStyles.userActionIconWrap,
-              { backgroundColor: "#EFF6FF" },
-            ]}
-          >
-            <AppIcon name="CalendarDays" size={18} color="#2563EB" />
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="bodyMd" weight="bold" align="right">
-              نوبت‌های رزرو شده من
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="right">
-              مدیریت و پیگیری زمان نوبت‌های حضوری
-            </AppText>
-          </View>
-          <AppIcon
-            name="ChevronLeft"
-            size={18}
-            color={theme.colors.text.tertiary}
+          <ProfileEntryRow
+            icon="FileCheck2"
+            title="نسخه‌ها و پرونده دارویی من"
+            subtitle="مشاهده نسخه‌های الکترونیک ثبت‌شده برای شما"
+            onPress={() =>
+              navigationRef.navigate(Routes.Tabs.Treatment, {
+                screen: Routes.Treatment.Home,
+              })
+            }
           />
-        </Pressable>
-
-        <View style={localStyles.userDivider} />
-
-        {/* 3. Electronic Prescriptions */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            navigationRef.navigate(Routes.Tabs.Treatment, {
-              screen: Routes.Treatment.Home,
-            })
-          }
-          style={({ pressed }) => [
-            localStyles.userActionRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <View
-            style={[
-              localStyles.userActionIconWrap,
-              { backgroundColor: "#ECFDF5" },
-            ]}
-          >
-            <AppIcon name="FileCheck2" size={18} color="#059669" />
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="bodyMd" weight="bold" align="right">
-              نسخه‌ها و پرونده دارویی من
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="right">
-              مشاهده نسخه‌های الکترونیک ثبت‌شده برای شما
-            </AppText>
-          </View>
-          <AppIcon
-            name="ChevronLeft"
-            size={18}
-            color={theme.colors.text.tertiary}
+          <ProfileEntryRow
+            icon="Bookmark"
+            title="پزشکان ذخیره‌شده و تیم مراقبت من"
+            subtitle="دسترسی سریع به پزشکان منتخب و معتمد"
+            onPress={() => openHubAction("doctorDirectory")}
           />
-        </Pressable>
-
-        <View style={localStyles.userDivider} />
-
-        {/* 4. Saved Doctors */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openHubAction("doctorDirectory")}
-          style={({ pressed }) => [
-            localStyles.userActionRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <View
-            style={[
-              localStyles.userActionIconWrap,
-              { backgroundColor: "#F3E8FF" },
-            ]}
-          >
-            <AppIcon name="Bookmark" size={18} color="#7E22CE" />
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="bodyMd" weight="bold" align="right">
-              پزشکان ذخیره‌شده و تیم مراقبت من
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="right">
-              دسترسی سریع به پزشکان منتخب و معتمد
-            </AppText>
-          </View>
-          <AppIcon
-            name="ChevronLeft"
-            size={18}
-            color={theme.colors.text.tertiary}
+          <ProfileEntryRow
+            icon="FlaskConical"
+            title="مدارک پزشکی و نتایج آزمایش"
+            subtitle="سوابق و پرونده‌های ارسالی برای بررسی"
+            onPress={() => openHubAction("doctorLab")}
           />
-        </Pressable>
-
-        <View style={localStyles.userDivider} />
-
-        {/* 5. Medical Lab Records */}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => openHubAction("doctorLab")}
-          style={({ pressed }) => [
-            localStyles.userActionRow,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <View
-            style={[
-              localStyles.userActionIconWrap,
-              { backgroundColor: "#FFFBEB" },
-            ]}
-          >
-            <AppIcon name="FlaskConical" size={18} color="#D97706" />
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="bodyMd" weight="bold" align="right">
-              مدارک پزشکی و نتایج آزمایش
-            </AppText>
-            <AppText variant="captionSm" color="secondary" align="right">
-              سوابق و پرونده‌های ارسالی برای بررسی
-            </AppText>
-          </View>
-          <AppIcon
-            name="ChevronLeft"
-            size={18}
-            color={theme.colors.text.tertiary}
-          />
-        </Pressable>
+        </ProfileGroup>
       </View>
     ),
   };
@@ -1024,7 +856,7 @@ function DoctorHubBody({ navigation }: Props) {
 }
 
 const localStyles = StyleSheet.create({
-  // Requirement 1: Glossy, full-width Hero Box
+  // Hero Box
   heroGlossyContainer: {
     width: "100%",
     backgroundColor: "#0F766E",
@@ -1091,7 +923,7 @@ const localStyles = StyleSheet.create({
     borderRadius: 14,
   },
 
-  // Requirement 2: Care Continuation Card
+  // Care Continuation Card
   continuationCard: {
     borderRadius: 18,
     padding: 14,
@@ -1126,7 +958,14 @@ const localStyles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Requirement 3: Compact Quick Actions (no sublabel, reduced padding, larger icon)
+  // Search Section Box
+  searchSectionBox: {
+    width: "100%",
+    gap: 10,
+    marginTop: 6,
+  },
+
+  // Quick Actions without Icon Background
   compactQuickGrid: {
     flexDirection: "row-reverse",
     flexWrap: "wrap",
@@ -1137,26 +976,26 @@ const localStyles = StyleSheet.create({
     width: "48.5%",
     borderRadius: 16,
     borderWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 10,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     minHeight: 96,
   },
-  quickIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+  quickIconDirect: {
+    width: 38,
+    height: 38,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "transparent",
   },
   quickTitleText: {
     fontSize: 13,
     lineHeight: 18,
   },
 
-  // Requirement 4: Three Medical Service Cards
+  // Three Medical Service Cards
   servicesStack: {
     width: "100%",
     gap: 10,
@@ -1182,18 +1021,13 @@ const localStyles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // Requirement 5: Distinct Doctors Table Section
+  // Doctors Table Section
   doctorsTableContainer: {
     width: "100%",
     borderRadius: 20,
     borderWidth: 1,
     padding: 16,
     gap: 14,
-  },
-  tableHeaderRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 8,
   },
   rankTabsRail: {
     flexDirection: "row-reverse",
@@ -1217,42 +1051,5 @@ const localStyles = StyleSheet.create({
   },
   rankTabPillInactive: {
     borderWidth: 1,
-  },
-  tableSearchBox: {
-    width: "100%",
-    gap: 8,
-  },
-
-  // Requirement 7: Profile-style User History & Action Cards
-  userHubSectionCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  userHubHeader: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 4,
-  },
-  userActionRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 4,
-  },
-  userActionIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  userDivider: {
-    height: 1,
-    backgroundColor: "rgba(148, 163, 184, 0.12)",
-    marginVertical: 2,
   },
 });
