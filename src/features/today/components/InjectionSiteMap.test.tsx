@@ -18,7 +18,7 @@ describe("InjectionSiteMap Component", () => {
     render(<InjectionSiteMap />);
     expect(screen.getByText("نمای روبرو (جلو)")).toBeTruthy();
     expect(screen.getByText("نمای پشت")).toBeTruthy();
-    expect(screen.getByText("راهنمای چرخش محل تزریق:")).toBeTruthy();
+    expect(screen.getByText("راهنمای سابقه محل تزریق:")).toBeTruthy();
   });
 
   it("switches between front view and back view", () => {

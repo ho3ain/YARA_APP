@@ -27,7 +27,7 @@ describe("Injection Site Tracking & Age Calculation", () => {
     expect(res5.category).toBe("recent");
     expect(res5.daysAgo).toBe(5);
     expect(getSiteCategoryColor(res5.category)).toBe("#EF4444");
-    expect(getSiteCategoryLabel(res5.category)).toContain("استراحت دهید");
+    expect(getSiteCategoryLabel(res5.category)).toBe("کمتر از ۱۴ روز پیش");
 
     // 13 days ago (< 14 days)
     const injected13DaysAgo = new Date(
@@ -85,7 +85,7 @@ describe("Injection Site Tracking & Age Calculation", () => {
     expect(res60.category).toBe("rested");
     expect(res60.daysAgo).toBe(60);
     expect(getSiteCategoryColor(res60.category)).toBe("#22C55E");
-    expect(getSiteCategoryLabel(res60.category)).toContain("مناسب تزریق");
+    expect(getSiteCategoryLabel(res60.category)).toBe("بیش از ۸ هفته پیش");
   });
 
   it("verifies all front and back anatomical site definitions exist with valid coordinates", () => {

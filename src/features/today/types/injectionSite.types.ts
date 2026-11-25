@@ -279,16 +279,16 @@ export function getSiteCategoryColor(category: InjectionSiteAgeCategory): string
 export function getSiteCategoryLabel(category: InjectionSiteAgeCategory): string {
   switch (category) {
     case "recent":
-      return "کمتر از ۱۴ روز (استراحت دهید)";
+      return "کمتر از ۱۴ روز پیش";
     case "medium":
       return "۱۴ تا ۲۱ روز پیش";
     case "older":
       return "۳ تا ۸ هفته پیش";
     case "rested":
-      return "بیش از ۸ هفته پیش (مناسب تزریق)";
+      return "بیش از ۸ هفته پیش";
     case "none":
     default:
-      return "بدون سابقه تزریق (آمادهٔ استفاده)";
+      return "بدون سابقه ثبت‌شده";
   }
 }
 

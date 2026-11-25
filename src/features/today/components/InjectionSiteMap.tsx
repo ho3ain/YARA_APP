@@ -307,19 +307,19 @@ export function InjectionSiteMap({
       {/* Legend & Rotation Guide */}
       <View style={styles.legendContainer}>
         <AppText variant="captionSm" weight="bold" color="secondary" style={styles.legendTitle}>
-          راهنمای چرخش محل تزریق:
+          راهنمای سابقه محل تزریق:
         </AppText>
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: "#EF4444" }]} />
             <AppText variant="captionSm" color="secondary">
-              کمتر از ۱۴ روز (استراحت)
+              کمتر از ۱۴ روز پیش
             </AppText>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: "#F97316" }]} />
             <AppText variant="captionSm" color="secondary">
-              ۱۴ تا ۲۱ روز
+              ۱۴ تا ۲۱ روز پیش
             </AppText>
           </View>
         </View>
@@ -327,13 +327,13 @@ export function InjectionSiteMap({
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: "#EAB308" }]} />
             <AppText variant="captionSm" color="secondary">
-              ۳ تا ۸ هفته
+              ۳ تا ۸ هفته پیش
             </AppText>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: "#22C55E" }]} />
             <AppText variant="captionSm" color="secondary">
-              بیش از ۸ هفته (مناسب)
+              بیش از ۸ هفته پیش
             </AppText>
           </View>
         </View>
@@ -341,7 +341,7 @@ export function InjectionSiteMap({
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: "#9CA3AF" }]} />
             <AppText variant="captionSm" color="secondary">
-              بدون سابقه (آماده)
+              بدون سابقه ثبت‌شده
             </AppText>
           </View>
           <View style={styles.legendItem}>
