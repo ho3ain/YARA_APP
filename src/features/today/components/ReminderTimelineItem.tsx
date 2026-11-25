@@ -36,6 +36,7 @@ interface Props {
   onSkip?: () => void;
   isLoadingAction?: boolean;
   hideActions?: boolean;
+  hideTime?: boolean;
   syncState?: RowSyncState;
 }
 
@@ -46,6 +47,7 @@ export function ReminderTimelineItem({
   onSkip,
   isLoadingAction,
   hideActions,
+  hideTime = false,
   syncState,
 }: Props) {
   const theme = useAppTheme();
@@ -165,6 +167,8 @@ export function ReminderTimelineItem({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`مشاهده جزئیات ${title}`}
       style={({ pressed }) => [
         styles.container,
         {
@@ -175,7 +179,6 @@ export function ReminderTimelineItem({
         },
       ]}
     >
-      {/* 90% Section: Medication Information & Metadata */}
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
           {/* Medication Icon */}
@@ -206,17 +209,19 @@ export function ReminderTimelineItem({
                   color={theme.colors.text.tertiary}
                 />
               )}
-              <View style={styles.timeTag}>
-                <AppText variant="captionMd" color="secondary" weight="medium">
-                  {toPersianDigits(time)}
-                  {period ? ` ${period}` : ""}
-                </AppText>
-                {shownTime ? (
-                  <AppText variant="captionSm" color="tertiary">
-                    زمان ثبت
+              {!hideTime ? (
+                <View style={styles.timeTag}>
+                  <AppText variant="captionMd" color="secondary" weight="medium">
+                    {toPersianDigits(time)}
+                    {period ? ` ${period}` : ""}
                   </AppText>
-                ) : null}
-              </View>
+                  {shownTime ? (
+                    <AppText variant="captionSm" color="tertiary">
+                      زمان ثبت
+                    </AppText>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
 
             {/* Dose and Unit placed underneath the name */}
@@ -363,72 +368,6 @@ export function ReminderTimelineItem({
           </View>
         )}
       </View>
-
-      {/* 10% Section: Circular Quick-Action Target */}
-      <View style={styles.actionCircleSection}>
-        {(isPending || isSnoozed) && !hideActions && onComplete ? (
-          <Pressable
-            testID="quick-action-circle"
-            accessibilityRole="button"
-            accessibilityLabel={
-              isMeasurement
-                ? "ورود مقدار"
-                : isActivity
-                  ? "ثبت فعالیت"
-                  : isSymptom
-                    ? "ثبت حال و علائم"
-                    : "ثبت سریع مصرف دارو"
-            }
-            onPress={(e) => {
-              e.stopPropagation();
-              onComplete();
-            }}
-            style={({ pressed }) => [
-              styles.quickCircle,
-              pressed && {
-                opacity: 0.7,
-                backgroundColor: theme.colors.action.primarySoft,
-              },
-            ]}
-          >
-            {isLoadingAction ? (
-              <Spinner size="small" />
-            ) : (
-              <AppIcon
-                name="Check"
-                size={18}
-                color={theme.colors.action.primary}
-              />
-            )}
-          </Pressable>
-        ) : isCompleted ? (
-          <View style={[styles.quickCircle, styles.quickCircleCompleted]}>
-            <AppIcon
-              name="Check"
-              size={18}
-              color={theme.colors.status.success}
-            />
-          </View>
-        ) : isSkipped ? (
-          <View style={[styles.quickCircle, styles.quickCircleMuted]}>
-            <AppIcon
-              name="Minus"
-              size={16}
-              color={theme.colors.text.tertiary}
-            />
-          </View>
-        ) : isMissed ? (
-          <View style={[styles.quickCircle, styles.quickCircleMissed]}>
-            <AppIcon
-              name="TriangleAlert"
-              size={16}
-              color={theme.colors.status.error}
-            />
-          </View>
-        ) : (
-          <View style={[styles.quickCircle, styles.quickCircleMuted]} />
-        )}
-      </View>
     </Pressable>
   );
 }
@@ -442,8 +381,7 @@ const createStyles = (theme: AppTheme) =>
       padding: theme.spacing.md,
       borderRadius: theme.radius.lg,
       borderWidth: 1,
-      marginBottom: theme.spacing.sm,
-      gap: theme.spacing.sm,
+      width: "100%",
     },
     infoSection: {
       flex: 1,
@@ -509,32 +447,5 @@ const createStyles = (theme: AppTheme) =>
     actionBtn: {
       minHeight: 34,
       paddingHorizontal: theme.spacing.sm,
-    },
-    actionCircleSection: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingStart: theme.spacing.xs,
-    },
-    quickCircle: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      borderWidth: 1.5,
-      borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.background.surface,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    quickCircleCompleted: {
-      borderColor: theme.colors.status.success,
-      backgroundColor: theme.colors.status.successSoft,
-    },
-    quickCircleMuted: {
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.primary,
-    },
-    quickCircleMissed: {
-      borderColor: theme.colors.status.error,
-      backgroundColor: theme.colors.status.warningSoft,
     },
   });

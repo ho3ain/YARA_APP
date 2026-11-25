@@ -283,7 +283,6 @@ export function TodayScreen() {
         deviceIs24Hour: deviceIs24Hour(),
       });
       const formatted = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
-      const label = `ساعت ${formatted}`;
       const key = formatted;
 
       const lastGroup = groups[groups.length - 1];
@@ -292,7 +291,7 @@ export function TodayScreen() {
       } else {
         groups.push({
           timeKey: key,
-          timeLabel: label,
+          timeLabel: formatted,
           items: [item],
         });
       }
@@ -529,48 +528,57 @@ export function TodayScreen() {
 
                     {showCompleted &&
                       completedReminders.map((r) => (
-                        <ReminderTimelineItem
-                          key={r.occurrence_id}
-                          item={r}
-                          onPress={() =>
-                            navigation.navigate(Routes.Today.ReminderDetail, {
-                              occurrenceId: r.occurrence_id,
-                            })
-                          }
-                          syncState={syncStateFor(r.occurrence_id)}
-                        />
+                        <View
+                          key={`completed-row-${r.occurrence_id}`}
+                          style={styles.medicationRowContainer}
+                        >
+                          <View style={styles.medicationCardWrapper}>
+                            <ReminderTimelineItem
+                              item={r}
+                              hideTime={true}
+                              onPress={() =>
+                                navigation.navigate(Routes.Today.ReminderDetail, {
+                                  occurrenceId: r.occurrence_id,
+                                })
+                              }
+                              syncState={syncStateFor(r.occurrence_id)}
+                            />
+                          </View>
+                          <View
+                            style={[
+                              styles.quickCircleBtn,
+                              styles.quickCircleCompleted,
+                            ]}
+                          >
+                            <AppIcon name="Check" size={20} color="#FFFFFF" />
+                          </View>
+                        </View>
                       ))}
                   </View>
                 )}
 
                 {groupedPendingReminders.map((group) => (
                   <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
+                    {/* Clean black time section label, no icon, no background */}
                     <View
                       style={styles.timeSectionHeader}
                       testID={`time-section-${group.timeKey}`}
                     >
-                      <View style={styles.timeBadge}>
-                        <AppIcon
-                          name="Clock"
-                          size={13}
-                          color={theme.colors.action.primary}
-                        />
-                        <AppText variant="captionMd" weight="bold" color="primary">
-                          {group.timeLabel}
-                        </AppText>
-                      </View>
-                      <View style={styles.timeSectionLine} />
+                      <AppText
+                        variant="bodyMd"
+                        weight="bold"
+                        style={styles.timeLabelText}
+                      >
+                        {group.timeLabel}
+                      </AppText>
                     </View>
 
                     {group.items.map((r) => {
-                      // B2 (§41) — swipe shortcut for the row's own primary action.
-                      // NOT the only path: the row keeps its «انجامش دادم»/«رد کردن»
-                      // buttons (B2's non-gesture alternative rule). Past days stay
-                      // read-only (PD-05) — no swipe wrapper AT ALL there: a swipe
-                      // panel over a row whose buttons are hidden would be a trap.
+                      const isCompleted = r.status === "COMPLETED";
                       const row = (
                         <ReminderTimelineItem
                           item={r}
+                          hideTime={true}
                           onPress={() =>
                             navigation.navigate(Routes.Today.ReminderDetail, {
                               occurrenceId: r.occurrence_id,
@@ -592,25 +600,59 @@ export function TodayScreen() {
                           hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
                         />
                       );
-                      if (isPast)
-                        return (
-                          <View key={`row-${r.occurrence_id}`}>{row}</View>
-                        );
+
                       return (
-                        <SwipeActionRow
-                          key={`swipe-${r.occurrence_id}`}
-                          action={{
-                            key: `complete-${r.occurrence_id}`,
-                            label: "انجامش دادم",
-                            icon: "Check",
-                            disabled:
-                              completeMutation.isPending ||
-                              skipMutation.isPending,
-                            onPress: () => handleComplete(r.occurrence_id),
-                          }}
+                        <View
+                          key={`row-${r.occurrence_id}`}
+                          style={styles.medicationRowContainer}
                         >
-                          {row}
-                        </SwipeActionRow>
+                          {/* 90% Card Box */}
+                          <View style={styles.medicationCardWrapper}>
+                            {row}
+                          </View>
+
+                          {/* 10% Circular Action Button OUTSIDE the Card Box */}
+                          {!isPast && (
+                            <Pressable
+                              testID={`quick-action-circle-${r.occurrence_id}`}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                isCompleted
+                                  ? "مصرف دارو تأیید شده"
+                                  : "تأیید مصرف سریع دارو"
+                              }
+                              disabled={
+                                isCompleted || completeMutation.isPending
+                              }
+                              onPress={() => handleComplete(r.occurrence_id)}
+                              style={({ pressed }) => [
+                                styles.quickCircleBtn,
+                                isCompleted
+                                  ? styles.quickCircleCompleted
+                                  : styles.quickCirclePending,
+                                pressed &&
+                                  !isCompleted && {
+                                    opacity: 0.7,
+                                    transform: [{ scale: 0.94 }],
+                                  },
+                              ]}
+                            >
+                              {completeMutation.isPending ? (
+                                <Spinner size="small" />
+                              ) : (
+                                <AppIcon
+                                  name="Check"
+                                  size={20}
+                                  color={
+                                    isCompleted
+                                      ? "#FFFFFF"
+                                      : theme.colors.action.primary
+                                  }
+                                />
+                              )}
+                            </Pressable>
+                          )}
+                        </View>
                       );
                     })}
                   </View>
@@ -705,22 +747,45 @@ const createStyles = (theme: AppTheme) =>
     timeSectionHeader: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
-      marginBottom: theme.spacing.sm,
-      marginTop: theme.spacing.xs,
+      marginBottom: theme.spacing.xs,
+      marginTop: theme.spacing.sm,
+      paddingHorizontal: 2,
     },
-    timeBadge: {
+    timeLabelText: {
+      fontSize: 16,
+      color: theme.colors.text.primary,
+      fontWeight: "bold",
+    },
+    medicationRowContainer: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 6,
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 3,
-      borderRadius: theme.radius.sm,
+      justifyContent: "space-between",
+      gap: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
+      width: "100%",
     },
-    timeSectionLine: {
+    medicationCardWrapper: {
       flex: 1,
-      height: 1,
-      backgroundColor: theme.colors.border.secondary,
+    },
+    quickCircleBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2,
+    },
+    quickCirclePending: {
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.background.surface,
+    },
+    quickCircleCompleted: {
+      borderColor: theme.colors.status.success,
+      backgroundColor: theme.colors.status.success,
+      shadowColor: theme.colors.status.success,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 4,
+      elevation: 2,
     },
   });
