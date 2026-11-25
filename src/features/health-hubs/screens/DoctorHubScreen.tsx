@@ -48,17 +48,97 @@ import {
 import { RankingSection, PersonalizedSection } from "../components/FutureSections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { ForYouHubSection } from "@/src/features/for-you/components/ForYouHubSection";
-import {
-  getCareStateBadgeColor,
-  getCareStateBadgeLabel,
-  getCareStateButtonLabel,
-  getCareStateIcon,
-  getCareStateKind,
-  getDoctorSpecialtyLabel,
-  loadServiceHubCases,
-  selectResumeCase,
-} from "@/src/features/service-hub/utils/serviceHubPresentation";
+import { loadServiceHubCases } from "@/src/features/service-hub/utils/loadServiceHubCases";
+import { selectResumeCase } from "@/src/features/service-hub/utils/serviceHubPresentation";
 import { toPersianDigits } from "@/src/utils/digits";
+
+type CareStateKind = "action_required" | "doctor_pending" | "in_progress";
+
+function resolveCareKind(status: any): CareStateKind {
+  const statusStr = typeof status === "object" && status !== null
+    ? (status.stateKind || status.status || "")
+    : String(status || "");
+
+  if (
+    statusStr === "action_required" ||
+    statusStr === "awaiting_patient" ||
+    statusStr === "awaiting_payment" ||
+    statusStr === "draft"
+  ) {
+    return "action_required";
+  }
+  if (
+    statusStr === "in_progress" ||
+    statusStr === "in_consultation" ||
+    statusStr === "accepted"
+  ) {
+    return "in_progress";
+  }
+  return "doctor_pending";
+}
+
+function resolveCareBadge(kind: CareStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ یا اقدام شما لازم است";
+    case "in_progress":
+      return "مشاوره فعال";
+    case "doctor_pending":
+    default:
+      return "در انتظار پاسخ پزشک";
+  }
+}
+
+function resolveCareAction(kind: CareStateKind): string {
+  switch (kind) {
+    case "action_required":
+      return "پاسخ به پزشک / ادامه";
+    case "in_progress":
+      return "ورود به گفت‌وگو";
+    case "doctor_pending":
+    default:
+      return "پیگیری وضعیت درخواست";
+  }
+}
+
+function resolveCareIcon(kind: CareStateKind): "AlertCircle" | "Clock" | "MessagesSquare" {
+  switch (kind) {
+    case "action_required":
+      return "AlertCircle";
+    case "in_progress":
+      return "MessagesSquare";
+    case "doctor_pending":
+    default:
+      return "Clock";
+  }
+}
+
+function resolveCareColors(kind: CareStateKind, theme: any) {
+  switch (kind) {
+    case "action_required":
+      return {
+        bg: theme?.colors?.status?.warningSoft || "#FEF3C7",
+        text: theme?.colors?.status?.warning || "#D97706",
+        border: theme?.colors?.status?.warning || "#F59E0B",
+        cardBg: theme?.colors?.status?.warningSoft || "#FFFBEB",
+      };
+    case "in_progress":
+      return {
+        bg: theme?.colors?.status?.successSoft || "#D1FAE5",
+        text: theme?.colors?.status?.success || "#059669",
+        border: theme?.colors?.status?.success || "#10B981",
+        cardBg: theme?.colors?.status?.successSoft || "#ECFDF5",
+      };
+    case "doctor_pending":
+    default:
+      return {
+        bg: theme?.colors?.status?.infoSoft || "#DBEAFE",
+        text: theme?.colors?.status?.info || "#2563EB",
+        border: theme?.colors?.status?.info || "#3B82F6",
+        cardBg: theme?.colors?.status?.infoSoft || "#EFF6FF",
+      };
+  }
+}
 
 type Props = NativeStackScreenProps<
   HealthHubsStackParamList,
@@ -140,24 +220,32 @@ function DoctorHubBody({ navigation }: Props) {
 
   const publicDoctors = trusted.isError
     ? []
-    : (trusted.data?.pages.flatMap((p) => p.items) ?? []);
+    : (trusted.data?.pages?.flatMap((p) => p?.items ?? []) ?? []);
 
-  const areas = [...new Set(publicDoctors.flatMap((p) => p.specialties ?? []))].slice(
-    0,
-    8,
-  );
+  const areas = [
+    ...new Set(
+      publicDoctors.flatMap((p) =>
+        Array.isArray(p?.specialties) ? p.specialties : [],
+      ),
+    ),
+  ].slice(0, 8);
 
-  const careStateKind = resumeCase ? getCareStateKind(resumeCase) : null;
+  const careStateKind = resumeCase ? resolveCareKind(resumeCase) : null;
   const careBadge = careStateKind
-    ? getCareStateBadgeLabel(careStateKind)
+    ? resolveCareBadge(careStateKind)
     : "در حال پیگیری";
   const careActionLabel = careStateKind
-    ? getCareStateButtonLabel(careStateKind)
+    ? resolveCareAction(careStateKind)
     : "ادامه مشاوره";
-  const careIcon = careStateKind ? getCareStateIcon(careStateKind) : "Clock";
+  const careIcon = careStateKind ? resolveCareIcon(careStateKind) : "Clock";
   const careBadgeColors = careStateKind
-    ? getCareStateBadgeColor(careStateKind, theme)
-    : { bg: theme.colors.action.primarySoft, text: theme.colors.action.primary };
+    ? resolveCareColors(careStateKind, theme)
+    : {
+        bg: theme.colors.action.primarySoft,
+        text: theme.colors.action.primary,
+        border: theme.colors.action.primary,
+        cardBg: theme.colors.background.surface,
+      };
 
   const content: Record<string, React.ReactNode> = {
     search: (
@@ -325,18 +413,38 @@ function DoctorHubBody({ navigation }: Props) {
               }}
             />
           )
-        ) : null}
+        ) : (
+          <Button
+            title="مشاهدهٔ همهٔ پزشکان"
+            variant="ghost"
+            size="sm"
+            style={s.elevatedControl}
+            onPress={() => openHubAction("doctorDirectory")}
+          />
+        )}
       </View>
     ),
 
     quickActions: (
       <QuickActionGrid
         items={DOCTOR_ACTIONS}
-        onAction={openHubAction}
+        onAction={(action) => openHubAction(action, () => setSheet(true))}
       />
     ),
 
-    personalized: <PersonalizedSection />,
+    personalized: (
+      <View style={s.stack}>
+        <ForYouHubSection
+          availableDoctors={publicDoctors}
+          recentDoctorProfiles={recent.items}
+          currentSearchSpecialty={filters.specialty}
+          resumeCase={resumeCase ?? undefined}
+          onSelectDoctor={(docId) => openHubProfile(docId)}
+          onOpenAction={(actionKey) => openHubAction(actionKey)}
+        />
+        <PersonalizedSection />
+      </View>
+    ),
 
     sponsored: <CampaignCard kind="doctor" />,
 
@@ -344,18 +452,20 @@ function DoctorHubBody({ navigation }: Props) {
       <View style={s.stack}>
         {MEDICAL_SERVICES.map((service) => (
           <Pressable
+            accessibilityRole="button"
             key={service.id}
             testID={`medical-service-${service.id}`}
-            accessibilityRole="button"
             accessibilityLabel={`${service.title}، ${service.description}`}
             onPress={() => {
-              if (service.action) openHubAction(service.action);
+              if (service.action) {
+                openHubAction(service.action);
+              }
             }}
             style={({ pressed }) => [
               localStyles.serviceCardRow,
               {
                 backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
+                borderColor: theme.colors.border.neutral,
               },
               pressed && { opacity: 0.8 },
             ]}
@@ -478,15 +588,16 @@ function DoctorHubBody({ navigation }: Props) {
           (navigation as any).navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.CaseDetail,
             params: {
-              caseId: (resumeCase as any).case_id || (resumeCase as any).caseId,
+              caseId: resumeCase.case_id,
             },
           })
         }
         style={({ pressed }) => [
           localStyles.continuationCard,
           {
-            backgroundColor: theme.colors.background.surface,
-            borderColor: careBadgeColors.text,
+            backgroundColor: careBadgeColors.cardBg,
+            borderColor: careBadgeColors.border,
+            borderWidth: 1.5,
             ...theme.shadows.xs,
           },
           pressed && { opacity: 0.9 },
@@ -494,10 +605,10 @@ function DoctorHubBody({ navigation }: Props) {
       >
         <View style={localStyles.careHeaderRow}>
           <View style={localStyles.careDoctorInfo}>
-            <AppIcon name="Stethoscope" size={18} color={theme.colors.action.primary} />
+            <AppIcon name="Stethoscope" size={18} color={careBadgeColors.text} />
             <AppText variant="labelMd" weight="bold" color="primary">
-              {(resumeCase as any).assigned_provider_name
-                ? `پزشک معالج: ${(resumeCase as any).assigned_provider_name}`
+              {resumeCase.assigned_provider_name
+                ? `پزشک معالج: ${resumeCase.assigned_provider_name}`
                 : "مشاوره تخصصی آنلاین"}
             </AppText>
           </View>
@@ -520,7 +631,7 @@ function DoctorHubBody({ navigation }: Props) {
         </View>
 
         <AppText variant="captionMd" color="secondary" align="right">
-          {(resumeCase as any).last_message_preview || resumeCase.caption || "پرونده مشاوره فعال و در جریان بررسی توسط پزشک."}
+          {resumeCase.last_message_preview || "پرونده مشاوره فعال و در جریان بررسی توسط پزشک."}
         </AppText>
 
         <View style={localStyles.careBottomRow}>
@@ -532,7 +643,14 @@ function DoctorHubBody({ navigation }: Props) {
             {`${careActionLabel} ←`}
           </AppText>
           <AppText variant="captionSm" color="tertiary">
-            {`شماره پرونده: ${(resumeCase as any).case_number || ((resumeCase as any).case_id || (resumeCase as any).caseId || "").slice(0, 8)}`}
+            {`شماره پرونده: ${
+              resumeCase.case_number ||
+              (typeof resumeCase.case_id === "string"
+                ? resumeCase.case_id.slice(0, 8)
+                : typeof (resumeCase as any).id === "string"
+                  ? (resumeCase as any).id.slice(0, 8)
+                  : "—")
+            }`}
           </AppText>
         </View>
       </Pressable>
