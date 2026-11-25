@@ -436,4 +436,24 @@ export const medicationApi = {
         headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       })
       .then((r) => r.data),
+
+  /** Get patient injection history across all medications. GET /medication/my/injections */
+  getPatientInjectionHistory: (patientId?: string) =>
+    apiClient
+      .get<PatientInjectionHistoryItem[]>(`${MEDICATION_PREFIX}/my/injections`, {
+        params: { patient_id: patientId } as PatientContextParams,
+      })
+      .then((r) => r.data),
 };
+
+export interface PatientInjectionHistoryItem {
+  id: string;
+  patient_id: string;
+  patient_medication_id: string;
+  medication_name?: string;
+  occurrence_id?: string | null;
+  intake_log_id?: string | null;
+  injection_site: string;
+  injected_at: string;
+  created_at: string;
+}

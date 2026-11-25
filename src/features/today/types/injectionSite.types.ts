@@ -292,8 +292,153 @@ export function getSiteCategoryLabel(category: InjectionSiteAgeCategory): string
   }
 }
 
+const INJECTABLE_ROUTES = new Set([
+  "subcutaneous",
+  "intramuscular",
+  "intravenous",
+  "intradermal",
+  "injection",
+  "injectable",
+  "sc",
+  "im",
+  "iv",
+  "تزریقی",
+  "زیرجلدی",
+  "عضلانی",
+  "وریدی",
+  "داخل جلدی",
+]);
+
+const NON_INJECTABLE_ROUTES = new Set([
+  "oral",
+  "topical",
+  "ophthalmic",
+  "otic",
+  "nasal",
+  "inhalation",
+  "rectal",
+  "sublingual",
+  "buccal",
+  "transdermal",
+  "vaginal",
+  "خوراکی",
+  "موضعی",
+  "چشمی",
+  "گوشی",
+  "استنشاقی",
+  "شیاف",
+  "زیرزبانی",
+  "پوستی",
+]);
+
+const INJECTABLE_FORMS = new Set([
+  "injection",
+  "injectable",
+  "subcutaneous",
+  "intramuscular",
+  "intravenous",
+  "intradermal",
+  "auto_injector",
+  "autoinjector",
+  "pen",
+  "prefilled_syringe",
+  "vial",
+  "ampoule",
+  "ampul",
+  "آمپول",
+  "ویال",
+  "سرنگ",
+  "قلم",
+  "قلم_تزریق",
+  "سرنگ_از_پیش_پر_شده",
+  "تزریقی",
+  "زیرجلدی",
+  "عضلانی",
+  "وریدی",
+]);
+
+const NON_INJECTABLE_FORMS = new Set([
+  "tablet",
+  "capsule",
+  "pill",
+  "syrup",
+  "suspension",
+  "solution_oral",
+  "cream",
+  "ointment",
+  "gel",
+  "drops",
+  "eye_drops",
+  "ear_drops",
+  "spray",
+  "inhaler",
+  "suppository",
+  "lozenge",
+  "patch",
+  "قرص",
+  "کپسول",
+  "شربت",
+  "سوسپانسیون",
+  "پماد",
+  "کرم",
+  "ژل",
+  "قطره",
+  "اسپری",
+  "شیاف",
+  "محلول خوراکی",
+]);
+
+const KNOWN_INJECTABLE_ACTIVES = [
+  "insulin",
+  "adalimumab",
+  "somatropin",
+  "enoxaparin",
+  "heparin",
+  "methotrexate",
+  "dupilumab",
+  "semaglutide",
+  "tirzepatide",
+  "liraglutide",
+  "pegfilgrastim",
+  "filgrastim",
+  "etanercept",
+  "infliximab",
+  "ustekinumab",
+  "neurobion",
+  "penicillin",
+  "ozempic",
+  "mounjaro",
+  "dupixent",
+  "saxenda",
+  "victoza",
+  "lantus",
+  "humalog",
+  "novorapid",
+  "انسولین",
+  "سوماتروپین",
+  "انوکساپارین",
+  "هپارین",
+  "متوترکسات",
+  "آدالیمومب",
+  "نوروبیون",
+  "پنی‌سیلین",
+  "دوپیکسنت",
+  "اوزمپیک",
+  "مونجارو",
+  "ساکسندا",
+  "ویکتوزا",
+  "لانتوس",
+  "نوورپید",
+  "هومالوگ",
+];
+
 /**
- * Determines whether a medication/occurrence requires injection site tracking.
+ * Determines whether a medication/occurrence requires injection site tracking
+ * according to strict clinical hierarchy:
+ *  1. Explicit catalog metadata
+ *  2. Administration route (oral/topical strictly reject)
+ *  3. Dosage form (tablet/capsule strictly reject)
+ *  4. Fallback keyword check only if route and form are unspecified.
  */
 export function isInjectableMedication(info: {
   name?: string | null;
@@ -302,58 +447,70 @@ export function isInjectableMedication(info: {
   route?: string | null;
   metadata?: any;
 }): boolean {
-  if (info.metadata?.is_injectable === true || info.metadata?.requires_injection_site === true) {
+  if (!info) return false;
+
+  // 1. Explicit Metadata Override
+  if (
+    info.metadata?.is_injectable === true ||
+    info.metadata?.requires_injection_site === true
+  ) {
     return true;
   }
-  const checkText = [
-    info.name,
-    info.genericName,
-    info.dosageForm,
-    info.route,
-    info.metadata?.route,
-    info.metadata?.dosage_form,
-    info.metadata?.form,
-  ]
-    .filter(Boolean)
-    .join(" ")
+  if (info.metadata?.is_injectable === false) {
+    return false;
+  }
+
+  // 2. Normalize route
+  const rawRoute = (info.route || info.metadata?.route || "")
+    .trim()
     .toLowerCase();
+  if (rawRoute) {
+    if (NON_INJECTABLE_ROUTES.has(rawRoute)) {
+      return false; // Explicit non-injectable route wins over keywords/names
+    }
+    if (INJECTABLE_ROUTES.has(rawRoute)) {
+      return true;
+    }
+  }
 
-  const injectionKeywords = [
-    "injection",
-    "injectable",
-    "subcutaneous",
-    "intramuscular",
-    "intravenous",
-    "ampoule",
-    "ampul",
-    "vial",
-    "syringe",
-    "autoinjector",
-    "pen",
-    "adalimumab",
-    "تزریق",
-    "تزریقی",
-    "آمپول",
-    "ویال",
-    "سرنگ",
-    "قلم",
-    "انسولین",
-    "پنی‌سیلین",
-    "سوماتروپین",
-    "انوکساپارین",
-    "هپارین",
-    "متوترکسات",
-    "آدالیمومب",
-    "dupixent",
-    "ozempic",
-    "mounjaro",
-    "saxenda",
-    "victoza",
-    "lantus",
-    "humalog",
-    "novorapid",
-    "glargine",
-  ];
+  // 3. Normalize dosage form
+  const rawForm = (
+    info.dosageForm ||
+    info.metadata?.dosage_form ||
+    info.metadata?.form ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (rawForm) {
+    if (NON_INJECTABLE_FORMS.has(rawForm)) {
+      return false; // Explicit non-injectable form (e.g. tablet) wins
+    }
+    if (INJECTABLE_FORMS.has(rawForm)) {
+      return true;
+    }
+  }
 
-  return injectionKeywords.some((keyword) => checkText.includes(keyword));
+  // 4. Fallback: only if route & form are not explicitly specified
+  if (!rawRoute && !rawForm) {
+    const textToCheck = [info.name, info.genericName]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    if (!textToCheck) return false;
+
+    for (const keyword of KNOWN_INJECTABLE_ACTIVES) {
+      if (textToCheck.includes(keyword)) {
+        return true;
+      }
+    }
+    for (const formKeyword of INJECTABLE_FORMS) {
+      if (textToCheck.includes(formKeyword)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }

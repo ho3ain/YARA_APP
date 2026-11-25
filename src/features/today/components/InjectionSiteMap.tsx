@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, StyleSheet, Pressable } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import Svg, {
   Path,
   Circle,
@@ -14,9 +15,11 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
+import { medicationApi } from "@/src/lib/api/endpoints/medication";
 import {
   type InjectionSiteId,
   type InjectionViewMode,
+  type PatientInjectionRecord,
   INJECTION_SITE_DEFINITIONS,
   getSiteCategoryColor,
   getSiteCategoryLabel,
@@ -53,6 +56,32 @@ export function InjectionSiteMap({
   const lastInjected = usePatientInjectionHistoryStore((state) =>
     state.getLastInjectedSite(patientId),
   );
+  const setServerRecords = usePatientInjectionHistoryStore(
+    (state) => state.setServerRecords,
+  );
+
+  const { data: serverInjections } = useQuery({
+    queryKey: ["patient-injections", patientId],
+    queryFn: () => medicationApi.getPatientInjectionHistory(patientId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (serverInjections && Array.isArray(serverInjections)) {
+      const mapped: PatientInjectionRecord[] = serverInjections.map((item) => ({
+        id: item.id,
+        patientId: item.patient_id,
+        medicationId: item.patient_medication_id,
+        medicationName: item.medication_name ?? "داروی تزریقی",
+        occurrenceId: item.occurrence_id ?? undefined,
+        siteId: item.injection_site as InjectionSiteId,
+        injectedAt: item.injected_at,
+        createdAt: item.created_at,
+      }));
+      void setServerRecords(mapped);
+    }
+  }, [serverInjections, setServerRecords]);
 
   const currentSites = Object.values(INJECTION_SITE_DEFINITIONS).filter(
     (def) => def.view === viewMode,

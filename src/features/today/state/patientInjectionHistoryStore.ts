@@ -27,6 +27,7 @@ interface PatientInjectionHistoryState {
   hydrated: boolean;
 
   hydrate: () => Promise<void>;
+  setServerRecords: (serverRecords: PatientInjectionRecord[]) => Promise<void>;
   recordInjection: (
     input: Omit<PatientInjectionRecord, "id">,
   ) => Promise<PatientInjectionRecord>;
@@ -76,6 +77,31 @@ export const usePatientInjectionHistoryStore =
         })();
       }
       await hydratePromise;
+    },
+
+    setServerRecords: async (serverRecords: PatientInjectionRecord[]) => {
+      await get().hydrate();
+      const serverIds = new Set(serverRecords.map((r) => r.id));
+      const serverOccurrenceIds = new Set(
+        serverRecords.map((r) => r.occurrenceId).filter(Boolean),
+      );
+
+      const localOnly = get().records.filter(
+        (r) =>
+          !serverIds.has(r.id) &&
+          (!r.occurrenceId || !serverOccurrenceIds.has(r.occurrenceId)),
+      );
+
+      const merged = [...serverRecords, ...localOnly].sort(
+        (a, b) =>
+          new Date(b.injectedAt).getTime() - new Date(a.injectedAt).getTime(),
+      );
+
+      await AsyncStorage.setItem(
+        INJECTION_HISTORY_STORAGE_KEY,
+        JSON.stringify(merged),
+      );
+      set({ records: merged, hydrated: true });
     },
 
     recordInjection: async (input) => {

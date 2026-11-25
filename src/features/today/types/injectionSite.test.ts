@@ -77,6 +77,16 @@ describe("Injection Site Tracking & Age Calculation", () => {
   });
 
   it("classifies injections older than 56 days as 'rested' (green / optimal)", () => {
+    // 57 days ago (> 56 days)
+    const injected57DaysAgo = new Date(
+      baseDate.getTime() - 57 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const res57 = calculateSiteAgeCategory(injected57DaysAgo, baseDate);
+    expect(res57.category).toBe("rested");
+    expect(res57.daysAgo).toBe(57);
+    expect(getSiteCategoryColor(res57.category)).toBe("#22C55E");
+    expect(getSiteCategoryLabel(res57.category)).toBe("بیش از ۸ هفته پیش");
+
     // 60 days ago (> 8 weeks)
     const injected60DaysAgo = new Date(
       baseDate.getTime() - 60 * 24 * 60 * 60 * 1000,
@@ -134,12 +144,26 @@ describe("isInjectableMedication helper", () => {
     ).toBe(true);
   });
 
-  it("returns false for non-injectable formulations", () => {
+  it("returns false for non-injectable formulations even if name contains keywords", () => {
     expect(
       isInjectableMedication({
         name: "قرص استامینوفن",
         dosageForm: "قرص",
         route: "خوراکی",
+      }),
+    ).toBe(false);
+    expect(
+      isInjectableMedication({
+        name: "قرص انسولین خوراکی کارآزمایی",
+        dosageForm: "tablet",
+        route: "oral",
+      }),
+    ).toBe(false);
+    expect(
+      isInjectableMedication({
+        name: "پماد موضعی متوترکسات",
+        dosageForm: "cream",
+        route: "topical",
       }),
     ).toBe(false);
     expect(
@@ -154,5 +178,13 @@ describe("isInjectableMedication helper", () => {
         dosageForm: "قطره",
       }),
     ).toBe(false);
+    expect(
+      isInjectableMedication({
+        name: "اسپری تنفسی سالبوتامول",
+        dosageForm: "inhaler",
+        route: "inhalation",
+      }),
+    ).toBe(false);
+    expect(isInjectableMedication({})).toBe(false);
   });
 });
