@@ -358,7 +358,8 @@ export function IntakeWizardScreen() {
 
   // Combine Self + Server Subjects + Locally created recipients
   const allRecipients: CareRecipientItem[] = useMemo(() => {
-    const serverItems = (subjectsQuery.data?.items ?? []).map(
+    const rawSubjects = (subjectsQuery.data as any)?.items ?? (Array.isArray(subjectsQuery.data) ? subjectsQuery.data : []);
+    const serverItems = rawSubjects.map(
       (sub: any, idx: number) => {
         const ageInfo = calculateAgeAndBand(sub.date_of_birth || sub.birth_year);
         const rel = RELATIONSHIP_OPTIONS.find(
@@ -397,7 +398,7 @@ export function IntakeWizardScreen() {
       }
     }
     return merged;
-  }, [selfRecipientItem, subjectsQuery.data?.items, localRecipients, theme.colors.avatar]);
+  }, [selfRecipientItem, subjectsQuery.data, localRecipients, theme.colors.avatar]);
 
   // Active recipient
   const activeRecipient = useMemo(() => {
@@ -600,18 +601,18 @@ export function IntakeWizardScreen() {
     onError: (err) => setErrorText(describeConsultationError(err)),
   });
 
-  const rawTopics = topicsQuery.data?.items ?? [
+  const rawTopics = ((topicsQuery.data as any)?.items ?? (Array.isArray(topicsQuery.data) ? topicsQuery.data : [
     { topic_id: "top-1", name_fa: "ایمنی دارو", description_fa: "بررسی تداخلات و عوارض جانبی داروها" },
     { topic_id: "top-2", name_fa: "مشاوره عمومی", description_fa: "بررسی علائم عمومی و راهنمایی پزشکی" },
     { topic_id: "top-3", name_fa: "پوست و مو", description_fa: "مشاوره بیماری‌ها و مراقبت‌های پوستی" },
     { topic_id: "top-4", name_fa: "اطفال و نوزادان", description_fa: "پایش سلامت و بیماری‌های کودکان" },
-  ];
+  ])) as any[];
 
   const topics = useMemo(() => {
     if (!topicSearch.trim()) return rawTopics;
     const q = topicSearch.trim().toLowerCase();
     return rawTopics.filter(
-      (t) =>
+      (t: any) =>
         t.name_fa.toLowerCase().includes(q) ||
         (t.description_fa && t.description_fa.toLowerCase().includes(q)),
     );
@@ -1981,7 +1982,7 @@ function makeStyles(theme: AppTheme) {
       paddingHorizontal: 20,
       paddingVertical: 12,
       borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border.subtle,
+      borderBottomColor: theme.colors.border.secondary,
       gap: 8,
     },
     progressInfoRow: {

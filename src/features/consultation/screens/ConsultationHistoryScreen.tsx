@@ -1,14 +1,17 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import React, { useCallback, useEffect, useState } from "react";
+import { FlatList, View } from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 
-import { consultationApi } from '@/src/lib/api/endpoints/consultation';
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
+import { Card } from "@/src/components/ui/Card";
+import { AppText } from "@/src/components/ui/AppText";
+import { Spinner } from "@/src/components/ui/Spinner";
+import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
+import { consultationApi } from "@/src/lib/api/endpoints/consultation";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { haptics } from "@/src/lib/haptics";
 
 interface RouteParams {
   patientUserId: string;
@@ -25,19 +28,25 @@ interface JourneyEntry {
 
 export function ConsultationHistoryScreen() {
   const route = useRoute();
-  const { patientUserId } = route.params as RouteParams;
+  const navigation = useNavigation();
+  const theme = useAppTheme();
+  const { patientUserId } = (route.params as RouteParams) || {};
 
   const [journey, setJourney] = useState<JourneyEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadJourney = useCallback(async () => {
+    if (!patientUserId) {
+      setLoading(false);
+      return;
+    }
     try {
       const data = await consultationApi.getJourney(patientUserId);
       setJourney(data as unknown as JourneyEntry[]);
       setError(null);
-    } catch (err) {
-      setError('Failed to load history');
+    } catch {
+      setError("خطا در دریافت تاریخچه مشاوره‌ها");
     } finally {
       setLoading(false);
     }
@@ -48,112 +57,72 @@ export function ConsultationHistoryScreen() {
   }, [loadJourney]);
 
   const renderEntry = ({ item }: { item: JourneyEntry }) => (
-    <View style={styles.entry}>
-      <Text style={styles.entryType}>{item.journey_type}</Text>
-      <Text style={styles.entryDate}>
-        {new Date(item.created_at).toLocaleDateString()}
-      </Text>
-      {item.service_case_id && (
-        <Text style={styles.entryDetail}>Case: {item.service_case_id.slice(0, 8)}...</Text>
-      )}
-    </View>
-  );
-
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" />
+    <Card
+      variant="default"
+      padding="md"
+      interactive
+      onPress={() => {
+        haptics.selection();
+      }}
+      style={{ marginBottom: theme.spacing.sm }}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: theme.spacing.xs }}>
+        <AppText variant="headingSm" color="primary">
+          {item.journey_type === "consultation"
+            ? "مشاوره پزشکی"
+            : item.journey_type === "referral"
+              ? "ارجاع تخصصی"
+              : item.journey_type === "prescription"
+                ? "نسخه دارویی"
+                : item.journey_type || "رویداد بالینی"}
+        </AppText>
+        <AppText variant="captionMd" color="tertiary">
+          {new Date(item.created_at).toLocaleDateString("fa-IR")}
+        </AppText>
       </View>
-    );
-  }
+      {item.service_case_id ? (
+        <AppText variant="bodySm" color="secondary">
+          شماره پرونده: {item.service_case_id.slice(0, 8)}...
+        </AppText>
+      ) : null}
+    </Card>
+  );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Consultation History</Text>
-
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <FlatList
-        data={journey}
-        renderItem={renderEntry}
-        keyExtractor={(item) => item.journey_id}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No history entries yet</Text>
-            <Text style={styles.emptySubtext}>
-              Your consultation history will appear here.
-            </Text>
-          </View>
-        }
+    <Screen scrollable={false}>
+      <Header
+        title="تاریخچه مشاوره‌ها"
+        showBack
+        onBackPress={() => navigation.goBack()}
       />
-    </View>
+
+      <View style={{ flex: 1, paddingHorizontal: theme.spacing.lg }}>
+        {error ? (
+          <View style={{ marginBottom: theme.spacing.md }}>
+            <ErrorBanner message={error} actionLabel="تلاش دوباره" onAction={loadJourney} />
+          </View>
+        ) : null}
+
+        {loading ? (
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+            <Spinner size="large" />
+          </View>
+        ) : (
+          <FlatList
+            data={journey}
+            renderItem={renderEntry}
+            keyExtractor={(item) => item.journey_id}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingVertical: theme.spacing.sm }}
+            ListEmptyComponent={
+              <EmptyState
+                title="تاریخچه‌ای یافت نشد"
+                message="سوابق مشاوره‌ها و پرونده‌های درمانی شما در اینجا نمایش داده می‌شوند."
+              />
+            }
+          />
+        )}
+      </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 16,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 16,
-  },
-  errorBanner: {
-    backgroundColor: '#fee2e2',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: '#991b1b',
-  },
-  entry: {
-    backgroundColor: '#f9fafb',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  entryType: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  entryDate: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
-  entryDetail: {
-    fontSize: 12,
-    color: '#9ca3af',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 100,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#6b7280',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#9ca3af',
-  },
-});

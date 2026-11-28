@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet, Image, Pressable, Linking } from "react-native";
+import { View, StyleSheet, Image } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -56,7 +56,7 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
       <View style={styles.container}>
         {lines.map((line, idx) => {
           const trimmed = line.trim();
-          if (!trimmed) return <View key={idx} style={{ height: 8 }} />;
+          if (!trimmed) return <View key={idx} style={{ height: theme.spacing.xs }} />;
           if (trimmed.startsWith('## ')) {
             return (
               <AppText key={idx} variant="headingMd" weight="bold" color="primary" align="right" style={styles.h2Heading}>
@@ -79,12 +79,17 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
                 style={[
                   styles.calloutBox,
                   {
-                    backgroundColor: isWarn ? theme.colors.status.warningSoft || '#fef3c7' : theme.colors.background.tinted,
+                    backgroundColor: isWarn ? theme.colors.status.warningSoft : theme.colors.background.tinted,
                     borderRightColor: isWarn ? theme.colors.status.warning : theme.colors.action.primary,
                   },
                 ]}
               >
-                <AppText variant="captionMd" weight="bold" style={{ color: isWarn ? '#b45309' : theme.colors.action.primary, marginBottom: 4 }}>
+                <AppText
+                  variant="captionMd"
+                  weight="bold"
+                  color={isWarn ? "warning" : "primary"}
+                  style={{ marginBottom: theme.spacing[4] }}
+                >
                   {isWarn ? 'هشدار بالینی مهم' : 'نکته مراقبت سلامت'}
                 </AppText>
                 <AppText variant="bodySm" color="primary" align="right">
@@ -145,12 +150,17 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
                 style={[
                   styles.calloutBox,
                   {
-                    backgroundColor: isWarn ? '#fef3c7' : theme.colors.background.tinted,
-                    borderRightColor: isWarn ? '#f59e0b' : theme.colors.action.primary,
+                    backgroundColor: isWarn ? theme.colors.status.warningSoft : theme.colors.background.tinted,
+                    borderRightColor: isWarn ? theme.colors.status.warning : theme.colors.action.primary,
                   },
                 ]}
               >
-                <AppText variant="captionMd" weight="bold" style={{ color: isWarn ? '#b45309' : theme.colors.action.primary, marginBottom: 4 }}>
+                <AppText
+                  variant="captionMd"
+                  weight="bold"
+                  color={isWarn ? "warning" : "primary"}
+                  style={{ marginBottom: theme.spacing[4] }}
+                >
                   {isWarn ? 'هشدار بالینی مهم' : 'نکته مراقبت سلامت'}
                 </AppText>
                 <AppText variant="bodySm" color="primary" align="right">
@@ -169,7 +179,7 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
                   resizeMode="cover"
                 />
                 {block.caption ? (
-                  <AppText variant="captionSm" color="secondary" align="center" style={{ marginTop: 6 }}>
+                  <AppText variant="captionSm" color="secondary" align="center" style={{ marginTop: theme.spacing.xs }}>
                     {block.caption}
                   </AppText>
                 ) : null}
@@ -213,7 +223,7 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
           </View>
           {references.map((ref, rIdx) => (
             <View key={ref.id || rIdx} style={styles.refItemRow}>
-              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+              <AppText variant="captionSm" weight="bold" color="primary">
                 [{toPersianDigits(ref.citationIndex || rIdx + 1)}]
               </AppText>
               <View style={{ flex: 1, gap: 2 }}>
@@ -235,68 +245,68 @@ export function RichContentRenderer({ blocks, rawText, references }: Props) {
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
-      gap: 12,
+      gap: theme.spacing.sm,
     },
     h2Heading: {
-      marginTop: 14,
-      marginBottom: 4,
+      marginTop: theme.spacing.sm,
+      marginBottom: theme.spacing[4],
       lineHeight: 28,
     },
     h3Heading: {
-      marginTop: 10,
-      marginBottom: 2,
+      marginTop: theme.spacing.xs,
+      marginBottom: theme.spacing[2],
       lineHeight: 24,
     },
     paragraphText: {
       lineHeight: 26,
     },
     calloutBox: {
-      padding: 14,
-      borderRadius: 12,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.lg,
       borderRightWidth: 4,
-      marginVertical: 6,
+      marginVertical: theme.spacing.xs,
     },
     imageBlockWrap: {
-      marginVertical: 8,
-      borderRadius: 14,
+      marginVertical: theme.spacing.xs,
+      borderRadius: theme.radius.lg,
       overflow: 'hidden',
     },
     blockImage: {
       width: '100%',
       height: 200,
-      borderRadius: 12,
+      borderRadius: theme.radius.md,
     },
     listWrap: {
-      gap: 6,
-      marginVertical: 4,
+      gap: theme.spacing.xs,
+      marginVertical: theme.spacing.xs,
     },
     listItemRow: {
       flexDirection: 'row-reverse',
       alignItems: 'flex-start',
-      gap: 8,
+      gap: theme.spacing.xs,
     },
     bulletDot: {
       fontSize: 16,
       lineHeight: 24,
     },
     referencesCard: {
-      borderRadius: 16,
+      borderRadius: theme.radius.xl,
       borderWidth: 1,
-      padding: 16,
-      gap: 12,
-      marginTop: 16,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.md,
     },
     referencesHeader: {
       flexDirection: 'row-reverse',
       alignItems: 'center',
-      gap: 8,
-      marginBottom: 4,
+      gap: theme.spacing.xs,
+      marginBottom: theme.spacing.xs,
     },
     refItemRow: {
       flexDirection: 'row-reverse',
       alignItems: 'flex-start',
-      gap: 8,
-      paddingVertical: 6,
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
       borderBottomWidth: 0.5,
       borderBottomColor: theme.colors.border.secondary,
     },

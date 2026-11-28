@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -17,6 +17,7 @@ import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
+import { haptics } from "@/src/lib/haptics";
 import {
   communityApi,
   type Community,
@@ -27,27 +28,26 @@ export function CommunityDetailScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
   const route = useRoute();
-  const { communityId } = route.params as { communityId: string };
+  const { communityId } = (route.params as { communityId: string }) || {};
   const styles = makeStyles(theme);
 
   const [community, setCommunity] = useState<Community | null>(null);
   const [posts, setPosts] = useState<PostCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const loadDetails = useCallback(async () => {
+    if (!communityId) return;
     try {
       setLoading(true);
-      setError(null);
       const [commRes, postsRes] = await Promise.all([
         communityApi.getCommunity(communityId),
         communityApi.listCommunityPosts(communityId, { limit: 20 }),
       ]);
       setCommunity(commRes.data || null);
       setPosts((postsRes.data?.items as any) || []);
-    } catch (err: any) {
-      setError(err?.message || "خطا در بارگذاری اطلاعات جامعه");
+    } catch {
+      //
     } finally {
       setLoading(false);
     }
@@ -60,6 +60,7 @@ export function CommunityDetailScreen() {
   const handleJoinLeave = async () => {
     if (!community) return;
     try {
+      haptics.selection();
       setActionLoading(true);
       if (community.my_membership?.status === "ACTIVE") {
         await communityApi.leaveCommunity(community.community_id);
@@ -79,6 +80,7 @@ export function CommunityDetailScreen() {
   const handleToggleFollow = async () => {
     if (!community) return;
     try {
+      haptics.selection();
       setActionLoading(true);
       if (community.is_following_provider) {
         await communityApi.unfollowProvider(community.provider_user_id);
@@ -104,7 +106,7 @@ export function CommunityDetailScreen() {
   if (loading) {
     return (
       <Screen>
-        <Header title="جامعه سلامت" />
+        <Header title="جامعه سلامت" showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
@@ -113,90 +115,122 @@ export function CommunityDetailScreen() {
   if (!community) {
     return (
       <Screen>
-        <Header title="جامعه سلامت" />
+        <Header title="جامعه سلامت" showBack onBackPress={() => navigation.goBack()} />
         <EmptyState title="جامعه یافت نشد" message="این صفحه در دسترس نیست یا حذف شده است." />
       </Screen>
     );
   }
 
-  const isStaff =
-    community.my_membership?.role === "OWNER" ||
-    community.my_membership?.role === "MODERATOR";
+  const isMember = community.my_membership?.status === "ACTIVE";
+  const isPending = community.my_membership?.status === "PENDING_APPROVAL";
+  const isStaff = community.my_membership?.role === "OWNER" || community.my_membership?.role === "MODERATOR";
 
   return (
-    <Screen>
-      <Header title={community.name} />
+    <Screen scrollable={false}>
+      <Header
+        title={community.name}
+        showBack
+        onBackPress={() => navigation.goBack()}
+        trailing={
+          isStaff ? (
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                navigation.navigate(Routes.Community.Moderation, {
+                  communityId: community.community_id,
+                });
+              }}
+              style={({ pressed }) => ({
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing[4],
+                borderRadius: theme.radius.pill,
+                backgroundColor: theme.colors.action.primaryFaint,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
+              })}
+            >
+              <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
+                🛡️ مدیریت
+              </AppText>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                navigation.navigate(Routes.Community.Notifications, {
+                  communityId: community.community_id,
+                });
+              }}
+              style={({ pressed }) => ({
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing[4],
+                borderRadius: theme.radius.pill,
+                backgroundColor: theme.colors.action.primaryFaint,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
+              })}
+            >
+              <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
+                🔔 اعلان‌ها
+              </AppText>
+            </Pressable>
+          )
+        }
+      />
+
       <FlatList
         data={posts}
         keyExtractor={(item) => item.post_id}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContainer}
         ListHeaderComponent={
-          <View style={styles.headerCard}>
+          <Card variant="default" padding="lg" style={{ marginBottom: theme.spacing.md }}>
             <View style={styles.topInfoRow}>
               <View style={{ flex: 1 }}>
-                <AppText variant="headingMd" style={styles.communityName}>
+                <AppText variant="headingMd" color="primary" style={styles.communityName}>
                   {community.name}
                 </AppText>
                 <AppText variant="captionMd" color="secondary" style={styles.categoryBadge}>
-                  {community.category} • {community.member_count} عضو • {community.post_count} مطلب
+                  دسته: {community.category} • دسترسی: {community.access_mode === "PUBLIC" ? "عمومی" : "خصوصی"}
                 </AppText>
               </View>
 
               <View style={styles.headerButtonsCol}>
-                <TouchableOpacity
-                  style={[styles.followBtn, community.is_following_provider && styles.followingBtn]}
+                <Button
+                  title={community.is_following_provider ? "✓ دنبال می‌کنید" : "+ دنبال کردن پزشک"}
+                  variant={community.is_following_provider ? "outline" : "secondary"}
+                  size="sm"
+                  loading={actionLoading}
                   onPress={handleToggleFollow}
-                  disabled={actionLoading}
-                >
-                  <AppText
-                    variant="captionMd"
-                    style={[styles.followBtnText, community.is_following_provider && styles.followingBtnText]}
-                  >
-                    {community.is_following_provider ? "✓ دنبال می‌کنید" : "+ دنبال کردن پزشک"}
-                  </AppText>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.joinBtn, community.my_membership?.status === "ACTIVE" && styles.joinedBtn]}
+                />
+                <Button
+                  title={isMember ? "عضو هستید (خروج)" : isPending ? "در انتظار تأیید" : "+ عضویت در جامعه"}
+                  variant={isMember ? "outline" : "primary"}
+                  size="sm"
+                  loading={actionLoading}
                   onPress={handleJoinLeave}
-                  disabled={actionLoading}
-                >
-                  <AppText
-                    variant="captionMd"
-                    style={[styles.joinBtnText, community.my_membership?.status === "ACTIVE" && styles.joinedBtnText]}
-                  >
-                    {community.my_membership?.status === "ACTIVE" ? "عضو جامعه هستید" : "عضویت در جامعه"}
-                  </AppText>
-                </TouchableOpacity>
+                />
               </View>
             </View>
 
             {community.description ? (
-              <AppText variant="bodySm" color="secondary" style={styles.descriptionText}>
+              <AppText variant="bodySm" color="primary" style={styles.descriptionText}>
                 {community.description}
               </AppText>
             ) : null}
 
-            {isStaff && (
-              <View style={styles.staffRow}>
-                <Button
-                  title="⚙ مدیریت و تریاژ گزارشات"
-                  variant="outline"
-                  size="sm"
-                  onPress={() =>
-                    navigation.navigate(Routes.Community.Moderation, {
-                      communityId: community.community_id,
-                    })
-                  }
-                />
-              </View>
-            )}
-          </View>
+            <View style={styles.staffRow}>
+              <AppText variant="captionMd" color="secondary">
+                پزشک مؤسس: {community.provider_title} {community.provider_first_name} {community.provider_last_name}
+              </AppText>
+              <AppText variant="captionMd" color="tertiary">
+                {community.member_count} عضو • {community.post_count} مطلب منتشر شده
+              </AppText>
+            </View>
+          </Card>
         }
         ListEmptyComponent={
           <EmptyState
             title="هنوز مطلبی در این جامعه منتشر نشده است"
-            message="به‌زودی جدیدترین توصیه‌ها و مطالب پزشک در این بخش قرار می‌گیرد."
+            message="مطالب ارسالی توسط پزشک و اعضای تأییدشده در این بخش نمایش داده خواهند شد."
           />
         }
         renderItem={({ item }) => (
@@ -214,21 +248,25 @@ export function CommunityDetailScreen() {
 
       {/* Floating Create Post Button */}
       {isStaff && (
-        <TouchableOpacity
-          style={styles.fabButton}
-          onPress={() =>
+        <Pressable
+          style={({ pressed }) => [
+            styles.fabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
             navigation.navigate(Routes.Community.CreatePost, {
               communityId: community.community_id,
-            })
-          }
+            });
+          }}
         >
-          <AppText variant="labelLg" style={{ color: "#ffffff" }}>
+          <AppText variant="labelLg" style={{ color: theme.colors.text.inverse }}>
             ✏️
           </AppText>
           <AppText variant="labelMd" style={styles.fabText}>
             ایجاد مطلب در جامعه
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
       )}
     </Screen>
   );
@@ -237,103 +275,57 @@ export function CommunityDetailScreen() {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     listContainer: {
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 80,
-    },
-    headerCard: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: 16,
-      marginBottom: 16,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.xs,
+      paddingBottom: 90,
     },
     topInfoRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "flex-start",
-      gap: 12,
+      gap: theme.spacing.sm,
     },
     communityName: {
       fontWeight: "800",
-      color: theme.colors.text.primary,
-      marginBottom: 4,
+      marginBottom: theme.spacing[4],
     },
     categoryBadge: {
       fontWeight: "500",
     },
     headerButtonsCol: {
-      gap: 6,
+      gap: theme.spacing.xs,
       alignItems: "flex-end",
     },
-    followBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 14,
-      backgroundColor: theme.colors.background.secondary,
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
-    },
-    followingBtn: {
-      backgroundColor: theme.colors.action.primaryFaint,
-    },
-    followBtnText: {
-      color: theme.colors.action.primary,
-      fontWeight: "600",
-    },
-    followingBtnText: {
-      color: theme.colors.action.primary,
-      fontWeight: "700",
-    },
-    joinBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 14,
-      backgroundColor: theme.colors.action.primary,
-    },
-    joinedBtn: {
-      backgroundColor: theme.colors.background.secondary,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-    },
-    joinBtnText: {
-      color: "#ffffff",
-      fontWeight: "600",
-    },
-    joinedBtnText: {
-      color: theme.colors.text.secondary,
-      fontWeight: "600",
-    },
     descriptionText: {
-      marginTop: 10,
-      lineHeight: 20,
+      marginTop: theme.spacing.sm,
+      lineHeight: 22,
     },
     staffRow: {
-      marginTop: 12,
-      paddingTop: 12,
+      marginTop: theme.spacing.md,
+      paddingTop: theme.spacing.sm,
       borderTopWidth: 1,
       borderColor: theme.colors.border.secondary,
+      gap: theme.spacing[2],
     },
     fabButton: {
       position: "absolute",
       bottom: 24,
-      right: 20,
+      left: 20,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      backgroundColor: "#1c1917",
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      borderRadius: 28,
+      gap: theme.spacing.xs,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      borderRadius: theme.radius.pill,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.2,
       shadowRadius: 6,
-      elevation: 6,
+      elevation: 5,
     },
     fabText: {
-      color: "#ffffff",
+      color: theme.colors.text.inverse,
       fontWeight: "700",
     },
   });

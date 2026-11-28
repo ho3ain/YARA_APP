@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
-import {
-  communityApi,
-} from "@/src/lib/api/endpoints/community";
+import { haptics } from "@/src/lib/haptics";
+import { communityApi } from "@/src/lib/api/endpoints/community";
 import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
 import { CommunityPostCard, type PostCardItem } from "../components/CommunityPostCard";
 
@@ -68,8 +68,8 @@ export function CommunityFeedScreen() {
         res = await communityApi.getLatestFeed();
       }
       setPosts(res.data?.items || []);
-    } catch (err: any) {
-      setError(err?.message || "دریافت مطالب انجام نشد.");
+    } catch {
+      setError("دریافت مطالب انجام نشد.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -99,50 +99,93 @@ export function CommunityFeedScreen() {
   };
 
   return (
-    <Screen>
+    <Screen scrollable={false}>
       {/* ── Top Bar Header ── */}
-      <View style={styles.topHeader}>
-        <AppText variant="headingLg" style={styles.headerTitle}>
-          Community
-        </AppText>
-        <TouchableOpacity
-          onPress={() => navigation.navigate(Routes.Community.Preferences)}
-          style={styles.settingsBtn}
-        >
-          <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
-            ⚙ علایق فید
-          </AppText>
-        </TouchableOpacity>
-      </View>
+      <Header
+        title="جامعه سلامت یارا"
+        showBack={false}
+        trailing={
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              navigation.navigate(Routes.Community.Preferences);
+            }}
+            style={({ pressed }) => ({
+              paddingHorizontal: theme.spacing.sm,
+              paddingVertical: theme.spacing[4],
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.action.primaryFaint,
+              opacity: pressed ? theme.motion.pressed.opacity : 1,
+            })}
+          >
+            <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
+              ⚙ علایق فید
+            </AppText>
+          </Pressable>
+        }
+      />
 
       {/* ── 3 Main Feed Tabs ── */}
       <View style={styles.tabBar}>
-        <TouchableOpacity
-          style={[styles.tabButton, activeTab === "for_you" && styles.activeTabButton]}
-          onPress={() => setActiveTab("for_you")}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tabButton,
+            activeTab === "for_you" && styles.activeTabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setActiveTab("for_you");
+          }}
         >
-          <AppText variant="labelMd" style={activeTab === "for_you" ? styles.activeTabText : styles.tabText}>
+          <AppText
+            variant="labelMd"
+            color={activeTab === "for_you" ? "primary" : "secondary"}
+            weight={activeTab === "for_you" ? "bold" : "regular"}
+          >
             برای شما
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
-          style={[styles.tabButton, activeTab === "following" && styles.activeTabButton]}
-          onPress={() => setActiveTab("following")}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tabButton,
+            activeTab === "following" && styles.activeTabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setActiveTab("following");
+          }}
         >
-          <AppText variant="labelMd" style={activeTab === "following" ? styles.activeTabText : styles.tabText}>
+          <AppText
+            variant="labelMd"
+            color={activeTab === "following" ? "primary" : "secondary"}
+            weight={activeTab === "following" ? "bold" : "regular"}
+          >
             دنبال‌شده‌ها
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
-          style={[styles.tabButton, activeTab === "latest" && styles.activeTabButton]}
-          onPress={() => setActiveTab("latest")}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tabButton,
+            activeTab === "latest" && styles.activeTabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setActiveTab("latest");
+          }}
         >
-          <AppText variant="labelMd" style={activeTab === "latest" ? styles.activeTabText : styles.tabText}>
+          <AppText
+            variant="labelMd"
+            color={activeTab === "latest" ? "primary" : "secondary"}
+            weight={activeTab === "latest" ? "bold" : "regular"}
+          >
             جدیدترین
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* ── Explore Groups / Trending Hashtags Carousel ── */}
@@ -151,87 +194,93 @@ export function CommunityFeedScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tagsCarousel}>
             <View style={styles.exploreChip}>
               <AppText variant="captionMd" style={styles.exploreChipText}>
-                🔍 کاوش موضوعات (Explore Groups)
+                🔍 موضوعات برتر
               </AppText>
             </View>
             {trendingTags.map((tag) => (
-              <TouchableOpacity
+              <Pressable
                 key={tag.hashtag_id}
-                style={styles.trendingChip}
-                onPress={() =>
+                style={({ pressed }) => [
+                  styles.trendingChip,
+                  { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                ]}
+                onPress={() => {
+                  haptics.selection();
                   navigation.navigate(Routes.Community.HashtagDetail, {
                     slug: tag.slug || tag.canonical_name,
-                  })
-                }
+                  });
+                }}
               >
                 <AppText variant="captionMd" style={{ color: theme.colors.action.primary, fontWeight: "600" }}>
                   #{tag.display_name.replace(/^#/, "")}
                 </AppText>
-              </TouchableOpacity>
+              </Pressable>
             ))}
           </ScrollView>
         </View>
       )}
 
       {/* ── Main Feed Content ── */}
-      {loading ? (
-        <LoadingState />
-      ) : error ? (
-        <ErrorState message={error} onRetry={loadFeed} />
-      ) : (
-        <FlatList
-          data={posts}
-          keyExtractor={(item) => item.post_id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
-          contentContainerStyle={styles.listContainer}
-          ListEmptyComponent={
-            activeTab === "following" ? (
-              <EmptyState
-                title="هنوز هیچ پزشک یا موضوعی را دنبال نکرده‌اید"
-                message="از تب «برای شما» یا بخش هشتگ‌های منتخب موضوعات و پزشکان مورد علاقه خود را دنبال کنید."
+      <View style={{ flex: 1, paddingHorizontal: theme.spacing.lg }}>
+        {loading ? (
+          <LoadingState />
+        ) : error ? (
+          <ErrorState message={error} onRetry={loadFeed} />
+        ) : (
+          <FlatList
+            data={posts}
+            keyExtractor={(item) => item.post_id}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContainer}
+            ListEmptyComponent={
+              activeTab === "following" ? (
+                <EmptyState
+                  title="هنوز هیچ پزشک یا موضوعی را دنبال نکرده‌اید"
+                  message="از تب «برای شما» یا بخش هشتگ‌های منتخب موضوعات و پزشکان مورد علاقه خود را دنبال کنید."
+                />
+              ) : (
+                <EmptyState
+                  title="محتوایی یافت نشد"
+                  message="به‌زودی جدیدترین مطالب و تصاویر منتخب نمایش داده خواهند شد."
+                />
+              )
+            }
+            renderItem={({ item }) => (
+              <CommunityPostCard
+                post={item}
+                onPostUpdated={handleUpdatePost}
+                onHidePost={handleHidePost}
               />
-            ) : (
-              <EmptyState
-                title="محتوایی یافت نشد"
-                message="به‌زودی جدیدترین مطالب و تصاویر منتخب نمایش داده خواهند شد."
-              />
-            )
-          }
-          renderItem={({ item }) => (
-            <CommunityPostCard
-              post={item}
-              onPostUpdated={handleUpdatePost}
-              onHidePost={handleHidePost}
-            />
-          )}
-        />
-      )}
+            )}
+          />
+        )}
+      </View>
 
       {/* ── Floating Action Button (Write a post) ── */}
-      <TouchableOpacity
-        style={styles.fabButton}
-        onPress={() => navigation.navigate(Routes.Community.CreatePost, { communityId: "global" })}
+      <Pressable
+        style={({ pressed }) => [
+          styles.fabButton,
+          { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+        ]}
+        onPress={() => {
+          haptics.selection();
+          navigation.navigate(Routes.Community.CreatePost, { communityId: "global" });
+        }}
       >
-        <AppText variant="labelLg" style={{ color: "#ffffff" }}>
+        <AppText variant="labelLg" style={{ color: theme.colors.text.inverse }}>
           ✏️
         </AppText>
         <AppText variant="labelMd" style={styles.fabText}>
-          ایجاد مطلب (Write a post)
+          ثبت مطلب جدید
         </AppText>
-      </TouchableOpacity>
+      </Pressable>
 
-      {/* ── First-time Onboarding Sheet ── */}
       <FeedOnboardingSheet
         visible={showOnboarding}
         onboardingData={onboardingData}
-        onComplete={() => {
-          setShowOnboarding(false);
-          loadFeed();
-        }}
-        onSkip={() => {
-          setShowOnboarding(false);
-          loadFeed();
-        }}
+        onComplete={() => setShowOnboarding(false)}
+        onSkip={() => setShowOnboarding(false)}
       />
     </Screen>
   );
@@ -239,110 +288,73 @@ export function CommunityFeedScreen() {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    topHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 8,
-    },
-    headerTitle: {
-      fontWeight: "800",
-      color: theme.colors.text.primary,
-    },
-    settingsBtn: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 16,
-      backgroundColor: theme.colors.background.secondary,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
     tabBar: {
       flexDirection: "row",
-      backgroundColor: theme.colors.background.secondary,
-      marginHorizontal: 16,
-      borderRadius: 10,
-      padding: 3,
-      marginBottom: 8,
+      backgroundColor: theme.colors.background.surface,
+      borderBottomWidth: 1,
+      borderColor: theme.colors.border.secondary,
     },
     tabButton: {
       flex: 1,
-      paddingVertical: 8,
+      paddingVertical: theme.spacing.sm,
       alignItems: "center",
-      borderRadius: 8,
+      borderBottomWidth: 2,
+      borderColor: "transparent",
     },
     activeTabButton: {
-      backgroundColor: theme.colors.background.surface,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
-      shadowRadius: 2,
-      elevation: 2,
-    },
-    tabText: {
-      color: theme.colors.text.secondary,
-    },
-    activeTabText: {
-      color: theme.colors.action.primary,
-      fontWeight: "700",
+      borderColor: theme.colors.action.primary,
     },
     tagsCarouselContainer: {
-      paddingVertical: 6,
+      backgroundColor: theme.colors.background.surface,
+      paddingVertical: theme.spacing.xs,
       borderBottomWidth: 1,
       borderColor: theme.colors.border.secondary,
-      marginBottom: 8,
     },
     tagsCarousel: {
-      paddingHorizontal: 16,
-      gap: 8,
-      alignItems: "center",
+      paddingHorizontal: theme.spacing.lg,
+      gap: theme.spacing.xs,
     },
     exploreChip: {
-      backgroundColor: "#fef3c7",
-      borderWidth: 1,
-      borderColor: "#fde68a",
-      borderRadius: 18,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing[4],
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.background.tinted,
     },
     exploreChipText: {
-      color: "#92400e",
-      fontWeight: "700",
+      color: theme.colors.text.secondary,
+      fontWeight: "600",
     },
     trendingChip: {
-      backgroundColor: theme.colors.background.secondary,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing[4],
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.action.primaryFaint,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      borderRadius: 18,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
     },
     listContainer: {
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 80,
+      paddingTop: theme.spacing.md,
+      paddingBottom: 90,
     },
     fabButton: {
       position: "absolute",
       bottom: 24,
-      right: 20,
+      left: 20,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      backgroundColor: "#1c1917",
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      borderRadius: 28,
+      gap: theme.spacing.xs,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      borderRadius: theme.radius.pill,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.2,
       shadowRadius: 6,
-      elevation: 6,
+      elevation: 5,
     },
     fabText: {
-      color: "#ffffff",
+      color: theme.colors.text.inverse,
       fontWeight: "700",
     },
   });

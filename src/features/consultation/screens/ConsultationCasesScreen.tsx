@@ -8,10 +8,10 @@
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -30,6 +30,7 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 
 import { CONSULTATION_COPY } from "../copy";
 import { CASE_STATUS_LABELS } from "../constants";
@@ -130,9 +131,17 @@ export function ConsultationCasesScreen() {
             onChangeText={setSearchQuery}
           />
           {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery("")}>
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                setSearchQuery("");
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? theme.motion.pressed.opacity : 1 })}
+              accessibilityRole="button"
+              accessibilityLabel="پاک کردن جستجو"
+            >
               <AppIcon name="X" size={16} color={theme.colors.text.tertiary} />
-            </TouchableOpacity>
+            </Pressable>
           ) : null}
         </View>
       </View>
@@ -145,7 +154,10 @@ export function ConsultationCasesScreen() {
             label={tab.label}
             variant={activeTab === tab.key ? "info" : "neutral"}
             size="sm"
-            onPress={() => setActiveTab(tab.key)}
+            onPress={() => {
+              haptics.selection();
+              setActiveTab(tab.key);
+            }}
           />
         ))}
       </View>
@@ -199,9 +211,10 @@ export function ConsultationCasesScreen() {
                 variant="default"
                 padding="md"
                 interactive
-                onPress={() =>
-                  navigationRef.navigate(Routes.Consultation.CaseDetail, { caseId })
-                }
+                onPress={() => {
+                  haptics.selection();
+                  navigationRef.navigate(Routes.Consultation.CaseDetail, { caseId });
+                }}
                 style={styles.caseCard}
               >
                 <View style={styles.cardTop}>
@@ -318,12 +331,10 @@ const makeStyles = (theme: AppTheme) =>
       paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.sm,
       gap: theme.spacing.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
     },
     listContent: {
       padding: theme.spacing.lg,
-      paddingBottom: theme.spacing["6xl"],
+      paddingBottom: 100,
       gap: theme.spacing.sm,
     },
     caseCard: {
@@ -331,17 +342,19 @@ const makeStyles = (theme: AppTheme) =>
     },
     cardTop: {
       flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: theme.spacing.sm,
     },
     caseInfo: {
-      alignItems: "flex-end",
       flex: 1,
+      alignItems: "flex-end",
+      gap: 2,
     },
     cardBottom: {
       flexDirection: "row-reverse",
-      alignItems: "center",
       justifyContent: "space-between",
+      alignItems: "center",
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
       paddingTop: theme.spacing.xs,
@@ -349,16 +362,20 @@ const makeStyles = (theme: AppTheme) =>
     dateRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xxs,
+      gap: 4,
     },
     actionButtonsRow: {
       flexDirection: "row-reverse",
-      gap: theme.spacing.xxs,
+      gap: theme.spacing.xs,
     },
     floatingBottom: {
       position: "absolute",
-      bottom: theme.spacing.md,
-      left: theme.spacing.lg,
-      right: theme.spacing.lg,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      padding: theme.spacing.lg,
+      backgroundColor: theme.colors.background.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
     },
   });

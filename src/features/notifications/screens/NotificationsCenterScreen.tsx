@@ -8,9 +8,9 @@
 import React, { useState } from "react";
 import {
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -28,6 +28,7 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import {
   useNotifications,
   useUnreadCount,
@@ -81,6 +82,7 @@ export function NotificationsCenterScreen() {
   });
 
   const handleNotificationPress = async (item: NotificationEntity) => {
+    haptics.selection();
     if (item.status !== "READ" && item.notification_id && isOnline) {
       markAsReadMutation.mutate(item.notification_id);
     }
@@ -131,16 +133,23 @@ export function NotificationsCenterScreen() {
               label={tab.label}
               variant={selectedCategory === tab.key ? "info" : "neutral"}
               size="sm"
-              onPress={() => setSelectedCategory(tab.key)}
+              onPress={() => {
+                haptics.selection();
+                setSelectedCategory(tab.key);
+              }}
             />
           ))}
         </View>
-        <TouchableOpacity
-          style={[
+        <Pressable
+          style={({ pressed }) => [
             styles.unreadToggle,
             unreadOnly && { backgroundColor: theme.colors.background.tinted },
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
           ]}
-          onPress={() => setUnreadOnly((prev) => !prev)}
+          onPress={() => {
+            haptics.toggle();
+            setUnreadOnly((prev) => !prev);
+          }}
           accessibilityRole="button"
           accessibilityLabel="فقط خوانده‌نشده‌ها"
         >
@@ -151,7 +160,7 @@ export function NotificationsCenterScreen() {
           >
             {unreadOnly ? "✓ فقط خوانده‌نشده" : "فقط خوانده‌نشده"}
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* Main List */}
@@ -227,14 +236,22 @@ export function NotificationsCenterScreen() {
                     >
                       {item.custom_subject || "اعلان جدید"}
                     </AppText>
-                    <AppText variant="captionSm" color="tertiary">
-                      {formattedDate}
-                    </AppText>
+                    {formattedDate ? (
+                      <AppText variant="captionSm" color="tertiary">
+                        {formattedDate}
+                      </AppText>
+                    ) : null}
                   </View>
                   {isUnread && <View style={styles.unreadDot} />}
                 </View>
+
                 {item.custom_body ? (
-                  <AppText variant="captionMd" color="secondary" style={styles.bodyText}>
+                  <AppText
+                    variant="bodySm"
+                    color="secondary"
+                    numberOfLines={2}
+                    style={styles.bodyText}
+                  >
                     {item.custom_body}
                   </AppText>
                 ) : null}

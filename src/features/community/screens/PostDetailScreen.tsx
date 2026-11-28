@@ -24,6 +24,11 @@ import {
 } from "@/src/lib/api/endpoints/community";
 import { RichContentRenderer } from "../components/RichContentRenderer";
 
+function toPersianDigits(n: number | string): string {
+  const f = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  return String(n).replace(/[0-9]/g, (w) => f[+w]);
+}
+
 export function PostDetailScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
@@ -374,7 +379,7 @@ export function PostDetailScreen() {
                   <View style={styles.pollRowContent}>
                     <AppText
                       variant="bodySm"
-                      weight={isSelected ? "bold" : "normal"}
+                      weight={isSelected ? "bold" : "regular"}
                       color={isSelected ? "primary" : "secondary"}
                     >
                       {opt.text}
@@ -456,7 +461,7 @@ export function PostDetailScreen() {
           <AppIcon
             name={post.has_liked ? "Heart" : "Heart"}
             size={20}
-            color={post.has_liked ? "#EF4444" : theme.colors.text.secondary}
+            color={post.has_liked ? theme.colors.status.error : theme.colors.text.secondary}
           />
           <AppText variant="captionSm" color={post.has_liked ? "error" : "secondary"}>
             {toPersianDigits(post.likes_count || 0)}
@@ -597,7 +602,7 @@ const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: theme.colors.background.app,
+      backgroundColor: theme.colors.background.surface,
     },
     topHeader: {
       flexDirection: "row-reverse",

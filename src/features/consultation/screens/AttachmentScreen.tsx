@@ -8,7 +8,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useRoute } from "@react-navigation/native";

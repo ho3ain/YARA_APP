@@ -1,18 +1,18 @@
 import React, { useState } from "react";
 import {
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
-import { Chip } from "@/src/components/ui/Chip";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import { communityApi } from "@/src/lib/api/endpoints/community";
 
 interface Props {
@@ -35,12 +35,14 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
   const [submitting, setSubmitting] = useState(false);
 
   const toggleTag = (id: string) => {
+    haptics.selection();
     setSelectedTagIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
   const togglePublisher = (id: string) => {
+    haptics.selection();
     setSelectedPublisherIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
@@ -48,10 +50,11 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
 
   const handleFinish = async () => {
     try {
+      haptics.success();
       setSubmitting(true);
       await communityApi.completeOnboarding({
         selected_hashtag_ids: selectedTagIds,
-        selected_publisher_ids: selectedPublisherIds,
+        followed_publisher_ids: selectedPublisherIds,
       });
       onComplete();
     } catch {
@@ -68,14 +71,20 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           <View style={styles.header}>
-            <AppText variant="headingSm" style={styles.title}>
+            <AppText variant="headingSm" color="primary" style={styles.title}>
               {step === 1 ? "گام ۱: انتخاب موضوعات سلامت" : "گام ۲: دنبال کردن متخصصین"}
             </AppText>
-            <TouchableOpacity onPress={onSkip}>
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                onSkip();
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? theme.motion.pressed.opacity : 1 })}
+            >
               <AppText variant="labelSm" color="secondary">
                 رد کردن
               </AppText>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           <AppText variant="bodySm" color="secondary" style={styles.subtitle}>
@@ -92,18 +101,23 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
                 {(onboardingData?.suggested_hashtags || []).map((tag) => {
                   const isSelected = selectedTagIds.includes(tag.hashtag_id);
                   return (
-                    <TouchableOpacity
+                    <Pressable
                       key={tag.hashtag_id}
-                      style={[styles.tagChip, isSelected && styles.tagChipSelected]}
+                      style={({ pressed }) => [
+                        styles.tagChip,
+                        isSelected && styles.tagChipSelected,
+                        { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                      ]}
                       onPress={() => toggleTag(tag.hashtag_id)}
                     >
                       <AppText
                         variant="bodySm"
-                        style={[styles.tagText, isSelected && styles.tagTextSelected]}
+                        color={isSelected ? "primary" : "secondary"}
+                        weight={isSelected ? "bold" : "regular"}
                       >
                         {isSelected ? "✓ " : "# "}{tag.display_name}
                       </AppText>
-                    </TouchableOpacity>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -114,6 +128,7 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
                   return (
                     <Card
                       key={pub.publisher_id}
+                      variant="default"
                       style={[styles.pubCard, isSelected && styles.pubCardSelected]}
                     >
                       <View style={styles.pubInfo}>
@@ -142,14 +157,20 @@ export function FeedOnboardingSheet({ visible, onboardingData, onComplete, onSki
               <Button
                 title={`ادامه (${selectedTagIds.length} موضوع)`}
                 disabled={selectedTagIds.length === 0}
-                onPress={() => setStep(2)}
+                onPress={() => {
+                  haptics.selection();
+                  setStep(2);
+                }}
               />
             ) : (
               <View style={styles.buttonRow}>
                 <Button
                   title="بازگشت"
                   variant="outline"
-                  onPress={() => setStep(1)}
+                  onPress={() => {
+                    haptics.selection();
+                    setStep(1);
+                  }}
                   style={{ flex: 1 }}
                 />
                 <Spacer size={8} horizontal />
@@ -176,16 +197,16 @@ function makeStyles(theme: AppTheme) {
     },
     sheetContainer: {
       backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
+      borderTopLeftRadius: theme.radius["2xl"],
+      borderTopRightRadius: theme.radius["2xl"],
       maxHeight: "85%",
-      padding: 20,
+      padding: theme.spacing.lg,
     },
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: 8,
+      marginBottom: theme.spacing.xs,
     },
     title: {
       fontWeight: "700",
@@ -199,12 +220,12 @@ function makeStyles(theme: AppTheme) {
     chipsWrap: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 10,
+      gap: theme.spacing.xs,
     },
     tagChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 20,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
       backgroundColor: theme.colors.background.secondary,
@@ -213,23 +234,15 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.action.primary,
       backgroundColor: theme.colors.action.primaryFaint,
     },
-    tagText: {
-      color: theme.colors.text.primary,
-    },
-    tagTextSelected: {
-      color: theme.colors.action.primary,
-      fontWeight: "700",
-    },
     publishersList: {
-      gap: 10,
+      gap: theme.spacing.sm,
     },
     pubCard: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      padding: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
+      padding: theme.spacing.md,
+      marginBottom: theme.spacing.xs,
     },
     pubCardSelected: {
       borderColor: theme.colors.action.primary,
@@ -237,10 +250,10 @@ function makeStyles(theme: AppTheme) {
     },
     pubInfo: {
       flex: 1,
-      gap: 2,
+      gap: theme.spacing[2],
     },
     footer: {
-      marginTop: 8,
+      paddingTop: theme.spacing.xs,
     },
     buttonRow: {
       flexDirection: "row",

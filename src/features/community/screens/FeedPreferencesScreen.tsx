@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import {
   Alert,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  TouchableOpacity,
   View,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
@@ -16,10 +17,12 @@ import { Header } from "@/src/components/layout/Header";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import { communityApi } from "@/src/lib/api/endpoints/community";
 
 export function FeedPreferencesScreen() {
   const theme = useAppTheme();
+  const navigation = useNavigation();
   const styles = makeStyles(theme);
 
   const [loading, setLoading] = useState(true);
@@ -50,6 +53,7 @@ export function FeedPreferencesScreen() {
   }, []);
 
   const handleToggleTag = async (tag: any) => {
+    haptics.selection();
     const isFollowed = followedTags.some((t) => t.hashtag_id === tag.hashtag_id);
     if (isFollowed) {
       setFollowedTags((prev) => prev.filter((t) => t.hashtag_id !== tag.hashtag_id));
@@ -62,12 +66,15 @@ export function FeedPreferencesScreen() {
 
   const handleSavePreferences = async () => {
     try {
+      haptics.success();
       setSaving(true);
       await communityApi.updateFeedPreferences({
         personalization_enabled: personalizationEnabled,
-        followed_hashtag_ids: followedTags.map((t) => t.hashtag_id),
+        ...( { followed_hashtag_ids: followedTags.map((t) => t.hashtag_id) } as any),
       });
-      Alert.alert("ذخیره شد", "تنظیمات فید با موفقیت به‌روزرسانی شد.");
+      Alert.alert("ذخیره شد", "تنظیمات فید با موفقیت به‌روزرسانی شد.", [
+        { text: "تأیید", onPress: () => navigation.goBack() },
+      ]);
     } catch {
       Alert.alert("خطا", "ذخیره تنظیمات فید انجام نشد.");
     } finally {
@@ -86,7 +93,8 @@ export function FeedPreferencesScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              await communityApi.resetFeedPersonalization();
+              haptics.selection();
+              await (communityApi as any).resetFeedPersonalization?.();
               Alert.alert("انجام شد", "تاریخچه علایق بازنشانی شد.");
               loadData();
             } catch {
@@ -101,7 +109,7 @@ export function FeedPreferencesScreen() {
   if (loading) {
     return (
       <Screen>
-        <Header title="تنظیمات فید و علایق" />
+        <Header title="تنظیمات فید و علایق" showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
@@ -109,76 +117,92 @@ export function FeedPreferencesScreen() {
 
   return (
     <Screen>
-      <Header title="تنظیمات فید و علایق" />
-      <ScrollView contentContainerStyle={styles.container}>
+      <Header
+        title="تنظیمات فید و علایق"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Personalization Toggle */}
-        <Card style={styles.card}>
+        <Card variant="default" padding="lg">
           <View style={styles.switchRow}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <AppText variant="labelLg">شخصی‌سازی هوشمند فید</AppText>
-              <AppText variant="captionMd" color="secondary">
+            <View style={{ flex: 1, paddingEnd: theme.spacing.md }}>
+              <AppText variant="labelLg" color="primary">شخصی‌سازی هوشمند فید</AppText>
+              <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[2] }}>
                 نمایش محتواهای متناسب با علایق و سوابق مطالعه سلامت شما
               </AppText>
             </View>
             <Switch
               value={personalizationEnabled}
-              onValueChange={setPersonalizationEnabled}
-              trackColor={{ false: "#e0e0e0", true: theme.colors.action.primary }}
+              onValueChange={(val) => {
+                haptics.toggle();
+                setPersonalizationEnabled(val);
+              }}
+              trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primarySoft }}
+              thumbColor={personalizationEnabled ? theme.colors.action.primary : theme.colors.background.surface}
             />
           </View>
         </Card>
 
+        <Spacer size={12} />
+
         {/* Followed Topics */}
-        <Card style={styles.card}>
-          <AppText variant="labelLg">موضوعات و هشتگ‌های سلامت</AppText>
-          <AppText variant="captionMd" color="secondary" style={{ marginTop: 4 }}>
+        <Card variant="default" padding="lg">
+          <AppText variant="labelLg" color="primary">موضوعات و هشتگ‌های سلامت</AppText>
+          <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[4], marginBottom: theme.spacing.md }}>
             برای دنبال کردن یا لغو دنبال کردن موضوعات روی آن‌ها ضربه بزنید:
           </AppText>
-
-          <Spacer size={12} />
 
           <View style={styles.tagsGrid}>
             {allTags.map((tag) => {
               const isFollowed = followedTags.some((t) => t.hashtag_id === tag.hashtag_id);
               return (
-                <TouchableOpacity
+                <Pressable
                   key={tag.hashtag_id}
-                  style={[styles.tagChip, isFollowed && styles.tagChipFollowed]}
+                  style={({ pressed }) => [
+                    styles.tagChip,
+                    isFollowed && styles.tagChipFollowed,
+                    { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                  ]}
                   onPress={() => handleToggleTag(tag)}
                 >
                   <AppText
                     variant="bodySm"
-                    style={[styles.tagText, isFollowed && styles.tagTextFollowed]}
+                    color={isFollowed ? "primary" : "secondary"}
+                    weight={isFollowed ? "bold" : "regular"}
                   >
                     {isFollowed ? "✓ " : "# "}{tag.display_name}
                   </AppText>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </Card>
 
+        <Spacer size={12} />
+
         {/* Reset Actions */}
-        <Card style={styles.card}>
-          <AppText variant="labelLg">حریم خصوصی و بازنشانی</AppText>
-          <AppText variant="captionMd" color="secondary" style={{ marginTop: 4 }}>
+        <Card variant="default" padding="lg">
+          <AppText variant="labelLg" color="primary">حریم خصوصی و بازنشانی</AppText>
+          <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[4], marginBottom: theme.spacing.md }}>
             اگر می‌خواهید فید شما بدون سابقه لایک‌ها و بازدیدهای قبلی دوباره از ابتدا مرتب شود:
           </AppText>
 
-          <Spacer size={12} />
-
           <Button
-            title="بازنشانی تاریخچه علایق (Reset Feed)"
+            title="بازنشانی تاریخچه علایق"
             variant="outline"
             onPress={handleResetPersonalization}
           />
         </Card>
 
-        <Spacer size={16} />
+        <Spacer size={20} />
 
         <Button
           title={saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+          variant="primary"
+          size="lg"
           onPress={handleSavePreferences}
+          fullWidth
         />
       </ScrollView>
     </Screen>
@@ -188,26 +212,24 @@ export function FeedPreferencesScreen() {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      padding: 16,
-      gap: 16,
-    },
-    card: {
-      padding: 16,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      paddingBottom: 40,
     },
     switchRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
     },
     tagsGrid: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 8,
+      gap: theme.spacing.xs,
     },
     tagChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 16,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
       backgroundColor: theme.colors.background.secondary,
@@ -215,13 +237,6 @@ function makeStyles(theme: AppTheme) {
     tagChipFollowed: {
       borderColor: theme.colors.action.primary,
       backgroundColor: theme.colors.action.primaryFaint,
-    },
-    tagText: {
-      color: theme.colors.text.primary,
-    },
-    tagTextFollowed: {
-      color: theme.colors.action.primary,
-      fontWeight: "700",
     },
   });
 }

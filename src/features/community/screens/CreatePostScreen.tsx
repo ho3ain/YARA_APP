@@ -4,15 +4,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
+import { Input } from "@/src/components/ui/Input";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import {
   communityApi,
   type PostType,
@@ -27,13 +30,13 @@ export function CreatePostScreen() {
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
-  const [specialty, setSpecialty] = useState("عمومی و سلامت خانواده");
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [submitting, setSubmitting] = useState(false);
 
   const handleAddPollOption = () => {
     if (pollOptions.length < 5) {
+      haptics.selection();
       setPollOptions([...pollOptions, ""]);
     }
   };
@@ -58,6 +61,7 @@ export function CreatePostScreen() {
     }
 
     try {
+      haptics.success();
       setSubmitting(true);
       const pollData =
         postType === "POLL"
@@ -74,7 +78,7 @@ export function CreatePostScreen() {
         title: title.trim() || undefined,
         summary: summary.trim() || undefined,
         body: body.trim() || pollQuestion.trim(),
-        specialty,
+        specialty: "عمومی و سلامت خانواده",
         poll_data: pollData,
       });
 
@@ -89,21 +93,16 @@ export function CreatePostScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      {/* Top Header */}
-      <View style={[styles.topHeader, { backgroundColor: theme.colors.background.surface }]}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
-          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
-        </Pressable>
-        <AppText variant="labelLg" weight="bold" color="primary">
-          انتشار مطلب تخصصی
-        </AppText>
-        <View style={{ width: 24 }} />
-      </View>
+    <Screen scrollable={false}>
+      <Header
+        title="انتشار مطلب تخصصی"
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Post Type Selector */}
-        <AppText variant="labelSm" weight="bold" color="secondary" align="right">
+        <AppText variant="labelSm" weight="bold" color="secondary" style={{ marginBottom: theme.spacing.xs }}>
           نوع محتوا را انتخاب کنید:
         </AppText>
 
@@ -115,8 +114,11 @@ export function CreatePostScreen() {
           ].map((item) => (
             <Pressable
               key={item.key}
-              onPress={() => setPostType(item.key)}
-              style={[
+              onPress={() => {
+                haptics.selection();
+                setPostType(item.key);
+              }}
+              style={({ pressed }) => [
                 styles.typeBtn,
                 postType === item.key
                   ? {
@@ -127,6 +129,7 @@ export function CreatePostScreen() {
                       backgroundColor: theme.colors.background.surface,
                       borderColor: theme.colors.border.secondary,
                     },
+                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
               ]}
             >
               <AppIcon
@@ -148,192 +151,104 @@ export function CreatePostScreen() {
         {/* Form Fields */}
         {postType === "ARTICLE" && (
           <>
-            <AppText variant="labelSm" weight="bold" color="secondary" align="right">
-              عنوان مقاله:
-            </AppText>
-            <TextInput
+            <Input
+              label="عنوان مقاله:"
               value={title}
               onChangeText={setTitle}
               placeholder="مثال: روش‌های نوین پیشگیری از حوادث قلبی"
-              placeholderTextColor={theme.colors.text.tertiary}
-              textAlign="right"
-              style={[
-                styles.textInput,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  color: theme.colors.text.primary,
-                },
-              ]}
             />
 
-            <AppText variant="labelSm" weight="bold" color="secondary" align="right">
-              چکیده / خلاصه مقاله:
-            </AppText>
-            <TextInput
+            <Input
+              label="چکیده / خلاصه مقاله:"
               value={summary}
               onChangeText={setSummary}
               placeholder="خلاصه‌ای کوتاه از نکات کلیدی مقاله..."
-              placeholderTextColor={theme.colors.text.tertiary}
               multiline
-              numberOfLines={2}
-              textAlign="right"
-              style={[
-                styles.textInput,
-                styles.textAreaShort,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  color: theme.colors.text.primary,
-                },
-              ]}
             />
           </>
         )}
 
         {postType !== "POLL" ? (
-          <>
-            <AppText variant="labelSm" weight="bold" color="secondary" align="right">
-              {postType === "ARTICLE" ? "متن کامل مقاله:" : "متن پیام یا توصیه پزشکی:"}
-            </AppText>
-            <TextInput
-              value={body}
-              onChangeText={setBody}
-              placeholder="توضیحات و متن آموزشی خود را بنویسید..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              multiline
-              numberOfLines={6}
-              textAlign="right"
-              style={[
-                styles.textInput,
-                styles.textAreaTall,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  color: theme.colors.text.primary,
-                },
-              ]}
-            />
-          </>
+          <Input
+            label={postType === "ARTICLE" ? "متن کامل مقاله:" : "متن پیام یا توصیه پزشکی:"}
+            value={body}
+            onChangeText={setBody}
+            placeholder="توضیحات و متن آموزشی خود را بنویسید..."
+            multiline
+          />
         ) : (
           <View style={styles.pollFormWrap}>
-            <AppText variant="labelSm" weight="bold" color="secondary" align="right">
-              صورت سؤال نظرسنجی:
-            </AppText>
-            <TextInput
+            <Input
+              label="صورت سؤال نظرسنجی:"
               value={pollQuestion}
               onChangeText={setPollQuestion}
-              placeholder="سؤال خود را مطرح کنید..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              textAlign="right"
-              style={[
-                styles.textInput,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  color: theme.colors.text.primary,
-                },
-              ]}
+              placeholder="پرسش خود را برای اعضای جامعه بنویسید..."
             />
 
-            <AppText variant="labelSm" weight="bold" color="secondary" align="right" style={{ marginTop: 8 }}>
-              گزینه‌ها:
+            <AppText variant="labelSm" weight="bold" color="secondary" style={{ marginTop: theme.spacing.sm, marginBottom: theme.spacing.xs }}>
+              گزینه‌های نظرسنجی:
             </AppText>
-            {pollOptions.map((opt, i) => (
-              <TextInput
-                key={`poll-opt-${i}`}
+            {pollOptions.map((opt, idx) => (
+              <Input
+                key={idx}
+                placeholder={`گزینه ${idx + 1}`}
                 value={opt}
-                onChangeText={(text) => handleUpdatePollOption(i, text)}
-                placeholder={`گزینه ${i + 1}`}
-                placeholderTextColor={theme.colors.text.tertiary}
-                textAlign="right"
-                style={[
-                  styles.textInput,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor: theme.colors.border.secondary,
-                    color: theme.colors.text.primary,
-                  },
-                ]}
+                onChangeText={(text) => handleUpdatePollOption(idx, text)}
+                containerStyle={{ marginBottom: theme.spacing.xs }}
               />
             ))}
 
             {pollOptions.length < 5 && (
               <Button
                 title="+ افزودن گزینه دیگر"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onPress={handleAddPollOption}
+                style={{ marginTop: theme.spacing.xs }}
               />
             )}
           </View>
         )}
 
-        <View style={{ marginTop: 20 }}>
+        <View style={{ marginTop: theme.spacing.lg }}>
           <Button
-            title={submitting ? "در حال انتشار…" : "انتشار در جامعه پزشکی یارا"}
+            title="انتشار عمومی در جامعه"
             variant="primary"
             size="lg"
-            fullWidth
-            disabled={submitting}
+            loading={submitting}
             onPress={handlePublish}
+            fullWidth
           />
         </View>
       </ScrollView>
-    </View>
+    </Screen>
   );
 }
 
-const makeStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: theme.colors.background.app,
-    },
-    topHeader: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border.secondary,
-    },
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
     scrollContent: {
-      padding: 16,
-      gap: 12,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      paddingBottom: 40,
     },
     typeSelectorRow: {
-      flexDirection: "row-reverse",
-      gap: 10,
-      marginBottom: 8,
+      flexDirection: "row",
+      gap: theme.spacing.xs,
+      marginBottom: theme.spacing.md,
     },
     typeBtn: {
       flex: 1,
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
-      paddingVertical: 12,
-      borderRadius: 14,
+      gap: theme.spacing[4],
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
-    },
-    textInput: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 14,
-      borderWidth: 1,
-      fontSize: 14,
-    },
-    textAreaShort: {
-      minHeight: 70,
-      textAlignVertical: "top",
-    },
-    textAreaTall: {
-      minHeight: 140,
-      textAlignVertical: "top",
     },
     pollFormWrap: {
-      gap: 10,
+      gap: theme.spacing.xs,
     },
   });
+}

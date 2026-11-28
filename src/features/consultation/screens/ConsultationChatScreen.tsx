@@ -10,9 +10,9 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useRoute } from "@react-navigation/native";
@@ -20,8 +20,6 @@ import { useNetInfo } from "@react-native-community/netinfo";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -29,6 +27,7 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import {
   consultationApi,
   type Message,
@@ -42,7 +41,7 @@ interface RouteParams {
 
 export function ConsultationChatScreen() {
   const route = useRoute();
-  const { conversationId, caseId, isClosed } = (route.params as RouteParams) || {
+  const { conversationId, isClosed } = (route.params as RouteParams) || {
     conversationId: "",
     caseId: "",
     isClosed: false,
@@ -80,6 +79,7 @@ export function ConsultationChatScreen() {
 
   const handleSend = async () => {
     if (!input.trim() || sending || isClosed || !isOnline) return;
+    haptics.selection();
     const textToSend = input.trim();
     setInput("");
     setSending(true);
@@ -122,27 +122,27 @@ export function ConsultationChatScreen() {
         onBackPress={() => navigationRef.goBack()}
       />
 
-      {/* Safety emergency banner */}
+      {/* Safety & Emergency Banner */}
       <View style={styles.emergencyBanner}>
         <AppIcon name="AlertTriangle" size={16} color={theme.colors.status.warning} />
         <AppText variant="captionSm" color="secondary" style={styles.emergencyText}>
-          این گفتگو برای اورژانس پزشکی نیست. در صورت خطر جانی با ۱۱۵ تماس بگیرید.
+          این گفتگو برای موارد اورژانسی نیست. در شرایط فوری با شماره ۱۱۵ تماس بگیرید.
         </AppText>
       </View>
 
       {isClosed && (
         <View style={styles.closedBanner}>
-          <AppText variant="captionMd" color="inverse" align="center">
-            این پرونده بسته شده است و امکان ارسال پیام جدید وجود ندارد.
+          <AppText variant="captionSm" color="tertiary" align="center">
+            🔒 پرونده این گفتگو بسته شده است و امکان ارسال پیام جدید وجود ندارد.
           </AppText>
         </View>
       )}
 
-      {loading ? (
-        <LoadingState message="در حال بارگذاری پیام‌ها..." />
+      {loading && messages.length === 0 ? (
+        <LoadingState message="در حال دریافت پیام‌ها..." />
       ) : error && messages.length === 0 ? (
         <ErrorState
-          message="خطا در دریافت پیام‌ها"
+          message="خطا در برقراری ارتباط"
           detail={error}
           onRetry={loadMessages}
           retryLabel="تلاش مجدد"
@@ -151,13 +151,13 @@ export function ConsultationChatScreen() {
         <FlatList
           ref={flatListRef}
           data={messages}
-          keyExtractor={(item) => item.message_id || `${item.conversation_seq}`}
+          keyExtractor={(item) => item.message_id || Math.random().toString()}
           contentContainerStyle={styles.messageList}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
           renderItem={({ item }) => {
             const isPatient = item.sender_role === "PATIENT";
-            const timeStr = item.sent_at
-              ? new Date(item.sent_at).toLocaleTimeString("fa-IR", {
+            const formattedTime = item.created_at
+              ? new Date(item.created_at).toLocaleTimeString("fa-IR", {
                   hour: "2-digit",
                   minute: "2-digit",
                 })
@@ -182,20 +182,16 @@ export function ConsultationChatScreen() {
                     color={isPatient ? "primary" : "secondary"}
                     style={styles.senderLabel}
                   >
-                    {isPatient ? "شما" : "ارائه‌دهنده خدمت"}
+                    {isPatient ? "شما" : "پزشک / داروساز"}
                   </AppText>
-                  <AppText
-                    variant="bodyMd"
-                    color="primary"
-                    style={styles.messageContent}
-                  >
-                    {item.content_encrypted || "(پیام محرمانه)"}
+                  <AppText variant="bodyMd" color="primary" style={styles.messageContent}>
+                    {item.content}
                   </AppText>
                   <View style={styles.messageFooter}>
                     <AppText variant="captionSm" color="tertiary">
-                      {timeStr}
+                      {formattedTime}
                     </AppText>
-                    {isPatient && getStatusIcon(item.delivery_state)}
+                    {isPatient && getStatusIcon(item.delivery_state || "SENT")}
                   </View>
                 </View>
               </View>
@@ -227,14 +223,15 @@ export function ConsultationChatScreen() {
             multiline
             maxLength={1000}
           />
-          <TouchableOpacity
-            style={[
+          <Pressable
+            style={({ pressed }) => [
               styles.sendButton,
               {
                 backgroundColor:
                   !input.trim() || isClosed || !isOnline || sending
                     ? theme.colors.background.tinted
                     : theme.colors.action.primary,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
               },
             ]}
             onPress={handleSend}
@@ -248,10 +245,10 @@ export function ConsultationChatScreen() {
               color={
                 !input.trim() || isClosed || !isOnline || sending
                   ? theme.colors.text.tertiary
-                  : "#FFFFFF"
+                  : theme.colors.text.inverse
               }
             />
-          </TouchableOpacity>
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </Screen>

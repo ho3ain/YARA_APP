@@ -2,11 +2,9 @@ import React, { useEffect, useState } from "react";
 import {
   FlatList,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
-import type { RouteProp } from "@react-navigation/native";
-import { useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
@@ -18,10 +16,12 @@ import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import { communityApi } from "@/src/lib/api/endpoints/community";
 
 export function HashtagDetailScreen() {
   const theme = useAppTheme();
+  const navigation = useNavigation();
   const route = useRoute<any>();
   const styles = makeStyles(theme);
 
@@ -53,6 +53,7 @@ export function HashtagDetailScreen() {
 
   const handleToggleFollow = async () => {
     if (!hashtag) return;
+    haptics.selection();
     if (isFollowing) {
       await communityApi.unfollowHashtag(hashtag.hashtag_id);
       setIsFollowing(false);
@@ -67,22 +68,27 @@ export function HashtagDetailScreen() {
   if (loading) {
     return (
       <Screen>
-        <Header title={`هشتگ ${slug}`} />
+        <Header title={`هشتگ #${slug}`} showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
   }
 
   return (
-    <Screen>
-      <Header title={hashtag?.display_name || `#${slug}`} />
+    <Screen scrollable={false}>
+      <Header
+        title={hashtag?.display_name || `#${slug}`}
+        showBack
+        onBackPress={() => navigation.goBack()}
+      />
       <FlatList
         data={feedItems}
         keyExtractor={(item) => item.post_id}
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.container}
         ListHeaderComponent={
-          <Card style={styles.headerCard}>
-            <AppText variant="headingMd" style={styles.tagTitle}>
+          <Card variant="default" padding="lg" style={{ marginBottom: theme.spacing.md }}>
+            <AppText variant="headingMd" color="primary" style={styles.tagTitle}>
               {hashtag?.display_name || `#${slug}`}
             </AppText>
             {hashtag?.description ? (
@@ -114,10 +120,10 @@ export function HashtagDetailScreen() {
           />
         }
         renderItem={({ item }) => (
-          <Card style={styles.postCard}>
+          <Card variant="default" padding="md" style={{ marginBottom: theme.spacing.sm }}>
             <View style={styles.authorRow}>
               <View>
-                <AppText variant="labelMd">{item.author_name}</AppText>
+                <AppText variant="labelMd" color="primary">{item.author_name}</AppText>
                 <AppText variant="captionMd" color="secondary">
                   {item.author_specialty || "متخصص سلامت"}
                 </AppText>
@@ -127,11 +133,11 @@ export function HashtagDetailScreen() {
               )}
             </View>
             {item.title ? (
-              <AppText variant="headingSm" style={styles.postTitle}>
+              <AppText variant="headingSm" color="primary" style={styles.postTitle}>
                 {item.title}
               </AppText>
             ) : null}
-            <AppText variant="bodySm" numberOfLines={4}>
+            <AppText variant="bodySm" color="secondary" numberOfLines={4}>
               {item.body}
             </AppText>
           </Card>
@@ -144,36 +150,29 @@ export function HashtagDetailScreen() {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      padding: 16,
-      gap: 12,
-    },
-    headerCard: {
-      padding: 16,
-      marginBottom: 12,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
+      paddingBottom: 40,
     },
     tagTitle: {
       fontWeight: "700",
       color: theme.colors.action.primary,
     },
     desc: {
-      marginTop: 4,
+      marginTop: theme.spacing[4],
     },
     statsRow: {
       flexDirection: "row",
-      gap: 16,
-    },
-    postCard: {
-      padding: 14,
-      marginBottom: 10,
+      gap: theme.spacing.md,
     },
     authorRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: 8,
+      marginBottom: theme.spacing.xs,
     },
     postTitle: {
-      marginBottom: 6,
+      marginBottom: theme.spacing.xs,
       fontWeight: "700",
     },
   });

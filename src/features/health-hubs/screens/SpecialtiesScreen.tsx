@@ -79,7 +79,7 @@ export function SpecialtiesScreen({ navigation }: Props) {
               styles.itemRow,
               {
                 backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.neutral,
+                borderColor: theme.colors.border.secondary,
               },
               pressed && { opacity: 0.8 },
             ]}

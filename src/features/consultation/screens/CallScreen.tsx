@@ -7,8 +7,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useRoute } from "@react-navigation/native";
@@ -17,7 +17,6 @@ import { useNetInfo } from "@react-native-community/netinfo";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { Screen } from "@/src/components/layout/Screen";
 import { Header } from "@/src/components/layout/Header";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -25,6 +24,7 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import {
   consultationApi,
   type CallSession,
@@ -89,10 +89,11 @@ export function CallScreen() {
   }, [call?.status, call?.token]);
 
   const handleEndCall = async () => {
+    haptics.selection();
     if (call?.call_id) {
       try {
         await consultationApi.transitionCall(call.call_id, { to: "ENDED" });
-      } catch (e) {
+      } catch {
         // silent fail on end transition
       }
     }
@@ -156,30 +157,38 @@ export function CallScreen() {
           {/* Controls Bar */}
           <View style={styles.controlsBar}>
             {/* Audio Mute */}
-            <TouchableOpacity
-              style={[
+            <Pressable
+              style={({ pressed }) => [
                 styles.controlButton,
                 isMuted && { backgroundColor: theme.colors.status.warning },
+                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
               ]}
-              onPress={() => setIsMuted((prev) => !prev)}
+              onPress={() => {
+                haptics.toggle();
+                setIsMuted((prev) => !prev);
+              }}
               accessibilityRole="button"
               accessibilityLabel="قطع/وصل صدا"
             >
               <AppIcon
                 name={isMuted ? "MicOff" : "Mic"}
                 size={24}
-                color={isMuted ? "#FFFFFF" : theme.colors.text.primary}
+                color={isMuted ? theme.colors.text.inverse : theme.colors.text.primary}
               />
-            </TouchableOpacity>
+            </Pressable>
 
             {/* Video Toggle */}
             {callType === "VIDEO" && (
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.controlButton,
                   !isVideoEnabled && { backgroundColor: theme.colors.background.tinted },
+                  { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                 ]}
-                onPress={() => setIsVideoEnabled((prev) => !prev)}
+                onPress={() => {
+                  haptics.toggle();
+                  setIsVideoEnabled((prev) => !prev);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="دوربین"
               >
@@ -188,16 +197,20 @@ export function CallScreen() {
                   size={24}
                   color={theme.colors.text.primary}
                 />
-              </TouchableOpacity>
+              </Pressable>
             )}
 
             {/* Speaker Toggle */}
-            <TouchableOpacity
-              style={[
+            <Pressable
+              style={({ pressed }) => [
                 styles.controlButton,
                 isSpeakerOn && { backgroundColor: theme.colors.background.tinted },
+                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
               ]}
-              onPress={() => setIsSpeakerOn((prev) => !prev)}
+              onPress={() => {
+                haptics.toggle();
+                setIsSpeakerOn((prev) => !prev);
+              }}
               accessibilityRole="button"
               accessibilityLabel="اسپیکر"
             >
@@ -206,17 +219,21 @@ export function CallScreen() {
                 size={24}
                 color={theme.colors.text.primary}
               />
-            </TouchableOpacity>
+            </Pressable>
 
             {/* Hangup */}
-            <TouchableOpacity
-              style={[styles.controlButton, styles.hangupButton]}
+            <Pressable
+              style={({ pressed }) => [
+                styles.controlButton,
+                styles.hangupButton,
+                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+              ]}
               onPress={handleEndCall}
               accessibilityRole="button"
               accessibilityLabel="پایان تماس"
             >
-              <AppIcon name="PhoneOff" size={26} color="#FFFFFF" />
-            </TouchableOpacity>
+              <AppIcon name="PhoneOff" size={26} color={theme.colors.text.inverse} />
+            </Pressable>
           </View>
         </View>
       )}
@@ -242,7 +259,7 @@ const makeStyles = (theme: AppTheme) =>
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
     avatarCircle: {
       width: 100,
@@ -265,23 +282,20 @@ const makeStyles = (theme: AppTheme) =>
     },
     controlsBar: {
       flexDirection: "row-reverse",
+      justifyContent: "center",
       alignItems: "center",
-      justifyContent: "space-evenly",
+      gap: theme.spacing.lg,
       paddingVertical: theme.spacing.lg,
-      backgroundColor: theme.colors.background.elevated,
-      borderRadius: theme.radius.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
     controlButton: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-      alignItems: "center",
-      justifyContent: "center",
+      width: 56,
+      height: 56,
+      borderRadius: 28,
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
     },
     hangupButton: {
       backgroundColor: theme.colors.status.error,

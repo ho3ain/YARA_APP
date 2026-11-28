@@ -1,14 +1,14 @@
 import React from "react";
 import {
-    Pressable,
-    StyleSheet,
-    Text,
-    TextStyle,
-    ViewStyle,
+  Pressable,
+  StyleSheet,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
 
-import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { AppText, type AppTextColor } from "./AppText";
+import { haptics } from "@/src/lib/haptics";
 
 type Variant = "primary" | "secondary" | "danger";
 
@@ -31,59 +31,50 @@ export function TextButton({
 }: Props) {
   const theme = useAppTheme();
 
-  const variantColor = getVariantColor(theme, variant, disabled);
+  const handlePress = () => {
+    if (disabled) return;
+    haptics.selection();
+    onPress();
+  };
+
+  const getTextColor = (): AppTextColor => {
+    if (disabled) return "disabled";
+    switch (variant) {
+      case "secondary":
+        return "secondary";
+      case "danger":
+        return "error";
+      case "primary":
+      default:
+        return "primary";
+    }
+  };
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       hitSlop={theme.accessibility.hitSlop}
       style={({ pressed }) => [
-        styles(theme).container,
         {
-          opacity: pressed ? theme.motion.pressed.opacity : 1,
+          minHeight: theme.accessibility.touchTarget,
+          justifyContent: "center",
+          alignItems: "center",
+          paddingHorizontal: theme.spacing.md,
+          opacity: disabled ? 0.5 : pressed ? theme.motion.pressed.opacity : 1,
         },
         style,
       ]}
     >
-      <Text style={[styles(theme).text, { color: variantColor }, textStyle]}>
+      <AppText
+        variant="labelLg"
+        color={getTextColor()}
+        style={textStyle}
+      >
         {label}
-      </Text>
+      </AppText>
     </Pressable>
   );
 }
-
-function getVariantColor(
-  theme: AppTheme,
-  variant: Variant,
-  disabled?: boolean,
-) {
-  if (disabled) return theme.colors.text.disabled;
-
-  switch (variant) {
-    case "secondary":
-      return theme.colors.text.secondary;
-
-    case "danger":
-      return theme.colors.status.error;
-
-    case "primary":
-    default:
-      return theme.colors.action.primary;
-  }
-}
-
-const styles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      minHeight: theme.accessibility.touchTarget,
-      justifyContent: "center",
-      alignItems: "center",
-      paddingHorizontal: theme.spacing.md,
-    },
-
-    text: {
-      ...theme.typography.label.lg,
-      fontFamily: theme.typography.fontFamily.persian,
-    },
-  });

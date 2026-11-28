@@ -4,7 +4,6 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -12,6 +11,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
+import { haptics } from "@/src/lib/haptics";
 import {
   type EmojiReactionType,
   communityApi,
@@ -21,10 +21,10 @@ export interface PostCardItem {
   post_id: string;
   author_user_id?: string;
   author_name: string;
-  author_role_badge?: string; // e.g. "Admin", "پزشک", "متخصص قلب"
+  author_role_badge?: string;
   author_specialty?: string;
   author_is_verified?: boolean;
-  community_name?: string; // e.g. "تصویر روز یارا", "Health & Treatment"
+  community_name?: string;
   published_at: string;
   post_type?: "POST" | "ARTICLE" | "IMAGE" | "POLL";
   title?: string;
@@ -82,6 +82,7 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
   };
 
   const handleToggleLike = async () => {
+    haptics.selection();
     const willLike = !post.is_liked_by_me;
     const updated = {
       ...post,
@@ -102,6 +103,7 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
   };
 
   const handleSetReaction = async (reaction: EmojiReactionType) => {
+    haptics.selection();
     const isSame = post.my_reaction === reaction;
     const newReaction = isSame ? null : reaction;
     const updated = {
@@ -135,15 +137,13 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
   };
 
   const handleToggleBookmark = async () => {
-    const willBm = !post.is_bookmarked_by_me;
-    const updated = {
-      ...post,
-      is_bookmarked_by_me: willBm,
-    };
+    haptics.selection();
+    const willBookmark = !post.is_bookmarked_by_me;
+    const updated = { ...post, is_bookmarked_by_me: willBookmark };
     onPostUpdated?.(updated);
 
     try {
-      if (willBm) {
+      if (willBookmark) {
         await communityApi.bookmarkPost(post.post_id);
       } else {
         await communityApi.unbookmarkPost(post.post_id);
@@ -155,6 +155,7 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
 
   const handleVotePoll = async (optionId: string) => {
     if (!pollData || pollData.my_voted_option_id) return;
+    haptics.selection();
     const total = (pollData.total_votes || 0) + 1;
     const newOptions = pollData.options.map((opt) =>
       opt.id === optionId ? { ...opt, votes_count: opt.votes_count + 1 } : opt
@@ -175,23 +176,24 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
   };
 
   const handleOverflowMenu = () => {
+    haptics.selection();
     Alert.alert("گزینه‌های مطلب", "اقدام مورد نظر خود را انتخاب نمایید:", [
       {
-        text: "عدم علاقه به این موضوع (Not Interested)",
+        text: "عدم علاقه به این موضوع",
         onPress: async () => {
           await communityApi.notInterested(post.post_id);
           onHidePost?.(post.post_id);
         },
       },
       {
-        text: "پنهان کردن مطالب این نویسنده (Hide)",
+        text: "پنهان کردن مطالب این نویسنده",
         onPress: async () => {
           await communityApi.hideContent(post.post_id);
           onHidePost?.(post.post_id);
         },
       },
       {
-        text: "گزارش تخلف (Report)",
+        text: "گزارش تخلف",
         style: "destructive",
         onPress: () => {
           Alert.alert("گزارش تخلف", "گزارش شما برای تیم نظارت ارسال شد.");
@@ -205,7 +207,6 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
   const isPoll = post.post_type === "POLL" || Boolean(post.poll_data);
   const hasImage = Boolean(post.featured_image_url);
 
-  // Poll total votes
   const totalVotes = pollData?.total_votes || pollData?.options.reduce((sum, o) => sum + o.votes_count, 0) || 0;
   const hasVoted = Boolean(pollData?.my_voted_option_id);
 
@@ -215,7 +216,7 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
       <View style={styles.authorHeader}>
         <View style={styles.authorInfoLeft}>
           <View style={styles.avatarIconBox}>
-            <AppText variant="labelLg" style={{ color: "#d97706" }}>
+            <AppText variant="labelLg" color="primary">
               📖
             </AppText>
           </View>
@@ -226,7 +227,7 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
               </AppText>
               <View style={styles.adminPill}>
                 <AppText variant="captionSm" style={styles.adminPillText}>
-                  {post.author_role_badge || (post.author_is_verified ? "پزشک تأییدشده" : "Admin")}
+                  {post.author_role_badge || (post.author_is_verified ? "پزشک تأییدشده" : "مدیر")}
                 </AppText>
               </View>
               <AppText variant="captionMd" color="secondary" style={styles.dotTime}>
@@ -239,11 +240,15 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
           </View>
         </View>
 
-        <TouchableOpacity onPress={handleOverflowMenu} hitSlop={12} style={styles.moreMenuBtn}>
+        <Pressable
+          onPress={handleOverflowMenu}
+          hitSlop={12}
+          style={({ pressed }) => [styles.moreMenuBtn, { opacity: pressed ? theme.motion.pressed.opacity : 1 }]}
+        >
           <AppText variant="labelLg" color="secondary">
             ⋮
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* ── Post Text / Description ── */}
@@ -257,11 +262,17 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
             {post.body}
           </AppText>
           {post.body.length > 120 && (
-            <TouchableOpacity onPress={() => setExpanded(!expanded)} style={styles.moreToggle}>
-              <AppText variant="captionMd" style={styles.moreToggleText}>
-                {expanded ? "کمتر" : "بیشتر (more)"}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                setExpanded(!expanded);
+              }}
+              style={({ pressed }) => [styles.moreToggle, { opacity: pressed ? theme.motion.pressed.opacity : 1 }]}
+            >
+              <AppText variant="captionMd" color="primary" weight="bold">
+                {expanded ? "نمایش کمتر" : "نمایش بیشتر..."}
               </AppText>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </View>
       ) : null}
@@ -270,29 +281,26 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
       {isPoll && pollData ? (
         <View style={styles.pollContainer}>
           {pollData.options.map((opt) => {
-            const isSelected = pollData.my_voted_option_id === opt.id;
+            const isMyVote = pollData.my_voted_option_id === opt.id;
             const pct = totalVotes > 0 ? Math.round((opt.votes_count / totalVotes) * 100) : 0;
 
             if (hasVoted) {
               return (
                 <View key={opt.id} style={styles.pollOptionVotedRow}>
-                  {/* Background progress fill */}
                   <View style={[styles.pollProgressFill, { width: `${pct}%` }]} />
                   <View style={styles.pollOptionVotedContent}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <AppText variant="bodySm" style={{ color: theme.colors.text.primary, fontWeight: "600" }}>
-                        {opt.text}
-                      </AppText>
-                      {isSelected && (
+                      {isMyVote && (
                         <View style={styles.checkPill}>
-                          <AppText variant="captionSm" style={{ color: "#166534", fontWeight: "700" }}>
-                            ✓
-                          </AppText>
+                          <AppText variant="captionSm" color="primary">✓</AppText>
                         </View>
                       )}
+                      <AppText variant="bodySm" color="primary" weight={isMyVote ? "bold" : "regular"}>
+                        {opt.text}
+                      </AppText>
                     </View>
-                    <AppText variant="labelSm" style={{ color: theme.colors.text.primary, fontWeight: "700" }}>
-                      {pct}%
+                    <AppText variant="captionMd" color="secondary" weight="bold">
+                      {pct}٪
                     </AppText>
                   </View>
                 </View>
@@ -300,15 +308,18 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
             }
 
             return (
-              <TouchableOpacity
+              <Pressable
                 key={opt.id}
-                style={styles.pollOptionBox}
+                style={({ pressed }) => [
+                  styles.pollOptionBox,
+                  { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                ]}
                 onPress={() => handleVotePoll(opt.id)}
               >
                 <AppText variant="bodyMd" style={styles.pollOptionText}>
                   {opt.text}
                 </AppText>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
 
@@ -326,84 +337,117 @@ export function CommunityPostCard({ post, onPostUpdated, onHidePost }: Props) {
             resizeMode="cover"
           />
           {isArticle && (
-            <TouchableOpacity
-              style={styles.readArticlePillButton}
-              onPress={() =>
-                navigation.navigate(Routes.Community.PostDetail, { postId: post.post_id })
-              }
+            <Pressable
+              style={({ pressed }) => [
+                styles.readArticlePillButton,
+                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+              ]}
+              onPress={() => {
+                haptics.selection();
+                navigation.navigate(Routes.Community.PostDetail, { postId: post.post_id });
+              }}
             >
               <AppText variant="labelMd" style={styles.readArticlePillText}>
-                مطالعه کامل مقاله (Read full article)
+                مطالعه کامل مقاله
               </AppText>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </View>
       ) : null}
 
-      {/* ── Engagement Stats Line (Left: ❤️ Count, Right: Views) ── */}
+      {/* ── Engagement Stats Line ── */}
       <View style={styles.statsLine}>
         <View style={styles.likesLeft}>
-          <AppText variant="captionMd" style={{ color: "#ef4444" }}>
+          <AppText variant="captionMd" color="primary">
             ❤️ {post.likes_count || 0}
           </AppText>
         </View>
         <View style={styles.viewsRight}>
           <AppText variant="captionMd" color="secondary">
-            {post.views_count ? `${post.views_count >= 1000 ? (post.views_count / 1000).toFixed(1) + 'K' : post.views_count} بازدید` : "۱K views"}
+            {post.views_count ? `${post.views_count} بازدید` : "۱K بازدید"}
           </AppText>
         </View>
       </View>
 
       <View style={styles.cardDivider} />
 
-      {/* ── Interactive Actions Bar (Like, React, Bookmark, Share) ── */}
+      {/* ── Interactive Actions Bar (Like, React, Bookmark) ── */}
       <View style={styles.actionsBar}>
         {/* Like Button */}
-        <TouchableOpacity style={styles.actionBtn} onPress={handleToggleLike}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionBtn,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={handleToggleLike}
+        >
           <AppText
             variant="labelMd"
-            style={[styles.actionBtnText, post.is_liked_by_me && { color: "#ef4444", fontWeight: "700" }]}
+            color={post.is_liked_by_me ? "error" : "secondary"}
+            weight={post.is_liked_by_me ? "bold" : "medium"}
           >
-            {post.is_liked_by_me ? "♥ پسندیدید" : "♡ Like"}
+            {post.is_liked_by_me ? "♥ پسندیدید" : "♡ پسندیدن"}
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
 
         {/* React Menu Trigger */}
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => setShowReactionMenu(!showReactionMenu)}
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionBtn,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setShowReactionMenu(!showReactionMenu);
+          }}
         >
-          <AppText variant="labelMd" style={styles.actionBtnText}>
+          <AppText variant="labelMd" color="secondary">
             {post.my_reaction === "CLAP" ? "👏 مفید" : post.my_reaction === "INSIGHT" ? "💡 نکته" : post.my_reaction === "HEART" ? "❤️ قدردانی" : "👏 واکنش"}
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
 
         {/* Bookmark */}
-        <TouchableOpacity style={styles.actionBtn} onPress={handleToggleBookmark}>
+        <Pressable
+          style={({ pressed }) => [
+            styles.actionBtn,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={handleToggleBookmark}
+        >
           <AppText
             variant="labelMd"
-            style={[styles.actionBtnText, post.is_bookmarked_by_me && { color: theme.colors.action.primary, fontWeight: "700" }]}
+            color={post.is_bookmarked_by_me ? "primary" : "secondary"}
+            weight={post.is_bookmarked_by_me ? "bold" : "medium"}
           >
             {post.is_bookmarked_by_me ? "★ ذخیره شده" : "☆ ذخیره"}
           </AppText>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* Floating Reaction Selector Popover */}
       {showReactionMenu && (
         <View style={styles.reactionPopover}>
-          <TouchableOpacity style={styles.popoverEmoji} onPress={() => handleSetReaction("CLAP")}>
+          <Pressable
+            style={({ pressed }) => [styles.popoverEmoji, { opacity: pressed ? theme.motion.pressed.opacity : 1 }]}
+            onPress={() => handleSetReaction("CLAP")}
+          >
             <AppText variant="headingSm">👏</AppText>
             <AppText variant="captionSm">مفید</AppText>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.popoverEmoji} onPress={() => handleSetReaction("INSIGHT")}>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.popoverEmoji, { opacity: pressed ? theme.motion.pressed.opacity : 1 }]}
+            onPress={() => handleSetReaction("INSIGHT")}
+          >
             <AppText variant="headingSm">💡</AppText>
             <AppText variant="captionSm">نکته</AppText>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.popoverEmoji} onPress={() => handleSetReaction("HEART")}>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.popoverEmoji, { opacity: pressed ? theme.motion.pressed.opacity : 1 }]}
+            onPress={() => handleSetReaction("HEART")}
+          >
             <AppText variant="headingSm">❤️</AppText>
             <AppText variant="captionSm">قدردانی</AppText>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       )}
     </View>
@@ -414,104 +458,99 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     cardContainer: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 16,
+      borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      paddingTop: 16,
-      paddingBottom: 10,
-      marginBottom: 16,
-      overflow: "hidden",
+      paddingVertical: theme.spacing.md,
+      marginBottom: theme.spacing.md,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      elevation: 2,
     },
     authorHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
-      alignItems: "flex-start",
-      paddingHorizontal: 16,
-      marginBottom: 10,
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.md,
+      marginBottom: theme.spacing.xs,
     },
     authorInfoLeft: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: theme.spacing.xs,
       flex: 1,
     },
     avatarIconBox: {
-      width: 42,
-      height: 42,
-      borderRadius: 12,
-      backgroundColor: "#fef3c7",
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.background.tinted,
       alignItems: "center",
       justifyContent: "center",
     },
     authorTextCol: {
       flex: 1,
-      gap: 2,
     },
     nameBadgeRow: {
       flexDirection: "row",
       alignItems: "center",
       flexWrap: "wrap",
-      gap: 6,
+      gap: theme.spacing[4],
     },
     authorName: {
       fontWeight: "700",
       color: theme.colors.text.primary,
     },
     adminPill: {
-      backgroundColor: "#f3f4f6",
-      borderRadius: 12,
-      paddingHorizontal: 8,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.xs,
       paddingVertical: 2,
-      borderWidth: 1,
-      borderColor: "#e5e7eb",
+      borderRadius: theme.radius.sm,
     },
     adminPillText: {
-      color: "#374151",
-      fontWeight: "600",
+      color: theme.colors.action.primary,
+      fontWeight: "700",
     },
     dotTime: {
-      fontSize: 12,
+      marginRight: theme.spacing[2],
     },
     groupSubtitle: {
-      fontSize: 13,
-      fontWeight: "500",
+      marginTop: 2,
     },
     moreMenuBtn: {
-      padding: 4,
+      padding: theme.spacing.xs,
     },
     bodyTextContainer: {
-      paddingHorizontal: 16,
-      marginBottom: 12,
+      paddingHorizontal: theme.spacing.md,
+      marginBottom: theme.spacing.sm,
     },
     bodyText: {
       lineHeight: 24,
       color: theme.colors.text.primary,
     },
     moreToggle: {
-      marginTop: 4,
-    },
-    moreToggleText: {
-      color: theme.colors.text.secondary,
-      fontWeight: "600",
+      marginTop: theme.spacing[4],
     },
     imageWrapper: {
       width: "100%",
+      height: 220,
       position: "relative",
-      marginBottom: 12,
+      marginBottom: theme.spacing.sm,
     },
     postImage: {
       width: "100%",
-      height: 280,
-      backgroundColor: "#e5e7eb",
+      height: "100%",
     },
     readArticlePillButton: {
       position: "absolute",
-      bottom: 16,
-      alignSelf: "center",
-      backgroundColor: "#1c1917",
-      paddingHorizontal: 20,
-      paddingVertical: 10,
-      borderRadius: 24,
+      bottom: theme.spacing.sm,
+      left: theme.spacing.md,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.pill,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.3,
@@ -519,21 +558,21 @@ function makeStyles(theme: AppTheme) {
       elevation: 4,
     },
     readArticlePillText: {
-      color: "#ffffff",
+      color: theme.colors.text.inverse,
       fontWeight: "700",
     },
     pollContainer: {
-      paddingHorizontal: 16,
-      gap: 8,
-      marginBottom: 12,
+      paddingHorizontal: theme.spacing.md,
+      gap: theme.spacing.xs,
+      marginBottom: theme.spacing.sm,
     },
     pollOptionBox: {
       backgroundColor: theme.colors.background.secondary,
       borderWidth: 1,
-      borderColor: "#222222",
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      borderColor: theme.colors.border.primary,
+      borderRadius: theme.radius.lg,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     pollOptionText: {
       color: theme.colors.text.primary,
@@ -541,8 +580,8 @@ function makeStyles(theme: AppTheme) {
     },
     pollOptionVotedRow: {
       height: 48,
-      backgroundColor: "#f3f4f6",
-      borderRadius: 12,
+      backgroundColor: theme.colors.background.tinted,
+      borderRadius: theme.radius.lg,
       overflow: "hidden",
       position: "relative",
       justifyContent: "center",
@@ -552,32 +591,32 @@ function makeStyles(theme: AppTheme) {
       left: 0,
       top: 0,
       bottom: 0,
-      backgroundColor: "#e5e7eb",
+      backgroundColor: theme.colors.action.primarySoft,
     },
     pollOptionVotedContent: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: theme.spacing.md,
       zIndex: 1,
     },
     checkPill: {
       width: 20,
       height: 20,
       borderRadius: 10,
-      backgroundColor: "#dcfce7",
+      backgroundColor: theme.colors.status.successSoft,
       alignItems: "center",
       justifyContent: "center",
     },
     pollFooterNote: {
-      marginTop: 4,
+      marginTop: theme.spacing[4],
     },
     statsLine: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingHorizontal: 16,
-      marginBottom: 8,
+      paddingHorizontal: theme.spacing.md,
+      marginBottom: theme.spacing.xs,
     },
     likesLeft: {
       flexDirection: "row",
@@ -590,23 +629,19 @@ function makeStyles(theme: AppTheme) {
     cardDivider: {
       height: 1,
       backgroundColor: theme.colors.border.secondary,
-      marginHorizontal: 16,
-      marginBottom: 4,
+      marginHorizontal: theme.spacing.md,
+      marginBottom: theme.spacing[4],
     },
     actionsBar: {
       flexDirection: "row",
       justifyContent: "space-around",
       alignItems: "center",
-      paddingTop: 4,
+      paddingTop: theme.spacing[4],
     },
     actionBtn: {
       flex: 1,
       alignItems: "center",
-      paddingVertical: 8,
-    },
-    actionBtnText: {
-      color: theme.colors.text.secondary,
-      fontWeight: "600",
+      paddingVertical: theme.spacing.xs,
     },
     reactionPopover: {
       flexDirection: "row",
@@ -614,10 +649,10 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
-      borderRadius: 16,
-      padding: 8,
-      marginHorizontal: 16,
-      marginTop: 8,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.xs,
+      marginHorizontal: theme.spacing.md,
+      marginTop: theme.spacing.xs,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.15,
@@ -626,8 +661,8 @@ function makeStyles(theme: AppTheme) {
     },
     popoverEmoji: {
       alignItems: "center",
-      paddingHorizontal: 12,
-      paddingVertical: 4,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing[4],
     },
   });
 }

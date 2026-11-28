@@ -48,11 +48,13 @@ export interface Message {
   sender_role: string;
   message_type: string;
   content_encrypted: string;
+  content?: string;
   conversation_seq: number;
   delivery_state: 'ACCEPTED' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
   sent_at: string;
   delivered_at?: string;
   read_at?: string;
+  created_at?: string;
 }
 
 export interface CallSession {

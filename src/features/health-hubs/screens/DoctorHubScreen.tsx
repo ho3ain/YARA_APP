@@ -663,8 +663,7 @@ function DoctorHubBody({ navigation }: Props) {
           {
             backgroundColor:
               theme.colors.background.secondary ||
-              theme.colors.background.subtle ||
-              "#F8FAFC",
+              theme.colors.background.tinted,
             borderColor: theme.colors.border.secondary,
           },
         ]}
