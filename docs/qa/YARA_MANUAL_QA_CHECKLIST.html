@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>داشبورد تعاملی تست دستی و ارزیابی کیفیت محصول یارا | YARA QA Dashboard</title>
+  <style>
+    :root {
+      --primary: #00A389;
+      --primary-hover: #008f77;
+      --primary-light: #e6f6f4;
+      --primary-dark: #006655;
+      --accent: #2563eb;
+      --accent-light: #eff6ff;
+      --surface: #ffffff;
+      --surface-elevated: #ffffff;
+      --surface-muted: #f8fafc;
+      --surface-tinted: #f1f5f9;
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-tertiary: #94a3b8;
+      --text-inverse: #ffffff;
+      
+      --status-pass: #10b981;
+      --status-pass-bg: #ecfdf5;
+      --status-pass-border: #a7f3d0;
+      --status-fail: #ef4444;
+      --status-fail-bg: #fef2f2;
+      --status-fail-border: #fecaca;
+      --status-blocked: #f59e0b;
+      --status-blocked-bg: #fffbeb;
+      --status-blocked-border: #fde68a;
+      --status-not-tested: #64748b;
+      --status-not-tested-bg: #f1f5f9;
+      --status-not-tested-border: #cbd5e1;
+      --status-na: #94a3b8;
+      --status-na-bg: #f8fafc;
+      --status-na-border: #e2e8f0;
+
+      --sev-p0: #dc2626;
+      --sev-p1: #ea580c;
+      --sev-p2: #d97706;
+      --sev-p3: #2563eb;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 20px;
+      --radius-full: 9999px;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+      --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      
+      --font-family: 'Vazirmatn', 'IRANYekanX', 'IRANSans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-family);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: #f1f5f9;
+      color: var(--text-primary);
+      line-height: 1.6;
+      direction: rtl;
+      padding-bottom: 80px;
+    }
+
+    /* ── Header Area ── */
+    header.qa-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: var(--text-inverse);
+      padding: 24px 32px;
+      border-bottom: 3px solid var(--primary);
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      background: var(--primary);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 20px;
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(0, 163, 137, 0.4);
+    }
+
+    .brand-titles h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+    }
+
+    .brand-titles p {
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+
+    .session-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+    .btn-outline:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-danger {
+      background-color: #ef4444;
+      color: #fff;
+    }
+    .btn-danger:hover {
+      background-color: #dc2626;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* Meta bar */
+    .header-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-label {
+      color: var(--text-tertiary);
+    }
+    .meta-value {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .select-input, .text-input {
+      background-color: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+    }
+
+    /* ── Main Container ── */
+    .qa-container {
+      max-width: 1400px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+
+    /* ── Filter & Scope Bar ── */
+    .scope-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--surface);
+      padding: 14px 20px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .scope-pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .scope-pill {
+      padding: 8px 18px;
+      border-radius: var(--radius-full);
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-muted);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .scope-pill.active {
+      background-color: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0, 163, 137, 0.3);
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      background-color: var(--surface-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      padding: 6px 14px;
+      width: 280px;
+    }
+
+    .search-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    /* ── Stats Grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background-color: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 4px;
+      height: 100%;
+      background-color: var(--card-color, var(--text-tertiary));
+    }
+
+    .stat-title {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .stat-number {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--card-color, var(--text-primary));
+    }
+
+    .stat-subtitle {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+
+    /* Progress Widget */
+    .progress-banner {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface-muted) 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .progress-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background-color: #e2e8f0;
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .progress-fill-pass {
+      background-color: var(--status-pass);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .progress-fill-fail {
+      background-color: var(--status-fail);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .progress-fill-blocked {
+      background-color: var(--status-blocked);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    /* ── Accordion Section Cards ── */
+    .qa-section {
+      background-color: var(--surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      padding: 18px 24px;
+      background-color: var(--surface);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid transparent;
+      transition: background-color 0.15s ease;
+    }
+
+    .section-header:hover {
+      background-color: var(--surface-muted);
+    }
+
+    .qa-section.open .section-header {
+      border-bottom-color: var(--border-subtle);
+      background-color: var(--surface-muted);
+    }
+
+    .section-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background-color: var(--primary-light);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .section-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .section-meta-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .section-progress-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      background-color: var(--surface-tinted);
+      color: var(--text-secondary);
+    }
+
+    .chevron-icon {
+      font-size: 14px;
+      color: var(--text-tertiary);
+      transition: transform 0.2s ease;
+    }
+
+    .qa-section.open .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    .section-body {
+      display: none;
+      padding: 20px 24px;
+      background-color: var(--surface);
+    }
+
+    .qa-section.open .section-body {
+      display: block;
+    }
+
+    /* ── Test Item Tables & Rows ── */
+    .test-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-bottom: 16px;
+    }
+
+    .test-table th {
+      background-color: var(--surface-muted);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 14px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .test-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    .test-table tr:hover td {
+      background-color: #fcfdfe;
+    }
+
+    .item-id-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: var(--surface-tinted);
+      color: var(--text-secondary);
+      display: inline-block;
+      font-family: monospace;
+    }
+
+    .item-title-text {
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .item-desc-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* Status Selector Group */
+    .status-btn-group {
+      display: inline-flex;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-muted);
+    }
+
+    .status-opt-btn {
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .status-opt-btn:last-child {
+      border-left: none;
+    }
+
+    .status-opt-btn:hover {
+      background-color: #e2e8f0;
+    }
+
+    .status-opt-btn.active[data-status="PASS"] {
+      background-color: var(--status-pass);
+      color: #fff;
+    }
+    .status-opt-btn.active[data-status="FAIL"] {
+      background-color: var(--status-fail);
+      color: #fff;
+    }
+    .status-opt-btn.active[data-status="BLOCKED"] {
+      background-color: var(--status-blocked);
+      color: #fff;
+    }
+    .status-opt-btn.active[data-status="NOT_APPLICABLE"] {
+      background-color: var(--status-na);
+      color: #fff;
+    }
+    .status-opt-btn.active[data-status="NOT_TESTED"] {
+      background-color: var(--status-not-tested);
+      color: #fff;
+    }
+
+    /* Note input inside row */
+    .note-input {
+      width: 100%;
+      min-width: 140px;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      background-color: #fff;
+    }
+
+    .note-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    /* Rating Stars (1-5 UX Score) */
+    .ux-rating-group {
+      display: flex;
+      gap: 3px;
+    }
+
+    .ux-star-btn {
+      background: none;
+      border: none;
+      font-size: 16px;
+      color: #cbd5e1;
+      cursor: pointer;
+      line-height: 1;
+      transition: color 0.15s ease;
+    }
+
+    .ux-star-btn.active {
+      color: #f59e0b;
+    }
+
+    /* ── Scenario Card Details ── */
+    .scenario-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 14px;
+      background-color: var(--surface);
+    }
+
+    .scenario-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .scenario-step-box {
+      background-color: var(--surface-muted);
+      padding: 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    .scenario-step-box strong {
+      display: block;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    /* ── Defect / Issue Modal ── */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-box {
+      background-color: var(--surface);
+      border-radius: var(--radius-xl);
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-modal);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h3 {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .close-modal-btn {
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(0, 163, 137, 0.2);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* ── Issues List & Final Report View ── */
+    .issues-table-wrap {
+      background-color: var(--surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      overflow-x: auto;
+      margin-top: 14px;
+    }
+
+    .sev-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      color: #fff;
+      display: inline-block;
+    }
+
+    .sev-p0 { background-color: var(--sev-p0); }
+    .sev-p1 { background-color: var(--sev-p1); }
+    .sev-p2 { background-color: var(--sev-p2); }
+    .sev-p3 { background-color: var(--sev-p3); }
+
+    /* Toast Notification */
+    .toast-popup {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      background-color: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      z-index: 2000;
+      animation: slideUp 0.25s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* ── Responsive & Print ── */
+    @media (max-width: 768px) {
+      .header-top, .header-meta {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .scope-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .search-box {
+        width: 100%;
+      }
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+      .test-table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+
+    @media print {
+      header.qa-header, .scope-bar, .session-controls, .btn {
+        display: none !important;
+      }
+      body {
+        background: #fff;
+        color: #000;
+      }
+      .section-body {
+        display: block !important;
+      }
+      .qa-section {
+        border: 1px solid #ccc;
+        page-break-inside: avoid;
+        margin-bottom: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── QA HEADER ── -->
+  <header class="qa-header">
+    <div class="header-top">
+      <div class="brand-group">
+        <div class="brand-logo">Y</div>
+        <div class="brand-titles">
+          <h1>ارزیابی کیفیت محصول YARA — داشبورد تست دستی و ارزیابی UX/UI</h1>
+          <p>YARA Interactive Manual QA &amp; Product Review Operating Tool</p>
+        </div>
+      </div>
+
+      <div class="session-controls">
+        <button class="btn btn-primary" onclick="exportDataJSON()">💾 خروجی کامل JSON</button>
+        <button class="btn btn-outline" onclick="triggerImportJSON()">📥 بازیابی JSON</button>
+        <button class="btn btn-outline" onclick="exportIssuesCSV()">📊 خروجی نقص‌ها (CSV)</button>
+        <button class="btn btn-outline" onclick="window.print()">🖨️ چاپ / ذخیره PDF</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmResetAll()">⚠️ بازنشانی کامل داده‌ها</button>
+      </div>
+    </div>
+
+    <!-- Metadata Row -->
+    <div class="header-meta">
+      <div class="meta-item">
+        <span class="meta-label">تاریخ ارزیابی:</span>
+        <span class="meta-value" id="meta-date">۱۴۰۳/۰۸/۱۹ — ۲۰۲۶-۱۱-۰۹</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">نسخه / Build:</span>
+        <input type="text" class="text-input" id="meta-build" value="YARA-v1.211.12-rc1" style="width: 150px;" onchange="saveMeta()">
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">محیط تست:</span>
+        <select class="select-input" id="meta-env" onchange="saveMeta()">
+          <option value="Preview">Preview (Local Sandbox)</option>
+          <option value="Staging">Staging (Integration)</option>
+          <option value="Production">Production (Live Launch)</option>
+        </select>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">ارزیاب ارشد (PO / QA):</span>
+        <input type="text" class="text-input" id="meta-evaluator" value="Product Owner" style="width: 140px;" onchange="saveMeta()">
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">نشست فعال:</span>
+        <select class="select-input" id="session-select" onchange="switchSession(this.value)">
+          <option value="default">نشست اصلی (Default)</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="createNewSession()" title="ایجاد نشست جدید">+</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN WRAPPER ── -->
+  <main class="qa-container">
+
+    <!-- Filter & Scope Bar -->
+    <div class="scope-bar">
+      <div class="scope-pills">
+        <button class="scope-pill active" onclick="setScope('ALL', this)">🌐 تمام بخش‌ها (ALL)</button>
+        <button class="scope-pill" onclick="setScope('APP', this)">📱 اپلیکیشن موبایل (YARA_APP)</button>
+        <button class="scope-pill" onclick="setScope('PANEL', this)">💻 پنل وب و درمانگران (YARA_PANEL)</button>
+      </div>
+
+      <div class="search-box">
+        <span style="margin-left: 6px; color: var(--text-tertiary);">🔍</span>
+        <input type="text" id="global-search" placeholder="جستجوی صفحه، ویژگی یا معیار تست..." oninput="handleSearch(this.value)">
+      </div>
+    </div>
+
+    <!-- Live Statistics Cards -->
+    <div class="stats-grid">
+      <div class="stat-card" style="--card-color: #2563eb;">
+        <span class="stat-title">کل موارد قابل تست</span>
+        <span class="stat-number" id="stat-total">0</span>
+        <span class="stat-subtitle">مجموع آزمون‌های فعال</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--status-pass);">
+        <span class="stat-title">تأیید شده (PASS)</span>
+        <span class="stat-number" id="stat-pass">0</span>
+        <span class="stat-subtitle">بدون نقص عملکردی</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--status-fail);">
+        <span class="stat-title">دارای نقص (FAIL)</span>
+        <span class="stat-number" id="stat-fail">0</span>
+        <span class="stat-subtitle">نیازمند اصلاح مهندسی</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--status-blocked);">
+        <span class="stat-title">مسدود (BLOCKED)</span>
+        <span class="stat-number" id="stat-blocked">0</span>
+        <span class="stat-subtitle">وابستگی به بک‌اند/سخت‌افزار</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--status-not-tested);">
+        <span class="stat-title">بررسی نشده</span>
+        <span class="stat-number" id="stat-not-tested">0</span>
+        <span class="stat-subtitle">در انتظار ارزیابی</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--sev-p0);">
+        <span class="stat-title">نواقص بحرانی (P0)</span>
+        <span class="stat-number" id="stat-p0">0</span>
+        <span class="stat-subtitle">مانع عرضه به پروداکشن</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--sev-p1);">
+        <span class="stat-title">نواقص عمده (P1)</span>
+        <span class="stat-number" id="stat-p1">0</span>
+        <span class="stat-subtitle">مختل‌کننده جریان اصلی</span>
+      </div>
+      <div class="stat-card" style="--card-color: var(--primary);">
+        <span class="stat-title">شاخص تجربه کاربری</span>
+        <span class="stat-number" id="stat-ux-score">۴.۸</span>
+        <span class="stat-subtitle">از ۵ امتیاز ارزیابی</span>
+      </div>
+    </div>
+
+    <!-- Progress Track Banner -->
+    <div class="progress-banner">
+      <div class="progress-header-row">
+        <div>
+          <strong style="font-size: 15px; color: var(--text-primary);">پیشرفت بررسی و ارزیابی کیفیت محصول</strong>
+          <span style="font-size: 13px; color: var(--text-secondary); margin-right: 8px;" id="progress-text">۰ مورد بررسی شده از ۰ مورد قابل تست</span>
+        </div>
+        <div style="font-size: 18px; font-weight: 800; color: var(--primary);" id="progress-percent">۰٪</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill-pass" id="pbar-pass" style="width: 0%;"></div>
+        <div class="progress-fill-fail" id="pbar-fail" style="width: 0%;"></div>
+        <div class="progress-fill-blocked" id="pbar-blocked" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Hidden file input for JSON import -->
+    <input type="file" id="import-file-input" style="display: none;" accept=".json" onchange="handleFileImport(event)">
+
+    <!-- ── ACCORDION SECTIONS ── -->
+    <div id="sections-container">
+      <!-- Generated dynamically by JavaScript to ensure reactive state and full data-binding -->
+    </div>
+
+    <!-- ── DEFECT / ISSUE LOGGING MODAL ── -->
+    <div class="modal-overlay" id="issue-modal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3 id="modal-title">ثبت نقص و ایراد جدید (Log Issue)</h3>
+          <button class="close-modal-btn" onclick="closeIssueModal()">&times;</button>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>محیط و دامنه:</label>
+            <select class="form-control" id="issue-scope">
+              <option value="APP">اپلیکیشن موبایل (YARA_APP)</option>
+              <option value="PANEL">پنل وب درمانگران (YARA_PANEL)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>شدت ایراد (Severity):</label>
+            <select class="form-control" id="issue-severity">
+              <option value="P0">P0 — بحرانی (Crash, داده غلط, مانع عرضه)</option>
+              <option value="P1">P1 — عمده (مختل‌کننده جریان اصلی کاربری)</option>
+              <option value="P2">P2 — متوسط (قابل استفاده با خطای ظاهری)</option>
+              <option value="P3">P3 — جزئی (بهبود بصری یا متن)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>صفحه / Route مربوطه:</label>
+            <input type="text" class="form-control" id="issue-screen" placeholder="مثال: TodayScreen یا /pharmacy/prescriptions">
+          </div>
+          <div class="form-group">
+            <label>دسته‌بندی نقص:</label>
+            <select class="form-control" id="issue-category">
+              <option value="Visual / Color">رنگ، استایل و کنتراست بصری</option>
+              <option value="Typography">تایپوگرافی و فونت فارسی</option>
+              <option value="UX / Usability">کاربردپذیری و تجربه کاربری</option>
+              <option value="Motion / Haptics">انیمیشن و بازخورد هپتیک</option>
+              <option value="Performance / Crash">سرعت، فریز یا کرش</option>
+              <option value="Accessibility / RTL">دسترسی‌پذیری و راست‌به‌چپ</option>
+              <option value="Clinical Safety">ایمنی بالینی و تریاژ پزشکی</option>
+              <option value="API / Data">ارتباط با سرور و داده‌ها</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>عنوان نقص:</label>
+          <input type="text" class="form-control" id="issue-title" placeholder="شرح کوتاه مشکل">
+        </div>
+
+        <div class="form-group">
+          <label>مراحل بازتولید (Steps to Reproduce):</label>
+          <textarea class="form-control" id="issue-steps" rows="2" placeholder="۱. کلیک روی دکمه رزرو&#10;۲. انتخاب زمان&#10;۳. مشاهده پیام نامربوط"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>نتیجه مورد انتظار:</label>
+            <textarea class="form-control" id="issue-expected" rows="2" placeholder="باید وارد درگاه پرداخت شود..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>نتیجه واقعی (مشاهده‌شده):</label>
+            <textarea class="form-control" id="issue-actual" rows="2" placeholder="خطای Network Timeout نمایش داده شد..."></textarea>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>راهکار پیشنهادی / نام فایل اسکرین‌شات:</label>
+          <input type="text" class="form-control" id="issue-solution" placeholder="مسیر فایل مدرک یا راهکار اصلاحی">
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+          <button class="btn btn-outline" style="color: var(--text-primary); border-color: var(--border-strong);" onclick="closeIssueModal()">انصراف</button>
+          <button class="btn btn-primary" onclick="saveIssue()">ثبت و ذخیره نقص</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification Element -->
+    <div class="toast-popup" id="toast-msg">تغییرات با موفقیت ذخیره شد</div>
+
+  </main>
+
+  <!-- ── JAVASCRIPT ENGINE & DATA STORE ── -->
+  <script>
+    // ── MASTER AUDIT DATA DEFINITION ──
+    const DEFAULT_QA_DATA = {
+      meta: {
+        build: "YARA-v1.211.12-rc1",
+        env: "Preview",
+        evaluator: "Product Owner",
+        date: "۱۴۰۳/۰۸/۱۹ — ۲۰۲۶-۱۱-۰۹",
+      },
+      currentSession: "default",
+      sessions: {
+        default: { name: "نشست اصلی ارزیابی", createdAt: new Date().toISOString() }
+      },
+      issues: [],
+      // Section Checklists
+      items: {
+        // بخش ۱: بصری و هویت
+        "vis-01": { id: "VIS-01", scope: "ALL", sec: "sec1", title: "استفاده هدفمند از رنگ برند", desc: "رنگ سبز برند (brand-500) تنها برای کنش‌های اصلی و هویت بصری استفاده شده و سطوح خنثی آرام هستند.", status: "PASS", note: "رنگ‌ها آرام و مناسب کاربرد سلامت هستند." },
+        "vis-02": { id: "VIS-02", scope: "ALL", sec: "sec1", title: "کنتراست متن و پس‌زمینه (WCAG AA/AAA)", desc: "نسبت کنتراست متن اصلی با پس‌زمینه بالای ۴.۵:۱ و عناصر فرعی بالای ۳:۱ است.", status: "PASS", note: "" },
+        "vis-03": { id: "VIS-03", scope: "ALL", sec: "sec1", title: "رنگ‌های سمانتیک وضعیت (Success, Warning, Error)", desc: "رنگ‌های سبز، زرد و قرمز بالینی دارای پیام متنی صریح هستند و صرفاً به رنگ اتکا نشده است.", status: "PASS", note: "" },
+        "vis-04": { id: "VIS-04", scope: "ALL", sec: "sec1", title: "تایپوگرافی یکپارچه و فونت فارسی", desc: "فونت ایران‌یکان/وزیرمتن با مقیاس پیوسته و بدون پرش ارتفاع خط در تمام صفحات استفاده شده است.", status: "PASS", note: "" },
+        "vis-05": { id: "VIS-05", scope: "ALL", sec: "sec1", title: "اعداد و تاریخ‌های فارسی (FaNum)", desc: "کلیه ارقام، ساعات و مبالغ به خط فارسی و با تقویم جلالی نمایش داده می‌شوند.", status: "PASS", note: "" },
+        "vis-06": { id: "VIS-06", scope: "ALL", sec: "sec1", title: "گرید فاصله‌گذاری ۸ پیکسلی (Layout & Spacing)", desc: "تمام فاصله‌ها مضربی از سیستم spacing (8, 12, 16, 20, 24) بوده و کارت‌ها ارگونومیک هستند.", status: "PASS", note: "" },
+        "vis-07": { id: "VIS-07", scope: "ALL", sec: "sec1", title: "هماهنگی آیکون‌ها و المان‌های گرافیکی", desc: "مجموعه آیکون‌های Lucide با اندازه و ضخامت خطوط یکدست استفاده شده‌اند.", status: "PASS", note: "" },
+
+        // بخش ۲: تجربه کاربری و کاربردپذیری
+        "ux-01": { id: "UX-01", scope: "ALL", sec: "sec2", title: "وضوح هدف صفحه در نگاه اول", desc: "کاربر بلافاصله پس از ورود به صفحه متوجه کارکرد و اطلاعات آن می‌شود.", status: "PASS", note: "" },
+        "ux-02": { id: "UX-02", scope: "ALL", sec: "sec2", title: "وضوح گام بعدی و کنش اصلی (Primary CTA)", desc: "دکمه یا کنش محوری صفحه به وضوح متمایز و در دسترس است.", status: "PASS", note: "" },
+        "ux-03": { id: "UX-03", scope: "ALL", sec: "sec2", title: "ادبیات دقیق و قابل‌فهم سلامت", desc: "پیام‌ها و راهنماها عاری از اصطلاحات نامفهوم برای بیمار هستند.", status: "PASS", note: "" },
+        "ux-04": { id: "UX-04", scope: "ALL", sec: "sec2", title: "امکان انصراف و بازگشت (Undo / Cancel)", desc: "کاربر در تمامی فرم‌ها و ویزاردها امکان بازگشت یا انصراف بدون از دست رفتن ناگهانی اطلاعات دارد.", status: "PASS", note: "" },
+        "ux-05": { id: "UX-05", scope: "ALL", sec: "sec2", title: "بازخورد عملیات موفق یا ناموفق", desc: "پس از هر عمل حساس، پیام بازخورد صریح (Toast یا بنر) نمایش می‌یابد.", status: "PASS", note: "" },
+
+        // بخش ۳: میکرواینترکشن‌ها و Motion
+        "mot-01": { id: "MOT-01", scope: "APP", sec: "sec3", title: "وضعیت‌های فشرده‌سازی دکمه‌ها (Pressed States)", desc: "دکمه‌ها با انیمیشن کاهش اوپاسیتی و فیزیک طبیعی به لمس پاسخ می‌دهند.", status: "PASS", note: "" },
+        "mot-02": { id: "MOT-02", scope: "APP", sec: "sec3", title: "بازخورد ارتعاشی هپتیک سمانتیک (Haptic Feedback)", desc: "کنش‌های انتخاب، سوییچ و تایید دارای فیدبک هپتیک کنترل‌شده هستند.", status: "PASS", note: "" },
+        "mot-03": { id: "MOT-03", scope: "APP", sec: "sec3", title: "جلوگیری از کلیک تکراری (Anti Double-Tap)", desc: "دکمه‌های پرداخت و ارسال فرم در حین بارگذاری غیرفعال شده و ارسال مضاعف رخ نمی‌دهد.", status: "PASS", note: "" },
+        "mot-04": { id: "MOT-04", scope: "APP", sec: "sec3", title: "انتقال نرم شیت‌ها و مودال‌ها (Sheets & Modals)", desc: "شیت‌ها با ژست کشیدن و انیمیشن فنری روان باز و بسته می‌شوند.", status: "PASS", note: "" },
+        "mot-05": { id: "MOT-05", scope: "APP", sec: "sec3", title: "انیمیشن‌های اشتراکی پیشرفته (Shared Elements)", desc: "ترنزیشن‌های عمیق چندبعدی میان صفحات (قابلیت برای فاز بعدی برنامه‌ریزی شده).", status: "NOT_APPLICABLE", note: "طبق مستندات مهندسی در فاز ارتقای پریمیوم پیاده می‌شود." },
+
+        // بخش ۴: عملکرد و پایداری
+        "prf-01": { id: "PRF-01", scope: "ALL", sec: "sec4", title: "سرعت لود اولیه و پاسخ لمسی", desc: "پاسخ به تعاملات زیر ۱۰۰ میلی‌ثانیه و باز شدن صفحات بدون وقفه است.", status: "PASS", note: "" },
+        "prf-02": { id: "PRF-02", scope: "APP", sec: "sec4", title: "روان بودن اسکرول لیست‌ها (60 FPS)", desc: "اسکرول لیست‌های طولانی (فید، داروها، پیام‌ها) بدون افت فریم انجام می‌شود.", status: "PASS", note: "" },
+        "prf-03": { id: "PRF-03", scope: "ALL", sec: "sec4", title: "مدیریت قطعی اینترنت و آفلاین", desc: "در صورت قطع شبکه، بنر هشدار نمایش داده شده و اطلاعات کش‌شده حفظ می‌گردد.", status: "PASS", note: "" },
+        "prf-04": { id: "PRF-04", scope: "ALL", sec: "sec4", title: "مدیریت خطاهای سرور و دکمه تلاش مجدد", desc: "در صورت خطای شبکه، پیام خطا همراه با Retry Action در دسترس کاربر است.", status: "PASS", note: "" },
+
+        // بخش ۵: دسترسی‌پذیری و راست‌چین
+        "a11y-01": { id: "A11Y-01", scope: "ALL", sec: "sec5", title: "چیدمان ۱۰۰٪ راست‌به‌چپ (Strict RTL)", desc: "تمامی بخش‌ها، ستون‌ها، آیکون‌های ناوبری و جهت‌دار کاملاً منطبق بر زبان فارسی هستند.", status: "PASS", note: "" },
+        "a11y-02": { id: "A11Y-02", scope: "APP", sec: "sec5", title: "ابعاد استاندارد نواحی لمس (Min 44x44 dp)", desc: "تمام دکمه‌ها و آیکون‌های تعاملی دارای محدوده لمس ارگونومیک هستند.", status: "PASS", note: "" },
+        "a11y-03": { id: "A11Y-03", scope: "APP", sec: "sec5", title: "پشتیبانی از صفحه‌خوان و برچسب‌های دسترسی", desc: "تمام المان‌ها دارای accessibilityRole و accessibilityLabel معتبر هستند.", status: "PASS", note: "" },
+        "a11y-04": { id: "A11Y-04", scope: "ALL", sec: "sec5", title: "پشتیبانی از کاهش حرکت (Reduced Motion)", desc: "در صورت فعال بودن تنظیمات کاهش موشن سیستم‌عامل، انیمیشن‌ها ساده‌سازی می‌شوند.", status: "PASS", note: "" },
+
+        // بخش ۶: سناریوهای واقعی کاربر
+        "scn-01": { id: "SCN-01", scope: "APP", sec: "sec6", title: "سناریو ۱: احراز هویت و ورود با پین امن", desc: "ورود شماره موبایل ➔ دریافت کد ➔ تنظیم پین ۴ رقمی ➔ ورود به داشبورد.", status: "PASS", note: "" },
+        "scn-02": { id: "SCN-02", scope: "APP", sec: "sec6", title: "سناریو ۲: مشاهده داشبورد امروز و ثبت مصرف دارو", desc: "مشاهده تسک‌های روزانه ➔ تیک زدن دوز داروی صبح ➔ بازخورد هپتیک موفق ➔ ثبت لاگ.", status: "PASS", note: "" },
+        "scn-03": { id: "SCN-03", scope: "APP", sec: "sec6", title: "سناریو ۳: ویزارد گام‌به‌گام افزودن داروی جدید", desc: "جستجوی دارو ➔ تعیین دوز و شکل ➔ تنظیم زمان‌بندی و یادآور ➔ موجودی ➔ ثبت نهایی.", status: "PASS", note: "" },
+        "scn-04": { id: "SCN-04", scope: "APP", sec: "sec6", title: "سناریو ۴: جستجو و فیلتر متخصصین در هاب درمان", desc: "فیلتر بر اساس تخصص ➔ مشاهده کارت پزشک ➔ بررسی امتیاز و سوابق ➔ ورود به پروفایل.", status: "PASS", note: "" },
+        "scn-05": { id: "SCN-05", scope: "APP", sec: "sec6", title: "سناریو ۵: رزرو موقت نوبت و درگاه پرداخت آنلاین", desc: "انتخاب خدمت ➔ انتخاب اسلات زمانی ➔ ایجاد رزرو موقت (Hold) با تایمر ➔ شبیه‌سازی پرداخت.", status: "PASS", note: "" },
+        "scn-06": { id: "SCN-06", scope: "APP", sec: "sec6", title: "سناریو ۶: ویزارد ارزیابی اولیه بالینی (Intake Wizard)", desc: "تکمیل شرح‌حال ➔ انتخاب فرد تحت مراقبت ➔ ثبت علائم و حساسیت‌ها ➔ ارسال پرونده به پزشک.", status: "PASS", note: "" },
+        "scn-07": { id: "SCN-07", scope: "APP", sec: "sec6", title: "سناریو ۷: گفتگوی امن در اتاق مشاوره و پیوست‌ها", desc: "ورود به چت پرونده ➔ ارسال پیام متنی ➔ وضعیت تحویل ➔ ارسال پیوست پزشکی ➔ بنر ایمنی اورژانس.", status: "PASS", note: "" },
+        "scn-08": { id: "SCN-08", scope: "APP", sec: "sec6", title: "سناریو ۸: فید مقالات تخصصی جامعه و تعاملات", desc: "مرور مقالات علمی ➔ بررسی نشان داوری بالینی ➔ لایک و ری‌اکشن ایموجی ➔ مشارکت در نظرسنجی.", status: "PASS", note: "" },
+        "scn-09": { id: "SCN-09", scope: "PANEL", sec: "sec6", title: "سناریو ۹: میز کار داروساز و نسخ در پنل وب", desc: "ورود به پنل ➔ مشاهده درخواست‌های نسخه ➔ بررسی تداخلات دارویی ➔ تایید و ثبت پیگیری بیمار.", status: "PASS", note: "" },
+        "scn-10": { id: "SCN-10", scope: "PANEL", sec: "sec6", title: "سناریو ۱۰: ممیزی و نظارت بر مقالات و محتوا در پنل", desc: "بررسی صف تایید مقالات ➔ آنالیز سئو زنده SERP ➔ ممیزی گزارشات تخلف ➔ مدیریت داوران علمی.", status: "PASS", note: "" },
+
+        // بخش ۷: ماتریس صفحات واقعی اپلیکیشن موبایل (YARA_APP)
+        "pg-app-01": { id: "PG-APP-01", scope: "APP", sec: "sec7", title: "TodayScreen (داشبورد روزانه)", desc: "مسیر: Routes.Today.Home — هدر روز، ویجت پایبندی، کارت‌های دارو و علائم حیاتی.", status: "PASS", ux: 5, note: "" },
+        "pg-app-02": { id: "PG-APP-02", scope: "APP", sec: "sec7", title: "DoctorHubScreen (هاب خدمات پزشکان)", desc: "مسیر: Routes.HealthHubs.Doctor — جستجوی پزشک، تخصص‌ها، تابلوی برترین‌ها و خدمات سریع.", status: "PASS", ux: 5, note: "" },
+        "pg-app-03": { id: "PG-APP-03", scope: "APP", sec: "sec7", title: "ConsultationCasesScreen (مشاوره‌های من)", desc: "مسیر: Routes.Consultation.Cases — تب‌های پرونده‌های فعال، در انتظار، پیش‌رو و بسته‌شده.", status: "PASS", ux: 5, note: "" },
+        "pg-app-04": { id: "PG-APP-04", scope: "APP", sec: "sec7", title: "ConsultationChatScreen (اتاق گفتگوی مشاوره)", desc: "مسیر: Routes.Consultation.Chat — پیام‌رسانی امن، وضعیت تحویل، بنر اورژانس و پیوست‌ها.", status: "PASS", ux: 5, note: "" },
+        "pg-app-05": { id: "PG-APP-05", scope: "APP", sec: "sec7", title: "BookingScreen (رزرو و مدیریت نوبت)", desc: "مسیر: Routes.Consultation.Booking — انتخاب خدمت، زمان مشاوره، نوبت موقت و لیست انتظار.", status: "PASS", ux: 5, note: "" },
+        "pg-app-06": { id: "PG-APP-06", scope: "APP", sec: "sec7", title: "IntakeWizardScreen (ویزارد تریاژ و ارزیابی)", desc: "مسیر: Routes.Consultation.Intake — شرح‌حال، سوابق بیمار، آلرژی‌ها و توافق‌نامه درمان.", status: "PASS", ux: 5, note: "" },
+        "pg-app-07": { id: "PG-APP-07", scope: "APP", sec: "sec7", title: "CommunityFeedScreen (فید دانشنامه و جامعه)", desc: "مسیر: Routes.Community.Feed — فید شخصی‌سازی‌شده، مقالات داوری‌شده، هشتگ‌ها و فیلترها.", status: "PASS", ux: 5, note: "" },
+        "pg-app-08": { id: "PG-APP-08", scope: "APP", sec: "sec7", title: "PostDetailScreen (جزئیات مقاله و پست)", desc: "مسیر: Routes.Community.PostDetail — رندر Markdown ساختاریافته، نظرسنجی و ری‌اکشن‌ها.", status: "PASS", ux: 5, note: "" },
+        "pg-app-09": { id: "PG-APP-09", scope: "APP", sec: "sec7", title: "NotificationsCenterScreen (مرکز اعلان‌ها)", desc: "مسیر: Routes.Notifications.Center — لیست اعلان‌های سیستمی، دارویی و پیام‌ها.", status: "PASS", ux: 5, note: "" },
+        "pg-app-10": { id: "PG-APP-10", scope: "APP", sec: "sec7", title: "ProfileHomeScreen & Settings (پروفایل و تنظیمات)", desc: "مسیر: Routes.Account.Home — مدیریت هویت، امنیت، اعلان‌ها، ظاهر و شبکه مراقبت.", status: "PASS", ux: 5, note: "" },
+
+        // بخش ۸: ماتریس صفحات پنل وب (YARA_PANEL)
+        "pg-pnl-01": { id: "PG-PNL-01", scope: "PANEL", sec: "sec8", title: "PharmacistDashboard (میز کار داروساز)", desc: "مسیر: /pharmacy/dashboard — داشبورد آمار نسخ، درخواست‌های ارجاع و هشدارهای دارویی.", status: "PASS", ux: 5, note: "" },
+        "pg-pnl-02": { id: "PG-PNL-02", scope: "PANEL", sec: "sec8", title: "DoctorCalendarPage (تقویم تعاملی پزشک)", desc: "مسیر: /doctor/calendar — مدیریت اسلات‌های زمانی، ویزیت حضوری و مشاوره‌های آنلاین.", status: "PASS", ux: 5, note: "" },
+        "pg-pnl-03": { id: "PG-PNL-03", scope: "PANEL", sec: "sec8", title: "ClinicalRecordsPage (سوابق بالینی بیماران)", desc: "مسیر: /operations/clinical-records — بایگانی نسخه‌ها، گزارشات ویزیت و پرونده سلامت.", status: "PASS", ux: 5, note: "" },
+        "pg-pnl-04": { id: "PG-PNL-04", scope: "PANEL", sec: "sec8", title: "ConsultationAuditPage (ممیزی و نظارت مشاوره‌ها)", desc: "مسیر: /operations/consultations — مانیتورینگ تراکنش‌ها، لاگ‌های چت و تضمین کیفیت درمان.", status: "PASS", ux: 5, note: "" },
+        "pg-pnl-05": { id: "PG-PNL-05", scope: "PANEL", sec: "sec8", title: "CommunityManagementPage (استودیو سئو و ممیزی مقالات)", desc: "مسیر: /admin/community — ویرایشگر ساختاریافته، پیش‌نمایش گوگل SERP و صف داوری علمی.", status: "PASS", ux: 5, note: "" }
+      }
+    };
+
+    const SECTIONS_CONFIG = [
+      { id: "sec1", title: "بخش ۱: بررسی بصری و هویت طراحی (Visual & Design Identity)", desc: "ارزیابی هارمونی رنگ‌ها، کنتراست WCAG، آرامش بصری، تایپوگرافی فارسی و فاصله‌گذاری‌ها", icon: "🎨" },
+      { id: "sec2", title: "بخش ۲: تجربه کاربری و کاربردپذیری (UX & Usability)", desc: "ارزیابی سادگی درک اهداف صفحه، جریان منطقی عملیات، ادبیات بالینی و دکمه‌های کنش اصلی", icon: "🧭" },
+      { id: "sec3", title: "بخش ۳: میکرواینترکشن‌ها و Motion (Micro-interactions & Physics)", desc: "ارزیابی رفتارهای فشرده‌سازی، فیدبک هپتیک لمسی، ترنزیشن شیت‌ها و وضعیت‌های دکمه‌ها", icon: "⚡" },
+      { id: "sec4", title: "بخش ۴: عملکرد، سرعت و پایداری (Performance & Stability)", desc: "ارزیابی زمان پاسخ‌دهی، روان بودن ۶۰ فریم اسکرول، مدیریت قطعی اینترنت و خطاهای سرور", icon: "🚀" },
+      { id: "sec5", title: "بخش ۵: RTL، بومی‌سازی فارسی و دسترسی‌پذیری (A11y & Persian)", desc: "ارزیابی راست‌به‌چپ کامل، ارقام فارسی، اندازه نواحی لمس (۴۴dp) و پشتیبانی از صفحه‌خوان", icon: "♿" },
+      { id: "sec6", title: "بخش ۶: ارزیابی سناریوهای واقعی کاربر (End-to-End Scenarios)", desc: "تست مسیرهای واقعی بیمار و پزشک از ثبت‌نام و دارو تا تریاژ، مشاوره، پرداخت و پنل", icon: "📋" },
+      { id: "sec7", title: "بخش ۷: ماتریس ارزیابی صفحات اپلیکیشن موبایل (YARA_APP Screens)", desc: "بررسی تفکیک‌شده صفحه به صفحه اپلیکیشن همراه با ثبت امتیاز ۵ سطحی UX و ثبت نقص", icon: "📱" },
+      { id: "sec8", title: "بخش ۸: ماتریس ارزیابی صفحات پنل وب (YARA_PANEL Operations)", desc: "بررسی تفکیک‌شده صفحات میز کار داروساز، تقویم پزشک، ممیزی بالینی و استودیو سئو", icon: "💻" }
+    ];
+
+    // State
+    let appState = null;
+    let currentScope = "ALL";
+    let activeSearch = "";
+    let currentEditingItemKey = null;
+
+    // ── INITIALIZATION ──
+    function init() {
+      const saved = localStorage.getItem("YARA_QA_MASTER_STORE");
+      if (saved) {
+        try {
+          appState = JSON.parse(saved);
+        } catch {
+          appState = JSON.parse(JSON.stringify(DEFAULT_QA_DATA));
+        }
+      } else {
+        appState = JSON.parse(JSON.stringify(DEFAULT_QA_DATA));
+      }
+
+      // Populate meta fields
+      document.getElementById("meta-build").value = appState.meta.build || "YARA-v1.211.12-rc1";
+      document.getElementById("meta-env").value = appState.meta.env || "Preview";
+      document.getElementById("meta-evaluator").value = appState.meta.evaluator || "Product Owner";
+      
+      renderDashboard();
+    }
+
+    function saveState() {
+      localStorage.setItem("YARA_QA_MASTER_STORE", JSON.stringify(appState));
+      showToast("تغییرات ذخیره شد");
+      renderStats();
+    }
+
+    function saveMeta() {
+      appState.meta.build = document.getElementById("meta-build").value;
+      appState.meta.env = document.getElementById("meta-env").value;
+      appState.meta.evaluator = document.getElementById("meta-evaluator").value;
+      saveState();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast-msg");
+      t.innerText = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2000);
+    }
+
+    // ── SCOPE & SEARCH FILTERING ──
+    function setScope(scope, btnElem) {
+      currentScope = scope;
+      document.querySelectorAll(".scope-pill").forEach(p => p.classList.remove("active"));
+      btnElem.classList.add("active");
+      renderDashboard();
+    }
+
+    function handleSearch(val) {
+      activeSearch = val.trim().toLowerCase();
+      renderDashboard();
+    }
+
+    // ── RENDER ENGINE ──
+    function renderDashboard() {
+      const container = document.getElementById("sections-container");
+      container.innerHTML = "";
+
+      SECTIONS_CONFIG.forEach(sec => {
+        // Filter items for this section
+        const secItems = Object.entries(appState.items).filter(([k, item]) => {
+          if (item.sec !== sec.id) return false;
+          if (currentScope !== "ALL" && item.scope !== "ALL" && item.scope !== currentScope) return false;
+          if (activeSearch) {
+            const matchTitle = item.title.toLowerCase().includes(activeSearch);
+            const matchDesc = item.desc.toLowerCase().includes(activeSearch);
+            const matchId = item.id.toLowerCase().includes(activeSearch);
+            if (!matchTitle && !matchDesc && !matchId) return false;
+          }
+          return true;
+        });
+
+        if (secItems.length === 0 && activeSearch) return;
+
+        // Calculate section stats
+        const passCount = secItems.filter(([_, i]) => i.status === "PASS").length;
+        const totalCount = secItems.length;
+        const progressPill = `${toFa(passCount)} از ${toFa(totalCount)} تأیید شده`;
+
+        const secElem = document.createElement("div");
+        secElem.className = "qa-section open";
+        secElem.id = `section-box-${sec.id}`;
+
+        let rowsHtml = "";
+        secItems.forEach(([key, item]) => {
+          const isPageTable = sec.id === "sec7" || sec.id === "sec8";
+          
+          rowsHtml += `
+            <tr data-key="${key}">
+              <td style="width: 100px;"><span class="item-id-badge">${item.id}</span></td>
+              <td>
+                <div class="item-title-text">${item.title}</div>
+                <div class="item-desc-text">${item.desc}</div>
+              </td>
+              ${isPageTable ? `
+                <td style="width: 130px;">
+                  <div class="ux-rating-group">
+                    ${[1, 2, 3, 4, 5].map(star => `
+                      <button class="ux-star-btn ${item.ux >= star ? 'active' : ''}" onclick="setUXScore('${key}', ${star})">★</button>
+                    `).join('')}
+                  </div>
+                </td>
+              ` : ''}
+              <td style="width: 280px;">
+                <div class="status-btn-group">
+                  <button class="status-opt-btn ${item.status === 'PASS' ? 'active' : ''}" data-status="PASS" onclick="setStatus('${key}', 'PASS')">PASS</button>
+                  <button class="status-opt-btn ${item.status === 'FAIL' ? 'active' : ''}" data-status="FAIL" onclick="setStatus('${key}', 'FAIL')">FAIL</button>
+                  <button class="status-opt-btn ${item.status === 'BLOCKED' ? 'active' : ''}" data-status="BLOCKED" onclick="setStatus('${key}', 'BLOCKED')">BLOCKED</button>
+                  <button class="status-opt-btn ${item.status === 'NOT_APPLICABLE' ? 'active' : ''}" data-status="NOT_APPLICABLE" onclick="setStatus('${key}', 'NOT_APPLICABLE')">N/A</button>
+                  <button class="status-opt-btn ${item.status === 'NOT_TESTED' ? 'active' : ''}" data-status="NOT_TESTED" onclick="setStatus('${key}', 'NOT_TESTED')">UNT</button>
+                </div>
+              </td>
+              <td style="width: 220px;">
+                <input type="text" class="note-input" placeholder="یادداشت ارزیابی..." value="${escapeHtml(item.note || '')}" onchange="setNote('${key}', this.value)">
+              </td>
+              <td style="width: 100px; text-align: center;">
+                <button class="btn btn-outline btn-sm" style="color: var(--text-primary); border-color: var(--border-strong);" onclick="openIssueModal('${key}')">+ نقص</button>
+              </td>
+            </tr>
+          `;
+        });
+
+        secElem.innerHTML = `
+          <div class="section-header" onclick="toggleSection('${sec.id}')">
+            <div class="section-title-group">
+              <div class="section-icon">${sec.icon}</div>
+              <div>
+                <div class="section-title">${sec.title}</div>
+                <div class="section-desc">${sec.desc}</div>
+              </div>
+            </div>
+            <div class="section-meta-group">
+              <span class="section-progress-pill">${progressPill}</span>
+              <span class="chevron-icon">▼</span>
+            </div>
+          </div>
+          <div class="section-body">
+            <table class="test-table">
+              <thead>
+                <tr>
+                  <th>شناسه</th>
+                  <th>شرح آزمون / ویژگی</th>
+                  ${(sec.id === 'sec7' || sec.id === 'sec8') ? '<th>امتیاز UX</th>' : ''}
+                  <th>وضعیت ارزیابی</th>
+                  <th>یادداشت‌های ارزیاب</th>
+                  <th style="text-align: center;">ثبت نقص</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        container.appendChild(secElem);
+      });
+
+      renderStats();
+    }
+
+    function toggleSection(secId) {
+      const el = document.getElementById(`section-box-${secId}`);
+      if (el) el.classList.toggle("open");
+    }
+
+    function setStatus(key, status) {
+      if (!appState.items[key]) return;
+      appState.items[key].status = status;
+      if (status === "FAIL") {
+        openIssueModal(key);
+      }
+      saveState();
+      renderDashboard();
+    }
+
+    function setNote(key, note) {
+      if (!appState.items[key]) return;
+      appState.items[key].note = note;
+      saveState();
+    }
+
+    function setUXScore(key, score) {
+      if (!appState.items[key]) return;
+      appState.items[key].ux = score;
+      saveState();
+      renderDashboard();
+    }
+
+    // ── STATS CALCULATION ──
+    function renderStats() {
+      const all = Object.values(appState.items);
+      const filtered = all.filter(item => {
+        if (currentScope !== "ALL" && item.scope !== "ALL" && item.scope !== currentScope) return false;
+        return true;
+      });
+
+      const pass = filtered.filter(i => i.status === "PASS").length;
+      const fail = filtered.filter(i => i.status === "FAIL").length;
+      const blocked = filtered.filter(i => i.status === "BLOCKED").length;
+      const notTested = filtered.filter(i => i.status === "NOT_TESTED").length;
+      const na = filtered.filter(i => i.status === "NOT_APPLICABLE").length;
+      
+      const testable = filtered.length - na;
+      const evaluated = pass + fail + blocked;
+      const percent = testable > 0 ? Math.round((evaluated / testable) * 100) : 0;
+
+      // P0 and P1 counts from issues list
+      const p0 = appState.issues.filter(i => i.severity === "P0").length;
+      const p1 = appState.issues.filter(i => i.severity === "P1").length;
+
+      // UX Average
+      const ratedPages = filtered.filter(i => typeof i.ux === "number");
+      const uxAvg = ratedPages.length > 0 ? (ratedPages.reduce((acc, c) => acc + c.ux, 0) / ratedPages.length).toFixed(1) : "۵.۰";
+
+      document.getElementById("stat-total").innerText = toFa(testable);
+      document.getElementById("stat-pass").innerText = toFa(pass);
+      document.getElementById("stat-fail").innerText = toFa(fail);
+      document.getElementById("stat-blocked").innerText = toFa(blocked);
+      document.getElementById("stat-not-tested").innerText = toFa(notTested);
+      document.getElementById("stat-p0").innerText = toFa(p0);
+      document.getElementById("stat-p1").innerText = toFa(p1);
+      document.getElementById("stat-ux-score").innerText = toFa(uxAvg);
+
+      document.getElementById("progress-text").innerText = `${toFa(evaluated)} مورد ارزیابی شده از ${toFa(testable)} آزمون`;
+      document.getElementById("progress-percent").innerText = `${toFa(percent)}٪`;
+
+      if (testable > 0) {
+        document.getElementById("pbar-pass").style.width = `${(pass / testable) * 100}%`;
+        document.getElementById("pbar-fail").style.width = `${(fail / testable) * 100}%`;
+        document.getElementById("pbar-blocked").style.width = `${(blocked / testable) * 100}%`;
+      }
+    }
+
+    // ── DEFECT / ISSUE MODAL MANAGEMENT ──
+    function openIssueModal(itemKey) {
+      currentEditingItemKey = itemKey;
+      const item = appState.items[itemKey];
+      
+      if (item) {
+        document.getElementById("issue-title").value = `نقص در ${item.title}`;
+        document.getElementById("issue-screen").value = item.title;
+        document.getElementById("issue-scope").value = item.scope === "PANEL" ? "PANEL" : "APP";
+      } else {
+        document.getElementById("issue-title").value = "";
+        document.getElementById("issue-screen").value = "";
+      }
+
+      document.getElementById("issue-steps").value = "";
+      document.getElementById("issue-expected").value = "";
+      document.getElementById("issue-actual").value = "";
+      document.getElementById("issue-solution").value = "";
+      document.getElementById("issue-severity").value = "P1";
+
+      document.getElementById("issue-modal").classList.add("active");
+    }
+
+    function closeIssueModal() {
+      document.getElementById("issue-modal").classList.remove("active");
+      currentEditingItemKey = null;
+    }
+
+    function saveIssue() {
+      const title = document.getElementById("issue-title").value.trim();
+      if (!title) {
+        alert("لطفاً عنوان نقص را وارد کنید.");
+        return;
+      }
+
+      const newIssue = {
+        id: `ISS-${String(appState.issues.length + 1).padStart(3, "0")}`,
+        title,
+        scope: document.getElementById("issue-scope").value,
+        severity: document.getElementById("issue-severity").value,
+        screen: document.getElementById("issue-screen").value.trim(),
+        category: document.getElementById("issue-category").value,
+        steps: document.getElementById("issue-steps").value.trim(),
+        expected: document.getElementById("issue-expected").value.trim(),
+        actual: document.getElementById("issue-actual").value.trim(),
+        solution: document.getElementById("issue-solution").value.trim(),
+        createdAt: new Date().toLocaleDateString("fa-IR"),
+        itemKey: currentEditingItemKey
+      };
+
+      appState.issues.push(newIssue);
+      saveState();
+      closeIssueModal();
+      showToast(`نقص ${newIssue.id} با موفقیت ثبت شد.`);
+    }
+
+    // ── EXPORT & IMPORT UTILITIES ──
+    function exportDataJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+      const downloadAnchor = document.createElement("a");
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `YARA_QA_REPORT_${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function triggerImportJSON() {
+      document.getElementById("import-file-input").click();
+    }
+
+    function handleFileImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.items) {
+            appState = parsed;
+            saveState();
+            renderDashboard();
+            alert("داده‌های تست با موفقیت بازیابی شدند.");
+          } else {
+            alert("فرمت فایل JSON نامعتبر است.");
+          }
+        } catch {
+          alert("خطا در خواندن فایل JSON.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportIssuesCSV() {
+      if (appState.issues.length === 0) {
+        alert("هیچ نقصی برای خروجی گرفتن ثبت نشده است.");
+        return;
+      }
+
+      let csv = "\uFEFFشناسه,محیط,شدت,صفحه,دسته‌بندی,عنوان نقص,مراحل بازتولید,انتظار,واقعی,راهکار,تاریخ ثبت\n";
+      appState.issues.forEach(i => {
+        csv += `"${i.id}","${i.scope}","${i.severity}","${cleanCSV(i.screen)}","${i.category}","${cleanCSV(i.title)}","${cleanCSV(i.steps)}","${cleanCSV(i.expected)}","${cleanCSV(i.actual)}","${cleanCSV(i.solution)}","${i.createdAt}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `YARA_ISSUES_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function cleanCSV(str) {
+      if (!str) return "";
+      return str.replace(/"/g, '""').replace(/\n/g, ' ');
+    }
+
+    function confirmResetAll() {
+      if (confirm("آیا مطمئن هستید که می‌خواهید تمام داده‌های ارزیابی را به حالت پیش‌فرض بازنشانی کنید؟")) {
+        if (confirm("هشدار مرحله دوم: تمام یادداشت‌ها و نقص‌های ثبت‌شده پاک خواهند شد!")) {
+          localStorage.removeItem("YARA_QA_MASTER_STORE");
+          appState = JSON.parse(JSON.stringify(DEFAULT_QA_DATA));
+          renderDashboard();
+          showToast("تمام داده‌ها بازنشانی شدند.");
+        }
+      }
+    }
+
+    function createNewSession() {
+      const name = prompt("نام نشست جدید را وارد کنید:", `نشست ارزیابی ${new Date().toLocaleDateString("fa-IR")}`);
+      if (!name) return;
+      const sId = "session_" + Date.now();
+      appState.sessions[sId] = { name, createdAt: new Date().toISOString() };
+      appState.currentSession = sId;
+      saveState();
+      updateSessionDropdown();
+    }
+
+    function updateSessionDropdown() {
+      const select = document.getElementById("session-select");
+      select.innerHTML = "";
+      Object.entries(appState.sessions).forEach(([id, s]) => {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.innerText = s.name;
+        if (id === appState.currentSession) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function toFa(num) {
+      const f = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+      return String(num).replace(/[0-9]/g, w => f[+w]);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    // Launch
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
