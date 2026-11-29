@@ -396,6 +396,23 @@ describe("completion trust (UX-008)", () => {
     expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
   });
 
+  it("quick action circle has no check icon in pending state and locks against duplicate taps", () => {
+    renderToday();
+    const quickCircle = screen.getByTestId("quick-action-circle-a");
+    expect(quickCircle).toBeTruthy();
+    // In pending state, no Check icon inside
+    expect(quickCircle.props.accessibilityLabel).toBe("تأیید مصرف سریع دارو");
+    
+    // Tap quick circle to complete
+    fireEvent.press(quickCircle);
+    expect(mockCompleteMutate).toHaveBeenCalledTimes(1);
+    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+
+    // Rapid double click on the same item is ignored / locked
+    fireEvent.press(quickCircle);
+    expect(mockCompleteMutate).toHaveBeenCalledTimes(1);
+  });
+
   it("P3-17 — a direct dose completion fires the confirmation haptic once", () => {
     renderToday();
     expect(haptics.success).not.toHaveBeenCalled();

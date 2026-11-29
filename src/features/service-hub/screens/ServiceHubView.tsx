@@ -74,7 +74,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
       contentPadding={0}
       edges={["top", "left", "right"]}
       topInsetColor={theme.colors.header.secondary.from}
-      statusBarStyle="light-content"
     >
       <ServicesHeader
         unreadCount={data.unreadCount}

@@ -8,14 +8,24 @@ import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { celebrate } from "@/src/lib/celebration";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
   ScrollView,
   RefreshControl,
   Pressable,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from "react-native";
+
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TodayStackParamList } from "@/src/navigation/types";
@@ -148,7 +158,17 @@ export function TodayScreen() {
     } as never);
   }, []);
 
+  // Track occurrence IDs actively undergoing completion to prevent duplicate dose logging / re-clicks
+  const [completingIds, setCompletingIds] = useState<Record<string, boolean>>({});
+  const completingIdsRef = useRef<Set<string>>(new Set());
+
   const onActionError = useCallback((failure: OccurrenceActionFailure) => {
+    completingIdsRef.current.delete(failure.occurrenceId);
+    setCompletingIds((prev) => {
+      const next = { ...prev };
+      delete next[failure.occurrenceId];
+      return next;
+    });
     setActionFailure(failure);
   }, []);
 
@@ -196,43 +216,70 @@ export function TodayScreen() {
     }
   }, [actionFailure, completeMutation, skipMutation]);
 
-  const handleComplete = (id: string) => {
-    setActionFailure(null);
-    const item = reminders.find((r) => r.occurrence_id === id);
-    if (item?.reminder?.entity_type === "measurement_plan") {
-      navigation.navigate(Routes.Today.MeasurementEntry, {
-        occurrenceId: id,
-        metadata: item.reminder.metadata,
-        patientId: item.patient_id,
-      });
-    } else if (item?.reminder?.entity_type === "activity_plan") {
-      if (item.reminder.metadata?.metric_type === "completion") {
-        // P3-17 — direct completion: tactile fires at this boundary (one
-        // shot; entry-screen paths confirm on their own save success).
-        celebrate("occurrenceCompleted");
-        completeMutation.mutate({ id });
-      } else {
-        navigation.navigate(Routes.Today.ActivityEntry, {
+  const handleComplete = useCallback(
+    (id: string) => {
+      // Guard: already in progress or locked
+      if (completingIdsRef.current.has(id)) return;
+
+      const item = reminders.find((r) => r.occurrence_id === id);
+      if (!item || item.status === "COMPLETED") return;
+
+      if (item.reminder?.entity_type === "measurement_plan") {
+        navigation.navigate(Routes.Today.MeasurementEntry, {
           occurrenceId: id,
           metadata: item.reminder.metadata,
           patientId: item.patient_id,
+        });
+        return;
+      }
+      if (item.reminder?.entity_type === "activity_plan") {
+        if (item.reminder.metadata?.metric_type === "completion") {
+          // Lock and complete direct activity
+          completingIdsRef.current.add(id);
+          setCompletingIds((prev) => ({ ...prev, [id]: true }));
+          setActionFailure(null);
+          try {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          } catch {
+            // LayoutAnimation fallback
+          }
+          celebrate("occurrenceCompleted");
+          completeMutation.mutate({ id });
+        } else {
+          navigation.navigate(Routes.Today.ActivityEntry, {
+            occurrenceId: id,
+            metadata: item.reminder.metadata,
+            patientId: item.patient_id,
+            planId: item.reminder.entity_id,
+          });
+        }
+        return;
+      }
+      if (item.reminder?.entity_type === "symptom_plan") {
+        navigation.navigate(Routes.Today.SymptomEntry, {
+          occurrenceId: id,
+          metadata:
+            item.reminder.metadata ?? item.reminder.schedule_config?.metadata,
+          patientId: item.patient_id,
           planId: item.reminder.entity_id,
         });
+        return;
       }
-    } else if (item?.reminder?.entity_type === "symptom_plan") {
-      navigation.navigate(Routes.Today.SymptomEntry, {
-        occurrenceId: id,
-        metadata:
-          item.reminder.metadata ?? item.reminder.schedule_config?.metadata,
-        patientId: item.patient_id,
-        planId: item.reminder.entity_id,
-      });
-    } else {
-      // Medication dose — direct completion (see the note above).
+
+      // Medication dose — direct completion with duplicate-lock protection
+      completingIdsRef.current.add(id);
+      setCompletingIds((prev) => ({ ...prev, [id]: true }));
+      setActionFailure(null);
+      try {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      } catch {
+        // LayoutAnimation fallback
+      }
       celebrate("occurrenceCompleted");
       completeMutation.mutate({ id });
-    }
-  };
+    },
+    [reminders, navigation, completeMutation],
+  );
   const handleOpenSkipModal = (id: string) => {
     setActionFailure(null);
     const item = reminders.find((r) => r.occurrence_id === id);
@@ -575,6 +622,9 @@ export function TodayScreen() {
 
                     {group.items.map((r) => {
                       const isCompleted = r.status === "COMPLETED";
+                      const isCompleting = Boolean(completingIds[r.occurrence_id]);
+                      const isRowDone = isCompleted || isCompleting;
+
                       const row = (
                         <ReminderTimelineItem
                           item={r}
@@ -594,6 +644,7 @@ export function TodayScreen() {
                                   handleOpenSkipModal(r.occurrence_id),
                               })}
                           isLoadingAction={
+                            isCompleting ||
                             completeMutation.isPending ||
                             skipMutation.isPending
                           }
@@ -617,39 +668,33 @@ export function TodayScreen() {
                               testID={`quick-action-circle-${r.occurrence_id}`}
                               accessibilityRole="button"
                               accessibilityLabel={
-                                isCompleted
+                                isRowDone
                                   ? "مصرف دارو تأیید شده"
                                   : "تأیید مصرف سریع دارو"
                               }
                               disabled={
-                                isCompleted || completeMutation.isPending
+                                isRowDone || completeMutation.isPending
                               }
                               onPress={() => handleComplete(r.occurrence_id)}
                               style={({ pressed }) => [
                                 styles.quickCircleBtn,
-                                isCompleted
+                                isRowDone
                                   ? styles.quickCircleCompleted
                                   : styles.quickCirclePending,
                                 pressed &&
-                                  !isCompleted && {
+                                  !isRowDone && {
                                     opacity: 0.7,
                                     transform: [{ scale: 0.94 }],
                                   },
                               ]}
                             >
-                              {completeMutation.isPending ? (
-                                <Spinner size="small" />
-                              ) : (
+                              {isRowDone ? (
                                 <AppIcon
                                   name="Check"
                                   size={20}
-                                  color={
-                                    isCompleted
-                                      ? "#FFFFFF"
-                                      : theme.colors.action.primary
-                                  }
+                                  color="#FFFFFF"
                                 />
-                              )}
+                              ) : null}
                             </Pressable>
                           )}
                         </View>
@@ -776,7 +821,7 @@ const createStyles = (theme: AppTheme) =>
       borderWidth: 2,
     },
     quickCirclePending: {
-      borderColor: theme.colors.action.primary,
+      borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
     },
     quickCircleCompleted: {
