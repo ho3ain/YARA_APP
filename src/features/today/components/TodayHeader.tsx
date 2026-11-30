@@ -67,7 +67,7 @@ export function TodayHeader({
     <WaveHeader
       tone="secondary"
       variant="flat"
-      corners="flare"
+      corners="none"
       titleNode={<YaraWordmark color={band.foreground} />}
       titleLabel="امروز"
       testID="today-header"

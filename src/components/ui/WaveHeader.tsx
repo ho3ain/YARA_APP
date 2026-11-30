@@ -15,13 +15,13 @@ type WaveVariant = "wave" | "flat";
  *              sharp, deliberate transition into the content below.
  *   "rounded" — the classic inward radius.
  */
-type FlatCorners = "flare" | "rounded";
+type FlatCorners = "flare" | "rounded" | "none";
 
 type Props = {
   /** Which band from the theme: brand teal (primary) or wellness teal (secondary). */
   tone?: WaveTone;
   variant?: WaveVariant;
-  /** Flat variant only. Default: "flare". */
+  /** Flat variant only. Default: "none". */
   corners?: FlatCorners;
   /** Centred title. Omit when the children already carry the header's content. */
   title?: string;
@@ -43,27 +43,14 @@ type Props = {
 };
 
 /**
- * WaveHeader — the one gradient header surface (Treatment Plan, Today).
+ * WaveHeader — the canonical gradient header surface (Today, Services, Treatment).
  *
- * The band is one SVG: a diagonal two-stop gradient from the theme's header
- * tokens. How it meets the page is the only difference between the two screens:
- *
- *   "wave" — one shallow organic wave filled with the PAGE background colour, so
- *            the gradient reads as flowing into the page (Treatment Plan).
- *   "flat" — a straight bottom edge with soft bottom corners, the way an iOS
- *            large-title bar closes (Today).
- *
- * Neither has a border, a shadow or a second decorative curve: the seam IS the
- * design, and a second curve would advertise it.
- *
- * Nothing here is a raw colour: the stops and the foreground come from the
- * theme, so dark mode keeps the same silhouette. The decoration is hidden from
- * assistive tech; the title is the real header.
+ * Clean rectangular band with a subtle, elegant drop shadow from the bottom.
  */
 export function WaveHeader({
   tone = "primary",
-  variant = "wave",
-  corners = "flare",
+  variant = "flat",
+  corners = "none",
   title,
   titleNode,
   titleLabel,
@@ -122,10 +109,7 @@ export function WaveHeader({
         ) : null}
 
         {/*
-          Concave bottom corners: two page-coloured bites out of the band. The
-          horizontal/vertical radii differ because the viewBox is stretched with
-          `preserveAspectRatio="none"`; the quadratic curve hides that, so the
-          transition stays smooth at any width.
+          Concave bottom corners: two page-coloured bites out of the band.
         */}
         {isFlare ? (
           <>
@@ -191,7 +175,12 @@ export function WaveHeader({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      overflow: "hidden",
+      shadowColor: "#0F3B37",
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.1,
+      shadowRadius: 6,
+      elevation: 4,
+      zIndex: 10,
     },
     waveBox: {
       // 56pt content row + the room the wave needs underneath it.
@@ -200,10 +189,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     flatBox: {
       paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.xs,
-      // No radius on the box itself: a flat band's corners are either drawn
-      // (flare, in the SVG above) or set by the caller through `style`.
-      overflow: "hidden",
+      paddingBottom: theme.spacing.sm,
     },
     flatRounded: {
       borderBottomStartRadius: theme.radius.xl,

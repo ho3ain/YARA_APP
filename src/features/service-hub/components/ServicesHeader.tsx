@@ -44,7 +44,7 @@ export function ServicesHeader({
     <WaveHeader
       tone="secondary"
       variant="flat"
-      corners="flare"
+      corners="none"
       testID="service-hub-header"
       titleLabel="خدمات"
       titleNode={

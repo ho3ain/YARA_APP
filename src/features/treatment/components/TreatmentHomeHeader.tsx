@@ -16,6 +16,12 @@ type Props = {
  */
 export function TreatmentHomeHeader({ title }: Props) {
   return (
-    <WaveHeader title={title} tone="primary" testID="treatment-home-header" />
+    <WaveHeader
+      title={title}
+      tone="primary"
+      variant="flat"
+      corners="none"
+      testID="treatment-home-header"
+    />
   );
 }
