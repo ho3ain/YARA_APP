@@ -24,6 +24,19 @@ function occurrenceForRecord(
   now: Date,
   quantityPerDose?: string,
 ): ReminderOccurrence {
+  const management = getLocalMedicationManagement(record);
+  const appearanceIcon =
+    management.appearanceIcon ??
+    record.submission.patientMedication?.appearance_icon ??
+    null;
+  const appearanceColor =
+    management.appearanceColor ??
+    record.submission.patientMedication?.appearance_color ??
+    null;
+  const customName =
+    record.submission.patientMedication?.custom_name ??
+    (record.draft.medication?.isCustom ? record.medicationName : undefined);
+
   const key = dueAt.toISOString();
   const action = record.occurrenceActions[key];
   const status =
@@ -56,6 +69,11 @@ function occurrenceForRecord(
         sync_state: record.syncState,
         patient_medication_id: record.server.patientMedicationId,
         medication_plan_id: record.server.planId ?? record.localId,
+        medication_name: record.medicationName,
+        custom_name: customName,
+        appearance_icon: appearanceIcon,
+        appearance_color: appearanceColor,
+        dosage_form: record.draft.medication?.dosageForm ?? null,
         // Presentation is decided per occurrence: doses at/before a
         // critical-toggle boundary keep the presentation they were armed
         // with; only future doses pick up the new opt-in.
@@ -63,12 +81,13 @@ function occurrenceForRecord(
       },
       entity: {
         patient_medication_id: record.server.patientMedicationId,
-        custom_name: record.draft.medication?.isCustom
-          ? record.medicationName
-          : undefined,
+        custom_name: customName,
+        appearance_icon: appearanceIcon,
+        appearance_color: appearanceColor,
         medication: {
           name: record.medicationName,
           generic_name: record.genericName ?? undefined,
+          dosage_form: record.draft.medication?.dosageForm ?? undefined,
         },
       },
     },
@@ -173,7 +192,17 @@ export function suppressStaleServerOccurrences(
   records: LocalMedicationReminderRecord[],
 ): ReminderOccurrence[] {
   const boundaryByPlanId = new Map<string, number>();
+  const cancelledPlanIds = new Set<string>();
+  const cancelledPatientMedicationIds = new Set<string>();
+
   for (const record of records) {
+    if (record.activeState === "cancelled") {
+      if (record.server.planId) cancelledPlanIds.add(record.server.planId);
+      if (record.server.patientMedicationId) {
+        cancelledPatientMedicationIds.add(record.server.patientMedicationId);
+      }
+      continue;
+    }
     if (record.activeState !== "active" || !record.server.planId) continue;
     const management = getLocalMedicationManagement(record);
     if (!management.scheduleEffectiveFrom) continue;
@@ -188,9 +217,24 @@ export function suppressStaleServerOccurrences(
       boundaryByPlanId.set(record.server.planId, boundary);
     }
   }
-  if (boundaryByPlanId.size === 0) return server;
+
+  if (
+    boundaryByPlanId.size === 0 &&
+    cancelledPlanIds.size === 0 &&
+    cancelledPatientMedicationIds.size === 0
+  ) {
+    return server;
+  }
+
   return server.filter((occurrence) => {
     const planId = occurrence.reminder?.entity_id;
+    const patientMedId =
+      occurrence.reminder?.entity?.patient_medication_id ??
+      (occurrence.reminder?.metadata?.patient_medication_id as string | undefined);
+
+    if (planId && cancelledPlanIds.has(planId)) return false;
+    if (patientMedId && cancelledPatientMedicationIds.has(patientMedId)) return false;
+
     if (!planId) return true;
     const boundary = boundaryByPlanId.get(planId);
     if (boundary === undefined) return true;

@@ -361,6 +361,26 @@ describe("TreatmentHub — recorded medication card", () => {
     expect(screen.getByText("بدون برنامهٔ مصرف")).toBeTruthy();
     expect(screen.getByText("موجودی نامشخص")).toBeTruthy();
   });
+
+  it("renders custom appearance glyph on medication card", () => {
+    mockMedications = {
+      ...mockMedications,
+      data: [
+        {
+          ...medication,
+          custom_name: "متفورمین سفارشی",
+          appearance_icon: "tablet_round",
+          appearance_color: "rose",
+        },
+      ],
+    };
+    const { getByTestId } = render(<TreatmentHomeScreen />);
+    expect(
+      getByTestId("medication-glyph-tablet_round", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+  });
 });
 
 describe("TreatmentHub — loading and failure", () => {

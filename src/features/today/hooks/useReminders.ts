@@ -115,6 +115,10 @@ function mergeOccurrences(
               ...(occurrence.reminder.metadata ?? {}),
               ...(twin.reminder.metadata ?? {}),
             },
+            entity: {
+              ...(occurrence.reminder.entity ?? {}),
+              ...(twin.reminder.entity ?? {}),
+            },
           }
         : twin.reminder,
     };

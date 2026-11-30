@@ -70,6 +70,11 @@ export async function reconcileLocalMedicationNotifications(
   );
   let armedOccurrenceIds: string[] = [];
   try {
+    const cancelledPlanIds = records
+      .filter((record) => record.activeState === "cancelled" && record.server.planId)
+      .map((record) => record.server.planId)
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+
     const result = await reconcileLocalNotifications(occurrences, {
       pruneUnlisted: true,
       pruneOnlyLocalOccurrences: true,
@@ -77,9 +82,16 @@ export async function reconcileLocalMedicationNotifications(
       // server notifications (recognisable by the plan id in their data
       // payload) instead of leaving the old schedule/presentation armed
       // alongside the new local one.
-      prunePlanIds: involved
-        .map((record) => record.server.planId)
-        .filter((id): id is string => typeof id === "string" && id.length > 0),
+      prunePlanIds: Array.from(
+        new Set([
+          ...involved
+            .map((record) => record.server.planId)
+            .filter(
+              (id): id is string => typeof id === "string" && id.length > 0,
+            ),
+          ...cancelledPlanIds,
+        ]),
+      ),
     });
     armedOccurrenceIds = result.armedOccurrenceIds;
   } catch {

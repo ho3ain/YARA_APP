@@ -49,6 +49,13 @@ import {
 } from "../components/ReminderSnoozeModal";
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
 import {
+  medicationAppearanceColor,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import {
   isInjectableMedication,
   type InjectionSiteId,
 } from "../types/injectionSite.types";
@@ -213,12 +220,48 @@ export function ReminderOccurrenceDetailScreen() {
   const isSkipped = status === "SKIPPED";
   const isMissed = status === "MISSED";
 
-  const medicationName =
-    occurrence.reminder?.entity?.custom_name ||
-    occurrence.reminder?.entity?.medication?.name ||
-    occurrence.reminder?.metadata?.title ||
-    localRecord?.medicationName ||
-    "یادآور";
+  const isMeasurement = occurrence.reminder?.entity_type === "measurement_plan";
+  const isActivity = occurrence.reminder?.entity_type === "activity_plan";
+  const isSymptom = occurrence.reminder?.entity_type === "symptom_plan";
+
+  const getMedicationTitle = (): string => {
+    if (isMeasurement) return occurrence.reminder?.metadata?.title || "ثبت اندازه‌گیری";
+    if (isActivity) return occurrence.reminder?.metadata?.title || "ثبت فعالیت";
+    if (isSymptom) return occurrence.reminder?.metadata?.title || "بررسی علائم";
+
+    const candidates = [
+      localRecord?.medicationName,
+      localRecord?.draft?.medication?.medicationName,
+      localRecord?.submission?.patientMedication?.custom_name,
+      occurrence.reminder?.entity?.custom_name,
+      occurrence.reminder?.entity?.medication?.name,
+      occurrence.reminder?.metadata?.medication_name,
+      occurrence.reminder?.metadata?.custom_name,
+      occurrence.reminder?.metadata?.title,
+      (occurrence.reminder?.entity as { name?: string } | undefined)?.name,
+    ];
+
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim().length > 0) {
+        return c.trim();
+      }
+    }
+    return "داروی نامشخص";
+  };
+
+  const medicationName = getMedicationTitle();
+
+  const appearanceIcon =
+    management?.appearanceIcon ||
+    localRecord?.submission?.patientMedication?.appearance_icon ||
+    (occurrence.reminder?.metadata?.appearance_icon as string | undefined) ||
+    occurrence.reminder?.entity?.appearance_icon;
+
+  const appearanceColor =
+    management?.appearanceColor ||
+    localRecord?.submission?.patientMedication?.appearance_color ||
+    (occurrence.reminder?.metadata?.appearance_color as string | undefined) ||
+    occurrence.reminder?.entity?.appearance_color;
 
   const genericName =
     occurrence.reminder?.entity?.medication?.generic_name ||
@@ -226,12 +269,13 @@ export function ReminderOccurrenceDetailScreen() {
 
   const dosageForm =
     occurrence.reminder?.entity?.medication?.dosage_form ||
-    occurrence.reminder?.metadata?.dosage_form;
+    occurrence.reminder?.metadata?.dosage_form ||
+    localRecord?.draft?.medication?.dosageForm;
 
   const isInjectable =
-    occurrence.reminder?.entity_type !== "symptom_plan" &&
-    occurrence.reminder?.entity_type !== "measurement_plan" &&
-    occurrence.reminder?.entity_type !== "activity_plan" &&
+    !isMeasurement &&
+    !isActivity &&
+    !isSymptom &&
     isInjectableMedication({
       name: medicationName,
       genericName,
@@ -464,6 +508,72 @@ export function ReminderOccurrenceDetailScreen() {
             />
           </View>
         ) : null}
+
+        {/* Medication Info Header Card */}
+        <View style={styles.medicationInfoCard}>
+          <View
+            style={[
+              styles.medicationGlyphCircle,
+              {
+                backgroundColor:
+                  appearanceColor && !isMeasurement && !isActivity && !isSymptom
+                    ? medicationAppearanceColor(theme, appearanceColor)
+                    : theme.colors.action.primaryFaint,
+              },
+            ]}
+          >
+            {isMeasurement || isActivity || isSymptom ? (
+              <AppIcon
+                name={
+                  isMeasurement
+                    ? "Activity"
+                    : isActivity
+                      ? "Flame"
+                      : "Smile"
+                }
+                size={26}
+                color={theme.colors.action.primary}
+              />
+            ) : (
+              <MedicationAppearanceGlyph
+                icon={appearanceIcon}
+                dosageForm={dosageForm}
+                size={28}
+                color={
+                  appearanceColor
+                    ? medicationAppearanceInk(theme, appearanceColor)
+                    : theme.colors.action.primary
+                }
+                fill={
+                  appearanceColor
+                    ? medicationAppearanceFill(theme, appearanceColor)
+                    : undefined
+                }
+                fallbackColor={
+                  appearanceColor
+                    ? medicationAppearanceFallbackInk(theme, appearanceColor)
+                    : theme.colors.action.primary
+                }
+              />
+            )}
+          </View>
+          <View style={styles.medicationInfoText}>
+            <AppText
+              variant="headingSm"
+              weight="bold"
+              color="primary"
+              align="right"
+              numberOfLines={2}
+            >
+              {medicationName}
+            </AppText>
+            {genericName && genericName !== medicationName ? (
+              <AppText variant="captionMd" color="secondary" align="right">
+                {genericName}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
 
         {/* Inventory balance banner if tracked */}
         {inventoryState ? (
@@ -774,6 +884,28 @@ const createStyles = (theme: AppTheme) =>
     },
     content: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl },
     saveErrorWrap: { marginBottom: theme.spacing.lg },
+    medicationInfoCard: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.md,
+      backgroundColor: theme.colors.background.surface,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      marginBottom: theme.spacing.lg,
+    },
+    medicationGlyphCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    medicationInfoText: {
+      flex: 1,
+      gap: 2,
+    },
     inventoryBanner: {
       flexDirection: "row-reverse",
       alignItems: "center",

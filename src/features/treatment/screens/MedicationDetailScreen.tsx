@@ -10,6 +10,7 @@ import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { Spinner } from "@/src/components/ui/Spinner";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { navigationRef } from "@/src/navigation/navigationRef";
 import type {
@@ -38,7 +39,9 @@ import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { TreatmentSectionId } from "../types/treatment.types";
-import { usePatientMedications } from "../hooks/useMedications";
+import { medicationKeys, usePatientMedications } from "../hooks/useMedications";
+import { reminderKeys } from "@/src/features/today/hooks/useReminders";
+import { medicationApi } from "@/src/lib/api/endpoints/medication";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { toPersianDigits } from "@/src/utils/digits";
 import {
@@ -78,6 +81,13 @@ const DETAIL_TITLES: Record<TreatmentSectionId, string> = {
 
 export function MedicationDetailScreen() {
   const theme = useAppTheme();
+  let queryClient: ReturnType<typeof useQueryClient> | null = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    queryClient = useQueryClient();
+  } catch {
+    queryClient = null;
+  }
   const route = useRoute<TreatmentItemDetailRouteProp>();
   const navigation =
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
@@ -228,14 +238,14 @@ export function MedicationDetailScreen() {
       navigation.navigate(Routes.Reminder.Frequency);
     };
 
-    const cancelLocal = () => {
+    const deleteLocal = () => {
       Alert.alert(
-        "لغو یادآور",
-        "این یادآور روی این دستگاه متوقف می‌شود و اعلان‌های آیندهٔ آن حذف می‌شوند. ادامه می‌دهید؟",
+        "حذف دارو",
+        "این دارو، برنامهٔ مصرف و تمامی یادآورها و اعلان‌های آن حذف خواهند شد. آیا مطمئن هستید؟",
         [
           { text: "انصراف", style: "cancel" },
           {
-            text: "لغو یادآور",
+            text: "حذف دارو",
             style: "destructive",
             onPress: () => {
               void (async () => {
@@ -246,13 +256,23 @@ export function MedicationDetailScreen() {
                     useLocalMedicationReminderStore.getState().records;
                   await reconcileLocalMedicationNotifications(records);
                   if (netInfo.isConnected !== false) {
-                    await syncLocalMedicationReminder(
-                      localRecord.localId,
-                      undefined,
-                      { force: true },
-                    );
+                    try {
+                      await syncLocalMedicationReminder(
+                        localRecord.localId,
+                        undefined,
+                        { force: true },
+                      );
+                    } catch {
+                      // Handled by offline queue
+                    }
                   }
+                  await queryClient?.invalidateQueries({ queryKey: medicationKeys.all });
+                  await queryClient?.invalidateQueries({ queryKey: reminderKeys.all });
+                  await queryClient?.invalidateQueries({ queryKey: ["today-reminders"] });
                   await refetch();
+                  navigation.goBack();
+                } catch {
+                  Alert.alert("خطا", "حذف دارو با خطا مواجه شد. لطفاً دوباره تلاش کنید.");
                 } finally {
                   setLocalActionBusy(false);
                 }
@@ -342,7 +362,7 @@ export function MedicationDetailScreen() {
             <Button
               title="توقف یادآوری"
               variant="ghost"
-              onPress={cancelLocal}
+              onPress={deleteLocal}
               disabled={localActionBusy}
               fullWidth={false}
             />
@@ -352,7 +372,7 @@ export function MedicationDetailScreen() {
               variant="bodySm"
               color="error"
               style={{ textAlign: "center" }}
-              onPress={cancelLocal}
+              onPress={deleteLocal}
             >
               حذف دارو
             </AppText>
@@ -467,6 +487,65 @@ export function MedicationDetailScreen() {
     } finally {
       setAdoptBusy(false);
     }
+  };
+
+  const deleteServer = () => {
+    Alert.alert(
+      "حذف دارو",
+      "این دارو، برنامهٔ مصرف و تمامی یادآورهای آن حذف خواهند شد. آیا مطمئن هستید؟",
+      [
+        { text: "انصراف", style: "cancel" },
+        {
+          text: "حذف دارو",
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              setAdoptBusy(true);
+              try {
+                if (medication.patient_medication_id) {
+                  try {
+                    const serverPlans = await medicationApi.listMedicationPlans(
+                      activePerson?.id,
+                    );
+                    const matchingPlans = serverPlans.filter(
+                      (p) =>
+                        p.patient_medication_id ===
+                        medication.patient_medication_id,
+                    );
+                    for (const plan of matchingPlans) {
+                      await medicationApi.deleteMedicationPlan(
+                        activePerson?.id,
+                        plan.plan_id,
+                      );
+                    }
+                  } catch {
+                    // Query invalidation will refresh state
+                  }
+                }
+                await queryClient?.invalidateQueries({
+                  queryKey: medicationKeys.all,
+                });
+                await queryClient?.invalidateQueries({
+                  queryKey: reminderKeys.all,
+                });
+                await queryClient?.invalidateQueries({
+                  queryKey: ["today-reminders"],
+                });
+                await refetch();
+                navigation.goBack();
+              } catch {
+                Alert.alert(
+                  "خطا",
+                  "حذف دارو با خطا مواجه شد. لطفاً دوباره تلاش کنید.",
+                );
+              } finally {
+                setAdoptBusy(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -597,6 +676,16 @@ export function MedicationDetailScreen() {
             </AppText>
           </View>
         ) : null}
+        <View style={{ alignItems: "center", marginTop: theme.spacing.xs }}>
+          <AppText
+            variant="bodySm"
+            color="error"
+            style={{ textAlign: "center" }}
+            onPress={deleteServer}
+          >
+            حذف دارو
+          </AppText>
+        </View>
       </View>
     </DetailShell>
   );

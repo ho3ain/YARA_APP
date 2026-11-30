@@ -11,6 +11,7 @@ import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { localScheduleSummary } from "@/src/features/reminder/local/localMedicationReminderLabels";
 import { nextLocalOccurrence } from "@/src/features/reminder/local/localMedicationOccurrenceView";
+import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
 import {
   selectLocalMedicationReminders,
   useLocalMedicationReminderStore,
@@ -71,6 +72,8 @@ type MedicationRow = {
   localId?: string;
   name: string;
   dosageForm?: string | null;
+  appearanceIcon?: string | null;
+  appearanceColor?: string | null;
   scheduleLabel: string | null;
   createdAt: string;
 };
@@ -114,21 +117,66 @@ export function TreatmentHomeScreen() {
     enabled: hasPatientContext && medicationSectionOpen,
   });
 
+  const cancelledServerIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of localRecords) {
+      if (r.activeState === "cancelled" && r.server.patientMedicationId) {
+        ids.add(r.server.patientMedicationId);
+      }
+    }
+    return ids;
+  }, [localRecords]);
+
   const serverRows: MedicationRow[] = useMemo(
     () =>
-      (medicationsData ?? []).map((pm) => ({
-        id: pm.patient_medication_id,
-        patientMedicationId: pm.patient_medication_id,
-        name: pm.custom_name || pm.medication?.name || "داروی نامشخص",
-        dosageForm: pm.medication?.dosage_form ?? null,
-        scheduleLabel: null,
-        createdAt: pm.created_at,
-      })),
-    [medicationsData],
+      (medicationsData ?? [])
+        .filter(
+          (pm) =>
+            pm.is_active !== false &&
+            !cancelledServerIds.has(pm.patient_medication_id),
+        )
+        .map((pm) => {
+          const local = localRecords.find(
+            (r) =>
+              r.ownerUserId === ownerUserId &&
+              r.server.patientMedicationId === pm.patient_medication_id,
+          );
+          const localManagement = local
+            ? getLocalMedicationManagement(local)
+            : undefined;
+          return {
+            id: pm.patient_medication_id,
+            patientMedicationId: pm.patient_medication_id,
+            name:
+              pm.custom_name ||
+              pm.medication?.name ||
+              local?.medicationName ||
+              "داروی نامشخص",
+            dosageForm:
+              pm.medication?.dosage_form ??
+              local?.draft?.medication?.dosageForm ??
+              null,
+            appearanceIcon:
+              pm.appearance_icon ??
+              localManagement?.appearanceIcon ??
+              local?.submission?.patientMedication?.appearance_icon ??
+              null,
+            appearanceColor:
+              pm.appearance_color ??
+              localManagement?.appearanceColor ??
+              local?.submission?.patientMedication?.appearance_color ??
+              null,
+            scheduleLabel: null,
+            createdAt: pm.created_at,
+          };
+        }),
+    [medicationsData, cancelledServerIds, localRecords, ownerUserId],
   );
 
   const localRows: MedicationRow[] = useMemo(() => {
-    const serverIds = new Set(serverRows.map((row) => row.patientMedicationId));
+    const serverIds = new Set(
+      serverRows.map((row) => row.patientMedicationId).filter(Boolean),
+    );
     return selectLocalMedicationReminders(
       localRecords,
       ownerUserId,
@@ -143,6 +191,7 @@ export function TreatmentHomeScreen() {
           ),
       )
       .map((record) => {
+        const management = getLocalMedicationManagement(record);
         const next = nextLocalOccurrence(record);
         const nextLabel = next
           ? `دوز بعدی ${next.toLocaleTimeString("fa-IR", {
@@ -153,8 +202,21 @@ export function TreatmentHomeScreen() {
         return {
           id: `local:${record.localId}`,
           localId: record.localId,
-          name: record.medicationName || "داروی نامشخص",
-          dosageForm: null,
+          patientMedicationId: record.server.patientMedicationId,
+          name:
+            record.medicationName ||
+            record.draft?.medication?.medicationName ||
+            record.submission?.patientMedication?.custom_name ||
+            "داروی نامشخص",
+          dosageForm: record.draft?.medication?.dosageForm ?? null,
+          appearanceIcon:
+            management.appearanceIcon ??
+            record.submission?.patientMedication?.appearance_icon ??
+            null,
+          appearanceColor:
+            management.appearanceColor ??
+            record.submission?.patientMedication?.appearance_color ??
+            null,
           scheduleLabel:
             [localScheduleSummary(record), nextLabel]
               .filter(Boolean)
@@ -428,6 +490,9 @@ function MedicationSectionBody({
           <MedicationSummaryCard
             key={row.id}
             name={row.name}
+            appearanceIcon={row.appearanceIcon}
+            appearanceColor={row.appearanceColor}
+            dosageForm={row.dosageForm}
             scheduleLabel={row.scheduleLabel}
             remainingLabel={
               stock ? formatRemainingCountFa(stock.remaining, row.dosageForm) : null

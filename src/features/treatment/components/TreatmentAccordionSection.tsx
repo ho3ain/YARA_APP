@@ -6,6 +6,13 @@ import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+} from "../utils/medicationAppearance";
+import { MedicationAppearanceGlyph } from "./MedicationAppearanceGlyph";
 
 type Props = {
   title: string;
@@ -143,6 +150,9 @@ type MedicationSummaryCardProps = {
   /** «۲۹ قرص باقی‌مانده». Null while the stock read has not resolved. */
   remainingLabel: string | null;
   lowStock?: boolean;
+  appearanceIcon?: string | null;
+  appearanceColor?: string | null;
+  dosageForm?: string | null;
   onPress: () => void;
   onPressReminder: () => void;
   testID?: string;
@@ -162,6 +172,9 @@ export function MedicationSummaryCard({
   scheduleLabel,
   remainingLabel,
   lowStock = false,
+  appearanceIcon,
+  appearanceColor,
+  dosageForm,
   onPress,
   onPressReminder,
   testID,
@@ -198,13 +211,32 @@ export function MedicationSummaryCard({
         <View
           style={[
             styles.medicationGlyph,
-            { backgroundColor: theme.colors.action.primaryFaint },
+            {
+              backgroundColor: appearanceColor
+                ? medicationAppearanceColor(theme, appearanceColor)
+                : theme.colors.action.primaryFaint,
+            },
           ]}
         >
-          <AppIcon
-            name="Pill"
+          <MedicationAppearanceGlyph
+            icon={appearanceIcon}
+            dosageForm={dosageForm}
             size={theme.icons.lg}
-            color={theme.colors.action.primary}
+            color={
+              appearanceColor
+                ? medicationAppearanceInk(theme, appearanceColor)
+                : theme.colors.action.primary
+            }
+            fill={
+              appearanceColor
+                ? medicationAppearanceFill(theme, appearanceColor)
+                : undefined
+            }
+            fallbackColor={
+              appearanceColor
+                ? medicationAppearanceFallbackInk(theme, appearanceColor)
+                : theme.colors.action.primary
+            }
           />
         </View>
         <AppText

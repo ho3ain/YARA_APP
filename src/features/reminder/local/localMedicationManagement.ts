@@ -65,7 +65,7 @@ export function medicationPlanManagementSignature(
 function deriveInventory(
   record: LocalMedicationReminderRecord,
 ): LocalMedicationInventoryState | undefined {
-  const inventory = record.submission.inventory;
+  const inventory = record.submission?.inventory;
   if (!inventory) return undefined;
   return {
     baselineInitialCount: inventory.initial_count,
@@ -74,9 +74,9 @@ function deriveInventory(
     remainingCount: inventory.remaining_count,
     refillThreshold: inventory.refill_threshold,
     refillReminderEnabled: inventory.refill_reminder_enabled ?? true,
-    serverInventoryId: record.server.inventoryId,
+    serverInventoryId: record.server?.inventoryId,
     serverBaselineCreated:
-      Boolean(record.server.inventoryId) ||
+      Boolean(record.server?.inventoryId) ||
       (record.inventorySyncedRevision ?? 0) > 0,
     settingsDirty: false,
     events: [],
@@ -111,18 +111,18 @@ export function getLocalMedicationManagement(
     intakeAdvice:
       existing && Object.prototype.hasOwnProperty.call(existing, "intakeAdvice")
         ? existing.intakeAdvice ?? null
-        : record.submission.patientMedication.intake_advice ?? null,
+        : record.submission?.patientMedication?.intake_advice ?? null,
     appearanceIcon:
       existing && Object.prototype.hasOwnProperty.call(existing, "appearanceIcon")
         ? existing.appearanceIcon ?? null
-        : record.submission.patientMedication.appearance_icon ?? null,
+        : record.submission?.patientMedication?.appearance_icon ?? null,
     appearanceColor:
       existing && Object.prototype.hasOwnProperty.call(existing, "appearanceColor")
         ? existing.appearanceColor ?? null
-        : record.submission.patientMedication.appearance_color ?? null,
+        : record.submission?.patientMedication?.appearance_color ?? null,
     criticalReminderEnabled:
       existing?.criticalReminderEnabled ??
-      record.submission.patientMedication.critical_reminder_enabled ??
+      record.submission?.patientMedication?.critical_reminder_enabled ??
       false,
     previousCriticalReminderEnabled:
       existing?.previousCriticalReminderEnabled,
@@ -141,8 +141,8 @@ export function getLocalMedicationManagement(
 
   const knownSynced =
     record.syncedRevision >= record.revision &&
-    Boolean(record.server.patientMedicationId) &&
-    Boolean(record.server.planId);
+    Boolean(record.server?.patientMedicationId) &&
+    Boolean(record.server?.planId);
   if (knownSynced) {
     base.syncedPatientMedicationSignature ??=
       canonicalMedicationSignature(

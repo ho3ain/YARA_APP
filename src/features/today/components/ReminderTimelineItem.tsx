@@ -18,6 +18,13 @@ import { useAuthStore } from "@/src/app/state/authStore";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 import { getLocalMedicationManagement } from "@/src/features/reminder/local/localMedicationManagement";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
 import { isInjectableMedication } from "../types/injectionSite.types";
 
 /**
@@ -96,21 +103,49 @@ export function ReminderTimelineItem({
   const isActivity = item.reminder?.entity_type === "activity_plan";
   const isSymptom = item.reminder?.entity_type === "symptom_plan";
 
-  let title =
-    item.reminder?.entity?.custom_name ||
-    item.reminder?.entity?.medication?.name ||
-    localRecord?.medicationName ||
-    "یادآور";
+  const getMedicationTitle = (): string => {
+    if (isMeasurement) return item.reminder?.metadata?.title || "ثبت اندازه‌گیری";
+    if (isActivity) return item.reminder?.metadata?.title || "ثبت فعالیت";
+    if (isSymptom) return item.reminder?.metadata?.title || "بررسی علائم";
 
-  if (isMeasurement || isActivity || isSymptom) {
-    title =
-      item.reminder?.metadata?.title ||
-      (isMeasurement
-        ? "ثبت اندازه‌گیری"
-        : isActivity
-          ? "ثبت فعالیت"
-          : "بررسی علائم");
-  }
+    const candidates = [
+      localRecord?.medicationName,
+      localRecord?.draft?.medication?.medicationName,
+      localRecord?.submission?.patientMedication?.custom_name,
+      item.reminder?.entity?.custom_name,
+      item.reminder?.entity?.medication?.name,
+      item.reminder?.metadata?.medication_name,
+      item.reminder?.metadata?.custom_name,
+      item.reminder?.metadata?.title,
+      (item.reminder?.entity as { name?: string } | undefined)?.name,
+    ];
+
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim().length > 0) {
+        return c.trim();
+      }
+    }
+    return "داروی نامشخص";
+  };
+
+  const title = getMedicationTitle();
+
+  const appearanceIcon =
+    management?.appearanceIcon ||
+    localRecord?.submission?.patientMedication?.appearance_icon ||
+    (item.reminder?.metadata?.appearance_icon as string | undefined) ||
+    item.reminder?.entity?.appearance_icon;
+
+  const appearanceColor =
+    management?.appearanceColor ||
+    localRecord?.submission?.patientMedication?.appearance_color ||
+    (item.reminder?.metadata?.appearance_color as string | undefined) ||
+    item.reminder?.entity?.appearance_color;
+
+  const dosageForm =
+    item.reminder?.entity?.medication?.dosage_form ||
+    (item.reminder?.metadata?.dosage_form as string | undefined) ||
+    localRecord?.draft?.medication?.dosageForm;
 
   const dose =
     item.override_dose ||
@@ -182,12 +217,47 @@ export function ReminderTimelineItem({
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
           {/* Medication Icon */}
-          <View style={styles.iconCircle}>
-            <AppIcon
-              name={entityIcon}
-              size={20}
-              color={theme.colors.action.primary}
-            />
+          <View
+            style={[
+              styles.iconCircle,
+              appearanceColor && !isMeasurement && !isActivity && !isSymptom
+                ? {
+                    backgroundColor: medicationAppearanceColor(
+                      theme,
+                      appearanceColor,
+                    ),
+                  }
+                : null,
+            ]}
+          >
+            {isMeasurement || isActivity || isSymptom ? (
+              <AppIcon
+                name={entityIcon}
+                size={20}
+                color={theme.colors.action.primary}
+              />
+            ) : (
+              <MedicationAppearanceGlyph
+                icon={appearanceIcon}
+                dosageForm={dosageForm}
+                size={20}
+                color={
+                  appearanceColor
+                    ? medicationAppearanceInk(theme, appearanceColor)
+                    : theme.colors.action.primary
+                }
+                fill={
+                  appearanceColor
+                    ? medicationAppearanceFill(theme, appearanceColor)
+                    : undefined
+                }
+                fallbackColor={
+                  appearanceColor
+                    ? medicationAppearanceFallbackInk(theme, appearanceColor)
+                    : theme.colors.action.primary
+                }
+              />
+            )}
           </View>
 
           {/* Medication Name & Dose/Unit underneath */}
@@ -198,6 +268,7 @@ export function ReminderTimelineItem({
                 weight="bold"
                 color={isMissed ? "error" : "primary"}
                 numberOfLines={1}
+                align="right"
                 style={styles.titleText}
               >
                 {title}
@@ -226,7 +297,7 @@ export function ReminderTimelineItem({
 
             {/* Dose and Unit placed underneath the name */}
             {!!dose && !isMeasurement ? (
-              <AppText variant="captionMd" color="secondary">
+              <AppText variant="captionMd" color="secondary" align="right">
                 {toPersianDigits(dose)}
               </AppText>
             ) : null}
