@@ -10,6 +10,7 @@ import React, {
 import {
   AppState,
   FlatList,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   View,
@@ -291,12 +292,12 @@ export function PersianWeekCalendar({
    * Transition state management:
    * - `isTransitioningRef`: Atomic lock preventing duplicate concurrent actions.
    * - `isTransitioning`: Reactive state for UI props without accessing refs during render.
-   * - `transitionSequenceRef`: Monotonically increasing ID ensuring each transition commits exactly once.
+   * - `isCommittingRef`: Prevents trailing/duplicate momentum events from double-advancing the week.
    */
   const [isTransitioning, setIsTransitioning] = useState(false);
   const isTransitioningRef = useRef(false);
+  const isCommittingRef = useRef(false);
   const isDraggingRef = useRef(false);
-  const transitionSequenceRef = useRef(0);
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousWidthRef = useRef(0);
 
@@ -313,12 +314,12 @@ export function PersianWeekCalendar({
     if (transitionTimeoutRef.current) {
       clearTimeout(transitionTimeoutRef.current);
     }
-    transitionSequenceRef.current += 1;
     isTransitioningRef.current = true;
     setIsTransitioning(true);
 
     // Watchdog failsafe: automatically clears transition lock if platform drops momentum
     transitionTimeoutRef.current = setTimeout(() => {
+      isCommittingRef.current = false;
       clearTransitionLock();
     }, TRANSITION_WATCHDOG_TIMEOUT);
   }, [clearTransitionLock]);
@@ -383,9 +384,7 @@ export function PersianWeekCalendar({
       return;
     }
 
-    const widthChanged = previousWidthRef.current !== width;
     previousWidthRef.current = width;
-
     isDraggingRef.current = false;
 
     listRef.current.scrollToOffset({
@@ -393,11 +392,8 @@ export function PersianWeekCalendar({
       animated: false,
     });
 
+    isCommittingRef.current = false;
     clearTransitionLock();
-
-    if (widthChanged) {
-      isDraggingRef.current = false;
-    }
   }, [viewingWeekStart, width, clearTransitionLock]);
 
   /* ------------------------------------------------------------------------ */
@@ -407,11 +403,10 @@ export function PersianWeekCalendar({
   /**
    * Programmatic arrow navigation:
    * Scrolls to offset 0 (previous week) or width * 2 (next week) with animation.
-   * `scrollEnabled` remains true so native momentum fires reliably and updates week.
    */
   const navigateWeek = useCallback(
     (direction: -1 | 1) => {
-      if (isTransitioningRef.current) {
+      if (isTransitioningRef.current || isCommittingRef.current) {
         return;
       }
 
@@ -460,6 +455,11 @@ export function PersianWeekCalendar({
         return;
       }
 
+      // If already committing a week transition, drop duplicate/residual momentum events
+      if (isCommittingRef.current) {
+        return;
+      }
+
       const offsetX = event.nativeEvent.contentOffset.x;
       const rawPage = offsetX / width;
       const page = Math.max(
@@ -474,6 +474,7 @@ export function PersianWeekCalendar({
 
       // Page 0: Exactly 1 week backward (-7 days)
       if (page === 0) {
+        isCommittingRef.current = true;
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, -DAYS_IN_WEEK),
         );
@@ -482,6 +483,7 @@ export function PersianWeekCalendar({
 
       // Page 2: Exactly 1 week forward (+7 days)
       if (page === 2) {
+        isCommittingRef.current = true;
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, DAYS_IN_WEEK),
         );
@@ -495,7 +497,7 @@ export function PersianWeekCalendar({
   );
 
   const handleScrollBeginDrag = useCallback(() => {
-    if (!isTransitioningRef.current) {
+    if (!isTransitioningRef.current && !isCommittingRef.current) {
       isDraggingRef.current = true;
     }
   }, []);
@@ -515,9 +517,15 @@ export function PersianWeekCalendar({
     !isToday || !isViewingCurrentWeek;
 
   const handleGoToToday = useCallback(() => {
+    try {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    } catch {
+      // fallback
+    }
     setViewingWeekStart(startOfWeek(today));
     clearTransitionLock();
     isDraggingRef.current = false;
+    isCommittingRef.current = false;
 
     onGoToToday();
   }, [today, onGoToToday, clearTransitionLock]);
@@ -616,6 +624,7 @@ export function PersianWeekCalendar({
                   pressed && styles.dayPressed,
                 ]}
               >
+                {/* Day Name Badge: expanded to match date circle width */}
                 <View
                   style={[
                     styles.dayNameBadge,
@@ -637,6 +646,7 @@ export function PersianWeekCalendar({
                   </AppText>
                 </View>
 
+                {/* Day Number Box: perfect circular container */}
                 <View
                   style={[
                     styles.dayNumberBox,
@@ -766,6 +776,7 @@ export function PersianWeekCalendar({
             data={pages}
             horizontal
             pagingEnabled
+            disableIntervalMomentum={true}
             bounces={false}
             overScrollMode="never"
             showsHorizontalScrollIndicator={false}
@@ -827,7 +838,7 @@ export function PersianWeekCalendar({
         </Pressable>
       </View>
 
-      {/* Return to Today */}
+      {/* Return to Today — Styled Pill Button */}
 
       {shouldShowTodayButton ? (
         <View style={styles.footer}>
@@ -837,15 +848,20 @@ export function PersianWeekCalendar({
             accessibilityLabel="رفتن به امروز"
             testID="today-week-return"
             style={({ pressed }) => [
-              styles.todayTextBtn,
+              styles.todayPillBtn,
               pressed && styles.todayButtonPressed,
             ]}
           >
+            <AppIcon
+              name="CalendarDays"
+              size={15}
+              color={theme.colors.action.primary}
+            />
             <AppText
               variant="bodyMd"
-              color="primary"
               weight="bold"
-              style={styles.todayTextLabel}
+              numberOfLines={1}
+              style={styles.todayPillLabel}
             >
               رفتن به امروز
             </AppText>
@@ -920,6 +936,7 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
       paddingVertical: 4,
       marginHorizontal: 1,
+      backgroundColor: "transparent",
     },
 
     dayPressed: {
@@ -927,9 +944,12 @@ const createStyles = (theme: AppTheme) =>
     },
 
     dayNameBadge: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
+      width: 38,
+      paddingHorizontal: 4,
+      paddingVertical: 3,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
       marginBottom: 4,
     },
 
@@ -938,20 +958,23 @@ const createStyles = (theme: AppTheme) =>
     },
 
     dayName: {
-      fontSize: 11,
+      fontSize: 12,
+      textAlign: "center",
     },
 
     dayNumberBox: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       alignItems: "center",
       justifyContent: "center",
+      overflow: "hidden",
     },
 
     dayNumberBoxSelected: {
       backgroundColor:
         theme.colors.action.primary,
+      borderRadius: 19,
       ...theme.shadows.xs,
     },
 
@@ -959,26 +982,40 @@ const createStyles = (theme: AppTheme) =>
       borderWidth: 1.5,
       borderColor:
         theme.colors.action.primary,
+      borderRadius: 19,
     },
 
     footer: {
       alignItems: "center",
-      paddingVertical: 2,
+      justifyContent: "center",
+      paddingTop: 6,
+      paddingBottom: 4,
     },
 
-    todayTextBtn: {
-      paddingVertical: 4,
-      paddingHorizontal: 12,
-      backgroundColor: "transparent",
+    todayPillBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 7,
+      paddingHorizontal: 18,
+      borderRadius: 20,
+      backgroundColor: "rgba(23, 74, 70, 0.08)",
+      borderWidth: 1,
+      borderColor: "rgba(23, 74, 70, 0.12)",
+      alignSelf: "center",
     },
 
     todayButtonPressed: {
-      opacity: 0.6,
+      opacity: 0.7,
+      transform: [{ scale: 0.96 }],
     },
 
-    todayTextLabel: {
+    todayPillLabel: {
       fontSize: 14,
       color: theme.colors.action.primary,
-      textDecorationLine: "underline",
+      fontWeight: "700",
+      textDecorationLine: "none",
+      textAlign: "center",
     },
   });

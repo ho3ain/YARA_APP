@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -161,13 +161,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
       shadowColor: "#0A2624",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.16,
-      shadowRadius: 8,
-      elevation: 6,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.08,
+      shadowRadius: 2.5,
+      elevation: 3,
       zIndex: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: "rgba(23, 74, 70, 0.10)",
+      borderBottomWidth: 1,
+      borderBottomColor: "rgba(23, 74, 70, 0.08)",
     },
     waveBox: {
       // 56pt content row + the room the wave needs underneath it.
