@@ -207,6 +207,9 @@ export function MainTabBar({
                   : toPersianDigits(badge.count)
                 : null;
 
+            const activeIconColor = "#174A46";
+            const inactiveIconColor = theme.isDark ? "#8FAFA7" : "#768C87";
+
             return (
               <Pressable
                 key={route.key}
@@ -231,7 +234,7 @@ export function MainTabBar({
                     <AppIcon
                       name={mainTabIcon(tab.route)}
                       size={TAB_ICON_SIZE}
-                      color={focused ? "#174A46" : "#8FAFA7"}
+                      color={focused ? activeIconColor : inactiveIconColor}
                     />
                     {badgeText ? (
                       <View style={styles.badge}>
@@ -268,8 +271,10 @@ export function MainTabBar({
   );
 }
 
-const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
-  StyleSheet.create({
+const createStyles = (theme: ReturnType<typeof useAppTheme>) => {
+  const isDark = theme.isDark;
+
+  return StyleSheet.create({
     bar: {
       paddingHorizontal: theme.spacing.md,
       backgroundColor: "transparent",
@@ -280,16 +285,20 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: MAIN_TAB_BAR_DIRECTION,
       alignItems: "center",
       justifyContent: "space-between",
-      backgroundColor: "#132D2A",
+      backgroundColor: isDark ? "#132D2A" : "#FFFFFF",
       borderRadius: 36,
+      borderWidth: 1,
+      borderColor: isDark
+        ? "rgba(255, 255, 255, 0.08)"
+        : "rgba(23, 74, 70, 0.08)",
       paddingHorizontal: 8,
       paddingVertical: 6,
       width: "100%",
       shadowColor: "#0A2624",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.25,
-      shadowRadius: 10,
-      elevation: 8,
+      shadowOpacity: isDark ? 0.3 : 0.1,
+      shadowRadius: 12,
+      elevation: 6,
     },
     item: {
       alignItems: "center",
@@ -297,14 +306,14 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 24,
     },
     itemActive: {
-      backgroundColor: "#FFFFFF",
+      backgroundColor: isDark ? "#FFFFFF" : "#E8F4F0",
       paddingHorizontal: 16,
       paddingVertical: 8,
-      shadowColor: "#000000",
+      shadowColor: "#0A2624",
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.15,
+      shadowOpacity: isDark ? 0.15 : 0.06,
       shadowRadius: 4,
-      elevation: 3,
+      elevation: 2,
     },
     itemInactive: {
       width: 44,
@@ -350,7 +359,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingHorizontal: 3,
       backgroundColor: theme.colors.status.error,
       borderWidth: 1.5,
-      borderColor: "#FFFFFF",
+      borderColor: isDark ? "#132D2A" : "#FFFFFF",
       zIndex: 10,
     },
     badgeText: {
@@ -361,3 +370,4 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       textAlign: "center",
     },
   });
+};
