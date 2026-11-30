@@ -9,7 +9,13 @@
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 
-import { PersianWeekCalendar } from "./PersianWeekCalendar";
+import {
+  PersianWeekCalendar,
+  startOfWeek,
+  addDays,
+  sameDay,
+  isDateInWeek,
+} from "./PersianWeekCalendar";
 
 // The theme provider reads persisted settings through AsyncStorage on mount;
 // the strip only needs the token values.
@@ -42,6 +48,39 @@ function layOutStrip(width = 320) {
     });
   });
 }
+
+describe("PersianWeekCalendar date math", () => {
+  it("calculates Saturday as the start of the Persian week for every day of the week", () => {
+    // 2026-01-10 is Saturday
+    expect(startOfWeek(new Date(2026, 0, 10)).getDate()).toBe(10);
+    // 2026-01-11 is Sunday -> returns Saturday Jan 10
+    expect(startOfWeek(new Date(2026, 0, 11)).getDate()).toBe(10);
+    // 2026-01-16 is Friday -> returns Saturday Jan 10
+    expect(startOfWeek(new Date(2026, 0, 16)).getDate()).toBe(10);
+    // 2026-01-17 is the next Saturday
+    expect(startOfWeek(new Date(2026, 0, 17)).getDate()).toBe(17);
+  });
+
+  it("handles month and leap-year boundaries correctly", () => {
+    // End of February in a leap year (2024 is a leap year)
+    const feb29 = new Date(2024, 1, 29);
+    const nextDay = addDays(feb29, 1);
+    expect(nextDay.getMonth()).toBe(2); // March
+    expect(nextDay.getDate()).toBe(1);
+
+    // Nowruz boundary (2026-03-21 -> 1 Farvardin 1405)
+    const nowruz = new Date(2026, 2, 21);
+    expect(isDateInWeek(nowruz, startOfWeek(nowruz))).toBe(true);
+  });
+
+  it("compares local calendar days reliably without timezone drift", () => {
+    const d1 = new Date(2026, 5, 15, 2, 30);
+    const d2 = new Date(2026, 5, 15, 23, 45);
+    const d3 = new Date(2026, 5, 16, 1, 0);
+    expect(sameDay(d1, d2)).toBe(true);
+    expect(sameDay(d1, d3)).toBe(false);
+  });
+});
 
 describe("PersianWeekCalendar", () => {
   it("prints the SELECTED day in full, above the strip", () => {

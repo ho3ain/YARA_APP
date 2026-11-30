@@ -1,10 +1,18 @@
 import type { AppTheme } from "@/src/theme/types";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
+  AppState,
   FlatList,
   Pressable,
   StyleSheet,
   View,
+  type AppStateStatus,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -46,23 +54,36 @@ const MONTHS = [
 const CENTRE_PAGE = 1;
 
 /** Start of the Persian week (Saturday) containing `d`, at local midnight. */
-function startOfWeek(d: Date): Date {
+export function startOfWeek(d: Date): Date {
   const day = d.getDay();
   const diff = (day + 1) % 7;
-  const start = new Date(d);
-  start.setDate(d.getDate() - diff);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
   start.setHours(0, 0, 0, 0);
   return start;
 }
 
-function addDays(d: Date, days: number): Date {
-  const next = new Date(d);
-  next.setDate(next.getDate() + days);
+export function addDays(d: Date, days: number): Date {
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+  next.setHours(0, 0, 0, 0);
   return next;
 }
 
-function sameDay(a: Date, b: Date): boolean {
-  return a.toDateString() === b.toDateString();
+export function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export function isDateInWeek(date: Date, weekStart: Date): boolean {
+  const weekEnd = addDays(weekStart, 6);
+  const time = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  ).getTime();
+  return time >= weekStart.getTime() && time <= weekEnd.getTime();
 }
 
 interface Props {
@@ -79,21 +100,49 @@ export function PersianWeekCalendar({
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const today = useMemo(() => {
+  // Reactive today state: keeps today fresh across midnight and app-foreground events
+  const [today, setToday] = useState<Date>(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     return d;
+  });
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener(
+      "change",
+      (nextState: AppStateStatus) => {
+        if (nextState === "active") {
+          const d = new Date();
+          d.setHours(0, 0, 0, 0);
+          setToday((prev) => (sameDay(prev, d) ? prev : d));
+        }
+      },
+    );
+    return () => {
+      subscription.remove();
+    };
   }, []);
+
   const isToday = sameDay(selectedDate, today);
 
-  const selectedWeekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate]);
-  const [viewingWeekStart, setViewingWeekStart] = useState<Date>(selectedWeekStart);
+  // The week currently being viewed by the user
+  const [viewingWeekStart, setViewingWeekStart] = useState<Date>(() =>
+    startOfWeek(selectedDate),
+  );
+  const lastSelectedDateRef = useRef<Date>(selectedDate);
 
-  // Sync viewing week if selectedDate moves outside current viewing window
+  // Synchronize viewing week ONLY when selectedDate changes to a different week externally
   useEffect(() => {
-    setViewingWeekStart(selectedWeekStart);
-  }, [selectedWeekStart]);
+    const prev = lastSelectedDateRef.current;
+    lastSelectedDateRef.current = selectedDate;
+    if (!sameDay(prev, selectedDate)) {
+      if (!isDateInWeek(selectedDate, viewingWeekStart)) {
+        setViewingWeekStart(startOfWeek(selectedDate));
+      }
+    }
+  }, [selectedDate, viewingWeekStart]);
 
+  // Three virtual pages: previous week, current viewing week, next week
   const pages = useMemo(
     () => [
       addDays(viewingWeekStart, -7),
@@ -105,46 +154,83 @@ export function PersianWeekCalendar({
 
   const listRef = useRef<FlatList<Date>>(null);
   const [width, setWidth] = useState(0);
+  const isTransitioningRef = useRef(false);
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.width);
-    setWidth((prev) => (prev === next ? prev : next));
+    if (next > 0) {
+      setWidth((prev) => (prev === next ? prev : next));
+    }
   }, []);
 
+  // Reposition pager to centre page whenever viewing week or width changes
   useEffect(() => {
-    if (width === 0) return;
+    if (width <= 0) return;
     listRef.current?.scrollToOffset({
       offset: width * CENTRE_PAGE,
       animated: false,
     });
+    isTransitioningRef.current = false;
   }, [viewingWeekStart, width]);
 
   const goPrevWeek = useCallback(() => {
-    setViewingWeekStart((prev) => addDays(prev, -7));
-  }, []);
+    if (isTransitioningRef.current) return;
+    isTransitioningRef.current = true;
+    if (width > 0 && listRef.current) {
+      listRef.current.scrollToOffset({
+        offset: 0,
+        animated: true,
+      });
+    } else {
+      setViewingWeekStart((prev) => addDays(prev, -7));
+    }
+  }, [width]);
 
   const goNextWeek = useCallback(() => {
-    setViewingWeekStart((prev) => addDays(prev, 7));
-  }, []);
+    if (isTransitioningRef.current) return;
+    isTransitioningRef.current = true;
+    if (width > 0 && listRef.current) {
+      listRef.current.scrollToOffset({
+        offset: width * 2,
+        animated: true,
+      });
+    } else {
+      setViewingWeekStart((prev) => addDays(prev, 7));
+    }
+  }, [width]);
 
   const handleMomentumEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (width === 0) return;
+      if (width <= 0) {
+        isTransitioningRef.current = false;
+        return;
+      }
       const page = Math.round(event.nativeEvent.contentOffset.x / width);
-      if (page === CENTRE_PAGE) return;
-      if (page > CENTRE_PAGE) goNextWeek();
-      else goPrevWeek();
+      if (page === 2) {
+        setViewingWeekStart((prev) => addDays(prev, 7));
+      } else if (page === 0) {
+        setViewingWeekStart((prev) => addDays(prev, -7));
+      } else {
+        isTransitioningRef.current = false;
+      }
     },
-    [width, goNextWeek, goPrevWeek],
+    [width],
   );
 
-  const jalali = toJalaali(
-    selectedDate.getFullYear(),
-    selectedDate.getMonth() + 1,
-    selectedDate.getDate(),
-  );
-  // Full Persian date label
-  const dateLabel = `${toPersianDigits(jalali.jd)} ${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
+  const dateLabel = useMemo(() => {
+    const targetDate = isDateInWeek(selectedDate, viewingWeekStart)
+      ? selectedDate
+      : addDays(viewingWeekStart, 3);
+    const jalali = toJalaali(
+      targetDate.getFullYear(),
+      targetDate.getMonth() + 1,
+      targetDate.getDate(),
+    );
+    if (isDateInWeek(selectedDate, viewingWeekStart)) {
+      return `${toPersianDigits(jalali.jd)} ${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
+    }
+    return `${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
+  }, [selectedDate, viewingWeekStart]);
 
   const renderWeek = useCallback(
     ({ item }: { item: Date }) => (
@@ -206,13 +292,7 @@ export function PersianWeekCalendar({
         })}
       </View>
     ),
-    [
-      width,
-      selectedDate,
-      today,
-      onSelectDate,
-      styles,
-    ],
+    [width, selectedDate, today, onSelectDate, styles],
   );
 
   return (
@@ -304,7 +384,7 @@ export function PersianWeekCalendar({
         </Pressable>
       </View>
 
-      {/* Pure Text Button for "رفتن به امروز" without icon or container bg */}
+      {/* Pure Text Button for "رفتن به امروز" */}
       {!isToday ? (
         <View style={styles.footer}>
           <Pressable
