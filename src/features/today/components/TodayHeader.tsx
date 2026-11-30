@@ -31,14 +31,14 @@ interface Props {
   onPressWallet: () => void;
 }
 
+const FLAME_ORANGE = "#FF6A00";
+
 /**
  * Today's header — the wellness band, flat-edged.
  *
  * Reading right to left, as a Persian reader scans it: the calendar, then the
- * flame with its count beside it, then the centred YARA wordmark, then the inbox and the wallet shortcut
- * on the far left. The wordmark replaces the word «امروز» on this surface; the
- * destination keeps its spoken name through `titleLabel`. The account shortcut is gone from here — it lives in the tab
- * bar, and a header with three jobs does not need a fourth.
+ * flame with its count beside it in a rounded streak box, then the centred YARA
+ * wordmark, then the inbox and the wallet shortcut on the far left.
  */
 export function TodayHeader({
   streak,
@@ -79,16 +79,17 @@ export function TodayHeader({
             hitSlop={theme.accessibility.hitSlop}
             accessibilityRole="button"
             accessibilityLabel="تقویم"
+            testID="today-calendar-button"
           >
             <AppIcon
-              name="Calendar"
-              size={theme.icons.md}
+              name="CalendarDays"
+              size={22}
               color={band.foreground}
             />
           </Pressable>
 
           <View
-            style={styles.streak}
+            style={styles.streakBox}
             accessible
             // No claim is made when there is no real value to report.
             accessibilityLabel={
@@ -99,14 +100,14 @@ export function TodayHeader({
           >
             <AppIcon
               name="Flame"
-              size={theme.icons.md}
-              color={theme.colors.accent.primary}
+              size={22}
+              color={FLAME_ORANGE}
             />
             {hasStreak ? (
               <AppText
-                variant="labelLg"
+                variant="labelMd"
                 weight="bold"
-                style={{ color: band.foreground }}
+                style={styles.streakCount}
               >
                 {toPersianDigits(streakValue)}
               </AppText>
@@ -187,12 +188,28 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    streak: {
-      minHeight: theme.accessibility.touchTarget,
+    streakBox: {
       flexDirection: "row",
       direction: "rtl",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 6,
+      backgroundColor: theme.isDark
+        ? "rgba(255, 255, 255, 0.12)"
+        : "rgba(255, 255, 255, 0.8)",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.pill,
+      borderWidth: 1,
+      borderColor: theme.isDark
+        ? "rgba(255, 255, 255, 0.15)"
+        : "rgba(23, 74, 70, 0.12)",
+      minHeight: 34,
+      ...theme.shadows.xs,
+    },
+    streakCount: {
+      color: theme.colors.header.secondary.foreground,
+      fontSize: 14,
+      fontWeight: "700",
     },
     badge: {
       position: "absolute",
