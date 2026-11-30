@@ -170,19 +170,19 @@ jest.mock("@/src/features/reminder/local/localMedicationReminderStore", () => {
 });
 
 jest.mock("@/src/features/reminder/local/localMedicationNotifications", () => ({
-  reconcileLocalMedicationNotifications: (...args: any[]) =>
-    mockReconcileLocalMedicationNotifications(...args),
+  reconcileLocalMedicationNotifications: (...args: any) =>
+    (mockReconcileLocalMedicationNotifications as any)(...args),
 }));
 
 jest.mock("@/src/features/reminder/local/localMedicationReminderSync", () => ({
-  syncLocalMedicationReminder: (...args: any[]) =>
-    mockSyncLocalMedicationReminder(...args),
+  syncLocalMedicationReminder: (...args: any) =>
+    (mockSyncLocalMedicationReminder as any)(...args),
 }));
 
 jest.mock("@/src/lib/api/endpoints/medication", () => ({
   medicationApi: {
-    listMedicationPlans: (...args: any[]) => mockListMedicationPlans(...args),
-    deleteMedicationPlan: (...args: any[]) => mockDeleteMedicationPlan(...args),
+    listMedicationPlans: (...args: any) => (mockListMedicationPlans as any)(...args),
+    deleteMedicationPlan: (...args: any) => (mockDeleteMedicationPlan as any)(...args),
   },
 }));
 

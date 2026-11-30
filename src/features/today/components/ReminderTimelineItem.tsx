@@ -42,6 +42,7 @@ interface Props {
   onComplete?: () => void;
   onSkip?: () => void;
   isLoadingAction?: boolean;
+  isCompleting?: boolean;
   hideActions?: boolean;
   hideTime?: boolean;
   syncState?: RowSyncState;
@@ -53,6 +54,7 @@ export function ReminderTimelineItem({
   onComplete,
   onSkip,
   isLoadingAction,
+  isCompleting = false,
   hideActions,
   hideTime = false,
   syncState,
@@ -186,6 +188,7 @@ export function ReminderTimelineItem({
   const isPending =
     (item.status === "DUE" || item.status === "PENDING") && !isSnoozed;
   const isCompleted = item.status === "COMPLETED";
+  const isRowDone = isCompleted || Boolean(isCompleting);
   const isSkipped = item.status === "SKIPPED";
   const isMissed = item.status === "MISSED";
 
@@ -207,10 +210,14 @@ export function ReminderTimelineItem({
       style={({ pressed }) => [
         styles.container,
         {
-          backgroundColor: theme.colors.background.surface,
-          borderColor: theme.colors.border.secondary,
+          backgroundColor: isRowDone
+            ? theme.colors.background.secondary
+            : theme.colors.background.surface,
+          borderColor: isRowDone
+            ? theme.colors.border.secondary
+            : theme.colors.border.secondary,
           ...theme.shadows.xs,
-          opacity: pressed ? theme.motion.pressed.opacity : 1,
+          opacity: isRowDone ? 0.52 : pressed ? theme.motion.pressed.opacity : 1,
         },
       ]}
     >
@@ -266,10 +273,13 @@ export function ReminderTimelineItem({
               <AppText
                 variant="bodyMd"
                 weight="bold"
-                color={isMissed ? "error" : "primary"}
+                color={isMissed ? "error" : isRowDone ? "secondary" : "primary"}
                 numberOfLines={1}
                 align="right"
-                style={styles.titleText}
+                style={[
+                  styles.titleText,
+                  isRowDone ? styles.titleTextDone : null,
+                ]}
               >
                 {title}
               </AppText>
@@ -483,6 +493,10 @@ const createStyles = (theme: AppTheme) =>
     },
     titleText: {
       flexShrink: 1,
+    },
+    titleTextDone: {
+      textDecorationLine: "line-through",
+      opacity: 0.75,
     },
     timeTag: {
       flexDirection: "row-reverse",

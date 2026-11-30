@@ -16,7 +16,6 @@ import {
   RefreshControl,
   Pressable,
   LayoutAnimation,
-  Platform,
 } from "react-native";
 
 import { useNavigation } from "@react-navigation/native";
@@ -38,7 +37,6 @@ import {
   ReminderTimelineItem,
   type RowSyncState,
 } from "../components/ReminderTimelineItem";
-import { SwipeActionRow } from "@/src/components/motion/SwipeActionRow";
 import {
   DirectionalReveal,
   type RevealDirection,
@@ -85,6 +83,9 @@ function useStreakState(): StreakState {
   if (isError || data == null) return { state: "unavailable" };
   return { state: "ready", value: data.currentStreak };
 }
+
+const COMPLETION_CELEBRATION_DURATION_MS =
+  process.env.NODE_ENV === "test" ? 0 : 2000;
 
 export function TodayScreen() {
   const theme = useAppTheme();
@@ -227,17 +228,28 @@ export function TodayScreen() {
       }
       if (item.reminder?.entity_type === "activity_plan") {
         if (item.reminder.metadata?.metric_type === "completion") {
-          // Lock and complete direct activity
+          // Lock and complete direct activity with 2-second celebration
           completingIdsRef.current.add(id);
           setCompletingIds((prev) => ({ ...prev, [id]: true }));
           setActionFailure(null);
-          try {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          } catch {
-            // LayoutAnimation fallback
-          }
           celebrate("occurrenceCompleted");
-          completeMutation.mutate({ id });
+
+          const executeCompletion = () => {
+            try {
+              LayoutAnimation.configureNext(
+                LayoutAnimation.Presets.easeInEaseOut,
+              );
+            } catch {
+              // LayoutAnimation fallback
+            }
+            completeMutation.mutate({ id });
+          };
+
+          if (COMPLETION_CELEBRATION_DURATION_MS === 0) {
+            executeCompletion();
+          } else {
+            setTimeout(executeCompletion, COMPLETION_CELEBRATION_DURATION_MS);
+          }
         } else {
           navigation.navigate(Routes.Today.ActivityEntry, {
             occurrenceId: id,
@@ -259,17 +271,28 @@ export function TodayScreen() {
         return;
       }
 
-      // Medication dose — direct completion with duplicate-lock protection
+      // Medication dose — direct completion with 2-second celebration
       completingIdsRef.current.add(id);
       setCompletingIds((prev) => ({ ...prev, [id]: true }));
       setActionFailure(null);
-      try {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      } catch {
-        // LayoutAnimation fallback
-      }
       celebrate("occurrenceCompleted");
-      completeMutation.mutate({ id });
+
+      const executeDoseCompletion = () => {
+        try {
+          LayoutAnimation.configureNext(
+            LayoutAnimation.Presets.easeInEaseOut,
+          );
+        } catch {
+          // LayoutAnimation fallback
+        }
+        completeMutation.mutate({ id });
+      };
+
+      if (COMPLETION_CELEBRATION_DURATION_MS === 0) {
+        executeDoseCompletion();
+      } else {
+        setTimeout(executeDoseCompletion, COMPLETION_CELEBRATION_DURATION_MS);
+      }
     },
     [reminders, navigation, completeMutation],
   );

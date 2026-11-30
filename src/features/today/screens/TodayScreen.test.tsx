@@ -217,6 +217,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   lastTodayDate = undefined;
   mockNetInfo = { isConnected: true };
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue({ ok: true, status: 200 } as unknown as Response);
   mockQueue = [];
   mockStreak = {};
   mockCompleteMutate.mockReset();
@@ -402,7 +405,7 @@ describe("completion trust (UX-008)", () => {
     expect(quickCircle).toBeTruthy();
     // In pending state, no Check icon inside
     expect(quickCircle.props.accessibilityLabel).toBe("تأیید مصرف سریع دارو");
-    
+
     // Tap quick circle to complete
     fireEvent.press(quickCircle);
     expect(mockCompleteMutate).toHaveBeenCalledTimes(1);
