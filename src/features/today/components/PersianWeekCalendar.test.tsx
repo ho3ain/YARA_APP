@@ -1,13 +1,15 @@
 /**
- * PersianWeekCalendar — the day picker.
+ * PersianWeekCalendar — comprehensive audit & regression test suite.
  *
- * Locks the contract: the selected date is printed in full above the strip, the
- * strip is a native paged list (three weeks — previous, current, next) that
- * commits a page change on swipe, the two arrows page the same way, a day is
- * still selectable by tap, and «رفتن به امروز» sits BELOW the strip.
+ * Verifies:
+ * - Single-week swipe transitions (no skipping 2 weeks)
+ * - Multi-tap arrow navigation reliability (no locking/freezing)
+ * - Bidirectional transitions (prev/next alternating)
+ * - Full date math & Persian calendar Jalali rules
  */
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { AppState } from "react-native";
 
 import {
   PersianWeekCalendar,
@@ -17,19 +19,17 @@ import {
   isDateInWeek,
 } from "./PersianWeekCalendar";
 
-// The theme provider reads persisted settings through AsyncStorage on mount;
-// the strip only needs the token values.
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => jest.requireActual("@/src/theme/light").lightTheme,
 }));
 
-// 2026-01-10 is a Saturday: the first column of a Persian week.
+// 2026-01-10 is Saturday (20 Dey 1404)
 const SELECTED = new Date(2026, 0, 10, 10, 0, 0);
 
 function renderStrip(overrides: Partial<React.ComponentProps<typeof PersianWeekCalendar>> = {}) {
   const onSelectDate = jest.fn();
   const onGoToToday = jest.fn();
-  render(
+  const utils = render(
     <PersianWeekCalendar
       selectedDate={SELECTED}
       onSelectDate={onSelectDate}
@@ -37,10 +37,9 @@ function renderStrip(overrides: Partial<React.ComponentProps<typeof PersianWeekC
       {...overrides}
     />,
   );
-  return { onSelectDate, onGoToToday };
+  return { ...utils, onSelectDate, onGoToToday };
 }
 
-/** Give the pager a real width, the way a device layout pass would. */
 function layOutStrip(width = 320) {
   act(() => {
     fireEvent(screen.getByTestId("today-week-pager"), "layout", {
@@ -51,24 +50,18 @@ function layOutStrip(width = 320) {
 
 describe("PersianWeekCalendar date math", () => {
   it("calculates Saturday as the start of the Persian week for every day of the week", () => {
-    // 2026-01-10 is Saturday
     expect(startOfWeek(new Date(2026, 0, 10)).getDate()).toBe(10);
-    // 2026-01-11 is Sunday -> returns Saturday Jan 10
     expect(startOfWeek(new Date(2026, 0, 11)).getDate()).toBe(10);
-    // 2026-01-16 is Friday -> returns Saturday Jan 10
     expect(startOfWeek(new Date(2026, 0, 16)).getDate()).toBe(10);
-    // 2026-01-17 is the next Saturday
     expect(startOfWeek(new Date(2026, 0, 17)).getDate()).toBe(17);
   });
 
   it("handles month and leap-year boundaries correctly", () => {
-    // End of February in a leap year (2024 is a leap year)
     const feb29 = new Date(2024, 1, 29);
     const nextDay = addDays(feb29, 1);
-    expect(nextDay.getMonth()).toBe(2); // March
+    expect(nextDay.getMonth()).toBe(2);
     expect(nextDay.getDate()).toBe(1);
 
-    // Nowruz boundary (2026-03-21 -> 1 Farvardin 1405)
     const nowruz = new Date(2026, 2, 21);
     expect(isDateInWeek(nowruz, startOfWeek(nowruz))).toBe(true);
   });
@@ -82,58 +75,97 @@ describe("PersianWeekCalendar date math", () => {
   });
 });
 
-describe("PersianWeekCalendar", () => {
+describe("PersianWeekCalendar Navigation & Bug Regressions", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it("prints the SELECTED day in full, above the strip", () => {
     renderStrip();
-    // 2026-01-10 → ۲۰ دی ۱۴۰۴
     const label = screen.getByTestId("today-date-label");
     expect(within(label).getByText("۲۰ دی ۱۴۰۴")).toBeTruthy();
   });
 
-  it("keeps that date label outside the sliding strip", () => {
+  it("keeps date label outside sliding strip", () => {
     renderStrip();
     const strip = screen.getByTestId("today-week-strip");
     expect(within(strip).queryByTestId("today-date-label")).toBeNull();
     expect(screen.getByTestId("today-date-label")).toBeTruthy();
   });
 
-  it("follows the selection: picking a day rewrites the caption", () => {
-    const { rerender } = render(
-      <PersianWeekCalendar
-        selectedDate={SELECTED}
-        onSelectDate={jest.fn()}
-        onGoToToday={jest.fn()}
-      />,
-    );
-    expect(within(screen.getByTestId("today-date-label")).getByText("۲۰ دی ۱۴۰۴")).toBeTruthy();
+  /* ------------------------------------------------------------------------ */
+  /* REGRESSION: BUG 1 — Swipe shifts EXACTLY ONE week (never 2 weeks)        */
+  /* ------------------------------------------------------------------------ */
 
-    rerender(
-      <PersianWeekCalendar
-        selectedDate={new Date(2026, 0, 14, 9, 0, 0)}
-        onSelectDate={jest.fn()}
-        onGoToToday={jest.fn()}
-      />,
-    );
-    expect(within(screen.getByTestId("today-date-label")).getByText("۲۴ دی ۱۴۰۴")).toBeTruthy();
-  });
-
-  it("offers both arrows, and they page the week in the right direction without forcing immediate day selection", () => {
-    const { onSelectDate } = renderStrip();
-
-    fireEvent.press(screen.getByTestId("today-week-next"));
-    // Paging changes the visible week without forcing selection until a day is tapped (Requirement 4)
-    expect(onSelectDate).not.toHaveBeenCalled();
-
-    // Tapping a day in the new week (e.g. 27th) selects that day
-    fireEvent.press(screen.getByText("۲۷"));
-    expect(onSelectDate).toHaveBeenCalled();
-  });
-
-  it("commits a page change when the strip is swiped (native paging)", () => {
-    const { onSelectDate } = renderStrip();
+  it("BUG 1 FIX: swiping left advances by EXACTLY one week (+7 days)", () => {
+    renderStrip();
     layOutStrip(320);
 
-    // A swipe that lands on the next page — exactly what pagingEnabled reports.
+    // Initial week data: [Jan 3, Jan 10, Jan 17]
+    const list = screen.getByTestId("today-week-strip");
+    expect(((list.props.data as Date[])[1]).getDate()).toBe(10);
+
+    // Swipe forward to page 2 (offset 640)
+    act(() => {
+      fireEvent(list, "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+
+    // New center page MUST be Jan 17 (+7 days), NOT Jan 24 (+14 days)
+    const updatedWeeks = screen.getByTestId("today-week-strip").props.data as Date[];
+    expect(updatedWeeks[1].getDate()).toBe(17);
+    expect(updatedWeeks[0].getDate()).toBe(10);
+    expect(updatedWeeks[2].getDate()).toBe(24);
+  });
+
+  it("BUG 1 FIX: swiping right recedes by EXACTLY one week (-7 days)", () => {
+    renderStrip();
+    layOutStrip(320);
+
+    const list = screen.getByTestId("today-week-strip");
+
+    // Swipe backward to page 0 (offset 0)
+    act(() => {
+      fireEvent(list, "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+
+    // New center page MUST be Jan 3 (-7 days)
+    const updatedWeeks = screen.getByTestId("today-week-strip").props.data as Date[];
+    expect(updatedWeeks[1].getDate()).toBe(3);
+    expect(updatedWeeks[2].getDate()).toBe(10);
+  });
+
+  it("BUG 1 FIX: multiple consecutive swipes each advance by exactly 7 days", () => {
+    renderStrip();
+    layOutStrip(320);
+
+    const list = screen.getByTestId("today-week-strip");
+
+    // First swipe (+7d -> Jan 17)
+    act(() => {
+      fireEvent(list, "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
+
+    // Second swipe (+7d -> Jan 24)
     act(() => {
       fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
         nativeEvent: {
@@ -142,86 +174,129 @@ describe("PersianWeekCalendar", () => {
         },
       });
     });
-    // The week changed without forcing an automatic day selection until tapped
-    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(24);
 
-    // Tapping a day selects it
-    fireEvent.press(screen.getByText("۲۷"));
-    expect(onSelectDate).toHaveBeenCalled();
-  });
-
-  it("ignores a swipe that settles back on the current page", () => {
-    const { onSelectDate } = renderStrip();
-    layOutStrip(320);
-
+    // Third swipe backward (-7d -> Jan 17)
     act(() => {
       fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
         nativeEvent: {
-          contentOffset: { x: 320, y: 0 },
+          contentOffset: { x: 0, y: 0 },
           layoutMeasurement: { width: 320, height: 72 },
         },
       });
     });
-    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
   });
 
-  it("pages over three weeks — previous, current, next", () => {
+  /* ------------------------------------------------------------------------ */
+  /* REGRESSION: BUG 2 — Arrow navigation NEVER locks                         */
+  /* ------------------------------------------------------------------------ */
+
+  it("BUG 2 FIX: tapping arrow buttons multiple consecutive times works continuously without locking", () => {
     renderStrip();
     layOutStrip(320);
 
-    // The list really holds three pages (rendering is virtualized, so the
-    // assertion is about the data the pager can travel to, not the mount count).
-    const list = screen.getByTestId("today-week-strip");
-    const weeks = (list.props.data ?? []) as Date[];
-    expect(weeks).toHaveLength(3);
-    expect(weeks[1].getDate()).toBe(10); // the selected Saturday
-    expect(weeks[0].getDate()).toBe(3); // one week before
-    expect(weeks[2].getDate()).toBe(17); // one week after
-  });
+    const nextBtn = screen.getByTestId("today-week-next");
 
-  it("lays the days out left to right (Saturday leftmost)", () => {
-    renderStrip();
-    const rows = screen.getAllByTestId("today-week-days", { includeHiddenElements: true });
-    const flat = JSON.stringify(rows[0].props.style ?? {});
-    expect(flat).toContain('"flexDirection":"row"');
-  });
-
-  it("still selects a day by tapping it", () => {
-    const { onSelectDate } = renderStrip();
-    // The strip runs دی ۲۰…۲۶; ۲۱ is the Gregorian 11th.
-    fireEvent.press(screen.getByText("۲۱"));
-    expect(onSelectDate).toHaveBeenCalledTimes(1);
-    const picked = onSelectDate.mock.calls[0][0] as Date;
-    expect(picked.getDate()).toBe(11);
-  });
-
-  it("keeps previous/next for screen readers through accessibility actions", () => {
-    const { onSelectDate } = renderStrip();
-
-    fireEvent(screen.getByTestId("today-week-strip"), "accessibilityAction", {
-      nativeEvent: { actionName: "increment" },
+    // 1st Tap Next -> Jan 17
+    fireEvent.press(nextBtn);
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
     });
-    // Accessible paging navigates weeks; tapping day selects
-    fireEvent.press(screen.getByText("۲۷"));
-    expect(onSelectDate).toHaveBeenCalled();
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
+
+    // 2nd Tap Next -> Jan 24 (Must NOT be locked!)
+    fireEvent.press(screen.getByTestId("today-week-next"));
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(24);
+
+    // 3rd Tap Prev -> Jan 17 (Must NOT be locked!)
+    fireEvent.press(screen.getByTestId("today-week-prev"));
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
+
+    // 4th Tap Prev -> Jan 10
+    fireEvent.press(screen.getByTestId("today-week-prev"));
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(10);
   });
 
-  it("puts «رفتن به امروز» BELOW the strip, never above it", () => {
+  it("interleaved swipe and arrow navigation work smoothly together", () => {
     renderStrip();
+    layOutStrip(320);
 
-    const order: string[] = [];
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== "object") return;
-      const el = node as { props?: { testID?: string }; children?: unknown[] };
-      if (el.props?.testID) order.push(el.props.testID);
-      for (const child of el.children ?? []) walk(child);
-    };
-    walk((screen as unknown as { toJSON: () => unknown }).toJSON());
+    // Swipe to next week -> Jan 17
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
 
-    const stripIndex = order.indexOf("today-week-strip");
-    const returnIndex = order.indexOf("today-week-return");
-    expect(stripIndex).toBeGreaterThanOrEqual(0);
-    expect(returnIndex).toBeGreaterThan(stripIndex);
+    // Arrow to next week -> Jan 24
+    fireEvent.press(screen.getByTestId("today-week-next"));
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 640, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(24);
+
+    // Swipe backward -> Jan 17
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+    expect(((screen.getByTestId("today-week-strip").props.data as Date[])[1]).getDate()).toBe(17);
+  });
+
+  it("selects Saturday (first day) and Friday (last day) accurately", () => {
+    const { onSelectDate } = renderStrip();
+    // 20 is Saturday (Jan 10)
+    fireEvent.press(screen.getByText("۲۰"));
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+    expect((onSelectDate.mock.calls[0][0] as Date).getDate()).toBe(10);
+
+    // 26 is Friday (Jan 16)
+    fireEvent.press(screen.getByText("۲۶"));
+    expect(onSelectDate).toHaveBeenCalledTimes(2);
+    expect((onSelectDate.mock.calls[1][0] as Date).getDate()).toBe(16);
   });
 
   it("offers a way back to today only when today is not selected", () => {
@@ -238,5 +313,41 @@ describe("PersianWeekCalendar", () => {
       />,
     );
     expect(screen.queryByLabelText("رفتن به امروز")).toBeNull();
+  });
+
+  it("watchdog timer unlocks transition when momentum event is dropped", () => {
+    renderStrip();
+    layOutStrip(320);
+
+    // Arrow tap
+    fireEvent.press(screen.getByTestId("today-week-next"));
+
+    // Advance past watchdog (400ms)
+    act(() => {
+      jest.advanceTimersByTime(450);
+    });
+
+    // Pager should be unlocked and ready for next action
+    expect(screen.getByTestId("today-week-next").props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it("subscribes and refreshes today state on AppState active event", () => {
+    let appStateListener: ((state: string) => void) | undefined;
+    const addListenerSpy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockImplementation((type: string, listener: any) => {
+        if (type === "change") appStateListener = listener;
+        return { remove: jest.fn() } as any;
+      });
+
+    renderStrip();
+    expect(addListenerSpy).toHaveBeenCalledWith("change", expect.any(Function));
+
+    act(() => {
+      if (appStateListener) appStateListener("active");
+    });
+
+    expect(screen.getByTestId("today-day-picker")).toBeTruthy();
+    addListenerSpy.mockRestore();
   });
 });

@@ -68,6 +68,7 @@ const CENTRE_PAGE = 1;
 const DAYS_IN_WEEK = 7;
 const WEEKS_IN_PAGER = 3;
 const TODAY_REFRESH_INTERVAL = 60_000;
+const TRANSITION_WATCHDOG_TIMEOUT = 400;
 
 /* -------------------------------------------------------------------------- */
 /* Date Utilities                                                             */
@@ -208,9 +209,6 @@ export function PersianWeekCalendar({
     normalizeDate(new Date()),
   );
 
-  /**
-   * Refreshes today without unnecessary state updates.
-   */
   const refreshToday = useCallback(() => {
     const currentToday = normalizeDate(new Date());
 
@@ -221,14 +219,7 @@ export function PersianWeekCalendar({
     );
   }, []);
 
-  /**
-   * Keeps today's date fresh:
-   * - When the app becomes active.
-   * - Periodically while the app remains active.
-   */
   useEffect(() => {
-    refreshToday();
-
     const appStateSubscription = AppState.addEventListener(
       "change",
       (nextState: AppStateStatus) => {
@@ -261,13 +252,6 @@ export function PersianWeekCalendar({
     normalizeDate(selectedDate),
   );
 
-  /**
-   * External selectedDate changes should update the displayed week
-   * only when the new date belongs to another week.
-   *
-   * Selecting another day inside the current week must not reset
-   * the user's current week navigation.
-   */
   useEffect(() => {
     const previousSelectedDate = lastSelectedDateRef.current;
     const currentSelectedDate = normalizeDate(selectedDate);
@@ -296,7 +280,7 @@ export function PersianWeekCalendar({
   }, [selectedDate]);
 
   /* ------------------------------------------------------------------------ */
-  /* Pager State                                                              */
+  /* Pager State & Transitions                                                */
   /* ------------------------------------------------------------------------ */
 
   const listRef = useRef<FlatList<WeekPage>>(null);
@@ -304,26 +288,53 @@ export function PersianWeekCalendar({
   const [width, setWidth] = useState(0);
 
   /**
-   * Prevents multiple navigation requests from running simultaneously.
+   * Transition state management:
+   * - `isTransitioningRef`: Atomic lock preventing duplicate concurrent actions.
+   * - `isTransitioning`: Reactive state for UI props without accessing refs during render.
+   * - `transitionSequenceRef`: Monotonically increasing ID ensuring each transition commits exactly once.
    */
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const isTransitioningRef = useRef(false);
-
-  /**
-   * Prevents duplicate drag handling.
-   */
   const isDraggingRef = useRef(false);
-
-  /**
-   * Used to avoid applying an old layout operation after a width change.
-   */
+  const transitionSequenceRef = useRef(0);
+  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousWidthRef = useRef(0);
 
+  const clearTransitionLock = useCallback(() => {
+    if (transitionTimeoutRef.current) {
+      clearTimeout(transitionTimeoutRef.current);
+      transitionTimeoutRef.current = null;
+    }
+    isTransitioningRef.current = false;
+    setIsTransitioning(false);
+  }, []);
+
+  const setTransitionLock = useCallback(() => {
+    if (transitionTimeoutRef.current) {
+      clearTimeout(transitionTimeoutRef.current);
+    }
+    transitionSequenceRef.current += 1;
+    isTransitioningRef.current = true;
+    setIsTransitioning(true);
+
+    // Watchdog failsafe: automatically clears transition lock if platform drops momentum
+    transitionTimeoutRef.current = setTimeout(() => {
+      clearTransitionLock();
+    }, TRANSITION_WATCHDOG_TIMEOUT);
+  }, [clearTransitionLock]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimeoutRef.current) {
+        clearTimeout(transitionTimeoutRef.current);
+      }
+    };
+  }, []);
+
   /**
-   * The pager always contains:
-   *
-   * [ Previous Week, Current Week, Next Week ]
-   *
-   * At rest, the current week is always at index 1.
+   * The pager always contains 3 virtual pages:
+   * [ Previous Week (-7 days), Current Week (0), Next Week (+7 days) ]
+   * At rest, the pager is always positioned at index 1 (CENTRE_PAGE).
    */
   const pages = useMemo<WeekPage[]>(
     () => [
@@ -335,7 +346,7 @@ export function PersianWeekCalendar({
   );
 
   /* ------------------------------------------------------------------------ */
-  /* Layout                                                                   */
+  /* Layout & Center Pager Reset                                              */
   /* ------------------------------------------------------------------------ */
 
   const handleLayout = useCallback(
@@ -363,22 +374,16 @@ export function PersianWeekCalendar({
   );
 
   /**
-   * Reset the pager to the center page after:
-   * - Initial measurement.
-   * - Week changes.
-   * - Screen width changes.
-   *
-   * The list itself is forced to LTR so its physical offsets are
-   * consistently ordered from previous to current to next week.
+   * When viewingWeekStart changes (after a committed page swipe or arrow tap)
+   * or when width changes, reset the FlatList instantly (non-animated) to the
+   * center page (offset = width * 1) and release transition lock.
    */
   useEffect(() => {
     if (width <= 0 || !listRef.current) {
       return;
     }
 
-    const widthChanged =
-      previousWidthRef.current !== width;
-
+    const widthChanged = previousWidthRef.current !== width;
     previousWidthRef.current = width;
 
     isDraggingRef.current = false;
@@ -388,22 +393,21 @@ export function PersianWeekCalendar({
       animated: false,
     });
 
-    isTransitioningRef.current = false;
+    clearTransitionLock();
 
-    // Width changes interrupt any active pager animation.
     if (widthChanged) {
       isDraggingRef.current = false;
     }
-  }, [viewingWeekStart, width]);
+  }, [viewingWeekStart, width, clearTransitionLock]);
 
   /* ------------------------------------------------------------------------ */
-  /* Navigation                                                               */
+  /* Navigation Actions                                                       */
   /* ------------------------------------------------------------------------ */
 
   /**
-   * Moves the calendar to the requested adjacent page.
-   *
-   * All navigation paths use this function to keep behavior consistent.
+   * Programmatic arrow navigation:
+   * Scrolls to offset 0 (previous week) or width * 2 (next week) with animation.
+   * `scrollEnabled` remains true so native momentum fires reliably and updates week.
    */
   const navigateWeek = useCallback(
     (direction: -1 | 1) => {
@@ -411,10 +415,6 @@ export function PersianWeekCalendar({
         return;
       }
 
-      /**
-       * If the pager is not measured or available yet,
-       * update the week directly.
-       */
       if (width <= 0 || !listRef.current) {
         setViewingWeekStart((previousWeek) =>
           addDays(
@@ -422,21 +422,19 @@ export function PersianWeekCalendar({
             direction * DAYS_IN_WEEK,
           ),
         );
-
         return;
       }
 
-      isTransitioningRef.current = true;
+      setTransitionLock();
 
-      const targetOffset =
-        direction < 0 ? 0 : width * 2;
+      const targetOffset = direction < 0 ? 0 : width * 2;
 
       listRef.current.scrollToOffset({
         offset: targetOffset,
         animated: true,
       });
     },
-    [width],
+    [width, setTransitionLock],
   );
 
   const goPrevWeek = useCallback(() => {
@@ -448,26 +446,22 @@ export function PersianWeekCalendar({
   }, [navigateWeek]);
 
   /**
-   * Handles both swipe navigation and arrow navigation.
-   *
-   * Once the user reaches a neighboring page, the logical week changes.
-   * The effect above then silently returns the pager to the center page.
+   * Unified momentum handler:
+   * Handles both swipe gestures and programmatic arrow navigation.
+   * Guarantees EXACTLY ONE week delta (±7 days) per gesture.
    */
   const handleMomentumEnd = useCallback(
     (
       event: NativeSyntheticEvent<NativeScrollEvent>,
     ) => {
       if (width <= 0) {
-        isTransitioningRef.current = false;
+        clearTransitionLock();
         isDraggingRef.current = false;
         return;
       }
 
-      const offsetX =
-        event.nativeEvent.contentOffset.x;
-
+      const offsetX = event.nativeEvent.contentOffset.x;
       const rawPage = offsetX / width;
-
       const page = Math.max(
         0,
         Math.min(
@@ -478,31 +472,28 @@ export function PersianWeekCalendar({
 
       isDraggingRef.current = false;
 
+      // Page 0: Exactly 1 week backward (-7 days)
       if (page === 0) {
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, -DAYS_IN_WEEK),
         );
-
         return;
       }
 
+      // Page 2: Exactly 1 week forward (+7 days)
       if (page === 2) {
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, DAYS_IN_WEEK),
         );
-
         return;
       }
 
-      // The user returned to the center page.
-      isTransitioningRef.current = false;
+      // Page 1: User settled back on the current center week without changing
+      clearTransitionLock();
     },
-    [width],
+    [width, clearTransitionLock],
   );
 
-  /**
-   * Marks the beginning of a user-driven swipe.
-   */
   const handleScrollBeginDrag = useCallback(() => {
     if (!isTransitioningRef.current) {
       isDraggingRef.current = true;
@@ -520,20 +511,16 @@ export function PersianWeekCalendar({
     today,
   );
 
-  /**
-   * The Today button should also be visible when the user has navigated
-   * away from the current week, even if selectedDate is still today.
-   */
   const shouldShowTodayButton =
     !isToday || !isViewingCurrentWeek;
 
   const handleGoToToday = useCallback(() => {
     setViewingWeekStart(startOfWeek(today));
-    isTransitioningRef.current = false;
+    clearTransitionLock();
     isDraggingRef.current = false;
 
     onGoToToday();
-  }, [today, onGoToToday]);
+  }, [today, onGoToToday, clearTransitionLock]);
 
   /* ------------------------------------------------------------------------ */
   /* Date Header                                                              */
@@ -741,7 +728,7 @@ export function PersianWeekCalendar({
       {/* Week Strip */}
 
       <View style={styles.stripRow}>
-        {/* Next Week */}
+        {/* Next Week (left arrow in RTL) */}
 
         <Pressable
           onPress={goNextWeek}
@@ -754,9 +741,8 @@ export function PersianWeekCalendar({
           accessibilityRole="button"
           accessibilityLabel="هفته بعد"
           accessibilityState={{
-            disabled: isTransitioningRef.current,
+            disabled: isTransitioning,
           }}
-          disabled={isTransitioningRef.current}
           testID="today-week-next"
           hitSlop={4}
         >
@@ -783,7 +769,6 @@ export function PersianWeekCalendar({
             bounces={false}
             overScrollMode="never"
             showsHorizontalScrollIndicator={false}
-            scrollEnabled={!isTransitioningRef.current}
             keyExtractor={(item) =>
               `week-${item.getTime()}`
             }
@@ -816,7 +801,7 @@ export function PersianWeekCalendar({
           />
         </View>
 
-        {/* Previous Week */}
+        {/* Previous Week (right arrow in RTL) */}
 
         <Pressable
           onPress={goPrevWeek}
@@ -829,9 +814,8 @@ export function PersianWeekCalendar({
           accessibilityRole="button"
           accessibilityLabel="هفته قبل"
           accessibilityState={{
-            disabled: isTransitioningRef.current,
+            disabled: isTransitioning,
           }}
-          disabled={isTransitioningRef.current}
           testID="today-week-prev"
           hitSlop={4}
         >
