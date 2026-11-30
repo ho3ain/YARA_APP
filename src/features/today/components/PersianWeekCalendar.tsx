@@ -6,6 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+
 import {
   AppState,
   FlatList,
@@ -24,8 +25,20 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toJalaali } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/lib/settings/format";
 
-const PERSIAN_DAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
-/** Full day names for accessible labels (short letters are not self-explanatory to SR). */
+/* -------------------------------------------------------------------------- */
+/* Constants                                                                  */
+/* -------------------------------------------------------------------------- */
+
+const PERSIAN_DAYS = [
+  "ش",
+  "ی",
+  "د",
+  "س",
+  "چ",
+  "پ",
+  "ج",
+];
+
 const PERSIAN_DAY_NAMES = [
   "شنبه",
   "یکشنبه",
@@ -35,6 +48,7 @@ const PERSIAN_DAY_NAMES = [
   "پنجشنبه",
   "جمعه",
 ];
+
 const MONTHS = [
   "فروردین",
   "اردیبهشت",
@@ -50,25 +64,67 @@ const MONTHS = [
   "اسفند",
 ];
 
-/** The middle page index — the strip always lives here at rest. */
 const CENTRE_PAGE = 1;
+const DAYS_IN_WEEK = 7;
+const WEEKS_IN_PAGER = 3;
+const TODAY_REFRESH_INTERVAL = 60_000;
 
-/** Start of the Persian week (Saturday) containing `d`, at local midnight. */
-export function startOfWeek(d: Date): Date {
-  const day = d.getDay();
-  const diff = (day + 1) % 7;
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff);
-  start.setHours(0, 0, 0, 0);
-  return start;
+/* -------------------------------------------------------------------------- */
+/* Date Utilities                                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Returns a new Date representing local midnight.
+ */
+function startOfDay(date: Date): Date {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
 }
 
-export function addDays(d: Date, days: number): Date {
-  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
-  next.setHours(0, 0, 0, 0);
-  return next;
+/**
+ * Returns the Saturday at the beginning of the Persian week.
+ */
+export function startOfWeek(date: Date): Date {
+  const day = date.getDay();
+  const difference = (day + 1) % DAYS_IN_WEEK;
+
+  return startOfDay(
+    new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate() - difference,
+    ),
+  );
 }
 
+/**
+ * Adds calendar days without relying on fixed millisecond durations.
+ * This avoids DST-related problems.
+ */
+export function addDays(date: Date, days: number): Date {
+  return startOfDay(
+    new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate() + days,
+    ),
+  );
+}
+
+/**
+ * Compares two local calendar dates.
+ */
 export function sameDay(a: Date, b: Date): boolean {
+  if (
+    Number.isNaN(a.getTime()) ||
+    Number.isNaN(b.getTime())
+  ) {
+    return false;
+  }
+
   return (
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
@@ -76,15 +132,49 @@ export function sameDay(a: Date, b: Date): boolean {
   );
 }
 
-export function isDateInWeek(date: Date, weekStart: Date): boolean {
-  const weekEnd = addDays(weekStart, 6);
-  const time = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  ).getTime();
-  return time >= weekStart.getTime() && time <= weekEnd.getTime();
+/**
+ * Checks whether a date belongs to the given Saturday-based week.
+ *
+ * The upper boundary is exclusive to avoid midnight comparison bugs.
+ */
+export function isDateInWeek(
+  date: Date,
+  weekStart: Date,
+): boolean {
+  if (
+    Number.isNaN(date.getTime()) ||
+    Number.isNaN(weekStart.getTime())
+  ) {
+    return false;
+  }
+
+  const normalizedDate = startOfDay(date).getTime();
+  const normalizedWeekStart = startOfDay(weekStart).getTime();
+  const nextWeekStart = addDays(weekStart, DAYS_IN_WEEK).getTime();
+
+  return (
+    normalizedDate >= normalizedWeekStart &&
+    normalizedDate < nextWeekStart
+  );
 }
+
+/**
+ * Returns whether two dates belong to the same Persian week.
+ */
+function sameWeek(a: Date, b: Date): boolean {
+  return sameDay(startOfWeek(a), startOfWeek(b));
+}
+
+/**
+ * Always returns a fresh local-midnight date.
+ */
+function normalizeDate(date: Date): Date {
+  return startOfDay(date);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Types                                                                      */
+/* -------------------------------------------------------------------------- */
 
 interface Props {
   selectedDate: Date;
@@ -92,218 +182,550 @@ interface Props {
   onGoToToday: () => void;
 }
 
+type WeekPage = Date;
+
+/* -------------------------------------------------------------------------- */
+/* Component                                                                  */
+/* -------------------------------------------------------------------------- */
+
 export function PersianWeekCalendar({
   selectedDate,
   onSelectDate,
   onGoToToday,
 }: Props) {
   const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // Reactive today state: keeps today fresh across midnight and app-foreground events
-  const [today, setToday] = useState<Date>(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
+  const styles = useMemo(
+    () => createStyles(theme),
+    [theme],
+  );
 
+  /* ------------------------------------------------------------------------ */
+  /* Today State                                                              */
+  /* ------------------------------------------------------------------------ */
+
+  const [today, setToday] = useState<Date>(() =>
+    normalizeDate(new Date()),
+  );
+
+  /**
+   * Refreshes today without unnecessary state updates.
+   */
+  const refreshToday = useCallback(() => {
+    const currentToday = normalizeDate(new Date());
+
+    setToday((previousToday) =>
+      sameDay(previousToday, currentToday)
+        ? previousToday
+        : currentToday,
+    );
+  }, []);
+
+  /**
+   * Keeps today's date fresh:
+   * - When the app becomes active.
+   * - Periodically while the app remains active.
+   */
   useEffect(() => {
-    const subscription = AppState.addEventListener(
+    refreshToday();
+
+    const appStateSubscription = AppState.addEventListener(
       "change",
       (nextState: AppStateStatus) => {
         if (nextState === "active") {
-          const d = new Date();
-          d.setHours(0, 0, 0, 0);
-          setToday((prev) => (sameDay(prev, d) ? prev : d));
+          refreshToday();
         }
       },
     );
+
+    const interval = setInterval(
+      refreshToday,
+      TODAY_REFRESH_INTERVAL,
+    );
+
     return () => {
-      subscription.remove();
+      appStateSubscription.remove();
+      clearInterval(interval);
     };
-  }, []);
+  }, [refreshToday]);
 
-  const isToday = sameDay(selectedDate, today);
+  /* ------------------------------------------------------------------------ */
+  /* Calendar State                                                           */
+  /* ------------------------------------------------------------------------ */
 
-  // The week currently being viewed by the user
-  const [viewingWeekStart, setViewingWeekStart] = useState<Date>(() =>
-    startOfWeek(selectedDate),
+  const [viewingWeekStart, setViewingWeekStart] = useState<Date>(
+    () => startOfWeek(selectedDate),
   );
-  const lastSelectedDateRef = useRef<Date>(selectedDate);
 
-  // Synchronize viewing week ONLY when selectedDate changes to a different week externally
+  const lastSelectedDateRef = useRef<Date>(
+    normalizeDate(selectedDate),
+  );
+
+  /**
+   * External selectedDate changes should update the displayed week
+   * only when the new date belongs to another week.
+   *
+   * Selecting another day inside the current week must not reset
+   * the user's current week navigation.
+   */
   useEffect(() => {
-    const prev = lastSelectedDateRef.current;
-    lastSelectedDateRef.current = selectedDate;
-    if (!sameDay(prev, selectedDate)) {
-      if (!isDateInWeek(selectedDate, viewingWeekStart)) {
-        setViewingWeekStart(startOfWeek(selectedDate));
-      }
-    }
-  }, [selectedDate, viewingWeekStart]);
+    const previousSelectedDate = lastSelectedDateRef.current;
+    const currentSelectedDate = normalizeDate(selectedDate);
 
-  // Three virtual pages: previous week, current viewing week, next week
-  const pages = useMemo(
+    lastSelectedDateRef.current = currentSelectedDate;
+
+    if (
+      !sameDay(
+        previousSelectedDate,
+        currentSelectedDate,
+      )
+    ) {
+      setViewingWeekStart((currentWeekStart) => {
+        if (
+          isDateInWeek(
+            currentSelectedDate,
+            currentWeekStart,
+          )
+        ) {
+          return currentWeekStart;
+        }
+
+        return startOfWeek(currentSelectedDate);
+      });
+    }
+  }, [selectedDate]);
+
+  /* ------------------------------------------------------------------------ */
+  /* Pager State                                                              */
+  /* ------------------------------------------------------------------------ */
+
+  const listRef = useRef<FlatList<WeekPage>>(null);
+
+  const [width, setWidth] = useState(0);
+
+  /**
+   * Prevents multiple navigation requests from running simultaneously.
+   */
+  const isTransitioningRef = useRef(false);
+
+  /**
+   * Prevents duplicate drag handling.
+   */
+  const isDraggingRef = useRef(false);
+
+  /**
+   * Used to avoid applying an old layout operation after a width change.
+   */
+  const previousWidthRef = useRef(0);
+
+  /**
+   * The pager always contains:
+   *
+   * [ Previous Week, Current Week, Next Week ]
+   *
+   * At rest, the current week is always at index 1.
+   */
+  const pages = useMemo<WeekPage[]>(
     () => [
-      addDays(viewingWeekStart, -7),
+      addDays(viewingWeekStart, -DAYS_IN_WEEK),
       viewingWeekStart,
-      addDays(viewingWeekStart, 7),
+      addDays(viewingWeekStart, DAYS_IN_WEEK),
     ],
     [viewingWeekStart],
   );
 
-  const listRef = useRef<FlatList<Date>>(null);
-  const [width, setWidth] = useState(0);
-  const isTransitioningRef = useRef(false);
+  /* ------------------------------------------------------------------------ */
+  /* Layout                                                                   */
+  /* ------------------------------------------------------------------------ */
 
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    const next = Math.round(event.nativeEvent.layout.width);
-    if (next > 0) {
-      setWidth((prev) => (prev === next ? prev : next));
-    }
-  }, []);
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const nextWidth = event.nativeEvent.layout.width;
 
-  // Reposition pager to centre page whenever viewing week or width changes
+      if (
+        !Number.isFinite(nextWidth) ||
+        nextWidth <= 0
+      ) {
+        return;
+      }
+
+      setWidth((previousWidth) => {
+        if (
+          Math.abs(previousWidth - nextWidth) < 0.5
+        ) {
+          return previousWidth;
+        }
+
+        return nextWidth;
+      });
+    },
+    [],
+  );
+
+  /**
+   * Reset the pager to the center page after:
+   * - Initial measurement.
+   * - Week changes.
+   * - Screen width changes.
+   *
+   * The list itself is forced to LTR so its physical offsets are
+   * consistently ordered from previous to current to next week.
+   */
   useEffect(() => {
-    if (width <= 0) return;
-    listRef.current?.scrollToOffset({
+    if (width <= 0 || !listRef.current) {
+      return;
+    }
+
+    const widthChanged =
+      previousWidthRef.current !== width;
+
+    previousWidthRef.current = width;
+
+    isDraggingRef.current = false;
+
+    listRef.current.scrollToOffset({
       offset: width * CENTRE_PAGE,
       animated: false,
     });
+
     isTransitioningRef.current = false;
+
+    // Width changes interrupt any active pager animation.
+    if (widthChanged) {
+      isDraggingRef.current = false;
+    }
   }, [viewingWeekStart, width]);
 
-  const goPrevWeek = useCallback(() => {
-    if (isTransitioningRef.current) return;
-    isTransitioningRef.current = true;
-    if (width > 0 && listRef.current) {
-      listRef.current.scrollToOffset({
-        offset: 0,
-        animated: true,
-      });
-    } else {
-      setViewingWeekStart((prev) => addDays(prev, -7));
-    }
-  }, [width]);
+  /* ------------------------------------------------------------------------ */
+  /* Navigation                                                               */
+  /* ------------------------------------------------------------------------ */
 
-  const goNextWeek = useCallback(() => {
-    if (isTransitioningRef.current) return;
-    isTransitioningRef.current = true;
-    if (width > 0 && listRef.current) {
-      listRef.current.scrollToOffset({
-        offset: width * 2,
-        animated: true,
-      });
-    } else {
-      setViewingWeekStart((prev) => addDays(prev, 7));
-    }
-  }, [width]);
-
-  const handleMomentumEnd = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (width <= 0) {
-        isTransitioningRef.current = false;
+  /**
+   * Moves the calendar to the requested adjacent page.
+   *
+   * All navigation paths use this function to keep behavior consistent.
+   */
+  const navigateWeek = useCallback(
+    (direction: -1 | 1) => {
+      if (isTransitioningRef.current) {
         return;
       }
-      const page = Math.round(event.nativeEvent.contentOffset.x / width);
-      if (page === 2) {
-        setViewingWeekStart((prev) => addDays(prev, 7));
-      } else if (page === 0) {
-        setViewingWeekStart((prev) => addDays(prev, -7));
-      } else {
-        isTransitioningRef.current = false;
+
+      /**
+       * If the pager is not measured or available yet,
+       * update the week directly.
+       */
+      if (width <= 0 || !listRef.current) {
+        setViewingWeekStart((previousWeek) =>
+          addDays(
+            previousWeek,
+            direction * DAYS_IN_WEEK,
+          ),
+        );
+
+        return;
       }
+
+      isTransitioningRef.current = true;
+
+      const targetOffset =
+        direction < 0 ? 0 : width * 2;
+
+      listRef.current.scrollToOffset({
+        offset: targetOffset,
+        animated: true,
+      });
     },
     [width],
   );
 
+  const goPrevWeek = useCallback(() => {
+    navigateWeek(-1);
+  }, [navigateWeek]);
+
+  const goNextWeek = useCallback(() => {
+    navigateWeek(1);
+  }, [navigateWeek]);
+
+  /**
+   * Handles both swipe navigation and arrow navigation.
+   *
+   * Once the user reaches a neighboring page, the logical week changes.
+   * The effect above then silently returns the pager to the center page.
+   */
+  const handleMomentumEnd = useCallback(
+    (
+      event: NativeSyntheticEvent<NativeScrollEvent>,
+    ) => {
+      if (width <= 0) {
+        isTransitioningRef.current = false;
+        isDraggingRef.current = false;
+        return;
+      }
+
+      const offsetX =
+        event.nativeEvent.contentOffset.x;
+
+      const rawPage = offsetX / width;
+
+      const page = Math.max(
+        0,
+        Math.min(
+          WEEKS_IN_PAGER - 1,
+          Math.round(rawPage),
+        ),
+      );
+
+      isDraggingRef.current = false;
+
+      if (page === 0) {
+        setViewingWeekStart((previousWeek) =>
+          addDays(previousWeek, -DAYS_IN_WEEK),
+        );
+
+        return;
+      }
+
+      if (page === 2) {
+        setViewingWeekStart((previousWeek) =>
+          addDays(previousWeek, DAYS_IN_WEEK),
+        );
+
+        return;
+      }
+
+      // The user returned to the center page.
+      isTransitioningRef.current = false;
+    },
+    [width],
+  );
+
+  /**
+   * Marks the beginning of a user-driven swipe.
+   */
+  const handleScrollBeginDrag = useCallback(() => {
+    if (!isTransitioningRef.current) {
+      isDraggingRef.current = true;
+    }
+  }, []);
+
+  /* ------------------------------------------------------------------------ */
+  /* Today Navigation                                                         */
+  /* ------------------------------------------------------------------------ */
+
+  const isToday = sameDay(selectedDate, today);
+
+  const isViewingCurrentWeek = sameWeek(
+    viewingWeekStart,
+    today,
+  );
+
+  /**
+   * The Today button should also be visible when the user has navigated
+   * away from the current week, even if selectedDate is still today.
+   */
+  const shouldShowTodayButton =
+    !isToday || !isViewingCurrentWeek;
+
+  const handleGoToToday = useCallback(() => {
+    setViewingWeekStart(startOfWeek(today));
+    isTransitioningRef.current = false;
+    isDraggingRef.current = false;
+
+    onGoToToday();
+  }, [today, onGoToToday]);
+
+  /* ------------------------------------------------------------------------ */
+  /* Date Header                                                              */
+  /* ------------------------------------------------------------------------ */
+
   const dateLabel = useMemo(() => {
-    const targetDate = isDateInWeek(selectedDate, viewingWeekStart)
+    const selectedDateIsVisible = isDateInWeek(
+      selectedDate,
+      viewingWeekStart,
+    );
+
+    const targetDate = selectedDateIsVisible
       ? selectedDate
       : addDays(viewingWeekStart, 3);
+
     const jalali = toJalaali(
       targetDate.getFullYear(),
       targetDate.getMonth() + 1,
       targetDate.getDate(),
     );
-    if (isDateInWeek(selectedDate, viewingWeekStart)) {
-      return `${toPersianDigits(jalali.jd)} ${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
+
+    const monthName =
+      MONTHS[jalali.jm - 1] ?? "";
+
+    const year = toPersianDigits(jalali.jy);
+
+    if (selectedDateIsVisible) {
+      return [
+        toPersianDigits(jalali.jd),
+        monthName,
+        year,
+      ].join(" ");
     }
-    return `${MONTHS[jalali.jm - 1]} ${toPersianDigits(jalali.jy)}`;
+
+    return `${monthName} ${year}`;
   }, [selectedDate, viewingWeekStart]);
 
-  const renderWeek = useCallback(
-    ({ item }: { item: Date }) => (
-      <View style={[styles.week, { width }]} testID="today-week-days">
-        {Array.from({ length: 7 }).map((_, i) => {
-          const date = addDays(item, i);
-          const day = toJalaali(
-            date.getFullYear(),
-            date.getMonth() + 1,
-            date.getDate(),
-          );
-          const isSelected = sameDay(date, selectedDate);
-          const isDateToday = sameDay(date, today);
+  /* ------------------------------------------------------------------------ */
+  /* Week Rendering                                                           */
+  /* ------------------------------------------------------------------------ */
 
-          return (
-            <Pressable
-              key={i}
-              onPress={() => onSelectDate(date)}
-              accessibilityRole="button"
-              accessibilityLabel={`انتخاب روز ${PERSIAN_DAY_NAMES[i]} ${toPersianDigits(day.jd)} ${MONTHS[day.jm - 1]}`}
-              accessibilityState={{ selected: isSelected }}
-              style={({ pressed }) => [
-                styles.dayCol,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <View
-                style={[
-                  styles.dayNameBadge,
-                  isSelected && styles.dayNameBadgeSelected,
+  const renderWeek = useCallback(
+    ({ item }: { item: WeekPage }) => {
+      return (
+        <View
+          style={[
+            styles.week,
+            { width },
+          ]}
+          testID="today-week-days"
+        >
+          {PERSIAN_DAYS.map((dayLabel, index) => {
+            const date = addDays(item, index);
+
+            const jalali = toJalaali(
+              date.getFullYear(),
+              date.getMonth() + 1,
+              date.getDate(),
+            );
+
+            const isSelected = sameDay(
+              date,
+              selectedDate,
+            );
+
+            const isDateToday = sameDay(
+              date,
+              today,
+            );
+
+            const monthName =
+              MONTHS[jalali.jm - 1] ?? "";
+
+            const handleSelect = () => {
+              onSelectDate(normalizeDate(date));
+            };
+
+            return (
+              <Pressable
+                key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
+                onPress={handleSelect}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  `انتخاب روز ${PERSIAN_DAY_NAMES[index]} ` +
+                  `${toPersianDigits(jalali.jd)} ${monthName}`
+                }
+                accessibilityState={{
+                  selected: isSelected,
+                }}
+                hitSlop={2}
+                style={({ pressed }) => [
+                  styles.dayCol,
+                  pressed && styles.dayPressed,
                 ]}
               >
-                <AppText
-                  variant="captionSm"
-                  weight={isSelected ? "bold" : "regular"}
-                  color={isSelected ? "primary" : "tertiary"}
-                  style={styles.dayName}
+                <View
+                  style={[
+                    styles.dayNameBadge,
+                    isSelected &&
+                      styles.dayNameBadgeSelected,
+                  ]}
                 >
-                  {PERSIAN_DAYS[i]}
-                </AppText>
-              </View>
-              <View
-                style={[
-                  styles.dayNumberBox,
-                  isSelected && styles.dayNumberBoxSelected,
-                  isDateToday && !isSelected && styles.dayNumberBoxToday,
-                ]}
-              >
-                <AppText
-                  variant="bodyMd"
-                  weight="bold"
-                  color={
-                    isSelected
-                      ? "inverse"
-                      : isDateToday
-                        ? "primary"
-                        : "secondary"
-                  }
+                  <AppText
+                    variant="captionSm"
+                    weight={
+                      isSelected ? "bold" : "regular"
+                    }
+                    color={
+                      isSelected ? "primary" : "tertiary"
+                    }
+                    style={styles.dayName}
+                  >
+                    {dayLabel}
+                  </AppText>
+                </View>
+
+                <View
+                  style={[
+                    styles.dayNumberBox,
+                    isSelected &&
+                      styles.dayNumberBoxSelected,
+                    isDateToday &&
+                      !isSelected &&
+                      styles.dayNumberBoxToday,
+                  ]}
                 >
-                  {toPersianDigits(day.jd)}
-                </AppText>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    ),
-    [width, selectedDate, today, onSelectDate, styles],
+                  <AppText
+                    variant="bodyMd"
+                    weight="bold"
+                    color={
+                      isSelected
+                        ? "inverse"
+                        : isDateToday
+                          ? "primary"
+                          : "secondary"
+                    }
+                  >
+                    {toPersianDigits(jalali.jd)}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      );
+    },
+    [
+      width,
+      selectedDate,
+      today,
+      onSelectDate,
+      styles,
+    ],
   );
 
+  /* ------------------------------------------------------------------------ */
+  /* Accessibility                                                            */
+  /* ------------------------------------------------------------------------ */
+
+  const handleAccessibilityAction = useCallback(
+    (event: {
+      nativeEvent: {
+        actionName: string;
+      };
+    }) => {
+      switch (event.nativeEvent.actionName) {
+        case "increment":
+          goNextWeek();
+          break;
+
+        case "decrement":
+          goPrevWeek();
+          break;
+
+        default:
+          break;
+      }
+    },
+    [goNextWeek, goPrevWeek],
+  );
+
+  /* ------------------------------------------------------------------------ */
+  /* Render                                                                   */
+  /* ------------------------------------------------------------------------ */
+
   return (
-    <View style={styles.container} testID="today-day-picker">
+    <View
+      style={styles.container}
+      testID="today-day-picker"
+    >
       {/* Date Header */}
+
       <View style={styles.headerRow}>
         <AppText
           variant="headingSm"
@@ -316,18 +738,27 @@ export function PersianWeekCalendar({
         </AppText>
       </View>
 
-      {/* Week Strip with Navigation Arrows */}
+      {/* Week Strip */}
+
       <View style={styles.stripRow}>
-        {/* Next week arrow on the left in RTL */}
+        {/* Next Week */}
+
         <Pressable
           onPress={goNextWeek}
           style={({ pressed }) => [
             styles.arrow,
-            pressed && { opacity: theme.motion.pressed.opacity },
+            pressed && {
+              opacity: theme.motion.pressed.opacity,
+            },
           ]}
           accessibilityRole="button"
           accessibilityLabel="هفته بعد"
+          accessibilityState={{
+            disabled: isTransitioningRef.current,
+          }}
+          disabled={isTransitioningRef.current}
           testID="today-week-next"
+          hitSlop={4}
         >
           <AppIcon
             name="ChevronLeft"
@@ -335,6 +766,8 @@ export function PersianWeekCalendar({
             color={theme.colors.text.secondary}
           />
         </Pressable>
+
+        {/* Pager */}
 
         <View
           style={styles.pagerBox}
@@ -348,39 +781,59 @@ export function PersianWeekCalendar({
             horizontal
             pagingEnabled
             bounces={false}
+            overScrollMode="never"
             showsHorizontalScrollIndicator={false}
-            keyExtractor={(item) => `week-${item.getTime()}`}
+            scrollEnabled={!isTransitioningRef.current}
+            keyExtractor={(item) =>
+              `week-${item.getTime()}`
+            }
             renderItem={renderWeek}
             getItemLayout={(_, index) => ({
               length: width,
               offset: width * index,
               index,
             })}
-            initialScrollIndex={CENTRE_PAGE}
+            onScrollBeginDrag={handleScrollBeginDrag}
             onMomentumScrollEnd={handleMomentumEnd}
             directionalLockEnabled
-            accessibilityLabel={`هفتهٔ ${dateLabel}`}
+            decelerationRate="fast"
+            scrollEventThrottle={16}
+            style={styles.pagerList}
+            accessibilityLabel={`هفته ${dateLabel}`}
             accessibilityActions={[
-              { name: "decrement", label: "هفته قبل" },
-              { name: "increment", label: "هفته بعد" },
+              {
+                name: "decrement",
+                label: "هفته قبل",
+              },
+              {
+                name: "increment",
+                label: "هفته بعد",
+              },
             ]}
-            onAccessibilityAction={(event) => {
-              if (event.nativeEvent.actionName === "increment") goNextWeek();
-              if (event.nativeEvent.actionName === "decrement") goPrevWeek();
-            }}
+            onAccessibilityAction={
+              handleAccessibilityAction
+            }
           />
         </View>
 
-        {/* Prev week arrow on the right in RTL */}
+        {/* Previous Week */}
+
         <Pressable
           onPress={goPrevWeek}
           style={({ pressed }) => [
             styles.arrow,
-            pressed && { opacity: theme.motion.pressed.opacity },
+            pressed && {
+              opacity: theme.motion.pressed.opacity,
+            },
           ]}
           accessibilityRole="button"
           accessibilityLabel="هفته قبل"
+          accessibilityState={{
+            disabled: isTransitioningRef.current,
+          }}
+          disabled={isTransitioningRef.current}
           testID="today-week-prev"
+          hitSlop={4}
         >
           <AppIcon
             name="ChevronRight"
@@ -390,17 +843,18 @@ export function PersianWeekCalendar({
         </Pressable>
       </View>
 
-      {/* Pure Text Button for "رفتن به امروز" */}
-      {!isToday ? (
+      {/* Return to Today */}
+
+      {shouldShowTodayButton ? (
         <View style={styles.footer}>
           <Pressable
-            onPress={onGoToToday}
+            onPress={handleGoToToday}
             accessibilityRole="button"
             accessibilityLabel="رفتن به امروز"
             testID="today-week-return"
             style={({ pressed }) => [
               styles.todayTextBtn,
-              pressed && { opacity: 0.6 },
+              pressed && styles.todayButtonPressed,
             ]}
           >
             <AppText
@@ -418,6 +872,10 @@ export function PersianWeekCalendar({
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Styles                                                                     */
+/* -------------------------------------------------------------------------- */
+
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
@@ -428,30 +886,42 @@ const createStyles = (theme: AppTheme) =>
       paddingBottom: theme.spacing.sm,
       paddingHorizontal: theme.spacing.xs,
       borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
+      borderBottomColor:
+        theme.colors.border.secondary,
+      backgroundColor:
+        theme.colors.background.surface,
       gap: theme.spacing.xs,
     },
+
     headerRow: {
       alignItems: "center",
       justifyContent: "center",
       paddingTop: 2,
     },
+
     stripRow: {
       flexDirection: "row",
+      direction: "rtl",
       alignItems: "center",
       width: "100%",
     },
+
     arrow: {
       width: 36,
       height: 48,
       alignItems: "center",
       justifyContent: "center",
     },
+
     pagerBox: {
       flex: 1,
       overflow: "hidden",
     },
+
+    pagerList: {
+      direction: "ltr",
+    },
+
     week: {
       flexDirection: "row",
       direction: "ltr",
@@ -459,6 +929,7 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "space-between",
       paddingHorizontal: 2,
     },
+
     dayCol: {
       flex: 1,
       alignItems: "center",
@@ -466,18 +937,26 @@ const createStyles = (theme: AppTheme) =>
       paddingVertical: 4,
       marginHorizontal: 1,
     },
+
+    dayPressed: {
+      opacity: 0.7,
+    },
+
     dayNameBadge: {
       paddingHorizontal: 6,
       paddingVertical: 2,
       borderRadius: 6,
       marginBottom: 4,
     },
+
     dayNameBadgeSelected: {
       backgroundColor: "rgba(23, 74, 70, 0.08)",
     },
+
     dayName: {
       fontSize: 11,
     },
+
     dayNumberBox: {
       width: 36,
       height: 36,
@@ -485,23 +964,34 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "center",
     },
+
     dayNumberBoxSelected: {
-      backgroundColor: theme.colors.action.primary,
+      backgroundColor:
+        theme.colors.action.primary,
       ...theme.shadows.xs,
     },
+
     dayNumberBoxToday: {
       borderWidth: 1.5,
-      borderColor: theme.colors.action.primary,
+      borderColor:
+        theme.colors.action.primary,
     },
+
     footer: {
       alignItems: "center",
       paddingVertical: 2,
     },
+
     todayTextBtn: {
       paddingVertical: 4,
       paddingHorizontal: 12,
       backgroundColor: "transparent",
     },
+
+    todayButtonPressed: {
+      opacity: 0.6,
+    },
+
     todayTextLabel: {
       fontSize: 14,
       color: theme.colors.action.primary,
