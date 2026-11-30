@@ -254,18 +254,24 @@ export function PersianWeekCalendar({
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
                 styles.dayCol,
-                isSelected && styles.dayColSelected,
-                pressed && !isSelected && { opacity: 0.7 },
+                pressed && { opacity: 0.7 },
               ]}
             >
-              <AppText
-                variant="captionSm"
-                weight={isSelected ? "bold" : "regular"}
-                color={isSelected ? "inverse" : "tertiary"}
-                style={styles.dayName}
+              <View
+                style={[
+                  styles.dayNameBadge,
+                  isSelected && styles.dayNameBadgeSelected,
+                ]}
               >
-                {PERSIAN_DAYS[i]}
-              </AppText>
+                <AppText
+                  variant="captionSm"
+                  weight={isSelected ? "bold" : "regular"}
+                  color={isSelected ? "primary" : "tertiary"}
+                  style={styles.dayName}
+                >
+                  {PERSIAN_DAYS[i]}
+                </AppText>
+              </View>
               <View
                 style={[
                   styles.dayNumberBox,
@@ -457,27 +463,31 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 6,
-      marginHorizontal: 2,
-      borderRadius: 14,
+      paddingVertical: 4,
+      marginHorizontal: 1,
     },
-    dayColSelected: {
-      backgroundColor: theme.colors.action.primary,
-      ...theme.shadows.xs,
+    dayNameBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+      marginBottom: 4,
+    },
+    dayNameBadgeSelected: {
+      backgroundColor: "rgba(23, 74, 70, 0.08)",
     },
     dayName: {
-      marginBottom: 3,
       fontSize: 11,
     },
     dayNumberBox: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: "center",
       justifyContent: "center",
     },
     dayNumberBoxSelected: {
-      backgroundColor: "transparent",
+      backgroundColor: theme.colors.action.primary,
+      ...theme.shadows.xs,
     },
     dayNumberBoxToday: {
       borderWidth: 1.5,

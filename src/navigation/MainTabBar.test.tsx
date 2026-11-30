@@ -25,7 +25,24 @@ jest.mock("@/src/features/notifications/hooks/useNotifications", () => ({
 }));
 
 jest.mock("@/src/features/today/hooks/useReminders", () => ({
-  useTodayPendingCount: () => 0,
+  useTodayPendingCount: jest.fn(() => 0),
+}));
+
+jest.mock("@/src/features/treatment/hooks/useMedications", () => ({
+  usePatientMedications: jest.fn(() => ({ data: [{ id: "med-1" }] })),
+}));
+
+jest.mock("@/src/features/reminder/local/localMedicationReminderStore", () => ({
+  useLocalMedicationReminderStore: jest.fn(() => []),
+  selectLocalMedicationReminders: jest.fn(() => []),
+}));
+
+jest.mock("@/src/app/state/accountStore", () => ({
+  useAccountStore: jest.fn((selector) => selector({ activePerson: { id: "p1" } })),
+}));
+
+jest.mock("@/src/app/state/authStore", () => ({
+  useAuthStore: jest.fn((selector) => selector({ user: { user_id: "u1" } })),
 }));
 
 
@@ -98,5 +115,28 @@ describe("MainTabBar", () => {
 
   it("uses one icon size for every destination (no state-driven geometry)", () => {
     expect(TAB_ICON_SIZE).toBe(22);
+  });
+
+  it("shows remaining tasks badge on Today tab when pending > 0 and hides when 0", () => {
+    const { useTodayPendingCount } = require("@/src/features/today/hooks/useReminders");
+    
+    // When 0 -> no badge
+    useTodayPendingCount.mockReturnValue(0);
+    const { rerender } = render(<MainTabBar {...buildProps(0)} />);
+    expect(screen.queryByText("۲")).toBeNull();
+
+    // When 2 -> shows badge with Persian "۲"
+    useTodayPendingCount.mockReturnValue(2);
+    rerender(<MainTabBar {...buildProps(0)} />);
+    expect(screen.getByText("۲")).toBeTruthy();
+  });
+
+  it("shows ! badge on Treatment tab when user has no registered items", () => {
+    const { usePatientMedications } = require("@/src/features/treatment/hooks/useMedications");
+    
+    // When 0 items -> shows "!" badge
+    usePatientMedications.mockReturnValue({ data: [] });
+    render(<MainTabBar {...buildProps(0)} />);
+    expect(screen.getByText("!")).toBeTruthy();
   });
 });

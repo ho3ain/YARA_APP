@@ -14,9 +14,17 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useUnreadCount } from "@/src/features/notifications/hooks/useNotifications";
 import { useTodayPendingCount } from "@/src/features/today/hooks/useReminders";
+import { useAccountStore } from "@/src/app/state/accountStore";
+import { useAuthStore } from "@/src/app/state/authStore";
+import { usePatientMedications } from "@/src/features/treatment/hooks/useMedications";
+import {
+  selectLocalMedicationReminders,
+  useLocalMedicationReminderStore,
+} from "@/src/features/reminder/local/localMedicationReminderStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { motion as motionTokens } from "@/src/constants/motion";
+import { Routes } from "./routes";
 
 import {
   MAIN_TAB_BAR_DIRECTION,
@@ -28,17 +36,40 @@ import {
 /** Icon box, logical units. One size for every destination, in both states. */
 export const TAB_ICON_SIZE = 22;
 
+type TabBadge = { count?: number; symbol?: string };
+
 /**
  * MainTabBar — THE bottom navigation of the app.
  *
- * Floating dark capsule navbar with active pill expansion and smooth spring/layout
- * morphing transitions matching the modern design system.
+ * Floating dark teal capsule navbar with active white pill expansion and smooth
+ * spring/layout morphing transitions matching YARA brand design system.
  */
-export function MainTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+export function MainTabBar({
+  state,
+  descriptors,
+  navigation,
+  insets,
+}: BottomTabBarProps) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { data: unreadCount = 0 } = useUnreadCount();
   const todayPendingCount = useTodayPendingCount();
+
+  // Treatment plan items count (server + local-first)
+  const activePerson = useAccountStore((s) => s.activePerson);
+  const ownerUserId = useAuthStore((s) => s.user?.user_id);
+  const { data: medicationsData } = usePatientMedications(activePerson?.id);
+  const localRecords = useLocalMedicationReminderStore((s) => s.records);
+
+  const treatmentItemCount = useMemo(() => {
+    const serverCount = medicationsData?.length ?? 0;
+    const localCount = selectLocalMedicationReminders(
+      localRecords,
+      ownerUserId,
+      activePerson?.id,
+    ).filter((record) => record.activeState === "active").length;
+    return serverCount + localCount;
+  }, [medicationsData, localRecords, ownerUserId, activePerson?.id]);
 
   const contentHeight = theme.layout.tabBar.height;
   const bottomInset = insets?.bottom ?? 0;
@@ -48,8 +79,10 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
   const [translateY] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const showSub = Keyboard.addListener(showEvent, () => setKeyboardUp(true));
     const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardUp(false));
     return () => {
@@ -66,24 +99,41 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
     }).start();
   }, [keyboardUp, contentHeight, bottomInset, translateY]);
 
-  // Animate layout changes when tab changes from anywhere
+  // Animate layout changes when tab changes
   useEffect(() => {
     try {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      LayoutAnimation.configureNext({
+        duration: 250,
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+        create: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+        delete: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+      });
     } catch {
       // fallback
     }
   }, [state.index]);
 
   const badgeFor = useCallback(
-    (tab: MainTabConfig): number | undefined => {
-      // On Today tab: show number of remaining tasks for that day
-      if (tab.route === MAIN_TABS[0].route) {
-        return todayPendingCount > 0 ? todayPendingCount : undefined;
+    (tab: MainTabConfig): TabBadge | undefined => {
+      // 1. On Today tab: show number of remaining tasks if > 0 (hidden if 0)
+      if (tab.route === Routes.Tabs.Today) {
+        return todayPendingCount > 0
+          ? { count: todayPendingCount }
+          : undefined;
+      }
+      // 2. On Treatment tab: if user has 0 registered items, show "!" badge
+      if (tab.route === Routes.Tabs.Treatment) {
+        return treatmentItemCount === 0 ? { symbol: "!" } : undefined;
       }
       return undefined;
     },
-    [todayPendingCount],
+    [todayPendingCount, treatmentItemCount],
   );
 
   const activeRoute = state.routes[state.index];
@@ -126,7 +176,18 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
               });
               if (!focused && !event.defaultPrevented) {
                 try {
-                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  LayoutAnimation.configureNext({
+                    duration: 250,
+                    update: { type: LayoutAnimation.Types.easeInEaseOut },
+                    create: {
+                      type: LayoutAnimation.Types.easeInEaseOut,
+                      property: LayoutAnimation.Properties.opacity,
+                    },
+                    delete: {
+                      type: LayoutAnimation.Types.easeInEaseOut,
+                      property: LayoutAnimation.Properties.opacity,
+                    },
+                  });
                 } catch {
                   // fallback
                 }
@@ -138,6 +199,14 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
               navigation.emit({ type: "tabLongPress", target: route.key });
             };
 
+            const badgeText = badge?.symbol
+              ? badge.symbol
+              : badge?.count !== undefined
+                ? badge.count > 99
+                  ? `${toPersianDigits(99)}+`
+                  : toPersianDigits(badge.count)
+                : null;
+
             return (
               <Pressable
                 key={route.key}
@@ -146,8 +215,8 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
                 accessibilityLabel={
-                  badge
-                    ? `${label}، ${toPersianDigits(badge)} مورد خوانده‌نشده`
+                  badgeText
+                    ? `${label}، ${badgeText}`
                     : label
                 }
                 testID={`tab-${route.name}`}
@@ -158,11 +227,25 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
                 ]}
               >
                 <View style={styles.itemInner}>
-                  <AppIcon
-                    name={mainTabIcon(tab.route)}
-                    size={TAB_ICON_SIZE}
-                    color={focused ? "#18191E" : "#9CA3AF"}
-                  />
+                  <View style={styles.iconWrapper}>
+                    <AppIcon
+                      name={mainTabIcon(tab.route)}
+                      size={TAB_ICON_SIZE}
+                      color={focused ? "#174A46" : "#8FAFA7"}
+                    />
+                    {badgeText ? (
+                      <View style={styles.badge}>
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={styles.badgeText}
+                        >
+                          {badgeText}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+
                   {focused ? (
                     <AppText
                       variant="labelMd"
@@ -173,25 +256,9 @@ export function MainTabBar({ state, descriptors, navigation, insets }: BottomTab
                       {label}
                     </AppText>
                   ) : (
-                    <AppText style={styles.hiddenLabel}>
-                      {label}
-                    </AppText>
+                    <AppText style={styles.hiddenLabel}>{label}</AppText>
                   )}
                 </View>
-
-                {badge ? (
-                  <View style={[styles.badge, focused && styles.badgeFocused]}>
-                    <AppText
-                      variant="captionSm"
-                      weight="bold"
-                      style={styles.badgeText}
-                    >
-                      {badge > 99
-                        ? `${toPersianDigits(99)}+`
-                        : toPersianDigits(badge)}
-                    </AppText>
-                  </View>
-                ) : null}
               </Pressable>
             );
           })}
@@ -213,14 +280,14 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: MAIN_TAB_BAR_DIRECTION,
       alignItems: "center",
       justifyContent: "space-between",
-      backgroundColor: "#18191E",
+      backgroundColor: "#132D2A",
       borderRadius: 36,
       paddingHorizontal: 8,
       paddingVertical: 6,
       width: "100%",
-      shadowColor: "#000000",
+      shadowColor: "#0A2624",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.22,
+      shadowOpacity: 0.25,
       shadowRadius: 10,
       elevation: 8,
     },
@@ -251,8 +318,15 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       justifyContent: "center",
       gap: 6,
     },
+    iconWrapper: {
+      position: "relative",
+      alignItems: "center",
+      justifyContent: "center",
+      width: TAB_ICON_SIZE,
+      height: TAB_ICON_SIZE,
+    },
     activeLabel: {
-      color: "#18191E",
+      color: "#174A46",
       fontSize: 13,
       fontWeight: "700",
       textAlign: "right",
@@ -266,23 +340,24 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     badge: {
       position: "absolute",
-      top: -4,
-      right: -4,
-      minWidth: theme.spacing.lg,
-      height: theme.spacing.lg,
-      borderRadius: theme.radius.pill,
+      top: -6,
+      right: -8,
+      minWidth: 16,
+      height: 16,
+      borderRadius: 8,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: theme.spacing.xxs,
+      paddingHorizontal: 3,
       backgroundColor: theme.colors.status.error,
-    },
-    badgeFocused: {
-      top: -2,
-      right: 2,
+      borderWidth: 1.5,
+      borderColor: "#FFFFFF",
+      zIndex: 10,
     },
     badgeText: {
-      color: theme.colors.text.inverse,
-      fontSize: theme.typography.caption.sm.fontSize,
-      lineHeight: theme.typography.caption.sm.lineHeight,
+      color: "#FFFFFF",
+      fontSize: 10,
+      lineHeight: 12,
+      fontWeight: "700",
+      textAlign: "center",
     },
   });

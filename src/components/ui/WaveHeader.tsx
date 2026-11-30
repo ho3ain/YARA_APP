@@ -63,8 +63,6 @@ export function WaveHeader({
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const band = theme.colors.header[tone];
-  // Per-tone id: two bands on one tree must not share a gradient definition.
-  const gradientId = `yara-wave-header-${tone}`;
   const isWave = variant === "wave";
   const isFlare = !isWave && corners === "flare";
 
@@ -72,6 +70,7 @@ export function WaveHeader({
     <View
       style={[
         styles.container,
+        { backgroundColor: band.to },
         isWave ? styles.waveBox : styles.flatBox,
         !isWave && corners === "rounded" ? styles.flatRounded : null,
         style,
@@ -86,21 +85,10 @@ export function WaveHeader({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Defs>
-          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={band.from} />
-            <Stop offset="1" stopColor={band.to} />
-          </LinearGradient>
-        </Defs>
+        {/* Solid header band */}
+        <Rect x="0" y="0" width="375" height="140" fill={band.to} />
 
-        {/* The band itself. */}
-        <Rect x="0" y="0" width="375" height="140" fill={`url(#${gradientId})`} />
-
-        {/*
-          One gentle swell, ~10 user units of amplitude across the full width,
-          filled with the page colour. Shallow on purpose: a deeper curve reads
-          as decoration and starts competing with the content below it.
-        */}
+        {/* Wave and flare paths when explicitly requested */}
         {isWave ? (
           <Path
             d="M0,112 C36,103 72,120 112,114 C152,108 190,97 232,103 C274,109 314,120 375,107 L375,140 L0,140 Z"
@@ -108,9 +96,6 @@ export function WaveHeader({
           />
         ) : null}
 
-        {/*
-          Concave bottom corners: two page-coloured bites out of the band.
-        */}
         {isFlare ? (
           <>
             <Path
@@ -175,12 +160,14 @@ export function WaveHeader({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      shadowColor: "#0F3B37",
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.1,
-      shadowRadius: 6,
-      elevation: 4,
+      shadowColor: "#0A2624",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.16,
+      shadowRadius: 8,
+      elevation: 6,
       zIndex: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: "rgba(23, 74, 70, 0.10)",
     },
     waveBox: {
       // 56pt content row + the room the wave needs underneath it.

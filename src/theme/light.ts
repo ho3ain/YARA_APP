@@ -132,23 +132,22 @@ export const lightTheme: AppTheme = {
     },
 
     /**
-     * Gradient header bands (WaveHeader).
+     * Solid header bands (WaveHeader).
      *
-     * Soft calming mint green palette matching ProfileHomeScreen's halo:
-     *   primary   brand-50 → brand-100 · neutral-900 foreground (>9:1 contrast)
-     *   secondary health-50 → brand-100 · neutral-900 foreground (>9:1 contrast)
-     * Both stops provide a gentle, tranquil header background with high-contrast
-     * deep-teal brand ink for titles, icons and wordmark.
+     * Solid calming mint green palette matching ProfileHomeScreen's halo:
+     *   primary   brand-100 · neutral-900 foreground (>9:1 contrast)
+     *   secondary brand-100 · neutral-900 foreground (>9:1 contrast)
+     * Solid color without gradients, complemented with a distinct 3D drop shadow.
      */
     header: {
       primary: {
-        from: colors.brand[50], // #EFF7F3 — soft mint wash start
-        to: colors.brand[100], // #DCEFE6 — soft calming green (Profile halo tone)
+        from: colors.brand[100], // #DCEFE6 — solid soft calming green (Profile tone)
+        to: colors.brand[100], // #DCEFE6 — solid soft calming green
         foreground: colors.neutral[900], // #174A46 — deep teal brand ink (>9:1 AA/AAA)
       },
       secondary: {
-        from: colors.health[50], // #EFF7F5 — soft wellness mint start
-        to: colors.brand[100], // #DCEFE6 — soft calming green
+        from: colors.brand[100], // #DCEFE6 — solid soft calming green
+        to: colors.brand[100], // #DCEFE6 — solid soft calming green
         foreground: colors.neutral[900], // #174A46 — deep teal brand ink (>9:1 AA/AAA)
       },
     },
