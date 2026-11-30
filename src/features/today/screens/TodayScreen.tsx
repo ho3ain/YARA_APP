@@ -17,15 +17,8 @@ import {
   Pressable,
   LayoutAnimation,
   Platform,
-  UIManager,
 } from "react-native";
 
-if (
-  Platform.OS === "android" &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TodayStackParamList } from "@/src/navigation/types";
