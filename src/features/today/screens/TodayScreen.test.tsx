@@ -106,6 +106,11 @@ jest.mock("../hooks/useReminders", () => {
         isError: false,
       };
     },
+    useUndoOccurrence: () => ({
+      mutate: mockUndoMutate,
+      isPending: false,
+      isError: false,
+    }),
   };
 });
 
@@ -120,6 +125,7 @@ let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } =
 let lastSkipOptions: { onActionError?: (f: unknown, e: unknown) => void } = {};
 const mockCompleteMutate = jest.fn();
 const mockSkipMutate = jest.fn();
+const mockUndoMutate = jest.fn();
 
 let mockNetInfo: { isConnected: boolean } = { isConnected: true };
 jest.mock("@react-native-community/netinfo", () => ({
@@ -264,9 +270,8 @@ describe("screen states", () => {
   it("a day whose items are all completed gets the distinct all-done state", () => {
     mockReminders = { data: [occ("a", "COMPLETED"), occ("b", "COMPLETED")] };
     renderToday();
-    expect(screen.getByText("همهٔ کارهای امروز انجام شد")).toBeTruthy();
-    expect(screen.getByText(/۲ مورد انجام شد/)).toBeTruthy();
     expect(screen.getByText("کارهای انجام‌شده")).toBeTruthy();
+    expect(screen.getAllByText("۲").length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -396,7 +401,10 @@ describe("completion trust (UX-008)", () => {
   it("tapping complete drives the mutation (optimistic path preserved)", () => {
     renderToday();
     fireEvent.press(screen.getByText("مصرف کردم"));
-    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+    expect(mockCompleteMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "a" }),
+      expect.anything(),
+    );
   });
 
   it("quick action circle has no check icon in pending state and locks against duplicate taps", () => {
@@ -409,7 +417,10 @@ describe("completion trust (UX-008)", () => {
     // Tap quick circle to complete
     fireEvent.press(quickCircle);
     expect(mockCompleteMutate).toHaveBeenCalledTimes(1);
-    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+    expect(mockCompleteMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "a" }),
+      expect.anything(),
+    );
 
     // Rapid double click on the same item is ignored / locked
     fireEvent.press(quickCircle);
@@ -423,7 +434,18 @@ describe("completion trust (UX-008)", () => {
     // One tactile confirmation at the semantic boundary — not per frame,
     // not on skip, not on entry-screen paths (those fire on save success).
     expect(haptics.success).toHaveBeenCalledTimes(1);
-    expect(mockCompleteMutate).toHaveBeenCalledWith({ id: "a" });
+    expect(mockCompleteMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "a" }),
+      expect.anything(),
+    );
+  });
+
+  it("tapping completed checkmark circle triggers undo", () => {
+    renderToday();
+    const undoButton = screen.getByTestId("undo-action-circle-b");
+    expect(undoButton).toBeTruthy();
+    fireEvent.press(undoButton);
+    expect(mockUndoMutate).toHaveBeenCalledWith({ id: "b" });
   });
 
   it("a failed action surfaces a visible Persian banner with an in-place retry", () => {

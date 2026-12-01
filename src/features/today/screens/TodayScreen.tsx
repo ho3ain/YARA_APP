@@ -58,6 +58,7 @@ import {
   useReminderStreak,
   useCompleteOccurrence,
   useSkipOccurrence,
+  useUndoOccurrence,
   type OccurrenceActionFailure,
 } from "../hooks/useReminders";
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
@@ -106,7 +107,7 @@ export function TodayScreen() {
   );
 
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showCompleted, setShowCompleted] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(true);
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore(
     (state) => state.server.recorded_time_policy,
@@ -206,6 +207,7 @@ export function TodayScreen() {
 
   const completeMutation = useCompleteOccurrence({ onActionError });
   const skipMutation = useSkipOccurrence({ onActionError });
+  const undoMutation = useUndoOccurrence();
 
   const retryAction = useCallback(() => {
     if (!actionFailure) return;
@@ -236,7 +238,6 @@ export function TodayScreen() {
       }
       if (item.reminder?.entity_type === "activity_plan") {
         if (item.reminder.metadata?.metric_type === "completion") {
-          // Lock and complete direct activity with 2-second celebration
           completingIdsRef.current.add(id);
           setCompletingIds((prev) => ({ ...prev, [id]: true }));
           setActionFailure(null);
@@ -250,7 +251,20 @@ export function TodayScreen() {
             } catch {
               // LayoutAnimation fallback
             }
-            completeMutation.mutate({ id });
+            completeMutation.mutate(
+              { id },
+              {
+                onSettled: () => {
+                  completingIdsRef.current.delete(id);
+                  setCompletingIds((prev) => {
+                    const next = { ...prev };
+                    delete next[id];
+                    return next;
+                  });
+                },
+              },
+            );
+            setShowCompleted(true);
           };
 
           if (COMPLETION_CELEBRATION_DURATION_MS === 0) {
@@ -279,7 +293,7 @@ export function TodayScreen() {
         return;
       }
 
-      // Medication dose — direct completion with 2-second celebration
+      // Medication dose — direct completion with celebration
       completingIdsRef.current.add(id);
       setCompletingIds((prev) => ({ ...prev, [id]: true }));
       setActionFailure(null);
@@ -293,7 +307,20 @@ export function TodayScreen() {
         } catch {
           // LayoutAnimation fallback
         }
-        completeMutation.mutate({ id });
+        completeMutation.mutate(
+          { id },
+          {
+            onSettled: () => {
+              completingIdsRef.current.delete(id);
+              setCompletingIds((prev) => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+              });
+            },
+          },
+        );
+        setShowCompleted(true);
       };
 
       if (COMPLETION_CELEBRATION_DURATION_MS === 0) {
@@ -303,6 +330,18 @@ export function TodayScreen() {
       }
     },
     [reminders, navigation, completeMutation],
+  );
+
+  const handleUndoComplete = useCallback(
+    (id: string) => {
+      try {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      } catch {
+        // LayoutAnimation fallback
+      }
+      undoMutation.mutate({ id });
+    },
+    [undoMutation],
   );
   const handleOpenSkipModal = (id: string) => {
     setActionFailure(null);
@@ -552,29 +591,11 @@ export function TodayScreen() {
             direction={revealDirection}
             style={styles.reveal}
           >
-            {allDoneToday ? (
-              // UX-027: «all done» is its own honest state — the day HAD items and
-              // every one of them is completed. Restrained, never celebratory.
-              <View style={styles.allDoneBox}>
-                <Illustration
-                  name="allDone"
-                  size="sm"
-                  accessibilityLabel="همهٔ کارهای امروز انجام شد"
-                />
-                <AppText variant="bodyMd" weight="medium" color="primary">
-                  همهٔ کارهای امروز انجام شد
-                </AppText>
-                <AppText variant="captionMd" color="secondary">
-                  {`${toPersianDigits(completedReminders.length)} مورد انجام شد`}
-                </AppText>
-              </View>
-            ) : null}
-
             {reminders.length === 0 ? (
               renderEmptyState()
             ) : (
               <>
-                {/* 1. All Upcoming Task Groups */}
+                {/* 1. Upcoming / Pending Task Groups */}
                 {groupedPendingReminders.map((group) => (
                   <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
                     {/* Clean black time section label, no icon, no background */}
@@ -674,7 +695,7 @@ export function TodayScreen() {
                   </View>
                 ))}
 
-                {/* 2. Resolved Tasks Accordion (Located beneath all upcoming task groups) */}
+                {/* 2. Resolved Tasks Accordion (Positioned beneath all upcoming task groups, or directly under date picker when all tasks are resolved) */}
                 {completedReminders.length > 0 && (
                   <View style={styles.completedSection} testID="today-resolved-tasks-section">
                     <Pressable
@@ -730,6 +751,7 @@ export function TodayScreen() {
                             deviceIs24Hour: deviceIs24Hour(),
                           });
                           const formattedTime = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
+                          const canUndo = !isPast;
 
                           return (
                             <View
@@ -757,10 +779,19 @@ export function TodayScreen() {
                                     syncState={syncStateFor(r.occurrence_id)}
                                   />
                                 </View>
-                                <View
-                                  style={[
+                                <Pressable
+                                  disabled={!canUndo || undoMutation.isPending}
+                                  onPress={() => handleUndoComplete(r.occurrence_id)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="لغو انجام و بازگرداندن به فهرست کارها"
+                                  testID={`undo-action-circle-${r.occurrence_id}`}
+                                  style={({ pressed }) => [
                                     styles.quickCircleBtn,
                                     styles.quickCircleCompleted,
+                                    pressed && canUndo && {
+                                      opacity: 0.7,
+                                      transform: [{ scale: 0.94 }],
+                                    },
                                   ]}
                                 >
                                   <AppIcon
@@ -769,7 +800,7 @@ export function TodayScreen() {
                                     color="#FFFFFF"
                                     strokeWidth={2.5}
                                   />
-                                </View>
+                                </Pressable>
                               </View>
                             </View>
                           );

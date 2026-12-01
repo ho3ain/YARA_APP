@@ -71,8 +71,8 @@ export function ReminderTimelineItem({
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
     state.records.find((record) => {
-      if (localOccurrence && record.localId === localOccurrence.localId) return true;
       if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId) return false;
+      if (localOccurrence && record.localId === localOccurrence.localId) return true;
       const entityId = item.reminder?.entity_id ?? item.reminder_id;
       if (record.localId === entityId || record.server?.planId === entityId) return true;
       const pmId =
@@ -87,7 +87,7 @@ export function ReminderTimelineItem({
         return true;
       }
       return false;
-    }) ?? (localOccurrence ? state.records.find((r) => r.localId === localOccurrence.localId) : undefined),
+    }),
   );
   const management = localRecord
     ? getLocalMedicationManagement(localRecord)

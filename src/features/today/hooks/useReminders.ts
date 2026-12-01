@@ -143,8 +143,9 @@ async function applyLocalOccurrenceAction(
   const ownerUserId = useAuthStore.getState().user?.user_id;
   const record = store.records.find(
     (item) =>
-      item.localId === parsed.localId && item.ownerUserId === ownerUserId,
-  );
+      item.localId === parsed.localId &&
+      (!ownerUserId || !item.ownerUserId || item.ownerUserId === ownerUserId),
+  ) ?? store.records.find((item) => item.localId === parsed.localId);
   if (!record) throw new Error("local medication reminder not found");
   const dueKey = parsed.dueAt.toISOString();
   const existing = record.occurrenceActions[dueKey];
@@ -190,8 +191,9 @@ async function applyLocalOccurrenceUndo(id: string): Promise<void> {
   const ownerUserId = useAuthStore.getState().user?.user_id;
   const record = store.records.find(
     (item) =>
-      item.localId === parsed.localId && item.ownerUserId === ownerUserId,
-  );
+      item.localId === parsed.localId &&
+      (!ownerUserId || !item.ownerUserId || item.ownerUserId === ownerUserId),
+  ) ?? store.records.find((item) => item.localId === parsed.localId);
   if (!record) return;
   const dueKey = parsed.dueAt.toISOString();
   const existing = record.occurrenceActions[dueKey];
