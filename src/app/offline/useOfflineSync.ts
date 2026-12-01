@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
 import {
@@ -21,6 +21,7 @@ import { useAuthStore } from '@/src/app/state/authStore';
 import { consultationCasesApi, consultationLifecycleApi } from '@/src/lib/api/endpoints';
 import { consultationKeys } from '@/src/features/consultation/hooks/queryKeys';
 import { processLocalMedicationReminders } from '@/src/features/reminder/local/localMedicationReminderSync';
+import { isLocalOccurrenceId } from '@/src/features/reminder/local/localMedicationReminder.types';
 
 // The hook is mounted globally (bootstrap) and on Today for its manual
 // retry affordance. One module-level flight keeps reconnect/resume effects
@@ -65,6 +66,7 @@ export function isDeterministicOfflineReplayFailure(error: unknown): boolean {
 export function useOfflineSync() {
   const netInfo = useNetInfo();
   const queryClient = useQueryClient();
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const isConnected = netInfo.isConnected !== false;
 
@@ -86,6 +88,7 @@ export function useOfflineSync() {
     }
 
     offlineSyncInFlight = true;
+    setIsSyncing(true);
 
     try {
     let successCount = 0;
@@ -111,26 +114,75 @@ export function useOfflineSync() {
       if (op.blockedStatus && !options.retryBlocked) continue;
       try {
         if (op.action === "COMPLETE") {
-          await reminderApi.completeOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
+          if (isLocalOccurrenceId(op.occurrenceId as string)) {
+            removeOperation(op.operationId);
+            successCount++;
+            continue;
+          }
+          try {
+            await reminderApi.completeOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
+          } catch (err: any) {
+            const st = offlineReplayFailureStatus(err);
+            if (st === 404 || st === 409) {
+              removeOperation(op.operationId);
+              successCount++;
+              continue;
+            }
+            throw err;
+          }
         } else if (op.action === "SKIP") {
-          await reminderApi.skipOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
+          if (isLocalOccurrenceId(op.occurrenceId as string)) {
+            removeOperation(op.operationId);
+            successCount++;
+            continue;
+          }
+          try {
+            await reminderApi.skipOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
+          } catch (err: any) {
+            const st = offlineReplayFailureStatus(err);
+            if (st === 404 || st === 409) {
+              removeOperation(op.operationId);
+              successCount++;
+              continue;
+            }
+            throw err;
+          }
         } else if (op.action === "UPDATE") {
-          await reminderApi.updateOccurrence(op.occurrenceId as string, op.payload, op.idempotencyKey);
+          if (isLocalOccurrenceId(op.occurrenceId as string)) {
+            removeOperation(op.operationId);
+            successCount++;
+            continue;
+          }
+          try {
+            await reminderApi.updateOccurrence(op.occurrenceId as string, op.payload, op.idempotencyKey);
+          } catch (err: any) {
+            const st = offlineReplayFailureStatus(err);
+            if (st === 404 || st === 409) {
+              removeOperation(op.operationId);
+              successCount++;
+              continue;
+            }
+            throw err;
+          }
         } else if (op.action === "LOG_MEASUREMENT") {
           await measurementApi.createRecord(op.payload.patientId, op.payload.record, op.idempotencyKey);
-          await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete");
+          if (op.occurrenceId && !isLocalOccurrenceId(op.occurrenceId)) {
+            await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete").catch(() => undefined);
+          }
         } else if (op.action === "LOG_ACTIVITY") {
           // Idempotency headers guarantee we can safely replay this entire block if partial failure occurs
           await activityApi.logActivity(op.payload.record, op.idempotencyKey);
-          await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete");
+          if (op.occurrenceId && !isLocalOccurrenceId(op.occurrenceId)) {
+            await reminderApi.completeOccurrence(op.occurrenceId as string, undefined, op.idempotencyKey + "-complete").catch(() => undefined);
+          }
         } else if (op.action === "LOG_SYMPTOM") {
           // The queued record carries its original logged_at. Replay uses the
           // same principal-scoped Idempotency-Key, so a partially completed
           // earlier attempt resolves to the original log instead of a second
           // entry. Manual entries have no occurrence to complete.
           await symptomApi.logSymptom(op.payload.record, op.idempotencyKey);
-          if (op.occurrenceId) {
-            await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete");
+          if (op.occurrenceId && !isLocalOccurrenceId(op.occurrenceId)) {
+            await reminderApi.completeOccurrence(op.occurrenceId, undefined, op.idempotencyKey + "-complete").catch(() => undefined);
           }
         } else if (op.action === "CREATE_CARE_TASK") {
           // Care-task create is idempotent server-side (Idempotency-Key),
@@ -226,6 +278,7 @@ export function useOfflineSync() {
     }
     } finally {
       offlineSyncInFlight = false;
+      setIsSyncing(false);
     }
   }, [isConnected, queryClient]);
 
@@ -249,5 +302,5 @@ export function useOfflineSync() {
     };
   }, [isConnected, processQueue]);
 
-  return { processQueue, isConnected };
+  return { processQueue, isConnected, isSyncing };
 }

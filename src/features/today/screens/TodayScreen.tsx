@@ -99,7 +99,7 @@ export function TodayScreen() {
       NativeStackNavigationProp<TodayStackParamList, "Today.Home">
     >();
 
-  const { processQueue } = useOfflineSync();
+  const { processQueue, isSyncing } = useOfflineSync();
   const isConnected = !useIsOffline();
   const { queue: storedQueue } = useOfflineQueue();
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
@@ -117,7 +117,7 @@ export function TodayScreen() {
     try {
       LayoutAnimation.configureNext(
         LayoutAnimation.create(
-          280,
+          420,
           LayoutAnimation.Types.easeInEaseOut,
           LayoutAnimation.Properties.opacity,
         ),
@@ -127,7 +127,7 @@ export function TodayScreen() {
     }
     Animated.timing(chevronAnim, {
       toValue: nextState ? 1 : 0,
-      duration: 250,
+      duration: 380,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
       useNativeDriver: true,
     }).start();
@@ -552,7 +552,7 @@ export function TodayScreen() {
           queuedCount={isConnected ? undefined : queue.length}
         />
 
-        {isConnected && queue.length > 0 && failedSyncCount === 0 && (
+        {isConnected && isSyncing && queue.length > 0 && failedSyncCount === 0 && (
           <View
             style={[
               styles.offlineBanner,
@@ -740,7 +740,10 @@ export function TodayScreen() {
                 {completedReminders.length > 0 && (
                   <View style={styles.completedSection} testID="today-resolved-tasks-section">
                     <Pressable
-                      style={styles.completedHeader}
+                      style={({ pressed }) => [
+                        styles.completedHeader,
+                        pressed && styles.completedHeaderPressed,
+                      ]}
                       accessibilityRole="button"
                       accessibilityLabel={
                         showCompleted
@@ -900,24 +903,29 @@ const createStyles = (theme: AppTheme) =>
     reveal: { flexGrow: 1 },
     scroll: { flex: 1 },
     scrollContent: {
-      padding: theme.spacing.lg,
-      flexGrow: 1,
-      // The capsule sits 20 from the bottom and is 48 tall (top edge at 68), so
-      // 80 of clearance means the last row can always be scrolled clear of it.
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: 4,
       paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
+      flexGrow: 1,
     },
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     completedSection: {
-      marginTop: theme.spacing.lg,
+      marginTop: 4,
       marginBottom: theme.spacing.xl,
     },
     completedHeader: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: theme.spacing.xs,
-      paddingHorizontal: 2,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.sm,
+      borderRadius: theme.radius.lg,
       marginBottom: theme.spacing.xs,
+    },
+    completedHeaderPressed: {
+      backgroundColor: theme.colors.border.secondary,
+      opacity: 0.85,
+      transform: [{ scale: 0.99 }],
     },
     resolvedHeaderTitleRow: {
       flexDirection: "row-reverse",

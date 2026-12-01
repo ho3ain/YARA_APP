@@ -132,6 +132,7 @@ jest.mock("@react-native-community/netinfo", () => ({
   useNetInfo: () => mockNetInfo,
 }));
 
+let mockIsSyncing = false;
 const mockProcessQueue = jest.fn();
 jest.mock("@/src/features/today/components/TodayCareTasks", () => ({
   TodayCareTasks: () => null,
@@ -141,6 +142,7 @@ jest.mock("@/src/app/offline/useOfflineSync", () => ({
   useOfflineSync: () => ({
     processQueue: mockProcessQueue,
     isConnected: mockNetInfo.isConnected,
+    isSyncing: mockIsSyncing,
   }),
 }));
 
@@ -221,6 +223,7 @@ function renderToday() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsSyncing = false;
   lastTodayDate = undefined;
   mockNetInfo = { isConnected: true };
   global.fetch = jest
@@ -541,6 +544,7 @@ describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
   });
 
   it("online + queued items show the syncing banner", () => {
+    mockIsSyncing = true;
     mockReminders = { data: [occ("a", "COMPLETED")] };
     mockQueue = [
       {
