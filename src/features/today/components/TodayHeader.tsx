@@ -4,7 +4,7 @@ import React from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { WaveHeader } from "@/src/components/ui/WaveHeader";
-import { YaraWordmark } from "@/src/components/brand/YaraWordmark";
+import { YaraLogo } from "@/src/components/brand/YaraLogo";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { useUnreadCount } from "../../notifications/hooks/useNotifications";
@@ -70,7 +70,17 @@ export function TodayHeader({
       tone="secondary"
       variant="flat"
       corners="none"
-      titleNode={<YaraWordmark color={band.foreground} />}
+      titleNode={
+        <View style={styles.titleContainer}>
+          <YaraLogo
+            variant="primary-horizontal"
+            width={96}
+            height={32}
+            accessibilityLabel="لوگوی یارا"
+          />
+          <AppText style={styles.hiddenAccessibleText}>یارا</AppText>
+        </View>
+      }
       titleLabel="امروز"
       testID="today-header"
       right={
@@ -229,5 +239,16 @@ const createStyles = (theme: AppTheme) =>
     badgeText: {
       fontSize: theme.typography.caption.sm.fontSize,
       lineHeight: theme.typography.caption.sm.lineHeight,
+    },
+    titleContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    hiddenAccessibleText: {
+      position: "absolute",
+      width: 0,
+      height: 0,
+      opacity: 0,
+      overflow: "hidden",
     },
   });

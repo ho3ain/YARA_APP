@@ -88,20 +88,39 @@ function occurrenceMergeKey(occurrence: ReminderOccurrence): string {
   return `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`;
 }
 
+export function normalizeOccurrence(occurrence: ReminderOccurrence): ReminderOccurrence {
+  const rawStatus = (occurrence.status ?? "DUE").toUpperCase();
+  const normalizedStatus =
+    rawStatus === "COMPLETED" ||
+    rawStatus === "SKIPPED" ||
+    rawStatus === "MISSED" ||
+    rawStatus === "CANCELLED" ||
+    rawStatus === "PROCESSING"
+      ? (rawStatus as ReminderOccurrence["status"])
+      : "DUE";
+
+  return {
+    ...occurrence,
+    status: normalizedStatus,
+  };
+}
+
 function mergeOccurrences(
   server: ReminderOccurrence[],
   local: ReminderOccurrence[],
 ): ReminderOccurrence[] {
+  const normServer = server.map(normalizeOccurrence);
+  const normLocal = local.map(normalizeOccurrence);
   const localByKey = new Map(
-    local.map((occurrence) => [occurrenceMergeKey(occurrence), occurrence]),
+    normLocal.map((occurrence) => [occurrenceMergeKey(occurrence), occurrence]),
   );
-  const serverKeys = new Set(server.map(occurrenceMergeKey));
+  const serverKeys = new Set(normServer.map(occurrenceMergeKey));
   // A local twin of a server occurrence is this device's newest truth for
   // presentation metadata (e.g. a critical-reminder toggle that has not
   // synced yet). The server row keeps its identity/status — actions still
   // target the real occurrence — but its metadata is overlaid so Today and
   // the notification reconciler do not keep using the stale presentation.
-  const mergedServer = server.map((occurrence) => {
+  const mergedServer = normServer.map((occurrence) => {
     const twin = localByKey.get(occurrenceMergeKey(occurrence));
     if (!twin?.reminder) return occurrence;
     return {
@@ -123,7 +142,7 @@ function mergeOccurrences(
         : twin.reminder,
     };
   });
-  const uniqueLocal = local.filter(
+  const uniqueLocal = normLocal.filter(
     (occurrence) => !serverKeys.has(occurrenceMergeKey(occurrence)),
   );
   return [...mergedServer, ...uniqueLocal].sort(
@@ -355,6 +374,37 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
         return;
       }
       const idempotencyKey = uuidv4();
+
+      // Immediately deduct local inventory & cancel local notification for responsive feedback
+      try {
+        const store = useLocalMedicationReminderStore.getState();
+        const serverOcc = queryClient
+          .getQueryData<ReminderOccurrence[]>(reminderKeys.todays())
+          ?.find((o) => o.occurrence_id === id);
+
+        const entityId = serverOcc?.reminder?.entity_id ?? serverOcc?.reminder_id;
+        const matchingRecord = store.records.find(
+          (r) => r.localId === entityId || r.server?.planId === entityId,
+        );
+        if (matchingRecord) {
+          const doseQty = parseDoseQuantity(
+            serverOcc?.override_dose ??
+              matchingRecord.submission?.schedule?.quantity_per_dose ??
+              "1",
+          );
+          await store.applyManagementUpdate(matchingRecord.localId, (curr) =>
+            applyLocalInventoryConsumption(curr, {
+              quantity: doseQty,
+              clientEventId: uuidv4(),
+              reason: "مصرف دارو",
+            }),
+          );
+        }
+        await cancelLocalNotificationForOccurrence(id).catch(() => undefined);
+      } catch {
+        // Non-blocking side-effects
+      }
+
       if (!isConnected) {
         addOperation({ ownerUserId: useAuthStore.getState().user?.user_id, occurrenceId: id, action: "COMPLETE", payload: { reason }, idempotencyKey });
         return;
@@ -368,7 +418,7 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
       queryClient.setQueriesData({ queryKey: reminderKeys.todays() }, (old: any) => {
         if (!old) return old;
         return old.map((occ: ReminderOccurrence) => 
-          occ.occurrence_id === id ? { ...occ, status: "COMPLETED" } : occ
+          occ.occurrence_id === id ? { ...occ, status: "COMPLETED" as const, actioned_at: new Date().toISOString() } : occ
         );
       });
       return { snapshot };

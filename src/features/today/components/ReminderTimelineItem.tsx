@@ -212,15 +212,16 @@ export function ReminderTimelineItem({
         ? "failed"
         : undefined);
 
+  const normStatus = item.status?.toUpperCase();
   const isSnoozed =
     item.note?.includes("به تعویق افتاده") &&
-    (item.status === "DUE" || item.status === "PENDING");
+    (normStatus === "DUE" || normStatus === "PENDING");
   const isPending =
-    (item.status === "DUE" || item.status === "PENDING") && !isSnoozed;
-  const isCompleted = item.status === "COMPLETED";
+    (normStatus === "DUE" || normStatus === "PENDING") && !isSnoozed;
+  const isCompleted = normStatus === "COMPLETED";
   const isRowDone = isCompleted || Boolean(isCompleting);
-  const isSkipped = item.status === "SKIPPED";
-  const isMissed = item.status === "MISSED";
+  const isSkipped = normStatus === "SKIPPED";
+  const isMissed = normStatus === "MISSED";
 
   const entityIcon = isMeasurement
     ? "Activity"

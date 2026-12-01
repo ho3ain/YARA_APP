@@ -294,6 +294,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => {
       paddingHorizontal: 8,
       paddingVertical: 6,
       width: "100%",
+      marginBottom: 6,
       shadowColor: "#0A2624",
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: isDark ? 0.3 : 0.1,

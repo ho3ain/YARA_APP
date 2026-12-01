@@ -220,13 +220,18 @@ export function TodayScreen() {
     }
   }, [actionFailure, completeMutation, skipMutation]);
 
+  const isOccurrenceDone = useCallback(
+    (status?: string | null) => status?.toUpperCase() === "COMPLETED",
+    [],
+  );
+
   const handleComplete = useCallback(
     (id: string) => {
       // Guard: already in progress or locked
       if (completingIdsRef.current.has(id)) return;
 
       const item = reminders.find((r) => r.occurrence_id === id);
-      if (!item || item.status === "COMPLETED") return;
+      if (!item || isOccurrenceDone(item.status)) return;
 
       if (item.reminder?.entity_type === "measurement_plan") {
         navigation.navigate(Routes.Today.MeasurementEntry, {
@@ -361,8 +366,8 @@ export function TodayScreen() {
     skipMutation.mutate({ id, reason });
   };
 
-  const pendingReminders = reminders.filter((r) => r.status !== "COMPLETED");
-  const completedReminders = reminders.filter((r) => r.status === "COMPLETED");
+  const pendingReminders = reminders.filter((r) => !isOccurrenceDone(r.status));
+  const completedReminders = reminders.filter((r) => isOccurrenceDone(r.status));
   const allDoneToday = reminders.length > 0 && pendingReminders.length === 0;
 
   const groupedPendingReminders = useMemo(() => {
@@ -613,7 +618,7 @@ export function TodayScreen() {
                     </View>
 
                     {group.items.map((r) => {
-                      const isCompleted = r.status === "COMPLETED";
+                      const isCompleted = isOccurrenceDone(r.status);
                       const isCompleting = Boolean(completingIds[r.occurrence_id]);
                       const isRowDone = isCompleted || isCompleting;
 
