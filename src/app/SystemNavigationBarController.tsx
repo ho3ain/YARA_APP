@@ -1,13 +1,15 @@
-import * as NavigationBar from "expo-navigation-bar";
-import { useEffect } from "react";
+import { NavigationBar } from "expo-navigation-bar";
+import React, { useEffect, useState } from "react";
 import { Appearance, AppState, Platform } from "react-native";
 
 /**
  * Keeps the Android system navigation buttons (back / home / recents)
  * VISIBLE and properly contrast-styled on every screen.
- * On light backgrounds, button style is set to "dark" so buttons render in grey/dark ink.
+ * On light backgrounds, button style is set to "light" (dark content on light background).
  */
 export function SystemNavigationBarController() {
+  const [colorScheme, setColorScheme] = useState(Appearance.getColorScheme());
+
   useEffect(() => {
     if (Platform.OS !== "android") {
       return;
@@ -15,12 +17,16 @@ export function SystemNavigationBarController() {
 
     let isMounted = true;
 
-    async function configureNavigationBar() {
+    function configureNavigationBar() {
       try {
         const isDark = Appearance.getColorScheme() === "dark";
-        await NavigationBar.setVisibilityAsync("visible");
-        await NavigationBar.setButtonStyleAsync(isDark ? "light" : "dark");
-        await NavigationBar.setBackgroundColorAsync(isDark ? "#121212" : "#F6F5F0");
+        setColorScheme(Appearance.getColorScheme());
+        if (typeof NavigationBar.setHidden === "function") {
+          NavigationBar.setHidden(false);
+        }
+        if (typeof NavigationBar.setStyle === "function") {
+          NavigationBar.setStyle(isDark ? "dark" : "light");
+        }
       } catch {
         // Some Android builds may ignore navigation bar visibility/color changes.
       }
@@ -47,5 +53,11 @@ export function SystemNavigationBarController() {
     };
   }, []);
 
-  return null;
+  if (Platform.OS !== "android") {
+    return null;
+  }
+
+  const isDark = colorScheme === "dark";
+
+  return <NavigationBar style={isDark ? "dark" : "light"} hidden={false} />;
 }
