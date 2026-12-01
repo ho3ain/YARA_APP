@@ -191,12 +191,11 @@ export function TodayScreen() {
     hasPatientContext,
   } = useTodayReminders(undefined, dateParam);
 
-  // Auto-sync and refetch whenever Today screen regains focus
+  // Auto-sync local store when Today screen regains focus
   useFocusEffect(
     useCallback(() => {
       void useLocalMedicationReminderStore.getState().hydrate();
-      void refetch();
-    }, [refetch]),
+    }, []),
   );
   // The +7d scheduling window: tomorrow's reminders get their device-local
   // notifications today, and foreground edges (permission flips, timezone

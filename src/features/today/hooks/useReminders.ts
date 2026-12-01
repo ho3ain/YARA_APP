@@ -241,6 +241,7 @@ export function useTodayReminders(patientId?: string, date?: string) {
       return data;
     },
     enabled: hasPatientContext,
+    staleTime: 30_000,
   });
 
   const localOccurrences = useMemo(() => {
@@ -261,12 +262,13 @@ export function useTodayReminders(patientId?: string, date?: string) {
   // `enabled` gate by design. Patient context is not a caller preference:
   // once the self profile is known absent, a manual retry can only repeat
   // the same deterministic 404 while local Today rows are already rendered.
+  const queryRefetch = query.refetch;
   const refetch = useCallback<typeof query.refetch>(
     (refetchOptions) => {
       if (!hasPatientContext) return Promise.resolve(query);
-      return query.refetch(refetchOptions);
+      return queryRefetch(refetchOptions);
     },
-    [hasPatientContext, query],
+    [hasPatientContext, queryRefetch],
   );
 
   return { ...query, data, hasPatientContext, refetch };
@@ -723,12 +725,13 @@ export function useNotificationWindowSync(patientId?: string) {
     });
   }, [queryClient, patientId]);
 
+  const queryRefetch = query.refetch;
   const refetch = useCallback<typeof query.refetch>(
     (refetchOptions) => {
       if (!hasPatientContext) return Promise.resolve(query);
-      return query.refetch(refetchOptions);
+      return queryRefetch(refetchOptions);
     },
-    [hasPatientContext, query],
+    [hasPatientContext, queryRefetch],
   );
 
   return { ...query, refetch };

@@ -51,13 +51,15 @@ export function TodayHeader({
   const band = theme.colors.header.secondary;
 
   const { data: unreadCount = 0, refetch } = useUnreadCount();
+  const refetchRef = React.useRef(refetch);
+  refetchRef.current = refetch;
 
   // Refresh unread count strictly when the screen comes into focus.
   // This explicitly prevents socket polling overhead, executing safe V1 contract logic.
   useFocusEffect(
     React.useCallback(() => {
-      refetch();
-    }, [refetch]),
+      void refetchRef.current();
+    }, []),
   );
 
   const hasStreak = streak.state === "ready" && streak.value > 0;

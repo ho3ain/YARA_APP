@@ -6,7 +6,7 @@
  * honestly. Queries are gated on the PATIENT role because the commerce/support
  * endpoints are `@Roles(PATIENT)`; another role must not trigger a 403 loop.
  */
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { consultationKeys } from "@/src/features/consultation/hooks/queryKeys";
@@ -149,16 +149,24 @@ export function useServiceHubData(): ServiceHubData {
   });
   // Tab navigators keep screens mounted. Returning from chat/checkout must
   // refresh the resume state, not leave a stale pending card on screen.
-  const refetchCases = caseList.refetch;
-  const refetchSubscription = subscription.refetch;
-  const refetchEntitlements = entitlements.refetch;
+  const refetchActionsRef = useRef({
+    refetchCases: caseList.refetch,
+    refetchSubscription: subscription.refetch,
+    refetchEntitlements: entitlements.refetch,
+  });
+  refetchActionsRef.current = {
+    refetchCases: caseList.refetch,
+    refetchSubscription: subscription.refetch,
+    refetchEntitlements: entitlements.refetch,
+  };
+
   useFocusEffect(
     useCallback(() => {
       if (!isPatient) return;
-      void refetchCases();
-      void refetchSubscription();
-      void refetchEntitlements();
-    }, [isPatient, refetchCases, refetchSubscription, refetchEntitlements]),
+      void refetchActionsRef.current.refetchCases();
+      void refetchActionsRef.current.refetchSubscription();
+      void refetchActionsRef.current.refetchEntitlements();
+    }, [isPatient]),
   );
 
   const unread = useUnreadCount();
