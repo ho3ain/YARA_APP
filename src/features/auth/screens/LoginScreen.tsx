@@ -5,6 +5,7 @@ import React, { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppText } from "@/src/components/ui/AppText";
+import { YaraLogo } from "@/src/components/brand/YaraLogo";
 import { Button } from "@/src/components/ui/Button";
 import { CodeInput } from "@/src/components/ui/CodeInput";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
@@ -207,8 +208,13 @@ export function LoginScreen() {
   return (
     <Screen scrollable keyboardAvoiding>
       <View style={styles.header}>
+        <YaraLogo
+          variant="primary-horizontal"
+          width={150}
+          style={styles.logo}
+        />
         <AppText variant="displayMd" color="primary" align="center">
-          به سلامت خوش آمدید
+          به یارا خوش آمدید
         </AppText>
         <Spacer size={8} />
         <AppText variant="bodyMd" color="secondary" align="center">
@@ -346,6 +352,9 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     header: {
       alignItems: "center",
       paddingTop: theme.spacing.xl,
+    },
+    logo: {
+      marginBottom: theme.spacing.lg,
     },
   });
 }

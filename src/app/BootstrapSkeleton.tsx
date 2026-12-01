@@ -10,28 +10,46 @@ import {
 import { Screen } from "@/src/components/layout/Screen";
 import { WaveHeader } from "@/src/components/ui/WaveHeader";
 import { AppText } from "@/src/components/ui/AppText";
+import { YaraLogo } from "@/src/components/brand/YaraLogo";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 export function BootstrapSkeleton() {
   const theme = useAppTheme();
 
   const pulse = useRef(new Animated.Value(1)).current;
+  const glow = useRef(new Animated.Value(0.2)).current;
 
   useEffect(() => {
     const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1.07,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 1400,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(pulse, {
+            toValue: 1.08,
+            duration: 1400,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulse, {
+            toValue: 1,
+            duration: 1400,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(glow, {
+            toValue: 0.45,
+            duration: 1400,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(glow, {
+            toValue: 0.2,
+            duration: 1400,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
       ]),
     );
 
@@ -40,8 +58,9 @@ export function BootstrapSkeleton() {
     return () => {
       animation.stop();
       pulse.stopAnimation();
+      glow.stopAnimation();
     };
-  }, [pulse]);
+  }, [pulse, glow]);
 
   const styles = createStyles(theme);
 
@@ -55,21 +74,37 @@ export function BootstrapSkeleton() {
       >
         <WaveHeader tone="secondary" variant="flat" corners="flare">
           <View style={styles.header}>
-            <View style={styles.brandMark}>
+            <View style={styles.brandMarkContainer}>
+              <Animated.View
+                style={[
+                  styles.brandGlow,
+                  {
+                    transform: [{ scale: pulse }],
+                    opacity: glow,
+                  },
+                ]}
+              />
               <Animated.View
                 style={[
                   styles.brandMarkInner,
                   { transform: [{ scale: pulse }] },
                 ]}
               >
-                <View style={styles.brandMarkCore} />
+                <YaraLogo
+                  variant="symbol-primary"
+                  width={52}
+                  height={44}
+                  accessibilityLabel="نماد یارا"
+                />
               </Animated.View>
             </View>
 
             <AppText
-              variant="bodyMd"
-              color="secondary"
+              variant="headingSm"
+              weight="bold"
+              color="primary"
               align="center"
+              style={styles.brandTitle}
             >
               یارا
             </AppText>
@@ -86,14 +121,15 @@ export function BootstrapSkeleton() {
 
           <AppText
             variant="bodyMd"
-            color="secondary"
+            weight="medium"
+            color="primary"
             align="center"
           >
             در حال آماده‌سازی یارا...
           </AppText>
 
           <AppText
-            variant="bodyMd"
+            variant="captionMd"
             color="secondary"
             align="center"
           >
@@ -104,11 +140,12 @@ export function BootstrapSkeleton() {
         <View style={styles.footer}>
           <View style={styles.footerLine} />
           <AppText
-            variant="bodyMd"
-            color="secondary"
+            variant="captionSm"
+            weight="medium"
+            color="tertiary"
             align="center"
           >
-            همراه شما، برای زندگی سالم‌تر
+            همراه در مسیر سلامت
           </AppText>
         </View>
       </View>
@@ -124,55 +161,60 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     header: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing["5xl"],
-      gap: theme.spacing.md,
+      paddingVertical: theme.spacing["3xl"],
+      gap: theme.spacing.sm,
     },
-    brandMark: {
+    brandMarkContainer: {
+      width: 88,
+      height: 88,
+      alignItems: "center",
+      justifyContent: "center",
+      position: "relative",
+    },
+    brandGlow: {
+      position: "absolute",
+      width: 84,
+      height: 84,
+      borderRadius: 42,
+      backgroundColor: theme.colors.action.primary,
+    },
+    brandMarkInner: {
       width: 76,
       height: 76,
       borderRadius: 38,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
+      backgroundColor: "#FFFFFF",
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 10,
+      elevation: 3,
     },
-    brandMarkInner: {
-      width: 54,
-      height: 54,
-      borderRadius: 27,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.colors.action.primary,
-      opacity: 0.18,
-    },
-    brandMarkCore: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: theme.colors.action.primary,
-      opacity: 1,
+    brandTitle: {
+      letterSpacing: 0.5,
     },
     content: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: theme.spacing.xxl,
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
     loadingIndicator: {
-      marginBottom: theme.spacing.lg,
+      marginBottom: theme.spacing.md,
     },
     footer: {
       alignItems: "center",
       paddingHorizontal: theme.spacing.lg,
-      paddingBottom: theme.spacing["5xl"],
-      gap: theme.spacing.lg,
+      paddingBottom: theme.spacing["3xl"],
+      gap: theme.spacing.md,
     },
     footerLine: {
-      width: 36,
+      width: 32,
       height: 3,
       borderRadius: 2,
       backgroundColor: theme.colors.action.primary,
-      opacity: 0.35,
+      opacity: 0.25,
     },
   });

@@ -1,0 +1,31 @@
+{
+  "brand": "یارا | YARA",
+  "tagline": "همراه در مسیر سلامت",
+  "tagline_en": "Together on the path of health",
+  "colors": {
+    "deepTeal": {
+      "name": "Deep Teal / Ocean Navy",
+      "hex": "#084051",
+      "rgb": "rgb(8, 64, 81)",
+      "usage": "Primary brand text, right wing/body of symbol, app icon gradient background"
+    },
+    "primaryTeal": {
+      "name": "Primary Vibrant Teal",
+      "hex": "#0E7F8A",
+      "rgb": "rgb(14, 127, 138)",
+      "usage": "Left wing of symbol, primary buttons, accents"
+    },
+    "softAqua": {
+      "name": "Soft Aqua / Mint Highlight",
+      "hex": "#AAD7D7",
+      "rgb": "rgb(170, 215, 215)",
+      "usage": "App icon secondary highlight, subtle badges"
+    },
+    "iceBlue": {
+      "name": "Ice Blue Tint",
+      "hex": "#E0E6F0",
+      "rgb": "rgb(224, 230, 240)",
+      "usage": "Soft background surfaces, border accents"
+    }
+  }
+}
