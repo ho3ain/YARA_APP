@@ -4,7 +4,7 @@
  *
  * Used by BOTH:
  *   - useAppBootstrap (session restore at app launch)
- *   - LoginScreen (fresh login: phone/OTP verify and dev-login)
+ *   - LoginScreen (fresh login: phone/OTP verify)
  *
  * This keeps restore and fresh-login behavior identical:
  *   accountInfo + onboardingCompleted come from the user object, and a

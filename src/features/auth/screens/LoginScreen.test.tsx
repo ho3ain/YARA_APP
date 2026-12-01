@@ -56,7 +56,6 @@ jest.mock("@/src/app/bootstrap/hydrateAccount", () => ({
 
 jest.mock("@/src/lib/api/endpoints/auth", () => ({
   authApi: {
-    devLogin: jest.fn(),
     requestOtp: jest.fn(),
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),

@@ -22,7 +22,6 @@ import type { AuthStackParamList } from "@/src/navigation/types";
 import type { LoginResponse } from "../types/auth.types";
 import { useRequestOtp } from "../hooks/useRequestOtp";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
-import { useDevLogin } from "../hooks/useDevLogin";
 import { AuthFooterLink } from "../components/AuthFooterLink";
 import {
   authErrorToMessage,
@@ -187,21 +186,6 @@ export function LoginScreen() {
     verifyOtpMut.mutate({ phone: normalizePhone(phone), code: otp });
   }, [otp, otpComplete, phone, verifyOtpMut]);
 
-  const devLoginMut = useDevLogin({
-    onSuccess: (data) => {
-      void handleLoginSuccess(data);
-    },
-    onError: (err) => {
-      // __DEV__-only flow; the log must still stay free of payload contents.
-      console.warn("DEV LOGIN FAILED");
-      handleApiError(err);
-    }
-  });
-
-  const handleDevSkip = useCallback(() => {
-    devLoginMut.mutate();
-  }, [devLoginMut]);
-
   const verifying = verifyOtpMut.isPending;
   const requesting = requestOtpMut.isPending;
 
@@ -258,19 +242,6 @@ export function LoginScreen() {
             fullWidth
             size="lg"
           />
-          {__DEV__ && (
-            <>
-              <Spacer size={16} />
-              <Button
-                title="Skip for Development"
-                onPress={handleDevSkip}
-                variant="outline"
-                loading={devLoginMut.isPending}
-                fullWidth
-                size="lg"
-              />
-            </>
-          )}
           <Spacer size={24} />
           <AuthFooterLink
             prompt="حساب ندارید؟"

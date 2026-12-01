@@ -39,7 +39,6 @@ jest.mock("@react-navigation/native", () => ({
 
 jest.mock("@/src/lib/api/endpoints/auth", () => ({
   authApi: {
-    devLogin: jest.fn(),
     requestOtp: jest.fn(),
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),

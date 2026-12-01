@@ -38,7 +38,6 @@ jest.mock("react-native-toast-message", () => ({
 
 jest.mock("@/src/lib/api/endpoints/auth", () => ({
   authApi: {
-    devLogin: jest.fn(),
     requestOtp: jest.fn(),
     verifyOtp: jest.fn(),
     registerPatient: jest.fn(),
