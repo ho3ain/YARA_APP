@@ -61,6 +61,7 @@ jest.mock("@/src/lib/settings/notificationChannel", () => ({
 }));
 jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
   loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestNotificationPermission }),
+  areLocalNotificationsActive: () => false,
 }));
 
 jest.mock("@react-native-community/netinfo", () => ({

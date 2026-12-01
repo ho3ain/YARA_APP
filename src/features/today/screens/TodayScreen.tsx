@@ -18,7 +18,7 @@ import {
   LayoutAnimation,
 } from "react-native";
 
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TodayStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
@@ -42,6 +42,7 @@ import {
   type RevealDirection,
 } from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
+import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 
 import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
@@ -189,6 +190,14 @@ export function TodayScreen() {
     isRefetching,
     hasPatientContext,
   } = useTodayReminders(undefined, dateParam);
+
+  // Auto-sync and refetch whenever Today screen regains focus
+  useFocusEffect(
+    useCallback(() => {
+      void useLocalMedicationReminderStore.getState().hydrate();
+      void refetch();
+    }, [refetch]),
+  );
   // The +7d scheduling window: tomorrow's reminders get their device-local
   // notifications today, and foreground edges (permission flips, timezone
   // moves) re-reconcile. Mounted here — Today is the authenticated surface
@@ -566,60 +575,7 @@ export function TodayScreen() {
               renderEmptyState()
             ) : (
               <>
-                {completedReminders.length > 0 && (
-                  <View style={styles.completedSection}>
-                    <Pressable
-                      style={styles.completedHeader}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        showCompleted
-                          ? "بستن فهرست انجام‌شده‌ها"
-                          : "نمایش فهرست انجام‌شده‌ها"
-                      }
-                      onPress={() => setShowCompleted(!showCompleted)}
-                    >
-                      <AppText variant="bodyMd" color="secondary">
-                        موارد انجام شده (
-                        {toPersianDigits(completedReminders.length)})
-                      </AppText>
-                      <AppIcon
-                        name={showCompleted ? "ChevronUp" : "ChevronDown"}
-                        size={20}
-                        color={theme.colors.text.secondary}
-                      />
-                    </Pressable>
-
-                    {showCompleted &&
-                      completedReminders.map((r) => (
-                        <View
-                          key={`completed-row-${r.occurrence_id}`}
-                          style={styles.medicationRowContainer}
-                        >
-                          <View style={styles.medicationCardWrapper}>
-                            <ReminderTimelineItem
-                              item={r}
-                              hideTime={true}
-                              onPress={() =>
-                                navigation.navigate(Routes.Today.ReminderDetail, {
-                                  occurrenceId: r.occurrence_id,
-                                })
-                              }
-                              syncState={syncStateFor(r.occurrence_id)}
-                            />
-                          </View>
-                          <View
-                            style={[
-                              styles.quickCircleBtn,
-                              styles.quickCircleCompleted,
-                            ]}
-                          >
-                            <AppIcon name="Check" size={20} color="#FFFFFF" />
-                          </View>
-                        </View>
-                      ))}
-                  </View>
-                )}
-
+                {/* 1. All Upcoming Task Groups */}
                 {groupedPendingReminders.map((group) => (
                   <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
                     {/* Clean black time section label, no icon, no background */}
@@ -718,6 +674,79 @@ export function TodayScreen() {
                     })}
                   </View>
                 ))}
+
+                {/* 2. Resolved Tasks Accordion (Located beneath all upcoming task groups) */}
+                {completedReminders.length > 0 && (
+                  <View style={styles.completedSection} testID="today-resolved-tasks-section">
+                    <Pressable
+                      style={styles.completedHeader}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showCompleted
+                          ? "بستن فهرست کارهای انجام‌شده"
+                          : "نمایش فهرست کارهای انجام‌شده"
+                      }
+                      onPress={() => {
+                        try {
+                          LayoutAnimation.configureNext(
+                            LayoutAnimation.Presets.easeInEaseOut,
+                          );
+                        } catch {
+                          // LayoutAnimation fallback
+                        }
+                        setShowCompleted(!showCompleted);
+                      }}
+                    >
+                      <View style={styles.resolvedHeaderTitleRow}>
+                        <AppText variant="bodyMd" weight="bold" color="primary">
+                          کارهای انجام‌شده
+                        </AppText>
+                        <View style={styles.resolvedCountBadge}>
+                          <AppText variant="captionSm" weight="bold" style={styles.resolvedCountText}>
+                            {toPersianDigits(completedReminders.length)}
+                          </AppText>
+                        </View>
+                      </View>
+                      <AppIcon
+                        name={showCompleted ? "ChevronUp" : "ChevronDown"}
+                        size={20}
+                        color={theme.colors.text.secondary}
+                      />
+                    </Pressable>
+
+                    {showCompleted && (
+                      <View style={styles.completedList}>
+                        {completedReminders.map((r) => (
+                          <View
+                            key={`completed-row-${r.occurrence_id}`}
+                            style={styles.medicationRowContainer}
+                          >
+                            <View style={styles.medicationCardWrapper}>
+                              <ReminderTimelineItem
+                                item={r}
+                                hideTime={true}
+                                onPress={() =>
+                                  navigation.navigate(Routes.Today.ReminderDetail, {
+                                    occurrenceId: r.occurrence_id,
+                                  })
+                                }
+                                syncState={syncStateFor(r.occurrence_id)}
+                              />
+                            </View>
+                            <View
+                              style={[
+                                styles.quickCircleBtn,
+                                styles.quickCircleCompleted,
+                              ]}
+                            >
+                              <AppIcon name="Check" size={20} color="#FFFFFF" />
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                )}
               </>
             )}
 
@@ -771,12 +800,39 @@ const createStyles = (theme: AppTheme) =>
       paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
     },
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
-    completedSection: { marginBottom: theme.spacing.lg },
+    completedSection: {
+      marginTop: theme.spacing.md,
+      marginBottom: theme.spacing.lg,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
+    },
     completedHeader: {
       flexDirection: "row-reverse",
+      alignItems: "center",
       justifyContent: "space-between",
       paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md,
+    },
+    resolvedHeaderTitleRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    resolvedCountBadge: {
+      backgroundColor: theme.colors.status.success + "20",
       paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: theme.radius.full,
+    },
+    resolvedCountText: {
+      color: theme.colors.status.success,
+    },
+    completedList: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingBottom: theme.spacing.sm,
     },
     offlineBanner: {
       paddingVertical: theme.spacing.sm,

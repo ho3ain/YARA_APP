@@ -87,12 +87,12 @@ export function ReminderOccurrenceDetailScreen() {
   const localOccurrence = parseLocalOccurrenceId(occurrenceId);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
-    ownerUserId && localOccurrence
-      ? state.records.find(
-          (record) =>
-            record.ownerUserId === ownerUserId &&
-            record.localId === localOccurrence.localId,
-        )
+    ownerUserId
+      ? state.records.find((record) => {
+          if (record.ownerUserId !== ownerUserId) return false;
+          if (localOccurrence && record.localId === localOccurrence.localId) return true;
+          return false;
+        })
       : undefined,
   );
 
@@ -110,10 +110,34 @@ export function ReminderOccurrenceDetailScreen() {
   const { data: reminders } = useTodayReminders(patientId, localDateParam);
   const occurrence = reminders?.find((r) => r.occurrence_id === occurrenceId);
 
+  // If localRecord wasn't found by occurrenceId, check against occurrence reminder IDs
+  const resolvedLocalRecord = useLocalMedicationReminderStore((state) => {
+    if (localRecord) return localRecord;
+    if (!ownerUserId || !occurrence) return undefined;
+    const entityId = occurrence.reminder?.entity_id ?? occurrence.reminder_id;
+    const pmId =
+      occurrence.reminder?.patient_medication_id ??
+      occurrence.reminder?.entity?.patient_medication_id ??
+      occurrence.reminder?.metadata?.patient_medication_id;
+    return state.records.find((record) => {
+      if (record.ownerUserId !== ownerUserId) return false;
+      if (record.localId === entityId || record.server?.planId === entityId) return true;
+      if (
+        pmId &&
+        (record.server?.patientMedicationId === pmId ||
+          (record.submission?.patientMedication as { patient_medication_id?: string } | undefined)?.patient_medication_id === pmId)
+      ) {
+        return true;
+      }
+      return false;
+    });
+  });
+
   // Management & Inventory state
+  const effectiveRecord = localRecord ?? resolvedLocalRecord;
   const management =
-    localRecord && localRecord.submission?.patientMedication
-      ? getLocalMedicationManagement(localRecord)
+    effectiveRecord && (effectiveRecord.submission?.patientMedication || effectiveRecord.draft?.medication)
+      ? getLocalMedicationManagement(effectiveRecord)
       : undefined;
   const inventoryState = management?.inventory;
 
@@ -230,15 +254,28 @@ export function ReminderOccurrenceDetailScreen() {
     if (isSymptom) return occurrence.reminder?.metadata?.title || "بررسی علائم";
 
     const candidates = [
-      localRecord?.medicationName,
-      localRecord?.draft?.medication?.medicationName,
-      localRecord?.submission?.patientMedication?.custom_name,
+      effectiveRecord?.medicationName,
+      effectiveRecord?.draft?.medication?.medicationName,
+      effectiveRecord?.submission?.patientMedication?.custom_name,
       occurrence.reminder?.entity?.custom_name,
       occurrence.reminder?.entity?.medication?.name,
+      occurrence.reminder?.entity?.name,
+      occurrence.reminder?.entity?.patient_medication?.custom_name,
+      occurrence.reminder?.entity?.patient_medication?.medication?.name,
+      occurrence.reminder?.patient_medication?.custom_name,
+      occurrence.reminder?.patient_medication?.medication?.name,
       occurrence.reminder?.metadata?.medication_name,
       occurrence.reminder?.metadata?.custom_name,
       occurrence.reminder?.metadata?.title,
+      occurrence.reminder?.schedule_config?.metadata?.medication_name,
+      occurrence.reminder?.schedule_config?.metadata?.custom_name,
+      occurrence.reminder?.schedule_config?.metadata?.title,
+      occurrence.reminder?.medication?.name,
+      occurrence.reminder?.medication_name,
+      occurrence.reminder?.custom_name,
+      occurrence.reminder?.title,
       (occurrence.reminder?.entity as { name?: string } | undefined)?.name,
+      (occurrence as { title?: string }).title,
     ];
 
     for (const c of candidates) {
@@ -253,24 +290,30 @@ export function ReminderOccurrenceDetailScreen() {
 
   const appearanceIcon =
     management?.appearanceIcon ||
-    localRecord?.submission?.patientMedication?.appearance_icon ||
+    effectiveRecord?.submission?.patientMedication?.appearance_icon ||
     (occurrence.reminder?.metadata?.appearance_icon as string | undefined) ||
-    occurrence.reminder?.entity?.appearance_icon;
+    occurrence.reminder?.entity?.appearance_icon ||
+    occurrence.reminder?.patient_medication?.appearance_icon ||
+    occurrence.reminder?.entity?.patient_medication?.appearance_icon ||
+    occurrence.reminder?.schedule_config?.metadata?.appearance_icon;
 
   const appearanceColor =
     management?.appearanceColor ||
-    localRecord?.submission?.patientMedication?.appearance_color ||
+    effectiveRecord?.submission?.patientMedication?.appearance_color ||
     (occurrence.reminder?.metadata?.appearance_color as string | undefined) ||
-    occurrence.reminder?.entity?.appearance_color;
+    occurrence.reminder?.entity?.appearance_color ||
+    occurrence.reminder?.patient_medication?.appearance_color ||
+    occurrence.reminder?.entity?.patient_medication?.appearance_color ||
+    occurrence.reminder?.schedule_config?.metadata?.appearance_color;
 
   const genericName =
     occurrence.reminder?.entity?.medication?.generic_name ||
-    localRecord?.genericName;
+    effectiveRecord?.genericName;
 
   const dosageForm =
     occurrence.reminder?.entity?.medication?.dosage_form ||
     occurrence.reminder?.metadata?.dosage_form ||
-    localRecord?.draft?.medication?.dosageForm;
+    effectiveRecord?.draft?.medication?.dosageForm;
 
   const isInjectable =
     !isMeasurement &&

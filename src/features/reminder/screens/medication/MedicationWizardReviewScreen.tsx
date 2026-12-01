@@ -17,6 +17,9 @@ import {
 import { Routes } from "@/src/navigation";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { AppTheme } from "@/src/theme/types";
+import { queryClient } from "@/src/app/queryClient";
+import { reminderKeys } from "@/src/features/today/hooks/useReminders";
+import { medicationKeys } from "@/src/features/treatment/hooks/useMedications";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import {
@@ -300,6 +303,14 @@ export function MedicationWizardReviewScreen() {
       // The helper persists its own honest failure state.
     }
 
+    // Invalidate queries so Today and Treatment screens update immediately without manual pull-to-refresh
+    void queryClient?.invalidateQueries({ queryKey: reminderKeys.all });
+    void queryClient?.invalidateQueries({ queryKey: reminderKeys.todays() });
+    void queryClient?.invalidateQueries({ queryKey: medicationKeys.all });
+    void queryClient?.invalidateQueries({ queryKey: ["medications"] });
+    void queryClient?.invalidateQueries({ queryKey: ["medication-plans"] });
+    void queryClient?.invalidateQueries({ queryKey: ["treatment"] });
+
     let syncState = record.syncState;
     if (netInfo.isConnected !== false) {
       const outcome = await syncLocalMedicationReminder(
@@ -308,6 +319,12 @@ export function MedicationWizardReviewScreen() {
         { force: true },
       ).catch(() => null);
       if (outcome) syncState = outcome.state;
+      void queryClient?.invalidateQueries({ queryKey: reminderKeys.all });
+      void queryClient?.invalidateQueries({ queryKey: reminderKeys.todays() });
+      void queryClient?.invalidateQueries({ queryKey: medicationKeys.all });
+      void queryClient?.invalidateQueries({ queryKey: ["medications"] });
+      void queryClient?.invalidateQueries({ queryKey: ["medication-plans"] });
+      void queryClient?.invalidateQueries({ queryKey: ["treatment"] });
     }
 
     if (syncState === "synced") {

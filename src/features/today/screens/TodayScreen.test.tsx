@@ -266,7 +266,7 @@ describe("screen states", () => {
     renderToday();
     expect(screen.getByText("همهٔ کارهای امروز انجام شد")).toBeTruthy();
     expect(screen.getByText(/۲ مورد انجام شد/)).toBeTruthy();
-    expect(screen.getByText(/موارد انجام شده \(۲\)/)).toBeTruthy();
+    expect(screen.getByText("کارهای انجام‌شده")).toBeTruthy();
   });
 });
 

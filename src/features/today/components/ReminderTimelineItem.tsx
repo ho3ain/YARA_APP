@@ -66,16 +66,29 @@ export function ReminderTimelineItem({
     (state) => state.server.recorded_time_policy,
   );
 
-  // Lookup local record if available to check inventory
+  // Lookup local record if available to check inventory and metadata
   const localOccurrence = parseLocalOccurrenceId(item.occurrence_id);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
-    ownerUserId && localOccurrence
-      ? state.records.find(
-          (record) =>
-            record.ownerUserId === ownerUserId &&
-            record.localId === localOccurrence.localId,
-        )
+    ownerUserId
+      ? state.records.find((record) => {
+          if (record.ownerUserId !== ownerUserId) return false;
+          if (localOccurrence && record.localId === localOccurrence.localId) return true;
+          const entityId = item.reminder?.entity_id ?? item.reminder_id;
+          if (record.localId === entityId || record.server?.planId === entityId) return true;
+          const pmId =
+            item.reminder?.patient_medication_id ??
+            item.reminder?.entity?.patient_medication_id ??
+            item.reminder?.metadata?.patient_medication_id;
+          if (
+            pmId &&
+            (record.server?.patientMedicationId === pmId ||
+              (record.submission?.patientMedication as { patient_medication_id?: string } | undefined)?.patient_medication_id === pmId)
+          ) {
+            return true;
+          }
+          return false;
+        })
       : undefined,
   );
   const management = localRecord
@@ -116,10 +129,23 @@ export function ReminderTimelineItem({
       localRecord?.submission?.patientMedication?.custom_name,
       item.reminder?.entity?.custom_name,
       item.reminder?.entity?.medication?.name,
+      item.reminder?.entity?.name,
+      item.reminder?.entity?.patient_medication?.custom_name,
+      item.reminder?.entity?.patient_medication?.medication?.name,
+      item.reminder?.patient_medication?.custom_name,
+      item.reminder?.patient_medication?.medication?.name,
       item.reminder?.metadata?.medication_name,
       item.reminder?.metadata?.custom_name,
       item.reminder?.metadata?.title,
+      item.reminder?.schedule_config?.metadata?.medication_name,
+      item.reminder?.schedule_config?.metadata?.custom_name,
+      item.reminder?.schedule_config?.metadata?.title,
+      item.reminder?.medication?.name,
+      item.reminder?.medication_name,
+      item.reminder?.custom_name,
+      item.reminder?.title,
       (item.reminder?.entity as { name?: string } | undefined)?.name,
+      (item as { title?: string }).title,
     ];
 
     for (const c of candidates) {
@@ -136,13 +162,19 @@ export function ReminderTimelineItem({
     management?.appearanceIcon ||
     localRecord?.submission?.patientMedication?.appearance_icon ||
     (item.reminder?.metadata?.appearance_icon as string | undefined) ||
-    item.reminder?.entity?.appearance_icon;
+    item.reminder?.entity?.appearance_icon ||
+    item.reminder?.patient_medication?.appearance_icon ||
+    item.reminder?.entity?.patient_medication?.appearance_icon ||
+    item.reminder?.schedule_config?.metadata?.appearance_icon;
 
   const appearanceColor =
     management?.appearanceColor ||
     localRecord?.submission?.patientMedication?.appearance_color ||
     (item.reminder?.metadata?.appearance_color as string | undefined) ||
-    item.reminder?.entity?.appearance_color;
+    item.reminder?.entity?.appearance_color ||
+    item.reminder?.patient_medication?.appearance_color ||
+    item.reminder?.entity?.patient_medication?.appearance_color ||
+    item.reminder?.schedule_config?.metadata?.appearance_color;
 
   const dosageForm =
     item.reminder?.entity?.medication?.dosage_form ||

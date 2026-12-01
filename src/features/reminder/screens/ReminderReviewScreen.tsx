@@ -18,6 +18,8 @@ import { planSubmitError } from "@/src/features/treatment/utils/planSubmitErrors
 import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
+import { queryClient } from "@/src/app/queryClient";
+import { reminderKeys } from "@/src/features/today/hooks/useReminders";
 import { buildMeasurementPlanPayload } from "../engine/measurementPlanPayload";
 import { buildReminderSummary } from "../engine/reminderSummary";
 import { validateReminderDraft } from "../engine/reminderValidation";
@@ -219,6 +221,14 @@ export function ReminderReviewScreen() {
         setSubmitError("برای ثبت، مراحل قبلی را کامل کنید.");
         return;
       }
+
+      // Invalidate queries so Today and Treatment screens update immediately without pull-to-refresh
+      void queryClient?.invalidateQueries({ queryKey: reminderKeys.all });
+      void queryClient?.invalidateQueries({ queryKey: reminderKeys.todays() });
+      void queryClient?.invalidateQueries({ queryKey: ["treatment"] });
+      void queryClient?.invalidateQueries({ queryKey: ["measurements"] });
+      void queryClient?.invalidateQueries({ queryKey: ["activities"] });
+      void queryClient?.invalidateQueries({ queryKey: ["symptoms"] });
 
       // P2-16/P3-17 — confirmation-class tactile at the meaningful-completion
       // boundary (real backend success; the visual toast stays primary).

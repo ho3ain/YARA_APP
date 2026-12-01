@@ -10,7 +10,10 @@ const mockMood = jest.fn().mockResolvedValue({});
 const mockPermission = jest.fn();
 const mockRequestPermission = jest.fn();
 jest.mock("@/src/lib/settings/notificationChannel", () => ({ readNotificationPermission: () => mockPermission() }));
-jest.mock("@/src/lib/settings/notificationsRuntime", () => ({ loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestPermission }) }));
+jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
+  loadNotificationsModule: () => ({ requestPermissionsAsync: mockRequestPermission }),
+  areLocalNotificationsActive: () => false,
+}));
 beforeEach(() => { mockMeasurement.mockClear(); mockActivity.mockClear(); mockMood.mockClear(); mockPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true }); mockRequestPermission.mockReset(); });
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), createNavigationContainerRef: () => ({ isReady: () => false }) }));

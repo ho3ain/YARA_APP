@@ -297,7 +297,6 @@ export function PersianWeekCalendar({
   const [isTransitioning, setIsTransitioning] = useState(false);
   const isTransitioningRef = useRef(false);
   const isCommittingRef = useRef(false);
-  const isDraggingRef = useRef(false);
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousWidthRef = useRef(0);
 
@@ -385,7 +384,6 @@ export function PersianWeekCalendar({
     }
 
     previousWidthRef.current = width;
-    isDraggingRef.current = false;
 
     listRef.current.scrollToOffset({
       offset: width * CENTRE_PAGE,
@@ -451,7 +449,6 @@ export function PersianWeekCalendar({
     ) => {
       if (width <= 0) {
         clearTransitionLock();
-        isDraggingRef.current = false;
         return;
       }
 
@@ -469,8 +466,6 @@ export function PersianWeekCalendar({
           Math.round(rawPage),
         ),
       );
-
-      isDraggingRef.current = false;
 
       // Page 0: Exactly 1 week backward (-7 days)
       if (page === 0) {
@@ -497,9 +492,7 @@ export function PersianWeekCalendar({
   );
 
   const handleScrollBeginDrag = useCallback(() => {
-    if (!isTransitioningRef.current && !isCommittingRef.current) {
-      isDraggingRef.current = true;
-    }
+    // No-op or lock clearing if needed
   }, []);
 
   /* ------------------------------------------------------------------------ */
@@ -524,7 +517,6 @@ export function PersianWeekCalendar({
     }
     setViewingWeekStart(startOfWeek(today));
     clearTransitionLock();
-    isDraggingRef.current = false;
     isCommittingRef.current = false;
 
     onGoToToday();

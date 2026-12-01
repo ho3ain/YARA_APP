@@ -35,7 +35,8 @@ function occurrenceForRecord(
     null;
   const customName =
     record.submission.patientMedication?.custom_name ??
-    (record.draft.medication?.isCustom ? record.medicationName : undefined);
+    record.medicationName ??
+    record.draft.medication?.medicationName;
 
   const key = dueAt.toISOString();
   const action = record.occurrenceActions[key];
