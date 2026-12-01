@@ -16,6 +16,8 @@ import {
   RefreshControl,
   Pressable,
   LayoutAnimation,
+  Animated,
+  Easing,
 } from "react-native";
 
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
@@ -108,6 +110,30 @@ export function TodayScreen() {
 
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showCompleted, setShowCompleted] = useState(true);
+  const chevronAnim = useRef(new Animated.Value(1)).current;
+
+  const toggleCompleted = useCallback(() => {
+    const nextState = !showCompleted;
+    try {
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(
+          280,
+          LayoutAnimation.Types.easeInEaseOut,
+          LayoutAnimation.Properties.opacity,
+        ),
+      );
+    } catch {
+      // LayoutAnimation fallback
+    }
+    Animated.timing(chevronAnim, {
+      toValue: nextState ? 1 : 0,
+      duration: 250,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: true,
+    }).start();
+    setShowCompleted(nextState);
+  }, [showCompleted, chevronAnim]);
+
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore(
     (state) => state.server.recorded_time_policy,
@@ -269,6 +295,11 @@ export function TodayScreen() {
                 },
               },
             );
+            Animated.timing(chevronAnim, {
+              toValue: 1,
+              duration: 250,
+              useNativeDriver: true,
+            }).start();
             setShowCompleted(true);
           };
 
@@ -325,6 +356,11 @@ export function TodayScreen() {
             },
           },
         );
+        Animated.timing(chevronAnim, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: true,
+        }).start();
         setShowCompleted(true);
       };
 
@@ -711,16 +747,7 @@ export function TodayScreen() {
                           ? "بستن فهرست کارهای انجام‌شده"
                           : "نمایش فهرست کارهای انجام‌شده"
                       }
-                      onPress={() => {
-                        try {
-                          LayoutAnimation.configureNext(
-                            LayoutAnimation.Presets.easeInEaseOut,
-                          );
-                        } catch {
-                          // LayoutAnimation fallback
-                        }
-                        setShowCompleted(!showCompleted);
-                      }}
+                      onPress={toggleCompleted}
                     >
                       <View style={styles.resolvedHeaderTitleRow}>
                         <AppText variant="bodyMd" weight="bold" color="primary">
@@ -732,11 +759,24 @@ export function TodayScreen() {
                           </AppText>
                         </View>
                       </View>
-                      <AppIcon
-                        name={showCompleted ? "ChevronUp" : "ChevronDown"}
-                        size={20}
-                        color={theme.colors.text.secondary}
-                      />
+                      <Animated.View
+                        style={{
+                          transform: [
+                            {
+                              rotate: chevronAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: ["0deg", "180deg"],
+                              }),
+                            },
+                          ],
+                        }}
+                      >
+                        <AppIcon
+                          name="ChevronDown"
+                          size={20}
+                          color={theme.colors.text.secondary}
+                        />
+                      </Animated.View>
                     </Pressable>
 
                     {showCompleted && (

@@ -364,7 +364,8 @@ type OccurrenceActionOptions = {
 
 export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
   const queryClient = useQueryClient();
-  const { isConnected } = useNetInfo();
+  const netInfo = useNetInfo();
+  const isConnected = netInfo.isConnected !== false;
   const { addOperation } = useOfflineQueue();
 
   return useMutation({
@@ -442,7 +443,8 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
 
 export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
   const queryClient = useQueryClient();
-  const { isConnected } = useNetInfo();
+  const netInfo = useNetInfo();
+  const isConnected = netInfo.isConnected !== false;
   const { addOperation } = useOfflineQueue();
 
   return useMutation({
@@ -489,7 +491,8 @@ export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
 
 export function useUpdateOccurrence() {
   const queryClient = useQueryClient();
-  const { isConnected } = useNetInfo();
+  const netInfo = useNetInfo();
+  const isConnected = netInfo.isConnected !== false;
   const { addOperation } = useOfflineQueue();
 
   return useMutation({
@@ -548,23 +551,25 @@ export function useUpdateOccurrence() {
 
 export function useSnoozeOccurrence() {
   const queryClient = useQueryClient();
-  const { isConnected } = useNetInfo();
+  const netInfo = useNetInfo();
+  const isConnected = netInfo.isConnected !== false;
   const { addOperation } = useOfflineQueue();
 
   return useMutation({
     mutationFn: async ({
       id,
       minutes,
-      snoozeUntil,
     }: {
       id: string;
-      minutes: number;
-      snoozeUntil: Date;
+      minutes: SnoozeDurationMinutes;
     }) => {
+      const now = new Date();
+      const snoozeUntil = new Date(now.getTime() + minutes * 60 * 1000);
       const payload = {
         override_time: snoozeUntil.toISOString(),
         note: `به تعویق افتاده (${minutes} دقیقه)`,
       };
+
       if (isLocalOccurrenceId(id)) {
         await applyLocalOccurrenceAction(id, "edited", {
           overrideTime: payload.override_time,
@@ -572,6 +577,7 @@ export function useSnoozeOccurrence() {
         });
         return;
       }
+
       const idempotencyKey = uuidv4();
       if (!isConnected) {
         addOperation({
@@ -585,7 +591,9 @@ export function useSnoozeOccurrence() {
       }
       return reminderApi.updateOccurrence(id, payload, idempotencyKey);
     },
-    onMutate: async ({ id, minutes, snoozeUntil }) => {
+    onMutate: async ({ id, minutes }) => {
+      const now = new Date();
+      const snoozeUntil = new Date(now.getTime() + minutes * 60 * 1000);
       await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
       const snapshot = queryClient.getQueriesData({
         queryKey: reminderKeys.todays(),
@@ -624,7 +632,8 @@ export function useSnoozeOccurrence() {
 
 export function useUndoOccurrence() {
   const queryClient = useQueryClient();
-  const { isConnected } = useNetInfo();
+  const netInfo = useNetInfo();
+  const isConnected = netInfo.isConnected !== false;
   const { addOperation } = useOfflineQueue();
 
   return useMutation({

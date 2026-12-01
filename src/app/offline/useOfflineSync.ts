@@ -66,7 +66,7 @@ export function useOfflineSync() {
   const netInfo = useNetInfo();
   const queryClient = useQueryClient();
 
-  const isConnected = !!netInfo.isConnected && !!netInfo.isInternetReachable;
+  const isConnected = netInfo.isConnected !== false;
 
   const processQueue = useCallback(
     async (options: { retryBlocked?: boolean } = {}) => {

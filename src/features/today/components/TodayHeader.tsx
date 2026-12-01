@@ -73,8 +73,8 @@ export function TodayHeader({
       titleNode={
         <View style={styles.titleContainer}>
           <YaraLogo
-            variant="primary-horizontal"
-            width={96}
+            variant="symbol-primary"
+            width={38}
             height={32}
             accessibilityLabel="لوگوی یارا"
           />
