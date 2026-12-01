@@ -70,26 +70,24 @@ export function ReminderTimelineItem({
   const localOccurrence = parseLocalOccurrenceId(item.occurrence_id);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
-    ownerUserId
-      ? state.records.find((record) => {
-          if (record.ownerUserId !== ownerUserId) return false;
-          if (localOccurrence && record.localId === localOccurrence.localId) return true;
-          const entityId = item.reminder?.entity_id ?? item.reminder_id;
-          if (record.localId === entityId || record.server?.planId === entityId) return true;
-          const pmId =
-            item.reminder?.patient_medication_id ??
-            item.reminder?.entity?.patient_medication_id ??
-            item.reminder?.metadata?.patient_medication_id;
-          if (
-            pmId &&
-            (record.server?.patientMedicationId === pmId ||
-              (record.submission?.patientMedication as { patient_medication_id?: string } | undefined)?.patient_medication_id === pmId)
-          ) {
-            return true;
-          }
-          return false;
-        })
-      : undefined,
+    state.records.find((record) => {
+      if (localOccurrence && record.localId === localOccurrence.localId) return true;
+      if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId) return false;
+      const entityId = item.reminder?.entity_id ?? item.reminder_id;
+      if (record.localId === entityId || record.server?.planId === entityId) return true;
+      const pmId =
+        item.reminder?.patient_medication_id ??
+        item.reminder?.entity?.patient_medication_id ??
+        item.reminder?.metadata?.patient_medication_id;
+      if (
+        pmId &&
+        (record.server?.patientMedicationId === pmId ||
+          (record.submission?.patientMedication as { patient_medication_id?: string } | undefined)?.patient_medication_id === pmId)
+      ) {
+        return true;
+      }
+      return false;
+    }) ?? (localOccurrence ? state.records.find((r) => r.localId === localOccurrence.localId) : undefined),
   );
   const management = localRecord
     ? getLocalMedicationManagement(localRecord)

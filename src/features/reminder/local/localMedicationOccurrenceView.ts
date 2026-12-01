@@ -33,9 +33,14 @@ function occurrenceForRecord(
     management.appearanceColor ??
     record.submission.patientMedication?.appearance_color ??
     null;
+  const medName =
+    record.medicationName ||
+    record.draft.medication?.medicationName ||
+    record.submission.patientMedication?.custom_name ||
+    "دارو";
   const customName =
     record.submission.patientMedication?.custom_name ??
-    record.medicationName ??
+    medName ??
     record.draft.medication?.medicationName;
 
   const key = dueAt.toISOString();
@@ -70,7 +75,7 @@ function occurrenceForRecord(
         sync_state: record.syncState,
         patient_medication_id: record.server.patientMedicationId,
         medication_plan_id: record.server.planId ?? record.localId,
-        medication_name: record.medicationName,
+        medication_name: medName,
         custom_name: customName,
         appearance_icon: appearanceIcon,
         appearance_color: appearanceColor,
@@ -86,7 +91,7 @@ function occurrenceForRecord(
         appearance_icon: appearanceIcon,
         appearance_color: appearanceColor,
         medication: {
-          name: record.medicationName,
+          name: medName,
           generic_name: record.genericName ?? undefined,
           dosage_form: record.draft.medication?.dosageForm ?? undefined,
         },

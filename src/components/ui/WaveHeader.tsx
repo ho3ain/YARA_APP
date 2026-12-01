@@ -170,22 +170,22 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderBottomColor: "rgba(23, 74, 70, 0.08)",
     },
     waveBox: {
-      // 56pt content row + the room the wave needs underneath it.
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.xxxl,
+      // Content row + the room the wave needs underneath it.
+      paddingTop: theme.spacing.xs,
+      paddingBottom: theme.spacing.xxl,
     },
     flatBox: {
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.sm,
+      paddingTop: 2,
+      paddingBottom: 2,
     },
     flatRounded: {
       borderBottomStartRadius: theme.radius.xl,
       borderBottomEndRadius: theme.radius.xl,
     },
     content: {
-      minHeight: theme.layout.header.height,
+      minHeight: 48,
       justifyContent: "center",
-      paddingHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.md,
     },
     titleOverlay: {
       position: "absolute",

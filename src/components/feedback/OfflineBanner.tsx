@@ -42,23 +42,25 @@ export function OfflineBanner({ visible, queuedCount, message }: Props) {
   const text =
     message ??
     (queuedCount && queuedCount > 0
-      ? `شما آفلاین هستید؛ ${toPersianDigits(queuedCount)} مورد ثبت‌شده در انتظار همگام‌سازی است. آخرین اطلاعات نمایش داده می‌شود.`
+      ? `شما آفلاین هستید؛ ${toPersianDigits(queuedCount)} مورد ثبت‌شده در انتظار همگام‌سازی است.`
       : "شما آفلاین هستید. آخرین اطلاعات همگام‌سازی‌شده نمایش داده می‌شوند.");
 
   return (
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={[styles.banner, { backgroundColor: theme.colors.status.warningSoft }]}
+      style={[styles.banner, { backgroundColor: theme.colors.status.warning }]}
     >
       <AppIcon
         name="WifiOff"
         size={theme.icons.sm}
-        color={theme.colors.status.warningText}
+        color="#FFFFFF"
       />
       <AppText
         variant="captionMd"
-        style={{ color: theme.colors.status.warningText, flex: 1 }}
+        style={styles.text}
+        numberOfLines={1}
+        ellipsizeMode="tail"
         align="right"
       >
         {text}
@@ -75,7 +77,11 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       gap: theme.spacing.sm,
       paddingVertical: theme.spacing.sm,
       paddingHorizontal: theme.spacing.lg,
-      borderLeftWidth: theme.borders.thick,
-      borderLeftColor: theme.colors.status.warning,
+      width: "100%",
+    },
+    text: {
+      color: "#FFFFFF",
+      flex: 1,
+      fontWeight: "bold",
     },
   });

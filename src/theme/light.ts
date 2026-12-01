@@ -134,20 +134,20 @@ export const lightTheme: AppTheme = {
     /**
      * Solid header bands (WaveHeader).
      *
-     * Solid calming mint green palette matching ProfileHomeScreen's halo:
-     *   primary   brand-100 · neutral-900 foreground (>9:1 contrast)
-     *   secondary brand-100 · neutral-900 foreground (>9:1 contrast)
-     * Solid color without gradients, complemented with a distinct 3D drop shadow.
+     * Subtle, light calming mint tint:
+     *   primary   brand-50 · neutral-900 foreground (>9:1 contrast)
+     *   secondary brand-50 · neutral-900 foreground (>9:1 contrast)
+     * Solid light color without heavy gradients, with a delicate border/shadow.
      */
     header: {
       primary: {
-        from: colors.brand[100], // #DCEFE6 — solid soft calming green (Profile tone)
-        to: colors.brand[100], // #DCEFE6 — solid soft calming green
+        from: colors.brand[50], // #EFF7F3 — subtle, light calming mint tint
+        to: colors.brand[50], // #EFF7F3 — subtle, light calming mint tint
         foreground: colors.neutral[900], // #174A46 — deep teal brand ink (>9:1 AA/AAA)
       },
       secondary: {
-        from: colors.brand[100], // #DCEFE6 — solid soft calming green
-        to: colors.brand[100], // #DCEFE6 — solid soft calming green
+        from: colors.brand[50], // #EFF7F3 — subtle, light calming mint tint
+        to: colors.brand[50], // #EFF7F3 — subtle, light calming mint tint
         foreground: colors.neutral[900], // #174A46 — deep teal brand ink (>9:1 AA/AAA)
       },
     },

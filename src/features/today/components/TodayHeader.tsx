@@ -183,8 +183,8 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.sm,
     },
     iconButton: {
-      width: theme.accessibility.touchTarget,
-      height: theme.accessibility.touchTarget,
+      width: 38,
+      height: 38,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -192,18 +192,18 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       direction: "rtl",
       alignItems: "center",
-      gap: 6,
+      gap: 4,
       backgroundColor: theme.isDark
         ? "rgba(255, 255, 255, 0.12)"
-        : "rgba(255, 255, 255, 0.8)",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+        : "rgba(255, 255, 255, 0.85)",
+      paddingHorizontal: 8,
+      paddingVertical: 2,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.isDark
         ? "rgba(255, 255, 255, 0.15)"
         : "rgba(23, 74, 70, 0.12)",
-      minHeight: 34,
+      minHeight: 30,
       ...theme.shadows.xs,
     },
     streakCount: {

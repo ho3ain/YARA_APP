@@ -16,6 +16,8 @@ Object.defineProperty(Platform, "OS", { value: "android" });
 
 jest.mock("expo-navigation-bar", () => ({
   setVisibilityAsync: jest.fn().mockResolvedValue(undefined),
+  setButtonStyleAsync: jest.fn().mockResolvedValue(undefined),
+  setBackgroundColorAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
 it("asserts the Android system navigation bar is visible", async () => {

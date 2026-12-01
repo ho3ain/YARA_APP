@@ -87,13 +87,11 @@ export function ReminderOccurrenceDetailScreen() {
   const localOccurrence = parseLocalOccurrenceId(occurrenceId);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
   const localRecord = useLocalMedicationReminderStore((state) =>
-    ownerUserId
-      ? state.records.find((record) => {
-          if (record.ownerUserId !== ownerUserId) return false;
-          if (localOccurrence && record.localId === localOccurrence.localId) return true;
-          return false;
-        })
-      : undefined,
+    state.records.find((record) => {
+      if (localOccurrence && record.localId === localOccurrence.localId) return true;
+      if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId) return false;
+      return false;
+    }) ?? (localOccurrence ? state.records.find((r) => r.localId === localOccurrence.localId) : undefined),
   );
 
   const patientId = localOccurrence

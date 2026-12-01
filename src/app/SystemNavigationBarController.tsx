@@ -1,12 +1,11 @@
 import * as NavigationBar from "expo-navigation-bar";
 import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
+import { Appearance, AppState, Platform } from "react-native";
 
 /**
  * Keeps the Android system navigation buttons (back / home / recents)
- * VISIBLE on every screen — the product decision is that the OS navigation
- * is never hidden, so users always have the system way out. On focus regain
- * we re-assert visibility in case another surface changed it.
+ * VISIBLE and properly contrast-styled on every screen.
+ * On light backgrounds, button style is set to "dark" so buttons render in grey/dark ink.
  */
 export function SystemNavigationBarController() {
   useEffect(() => {
@@ -16,25 +15,35 @@ export function SystemNavigationBarController() {
 
     let isMounted = true;
 
-    async function showNavigationBar() {
+    async function configureNavigationBar() {
       try {
+        const isDark = Appearance.getColorScheme() === "dark";
         await NavigationBar.setVisibilityAsync("visible");
+        await NavigationBar.setButtonStyleAsync(isDark ? "light" : "dark");
+        await NavigationBar.setBackgroundColorAsync(isDark ? "#121212" : "#F6F5F0");
       } catch {
-        // Some Android builds may ignore navigation bar visibility changes.
+        // Some Android builds may ignore navigation bar visibility/color changes.
       }
     }
 
-    showNavigationBar();
+    configureNavigationBar();
 
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active" && isMounted) {
-        showNavigationBar();
+        configureNavigationBar();
+      }
+    });
+
+    const appearanceSubscription = Appearance.addChangeListener(() => {
+      if (isMounted) {
+        configureNavigationBar();
       }
     });
 
     return () => {
       isMounted = false;
       subscription.remove();
+      appearanceSubscription.remove();
     };
   }, []);
 

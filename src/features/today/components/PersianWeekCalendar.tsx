@@ -659,6 +659,11 @@ export function PersianWeekCalendar({
                           ? "primary"
                           : "secondary"
                     }
+                    style={[
+                      styles.dayNumberText,
+                      isSelected && styles.dayNumberTextSelected,
+                      isDateToday && !isSelected && styles.dayNumberTextToday,
+                    ]}
                   >
                     {toPersianDigits(jalali.jd)}
                   </AppText>
@@ -730,7 +735,7 @@ export function PersianWeekCalendar({
       {/* Week Strip */}
 
       <View style={styles.stripRow}>
-        {/* Next Week (left arrow in RTL) */}
+        {/* Next Week (right arrow in RTL) */}
 
         <Pressable
           onPress={goNextWeek}
@@ -749,7 +754,7 @@ export function PersianWeekCalendar({
           hitSlop={4}
         >
           <AppIcon
-            name="ChevronLeft"
+            name="ChevronRight"
             size={22}
             color={theme.colors.text.secondary}
           />
@@ -804,7 +809,7 @@ export function PersianWeekCalendar({
           />
         </View>
 
-        {/* Previous Week (right arrow in RTL) */}
+        {/* Previous Week (left arrow in RTL) */}
 
         <Pressable
           onPress={goPrevWeek}
@@ -823,7 +828,7 @@ export function PersianWeekCalendar({
           hitSlop={4}
         >
           <AppIcon
-            name="ChevronRight"
+            name="ChevronLeft"
             size={22}
             color={theme.colors.text.secondary}
           />
@@ -960,7 +965,6 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: 19,
       alignItems: "center",
       justifyContent: "center",
-      overflow: "hidden",
     },
 
     dayNumberBoxSelected: {
@@ -975,6 +979,23 @@ const createStyles = (theme: AppTheme) =>
       borderColor:
         theme.colors.action.primary,
       borderRadius: 19,
+    },
+
+    dayNumberText: {
+      fontSize: 15,
+      lineHeight: 20,
+      textAlign: "center",
+      includeFontPadding: false,
+    },
+
+    dayNumberTextSelected: {
+      color: "#FFFFFF",
+      fontWeight: "bold",
+    },
+
+    dayNumberTextToday: {
+      color: theme.colors.action.primary,
+      fontWeight: "bold",
     },
 
     footer: {

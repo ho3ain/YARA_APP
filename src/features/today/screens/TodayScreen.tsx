@@ -716,33 +716,65 @@ export function TodayScreen() {
 
                     {showCompleted && (
                       <View style={styles.completedList}>
-                        {completedReminders.map((r) => (
-                          <View
-                            key={`completed-row-${r.occurrence_id}`}
-                            style={styles.medicationRowContainer}
-                          >
-                            <View style={styles.medicationCardWrapper}>
-                              <ReminderTimelineItem
-                                item={r}
-                                hideTime={true}
-                                onPress={() =>
-                                  navigation.navigate(Routes.Today.ReminderDetail, {
-                                    occurrenceId: r.occurrence_id,
-                                  })
-                                }
-                                syncState={syncStateFor(r.occurrence_id)}
-                              />
-                            </View>
+                        {completedReminders.map((r) => {
+                          const recordTime =
+                            selectRecordedAt(
+                              {
+                                scheduled_at: r.override_time ?? r.due_at,
+                                taken_at: r.actioned_at ?? undefined,
+                              },
+                              timePolicy,
+                            ) ?? r.due_at;
+
+                          const { time, period } = formatClockTime(recordTime, {
+                            clockFormat,
+                            deviceIs24Hour: deviceIs24Hour(),
+                          });
+                          const formattedTime = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
+
+                          return (
                             <View
-                              style={[
-                                styles.quickCircleBtn,
-                                styles.quickCircleCompleted,
-                              ]}
+                              key={`completed-row-${r.occurrence_id}`}
+                              style={styles.resolvedTaskCard}
                             >
-                              <AppIcon name="Check" size={20} color="#FFFFFF" />
+                              <AppText
+                                variant="captionMd"
+                                color="tertiary"
+                                weight="medium"
+                                style={styles.resolvedTaskTime}
+                              >
+                                {formattedTime}
+                              </AppText>
+                              <View style={styles.medicationRowContainer}>
+                                <View style={styles.medicationCardWrapper}>
+                                  <ReminderTimelineItem
+                                    item={r}
+                                    hideTime={true}
+                                    onPress={() =>
+                                      navigation.navigate(Routes.Today.ReminderDetail, {
+                                        occurrenceId: r.occurrence_id,
+                                      })
+                                    }
+                                    syncState={syncStateFor(r.occurrence_id)}
+                                  />
+                                </View>
+                                <View
+                                  style={[
+                                    styles.quickCircleBtn,
+                                    styles.quickCircleCompleted,
+                                  ]}
+                                >
+                                  <AppIcon
+                                    name="Check"
+                                    size={18}
+                                    color="#FFFFFF"
+                                    strokeWidth={2.5}
+                                  />
+                                </View>
+                              </View>
                             </View>
-                          </View>
-                        ))}
+                          );
+                        })}
                       </View>
                     )}
                   </View>
@@ -801,20 +833,16 @@ const createStyles = (theme: AppTheme) =>
     },
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     completedSection: {
-      marginTop: theme.spacing.md,
-      marginBottom: theme.spacing.lg,
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      overflow: "hidden",
+      marginTop: theme.spacing.lg,
+      marginBottom: theme.spacing.xl,
     },
     completedHeader: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: theme.spacing.md,
-      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: 2,
+      marginBottom: theme.spacing.xs,
     },
     resolvedHeaderTitleRow: {
       flexDirection: "row-reverse",
@@ -831,8 +859,20 @@ const createStyles = (theme: AppTheme) =>
       color: theme.colors.status.success,
     },
     completedList: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
+    },
+    resolvedTaskCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      marginBottom: theme.spacing.xs,
+    },
+    resolvedTaskTime: {
+      textAlign: "right",
+      marginBottom: theme.spacing.xs,
+      paddingHorizontal: 2,
     },
     offlineBanner: {
       paddingVertical: theme.spacing.sm,
