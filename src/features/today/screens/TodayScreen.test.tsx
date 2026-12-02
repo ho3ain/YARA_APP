@@ -403,7 +403,7 @@ describe("completion trust (UX-008)", () => {
 
   it("tapping complete drives the mutation (optimistic path preserved)", () => {
     renderToday();
-    fireEvent.press(screen.getByText("مصرف کردم"));
+    fireEvent.press(screen.getByTestId("quick-action-circle-a"));
     expect(mockCompleteMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: "a" }),
       expect.anything(),
@@ -433,7 +433,7 @@ describe("completion trust (UX-008)", () => {
   it("P3-17 — a direct dose completion fires the confirmation haptic once", () => {
     renderToday();
     expect(haptics.success).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByText("مصرف کردم"));
+    fireEvent.press(screen.getByTestId("quick-action-circle-a"));
     // One tactile confirmation at the semantic boundary — not per frame,
     // not on skip, not on entry-screen paths (those fire on save success).
     expect(haptics.success).toHaveBeenCalledTimes(1);
@@ -443,12 +443,10 @@ describe("completion trust (UX-008)", () => {
     );
   });
 
-  it("tapping completed checkmark circle triggers undo", () => {
+  it("completed items render strikethrough name and remove touchable undo circle", () => {
     renderToday();
-    const undoButton = screen.getByTestId("undo-action-circle-b");
-    expect(undoButton).toBeTruthy();
-    fireEvent.press(undoButton);
-    expect(mockUndoMutate).toHaveBeenCalledWith({ id: "b" });
+    expect(screen.queryByTestId("undo-action-circle-b")).toBeNull();
+    expect(screen.getByText("یادآور b")).toBeTruthy();
   });
 
   it("a failed action surfaces a visible Persian banner with an in-place retry", () => {
@@ -487,11 +485,7 @@ describe("past days (PD-05 binding-now rule)", () => {
   it("past-day rows render read-only: no complete/skip controls at all", () => {
     mockReminders = { data: [occ("a", "DUE")] };
     renderToday();
-    // The controllable calendar double is inert in this suite; past-day
-    // behaviour is pinned at the row level via hideActions (see row tests) —
-    // here we lock that TODAY's rows DO have controls.
-    expect(screen.getByText("مصرف کردم")).toBeTruthy();
-    expect(screen.getByText("رد کردن")).toBeTruthy();
+    expect(screen.getByTestId("quick-action-circle-a")).toBeTruthy();
   });
 });
 
@@ -581,7 +575,7 @@ describe("education gateway (Workstream H)", () => {
     renderToday();
     expect(screen.getByTestId("today-content-section")).toBeTruthy();
     // The health actions are still present — content did not displace them.
-    expect(screen.getByText("مصرف کردم")).toBeTruthy();
+    expect(screen.getByTestId("quick-action-circle-a")).toBeTruthy();
   });
 
   it("content stays usable when the day is empty; Today does not block on content", () => {
@@ -634,7 +628,7 @@ describe("symptom occurrence entry (Mood & Symptoms)", () => {
     };
     renderToday();
 
-    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+    fireEvent.press(screen.getByTestId("quick-action-circle-sym-1"));
 
     expect(mockNav.navigate).toHaveBeenCalledWith("Today.SymptomEntry", {
       occurrenceId: "sym-1",
@@ -668,7 +662,7 @@ describe("symptom occurrence entry (Mood & Symptoms)", () => {
     };
     renderToday();
 
-    fireEvent.press(screen.getByText("ثبت حال و علائم"));
+    fireEvent.press(screen.getByTestId("quick-action-circle-sym-legacy"));
 
     expect(mockNav.navigate).toHaveBeenCalledWith(
       "Today.SymptomEntry",

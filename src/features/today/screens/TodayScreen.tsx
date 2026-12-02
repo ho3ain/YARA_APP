@@ -45,6 +45,8 @@ import {
 } from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
+import { parseDoseQuantity } from "@/src/features/reminder/local/localMedicationManagement";
+import Toast from "react-native-toast-message";
 
 import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { useOfflineSync } from "@/src/app/offline/useOfflineSync";
@@ -335,6 +337,36 @@ export function TodayScreen() {
       setActionFailure(null);
       celebrate("occurrenceCompleted");
 
+      // Calculate remaining inventory for bottom alert
+      const localStore = useLocalMedicationReminderStore.getState();
+      const entityId = item.reminder?.entity_id ?? item.reminder_id;
+      const matchingRecord = localStore.records.find(
+        (rec) => rec.localId === entityId || rec.server?.planId === entityId,
+      );
+      let remainingText = "";
+      if (matchingRecord?.submission?.inventory?.remaining_count !== undefined) {
+        const doseQty = parseDoseQuantity(
+          item.override_dose ??
+            matchingRecord.submission?.schedule?.quantity_per_dose ??
+            "1",
+        );
+        const rem = Math.max(
+          0,
+          matchingRecord.submission.inventory.remaining_count - doseQty,
+        );
+        const unit = matchingRecord.submission.inventory.unit ?? "عدد";
+        remainingText = `موجودی باقیمانده: ${toPersianDigits(rem)} ${unit}`;
+      }
+
+      Toast.show({
+        type: "success",
+        position: "bottom",
+        text1: "تبریک! مصرف دارو با موفقیت ثبت شد 🎉",
+        text2: remainingText || "همراه در مسیر سلامت و تندرستی",
+        visibilityTime: 3500,
+        bottomOffset: 85,
+      });
+
       const executeDoseCompletion = () => {
         try {
           LayoutAnimation.configureNext(
@@ -450,6 +482,65 @@ export function TodayScreen() {
 
     return groups;
   }, [pendingReminders, timePolicy, clockFormat]);
+
+  const groupedCompletedReminders = useMemo(() => {
+    const groups: {
+      timeKey: string;
+      timeLabel: string;
+      items: ReminderOccurrence[];
+    }[] = [];
+
+    const sorted = [...completedReminders].sort((a, b) => {
+      const aTime =
+        selectRecordedAt(
+          {
+            scheduled_at: a.override_time ?? a.due_at,
+            taken_at: a.actioned_at ?? undefined,
+          },
+          timePolicy,
+        ) ?? a.due_at;
+      const bTime =
+        selectRecordedAt(
+          {
+            scheduled_at: b.override_time ?? b.due_at,
+            taken_at: b.actioned_at ?? undefined,
+          },
+          timePolicy,
+        ) ?? b.due_at;
+      return new Date(aTime).getTime() - new Date(bTime).getTime();
+    });
+
+    for (const item of sorted) {
+      const recordTime =
+        selectRecordedAt(
+          {
+            scheduled_at: item.override_time ?? item.due_at,
+            taken_at: item.actioned_at ?? undefined,
+          },
+          timePolicy,
+        ) ?? item.due_at;
+
+      const { time, period } = formatClockTime(recordTime, {
+        clockFormat,
+        deviceIs24Hour: deviceIs24Hour(),
+      });
+      const formatted = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
+      const key = formatted;
+
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.timeKey === key) {
+        lastGroup.items.push(item);
+      } else {
+        groups.push({
+          timeKey: key,
+          timeLabel: formatted,
+          items: [item],
+        });
+      }
+    }
+
+    return groups;
+  }, [completedReminders, timePolicy, clockFormat]);
 
   /**
    * Row sync state derived from the real queue (TS-TODAY-STATE-001): an
@@ -783,76 +874,115 @@ export function TodayScreen() {
                     </Pressable>
 
                     {showCompleted && (
-                      <View style={styles.completedList}>
-                        {completedReminders.map((r) => {
-                          const recordTime =
-                            selectRecordedAt(
-                              {
-                                scheduled_at: r.override_time ?? r.due_at,
-                                taken_at: r.actioned_at ?? undefined,
-                              },
-                              timePolicy,
-                            ) ?? r.due_at;
-
-                          const { time, period } = formatClockTime(recordTime, {
-                            clockFormat,
-                            deviceIs24Hour: deviceIs24Hour(),
-                          });
-                          const formattedTime = `${toPersianDigits(time)}${period ? ` ${period}` : ""}`;
-                          const canUndo = !isPast;
-
-                          return (
-                            <View
-                              key={`completed-row-${r.occurrence_id}`}
-                              style={styles.resolvedTaskCard}
-                            >
+                      <View style={styles.completedGroupsContainer}>
+                        {groupedCompletedReminders.map((group) => (
+                          <View
+                            key={`completed-group-${group.timeKey}`}
+                            style={styles.completedGroupCard}
+                          >
+                            {/* Time of completion */}
+                            <View style={styles.completedGroupHeader}>
+                              <AppIcon
+                                name="Clock"
+                                size={14}
+                                color={theme.colors.text.tertiary}
+                              />
                               <AppText
                                 variant="captionMd"
+                                weight="bold"
                                 color="tertiary"
-                                weight="medium"
-                                style={styles.resolvedTaskTime}
                               >
-                                {formattedTime}
+                                {group.timeLabel}
                               </AppText>
-                              <View style={styles.medicationRowContainer}>
-                                <View style={styles.medicationCardWrapper}>
-                                  <ReminderTimelineItem
-                                    item={r}
-                                    hideTime={true}
-                                    onPress={() =>
-                                      navigation.navigate(Routes.Today.ReminderDetail, {
-                                        occurrenceId: r.occurrence_id,
-                                      })
-                                    }
-                                    syncState={syncStateFor(r.occurrence_id)}
-                                  />
-                                </View>
-                                <Pressable
-                                  disabled={!canUndo || undoMutation.isPending}
-                                  onPress={() => handleUndoComplete(r.occurrence_id)}
-                                  accessibilityRole="button"
-                                  accessibilityLabel="لغو انجام و بازگرداندن به فهرست کارها"
-                                  testID={`undo-action-circle-${r.occurrence_id}`}
-                                  style={({ pressed }) => [
-                                    styles.quickCircleBtn,
-                                    styles.quickCircleCompleted,
-                                    pressed && canUndo && {
-                                      opacity: 0.7,
-                                      transform: [{ scale: 0.94 }],
-                                    },
-                                  ]}
-                                >
-                                  <AppIcon
-                                    name="Check"
-                                    size={18}
-                                    color="#FFFFFF"
-                                    strokeWidth={2.5}
-                                  />
-                                </Pressable>
-                              </View>
                             </View>
-                          );
-                        })}
+
+                            {/* Completed items inside this time slot */}
+                            {group.items.map((r, idx) => {
+                              const entityIcon =
+                                r.reminder?.entity_type === "measurement_plan"
+                                  ? "Activity"
+                                  : r.reminder?.entity_type === "activity_plan"
+                                    ? "Flame"
+                                    : r.reminder?.entity_type === "symptom_plan"
+                                      ? "Smile"
+                                      : "Pill";
+
+                              const title =
+                                r.reminder?.metadata?.medication_name ||
+                                r.reminder?.entity?.custom_name ||
+                                r.reminder?.patient_medication?.custom_name ||
+                                r.reminder?.metadata?.title ||
+                                "دارو / فعالیت";
+
+                              const dose =
+                                r.override_dose ||
+                                r.reminder?.schedule_config?.quantity_per_dose ||
+                                "";
+
+                              return (
+                                <Pressable
+                                  key={`completed-item-${r.occurrence_id}`}
+                                  style={[
+                                    styles.completedItemRow,
+                                    idx < group.items.length - 1 &&
+                                      styles.completedItemDivider,
+                                  ]}
+                                  onPress={() =>
+                                    navigation.navigate(
+                                      Routes.Today.ReminderDetail,
+                                      {
+                                        occurrenceId: r.occurrence_id,
+                                      },
+                                    )
+                                  }
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`مشاهده جزئیات ${title}`}
+                                >
+                                  {/* Right side: Icon + Title with strikethrough + Dose */}
+                                  <View style={styles.completedItemRight}>
+                                    <View style={styles.completedIconCircle}>
+                                      <AppIcon
+                                        name={entityIcon}
+                                        size={16}
+                                        color={theme.colors.text.tertiary}
+                                      />
+                                    </View>
+                                    <View style={styles.completedTextContainer}>
+                                      <AppText
+                                        variant="bodyMd"
+                                        weight="medium"
+                                        numberOfLines={1}
+                                        style={
+                                          styles.completedTitleStrikethrough
+                                        }
+                                      >
+                                        {title}
+                                      </AppText>
+                                      {!!dose && (
+                                        <AppText
+                                          variant="captionSm"
+                                          color="tertiary"
+                                          style={styles.completedDoseText}
+                                        >
+                                          {`دوز مصرفی: ${toPersianDigits(dose)}`}
+                                        </AppText>
+                                      )}
+                                    </View>
+                                  </View>
+
+                                  {/* Left side: Completed Checkmark Icon badge */}
+                                  <View style={styles.completedStatusBadge}>
+                                    <AppIcon
+                                      name="CircleCheck"
+                                      size={18}
+                                      color={theme.colors.status.success}
+                                    />
+                                  </View>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ))}
                       </View>
                     )}
                   </View>
@@ -941,10 +1071,12 @@ const createStyles = (theme: AppTheme) =>
     resolvedCountText: {
       color: theme.colors.status.success,
     },
-    completedList: {
+    completedGroupsContainer: {
       gap: theme.spacing.sm,
+      width: "100%",
     },
-    resolvedTaskCard: {
+    completedGroupCard: {
+      width: "100%",
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.xl,
       padding: theme.spacing.md,
@@ -952,10 +1084,56 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.secondary,
       marginBottom: theme.spacing.xs,
     },
-    resolvedTaskTime: {
+    completedGroupHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: theme.spacing.sm,
+    },
+    completedItemRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 4,
+      width: "100%",
+    },
+    completedItemDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+      paddingBottom: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
+    },
+    completedItemRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      flex: 1,
+    },
+    completedIconCircle: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    completedTextContainer: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    completedTitleStrikethrough: {
+      textDecorationLine: "line-through",
+      color: theme.colors.text.secondary,
       textAlign: "right",
-      marginBottom: theme.spacing.xs,
-      paddingHorizontal: 2,
+    },
+    completedDoseText: {
+      textAlign: "right",
+      marginTop: 2,
+    },
+    completedStatusBadge: {
+      paddingHorizontal: 4,
+      alignItems: "center",
+      justifyContent: "center",
     },
     offlineBanner: {
       paddingVertical: theme.spacing.sm,
@@ -1008,9 +1186,9 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
     },
     quickCircleBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       alignItems: "center",
       justifyContent: "center",
       borderWidth: 2,

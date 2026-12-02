@@ -302,7 +302,7 @@ export function ReminderTimelineItem({
           <View style={styles.textContainer}>
             <View style={styles.titleRow}>
               <AppText
-                variant="bodyMd"
+                variant="bodyLg"
                 weight="bold"
                 color={isMissed ? "error" : isRowDone ? "secondary" : "primary"}
                 numberOfLines={1}
@@ -339,37 +339,19 @@ export function ReminderTimelineItem({
             {/* Dose and Unit placed underneath the name */}
             {!!dose && !isMeasurement ? (
               <AppText variant="captionMd" color="secondary" align="right">
-                {toPersianDigits(dose)}
+                {`دوز مصرفی: ${toPersianDigits(dose)}`}
               </AppText>
             ) : null}
           </View>
         </View>
 
         {/* Badges / Status row */}
-        {(inventory?.remainingCount !== undefined ||
-          effectiveSyncState ||
+        {(effectiveSyncState ||
           isCompleted ||
           isSkipped ||
           isMissed ||
           isSnoozed) && (
           <View style={styles.metaRow}>
-            {inventory && inventory.remainingCount !== undefined && (
-              <View style={styles.inventoryBadge}>
-                <AppIcon
-                  name="Package"
-                  size={12}
-                  color={
-                    inventory.remainingCount <= (inventory.refillThreshold ?? 5)
-                      ? theme.colors.status.warning
-                      : theme.colors.text.tertiary
-                  }
-                />
-                <AppText variant="captionSm" color="tertiary">
-                  {`موجودی: ${toPersianDigits(inventory.remainingCount)}`}
-                </AppText>
-              </View>
-            )}
-
             {isCompleted && (
               <View style={styles.statusPill}>
                 <AppIcon
@@ -442,40 +424,6 @@ export function ReminderTimelineItem({
                   همگام‌سازی نشد؛ دوباره تلاش می‌کنیم
                 </AppText>
               </View>
-            )}
-          </View>
-        )}
-
-        {/* Secondary Action Buttons */}
-        {(isPending || isSnoozed) && !hideActions && onComplete && onSkip && (
-          <View style={styles.actions}>
-            {isLoadingAction ? (
-              <Spinner />
-            ) : (
-              <>
-                <Button
-                  title="رد کردن"
-                  variant="outline"
-                  size="sm"
-                  onPress={onSkip}
-                  style={styles.actionBtn}
-                />
-                <Button
-                  title={
-                    isMeasurement
-                      ? "ورود مقدار"
-                      : isActivity
-                        ? "ثبت فعالیت"
-                        : isSymptom
-                          ? "ثبت حال و علائم"
-                          : "مصرف کردم"
-                  }
-                  variant="primary"
-                  size="sm"
-                  onPress={onComplete}
-                  style={styles.actionBtn}
-                />
-              </>
             )}
           </View>
         )}
