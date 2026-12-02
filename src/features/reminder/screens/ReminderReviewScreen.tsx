@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useLayoutEffect } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
@@ -45,6 +45,14 @@ export function ReminderReviewScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { width, height } = useWindowDimensions();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
 
   const { draft, finalizeDraft, resetDraft } = useReminderDraftStore();
 

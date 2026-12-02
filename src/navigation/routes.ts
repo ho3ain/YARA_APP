@@ -211,6 +211,7 @@ export const Routes = {
 
     SelectActivity: "Treatment.SelectActivity",
     ActivityRecipient: "Treatment.ActivityRecipient",
+    ActivityDetail: "Treatment.ActivityDetail",
 
     SelectSymptom: "Treatment.SelectSymptom",
     SymptomRecipient: "Treatment.SymptomRecipient",

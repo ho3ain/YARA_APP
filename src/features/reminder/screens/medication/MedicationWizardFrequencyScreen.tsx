@@ -10,7 +10,7 @@ import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo } from "react";
+import React, { useMemo, useLayoutEffect } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useMedicationWizardStore } from "../../state/medicationWizardStore";
 import type { WizardFrequencyMode } from "../../types/medicationWizard.types";
@@ -28,6 +28,14 @@ export function MedicationWizardFrequencyScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { draft, setFrequencyMode, goToStep } = useMedicationWizardStore();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const handleContinue = () => {
     if (!draft.frequencyMode) return;
     if (draft.frequencyMode === "asNeeded") {

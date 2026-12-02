@@ -12,7 +12,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useLayoutEffect } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { MedicationDetailRow } from "../../components/medication/MedicationDetailRow";
 import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
@@ -30,6 +30,14 @@ export function MedicationWizardInventoryScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { draft, setInventory, goToStep, editingLocalReminderId } = useMedicationWizardStore();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const localRecords = useLocalMedicationReminderStore((s) => s.records);
   const editingRecord = editingLocalReminderId ? localRecords.find((r) => r.localId === editingLocalReminderId) : undefined;
   const managedInventory = editingRecord ? getLocalMedicationManagement(editingRecord).inventory : null;

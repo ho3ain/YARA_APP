@@ -159,12 +159,12 @@ export function MedicationDetailScreen() {
 
   // Hide bottom tab navigation on detail page
   useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({
       tabBarStyle: { display: "none" },
     });
     return () => {
-      parent?.setOptions({
+      parent?.setOptions?.({
         tabBarStyle: undefined,
       });
     };
@@ -706,12 +706,12 @@ function DetailShell({
 
   // Hide bottom tab navigation on detail page
   useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({
       tabBarStyle: { display: "none" },
     });
     return () => {
-      parent?.setOptions({
+      parent?.setOptions?.({
         tabBarStyle: undefined,
       });
     };

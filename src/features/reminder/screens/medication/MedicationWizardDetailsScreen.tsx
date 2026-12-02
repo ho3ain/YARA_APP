@@ -13,7 +13,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { MedicationDetailRow as ActionRow } from "../../components/medication/MedicationDetailRow";
 import { MedicationQuantityDialog } from "../../components/medication/MedicationQuantityDialog";
@@ -38,6 +38,14 @@ export function MedicationWizardDetailsScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { draft, editingLocalReminderId, setStartDate, setEndDate, setTimes, setWeekendOverride, setWeekendTimes, goToStep, setMedication } = useMedicationWizardStore();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const [dateField, setDateField] = useState<"start" | "end" | null>(null);
   const [timeField, setTimeField] = useState<{ kind: "regular" | "weekend"; index: number } | null>(null);
   const [doseOpen, setDoseOpen] = useState(false);

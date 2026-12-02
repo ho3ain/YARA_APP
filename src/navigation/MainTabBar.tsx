@@ -25,6 +25,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
 import { motion as motionTokens } from "@/src/constants/motion";
 import { Routes } from "./routes";
+import { TAB_ROOT_AND_SETTINGS_ROUTES } from "./settingsTabVisibility";
 
 import {
   MAIN_TAB_BAR_DIRECTION,
@@ -147,6 +148,21 @@ export function MainTabBar({
   if (
     activeOptions?.tabBarStyle &&
     (activeOptions.tabBarStyle as { display?: string }).display === "none"
+  ) {
+    return null;
+  }
+
+  const nestedState = activeRoute?.state as
+    | { index?: number; routes?: Array<{ name: string }> }
+    | undefined;
+  const currentChildRoute =
+    nestedState?.routes && typeof nestedState.index === "number"
+      ? nestedState.routes[nestedState.index]?.name
+      : undefined;
+
+  if (
+    currentChildRoute &&
+    !TAB_ROOT_AND_SETTINGS_ROUTES.has(currentChildRoute)
   ) {
     return null;
   }

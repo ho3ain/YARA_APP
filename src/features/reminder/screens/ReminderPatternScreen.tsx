@@ -1,6 +1,6 @@
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useLayoutEffect } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
@@ -91,6 +91,14 @@ export function ReminderPatternScreen() {
   const route = useRoute<PatternRouteProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
 
   const { draft, startDraft, setPattern, setMedicationDetails, setMeasurementDetails, setActivityDetails, setSymptomDetails, setRecipient } = useReminderDraftStore();
 

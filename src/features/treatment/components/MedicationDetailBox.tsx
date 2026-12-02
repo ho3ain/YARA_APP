@@ -12,6 +12,7 @@ type MedicationDetailBoxProps = {
   iconNode?: React.ReactNode;
   iconBackgroundColor?: string;
   iconColor?: string;
+  iconSize?: number;
   title: string;
   subtitle?: string;
   badgeText?: string;
@@ -34,6 +35,7 @@ export function MedicationDetailBox({
   iconNode,
   iconBackgroundColor,
   iconColor,
+  iconSize,
   title,
   subtitle,
   badgeText,
@@ -124,15 +126,33 @@ export function MedicationDetailBox({
           }}
         >
           {iconBackgroundColor ? (
-            <View testID={testID ? `${testID}-icon-circle` : undefined} style={{
-              width: theme.spacing[48], height: theme.spacing[48],
-              borderRadius: theme.radius.pill, backgroundColor: iconBackgroundColor,
-              alignItems: "center", justifyContent: "center",
-            }}>
-              {iconNode ?? <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />}
+            <View
+              testID={testID ? `${testID}-icon-circle` : undefined}
+              style={{
+                width: theme.spacing[48],
+                height: theme.spacing[48],
+                borderRadius: theme.radius.pill,
+                backgroundColor: iconBackgroundColor,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {iconNode ?? (
+                <AppIcon
+                  name={icon}
+                  size={iconSize ?? theme.icons.lg}
+                  color={iconColor ?? theme.colors.action.primary}
+                />
+              )}
             </View>
           ) : (
-            iconNode ?? <AppIcon name={icon} size={theme.icons.md} color={iconColor ?? theme.colors.action.primary} />
+            iconNode ?? (
+              <AppIcon
+                name={icon}
+                size={iconSize ?? theme.icons.lg}
+                color={iconColor ?? theme.colors.action.primary}
+              />
+            )
           )}
         </View>
 

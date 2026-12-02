@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -32,6 +32,14 @@ export function SelectMedicationScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<Nav>();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const [searchQuery, setSearchQuery] = useState("");
   const query = searchQuery.trim();
   const debounced = useDebounce(query, 400);

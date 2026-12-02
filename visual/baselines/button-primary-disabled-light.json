@@ -12,22 +12,9 @@
     "accessibilityValue": {},
     "style": [
       {
-        "borderRadius": 16,
-        "borderWidth": 1,
-        "justifyContent": "center",
-        "alignItems": "center",
-        "flexDirection": "row",
         "alignSelf": "auto",
-        "opacity": 0.5,
-        "backgroundColor": "#174A46",
-        "borderColor": "#174A46"
-      },
-      null,
-      {
-        "minHeight": 52,
-        "paddingHorizontal": 20
-      },
-      null
+        "opacity": 0.5
+      }
     ],
     "collapsable": false
   },
@@ -35,40 +22,103 @@
     {
       "type": "View",
       "props": {
-        "style": {
-          "flexDirection": "row",
-          "alignItems": "center",
-          "opacity": 1
-        }
+        "style": [
+          {
+            "borderRadius": 16,
+            "borderWidth": 1,
+            "justifyContent": "center",
+            "alignItems": "center",
+            "flexDirection": "row",
+            "backgroundColor": "#084051",
+            "borderColor": "#084051"
+          },
+          null,
+          {
+            "minHeight": 52,
+            "paddingHorizontal": 20
+          },
+          null,
+          {
+            "opacity": 0.5,
+            "transform": [
+              {
+                "scale": 1
+              }
+            ]
+          }
+        ],
+        "jestAnimatedStyle": {
+          "value": {
+            "opacity": 0.5,
+            "transform": [
+              {
+                "scale": 1
+              }
+            ]
+          }
+        },
+        "jestAnimatedProps": {
+          "value": {}
+        },
+        "jestInlineStyle": [
+          {
+            "borderRadius": 16,
+            "borderWidth": 1,
+            "justifyContent": "center",
+            "alignItems": "center",
+            "flexDirection": "row",
+            "backgroundColor": "#084051",
+            "borderColor": "#084051"
+          },
+          null,
+          {
+            "minHeight": 52,
+            "paddingHorizontal": 20
+          },
+          null
+        ],
+        "collapsable": false
       },
       "children": [
         {
-          "type": "Text",
+          "type": "View",
           "props": {
-            "style": [
-              {
-                "fontSize": 14,
-                "lineHeight": 22,
-                "fontWeight": "500"
-              },
-              null,
-              {
-                "lineHeight": 44
-              },
-              {
-                "color": "#174A46",
-                "fontFamily": "Vazirmatn-Medium"
-              },
-              [
-                {
-                  "color": "#FFFFFF"
-                },
-                null
-              ]
-            ]
+            "style": {
+              "flexDirection": "row",
+              "alignItems": "center",
+              "opacity": 1
+            }
           },
           "children": [
-            "ذخیره"
+            {
+              "type": "Text",
+              "props": {
+                "style": [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 22,
+                    "fontWeight": "500"
+                  },
+                  null,
+                  {
+                    "lineHeight": 44
+                  },
+                  {
+                    "color": "#174A46",
+                    "fontFamily": "Vazirmatn-Medium"
+                  },
+                  [
+                    {
+                      "color": "#FFFFFF"
+                    },
+                    null
+                  ]
+                ]
+              },
+              "children": [
+                "ذخیره"
+              ]
+            }
           ]
         }
       ]

@@ -98,7 +98,7 @@ export const lightTheme: AppTheme = {
       // brand[700] #174A46 is the only brand step that keeps every pair
       // collision-free against info[600] (600/500 steps collide under
       // tritanopia) while measuring 9.98:1 on white.
-      primary: colors.brand[700],
+      primary: "#174A46",
       // P5-31 — series strokes are meaningful graphics (WCAG 1.4.11: ≥3:1
       // against the card surface). accent[600] measured 2.25 and
       // warning[500] 2.25 on white — one ramp step up puts both over 3:1

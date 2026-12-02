@@ -3,7 +3,7 @@ import { Spinner } from "@/src/components/ui/Spinner";
 import { celebrate } from "@/src/lib/celebration";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -131,6 +131,14 @@ export function MedicationWizardReviewScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { height: windowHeight } = useWindowDimensions();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
 
   const { draft, resetWizard, editingLocalReminderId } =
     useMedicationWizardStore();

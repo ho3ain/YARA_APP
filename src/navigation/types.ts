@@ -230,6 +230,10 @@ export type TreatmentStackParamList = {
     newRecipient?: CareRecipient;
   };
 
+  [Routes.Treatment.ActivityDetail]: {
+    itemId: string;
+  };
+
   [Routes.Treatment.SelectSymptom]: undefined;
 
   [Routes.Treatment.SymptomRecipient]: {

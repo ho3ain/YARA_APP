@@ -1,5 +1,5 @@
 import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useLayoutEffect } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -22,6 +22,14 @@ export function MedicationConditionScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const navigation = useNavigation<Navigation>();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const { draft, setCondition, goToStep, editingLocalReminderId } = useMedicationWizardStore();
   const [initialCondition] = useState(draft.condition);
   const [preferSelected, setPreferSelected] = useState(Boolean((editingLocalReminderId || draft.step === 7) && draft.condition.state === "PREFER_NOT_TO_SAY"));

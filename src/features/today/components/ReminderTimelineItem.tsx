@@ -26,6 +26,10 @@ import {
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
 import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
+import {
+  activityCategoryIcon,
+  measurementCategoryIcon,
+} from "@/src/features/treatment/utils/catalogSearchPresentation";
 import { isInjectableMedication } from "../types/injectionSite.types";
 
 /**
@@ -124,11 +128,15 @@ export function ReminderTimelineItem({
   const isSymptom = item.reminder?.entity_type === "symptom_plan";
 
   const getMedicationTitle = (): string => {
-    if (isMeasurement) return item.reminder?.metadata?.title || "ثبت اندازه‌گیری";
-    if (isActivity) return item.reminder?.metadata?.title || "ثبت فعالیت";
-    if (isSymptom) return item.reminder?.metadata?.title || "بررسی علائم";
-
     const candidates = [
+      item.reminder?.schedule_config?.metadata?.measurement_name,
+      item.reminder?.schedule_config?.metadata?.activity_name,
+      item.reminder?.schedule_config?.metadata?.symptom_name,
+      item.reminder?.metadata?.measurement_name,
+      item.reminder?.metadata?.activity_name,
+      item.reminder?.metadata?.symptom_name,
+      item.reminder?.schedule_config?.metadata?.displayName,
+      item.reminder?.metadata?.displayName,
       localRecord?.medicationName,
       localRecord?.draft?.medication?.medicationName,
       localRecord?.submission?.patientMedication?.custom_name,
@@ -158,6 +166,9 @@ export function ReminderTimelineItem({
         return c.trim();
       }
     }
+    if (isMeasurement) return "اندازه‌گیری سلامت";
+    if (isActivity) return "فعالیت ورزشی";
+    if (isSymptom) return "بررسی علائم";
     return "داروی نامشخص";
   };
 
@@ -234,10 +245,15 @@ export function ReminderTimelineItem({
   const isSkipped = normStatus === "SKIPPED";
   const isMissed = normStatus === "MISSED";
 
+  const category =
+    (item.reminder?.metadata?.category as string | undefined) ||
+    (item.reminder?.schedule_config?.metadata?.category as string | undefined) ||
+    (item.reminder?.entity as { category?: string } | undefined)?.category;
+
   const entityIcon = isMeasurement
-    ? "Activity"
+    ? (appearanceIcon ? (appearanceIcon as any) : measurementCategoryIcon(category || title))
     : isActivity
-      ? "Flame"
+      ? (appearanceIcon ? (appearanceIcon as any) : activityCategoryIcon(category || title))
       : isSymptom
         ? "Smile"
         : isInjectable

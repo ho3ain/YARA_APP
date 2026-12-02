@@ -37,6 +37,10 @@ import {
   treatmentSections,
 } from "../constants/treatmentSections";
 import {
+  activityCategoryIcon,
+  measurementCategoryIcon,
+} from "../utils/catalogSearchPresentation";
+import {
   useMedicationInventories,
   useMedicationPlans,
   usePatientMedications,
@@ -387,6 +391,15 @@ export function TreatmentHomeScreen() {
     [navigation],
   );
 
+  const openActivityDetail = useCallback(
+    (id: string) => {
+      navigation.navigate(Routes.Treatment.ActivityDetail, {
+        itemId: id,
+      });
+    },
+    [navigation],
+  );
+
   const measurementRows = useMemo(() => {
     const plans = treatmentPlans.filter(
       (p) =>
@@ -489,7 +502,7 @@ export function TreatmentHomeScreen() {
                           title={row.title}
                           scheduleLabel={row.scheduleLabel ?? "روزانه"}
                           detailLabel={row.unitCode ? `واحد: ${row.unitCode}` : null}
-                          iconName="HeartPulse"
+                          iconName={measurementCategoryIcon(row.title)}
                           onPress={() => openMeasurementDetail(row.id)}
                           onPressReminder={() => openMeasurementDetail(row.id)}
                           testID={`treatment-measurement-${row.id}`}
@@ -514,9 +527,9 @@ export function TreatmentHomeScreen() {
                           title={row.title}
                           scheduleLabel={row.scheduleLabel ?? "روزانه"}
                           detailLabel={row.unitCode ? `واحد: ${row.unitCode}` : null}
-                          iconName="Activity"
-                          onPress={() => goToSectionAdd("activities")}
-                          onPressReminder={() => goToSectionAdd("activities")}
+                          iconName={activityCategoryIcon(row.title)}
+                          onPress={() => openActivityDetail(row.id)}
+                          onPressReminder={() => openActivityDetail(row.id)}
                           testID={`treatment-activity-${row.id}`}
                         />
                       ))}

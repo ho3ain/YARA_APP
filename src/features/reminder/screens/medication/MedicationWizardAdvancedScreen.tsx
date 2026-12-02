@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useLayoutEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -26,6 +26,14 @@ export function MedicationWizardAdvancedScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { draft, setAdvancedKind, clearAdvancedKind, setInterval, setMultipleTimes, setSpecificDays, setCyclic, goToStep } = useMedicationWizardStore();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const [cycleOpen, setCycleOpen] = useState(false);
   const [field, setField] = useState<Field | null>(null);
   const cfg = draft.interval;

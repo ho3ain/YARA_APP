@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useLayoutEffect } from "react";
 import { ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -19,6 +19,15 @@ type Navigation = NativeStackNavigationProp<TreatmentStackParamList, typeof Rout
 export function MedicationConditionSearchScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<Navigation>();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
+
   const setCondition = useMedicationWizardStore(s => s.setCondition);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");

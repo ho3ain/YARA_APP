@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Routes } from "@/src/navigation";
@@ -65,6 +65,14 @@ export function ReminderDetailsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
 
   const { draft, setPattern, setSchedule, setStartDate } =
     useReminderDraftStore();

@@ -10,11 +10,10 @@
         "gap": 8,
         "paddingVertical": 8,
         "paddingHorizontal": 16,
-        "borderLeftWidth": 2,
-        "borderLeftColor": "#D6A600"
+        "width": "100%"
       },
       {
-        "backgroundColor": "#FFF9E6"
+        "backgroundColor": "#D6A600"
       }
     ]
   },
@@ -26,7 +25,7 @@
         "width": 16,
         "height": 16,
         "fill": "none",
-        "stroke": "#8D6800",
+        "stroke": "#FFFFFF",
         "strokeWidth": 2,
         "strokeLinecap": "round",
         "strokeLinejoin": "round",
@@ -60,7 +59,7 @@
             "fill": null,
             "stroke": {
               "type": 0,
-              "payload": 4287457280
+              "payload": 4294967295
             },
             "strokeWidth": 2,
             "strokeLinecap": 1,
@@ -80,7 +79,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -102,7 +101,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -124,7 +123,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -146,7 +145,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -168,7 +167,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -190,7 +189,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -212,7 +211,7 @@
                 "fill": null,
                 "stroke": {
                   "type": 0,
-                  "payload": 4287457280
+                  "payload": 4294967295
                 },
                 "strokeWidth": 2,
                 "strokeLinecap": 1,
@@ -235,6 +234,8 @@
     {
       "type": "Text",
       "props": {
+        "numberOfLines": 1,
+        "ellipsizeMode": "tail",
         "style": [
           {
             "fontSize": 12,
@@ -251,8 +252,9 @@
             "fontFamily": "Vazirmatn"
           },
           {
-            "color": "#8D6800",
-            "flex": 1
+            "color": "#FFFFFF",
+            "flex": 1,
+            "fontWeight": "bold"
           }
         ]
       },

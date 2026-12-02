@@ -97,14 +97,22 @@ const COMPLETION_CELEBRATION_DURATION_MS =
 
 function getOccurrenceTitle(r: ReminderOccurrence): string {
   const candidates = [
+    r.reminder?.schedule_config?.metadata?.measurement_name,
+    r.reminder?.schedule_config?.metadata?.activity_name,
+    r.reminder?.schedule_config?.metadata?.symptom_name,
+    r.reminder?.metadata?.measurement_name,
+    r.reminder?.metadata?.activity_name,
+    r.reminder?.metadata?.symptom_name,
+    r.reminder?.schedule_config?.metadata?.displayName,
+    r.reminder?.metadata?.displayName,
     r.reminder?.metadata?.medication_name,
     r.reminder?.entity?.custom_name,
     r.reminder?.patient_medication?.custom_name,
     r.reminder?.entity?.patient_medication?.custom_name,
     r.reminder?.metadata?.title,
     r.reminder?.schedule_config?.metadata?.title,
-    r.reminder?.schedule_config?.metadata?.activity_name,
-    r.reminder?.schedule_config?.metadata?.measurement_name,
+    r.reminder?.title,
+    r.reminder?.custom_name,
     r.reminder?.entity?.name,
     r.reminder?.entity?.medication?.name,
     r.reminder?.entity?.medication?.generic_name,
@@ -114,9 +122,9 @@ function getOccurrenceTitle(r: ReminderOccurrence): string {
       return c.trim();
     }
   }
-  if (r.reminder?.entity_type === "activity_plan") return "فعالیت ورزشی";
-  if (r.reminder?.entity_type === "measurement_plan") return "اندازه‌گیری سلامت";
-  if (r.reminder?.entity_type === "symptom_plan") return "ثبت علائم";
+  if (r.reminder?.entity_type === "activity_plan" || r.reminder?.entity_type === "activity") return "فعالیت ورزشی";
+  if (r.reminder?.entity_type === "measurement_plan" || r.reminder?.entity_type === "measurement") return "اندازه‌گیری سلامت";
+  if (r.reminder?.entity_type === "symptom_plan" || r.reminder?.entity_type === "symptom") return "ثبت علائم";
   return "داروی تجویزی";
 }
 

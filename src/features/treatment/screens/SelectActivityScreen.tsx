@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useLayoutEffect, useMemo, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -15,6 +15,14 @@ export function SelectActivityScreen() {
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const [query, setQuery] = useState("");
   const { data = [], isLoading, isError } = useActivityTemplates();
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
 
   const entries = useMemo(
     () =>

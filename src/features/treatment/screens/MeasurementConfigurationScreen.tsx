@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   Animated,
   Platform,
@@ -48,6 +48,14 @@ export function MeasurementConfigurationScreen() {
   const [customName, setCustomName] = useState(
     isCustom ? displayName || "" : displayName,
   );
+
+  useLayoutEffect(() => {
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
+    return () => {
+      parent?.setOptions?.({ tabBarStyle: undefined });
+    };
+  }, [navigation]);
   const [selectedUnit, setSelectedUnit] = useState(defaultUnitCode || "%");
   const [unitSheetOpen, setUnitSheetOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);

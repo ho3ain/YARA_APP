@@ -1,7 +1,11 @@
 import React, { useLayoutEffect, useMemo, useState } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from "@react-navigation/native-stack";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -16,6 +20,9 @@ import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { measurementCategoryIcon } from "@/src/features/treatment/utils/catalogSearchPresentation";
+import { reminderKeys } from "@/src/features/today/hooks/useReminders";
+import { measurementKeys } from "@/src/features/treatment/hooks/useMeasurements";
 
 type MeasurementDetailRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
@@ -28,22 +35,31 @@ export function MeasurementDetailScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const route = useRoute<MeasurementDetailRouteProp>();
+  let queryClient: ReturnType<typeof useQueryClient> | null = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    queryClient = useQueryClient();
+  } catch {
+    queryClient = null;
+  }
 
   const itemId = route.params?.itemId;
   const activePerson = useAccountStore((s) => s.activePerson);
   const plans = useTreatmentPlanStore((s) => s.plans);
   const removePlan = useTreatmentPlanStore((s) => s.removePlan);
-  const addPlan = useTreatmentPlanStore((s) => s.addPlan);
   const customMeasurements = useCustomMeasurementStore(
     (s) => s.customMeasurements,
+  );
+  const removeCustomMeasurement = useCustomMeasurementStore(
+    (s) => s.removeCustomMeasurement,
   );
 
   // Hide bottom tab bar
   useLayoutEffect(() => {
-    const parent = navigation.getParent();
-    parent?.setOptions({ tabBarStyle: { display: "none" } });
+    const parent = navigation.getParent?.();
+    parent?.setOptions?.({ tabBarStyle: { display: "none" } });
     return () => {
-      parent?.setOptions({ tabBarStyle: undefined });
+      parent?.setOptions?.({ tabBarStyle: undefined });
     };
   }, [navigation]);
 
@@ -73,10 +89,11 @@ export function MeasurementDetailScreen() {
   const title = targetPlan?.title || "شاخص سلامت";
   const unitCode = targetPlan?.unitCode || "%";
   const recipientName =
-    activePerson?.type === "self" || !activePerson?.name
+    activePerson?.type === "self" || !activePerson?.displayName
       ? "من"
-      : activePerson.name;
+      : activePerson.displayName;
   const scheduleText = targetPlan?.scheduleLabel || "روزانه، ۰۸:۰۰ صبح";
+  const icon = measurementCategoryIcon(title);
 
   const editSchedule = () => {
     navigation.navigate(Routes.Reminder.Pattern, {
@@ -110,7 +127,14 @@ export function MeasurementDetailScreen() {
               try {
                 if (itemId) {
                   await removePlan(itemId);
+                  await removeCustomMeasurement(itemId);
                 }
+                void queryClient?.invalidateQueries({
+                  queryKey: reminderKeys.all,
+                });
+                void queryClient?.invalidateQueries({
+                  queryKey: measurementKeys.all,
+                });
                 navigation.goBack();
               } catch (e) {
                 console.warn("Failed to delete measurement plan", e);
@@ -137,7 +161,9 @@ export function MeasurementDetailScreen() {
       >
         {/* Box 1: Measurement Info */}
         <MedicationDetailBox
-          icon="HeartPulse"
+          icon={icon}
+          iconSize={theme.icons.xl}
+          iconBackgroundColor={theme.colors.action.primaryFaint}
           title={title}
           subtitle={`واحد: ${unitCode}`}
           box1Recipient={`دریافت‌کننده: ${recipientName}`}
@@ -148,6 +174,8 @@ export function MeasurementDetailScreen() {
         {/* Box 2: Measurement Schedule */}
         <MedicationDetailBox
           icon="AlarmClock"
+          iconSize={theme.icons.xl}
+          iconBackgroundColor={theme.colors.action.primaryFaint}
           title="برنامه زمان‌بندی"
           subtitle={scheduleText}
           badgeText="برای تغییر برنامه ضربه بزنید"
@@ -155,13 +183,14 @@ export function MeasurementDetailScreen() {
           testID="measurement-detail-schedule-box"
         />
 
-        {/* Action Controls */}
+        {/* Action Controls — Text Buttons */}
         <View style={styles.actionsContainer}>
           <Button
             title={isPaused ? "ادامه یادآوری" : "توقف یادآوری"}
-            variant="outline"
+            variant="ghost"
             size="md"
             fullWidth
+            rightIcon={isPaused ? "Play" : "Pause"}
             onPress={togglePauseReminder}
             accessibilityLabel={
               isPaused ? "ادامه یادآوری شاخص" : "توقف یادآوری شاخص"
@@ -169,17 +198,31 @@ export function MeasurementDetailScreen() {
             testID="measurement-toggle-pause-button"
           />
 
-          <Button
-            title="حذف اندازه‌گیری"
-            variant="destructive"
-            size="md"
-            fullWidth
-            loading={isBusy}
-            disabled={isBusy}
+          <Pressable
             onPress={handleDelete}
+            disabled={isBusy}
+            hitSlop={12}
+            role="button"
             accessibilityLabel="حذف شاخص اندازه‌گیری"
             testID="measurement-delete-button"
-          />
+            style={({ pressed }) => [
+              styles.deleteTextButton,
+              { opacity: pressed || isBusy ? 0.6 : 1 },
+            ]}
+          >
+            <AppIcon
+              name="Trash2"
+              size={theme.icons.sm}
+              color={theme.colors.status.error}
+            />
+            <AppText
+              variant="labelLg"
+              weight="medium"
+              style={{ color: theme.colors.status.error }}
+            >
+              حذف اندازه‌گیری
+            </AppText>
+          </Pressable>
         </View>
       </ScrollView>
     </Screen>
@@ -195,12 +238,21 @@ function createStyles(theme: AppTheme) {
     content: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
-      paddingBottom: theme.layout.footerClearance + theme.spacing["3xl"],
+      paddingBottom: theme.layout.footerClearance + theme.spacing.xxxl,
       gap: theme.spacing.sm,
     },
     actionsContainer: {
       marginTop: theme.spacing.xl,
       gap: theme.spacing.md,
+      alignItems: "center",
+    },
+    deleteTextButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
     },
   });
 }

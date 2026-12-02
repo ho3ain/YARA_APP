@@ -44,6 +44,7 @@ import { MeasurementRecipientScreen } from "@/src/features/treatment/screens/Mea
 import { MeasurementDetailScreen } from "@/src/features/treatment/screens/MeasurementDetailScreen";
 import { SelectActivityScreen } from "@/src/features/treatment/screens/SelectActivityScreen";
 import { ActivityRecipientScreen } from "@/src/features/treatment/screens/ActivityRecipientScreen";
+import { ActivityDetailScreen } from "@/src/features/treatment/screens/ActivityDetailScreen";
 import { SelectSymptomScreen } from "@/src/features/treatment/screens/SelectSymptomScreen";
 import { SymptomRecipientScreen } from "@/src/features/treatment/screens/SymptomRecipientScreen";
 import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScreen";
@@ -143,6 +144,10 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name="Treatment.ActivityRecipient"
         component={ActivityRecipientScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.ActivityDetail}
+        component={ActivityDetailScreen}
       />
       <Stack.Screen
         name="Treatment.SelectSymptom"
