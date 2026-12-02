@@ -198,56 +198,56 @@ export function MeasurementScheduleScreen({
           <>
             {times.map((time, index) => (
               <View key={index} style={styles.entry}>
-                <View style={styles.entryField}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`نوبت ${toPersianDigits(index + 1)}: ${toPersianDigits(time)}`}
-                    onPress={() => setTimeIndex(index)}
-                    style={({ pressed }) => [
-                      styles.timePickerButton,
-                      pressed && styles.pressed,
-                    ]}
+                <View style={styles.entryRow}>
+                  {/* Right side in RTL: Label */}
+                  <AppText
+                    variant="bodyMd"
+                    weight="medium"
+                    style={styles.timeLabel}
                   >
-                    <View style={styles.timeValueWrapper}>
-                      <AppText
-                        variant="bodyMd"
-                        weight="medium"
-                        style={styles.timeLabel}
-                      >
-                        {`نوبت ${toPersianDigits(index + 1)}`}
-                      </AppText>
-                      <View style={styles.timeBadge}>
-                        <AppText variant="bodyMd" weight="bold" color="primary">
-                          {toPersianDigits(time)}
-                        </AppText>
-                        <AppIcon
-                          name="ChevronDown"
-                          size={theme.icons.sm}
-                          color={theme.colors.action.primary}
-                        />
-                      </View>
-                    </View>
-                  </Pressable>
-                </View>
-                <View style={styles.deleteSlot}>
-                  {times.length > 1 ? (
+                    {`نوبت ${toPersianDigits(index + 1)}`}
+                  </AppText>
+
+                  {/* Left side in RTL (منتها الیه سمت چپ): Time Value + Chevron and Delete Action */}
+                  <View style={styles.entryLeftActions}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`حذف نوبت ${toPersianDigits(index + 1)}`}
-                      onPress={() =>
-                        setTimes((previous) =>
-                          previous.filter((_, i) => i !== index),
-                        )
-                      }
-                      style={styles.delete}
+                      accessibilityLabel={`نوبت ${toPersianDigits(index + 1)}: ${toPersianDigits(time)}`}
+                      onPress={() => setTimeIndex(index)}
+                      style={({ pressed }) => [
+                        styles.timeBadgeButton,
+                        pressed && styles.pressed,
+                      ]}
                     >
+                      <AppText variant="bodyMd" weight="bold" color="primary">
+                        {toPersianDigits(time)}
+                      </AppText>
                       <AppIcon
-                        name="Trash2"
-                        size={theme.icons.md}
-                        color={theme.colors.status.error}
+                        name="ChevronDown"
+                        size={theme.icons.sm}
+                        color={theme.colors.action.primary}
                       />
                     </Pressable>
-                  ) : null}
+
+                    {times.length > 1 ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`حذف نوبت ${toPersianDigits(index + 1)}`}
+                        onPress={() =>
+                          setTimes((previous) =>
+                            previous.filter((_, i) => i !== index),
+                          )
+                        }
+                        style={styles.delete}
+                      >
+                        <AppIcon
+                          name="Trash2"
+                          size={theme.icons.md}
+                          color={theme.colors.status.error}
+                        />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
               </View>
             ))}
@@ -398,34 +398,30 @@ function createStyles(theme: AppTheme) {
       marginBottom: 2,
     },
     entry: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
       marginBottom: 4,
     },
-    entryField: {
-      flex: 1,
-    },
-    timePickerButton: {
-      minHeight: theme.accessibility.touchTarget,
-      justifyContent: "center",
-    },
-    timeValueWrapper: {
+    entryRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.md,
+      justifyContent: "space-between",
+      minHeight: theme.accessibility.touchTarget,
       paddingHorizontal: theme.spacing.xs,
     },
     timeLabel: {
       textAlign: "right",
+      color: theme.colors.text.primary,
     },
-    timeBadge: {
+    entryLeftActions: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    timeBadgeButton: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-    },
-    deleteSlot: {
-      width: theme.accessibility.touchTarget,
       minHeight: theme.accessibility.touchTarget,
+      paddingHorizontal: theme.spacing.xs,
     },
     delete: {
       minWidth: theme.accessibility.touchTarget,

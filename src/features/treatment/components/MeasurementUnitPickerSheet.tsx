@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { Button } from "@/src/components/ui/Button";
 import { Sheet } from "@/src/components/ui/Sheet";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -86,31 +87,22 @@ export function MeasurementUnitPickerSheet({
       visible={visible}
       onClose={onClose}
       title="انتخاب واحد اندازه‌گیری"
+      showCloseButton={false}
+      titleAlign="center"
+      scrollable={true}
+      maxHeight="expanded"
       footer={
-        <Pressable
-          onPress={handleConfirm}
-          disabled={!tempSelectedValue}
-          style={({ pressed }) => [
-            styles.confirmButton,
-            pressed && styles.confirmButtonPressed,
-            !tempSelectedValue && styles.confirmButtonDisabled,
-          ]}
-        >
-          <AppText
-            variant="bodyMd"
-            weight="bold"
-            style={styles.confirmButtonText}
-          >
-            تأیید
-          </AppText>
-        </Pressable>
+        <View style={styles.footerWrap}>
+          <Button
+            title="تأیید"
+            onPress={handleConfirm}
+            disabled={!tempSelectedValue}
+            fullWidth
+          />
+        </View>
       }
     >
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.listContent}>
         {units.map((item) => {
           const isSelected = item.code === tempSelectedValue;
 
@@ -118,6 +110,9 @@ export function MeasurementUnitPickerSheet({
             <Pressable
               key={item.code}
               onPress={() => setTempSelectedValue(item.code)}
+              accessibilityRole="radio"
+              accessibilityLabel={item.label}
+              accessibilityState={{ checked: isSelected }}
               style={({ pressed }) => [
                 styles.optionRow,
                 isSelected && styles.optionRowSelected,
@@ -149,26 +144,24 @@ export function MeasurementUnitPickerSheet({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    list: {
-      maxHeight: 360,
-    },
     listContent: {
       gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
       paddingBottom: theme.spacing.lg,
     },
     optionRow: {
       minHeight: 52,
       borderRadius: theme.radius.lg,
       borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.primary,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
       paddingHorizontal: theme.spacing.lg,
       justifyContent: "center",
     },
@@ -197,22 +190,10 @@ const createStyles = (theme: AppTheme) =>
       width: theme.icons.lg,
       height: theme.icons.lg,
     },
-    confirmButton: {
-      minHeight: 48,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      marginHorizontal: theme.spacing.lg,
-      marginBottom: theme.spacing.xs,
-    },
-    confirmButtonPressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
-    confirmButtonDisabled: {
-      backgroundColor: theme.colors.action.disabled,
-    },
-    confirmButtonText: {
-      color: theme.colors.text.inverted,
+    footerWrap: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.xs,
+      paddingBottom: theme.spacing.md,
+      backgroundColor: theme.colors.background.surface,
     },
   });

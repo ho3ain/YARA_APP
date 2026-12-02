@@ -142,7 +142,7 @@ export function MeasurementConfigurationScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Animated Floating Label Input Container */}
+        {/* Animated Floating Label Input Container matching YARA Design System */}
         <Pressable
           style={[
             styles.floatingInputContainer,
@@ -166,7 +166,7 @@ export function MeasurementConfigurationScreen() {
           />
         </Pressable>
 
-        {/* Unit Selection Row - No Border, No Background */}
+        {/* Unit Selection Row - Clean, No Border/Background, Prominently displaying Selected Unit */}
         <View style={styles.unitSelectorContainer}>
           <Pressable
             onPress={() => setUnitSheetOpen(true)}
@@ -178,18 +178,18 @@ export function MeasurementConfigurationScreen() {
             ]}
           >
             {/* Right side in RTL: Label */}
-            <AppText variant="bodyMd" weight="medium" style={styles.unitLabel}>
+            <AppText variant="bodyLg" weight="medium" style={styles.unitLabel}>
               واحد اندازه‌گیری
             </AppText>
 
-            {/* Left side in RTL: Selected Unit + Chevron */}
+            {/* Left side in RTL: Prominent Selected Unit + Chevron */}
             <View style={styles.unitValueGroup}>
-              <AppText variant="bodyMd" weight="bold" color="primary">
+              <AppText variant="headingSm" weight="bold" color="primary" style={styles.unitValueText}>
                 {selectedUnit}
               </AppText>
               <AppIcon
                 name="ChevronDown"
-                size={theme.icons.sm}
+                size={theme.icons.md}
                 color={theme.colors.action.primary}
               />
             </View>
@@ -236,10 +236,10 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.md,
     },
     floatingInputContainer: {
-      minHeight: 60,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
+      minHeight: 58,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.background.surface,
       paddingHorizontal: theme.spacing.md,
       paddingTop: 16,
@@ -274,6 +274,9 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 6,
+    },
+    unitValueText: {
+      fontSize: 18,
     },
     pressed: {
       opacity: theme.motion.pressed.opacity,
