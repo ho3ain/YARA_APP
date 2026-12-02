@@ -511,7 +511,7 @@ describe("past days (PD-05 binding-now rule)", () => {
 });
 
 describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
-  it("a queued occurrence shows the waiting-to-sync state on its row", () => {
+  it("does not show intrusive pending sync badges on normal queued items", () => {
     mockReminders = { data: [occ("a", "DUE")] };
     mockQueue = [
       {
@@ -522,7 +522,7 @@ describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
       },
     ];
     renderToday();
-    expect(screen.getByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeTruthy();
+    expect(screen.queryByText("ثبت شد؛ در انتظار همگام‌سازی")).toBeNull();
   });
 
   it("does not display another account's queued operation", () => {

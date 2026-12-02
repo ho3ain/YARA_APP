@@ -55,6 +55,8 @@ export function SelectActivityScreen() {
       isError={isError}
       topCustomLabel="افزودن فعالیت با نام دلخواه"
       onCustom={handleCustom}
+      hideSubtitles={true}
+      hideIcons={true}
       onSelect={(id) => {
         const item = data.find((template) => template.id === id);
         if (!item) return;

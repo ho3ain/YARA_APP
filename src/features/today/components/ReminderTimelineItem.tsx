@@ -25,6 +25,7 @@ import {
   medicationAppearanceInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
 import { isInjectableMedication } from "../types/injectionSite.types";
 
 /**
@@ -92,10 +93,16 @@ export function ReminderTimelineItem({
   const management = localRecord
     ? getLocalMedicationManagement(localRecord)
     : undefined;
-  const inventory =
-    management?.inventory ??
-    item.reminder?.inventory ??
-    item.reminder?.management?.inventory;
+  const remainingCount =
+    typeof management?.inventory?.remainingCount === "number"
+      ? management.inventory.remainingCount
+      : typeof item.reminder?.inventory?.remaining_count === "number"
+        ? item.reminder.inventory.remaining_count
+        : typeof localRecord?.submission?.inventory?.remaining_count === "number"
+          ? localRecord.submission.inventory.remaining_count
+          : typeof localRecord?.draft?.inventory?.currentQuantity === "number"
+            ? localRecord.draft.inventory.currentQuantity
+            : undefined;
 
   const recordTime =
     selectRecordedAt(
@@ -179,10 +186,14 @@ export function ReminderTimelineItem({
     (item.reminder?.metadata?.dosage_form as string | undefined) ||
     localRecord?.draft?.medication?.dosageForm;
 
-  const dose =
+  const dosageUnit = dosageUnitWordFa(dosageForm);
+  const rawDose =
     item.override_dose ||
     item.reminder?.schedule_config?.quantity_per_dose ||
-    "";
+    localRecord?.submission?.schedule?.quantity_per_dose ||
+    localRecord?.draft?.schedule?.quantity_per_dose ||
+    "1";
+  const formattedDose = `${toPersianDigits(rawDose)} ${dosageUnit}`;
 
   const isInjectable =
     !isMeasurement &&
@@ -337,27 +348,40 @@ export function ReminderTimelineItem({
             </View>
 
             {/* Dose and Unit or Inventory placed underneath the name */}
-            {inventory !== undefined && inventory !== null ? (
-              <View style={styles.inventoryBadge}>
-                <AppIcon
-                  name="Package"
-                  size={13}
-                  color={theme.colors.text.secondary}
-                />
-                <AppText variant="captionMd" color="secondary" weight="medium">
-                  {`موجودی: ${toPersianDigits(inventory)}`}
+            {!isMeasurement && !isActivity && !isSymptom ? (
+              <View style={styles.doseRow}>
+                <AppText variant="captionMd" color="secondary" align="right">
+                  {formattedDose}
                 </AppText>
+                {remainingCount !== undefined ? (
+                  <View style={styles.inventoryBadge}>
+                    <AppIcon
+                      name="Package"
+                      size={12}
+                      color={theme.colors.text.tertiary}
+                    />
+                    <AppText
+                      variant="captionMd"
+                      color="tertiary"
+                      weight="medium"
+                    >
+                      {`موجودی: ${toPersianDigits(remainingCount)} ${dosageUnit}`}
+                    </AppText>
+                  </View>
+                ) : null}
               </View>
-            ) : dose && !isMeasurement ? (
-              <AppText variant="captionMd" color="secondary" align="right">
-                {`دوز مصرفی: ${toPersianDigits(dose)}`}
-              </AppText>
+            ) : isMeasurement ? (
+              item.reminder?.schedule_config?.unit || item.reminder?.metadata?.unit ? (
+                <AppText variant="captionMd" color="secondary" align="right">
+                  {`واحد: ${item.reminder?.schedule_config?.unit || item.reminder?.metadata?.unit}`}
+                </AppText>
+              ) : null
             ) : null}
           </View>
         </View>
 
         {/* Badges / Status row */}
-        {(effectiveSyncState ||
+        {(effectiveSyncState === "failed" ||
           isCompleted ||
           isSkipped ||
           isMissed ||
@@ -412,18 +436,6 @@ export function ReminderTimelineItem({
               </View>
             )}
 
-            {effectiveSyncState === "queued" && (
-              <View style={styles.statusPill}>
-                <AppIcon
-                  name="CloudUpload"
-                  size={theme.icons.sm}
-                  color={theme.colors.status.info}
-                />
-                <AppText variant="captionMd" color="secondary">
-                  ثبت شد؛ در انتظار همگام‌سازی
-                </AppText>
-              </View>
-            )}
             {effectiveSyncState === "failed" && (
               <View style={styles.statusPill}>
                 <AppIcon
@@ -499,11 +511,16 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.sm,
       marginTop: 2,
     },
+    doseRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      marginTop: 2,
+    },
     inventoryBadge: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-      marginTop: 2,
     },
     statusPill: {
       flexDirection: "row-reverse",

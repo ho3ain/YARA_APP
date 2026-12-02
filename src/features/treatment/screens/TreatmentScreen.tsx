@@ -79,6 +79,7 @@ type MedicationRow = {
   appearanceColor?: string | null;
   scheduleLabel: string | null;
   createdAt: string;
+  localStock?: { remaining: number; threshold: number } | null;
 };
 
 export function TreatmentHomeScreen() {
@@ -158,6 +159,15 @@ export function TreatmentHomeScreen() {
           const localManagement = local
             ? getLocalMedicationManagement(local)
             : undefined;
+          const localRemaining =
+            localManagement?.inventory?.remainingCount ??
+            local?.draft?.inventory?.currentQuantity ??
+            local?.submission?.inventory?.remaining_count;
+          const localThreshold =
+            localManagement?.inventory?.refillThreshold ??
+            local?.draft?.inventory?.refillThreshold ??
+            local?.submission?.inventory?.refill_threshold ??
+            0;
           return {
             id: pm.patient_medication_id,
             patientMedicationId: pm.patient_medication_id,
@@ -182,6 +192,10 @@ export function TreatmentHomeScreen() {
               null,
             scheduleLabel: null,
             createdAt: pm.created_at,
+            localStock:
+              typeof localRemaining === "number"
+                ? { remaining: localRemaining, threshold: localThreshold }
+                : null,
           };
         }),
     [medicationsData, cancelledServerIds, localRecords, ownerUserId],
@@ -213,6 +227,15 @@ export function TreatmentHomeScreen() {
               minute: "2-digit",
             })}`
           : null;
+        const localRemaining =
+          management.inventory?.remainingCount ??
+          record.draft?.inventory?.currentQuantity ??
+          record.submission?.inventory?.remaining_count;
+        const localThreshold =
+          management.inventory?.refillThreshold ??
+          record.draft?.inventory?.refillThreshold ??
+          record.submission?.inventory?.refill_threshold ??
+          0;
         return {
           id: `local:${record.localId}`,
           localId: record.localId,
@@ -236,6 +259,10 @@ export function TreatmentHomeScreen() {
               .filter(Boolean)
               .join("، "),
           createdAt: record.createdAt,
+          localStock:
+            typeof localRemaining === "number"
+              ? { remaining: localRemaining, threshold: localThreshold }
+              : null,
         };
       });
   }, [localRecords, ownerUserId, activePerson?.id, serverRows]);
@@ -596,9 +623,10 @@ function MedicationSectionBody({
   return (
     <>
       {rows.map((row) => {
-        const stock = row.patientMedicationId
+        const serverStock = row.patientMedicationId
           ? inventoryByPatientMedicationId.get(row.patientMedicationId) ?? null
           : null;
+        const stock = serverStock ?? row.localStock ?? null;
         return (
           <MedicationSummaryCard
             key={row.id}

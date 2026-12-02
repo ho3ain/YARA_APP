@@ -382,6 +382,31 @@ describe("TreatmentHub — recorded medication card", () => {
       }),
     ).toBeTruthy();
   });
+
+  it("shows local inventory count when available in local draft or management", () => {
+    mockMedications = { ...mockMedications, data: [] };
+    mockLocalRecords = [
+      {
+        localId: "local-2",
+        ownerUserId: "user-1",
+        subjectPatientId: "patient-1",
+        isSelfRecipient: false,
+        medicationName: "لووتیروکسین",
+        activeState: "active",
+        server: {},
+        draft: {
+          frequencyMode: "onceDaily",
+          medication: { dosageForm: "TABLET" },
+          inventory: { currentQuantity: 50, refillThreshold: 10 },
+        },
+        createdAt: "2026-10-02T08:00:00.000Z",
+      },
+    ];
+    render(<TreatmentHomeScreen />);
+
+    expect(screen.getByText("لووتیروکسین")).toBeTruthy();
+    expect(screen.getByText("۵۰ قرص باقی‌مانده")).toBeTruthy();
+  });
 });
 
 describe("TreatmentHub — loading and failure", () => {

@@ -144,4 +144,68 @@ describe("ReminderTimelineItem", () => {
       }),
     ).toBeTruthy();
   });
+
+  it("renders dose quantity and dosage form unit correctly", () => {
+    const item: ReminderOccurrence = {
+      occurrence_id: "occ-server-2",
+      reminder_id: "rem-server-2",
+      patient_id: "patient-1",
+      due_at: "2026-11-09T14:00:00.000Z",
+      status: "DUE",
+      reminder: {
+        entity_type: "medication_plan",
+        entity_id: "plan-server-2",
+        schedule_config: {
+          quantity_per_dose: "2",
+        },
+        entity: {
+          custom_name: "متفورمین ۵۰۰",
+          medication: {
+            name: "متفورمین",
+            dosage_form: "TABLET",
+          },
+        },
+      },
+    };
+
+    const { getByText } = render(
+      <ReminderTimelineItem item={item} onPress={jest.fn()} />,
+    );
+
+    expect(getByText("متفورمین ۵۰۰")).toBeTruthy();
+    expect(getByText("۲ قرص")).toBeTruthy();
+  });
+
+  it("renders inventory number with unit and never prints [object Object]", () => {
+    const item: ReminderOccurrence = {
+      occurrence_id: "occ-server-3",
+      reminder_id: "rem-server-3",
+      patient_id: "patient-1",
+      due_at: "2026-11-09T14:00:00.000Z",
+      status: "DUE",
+      reminder: {
+        entity_type: "medication_plan",
+        entity_id: "plan-server-3",
+        inventory: {
+          remaining_count: 30,
+        },
+        entity: {
+          custom_name: "آسپرین ۸۰",
+          medication: {
+            name: "آسپرین",
+            dosage_form: "TABLET",
+          },
+        },
+      },
+    };
+
+    const { getByText, queryByText } = render(
+      <ReminderTimelineItem item={item} onPress={jest.fn()} />,
+    );
+
+    expect(getByText("آسپرین ۸۰")).toBeTruthy();
+    expect(getByText("موجودی: ۳۰ قرص")).toBeTruthy();
+    expect(queryByText(/\[object/i)).toBeNull();
+  });
 });
+
