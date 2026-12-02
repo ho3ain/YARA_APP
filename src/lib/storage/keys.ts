@@ -46,6 +46,11 @@ export const STORAGE_KEYS = {
    * install typed into the help search, never a profile fact.
    */
   RECENT_SEARCHES: "salamat.recent_searches",
+
+  /**
+   * User-created custom measurement definitions saved locally on this device.
+   */
+  CUSTOM_MEASUREMENTS: "salamat.custom_measurements.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

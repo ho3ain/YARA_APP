@@ -28,7 +28,14 @@ export function validateReminderDraft(
       errors.push("medication_required");
     }
   } else if (draft.targetType === "measurement") {
-    if (!draft.measurementDetails?.definitionId) {
+    if (
+      !draft.measurementDetails ||
+      (!draft.measurementDetails.definitionId &&
+        !(
+          draft.measurementDetails.isCustom &&
+          draft.measurementDetails.displayName?.trim()
+        ))
+    ) {
       errors.push("measurement_required");
     }
   } else if (draft.targetType === "activity") {

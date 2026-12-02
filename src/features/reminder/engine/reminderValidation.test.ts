@@ -67,6 +67,40 @@ describe("validateReminderDraft (shared flow truthfulness)", () => {
     ).toContain("activity_required");
   });
 
+  it("accepts a named custom measurement but rejects an empty measurement", () => {
+    expect(
+      validateReminderDraft(
+        draft({
+          targetType: "measurement",
+          medicationDetails: undefined,
+          measurementDetails: {
+            definitionId: "",
+            displayName: "قند خون خانگی",
+            unitCode: "mg/dl",
+            valueType: "single",
+            isCustom: true,
+          },
+        }),
+      ).valid,
+    ).toBe(true);
+
+    expect(
+      validateReminderDraft(
+        draft({
+          targetType: "measurement",
+          medicationDetails: undefined,
+          measurementDetails: {
+            definitionId: "",
+            displayName: "  ",
+            unitCode: "mg/dl",
+            valueType: "single",
+            isCustom: true,
+          },
+        }),
+      ).errors,
+    ).toContain("measurement_required");
+  });
+
   it("accepts a named custom activity but never an empty activity", () => {
     expect(validateReminderDraft(draft({ targetType: "activity", activityDetails: { customName: "پیاده‌روی شخصی", displayName: "پیاده‌روی شخصی", metricType: "completion", unitCode: null } })).valid).toBe(true);
     expect(validateReminderDraft(draft({ targetType: "activity", activityDetails: { customName: "  ", displayName: "", metricType: "completion", unitCode: null } })).errors).toContain("activity_required");

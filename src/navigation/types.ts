@@ -203,12 +203,15 @@ export type TreatmentStackParamList = {
   [Routes.Treatment.SelectMeasurement]: undefined;
 
   [Routes.Treatment.MeasurementConfiguration]: {
-    definitionId: string;
-    displayName: string;
-    valueType: string;
-    defaultUnitCode: string;
-    allowedUnitCodes: string[];
-    supportsGoal: boolean;
+    definitionId?: string;
+    displayName?: string;
+    valueType?: string;
+    defaultUnitCode?: string;
+    allowedUnitCodes?: string[];
+    supportsGoal?: boolean;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
   };
 
   [Routes.Treatment.MeasurementRecipient]: {

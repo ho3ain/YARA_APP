@@ -203,7 +203,12 @@ export function Button({
         setFocused(false);
         props.onBlur?.(event);
       }}
-      style={{ alignSelf: fullWidth ? "stretch" : "auto" }}
+      style={({ pressed: isNativePressed }) => [
+        {
+          alignSelf: fullWidth ? "stretch" : "auto",
+          opacity: isDisabled ? 0.5 : isNativePressed ? pressedOpacity : 1,
+        },
+      ]}
     >
       <Animated.View
         style={[

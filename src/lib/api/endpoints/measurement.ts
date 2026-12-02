@@ -18,7 +18,8 @@ export interface MeasurementDefinition {
 
 export interface CreateMeasurementPlanDto {
   patient_id?: string;
-  measurement_definition_id: string;
+  measurement_definition_id?: string;
+  custom_name?: string;
   frequency_type: string;
   every_x_days?: number;
   week_days?: number[];

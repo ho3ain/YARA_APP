@@ -67,7 +67,6 @@ export function MeasurementScheduleScreen({
   const details = draft.measurementDetails;
   const activityDetails = draft.activityDetails;
 
-  // Measurement unit: strictly read-only, preserved from the previous step
   const unit = details?.unitCode || "%";
 
   // Activity unit handling
@@ -75,7 +74,6 @@ export function MeasurementScheduleScreen({
 
   const parsed = times.map(timeStringToTimeOfDay);
   const valid =
-    (targetType !== "measurement" || !!unit) &&
     (mode === "demand" ||
       (times.length > 0 &&
         times.length <= 24 &&
@@ -201,12 +199,35 @@ export function MeasurementScheduleScreen({
             {times.map((time, index) => (
               <View key={index} style={styles.entry}>
                 <View style={styles.entryField}>
-                  <MedicationDetailRow
-                    compact
-                    label={`نوبت ${toPersianDigits(index + 1)}`}
-                    value={toPersianDigits(time)}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`نوبت ${toPersianDigits(index + 1)}: ${toPersianDigits(time)}`}
                     onPress={() => setTimeIndex(index)}
-                  />
+                    style={({ pressed }) => [
+                      styles.timePickerButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.timeValueWrapper}>
+                      <AppText
+                        variant="bodyMd"
+                        weight="medium"
+                        style={styles.timeLabel}
+                      >
+                        {`نوبت ${toPersianDigits(index + 1)}`}
+                      </AppText>
+                      <View style={styles.timeBadge}>
+                        <AppText variant="bodyMd" weight="bold" color="primary">
+                          {toPersianDigits(time)}
+                        </AppText>
+                        <AppIcon
+                          name="ChevronDown"
+                          size={theme.icons.sm}
+                          color={theme.colors.action.primary}
+                        />
+                      </View>
+                    </View>
+                  </Pressable>
                 </View>
                 <View style={styles.deleteSlot}>
                   {times.length > 1 ? (
@@ -270,18 +291,6 @@ export function MeasurementScheduleScreen({
               : "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود."}
           </AppText>
         )}
-
-        {/* Read-only unit display row for measurement */}
-        {targetType === "measurement" && unit ? (
-          <View style={styles.readOnlyUnitRow}>
-            <AppText variant="bodyMd" color="secondary" style={styles.unitLabel}>
-              واحد اندازه‌گیری
-            </AppText>
-            <AppText variant="bodyMd" weight="bold" color="primary">
-              {unit}
-            </AppText>
-          </View>
-        ) : null}
 
         {/* Activity unit picker if targetType is activity */}
         {targetType === "activity" ? (
@@ -396,6 +405,24 @@ function createStyles(theme: AppTheme) {
     entryField: {
       flex: 1,
     },
+    timePickerButton: {
+      minHeight: theme.accessibility.touchTarget,
+      justifyContent: "center",
+    },
+    timeValueWrapper: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.md,
+      paddingHorizontal: theme.spacing.xs,
+    },
+    timeLabel: {
+      textAlign: "right",
+    },
+    timeBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
     deleteSlot: {
       width: theme.accessibility.touchTarget,
       minHeight: theme.accessibility.touchTarget,
@@ -424,33 +451,15 @@ function createStyles(theme: AppTheme) {
     pressed: {
       opacity: theme.motion.pressed.opacity,
     },
-    readOnlyUnitRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      minHeight: 52,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      marginTop: theme.spacing.xs,
-    },
-    unitLabel: {
-      color: theme.colors.text.secondary,
-    },
     wheel: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingBottom: theme.spacing.md,
-      gap: theme.spacing.xs,
+      maxHeight: 240,
     },
     unitOption: {
-      minHeight: theme.accessibility.touchTarget,
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.sm,
     },
   });
 }

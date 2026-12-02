@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -13,43 +14,18 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Dialog } from "@/src/components/ui/Dialog";
 import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
+import { useReminderDraftStore } from "@/src/features/reminder/state/reminderDraftStore";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
-
-export const COMPREHENSIVE_MEASUREMENT_UNITS = [
-  "%",
-  "bpm",
-  "breaths/min",
-  "cal",
-  "cells/میکرولیتر",
-  "cigarette",
-  "cm",
-  "g/dl",
-  "g/l",
-  "in",
-  "IU",
-  "kg",
-  "lb",
-  "L",
-  "mcg",
-  "mg",
-  "mg/dl",
-  "min",
-  "ml",
-  "mmHg",
-  "mmol/l",
-  "sec",
-  "steps",
-  "°C",
-  "°F",
-  "عدد",
-  "بار",
-];
+import {
+  COMPREHENSIVE_MEASUREMENT_UNITS,
+  MeasurementUnitPickerSheet,
+} from "../components/MeasurementUnitPickerSheet";
+import { useCustomMeasurementStore } from "../state/customMeasurementStore";
 
 export function MeasurementConfigurationScreen() {
   const theme = useAppTheme();
@@ -63,20 +39,41 @@ export function MeasurementConfigurationScreen() {
     displayName = "",
     valueType = "single",
     defaultUnitCode = "%",
-    allowedUnitCodes = COMPREHENSIVE_MEASUREMENT_UNITS,
+    allowedUnitCodes = COMPREHENSIVE_MEASUREMENT_UNITS.map((u) => u.code),
     isCustom = true,
     recipientId,
     recipientName,
   } = route.params ?? {};
 
-  const [customName, setCustomName] = useState(isCustom ? (displayName || "") : displayName);
+  const [customName, setCustomName] = useState(
+    isCustom ? displayName || "" : displayName,
+  );
   const [selectedUnit, setSelectedUnit] = useState(defaultUnitCode || "%");
-  const [unitDialogOpen, setUnitDialogOpen] = useState(false);
+  const [unitSheetOpen, setUnitSheetOpen] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+
+  const inputRef = useRef<TextInput>(null);
+
+  // Floating label animation: 0 = placeholder resting in center, 1 = floating above
+  const animatedIsFocused = useRef(
+    new Animated.Value(customName ? 1 : 0),
+  ).current;
+
+  useEffect(() => {
+    Animated.timing(animatedIsFocused, {
+      toValue: isFocused || customName.length > 0 ? 1 : 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [isFocused, customName, animatedIsFocused]);
 
   const effectiveName = isCustom ? customName.trim() : displayName.trim();
   const isFormValid = effectiveName.length > 0;
 
-  const handleContinue = () => {
+  const { setMeasurementDetails, setRecipient, startDraft } =
+    useReminderDraftStore();
+
+  const handleContinue = async () => {
     if (!isFormValid) return;
 
     const details: any = {
@@ -84,22 +81,52 @@ export function MeasurementConfigurationScreen() {
       displayName: effectiveName,
       valueType,
       unitCode: selectedUnit,
-      allowedUnitCodes: COMPREHENSIVE_MEASUREMENT_UNITS,
-      ...(isCustom ? { isCustom: true } : {}),
+      allowedUnitCodes: COMPREHENSIVE_MEASUREMENT_UNITS.map((u) => u.code),
+      isCustom: Boolean(isCustom),
     };
 
-    if (isCustom && recipientId) {
-      navigation.navigate(Routes.Reminder.Pattern, {
-        targetType: "measurement",
-        measurementDetails: details,
-        recipientId,
-        recipientName,
-      });
-    } else {
-      navigation.navigate(Routes.Treatment.MeasurementRecipient, {
-        measurementDetails: details,
+    if (isCustom) {
+      await useCustomMeasurementStore.getState().addCustomMeasurement({
+        displayName: effectiveName,
+        unitCode: selectedUnit,
+        allowedUnitCodes: COMPREHENSIVE_MEASUREMENT_UNITS.map((u) => u.code),
+        valueType,
       });
     }
+
+    startDraft("measurement");
+    setMeasurementDetails(details);
+    if (recipientId) {
+      setRecipient({
+        id: recipientId,
+        name: recipientName || "حساب کاربری",
+      });
+    }
+
+    // Direct transition to Schedule / Pattern screen
+    navigation.navigate(Routes.Reminder.Pattern, {
+      targetType: "measurement",
+      measurementDetails: details,
+      recipientId,
+      recipientName,
+    });
+  };
+
+  const labelStyle = {
+    position: "absolute" as const,
+    right: theme.spacing.md,
+    top: animatedIsFocused.interpolate({
+      inputRange: [0, 1],
+      outputRange: [18, 6],
+    }),
+    fontSize: animatedIsFocused.interpolate({
+      inputRange: [0, 1],
+      outputRange: [16, 12],
+    }),
+    color: animatedIsFocused.interpolate({
+      inputRange: [0, 1],
+      outputRange: [theme.colors.text.tertiary, theme.colors.action.primary],
+    }),
   };
 
   return (
@@ -115,30 +142,34 @@ export function MeasurementConfigurationScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Name input - No top label, placeholder is "نام شاخص" */}
-        <View style={styles.fieldGroup}>
+        {/* Animated Floating Label Input Container */}
+        <Pressable
+          style={[
+            styles.floatingInputContainer,
+            isFocused && styles.floatingInputContainerFocused,
+          ]}
+          onPress={() => inputRef.current?.focus()}
+        >
+          <Animated.Text style={labelStyle} pointerEvents="none">
+            نام شاخص
+          </Animated.Text>
           <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.colors.background.surface,
-                color: theme.colors.text.primary,
-                borderColor: theme.colors.border.primary,
-              },
-            ]}
-            placeholder="نام شاخص"
-            placeholderTextColor={theme.colors.text.tertiary}
+            ref={inputRef}
+            style={[styles.floatingTextInput, { color: theme.colors.text.primary }]}
             value={customName}
             onChangeText={setCustomName}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             returnKeyType="done"
             autoFocus={isCustom && !customName}
+            accessibilityLabel="نام شاخص"
           />
-        </View>
+        </Pressable>
 
-        {/* Unit Selection Row - Label on Right, Value on Left with Dropdown Trigger */}
-        <View style={styles.fieldGroup}>
+        {/* Unit Selection Row - No Border, No Background */}
+        <View style={styles.unitSelectorContainer}>
           <Pressable
-            onPress={() => setUnitDialogOpen(true)}
+            onPress={() => setUnitSheetOpen(true)}
             accessibilityRole="button"
             accessibilityLabel={`انتخاب واحد اندازه‌گیری، مقدار فعلی ${selectedUnit}`}
             style={({ pressed }) => [
@@ -159,7 +190,7 @@ export function MeasurementConfigurationScreen() {
               <AppIcon
                 name="ChevronDown"
                 size={theme.icons.sm}
-                color={theme.colors.text.tertiary}
+                color={theme.colors.action.primary}
               />
             </View>
           </Pressable>
@@ -175,62 +206,20 @@ export function MeasurementConfigurationScreen() {
           fullWidth
         />
         <MedicationWizardProgress
-          step={1}
+          step={2}
           total={3}
           label="پیشرفت ثبت اندازه‌گیری"
         />
       </View>
 
-      {/* Comprehensive Units Dialog Popup */}
-      <Dialog
-        visible={unitDialogOpen}
-        title="انتخاب واحد اندازه‌گیری"
-        onClose={() => setUnitDialogOpen(false)}
-      >
-        <ScrollView style={styles.dialogScroll} showsVerticalScrollIndicator={true}>
-          <View style={styles.unitList}>
-            {COMPREHENSIVE_MEASUREMENT_UNITS.map((unit) => {
-              const isSelected = unit === selectedUnit;
-              return (
-                <Pressable
-                  key={unit}
-                  onPress={() => {
-                    setSelectedUnit(unit);
-                    setUnitDialogOpen(false);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={unit}
-                  accessibilityState={{ checked: isSelected }}
-                  style={({ pressed }) => [
-                    styles.dialogUnitRow,
-                    isSelected && styles.dialogUnitRowSelected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <AppText
-                    variant="bodyMd"
-                    weight={isSelected ? "bold" : "regular"}
-                    style={{
-                      color: isSelected
-                        ? theme.colors.action.primary
-                        : theme.colors.text.primary,
-                    }}
-                  >
-                    {unit}
-                  </AppText>
-                  {isSelected ? (
-                    <AppIcon
-                      name="Check"
-                      size={theme.icons.sm}
-                      color={theme.colors.action.primary}
-                    />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
-      </Dialog>
+      {/* Yara Design System Sheet for Unit Selection */}
+      <MeasurementUnitPickerSheet
+        visible={unitSheetOpen}
+        selectedValue={selectedUnit}
+        allowedUnits={allowedUnitCodes}
+        onClose={() => setUnitSheetOpen(false)}
+        onConfirm={(unit) => setSelectedUnit(unit)}
+      />
     </Screen>
   );
 }
@@ -244,28 +233,39 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.lg,
       paddingBottom: theme.layout.footerClearance + 20,
+      gap: theme.spacing.md,
     },
-    fieldGroup: {
-      marginBottom: theme.spacing.md,
-    },
-    input: {
-      minHeight: 52,
-      borderWidth: 1,
+    floatingInputContainer: {
+      minHeight: 60,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border.primary,
       borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
       paddingHorizontal: theme.spacing.md,
+      paddingTop: 16,
+      paddingBottom: 4,
+      justifyContent: "center",
+      position: "relative",
+    },
+    floatingInputContainerFocused: {
+      borderColor: theme.colors.action.primary,
+    },
+    floatingTextInput: {
       fontSize: 16,
       textAlign: "right",
+      paddingVertical: 2,
+    },
+    unitSelectorContainer: {
+      marginTop: theme.spacing.xs,
     },
     unitSelectorRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       minHeight: 52,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
+      backgroundColor: "transparent",
+      paddingHorizontal: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
     },
     unitLabel: {
       color: theme.colors.text.primary,
@@ -289,25 +289,6 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.xs,
       paddingBottom: Platform.OS === "ios" ? theme.spacing.sm : 6,
-    },
-    dialogScroll: {
-      maxHeight: 340,
-    },
-    unitList: {
-      paddingVertical: theme.spacing.xs,
-    },
-    dialogUnitRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-    },
-    dialogUnitRowSelected: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderRadius: theme.radius.sm,
     },
   });
 }

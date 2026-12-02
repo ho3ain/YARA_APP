@@ -30,6 +30,7 @@ import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/featu
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
 import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
 import { useCreateSymptomPlan } from "@/src/features/treatment/hooks/useSymptoms";
+import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
 import { localTodayKey } from "@/src/shared/calendar/localDate";
 
 function generateIdempotencyKey() {
@@ -152,6 +153,19 @@ export function ReminderReviewScreen() {
         // second client-created reminder would duplicate every dose.
 
       } else if (finalDraft.targetType === "measurement" && finalDraft.measurementDetails) {
+        if (finalDraft.measurementDetails.isCustom && finalDraft.measurementDetails.displayName) {
+          try {
+            await useCustomMeasurementStore.getState().addCustomMeasurement({
+              displayName: finalDraft.measurementDetails.displayName,
+              unitCode: finalDraft.measurementDetails.unitCode,
+              allowedUnitCodes: finalDraft.measurementDetails.allowedUnitCodes,
+              valueType: (finalDraft.measurementDetails.valueType as any) || "single",
+            });
+          } catch (e) {
+            console.warn("Could not persist custom measurement locally:", e);
+          }
+        }
+
         const planPayload = buildMeasurementPlanPayload(finalDraft, planStartDate);
 
         await createMeasurementPlan({

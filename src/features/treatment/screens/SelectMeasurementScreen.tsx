@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { CatalogSearchScreen } from "../components/CatalogSearchScreen";
+import { COMPREHENSIVE_MEASUREMENT_UNITS } from "../components/MeasurementUnitPickerSheet";
 import { useMeasurementCatalog } from "../hooks/useMeasurements";
+import { useCustomMeasurementStore } from "../state/customMeasurementStore";
 import {
   catalogMatches,
   measurementCategoryIcon,
@@ -15,73 +17,71 @@ export function SelectMeasurementScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
   const [query, setQuery] = useState("");
+
+  const customMeasurements = useCustomMeasurementStore(
+    (state) => state.customMeasurements,
+  );
+  const hydrate = useCustomMeasurementStore((state) => state.hydrate);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
   // Fetch the authoritative catalog once; search does not issue extra requests.
   const { data = [], isLoading, isError } = useMeasurementCatalog("");
 
   // Only show measurements that support reminders (filter out uncreatable items)
-  const availableItems = useMemo(
+  const availableCatalogItems = useMemo(
     () => data.filter((item) => item.supports_reminder),
     [data],
   );
 
-  const entries = useMemo(
-    () =>
-      availableItems
-        .filter((item) =>
-          catalogMatches(
-            query,
-            item.display_name,
-            item.description,
-            item.slug,
-            ...(item.search_keywords ?? []),
-          ),
-        )
-        .map((item) => ({
-          id: item.id,
-          name: item.display_name,
-          subtitle: item.description,
-          icon: measurementCategoryIcon(item.category),
-        })),
-    [availableItems, query],
-  );
+  const entries = useMemo(() => {
+    const catalogEntries = availableCatalogItems
+      .filter((item) =>
+        catalogMatches(
+          query,
+          item.display_name,
+          item.description,
+          item.slug,
+          ...(item.search_keywords ?? []),
+        ),
+      )
+      .map((item) => ({
+        id: item.id,
+        name: item.display_name,
+        subtitle: item.description,
+        icon: measurementCategoryIcon(item.category),
+        isCustom: false,
+      }));
+
+    const customEntries = customMeasurements
+      .filter((item) => catalogMatches(query, item.displayName))
+      .map((item) => ({
+        id: item.id,
+        name: item.displayName,
+        subtitle: "شاخص سفارشی",
+        icon: "HeartPulse" as const,
+        isCustom: true,
+      }));
+
+    // Local custom measurements appear alongside catalog items
+    return [...customEntries, ...catalogEntries];
+  }, [availableCatalogItems, customMeasurements, query]);
 
   const handleCustom = () => {
     const name = query.trim();
-    navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
-      isCustom: true,
-      displayName: name,
-      defaultUnitCode: "%",
-      allowedUnitCodes: [
-        "%",
-        "bpm",
-        "breaths/min",
-        "cal",
-        "cells/میکرولیتر",
-        "cigarette",
-        "cm",
-        "g/dl",
-        "g/l",
-        "in",
-        "IU",
-        "kg",
-        "lb",
-        "L",
-        "mcg",
-        "mg",
-        "mg/dl",
-        "min",
-        "ml",
-        "mmHg",
-        "mmol/l",
-        "sec",
-        "steps",
-        "°C",
-        "°F",
-        "عدد",
-        "بار",
-      ],
-      valueType: "single",
-    });
+    navigation.navigate(Routes.Treatment.MeasurementRecipient, {
+      flow: "measurement",
+      measurementDetails: {
+        displayName: name,
+        unitCode: "%",
+        allowedUnitCodes: COMPREHENSIVE_MEASUREMENT_UNITS.map((u) => u.code),
+        valueType: "single",
+        isCustom: true,
+        needsConfiguration: true,
+      },
+    } as any);
   };
 
   return (
@@ -99,7 +99,27 @@ export function SelectMeasurementScreen() {
       hideSubtitles={true}
       hideIcons={true}
       onSelect={(id) => {
-        const item = availableItems.find((definition) => definition.id === id);
+        // Check if selected item is a local custom measurement
+        const customItem = customMeasurements.find((item) => item.id === id);
+        if (customItem) {
+          navigation.navigate(Routes.Treatment.MeasurementRecipient, {
+            flow: "measurement",
+            measurementDetails: {
+              displayName: customItem.displayName,
+              unitCode: customItem.unitCode,
+              allowedUnitCodes:
+                customItem.allowedUnitCodes ||
+                COMPREHENSIVE_MEASUREMENT_UNITS.map((u) => u.code),
+              valueType: customItem.valueType || "single",
+              isCustom: true,
+              needsConfiguration: false,
+            },
+          } as any);
+          return;
+        }
+
+        // Otherwise handle standard catalog item
+        const item = availableCatalogItems.find((def) => def.id === id);
         if (!item?.supports_reminder) return;
         if (
           !item.default_unit_code ||
@@ -112,14 +132,20 @@ export function SelectMeasurementScreen() {
           );
           return;
         }
-        navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
-          definitionId: item.id,
-          displayName: item.display_name,
-          valueType: item.value_type,
-          defaultUnitCode: item.default_unit_code,
-          allowedUnitCodes: item.allowed_unit_codes,
-          supportsGoal: false,
-        });
+
+        navigation.navigate(Routes.Treatment.MeasurementRecipient, {
+          flow: "measurement",
+          measurementDetails: {
+            definitionId: item.id,
+            displayName: item.display_name,
+            valueType: item.value_type,
+            unitCode: item.default_unit_code,
+            allowedUnitCodes: item.allowed_unit_codes,
+            supportsGoal: false,
+            isCustom: false,
+            needsConfiguration: false,
+          },
+        } as any);
       }}
     />
   );

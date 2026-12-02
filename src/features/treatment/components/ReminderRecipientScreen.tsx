@@ -14,6 +14,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { CareRecipientSelector, type CareRecipient } from "./CareRecipientSelector";
 import { MedicationSelectionHeader } from "./MedicationSelectionHeader";
 
+import { COMPREHENSIVE_MEASUREMENT_UNITS } from "./MeasurementUnitPickerSheet";
+
 type Flow = "measurement" | "activity" | "mood";
 const labels: Record<Flow, string> = { measurement: "این اندازه‌گیری برای چه کسی است؟", activity: "این فعالیت برای چه کسی است؟", mood: "این پیگیری برای چه کسی است؟" };
 const keys = { measurement: "measurementDetails", activity: "activityDetails", mood: "symptomDetails" } as const;
@@ -46,14 +48,23 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const next = () => {
     if (!selected || localOnlyRecipient) return;
 
-    if (flow === "measurement" && details?.isCustom) {
-      navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
-        isCustom: true,
-        displayName: details.displayName,
-        defaultUnitCode: details.unitCode || "mg/dL",
-        allowedUnitCodes: details.allowedUnitCodes || ["mg/dL", "mmHg", "bpm", "kg", "°C", "%", "mmol/L", "عدد", "بار"],
-        supportsGoal: true,
-        valueType: "single",
+    if (flow === "measurement") {
+      if (details?.needsConfiguration) {
+        navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
+          isCustom: true,
+          displayName: details.displayName,
+          defaultUnitCode: details.unitCode || "%",
+          allowedUnitCodes: details.allowedUnitCodes || COMPREHENSIVE_MEASUREMENT_UNITS.map(u => u.code),
+          supportsGoal: false,
+          valueType: "single",
+          recipientId: selected.id,
+          recipientName: selected.name,
+        });
+        return;
+      }
+      navigation.navigate(Routes.Reminder.Pattern, {
+        targetType: "measurement",
+        measurementDetails: details,
         recipientId: selected.id,
         recipientName: selected.name,
       });

@@ -99,10 +99,9 @@ it("on demand makes no timed reminder", () => {
   expect(validateReminderDraft(useReminderDraftStore.getState().draft).valid).toBe(true);
 });
 
-it("displays unit as read-only for measurement and preserves it in draft", async () => {
+it("does not display measurement unit and preserves draft unit", async () => {
   render(<MeasurementScheduleScreen onBack={jest.fn()} onContinue={mockNext} />);
-  expect(screen.getByText("واحد اندازه‌گیری")).toBeTruthy();
-  expect(screen.getByText("kg")).toBeTruthy();
+  expect(screen.queryByText("واحد اندازه‌گیری")).toBeNull();
   fireEvent.press(screen.getByText("ادامه"));
   await waitFor(() => expect(mockNext).toHaveBeenCalled());
   expect(useReminderDraftStore.getState().draft.measurementDetails?.unitCode).toBe("kg");

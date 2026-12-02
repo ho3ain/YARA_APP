@@ -21,6 +21,31 @@ it("writes an as-needed plan without a reminder", () => {
   expect(buildMeasurementPlanPayload(draft, "2026-11-01")).toMatchObject({ frequency_type: "as_needed", reminder_enabled: false });
   expect(buildMeasurementPlanPayload(draft, "2026-11-01").times_of_day).toBeUndefined();
 });
+it("writes a custom measurement plan payload with custom_name", () => {
+  const customDraft: ReminderDraft = {
+    targetType: "measurement",
+    recipient: { id: "me", name: "خودم" },
+    measurementDetails: {
+      definitionId: "",
+      displayName: "فشار چشم",
+      valueType: "single",
+      unitCode: "mmHg",
+      isCustom: true,
+    },
+    startDate: "2026-11-01",
+    pattern: "daily",
+    schedule: { times: [{ hour: 10, minute: 0 }] },
+  };
+  expect(validateReminderDraft(customDraft).valid).toBe(true);
+  expect(buildMeasurementPlanPayload(customDraft, "2026-11-01")).toMatchObject({
+    custom_name: "فشار چشم",
+    selected_unit_code: "mmHg",
+    frequency_type: "daily",
+    times_of_day: ["10:00:00"],
+    reminder_enabled: true,
+  });
+});
+
 it("refuses unsupported patterns instead of silently making them daily", () => {
   expect(() => buildMeasurementPlanPayload({ ...base, pattern: "interval" }, "2026-11-01")).toThrow();
 });

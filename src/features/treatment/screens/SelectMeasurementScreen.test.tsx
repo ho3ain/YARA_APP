@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation/routes";
 import { SelectMeasurementScreen } from "./SelectMeasurementScreen";
+import { useCustomMeasurementStore } from "../state/customMeasurementStore";
 
 const mockTheme = lightTheme;
 const mockNavigate = jest.fn();
@@ -66,6 +67,7 @@ jest.mock("@/src/theme/useAppTheme", () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useCustomMeasurementStore.getState().resetForTests();
 });
 
 describe("SelectMeasurementScreen", () => {
@@ -77,25 +79,59 @@ describe("SelectMeasurementScreen", () => {
     expect(screen.getByText("افزودن اندازه‌گیری با نام دلخواه")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("افزودن اندازه‌گیری با نام دلخواه"));
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.Treatment.MeasurementConfiguration,
+      Routes.Treatment.MeasurementRecipient,
       expect.objectContaining({
-        isCustom: true,
-        defaultUnitCode: "%",
+        flow: "measurement",
+        measurementDetails: expect.objectContaining({
+          isCustom: true,
+          needsConfiguration: true,
+          unitCode: "%",
+        }),
       }),
     );
   });
 
-  it("passes the selected reminder-supported Definition to configuration", () => {
+  it("passes the selected reminder-supported Definition to recipient selection directly", () => {
     render(<SelectMeasurementScreen />);
 
     fireEvent.press(screen.getByText("وزن بدن"));
 
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.Treatment.MeasurementConfiguration,
+      Routes.Treatment.MeasurementRecipient,
       expect.objectContaining({
-        definitionId: "weight-id",
-        displayName: "وزن بدن",
-        defaultUnitCode: "kg",
+        flow: "measurement",
+        measurementDetails: expect.objectContaining({
+          definitionId: "weight-id",
+          displayName: "وزن بدن",
+          unitCode: "kg",
+          isCustom: false,
+          needsConfiguration: false,
+        }),
+      }),
+    );
+  });
+
+  it("displays and selects saved custom measurements from local store", async () => {
+    await useCustomMeasurementStore.getState().addCustomMeasurement({
+      displayName: "دمای پای کودک",
+      unitCode: "°C",
+    });
+
+    render(<SelectMeasurementScreen />);
+
+    expect(screen.getByText("دمای پای کودک")).toBeTruthy();
+    fireEvent.press(screen.getByText("دمای پای کودک"));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.Treatment.MeasurementRecipient,
+      expect.objectContaining({
+        flow: "measurement",
+        measurementDetails: expect.objectContaining({
+          displayName: "دمای پای کودک",
+          unitCode: "°C",
+          isCustom: true,
+          needsConfiguration: false,
+        }),
       }),
     );
   });
