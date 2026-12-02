@@ -32,6 +32,7 @@ import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatment
 import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
+import { DailyHealthOverviewCard } from "../components/DailyHealthOverviewCard";
 import { TodayCareTasks } from "../components/TodayCareTasks";
 import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
@@ -276,6 +277,36 @@ export function TodayScreen() {
   const isOccurrenceDone = useCallback(
     (status?: string | null) => status?.toUpperCase() === "COMPLETED",
     [],
+  );
+
+  const eligibleReminders = useMemo(
+    () => reminders.filter((r) => r.status?.toUpperCase() !== "CANCELLED"),
+    [reminders],
+  );
+  const totalEligibleTasks = eligibleReminders.length;
+
+  const completedEligibleTasks = useMemo(
+    () =>
+      eligibleReminders.filter(
+        (r) =>
+          isOccurrenceDone(r.status) ||
+          r.status?.toUpperCase() === "TAKEN" ||
+          Boolean(completingIds[r.occurrence_id]),
+      ).length,
+    [eligibleReminders, isOccurrenceDone, completingIds],
+  );
+
+  const remainingEligibleTasks = Math.max(
+    0,
+    totalEligibleTasks - completedEligibleTasks,
+  );
+
+  const dailyProgressPercent = useMemo(
+    () =>
+      totalEligibleTasks > 0
+        ? Math.round((completedEligibleTasks / totalEligibleTasks) * 100)
+        : 0,
+    [totalEligibleTasks, completedEligibleTasks],
   );
 
   const handleComplete = useCallback(
@@ -727,6 +758,19 @@ export function TodayScreen() {
             />
           </View>
         ) : null}
+
+        <DailyHealthOverviewCard
+          totalTasks={totalEligibleTasks}
+          completedTasks={completedEligibleTasks}
+          remainingTasks={remainingEligibleTasks}
+          progressPercent={dailyProgressPercent}
+          streakState={streakState}
+          isToday={isToday}
+          isPast={isPast}
+          isFuture={isFuture}
+          selectedDate={selectedDate}
+          isLoading={isLoading}
+        />
 
         <CompanionEntryCard />
 

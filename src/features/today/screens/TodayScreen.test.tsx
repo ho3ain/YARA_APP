@@ -483,6 +483,22 @@ describe("completion trust (UX-008)", () => {
   });
 });
 
+describe("daily health overview card integration", () => {
+  it("renders daily health overview card with progress and streak", () => {
+    mockReminders = {
+      data: [occ("a", "DUE"), occ("b", "COMPLETED")],
+    };
+    mockStreak = { data: { currentStreak: 3 }, isPending: false, isError: false, hasPatientContext: true };
+    renderToday();
+
+    expect(screen.getByTestId("daily-health-overview-card")).toBeTruthy();
+    expect(screen.getByText("وضعیت سلامت امروز")).toBeTruthy();
+    expect(screen.getByText("۱ از ۲ مورد انجام شده")).toBeTruthy();
+    expect(screen.getByText("۵۰٪")).toBeTruthy();
+    expect(screen.getByText("۳ روز پیوستگی")).toBeTruthy();
+  });
+});
+
 describe("past days (PD-05 binding-now rule)", () => {
   it("past-day rows render read-only: no complete/skip controls at all", () => {
     mockReminders = { data: [occ("a", "DUE")] };

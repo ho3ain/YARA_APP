@@ -119,51 +119,33 @@ export function useOfflineSync() {
             successCount++;
             continue;
           }
-          try {
-            await reminderApi.completeOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
-          } catch (err: any) {
-            const st = offlineReplayFailureStatus(err);
-            if (st === 404 || st === 409) {
-              removeOperation(op.operationId);
-              successCount++;
-              continue;
-            }
-            throw err;
-          }
+          await reminderApi.completeOccurrence(
+            op.occurrenceId as string,
+            op.payload?.reason,
+            op.idempotencyKey,
+          );
         } else if (op.action === "SKIP") {
           if (isLocalOccurrenceId(op.occurrenceId as string)) {
             removeOperation(op.operationId);
             successCount++;
             continue;
           }
-          try {
-            await reminderApi.skipOccurrence(op.occurrenceId as string, op.payload?.reason, op.idempotencyKey);
-          } catch (err: any) {
-            const st = offlineReplayFailureStatus(err);
-            if (st === 404 || st === 409) {
-              removeOperation(op.operationId);
-              successCount++;
-              continue;
-            }
-            throw err;
-          }
+          await reminderApi.skipOccurrence(
+            op.occurrenceId as string,
+            op.payload?.reason,
+            op.idempotencyKey,
+          );
         } else if (op.action === "UPDATE") {
           if (isLocalOccurrenceId(op.occurrenceId as string)) {
             removeOperation(op.operationId);
             successCount++;
             continue;
           }
-          try {
-            await reminderApi.updateOccurrence(op.occurrenceId as string, op.payload, op.idempotencyKey);
-          } catch (err: any) {
-            const st = offlineReplayFailureStatus(err);
-            if (st === 404 || st === 409) {
-              removeOperation(op.operationId);
-              successCount++;
-              continue;
-            }
-            throw err;
-          }
+          await reminderApi.updateOccurrence(
+            op.occurrenceId as string,
+            op.payload,
+            op.idempotencyKey,
+          );
         } else if (op.action === "LOG_MEASUREMENT") {
           await measurementApi.createRecord(op.payload.patientId, op.payload.record, op.idempotencyKey);
           if (op.occurrenceId && !isLocalOccurrenceId(op.occurrenceId)) {
