@@ -62,8 +62,11 @@ export function TodayContentSection() {
     return (
       <View style={styles.wrap}>
         <SectionHead />
-        <View style={styles.errorRow}>
-          <AppText variant="bodySm" color="secondary" align="right" style={styles.errorText}>
+        <View style={styles.errorCard}>
+          <View style={styles.errorIconWrap}>
+            <AppIcon name="Pill" size={28} color={theme.colors.action.primary} />
+          </View>
+          <AppText variant="bodySm" color="secondary" align="center" style={styles.errorText}>
             دریافت محتوای پیشنهادی با مشکل مواجه شد.
           </AppText>
           <Button title="تلاش دوباره" variant="ghost" size="sm" onPress={() => void feed.refetch()} />
@@ -90,9 +93,12 @@ function SectionHead() {
 
   return (
     <View style={styles.headRow}>
-      <AppText variant="headingMd" color="primary" align="right" style={styles.title}>
-        برای شما
-      </AppText>
+      <View style={styles.titleWrap}>
+        <AppText variant="headingSm" weight="bold" color="primary" align="right" style={styles.title}>
+          برای شما
+        </AppText>
+        <View style={styles.titleUnderline} />
+      </View>
       <Button title="مشاهده همه" variant="ghost" size="sm" onPress={openForYou} accessibilityLabel="مشاهده همهٔ محتوای پیشنهادی" />
     </View>
   );
@@ -108,23 +114,51 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderTopColor: theme.colors.border.primary,
     },
     headRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       gap: theme.spacing[8],
+      marginBottom: theme.spacing.xs,
+    },
+    titleWrap: {
+      alignItems: "flex-start",
+      gap: 4,
     },
     title: {
-      flex: 1,
       textAlign: "right",
     },
+    titleUnderline: {
+      width: 28,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: theme.colors.action.primary,
+    },
+    errorCard: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: theme.radius["2xl"],
+      padding: theme.spacing.lg,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.sm,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    errorIconWrap: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: theme.colors.background.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      ...theme.shadows.xs,
+    },
     errorRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       gap: theme.spacing[8],
     },
     errorText: {
-      flex: 1,
-      textAlign: "right",
+      textAlign: "center",
     },
   });

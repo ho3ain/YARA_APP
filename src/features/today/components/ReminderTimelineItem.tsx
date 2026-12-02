@@ -336,8 +336,19 @@ export function ReminderTimelineItem({
               ) : null}
             </View>
 
-            {/* Dose and Unit placed underneath the name */}
-            {!!dose && !isMeasurement ? (
+            {/* Dose and Unit or Inventory placed underneath the name */}
+            {inventory !== undefined && inventory !== null ? (
+              <View style={styles.inventoryBadge}>
+                <AppIcon
+                  name="Package"
+                  size={13}
+                  color={theme.colors.text.secondary}
+                />
+                <AppText variant="captionMd" color="secondary" weight="medium">
+                  {`موجودی: ${toPersianDigits(inventory)}`}
+                </AppText>
+              </View>
+            ) : dose && !isMeasurement ? (
               <AppText variant="captionMd" color="secondary" align="right">
                 {`دوز مصرفی: ${toPersianDigits(dose)}`}
               </AppText>
@@ -439,7 +450,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "space-between",
       padding: theme.spacing.md,
-      borderRadius: theme.radius.lg,
+      borderRadius: theme.radius["2xl"],
       borderWidth: 1,
       width: "100%",
     },
@@ -450,12 +461,12 @@ const createStyles = (theme: AppTheme) =>
     medicationRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      gap: theme.spacing.md,
     },
     iconCircle: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
@@ -492,10 +503,7 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-      backgroundColor: theme.colors.background.primary,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: theme.radius.xs,
+      marginTop: 2,
     },
     statusPill: {
       flexDirection: "row-reverse",

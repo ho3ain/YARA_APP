@@ -491,6 +491,9 @@ describe("daily health overview card integration", () => {
     mockStreak = { data: { currentStreak: 3 }, isPending: false, isError: false, hasPatientContext: true };
     renderToday();
 
+    expect(screen.getByTestId("today-overview-trigger")).toBeTruthy();
+    fireEvent.press(screen.getByTestId("today-overview-trigger"));
+
     expect(screen.getByTestId("daily-health-overview-card")).toBeTruthy();
     expect(screen.getByText("وضعیت سلامت امروز")).toBeTruthy();
     expect(screen.getByText("۱ از ۲ مورد انجام شده")).toBeTruthy();

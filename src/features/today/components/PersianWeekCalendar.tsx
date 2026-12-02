@@ -718,48 +718,72 @@ export function PersianWeekCalendar({
       style={styles.container}
       testID="today-day-picker"
     >
-      {/* Date Header */}
+      {/* Date Header with Chevrons */}
 
       <View style={styles.headerRow}>
-        <AppText
-          variant="headingSm"
-          weight="bold"
-          align="center"
-          accessibilityRole="header"
-          testID="today-date-label"
-        >
-          {dateLabel}
-        </AppText>
+        <View style={styles.headerCenterWrap}>
+          <Pressable
+            onPress={goNextWeek}
+            style={({ pressed }) => [
+              styles.headerArrow,
+              pressed && {
+                opacity: theme.motion.pressed.opacity,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="هفته بعد"
+            accessibilityState={{
+              disabled: isTransitioning,
+            }}
+            testID="today-week-next"
+            hitSlop={6}
+          >
+            <AppIcon
+              name="ChevronRight"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+          </Pressable>
+
+          <AppText
+            variant="headingSm"
+            weight="bold"
+            align="center"
+            accessibilityRole="header"
+            testID="today-date-label"
+            style={styles.headerDateText}
+          >
+            {dateLabel}
+          </AppText>
+
+          <Pressable
+            onPress={goPrevWeek}
+            style={({ pressed }) => [
+              styles.headerArrow,
+              pressed && {
+                opacity: theme.motion.pressed.opacity,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="هفته قبل"
+            accessibilityState={{
+              disabled: isTransitioning,
+            }}
+            testID="today-week-prev"
+            hitSlop={6}
+          >
+            <AppIcon
+              name="ChevronLeft"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+          </Pressable>
+        </View>
       </View>
 
       {/* Week Strip */}
 
       <View style={styles.stripRow}>
-        {/* Next Week (right arrow in RTL) */}
-
-        <Pressable
-          onPress={goNextWeek}
-          style={({ pressed }) => [
-            styles.arrow,
-            pressed && {
-              opacity: theme.motion.pressed.opacity,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="هفته بعد"
-          accessibilityState={{
-            disabled: isTransitioning,
-          }}
-          testID="today-week-next"
-          hitSlop={4}
-        >
-          <AppIcon
-            name="ChevronRight"
-            size={22}
-            color={theme.colors.text.secondary}
-          />
-        </Pressable>
-
         {/* Pager */}
 
         <View
@@ -808,31 +832,6 @@ export function PersianWeekCalendar({
             }
           />
         </View>
-
-        {/* Previous Week (left arrow in RTL) */}
-
-        <Pressable
-          onPress={goPrevWeek}
-          style={({ pressed }) => [
-            styles.arrow,
-            pressed && {
-              opacity: theme.motion.pressed.opacity,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="هفته قبل"
-          accessibilityState={{
-            disabled: isTransitioning,
-          }}
-          testID="today-week-prev"
-          hitSlop={4}
-        >
-          <AppIcon
-            name="ChevronLeft"
-            size={22}
-            color={theme.colors.text.secondary}
-          />
-        </Pressable>
       </View>
 
       {/* Return to Today — Styled Pill Button */}
@@ -879,21 +878,41 @@ const createStyles = (theme: AppTheme) =>
       width: "100%",
       marginHorizontal: 0,
       marginTop: 0,
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.xs,
-      borderBottomWidth: 1,
-      borderBottomColor:
-        theme.colors.border.secondary,
-      backgroundColor:
-        theme.colors.background.surface,
-      gap: theme.spacing.xs,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.md,
+      paddingHorizontal: theme.spacing.sm,
+      borderRadius: theme.radius["2xl"],
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
+      gap: theme.spacing.sm,
+      ...theme.shadows.xs,
     },
 
     headerRow: {
       alignItems: "center",
       justifyContent: "center",
-      paddingTop: 2,
+      paddingBottom: 2,
+    },
+
+    headerCenterWrap: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.md,
+    },
+
+    headerArrow: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+
+    headerDateText: {
+      color: theme.colors.text.primary,
     },
 
     stripRow: {

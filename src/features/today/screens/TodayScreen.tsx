@@ -33,6 +33,7 @@ import { TreatmentAddSheet } from "@/src/features/treatment/components/Treatment
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
 import { DailyHealthOverviewCard } from "../components/DailyHealthOverviewCard";
+import { DailyHealthOverviewModal } from "../components/DailyHealthOverviewModal";
 import { TodayCareTasks } from "../components/TodayCareTasks";
 import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
@@ -171,6 +172,7 @@ export function TodayScreen() {
   const [actionFailure, setActionFailure] =
     useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [overviewModalVisible, setOverviewModalVisible] = useState(false);
   const [skipTarget, setSkipTarget] = useState<{
     id: string;
     name?: string;
@@ -667,9 +669,9 @@ export function TodayScreen() {
       // an empty day is simply an empty day.
       return (
         <EmptyState
-          illustration="planEmpty"
+          illustration="welcome"
           title="برنامه‌ای برای امروز ندارید"
-          message="روز خوبی داشته باشید."
+          message="روز شما آرام و بدون داروی تجویزی است ✨"
         />
       );
     }
@@ -759,26 +761,14 @@ export function TodayScreen() {
           </View>
         ) : null}
 
-        <DailyHealthOverviewCard
-          totalTasks={totalEligibleTasks}
-          completedTasks={completedEligibleTasks}
-          remainingTasks={remainingEligibleTasks}
-          progressPercent={dailyProgressPercent}
-          streakState={streakState}
-          isToday={isToday}
-          isPast={isPast}
-          isFuture={isFuture}
-          selectedDate={selectedDate}
-          isLoading={isLoading}
-        />
-
-        <CompanionEntryCard />
-
-        <PersianWeekCalendar
-          selectedDate={selectedDate}
-          onSelectDate={selectDate}
-          onGoToToday={() => selectDate(new Date())}
-        />
+        {/* Persian Week Calendar placed at top below header */}
+        <View style={styles.calendarWrapper}>
+          <PersianWeekCalendar
+            selectedDate={selectedDate}
+            onSelectDate={selectDate}
+            onGoToToday={() => selectDate(new Date())}
+          />
+        </View>
 
         <ScrollView
           style={styles.scroll}
@@ -792,6 +782,26 @@ export function TodayScreen() {
             direction={revealDirection}
             style={styles.reveal}
           >
+            {/* Overview Circular Trigger Button beneath calendar on the right */}
+            <View style={styles.overviewTriggerRow}>
+              <Pressable
+                testID="today-overview-trigger"
+                accessibilityRole="button"
+                accessibilityLabel="مشاهده وضعیت سلامت"
+                onPress={() => setOverviewModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.overviewTriggerBtn,
+                  pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
+                ]}
+              >
+                <AppIcon
+                  name="Sparkles"
+                  size={20}
+                  color={theme.colors.action.primary}
+                />
+              </Pressable>
+            </View>
+
             {reminders.length === 0 ? (
               renderEmptyState()
             ) : (
@@ -799,11 +809,16 @@ export function TodayScreen() {
                 {/* 1. Upcoming / Pending Task Groups */}
                 {groupedPendingReminders.map((group) => (
                   <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
-                    {/* Clean black time section label, no icon, no background */}
+                    {/* Time Section Label with Clock Icon */}
                     <View
                       style={styles.timeSectionHeader}
                       testID={`time-section-${group.timeKey}`}
                     >
+                      <AppIcon
+                        name="Clock"
+                        size={15}
+                        color={theme.colors.text.secondary}
+                      />
                       <AppText
                         variant="bodyMd"
                         weight="bold"
@@ -1075,6 +1090,21 @@ export function TodayScreen() {
         />
       </View>
 
+      <DailyHealthOverviewModal
+        visible={overviewModalVisible}
+        onClose={() => setOverviewModalVisible(false)}
+        totalTasks={totalEligibleTasks}
+        completedTasks={completedEligibleTasks}
+        remainingTasks={remainingEligibleTasks}
+        progressPercent={dailyProgressPercent}
+        streakState={streakState}
+        isToday={isToday}
+        isPast={isPast}
+        isFuture={isFuture}
+        selectedDate={selectedDate}
+        isLoading={isLoading}
+      />
+
       <TreatmentAddSheet
         visible={addSheetVisible}
         onClose={() => setAddSheetVisible(false)}
@@ -1096,6 +1126,29 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     root: { flex: 1 },
     reveal: { flexGrow: 1 },
+    calendarWrapper: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.xs,
+      paddingBottom: theme.spacing.xs,
+    },
+    overviewTriggerRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "flex-start",
+      marginBottom: theme.spacing.sm,
+      marginTop: 2,
+    },
+    overviewTriggerBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: theme.colors.background.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      ...theme.shadows.xs,
+    },
     scroll: { flex: 1 },
     scrollContent: {
       paddingHorizontal: theme.spacing.lg,
@@ -1231,13 +1284,14 @@ const createStyles = (theme: AppTheme) =>
     timeSectionHeader: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      gap: 6,
       marginBottom: theme.spacing.xs,
       marginTop: theme.spacing.sm,
       paddingHorizontal: 2,
     },
     timeLabelText: {
-      fontSize: 16,
-      color: theme.colors.text.primary,
+      fontSize: 15,
+      color: theme.colors.text.secondary,
       fontWeight: "bold",
     },
     medicationRowContainer: {
@@ -1252,12 +1306,12 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
     },
     quickCircleBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 2,
+      borderWidth: 1.5,
     },
     quickCirclePending: {
       borderColor: theme.colors.border.strong,
