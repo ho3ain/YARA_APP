@@ -47,25 +47,40 @@ export function SelectMeasurementScreen() {
 
   const handleCustom = () => {
     const name = query.trim();
-    navigation.navigate(Routes.Treatment.MeasurementRecipient, {
+    navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
       isCustom: true,
-      measurementDetails: {
-        displayName: name || "اندازه‌گیری دلخواه",
-        unitCode: "mg/dL",
-        allowedUnitCodes: [
-          "mg/dL",
-          "mmHg",
-          "bpm",
-          "kg",
-          "°C",
-          "%",
-          "mmol/L",
-          "عدد",
-          "بار",
-        ],
-        valueType: "single",
-        isCustom: true,
-      },
+      displayName: name,
+      defaultUnitCode: "%",
+      allowedUnitCodes: [
+        "%",
+        "bpm",
+        "breaths/min",
+        "cal",
+        "cells/میکرولیتر",
+        "cigarette",
+        "cm",
+        "g/dl",
+        "g/l",
+        "in",
+        "IU",
+        "kg",
+        "lb",
+        "L",
+        "mcg",
+        "mg",
+        "mg/dl",
+        "min",
+        "ml",
+        "mmHg",
+        "mmol/l",
+        "sec",
+        "steps",
+        "°C",
+        "°F",
+        "عدد",
+        "بار",
+      ],
+      valueType: "single",
     });
   };
 
@@ -81,6 +96,8 @@ export function SelectMeasurementScreen() {
       isError={isError}
       topCustomLabel="افزودن اندازه‌گیری با نام دلخواه"
       onCustom={handleCustom}
+      hideSubtitles={true}
+      hideIcons={true}
       onSelect={(id) => {
         const item = availableItems.find((definition) => definition.id === id);
         if (!item?.supports_reminder) return;
@@ -95,25 +112,13 @@ export function SelectMeasurementScreen() {
           );
           return;
         }
-        if (!item.supports_goal) {
-          navigation.navigate(Routes.Treatment.MeasurementRecipient, {
-            measurementDetails: {
-              definitionId: item.id,
-              displayName: item.display_name,
-              valueType: item.value_type,
-              unitCode: item.default_unit_code,
-              allowedUnitCodes: item.allowed_unit_codes,
-            },
-          });
-          return;
-        }
         navigation.navigate(Routes.Treatment.MeasurementConfiguration, {
           definitionId: item.id,
           displayName: item.display_name,
           valueType: item.value_type,
           defaultUnitCode: item.default_unit_code,
           allowedUnitCodes: item.allowed_unit_codes,
-          supportsGoal: item.supports_goal,
+          supportsGoal: false,
         });
       }}
     />

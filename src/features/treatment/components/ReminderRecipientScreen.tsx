@@ -81,10 +81,10 @@ function createStyles(theme: AppTheme) { return StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: theme.colors.background.primary,
-    borderTopWidth: theme.borders.thin,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.colors.border.secondary,
     paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: Platform.OS === "ios" ? theme.spacing.md : theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
+    paddingBottom: Platform.OS === "ios" ? theme.spacing.sm : 6,
   },
 }); }

@@ -61,23 +61,17 @@ export function MeasurementScheduleScreen({
   const { mode, dayCount, days } = frequency;
   const [times, setTimes] = useState<string[]>(["08:00"]);
   const [timeIndex, setTimeIndex] = useState<number | null>(null);
-  const [unitOpen, setUnitOpen] = useState(false);
-  const [selectedUnit, setSelectedUnit] = useState("");
-  const [clearTarget, setClearTarget] = useState(false);
+  const [activityUnitOpen, setActivityUnitOpen] = useState(false);
+  const [selectedActivityUnit, setSelectedActivityUnit] = useState("");
 
   const details = draft.measurementDetails;
   const activityDetails = draft.activityDetails;
 
-  // Measurement unit handling
-  const unit = selectedUnit || details?.unitCode || "";
-  const units = details?.allowedUnitCodes?.length
-    ? details.allowedUnitCodes
-    : details?.unitCode
-      ? [details.unitCode]
-      : [];
+  // Measurement unit: strictly read-only, preserved from the previous step
+  const unit = details?.unitCode || "%";
 
   // Activity unit handling
-  const activityUnit = selectedUnit || activityDetails?.unitCode || "دقیقه";
+  const activityUnit = selectedActivityUnit || activityDetails?.unitCode || "دقیقه";
 
   const parsed = times.map(timeStringToTimeOfDay);
   const valid =
@@ -89,30 +83,9 @@ export function MeasurementScheduleScreen({
         parsed.every(Boolean) &&
         new Set(times).size === times.length));
 
-  const chooseUnit = (next: string) => {
-    if (next === (targetType === "activity" ? activityUnit : unit)) {
-      setUnitOpen(false);
-      return;
-    }
-    const apply = () => {
-      setSelectedUnit(next);
-      if (targetType === "measurement") {
-        setClearTarget(true);
-      }
-      setUnitOpen(false);
-    };
-    if (targetType === "measurement" && details?.targetConfig && !clearTarget) {
-      Alert.alert(
-        "تغییر واحد",
-        "هدف قبلی با واحد دیگری وارد شده است. با تغییر واحد، هدف پاک می‌شود تا مقدار اشتباه ثبت نشود.",
-        [
-          { text: "انصراف", style: "cancel" },
-          { text: "تغییر واحد و پاک کردن هدف", onPress: apply },
-        ],
-      );
-    } else {
-      apply();
-    }
+  const chooseActivityUnit = (next: string) => {
+    setSelectedActivityUnit(next);
+    setActivityUnitOpen(false);
   };
 
   const submit = () => {
@@ -121,7 +94,6 @@ export function MeasurementScheduleScreen({
       setMeasurementDetails({
         ...details,
         unitCode: unit,
-        targetConfig: clearTarget ? undefined : details.targetConfig,
       });
     } else if (targetType === "activity" && activityDetails) {
       setActivityDetails({
@@ -203,7 +175,8 @@ export function MeasurementScheduleScreen({
         </AppText>
       </View>
 
-      <View style={styles.section}>
+      {/* Prominent boxed card for Frequency / Pattern */}
+      <View style={styles.frequencyCard}>
         <MedicationDetailRow
           label="الگوی تکرار"
           value={measurementFrequencyLabel(frequency)}
@@ -212,14 +185,19 @@ export function MeasurementScheduleScreen({
       </View>
 
       <View style={styles.details}>
-        <AppText variant="headingSm" weight="bold" align="right">
+        {/* Subtle small section label */}
+        <AppText
+          variant="captionMd"
+          weight="medium"
+          color="secondary"
+          align="right"
+          style={styles.sectionLabel}
+        >
           جزئیات یادآور
         </AppText>
+
         {mode !== "demand" ? (
           <>
-            <AppText variant="bodySm" color="secondary" align="right">
-              ساعت‌های یادآوری
-            </AppText>
             {times.map((time, index) => (
               <View key={index} style={styles.entry}>
                 <View style={styles.entryField}>
@@ -252,6 +230,7 @@ export function MeasurementScheduleScreen({
                 </View>
               </View>
             ))}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="افزودن ساعت یادآوری"
@@ -263,12 +242,21 @@ export function MeasurementScheduleScreen({
                   nextMeasurementEntryTime(previous),
                 ])
               }
-              style={styles.add}
+              style={({ pressed }) => [
+                styles.addSlotButton,
+                pressed && styles.pressed,
+              ]}
             >
+              <AppIcon
+                name="Plus"
+                size={theme.icons.sm}
+                color={theme.colors.action.primary}
+              />
               <AppText variant="bodyMd" weight="bold" style={styles.addText}>
                 افزودن ساعت یادآوری
               </AppText>
             </Pressable>
+
             {new Set(times).size !== times.length ? (
               <AppText variant="bodySm" color="error" align="right">
                 ساعت‌های تکراری را تغییر دهید.
@@ -278,24 +266,30 @@ export function MeasurementScheduleScreen({
         ) : (
           <AppText variant="bodySm" color="secondary" align="right">
             {targetType === "measurement"
-              ? "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود. مسیر ثبت دستی این برنامه در اپ هنوز در دسترس نیست."
+              ? "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود."
               : "برای این برنامه یادآوری زمان‌بندی‌شده ساخته نمی‌شود."}
           </AppText>
         )}
 
-        {targetType === "measurement" ? (
-          <MedicationDetailRow
-            label="واحد اندازه‌گیری"
-            value={unit || "—"}
-            disabled={units.length <= 1}
-            onPress={() => setUnitOpen(true)}
-          />
+        {/* Read-only unit display row for measurement */}
+        {targetType === "measurement" && unit ? (
+          <View style={styles.readOnlyUnitRow}>
+            <AppText variant="bodyMd" color="secondary" style={styles.unitLabel}>
+              واحد اندازه‌گیری
+            </AppText>
+            <AppText variant="bodyMd" weight="bold" color="primary">
+              {unit}
+            </AppText>
+          </View>
         ) : null}
 
-        {clearTarget ? (
-          <AppText variant="captionMd" color="secondary" align="right">
-            هدف قبلی به‌دلیل تغییر واحد حذف خواهد شد.
-          </AppText>
+        {/* Activity unit picker if targetType is activity */}
+        {targetType === "activity" ? (
+          <MedicationDetailRow
+            label="واحد فعالیت"
+            value={activityUnit || "—"}
+            onPress={() => setActivityUnitOpen(true)}
+          />
         ) : null}
       </View>
 
@@ -310,26 +304,22 @@ export function MeasurementScheduleScreen({
         }}
       />
 
+      {/* Dialog for Activity unit selection */}
       <Dialog
-        visible={unitOpen}
-        title={
-          targetType === "activity"
-            ? "انتخاب واحد فعالیت"
-            : "انتخاب واحد اندازه‌گیری"
-        }
-        onClose={() => setUnitOpen(false)}
+        visible={activityUnitOpen}
+        title="انتخاب واحد فعالیت"
+        onClose={() => setActivityUnitOpen(false)}
       >
         <View style={styles.wheel}>
-          {(targetType === "activity" ? ACTIVITY_UNITS : units).map((code) => {
-            const currentSelected =
-              targetType === "activity" ? activityUnit : unit;
+          {ACTIVITY_UNITS.map((code) => {
+            const currentSelected = activityUnit;
             return (
               <Pressable
                 key={code}
                 accessibilityRole="radio"
                 accessibilityLabel={code}
                 accessibilityState={{ checked: code === currentSelected }}
-                onPress={() => chooseUnit(code)}
+                onPress={() => chooseActivityUnit(code)}
                 style={styles.unitOption}
               >
                 <AppText
@@ -341,7 +331,7 @@ export function MeasurementScheduleScreen({
                 {code === currentSelected ? (
                   <AppIcon
                     name="Check"
-                    size={theme.icons.md}
+                    size={theme.icons.sm}
                     color={theme.colors.action.primary}
                   />
                 ) : null}
@@ -374,18 +364,34 @@ function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     heading: {
       marginTop: theme.spacing.md,
+      marginBottom: theme.spacing.md,
       gap: theme.spacing.xxs,
     },
-    section: {
-      marginTop: theme.spacing.md,
+    frequencyCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      marginBottom: theme.spacing.md,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.05,
+      shadowRadius: 3,
+      elevation: 1,
     },
     details: {
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.sm,
+      gap: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+    },
+    sectionLabel: {
+      marginBottom: 2,
     },
     entry: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      marginBottom: 4,
     },
     entryField: {
       flex: 1,
@@ -400,14 +406,38 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    add: {
-      alignSelf: "flex-end",
-      minHeight: theme.accessibility.touchTarget,
+    addSlotButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: theme.spacing.sm,
+      gap: 6,
+      minHeight: 48,
+      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      marginTop: 4,
     },
     addText: {
       color: theme.colors.action.primary,
+    },
+    pressed: {
+      opacity: theme.motion.pressed.opacity,
+    },
+    readOnlyUnitRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 52,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      marginTop: theme.spacing.xs,
+    },
+    unitLabel: {
+      color: theme.colors.text.secondary,
     },
     wheel: {
       paddingHorizontal: theme.spacing.lg,
@@ -420,6 +450,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
   });
 }

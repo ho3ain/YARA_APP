@@ -13,7 +13,7 @@ type Entry = {
   id: string;
   name: string;
   subtitle?: string | null;
-  icon: IconName;
+  icon?: IconName;
   disabled?: boolean;
 };
 
@@ -30,6 +30,8 @@ type Props = {
   onCustom?: () => void;
   topCustomLabel?: string;
   unavailableCustom?: boolean;
+  hideSubtitles?: boolean;
+  hideIcons?: boolean;
 };
 
 export function CatalogSearchScreen({
@@ -45,6 +47,8 @@ export function CatalogSearchScreen({
   onCustom,
   topCustomLabel,
   unavailableCustom,
+  hideSubtitles = false,
+  hideIcons = false,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
@@ -149,35 +153,43 @@ export function CatalogSearchScreen({
               accessibilityState={{ disabled: Boolean(item.disabled) }}
               style={({ pressed }) => [
                 styles.row,
-                index % 2 === 1 && styles.alternate,
+                index === 0 && styles.firstRow,
+                index === entries.length - 1 && styles.lastRow,
                 item.disabled && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
+              {/* Right side in RTL: Title (and icon if enabled) */}
+              <View style={styles.rightContent}>
+                {!hideIcons && item.icon ? (
+                  <AppIcon
+                    name={item.icon}
+                    size={theme.icons.md}
+                    color={theme.colors.action.primary}
+                  />
+                ) : null}
+                <View style={styles.texts}>
+                  <AppText variant="bodyMd" weight="medium" align="right">
+                    {item.name}
+                  </AppText>
+                  {!hideSubtitles && item.subtitle ? (
+                    <AppText variant="captionMd" color="tertiary" align="right">
+                      {item.subtitle}
+                    </AppText>
+                  ) : null}
+                  {item.disabled ? (
+                    <AppText variant="captionMd" color="secondary" align="right">
+                      برای یادآور در دسترس نیست
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+
+              {/* Left side in RTL: Chevron pointing left */}
               <AppIcon
                 name="ChevronLeft"
                 size={theme.icons.sm}
                 color={theme.colors.text.tertiary}
-              />
-              <View style={styles.texts}>
-                <AppText variant="bodyMd" weight="medium" align="right">
-                  {item.name}
-                </AppText>
-                {item.subtitle ? (
-                  <AppText variant="captionMd" color="tertiary" align="right">
-                    {item.subtitle}
-                  </AppText>
-                ) : null}
-                {item.disabled ? (
-                  <AppText variant="captionMd" color="secondary" align="right">
-                    برای یادآور در دسترس نیست
-                  </AppText>
-                ) : null}
-              </View>
-              <AppIcon
-                name={item.icon}
-                size={theme.icons.md}
-                color={theme.colors.action.primary}
               />
             </Pressable>
           )}
@@ -260,18 +272,28 @@ function makeStyles(theme: AppTheme) {
     row: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      minHeight: theme.accessibility.touchTarget,
+      justifyContent: "space-between",
+      minHeight: 52,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
-      gap: theme.spacing.md,
-      marginBottom: theme.spacing.xs,
-      borderRadius: theme.radius.md,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
     },
-    alternate: {
-      backgroundColor: theme.colors.background.tinted,
+    firstRow: {
+      borderTopLeftRadius: theme.radius.md,
+      borderTopRightRadius: theme.radius.md,
+    },
+    lastRow: {
+      borderBottomLeftRadius: theme.radius.md,
+      borderBottomRightRadius: theme.radius.md,
+      borderBottomWidth: 0,
+    },
+    rightContent: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      flex: 1,
     },
     disabled: {
       opacity: theme.motion.pressed.opacity,
@@ -282,7 +304,7 @@ function makeStyles(theme: AppTheme) {
     texts: {
       flex: 1,
       minWidth: 0,
-      gap: theme.spacing.xxs,
+      gap: 2,
     },
     custom: {
       flexDirection: "row-reverse",

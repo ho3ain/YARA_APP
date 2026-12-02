@@ -43,13 +43,13 @@ const TREATMENT_WIZARD_ROUTES = new Set<string>([
   Routes.Treatment.MedicationIntakeAdvice,
   Routes.Treatment.MedicationInventoryManagement,
   Routes.Treatment.MedicationReminderSettings,
-  "Treatment.SelectMeasurement",
-  "Treatment.MeasurementConfiguration",
-  "Treatment.MeasurementRecipient",
-  "Treatment.SelectActivity",
-  "Treatment.ActivityRecipient",
-  "Treatment.SelectSymptom",
-  "Treatment.SymptomRecipient",
+  Routes.Treatment.SelectMeasurement,
+  Routes.Treatment.MeasurementConfiguration,
+  Routes.Treatment.MeasurementRecipient,
+  Routes.Treatment.SelectActivity,
+  Routes.Treatment.ActivityRecipient,
+  Routes.Treatment.SelectSymptom,
+  Routes.Treatment.SymptomRecipient,
   Routes.Treatment.SymptomEntry,
   Routes.Reminder.Pattern,
   Routes.Reminder.Details,
@@ -94,9 +94,7 @@ export function BottomTabsNavigator() {
           component={TAB_COMPONENTS[tab.route]}
           options={({ route }) => {
             const focusedRoute = getFocusedRouteNameFromRoute(route);
-            const isTreatmentStack = tab.route === Routes.Tabs.Treatment;
             const hideTabBar =
-              isTreatmentStack &&
               focusedRoute !== undefined &&
               TREATMENT_WIZARD_ROUTES.has(focusedRoute);
             return {

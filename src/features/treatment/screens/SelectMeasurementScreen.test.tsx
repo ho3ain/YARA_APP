@@ -25,10 +25,24 @@ jest.mock("../hooks/useMeasurements", () => ({
         supports_reminder: true,
       },
       {
-        id: "body-id", display_name: "توده بدن", description: "", value_type: "single", default_unit_code: "kg", allowed_unit_codes: ["kg", "lb"], supports_goal: false, supports_reminder: true,
+        id: "body-id",
+        display_name: "توده بدن",
+        description: "",
+        value_type: "single",
+        default_unit_code: "kg",
+        allowed_unit_codes: ["kg", "lb"],
+        supports_goal: false,
+        supports_reminder: true,
       },
       {
-        id: "rate-id", display_name: "نبض", description: "", value_type: "single", default_unit_code: "bpm", allowed_unit_codes: ["bpm"], supports_goal: true, supports_reminder: true,
+        id: "rate-id",
+        display_name: "نبض",
+        description: "",
+        value_type: "single",
+        default_unit_code: "bpm",
+        allowed_unit_codes: ["bpm"],
+        supports_goal: true,
+        supports_reminder: true,
       },
       {
         id: "height-id",
@@ -63,13 +77,10 @@ describe("SelectMeasurementScreen", () => {
     expect(screen.getByText("افزودن اندازه‌گیری با نام دلخواه")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("افزودن اندازه‌گیری با نام دلخواه"));
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.Treatment.MeasurementRecipient,
+      Routes.Treatment.MeasurementConfiguration,
       expect.objectContaining({
         isCustom: true,
-        measurementDetails: expect.objectContaining({
-          displayName: "اندازه‌گیری دلخواه",
-          isCustom: true,
-        }),
+        defaultUnitCode: "%",
       }),
     );
   });
@@ -85,21 +96,7 @@ describe("SelectMeasurementScreen", () => {
         definitionId: "weight-id",
         displayName: "وزن بدن",
         defaultUnitCode: "kg",
-        allowedUnitCodes: ["kg", "lb"],
-        supportsGoal: true,
       }),
     );
   });
-  it("skips the configuration page when no target is supported, preserving the default unit", () => {
-    render(<SelectMeasurementScreen />);
-    fireEvent.press(screen.getByLabelText("توده بدن"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementRecipient, { measurementDetails: { definitionId: "body-id", displayName: "توده بدن", valueType: "single", unitCode: "kg", allowedUnitCodes: ["kg", "lb"] } });
-  });
-
-  it("keeps optional target configuration for a single-unit item", () => {
-    render(<SelectMeasurementScreen />);
-    fireEvent.press(screen.getByLabelText("نبض"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.MeasurementConfiguration, expect.objectContaining({ definitionId: "rate-id", defaultUnitCode: "bpm", supportsGoal: true }));
-  });
-
 });
