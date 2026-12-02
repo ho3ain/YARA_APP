@@ -15,6 +15,8 @@ import { TodayStackNavigator } from "./TodayStackNavigator";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
 import { MainTabBar } from "../MainTabBar";
 
+import { SETTINGS_DETAIL_ROUTES } from "../settingsTabVisibility";
+
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 /**
@@ -31,34 +33,14 @@ const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
   [Routes.Tabs.Profile]: AccountStackNavigator,
 };
 
-const TREATMENT_WIZARD_ROUTES = new Set<string>([
-  Routes.Treatment.SelectMedication,
-  Routes.Treatment.MedicationRecipient,
-  Routes.Treatment.SelectMedicationUnit,
-  Routes.Treatment.MedicationCondition,
-  Routes.Treatment.MedicationConditionSearch,
-  Routes.Treatment.AddCareRecipient,
-  Routes.Treatment.ItemDetail,
-  Routes.Treatment.MedicationInformation,
-  Routes.Treatment.MedicationIntakeAdvice,
-  Routes.Treatment.MedicationInventoryManagement,
-  Routes.Treatment.MedicationReminderSettings,
-  Routes.Treatment.SelectMeasurement,
-  Routes.Treatment.MeasurementConfiguration,
-  Routes.Treatment.MeasurementRecipient,
-  Routes.Treatment.SelectActivity,
-  Routes.Treatment.ActivityRecipient,
-  Routes.Treatment.SelectSymptom,
-  Routes.Treatment.SymptomRecipient,
-  Routes.Treatment.SymptomEntry,
-  Routes.Reminder.Pattern,
-  Routes.Reminder.Details,
-  Routes.Reminder.Review,
-  Routes.Reminder.Frequency,
-  Routes.Reminder.Advanced,
-  Routes.Reminder.MedicationDetails,
-  Routes.Reminder.Inventory,
-  Routes.Reminder.MedicationReview,
+const TAB_ROOT_AND_SETTINGS_ROUTES = new Set<string>([
+  Routes.Today.Home,
+  Routes.Treatment.Home,
+  Routes.Support.Home,
+  Routes.Account.Home,
+  Routes.Account.Settings,
+  Routes.Treatment.Settings,
+  ...SETTINGS_DETAIL_ROUTES,
 ]);
 
 /**
@@ -94,9 +76,10 @@ export function BottomTabsNavigator() {
           component={TAB_COMPONENTS[tab.route]}
           options={({ route }) => {
             const focusedRoute = getFocusedRouteNameFromRoute(route);
+            // Hide the bottom navigation bar on all wizard, pattern, and detail screens
             const hideTabBar =
               focusedRoute !== undefined &&
-              TREATMENT_WIZARD_ROUTES.has(focusedRoute);
+              !TAB_ROOT_AND_SETTINGS_ROUTES.has(focusedRoute);
             return {
               tabBarLabel: tab.label,
               ...(hideTabBar ? { tabBarStyle: { display: "none" } } : {}),

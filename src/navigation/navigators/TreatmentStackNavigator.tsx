@@ -41,6 +41,7 @@ import type { TreatmentStackParamList } from "../types";
 import { SelectMeasurementScreen } from "@/src/features/treatment/screens/SelectMeasurementScreen";
 import { MeasurementConfigurationScreen } from "@/src/features/treatment/screens/MeasurementConfigurationScreen";
 import { MeasurementRecipientScreen } from "@/src/features/treatment/screens/MeasurementRecipientScreen";
+import { MeasurementDetailScreen } from "@/src/features/treatment/screens/MeasurementDetailScreen";
 import { SelectActivityScreen } from "@/src/features/treatment/screens/SelectActivityScreen";
 import { ActivityRecipientScreen } from "@/src/features/treatment/screens/ActivityRecipientScreen";
 import { SelectSymptomScreen } from "@/src/features/treatment/screens/SelectSymptomScreen";
@@ -130,6 +131,10 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name="Treatment.MeasurementRecipient"
         component={MeasurementRecipientScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MeasurementDetail}
+        component={MeasurementDetailScreen}
       />
       <Stack.Screen
         name="Treatment.SelectActivity"

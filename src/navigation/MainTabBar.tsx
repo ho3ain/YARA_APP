@@ -121,8 +121,14 @@ export function MainTabBar({
 
   const badgeFor = useCallback(
     (tab: MainTabConfig): TabBadge | undefined => {
-      // 1. On Today tab: show number of remaining tasks if > 0 (hidden if 0)
+      // 1. On Today tab: show unread count if any, or number of remaining tasks if > 0 (hidden if 0)
       if (tab.route === Routes.Tabs.Today) {
+        if (unreadCount > 0) {
+          return {
+            count: unreadCount,
+            unreadA11y: `امروز، ${toPersianDigits(unreadCount)} مورد خوانده‌نشده`,
+          };
+        }
         return todayPendingCount > 0
           ? { count: todayPendingCount }
           : undefined;
@@ -133,7 +139,7 @@ export function MainTabBar({
       }
       return undefined;
     },
-    [todayPendingCount, treatmentItemCount],
+    [unreadCount, todayPendingCount, treatmentItemCount],
   );
 
   const activeRoute = state.routes[state.index];
@@ -218,9 +224,11 @@ export function MainTabBar({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
                 accessibilityLabel={
-                  badgeText
-                    ? `${label}، ${badgeText}`
-                    : label
+                  badge?.unreadA11y
+                    ? badge.unreadA11y
+                    : badge?.count !== undefined
+                      ? `${label}، ${toPersianDigits(badge.count)}`
+                      : label
                 }
                 testID={`tab-${route.name}`}
                 style={({ pressed }) => [

@@ -378,6 +378,15 @@ export function TreatmentHomeScreen() {
     [navigation, openMedicationDetail],
   );
 
+  const openMeasurementDetail = useCallback(
+    (id: string) => {
+      navigation.navigate(Routes.Treatment.MeasurementDetail, {
+        itemId: id,
+      });
+    },
+    [navigation],
+  );
+
   const measurementRows = useMemo(() => {
     const plans = treatmentPlans.filter(
       (p) =>
@@ -481,8 +490,8 @@ export function TreatmentHomeScreen() {
                           scheduleLabel={row.scheduleLabel ?? "روزانه"}
                           detailLabel={row.unitCode ? `واحد: ${row.unitCode}` : null}
                           iconName="HeartPulse"
-                          onPress={() => goToSectionAdd("measurement")}
-                          onPressReminder={() => goToSectionAdd("measurement")}
+                          onPress={() => openMeasurementDetail(row.id)}
+                          onPressReminder={() => openMeasurementDetail(row.id)}
                           testID={`treatment-measurement-${row.id}`}
                         />
                       ))}

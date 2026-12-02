@@ -207,6 +207,7 @@ export const Routes = {
     SelectMeasurement: "Treatment.SelectMeasurement",
     MeasurementConfiguration: "Treatment.MeasurementConfiguration",
     MeasurementRecipient: "Treatment.MeasurementRecipient",
+    MeasurementDetail: "Treatment.MeasurementDetail",
 
     SelectActivity: "Treatment.SelectActivity",
     ActivityRecipient: "Treatment.ActivityRecipient",
