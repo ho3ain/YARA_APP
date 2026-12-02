@@ -28,6 +28,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
+import { OrganicBackground } from "@/src/components/ui/OrganicBackground";
 import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatmentSections";
 import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
@@ -682,106 +683,108 @@ export function TodayScreen() {
     <Screen
       contentPadding={0}
       edges={["top"]}
-      topInsetColor={theme.colors.header.secondary.from}
+      topInsetColor="transparent"
+      style={{ backgroundColor: "#F7FAF9" }}
     >
-      <View style={styles.root}>
-        <TodayHeader
-          streak={streakState}
-          onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
-          onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
-          onPressWallet={() =>
-            navigationRef.navigate(Routes.Root.Consultation, {
-              screen: Routes.Consultation.Wallet,
-            })
-          }
-        />
-
-        <OfflineBanner
-          visible={!isConnected}
-          queuedCount={isConnected ? undefined : queue.length}
-        />
-
-        {isConnected && isSyncing && queue.length > 0 && failedSyncCount === 0 && (
-          <View
-            style={[
-              styles.offlineBanner,
-              { backgroundColor: theme.colors.status.info },
-            ]}
-          >
-            <AppText
-              variant="captionMd"
-              color="inverse"
-              align="center"
-              weight="medium"
-            >
-              در حال همگام‌سازی... ({queue.length})
-            </AppText>
-          </View>
-        )}
-
-        {isConnected && failedSyncCount > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
-            onPress={() => void processQueue({ retryBlocked: true })}
-            style={[
-              styles.offlineBanner,
-              styles.failedSyncBanner,
-              { backgroundColor: theme.colors.status.warningSoft },
-            ]}
-          >
-            <AppIcon
-              name="RefreshCw"
-              size={theme.icons.sm}
-              color={theme.colors.status.warningText}
-            />
-            <AppText
-              variant="captionMd"
-              color="secondary"
-              weight="medium"
-              style={styles.failedSyncText}
-            >
-              {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
-            </AppText>
-          </Pressable>
-        )}
-
-        {actionFailure ? (
-          <View style={styles.failureWrap}>
-            <ErrorBanner
-              message={
-                actionFailure.action === "COMPLETE"
-                  ? "ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."
-                  : "ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."
-              }
-              actionLabel="تلاش دوباره"
-              onAction={retryAction}
-              onDismiss={() => setActionFailure(null)}
-            />
-          </View>
-        ) : null}
-
-        {/* Persian Week Calendar placed at top below header */}
-        <View style={styles.calendarWrapper}>
-          <PersianWeekCalendar
-            selectedDate={selectedDate}
-            onSelectDate={selectDate}
-            onGoToToday={() => selectDate(new Date())}
+      <OrganicBackground>
+        <View style={styles.root}>
+          <TodayHeader
+            streak={streakState}
+            onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
+            onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
+            onPressWallet={() =>
+              navigationRef.navigate(Routes.Root.Consultation, {
+                screen: Routes.Consultation.Wallet,
+              })
+            }
           />
-        </View>
 
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
-          }
-        >
-          <DirectionalReveal
-            key={dateParam}
-            direction={revealDirection}
-            style={styles.reveal}
+          <OfflineBanner
+            visible={!isConnected}
+            queuedCount={isConnected ? undefined : queue.length}
+          />
+
+          {isConnected && isSyncing && queue.length > 0 && failedSyncCount === 0 && (
+            <View
+              style={[
+                styles.offlineBanner,
+                { backgroundColor: theme.colors.status.info },
+              ]}
+            >
+              <AppText
+                variant="captionMd"
+                color="inverse"
+                align="center"
+                weight="medium"
+              >
+                در حال همگام‌سازی... ({queue.length})
+              </AppText>
+            </View>
+          )}
+
+          {isConnected && failedSyncCount > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
+              onPress={() => void processQueue({ retryBlocked: true })}
+              style={[
+                styles.offlineBanner,
+                styles.failedSyncBanner,
+                { backgroundColor: theme.colors.status.warningSoft },
+              ]}
+            >
+              <AppIcon
+                name="RefreshCw"
+                size={theme.icons.sm}
+                color={theme.colors.status.warningText}
+              />
+              <AppText
+                variant="captionMd"
+                color="secondary"
+                weight="medium"
+                style={styles.failedSyncText}
+              >
+                {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
+              </AppText>
+            </Pressable>
+          )}
+
+          {actionFailure ? (
+            <View style={styles.failureWrap}>
+              <ErrorBanner
+                message={
+                  actionFailure.action === "COMPLETE"
+                    ? "ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."
+                    : "ثبت «رد کردن» ناموفق بود. دوباره تلاش کنید."
+                }
+                actionLabel="تلاش دوباره"
+                onAction={retryAction}
+                onDismiss={() => setActionFailure(null)}
+              />
+            </View>
+          ) : null}
+
+          {/* Persian Week Calendar placed at top below header */}
+          <View style={styles.calendarWrapper}>
+            <PersianWeekCalendar
+              selectedDate={selectedDate}
+              onSelectDate={selectDate}
+              onGoToToday={() => selectDate(new Date())}
+            />
+          </View>
+
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            refreshControl={
+              <RefreshControl refreshing={isRefetching} onRefresh={refetch} />
+            }
           >
+            <DirectionalReveal
+              key={dateParam}
+              direction={revealDirection}
+              style={styles.reveal}
+            >
             {/* Overview Circular Trigger Button beneath calendar on the right */}
             <View style={styles.overviewTriggerRow}>
               <Pressable
@@ -1089,6 +1092,7 @@ export function TodayScreen() {
           testID="today-add-fab"
         />
       </View>
+      </OrganicBackground>
 
       <DailyHealthOverviewModal
         visible={overviewModalVisible}
