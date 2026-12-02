@@ -613,29 +613,40 @@ export function PersianWeekCalendar({
                 hitSlop={2}
                 style={({ pressed }) => [
                   styles.dayCol,
-                  isSelected && styles.dayColSelected,
                   pressed && styles.dayPressed,
                 ]}
               >
-                {/* Weekday Letter: Top */}
-                <AppText
-                  variant="captionSm"
-                  weight={isSelected ? "bold" : "medium"}
-                  color={isSelected ? "primary" : "secondary"}
+                {/* Day Name Badge: expanded to match date circle width */}
+                <View
                   style={[
-                    styles.dayName,
-                    isSelected && styles.dayNameSelected,
+                    styles.dayNameBadge,
+                    isSelected &&
+                      styles.dayNameBadgeSelected,
                   ]}
                 >
-                  {dayLabel}
-                </AppText>
+                  <AppText
+                    variant="captionSm"
+                    weight={
+                      isSelected ? "bold" : "regular"
+                    }
+                    color={
+                      isSelected ? "primary" : "tertiary"
+                    }
+                    style={styles.dayName}
+                  >
+                    {dayLabel}
+                  </AppText>
+                </View>
 
-                {/* Day Number Box: Bottom */}
+                {/* Day Number Box: perfect circular container */}
                 <View
                   style={[
                     styles.dayNumberBox,
-                    isSelected && styles.dayNumberBoxSelected,
-                    isDateToday && !isSelected && styles.dayNumberBoxToday,
+                    isSelected &&
+                      styles.dayNumberBoxSelected,
+                    isDateToday &&
+                      !isSelected &&
+                      styles.dayNumberBoxToday,
                   ]}
                 >
                   <AppText
@@ -646,7 +657,7 @@ export function PersianWeekCalendar({
                         ? "inverse"
                         : isDateToday
                           ? "primary"
-                          : "primary"
+                          : "secondary"
                     }
                     style={[
                       styles.dayNumberText,
@@ -707,65 +718,67 @@ export function PersianWeekCalendar({
       style={styles.container}
       testID="today-day-picker"
     >
-      {/* Date Header with Chevrons at edges */}
+      {/* Date Header with Chevrons */}
 
       <View style={styles.headerRow}>
-        <Pressable
-          onPress={goPrevWeek}
-          style={({ pressed }) => [
-            styles.headerArrow,
-            pressed && {
-              opacity: theme.motion.pressed.opacity,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="هفته قبل"
-          accessibilityState={{
-            disabled: isTransitioning,
-          }}
-          testID="today-week-prev"
-          hitSlop={8}
-        >
-          <AppIcon
-            name="ChevronRight"
-            size={20}
-            color={theme.colors.text.secondary}
-          />
-        </Pressable>
+        <View style={styles.headerCenterWrap}>
+          <Pressable
+            onPress={goNextWeek}
+            style={({ pressed }) => [
+              styles.headerArrow,
+              pressed && {
+                opacity: theme.motion.pressed.opacity,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="هفته بعد"
+            accessibilityState={{
+              disabled: isTransitioning,
+            }}
+            testID="today-week-next"
+            hitSlop={6}
+          >
+            <AppIcon
+              name="ChevronRight"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+          </Pressable>
 
-        <AppText
-          variant="headingSm"
-          weight="bold"
-          align="center"
-          accessibilityRole="header"
-          testID="today-date-label"
-          style={styles.headerDateText}
-        >
-          {dateLabel}
-        </AppText>
+          <AppText
+            variant="headingSm"
+            weight="bold"
+            align="center"
+            accessibilityRole="header"
+            testID="today-date-label"
+            style={styles.headerDateText}
+          >
+            {dateLabel}
+          </AppText>
 
-        <Pressable
-          onPress={goNextWeek}
-          style={({ pressed }) => [
-            styles.headerArrow,
-            pressed && {
-              opacity: theme.motion.pressed.opacity,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="هفته بعد"
-          accessibilityState={{
-            disabled: isTransitioning,
-          }}
-          testID="today-week-next"
-          hitSlop={8}
-        >
-          <AppIcon
-            name="ChevronLeft"
-            size={20}
-            color={theme.colors.text.secondary}
-          />
-        </Pressable>
+          <Pressable
+            onPress={goPrevWeek}
+            style={({ pressed }) => [
+              styles.headerArrow,
+              pressed && {
+                opacity: theme.motion.pressed.opacity,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="هفته قبل"
+            accessibilityState={{
+              disabled: isTransitioning,
+            }}
+            testID="today-week-prev"
+            hitSlop={6}
+          >
+            <AppIcon
+              name="ChevronLeft"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+          </Pressable>
+        </View>
       </View>
 
       {/* Week Strip */}
@@ -865,35 +878,40 @@ const createStyles = (theme: AppTheme) =>
       width: "100%",
       marginHorizontal: 0,
       marginTop: 0,
-      paddingTop: theme.spacing.lg,
-      paddingBottom: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.md,
       paddingHorizontal: theme.spacing.sm,
-      borderRadius: 28,
+      borderRadius: theme.radius["2xl"],
       borderWidth: 1,
-      borderColor: "rgba(0, 0, 0, 0.04)",
+      borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
       gap: theme.spacing.sm,
       ...theme.shadows.xs,
     },
 
     headerRow: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingBottom: 2,
+    },
+
+    headerCenterWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.xs,
-      paddingBottom: 4,
+      justifyContent: "center",
+      gap: theme.spacing.md,
     },
 
     headerArrow: {
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.colors.background.secondary,
       alignItems: "center",
       justifyContent: "center",
     },
 
     headerDateText: {
-      fontSize: 17,
-      fontWeight: "bold",
       color: theme.colors.text.primary,
     },
 
@@ -931,32 +949,33 @@ const createStyles = (theme: AppTheme) =>
     dayCol: {
       flex: 1,
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 6,
+      justifyContent: "center",
+      paddingVertical: 4,
       marginHorizontal: 1,
-      minHeight: 76,
-      borderRadius: 24,
       backgroundColor: "transparent",
-    },
-
-    dayColSelected: {
-      backgroundColor: theme.colors.action.primarySoft,
     },
 
     dayPressed: {
       opacity: 0.7,
     },
 
-    dayName: {
-      fontSize: 14,
-      textAlign: "center",
-      color: theme.colors.text.secondary,
-      marginBottom: 6,
+    dayNameBadge: {
+      width: 38,
+      paddingHorizontal: 4,
+      paddingVertical: 3,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 4,
     },
 
-    dayNameSelected: {
-      color: theme.colors.action.primary,
-      fontWeight: "bold",
+    dayNameBadgeSelected: {
+      backgroundColor: "rgba(23, 74, 70, 0.08)",
+    },
+
+    dayName: {
+      fontSize: 12,
+      textAlign: "center",
     },
 
     dayNumberBox: {
@@ -976,13 +995,16 @@ const createStyles = (theme: AppTheme) =>
 
     dayNumberBoxToday: {
       borderWidth: 1.5,
-      borderColor: theme.colors.action.primary,
+      borderColor:
+        theme.colors.action.primary,
+      borderRadius: 19,
     },
 
     dayNumberText: {
-      fontSize: 16,
-      fontWeight: "600",
-      color: theme.colors.text.primary,
+      fontSize: 15,
+      lineHeight: 20,
+      textAlign: "center",
+      includeFontPadding: false,
     },
 
     dayNumberTextSelected: {
@@ -998,29 +1020,34 @@ const createStyles = (theme: AppTheme) =>
     footer: {
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 2,
+      paddingTop: 6,
+      paddingBottom: 4,
     },
 
     todayPillBtn: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: 6,
-      backgroundColor:
-        theme.colors.background.secondary,
-      borderRadius: theme.radius.pill,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 7,
+      paddingHorizontal: 18,
+      borderRadius: 20,
+      backgroundColor: "rgba(23, 74, 70, 0.08)",
       borderWidth: 1,
-      borderColor:
-        theme.colors.border.secondary,
+      borderColor: "rgba(23, 74, 70, 0.12)",
+      alignSelf: "center",
     },
 
     todayButtonPressed: {
-      backgroundColor:
-        theme.colors.action.primarySoft,
-      opacity: theme.motion.pressed.opacity,
+      opacity: 0.7,
+      transform: [{ scale: 0.96 }],
     },
 
     todayPillLabel: {
+      fontSize: 14,
       color: theme.colors.action.primary,
-      fontWeight: "600",
-      fontSize: 12,
+      fontWeight: "700",
+      textDecorationLine: "none",
+      textAlign: "center",
     },
   });
