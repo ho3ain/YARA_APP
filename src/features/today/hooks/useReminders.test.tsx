@@ -250,3 +250,24 @@ describe("skip", () => {
     expect(reminderApi.skipOccurrence).not.toHaveBeenCalled();
   });
 });
+
+describe("useTodayReminders with date parameter", () => {
+  it("requests reminders for the specified calendar date", async () => {
+    (reminderApi.getToday as jest.Mock).mockResolvedValue([
+      { occurrence_id: "occ-date-1", due_at: "2026-11-12T08:00:00Z", status: "PENDING", reminder: {} },
+    ]);
+
+    const { result } = renderHook(() => useTodayReminders(undefined, "2026-11-12"), {
+      wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(reminderApi.getToday).toHaveBeenCalledWith(undefined, "2026-11-12");
+    expect(result.current.data).toHaveLength(1);
+    expect(result.current.data[0].occurrence_id).toBe("occ-date-1");
+  });
+});
+

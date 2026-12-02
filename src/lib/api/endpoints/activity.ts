@@ -46,6 +46,14 @@ export const activityApi = {
       })
       .then((r) => r.data),
 
+  listPlans: (patientId?: string) =>
+    apiClient
+      .get<any[]>(`${ACTIVITY_PREFIX}/plans`, {
+        params: { patient_id: patientId },
+      })
+      .then((r) => r.data)
+      .catch(() => []),
+
   logActivity: (payload: LogActivityDto, idempotencyKey?: string) =>
     apiClient
       .post(`${ACTIVITY_PREFIX}/logs`, payload, {

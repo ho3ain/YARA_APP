@@ -31,6 +31,7 @@ import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeas
 import { useCreateActivityPlan } from "@/src/features/treatment/hooks/useActivities";
 import { useCreateSymptomPlan } from "@/src/features/treatment/hooks/useSymptoms";
 import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
+import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
 import { localTodayKey } from "@/src/shared/calendar/localDate";
 
 function generateIdempotencyKey() {
@@ -166,6 +167,22 @@ export function ReminderReviewScreen() {
           }
         }
 
+        try {
+          const scheduleSummary = buildReminderSummary(finalDraft);
+          await useTreatmentPlanStore.getState().addPlan({
+            id: `measurement-${Date.now()}`,
+            sectionId: "measurement",
+            title: finalDraft.measurementDetails.displayName,
+            unitCode: finalDraft.measurementDetails.unitCode,
+            scheduleLabel: scheduleSummary || "روزانه",
+            pattern: finalDraft.pattern,
+            times: finalDraft.schedule?.times?.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`),
+            patientId: finalDraft.recipient?.id,
+          });
+        } catch (e) {
+          console.warn("Could not persist measurement plan locally:", e);
+        }
+
         const planPayload = buildMeasurementPlanPayload(finalDraft, planStartDate);
 
         await createMeasurementPlan({
@@ -179,6 +196,22 @@ export function ReminderReviewScreen() {
       } else if (finalDraft.targetType === "activity" && finalDraft.activityDetails) {
         const activity = finalDraft.activityDetails;
         
+        try {
+          const scheduleSummary = buildReminderSummary(finalDraft);
+          await useTreatmentPlanStore.getState().addPlan({
+            id: `activity-${Date.now()}`,
+            sectionId: "activities",
+            title: activity.displayName || activity.customName || "فعالیت",
+            unitCode: activity.unitCode || undefined,
+            scheduleLabel: scheduleSummary || "روزانه",
+            pattern: finalDraft.pattern,
+            times: finalDraft.schedule?.times?.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`),
+            patientId: finalDraft.recipient?.id,
+          });
+        } catch (e) {
+          console.warn("Could not persist activity plan locally:", e);
+        }
+
         const freq = finalDraft.pattern === "none" ? "as_needed" : finalDraft.pattern === "weekly" ? "specific_weekdays" : finalDraft.pattern === "everyXDays" ? "every_x_days" : "daily";
         const planPayload = {
           patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,
@@ -203,6 +236,21 @@ export function ReminderReviewScreen() {
       } else if (finalDraft.targetType === "mood") {
         const symptom = finalDraft.symptomDetails;
         const freq = finalDraft.pattern === "none" ? "AS_NEEDED" : finalDraft.pattern === "weekly" ? "WEEKLY_DAYS" : finalDraft.pattern === "everyXDays" ? "EVERY_X_DAYS" : "DAILY";
+
+        try {
+          const scheduleSummary = buildReminderSummary(finalDraft);
+          await useTreatmentPlanStore.getState().addPlan({
+            id: `mood-${Date.now()}`,
+            sectionId: "mood",
+            title: symptom?.displayName || "حال و علائم",
+            scheduleLabel: scheduleSummary || "روزانه",
+            pattern: finalDraft.pattern,
+            times: finalDraft.schedule?.times?.map(t => `${String(t.hour).padStart(2, "0")}:${String(t.minute).padStart(2, "0")}`),
+            patientId: finalDraft.recipient?.id,
+          });
+        } catch (e) {
+          console.warn("Could not persist mood plan locally:", e);
+        }
 
         const planPayload = {
           patient_id: finalDraft.recipient?.id === "me" ? undefined : finalDraft.recipient?.id,

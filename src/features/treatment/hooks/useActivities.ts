@@ -20,6 +20,14 @@ export function useActivityTemplates(q?: string) {
   });
 }
 
+export function useActivityPlans(patientId?: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...activityKeys.all, "plans", patientId],
+    queryFn: () => activityApi.listPlans(patientId),
+    enabled: options?.enabled ?? true,
+  });
+}
+
 export function useCreateActivityPlan() {
   const queryClient = useQueryClient();
   return useMutation({

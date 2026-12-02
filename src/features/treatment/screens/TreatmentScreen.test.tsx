@@ -11,6 +11,7 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 
 import { TreatmentHomeScreen } from "./TreatmentScreen";
+import { useTreatmentPlanStore } from "../state/treatmentPlanStore";
 
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 
@@ -445,3 +446,61 @@ describe("TreatmentHub — floating add action", () => {
     expect(screen.queryByTestId("add-sheet")).toBeNull();
   });
 });
+
+describe("TreatmentHub — measurement, activity, and mood cards", () => {
+  beforeEach(() => {
+    useTreatmentPlanStore.setState({
+      plans: [
+        {
+          id: "m-1",
+          sectionId: "measurement",
+          title: "قند خون ناشتا",
+          unitCode: "mg/dL",
+          scheduleLabel: "روزانه، ۰۸:۰۰",
+          createdAt: "2026-11-01T08:00:00.000Z",
+        },
+        {
+          id: "a-1",
+          sectionId: "activities",
+          title: "پیاده‌روی روزانه",
+          scheduleLabel: "روزانه، ۱۸:۰۰",
+          createdAt: "2026-11-01T08:00:00.000Z",
+        },
+        {
+          id: "s-1",
+          sectionId: "mood",
+          title: "ثبت حال عمومی",
+          scheduleLabel: "روزانه، ۲۱:۰۰",
+          createdAt: "2026-11-01T08:00:00.000Z",
+        },
+      ],
+      hydrated: true,
+    });
+  });
+
+  it("renders measurement summary card and count when plans exist", () => {
+    render(<TreatmentHomeScreen />);
+
+    fireEvent.press(screen.getByText("اندازه‌گیری‌ها"));
+    expect(screen.getByTestId("treatment-measurement-m-1")).toBeTruthy();
+    expect(screen.getByText("قند خون ناشتا")).toBeTruthy();
+    expect(screen.getByText("واحد: mg/dL")).toBeTruthy();
+  });
+
+  it("renders activity summary card when plans exist", () => {
+    render(<TreatmentHomeScreen />);
+
+    fireEvent.press(screen.getByText("فعالیت‌ها"));
+    expect(screen.getByTestId("treatment-activity-a-1")).toBeTruthy();
+    expect(screen.getByText("پیاده‌روی روزانه")).toBeTruthy();
+  });
+
+  it("renders mood summary card when plans exist", () => {
+    render(<TreatmentHomeScreen />);
+
+    fireEvent.press(screen.getByText("علائم و حال‌وروحی"));
+    expect(screen.getByTestId("treatment-mood-s-1")).toBeTruthy();
+    expect(screen.getByText("ثبت حال عمومی")).toBeTruthy();
+  });
+});
+

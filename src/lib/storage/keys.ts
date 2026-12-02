@@ -51,6 +51,12 @@ export const STORAGE_KEYS = {
    * User-created custom measurement definitions saved locally on this device.
    */
   CUSTOM_MEASUREMENTS: "salamat.custom_measurements.v1",
+
+  /**
+   * Non-medication treatment plans (measurements, activities, mood/symptoms)
+   * created and saved locally on this device.
+   */
+  TREATMENT_PLANS: "salamat.treatment_plans.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

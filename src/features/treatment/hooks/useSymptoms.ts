@@ -59,6 +59,14 @@ export function useSymptomCatalog(params: SymptomCatalogQuery = {}) {
   });
 }
 
+export function useSymptomPlans(patientId?: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...symptomKeys.all, "plans", patientId],
+    queryFn: () => symptomApi.listPlans(patientId),
+    enabled: options?.enabled ?? true,
+  });
+}
+
 export function useCreateSymptomPlan() {
   return useMutation({
     mutationFn: ({

@@ -289,6 +289,124 @@ export function MedicationSummaryCard({
   );
 }
 
+type TreatmentItemSummaryCardProps = {
+  title: string;
+  scheduleLabel: string | null;
+  detailLabel?: string | null;
+  iconName: React.ComponentProps<typeof AppIcon>["name"];
+  onPress?: () => void;
+  onPressReminder?: () => void;
+  testID?: string;
+};
+
+/**
+ * Universal summary card for measurements, activities, and mood/symptom plans.
+ * Styled with the exact same visual language, padding, typography and iconography as MedicationSummaryCard.
+ */
+export function TreatmentItemSummaryCard({
+  title,
+  scheduleLabel,
+  detailLabel,
+  iconName,
+  onPress,
+  onPressReminder,
+  testID,
+}: TreatmentItemSummaryCardProps) {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}، ${scheduleLabel ?? "بدون زمان‌بندی"}${
+        detailLabel ? `، ${detailLabel}` : ""
+      }`}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.medicationCard,
+        {
+          borderColor: pressed
+            ? theme.colors.action.primary
+            : theme.colors.border.secondary,
+          backgroundColor: pressed
+            ? theme.colors.action.primaryFaint
+            : theme.colors.background.surface,
+          transform: [
+            {
+              scale: pressed ? 0.985 : 1,
+            },
+          ],
+        },
+      ]}
+    >
+      <View style={styles.medicationTopRow}>
+        <View
+          style={[
+            styles.medicationGlyph,
+            {
+              backgroundColor: theme.colors.action.primaryFaint,
+            },
+          ]}
+        >
+          <AppIcon
+            name={iconName}
+            size={theme.icons.lg}
+            color={theme.colors.action.primary}
+          />
+        </View>
+        <AppText
+          variant="labelLg"
+          weight="semibold"
+          color="primary"
+          numberOfLines={1}
+          style={styles.medicationName}
+        >
+          {title}
+        </AppText>
+      </View>
+
+      <AppText variant="bodySm" color="secondary" align="right">
+        {scheduleLabel ?? "بدون زمان‌بندی"}
+      </AppText>
+
+      <View style={styles.medicationBottomRow}>
+        {onPressReminder ? (
+          <Pressable
+            onPress={onPressReminder}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={`یادآور ${title}`}
+            style={({ pressed }) => [
+              styles.reminderButton,
+              {
+                borderColor: pressed
+                  ? theme.colors.action.primary
+                  : theme.colors.border.secondary,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
+              },
+            ]}
+          >
+            <AppIcon
+              name="AlarmClock"
+              size={theme.icons.md}
+              color={theme.colors.action.primary}
+            />
+          </Pressable>
+        ) : (
+          <View />
+        )}
+
+        {detailLabel ? (
+          <AppText variant="bodySm" color="tertiary" align="left">
+            {detailLabel}
+          </AppText>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {

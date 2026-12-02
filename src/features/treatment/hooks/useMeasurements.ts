@@ -20,6 +20,14 @@ export function useMeasurementCatalog(q: string) {
   });
 }
 
+export function useMeasurementPlans(patientId?: string, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: [...measurementKeys.all, "plans", patientId],
+    queryFn: () => measurementApi.listPlans(patientId),
+    enabled: options?.enabled ?? true,
+  });
+}
+
 export function useCreateMeasurementPlan() {
   const queryClient = useQueryClient();
   return useMutation({

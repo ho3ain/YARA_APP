@@ -25,6 +25,7 @@ import {
   MedicationSummaryCard,
   TreatmentAccordionSection,
   TreatmentEmptyInvite,
+  TreatmentItemSummaryCard,
 } from "../components/TreatmentAccordionSection";
 import { TreatmentAddSheet } from "../components/TreatmentAddSheet";
 import { TreatmentHomeHeader } from "../components/TreatmentHomeHeader";
@@ -40,6 +41,8 @@ import {
   useMedicationPlans,
   usePatientMedications,
 } from "../hooks/useMedications";
+import { useCustomMeasurementStore } from "../state/customMeasurementStore";
+import { useTreatmentPlanStore } from "../state/treatmentPlanStore";
 import type {
   TreatmentExpandedSectionsState,
   TreatmentSectionId,
@@ -93,9 +96,20 @@ export function TreatmentHomeScreen() {
   const ownerUserId = useAuthStore((s) => s.user?.user_id);
   const localRecords = useLocalMedicationReminderStore((s) => s.records);
   const hydrateLocal = useLocalMedicationReminderStore((s) => s.hydrate);
+  const treatmentPlans = useTreatmentPlanStore((s) => s.plans);
+  const hydrateTreatmentPlans = useTreatmentPlanStore((s) => s.hydrate);
+  const customMeasurements = useCustomMeasurementStore(
+    (s) => s.customMeasurements,
+  );
+  const hydrateCustomMeasurements = useCustomMeasurementStore(
+    (s) => s.hydrate,
+  );
+
   useEffect(() => {
     void hydrateLocal();
-  }, [hydrateLocal]);
+    void hydrateTreatmentPlans();
+    void hydrateCustomMeasurements();
+  }, [hydrateLocal, hydrateTreatmentPlans, hydrateCustomMeasurements]);
 
   const [expandedSections, setExpandedSections] =
     useState<TreatmentExpandedSectionsState>(initialExpandedSections);
@@ -337,11 +351,47 @@ export function TreatmentHomeScreen() {
     [navigation, openMedicationDetail],
   );
 
+  const measurementRows = useMemo(() => {
+    const plans = treatmentPlans.filter(
+      (p) =>
+        p.sectionId === "measurement" &&
+        (!p.patientId || !activePerson?.id || p.patientId === activePerson.id || p.patientId === "me"),
+    );
+    const planTitles = new Set(plans.map((p) => p.title.trim().toLowerCase()));
+    const unattachedCustom = customMeasurements
+      .filter((cm) => !planTitles.has(cm.displayName.trim().toLowerCase()))
+      .map((cm) => ({
+        id: cm.id,
+        sectionId: "measurement" as const,
+        title: cm.displayName,
+        unitCode: cm.unitCode,
+        scheduleLabel: "در صورت نیاز",
+        createdAt: cm.createdAt,
+      }));
+    return [...plans, ...unattachedCustom];
+  }, [treatmentPlans, customMeasurements, activePerson?.id]);
+
+  const activityRows = useMemo(() => {
+    return treatmentPlans.filter(
+      (p) =>
+        p.sectionId === "activities" &&
+        (!p.patientId || !activePerson?.id || p.patientId === activePerson.id || p.patientId === "me"),
+    );
+  }, [treatmentPlans, activePerson?.id]);
+
+  const moodRows = useMemo(() => {
+    return treatmentPlans.filter(
+      (p) =>
+        p.sectionId === "mood" &&
+        (!p.patientId || !activePerson?.id || p.patientId === activePerson.id || p.patientId === "me"),
+    );
+  }, [treatmentPlans, activePerson?.id]);
+
   const countBySection: Record<TreatmentSectionId, number> = {
     medication: medicationRows.length,
-    measurement: 0,
-    activities: 0,
-    mood: 0,
+    measurement: measurementRows.length,
+    activities: activityRows.length,
+    mood: moodRows.length,
   };
 
   return (
@@ -386,8 +436,8 @@ export function TreatmentHomeScreen() {
                     onPressRow={openMedicationDetail}
                     onPressReminder={openMedicationReminder}
                   />
-                ) : (
-                  <>
+                ) : section.id === "measurement" ? (
+                  measurementRows.length === 0 ? (
                     <TreatmentEmptyInvite
                       title="هنوز چیزی اضافه نکرده‌اید!"
                       icon={SECTION_ICONS[section.id]}
@@ -395,9 +445,72 @@ export function TreatmentHomeScreen() {
                       accessibilityLabel={`افزودن مورد به ${section.title}`}
                       testID={`treatment-empty-${section.id}`}
                     />
-
-                  </>
-                )}
+                  ) : (
+                    <>
+                      {measurementRows.map((row) => (
+                        <TreatmentItemSummaryCard
+                          key={row.id}
+                          title={row.title}
+                          scheduleLabel={row.scheduleLabel ?? "روزانه"}
+                          detailLabel={row.unitCode ? `واحد: ${row.unitCode}` : null}
+                          iconName="HeartPulse"
+                          onPress={() => goToSectionAdd("measurement")}
+                          onPressReminder={() => goToSectionAdd("measurement")}
+                          testID={`treatment-measurement-${row.id}`}
+                        />
+                      ))}
+                    </>
+                  )
+                ) : section.id === "activities" ? (
+                  activityRows.length === 0 ? (
+                    <TreatmentEmptyInvite
+                      title="هنوز چیزی اضافه نکرده‌اید!"
+                      icon={SECTION_ICONS[section.id]}
+                      onPress={() => goToSectionAdd(section.id)}
+                      accessibilityLabel={`افزودن مورد به ${section.title}`}
+                      testID={`treatment-empty-${section.id}`}
+                    />
+                  ) : (
+                    <>
+                      {activityRows.map((row) => (
+                        <TreatmentItemSummaryCard
+                          key={row.id}
+                          title={row.title}
+                          scheduleLabel={row.scheduleLabel ?? "روزانه"}
+                          detailLabel={row.unitCode ? `واحد: ${row.unitCode}` : null}
+                          iconName="Activity"
+                          onPress={() => goToSectionAdd("activities")}
+                          onPressReminder={() => goToSectionAdd("activities")}
+                          testID={`treatment-activity-${row.id}`}
+                        />
+                      ))}
+                    </>
+                  )
+                ) : section.id === "mood" ? (
+                  moodRows.length === 0 ? (
+                    <TreatmentEmptyInvite
+                      title="هنوز چیزی اضافه نکرده‌اید!"
+                      icon={SECTION_ICONS[section.id]}
+                      onPress={() => goToSectionAdd(section.id)}
+                      accessibilityLabel={`افزودن مورد به ${section.title}`}
+                      testID={`treatment-empty-${section.id}`}
+                    />
+                  ) : (
+                    <>
+                      {moodRows.map((row) => (
+                        <TreatmentItemSummaryCard
+                          key={row.id}
+                          title={row.title}
+                          scheduleLabel={row.scheduleLabel ?? "روزانه"}
+                          iconName="Smile"
+                          onPress={() => goToSectionAdd("mood")}
+                          onPressReminder={() => goToSectionAdd("mood")}
+                          testID={`treatment-mood-${row.id}`}
+                        />
+                      ))}
+                    </>
+                  )
+                ) : null}
               </TreatmentAccordionSection>
             ))}
 

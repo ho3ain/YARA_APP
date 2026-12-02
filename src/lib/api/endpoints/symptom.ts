@@ -148,6 +148,14 @@ export const symptomApi = {
       })
       .then((r) => r.data),
 
+  listPlans: (patientId?: string) =>
+    apiClient
+      .get<any[]>(`${SYMPTOM_PREFIX}/plans`, {
+        params: { patient_id: patientId },
+      })
+      .then((r) => r.data)
+      .catch(() => []),
+
   logSymptom: (payload: CreateSymptomLogDto, idempotencyKey?: string) =>
     apiClient
       .post(`${SYMPTOM_LOG_PREFIX}`, payload, {

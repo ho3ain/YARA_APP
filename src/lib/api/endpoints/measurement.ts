@@ -66,6 +66,14 @@ export const measurementApi = {
       })
       .then((r) => r.data),
 
+  listPlans: (patientId?: string) =>
+    apiClient
+      .get<any[]>(`${MEASUREMENT_PREFIX}/plans`, {
+        params: { patient_id: patientId },
+      })
+      .then((r) => r.data)
+      .catch(() => []),
+
   createRecord: (patientId: string | undefined, payload: CreateMeasurementRecordDto, idempotencyKey?: string) =>
     apiClient
       .post(`${MEASUREMENT_PREFIX}/records`, payload, {
