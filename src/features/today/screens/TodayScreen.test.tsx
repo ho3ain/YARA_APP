@@ -446,6 +446,8 @@ describe("completion trust (UX-008)", () => {
   it("completed items render strikethrough name and remove touchable undo circle", () => {
     renderToday();
     expect(screen.queryByTestId("undo-action-circle-b")).toBeNull();
+    // Open the completed accordion
+    fireEvent.press(screen.getByText("کارهای انجام‌شده"));
     expect(screen.getByText("یادآور b")).toBeTruthy();
   });
 

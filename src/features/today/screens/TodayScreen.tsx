@@ -93,6 +93,31 @@ function useStreakState(): StreakState {
 const COMPLETION_CELEBRATION_DURATION_MS =
   process.env.NODE_ENV === "test" ? 0 : 2000;
 
+function getOccurrenceTitle(r: ReminderOccurrence): string {
+  const candidates = [
+    r.reminder?.metadata?.medication_name,
+    r.reminder?.entity?.custom_name,
+    r.reminder?.patient_medication?.custom_name,
+    r.reminder?.entity?.patient_medication?.custom_name,
+    r.reminder?.metadata?.title,
+    r.reminder?.schedule_config?.metadata?.title,
+    r.reminder?.schedule_config?.metadata?.activity_name,
+    r.reminder?.schedule_config?.metadata?.measurement_name,
+    r.reminder?.entity?.name,
+    r.reminder?.entity?.medication?.name,
+    r.reminder?.entity?.medication?.generic_name,
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim().length > 0) {
+      return c.trim();
+    }
+  }
+  if (r.reminder?.entity_type === "activity_plan") return "فعالیت ورزشی";
+  if (r.reminder?.entity_type === "measurement_plan") return "اندازه‌گیری سلامت";
+  if (r.reminder?.entity_type === "symptom_plan") return "ثبت علائم";
+  return "داروی تجویزی";
+}
+
 export function TodayScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -111,8 +136,8 @@ export function TodayScreen() {
   );
 
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showCompleted, setShowCompleted] = useState(true);
-  const chevronAnim = useRef(new Animated.Value(1)).current;
+  const [showCompleted, setShowCompleted] = useState(false);
+  const chevronAnim = useRef(new Animated.Value(0)).current;
 
   const toggleCompleted = useCallback(() => {
     const nextState = !showCompleted;
@@ -907,12 +932,7 @@ export function TodayScreen() {
                                       ? "Smile"
                                       : "Pill";
 
-                              const title =
-                                r.reminder?.metadata?.medication_name ||
-                                r.reminder?.entity?.custom_name ||
-                                r.reminder?.patient_medication?.custom_name ||
-                                r.reminder?.metadata?.title ||
-                                "دارو / فعالیت";
+                              const title = getOccurrenceTitle(r);
 
                               const dose =
                                 r.override_dose ||
@@ -943,7 +963,7 @@ export function TodayScreen() {
                                     <View style={styles.completedIconCircle}>
                                       <AppIcon
                                         name={entityIcon}
-                                        size={16}
+                                        size={18}
                                         color={theme.colors.text.tertiary}
                                       />
                                     </View>
@@ -974,7 +994,8 @@ export function TodayScreen() {
                                   <View style={styles.completedStatusBadge}>
                                     <AppIcon
                                       name="CircleCheck"
-                                      size={18}
+                                      size={22}
+                                      strokeWidth={2.5}
                                       color={theme.colors.status.success}
                                     />
                                   </View>
@@ -1131,7 +1152,8 @@ const createStyles = (theme: AppTheme) =>
       marginTop: 2,
     },
     completedStatusBadge: {
-      paddingHorizontal: 4,
+      paddingLeft: 10,
+      marginLeft: 8,
       alignItems: "center",
       justifyContent: "center",
     },
