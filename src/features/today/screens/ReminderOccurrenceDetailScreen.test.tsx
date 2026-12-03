@@ -209,64 +209,50 @@ it("confirms and takes dose via complete contract with dose and note", () => {
       id: "occ-1",
       reason: "با شام خوردم",
     }),
-    expect.anything(),
   );
 });
 
-it("saves changes when completed occurrence is opened", () => {
+it("renders completed occurrence with read-only summary, status badge and undo icon", () => {
+  const todayDate = new Date().toISOString();
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
       status: "COMPLETED",
-      due_at: "2024-01-01T08:30:00Z",
+      due_at: todayDate,
       patient_id: "p1",
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
   renderScreen();
-  expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
-  fireEvent.changeText(textInputs()[0], "۲ قرص");
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  expect(mockUpdateMutate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      id: "occ-1",
-      payload: expect.objectContaining({
-        override_dose: "۲ قرص",
-      }),
-    }),
-    expect.anything(),
-  );
+  expect(screen.getByText("ویرایش ثبت دارو")).toBeTruthy();
+  expect(screen.getByText("مصرف‌شده")).toBeTruthy();
+  expect(screen.getByText("تاریخ مصرف")).toBeTruthy();
+  expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
+  expect(screen.getByLabelText("لغو ثبت مصرف این نوبت")).toBeTruthy();
+
+  fireEvent.press(screen.getByLabelText("لغو ثبت مصرف این نوبت"));
+  expect(screen.getByText("لغو ثبت مصرف دارو")).toBeTruthy();
 });
 
-it("a failed save shows the classified Persian banner, keeps every value, and offers retry", async () => {
+it("does not show undo button for past completed occurrences", () => {
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
       status: "COMPLETED",
-      due_at: "2024-01-01T08:30:00Z",
+      due_at: "2020-01-01T08:30:00Z",
       patient_id: "p1",
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
   renderScreen();
-  fireEvent.changeText(textInputs()[1], "یادداشت مهم");
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  const onError = mockUpdateMutate.mock.calls[0][1].onError;
-  act(() => {
-    onError(new Error("raw server detail"));
-  });
-  await screen.findByText(/ذخیره تغییرات ناموفق بود/);
-  expect(textInputs()[1].props.value).toBe("یادداشت مهم");
-  expect(screen.queryByText(/raw server detail/)).toBeNull();
-  fireEvent.press(screen.getByText("تلاش دوباره"));
-  expect(mockUpdateMutate).toHaveBeenCalledTimes(2);
+  expect(screen.queryByLabelText("لغو ثبت مصرف این نوبت")).toBeNull();
 });
 
-it("the note counter uses Persian digits and the save is blocked beyond 150", () => {
+it("the note counter uses Persian digits and blocks beyond 150 chars", () => {
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
-      status: "COMPLETED",
+      status: "DUE",
       due_at: "2024-01-01T08:30:00Z",
       patient_id: "p1",
       reminder: { entity: { custom_name: "آهن" } },
@@ -274,29 +260,7 @@ it("the note counter uses Persian digits and the save is blocked beyond 150", ()
   ];
   renderScreen();
   fireEvent.changeText(textInputs()[1], "ا".repeat(151));
-  expect(screen.getByText(/۱۵۱ \/ ۱۵۰/)).toBeTruthy();
   expect(screen.getByText(/یادداشت نمی‌تواند بیشتر از ۱۵۰ کاراکتر باشد/)).toBeTruthy();
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  expect(mockUpdateMutate).not.toHaveBeenCalled();
-});
-
-it("pending save freezes the form: fields disabled, CTA busy+disabled", () => {
-  mockUpdatePending = true;
-  mockRemindersData = [
-    {
-      occurrence_id: "occ-1",
-      status: "COMPLETED",
-      due_at: "2024-01-01T08:30:00Z",
-      patient_id: "p1",
-      reminder: { entity: { custom_name: "آهن" } },
-    },
-  ];
-  renderScreen();
-  expect(textInputs()[0].props.editable).toBe(false);
-  expect(textInputs()[1].props.editable).toBe(false);
-  expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
-  const { ActivityIndicator } = require("react-native");
-  expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
 });
 
 describe("Mood & Symptoms occurrence entry", () => {

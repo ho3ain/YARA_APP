@@ -877,13 +877,15 @@ export function TodayScreen() {
                           <ReminderTimelineItem
                             item={r}
                             hideTime={true}
-                            onPress={() =>
+                            onPress={() => {
+                              if (isFuture) return;
                               navigation.navigate(Routes.Today.ReminderDetail, {
                                 occurrenceId: r.occurrence_id,
-                              })
-                            }
+                                localDate: localDateParam,
+                              });
+                            }}
                             syncState={syncStateFor(r.occurrence_id)}
-                            {...(isPast
+                            {...(isPast || isFuture
                               ? {}
                               : {
                                   onComplete: () =>
@@ -896,7 +898,7 @@ export function TodayScreen() {
                               completeMutation.isPending ||
                               skipMutation.isPending
                             }
-                            hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
+                            hideActions={isPast || isFuture} // Past and future days are read-only
                           />
                         );
 
@@ -911,7 +913,7 @@ export function TodayScreen() {
                             </View>
 
                             {/* 10% Circular Action Button OUTSIDE the Card Box */}
-                            {!isPast && (
+                            {!isPast && !isFuture && (
                               <Pressable
                                 testID={`quick-action-circle-${r.occurrence_id}`}
                                 accessibilityRole="button"
@@ -1068,18 +1070,20 @@ export function TodayScreen() {
                                     idx < group.items.length - 1 &&
                                       styles.completedItemDivider,
                                   ]}
-                                  onPress={() =>
+                                  onPress={() => {
+                                    if (isFuture) return;
                                     navigation.navigate(
                                       Routes.Today.ReminderDetail,
                                       {
                                         occurrenceId: r.occurrence_id,
+                                        localDate: localDateParam,
                                       },
-                                    )
-                                  }
+                                    );
+                                  }}
                                   accessibilityRole="button"
                                   accessibilityLabel={`مشاهده جزئیات ${title}`}
                                 >
-                                  {/* Right side: Icon + Title with strikethrough + Dose */}
+                                  {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
                                     <View style={styles.completedIconCircle}>
                                       <AppIcon
@@ -1091,23 +1095,21 @@ export function TodayScreen() {
                                     <View style={styles.completedTextContainer}>
                                       <AppText
                                         variant="bodyMd"
-                                        weight="medium"
+                                        weight="bold"
                                         numberOfLines={1}
-                                        style={
-                                          styles.completedTitleStrikethrough
-                                        }
+                                        style={styles.completedTitleText}
                                       >
                                         {title}
                                       </AppText>
-                                      {!!dose && (
-                                        <AppText
-                                          variant="captionSm"
-                                          color="tertiary"
-                                          style={styles.completedDoseText}
-                                        >
-                                          {`دوز مصرفی: ${toPersianDigits(dose)}`}
-                                        </AppText>
-                                      )}
+                                      <AppText
+                                        variant="captionSm"
+                                        color="secondary"
+                                        style={styles.completedDoseText}
+                                      >
+                                        {dose
+                                          ? `داروی تجویزی • ${toPersianDigits(dose)}`
+                                          : "داروی تجویزی"}
+                                      </AppText>
                                     </View>
                                   </View>
 
@@ -1301,9 +1303,8 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       justifyContent: "center",
     },
-    completedTitleStrikethrough: {
-      textDecorationLine: "line-through",
-      color: theme.colors.text.secondary,
+    completedTitleText: {
+      color: theme.colors.text.primary,
       textAlign: "right",
     },
     completedDoseText: {

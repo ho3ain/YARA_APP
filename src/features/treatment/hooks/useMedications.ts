@@ -163,6 +163,14 @@ export function useMedicationPlans(
   });
 }
 
+function isNotFound(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const record = error as Record<string, unknown>;
+  if (record.status === 404) return true;
+  const response = record.response as Record<string, unknown> | undefined;
+  return response?.status === 404;
+}
+
 /**
  * Inventory (remaining count) for several medications at once.
  *
@@ -178,8 +186,17 @@ export function useMedicationInventories(
   return useQueries({
     queries: patientMedicationIds.map((patientMedicationId) => ({
       queryKey: medicationKeys.inventory(patientId, patientMedicationId),
-      queryFn: () =>
-        medicationApi.getMedicationInventory(patientId, patientMedicationId),
+      queryFn: async () => {
+        try {
+          return await medicationApi.getMedicationInventory(
+            patientId,
+            patientMedicationId,
+          );
+        } catch (error) {
+          if (isNotFound(error)) return null;
+          return null;
+        }
+      },
       enabled: options.enabled ?? true,
       staleTime: 30_000,
       // Stock is decoration on this screen: a failed read must not surface as

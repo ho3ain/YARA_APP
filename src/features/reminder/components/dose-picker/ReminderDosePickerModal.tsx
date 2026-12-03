@@ -139,10 +139,10 @@ export function ReminderDosePickerModal({
               accessibilityRole="button"
               accessibilityLabel="لغو"
               hitSlop={theme.accessibility.hitSlop}
-              style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
             >
-              <AppText variant="labelMd" color="secondary">
-                لغو
+              <AppText variant="labelLg" weight="bold" style={styles.cancelText}>
+                انصراف
               </AppText>
             </Pressable>
 
@@ -158,13 +158,9 @@ export function ReminderDosePickerModal({
               accessibilityRole="button"
               accessibilityLabel="تأیید"
               hitSlop={theme.accessibility.hitSlop}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                styles.confirmButton,
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
             >
-              <AppText variant="labelMd" color="inverse" weight="bold">
+              <AppText variant="labelLg" weight="bold" style={styles.confirmText}>
                 تأیید
               </AppText>
             </Pressable>
@@ -197,25 +193,28 @@ const createStyles = (theme: AppTheme) =>
     },
 
     footer: {
-      flexDirection: "row",
-      justifyContent: "flex-end",
+      flexDirection: "row-reverse",
+      justifyContent: "flex-start",
       alignItems: "center",
       gap: theme.spacing.sm,
       marginTop: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xs,
+      width: "100%",
     },
 
-    actionBtn: {
-      minHeight: 38,
-      minWidth: 64,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radius.md,
+    textBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
     },
 
-    confirmButton: {
-      backgroundColor: theme.colors.action.primary,
+    cancelText: {
+      color: theme.colors.status.error,
+    },
+
+    confirmText: {
+      color: theme.colors.action.primary,
     },
 
     pressed: {

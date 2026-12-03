@@ -26,6 +26,32 @@ export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Pr
 
   return (
     <View style={styles.container}>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="لغو"
+          hitSlop={8}
+          style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
+        >
+          <AppText variant="labelLg" weight="bold" style={styles.cancelText}>
+            انصراف
+          </AppText>
+        </Pressable>
+
+        <Pressable
+          onPress={onConfirm}
+          accessibilityRole="button"
+          accessibilityLabel="تأیید ساعت"
+          hitSlop={8}
+          style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
+        >
+          <AppText variant="labelLg" weight="bold" style={styles.confirmText}>
+            تأیید
+          </AppText>
+        </Pressable>
+      </View>
+
       <Pressable
         onPress={onToggleMode}
         accessibilityRole="button"
@@ -39,36 +65,6 @@ export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Pr
           color={theme.colors.text.primary}
         />
       </Pressable>
-
-      <View style={styles.actions}>
-        <Pressable
-          onPress={onCancel}
-          accessibilityRole="button"
-          accessibilityLabel="لغو"
-          hitSlop={8}
-          style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
-        >
-          <AppText variant="labelLg" color="secondary">
-            لغو
-          </AppText>
-        </Pressable>
-
-        <Pressable
-          onPress={onConfirm}
-          accessibilityRole="button"
-          accessibilityLabel="تأیید ساعت"
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.textButton,
-            styles.confirmButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <AppText variant="labelLg" color="inverse">
-            تأیید
-          </AppText>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -76,11 +72,12 @@ export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Pr
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       marginTop: theme.spacing.sm,
       gap: theme.spacing.md,
+      width: "100%",
     },
 
     modeButton: {
@@ -94,18 +91,26 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.primary,
     },
 
-    actions: { flex: 1, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: theme.spacing.sm },
+    actions: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
 
-    textButton: {
-      minHeight: 38,
-      minWidth: 64,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radius.md,
+    textBtn: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
     },
 
-    confirmButton: { backgroundColor: theme.colors.action.primary },
+    cancelText: {
+      color: theme.colors.status.error,
+    },
+
+    confirmText: {
+      color: theme.colors.action.primary,
+    },
 
     pressed: { opacity: theme.motion.pressed.opacity },
   });

@@ -486,20 +486,34 @@ export function isInjectableMedication(info: {
     if (NON_INJECTABLE_FORMS.has(rawForm)) {
       return false; // Explicit non-injectable form (e.g. tablet) wins
     }
-    if (INJECTABLE_FORMS.has(rawForm)) {
+    const formParts = rawForm
+      .split(/[,;\s]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (
+      formParts.some(
+        (p) => INJECTABLE_FORMS.has(p) || INJECTABLE_ROUTES.has(p),
+      )
+    ) {
+      return true;
+    }
+    if (
+      INJECTABLE_FORMS.has(rawForm) ||
+      /inject|تزریق|آمپول|ویال|سرنگ|subcutaneous|intramuscular|intravenous|\bsc\b|\bim\b|\biv\b/i.test(
+        rawForm,
+      )
+    ) {
       return true;
     }
   }
 
-  // 4. Fallback: only if route & form are not explicitly specified
-  if (!rawRoute && !rawForm) {
-    const textToCheck = [info.name, info.genericName]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
+  // 4. Fallback: check names and actives if not explicitly non-injectable
+  const textToCheck = [info.name, info.genericName]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 
-    if (!textToCheck) return false;
-
+  if (textToCheck) {
     for (const keyword of KNOWN_INJECTABLE_ACTIVES) {
       if (textToCheck.includes(keyword)) {
         return true;

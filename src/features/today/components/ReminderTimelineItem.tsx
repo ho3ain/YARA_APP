@@ -398,7 +398,9 @@ export function ReminderTimelineItem({
                   color="secondary"
                   align="right"
                 >
-                  {formattedDose}
+                  {isRowDone
+                    ? `داروی تجویزی${formattedDose ? ` • ${formattedDose}` : ""}`
+                    : formattedDose}
                 </AppText>
                 {remainingCount !== undefined ? (
                   <View style={styles.inventoryBadge}>
@@ -549,8 +551,8 @@ const createStyles = (theme: AppTheme) =>
       flexShrink: 1,
     },
     titleTextDone: {
-      textDecorationLine: "line-through",
-      opacity: 0.75,
+      textDecorationLine: "none",
+      opacity: 0.85,
     },
     timeTag: {
       flexDirection: "row-reverse",

@@ -287,8 +287,17 @@ export function ReminderOccurrenceDetailScreen() {
   const isSkipped = status === "SKIPPED";
   const isMissed = status === "MISSED";
 
+  const occurrenceDate = occurrence
+    ? new Date(occurrence.override_time ?? occurrence.due_at)
+    : new Date();
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const occurrenceDayStart = new Date(occurrenceDate);
+  occurrenceDayStart.setHours(0, 0, 0, 0);
+  const isPastDay = occurrenceDayStart.getTime() < todayStart.getTime();
+
   const dueInstantMs = occurrence
-    ? new Date(occurrence.override_time ?? occurrence.due_at).getTime()
+    ? occurrenceDate.getTime()
     : Date.now();
   const isDueOrPast =
     !isCompleted &&
@@ -515,7 +524,7 @@ export function ReminderOccurrenceDetailScreen() {
     }
 
     if (isInjectable && selectedSiteId && recordInjection) {
-      await recordInjection({
+      recordInjection({
         patientId: occurrence.patient_id || patientId || "self",
         siteId: selectedSiteId,
         medicationName,
@@ -523,10 +532,11 @@ export function ReminderOccurrenceDetailScreen() {
         occurrenceId: occurrence.occurrence_id,
         dose,
         note,
-      });
+      }).catch(() => {});
     }
 
     celebrate("occurrenceCompleted");
+    navigation.goBack(); // Return immediately to Today screen with zero delay
 
     if (dose || chosenTimeIso || note) {
       updateMutation.mutate({
@@ -539,14 +549,7 @@ export function ReminderOccurrenceDetailScreen() {
       });
     }
 
-    completeMutation.mutate(
-      { id: occurrenceId, reason: note },
-      {
-        onSuccess: () => navigation.goBack(),
-        onError: () =>
-          setSaveError("خطا در ثبت مصرف دارو. دوباره تلاش کنید."),
-      },
-    );
+    completeMutation.mutate({ id: occurrenceId, reason: note });
   };
 
   // Snooze handler
@@ -673,6 +676,39 @@ export function ReminderOccurrenceDetailScreen() {
 
   const timingBadge = getTimingBadgeInfo(occurrence, theme);
 
+  const formattedPersianDate = (() => {
+    try {
+      return toPersianDigits(
+        new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }).format(occurrenceDate),
+      );
+    } catch {
+      return toPersianDigits(occurrenceDate.toLocaleDateString("fa-IR"));
+    }
+  })();
+
+  const statusLabel = isCompleted
+    ? "مصرف‌شده"
+    : isSkipped
+      ? "رد شده"
+      : isMissed
+        ? "مصرف‌نشده"
+        : isDueOrPast
+          ? "در انتظار مصرف"
+          : "زمان‌بندی شده";
+
+  const statusColor = isCompleted
+    ? "#16A34A"
+    : isSkipped
+      ? theme.colors.status.warning
+      : isMissed
+        ? theme.colors.status.error
+        : theme.colors.action.primary;
+
   return (
     <Screen contentPadding={0} edges={["top", "bottom"]}>
       {/* Compact Header */}
@@ -696,16 +732,14 @@ export function ReminderOccurrenceDetailScreen() {
                 : "جزئیات نوبت دارو"}
         </AppText>
 
-        {isCompleted ? (
+        {isCompleted && !isPastDay ? (
           <Pressable
             onPress={() => setVoidConfirmVisible(true)}
-            style={styles.voidHeaderBtn}
+            style={styles.iconBtn}
             accessibilityRole="button"
             accessibilityLabel="لغو ثبت مصرف این نوبت"
           >
-            <AppText variant="captionMd" color="error" weight="bold">
-              لغو ثبت
-            </AppText>
+            <AppIcon name="Trash2" size={20} color={theme.colors.status.error} />
           </Pressable>
         ) : (
           <View style={styles.iconBtn} />
@@ -713,7 +747,10 @@ export function ReminderOccurrenceDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isCompleted ? { paddingBottom: 40 } : null,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {saveError ? (
@@ -806,8 +843,8 @@ export function ReminderOccurrenceDetailScreen() {
 
             <View style={styles.medicationInfoText}>
               <AppText
-                variant="bodyLg"
-                weight="bold"
+                variant="headingSm"
+                weight="heavy"
                 color="primary"
                 align="right"
                 style={styles.medicationNameText}
@@ -823,6 +860,40 @@ export function ReminderOccurrenceDetailScreen() {
             </View>
           </View>
         </View>
+
+        {/* Note Box underneath Medication Header */}
+        <Pressable
+          onPress={openNoteDialog}
+          style={styles.noteCardBox}
+          accessibilityRole="button"
+          accessibilityLabel="یادداشت مصرف دارو"
+        >
+          <View style={styles.noteCardHeader}>
+            <View style={styles.noteCardTitleRow}>
+              <AppIcon
+                name="FileText"
+                size={15}
+                color={theme.colors.action.primary}
+              />
+              <AppText variant="captionMd" weight="bold" color="primary">
+                یادداشت مصرف
+              </AppText>
+            </View>
+            <AppText variant="captionSm" color="secondary">
+              {note ? "ویرایش" : "افزودن یادداشت"}
+            </AppText>
+          </View>
+
+          <AppText
+            variant="bodySm"
+            color={note ? "primary" : "tertiary"}
+            align="right"
+            style={styles.noteCardText}
+            numberOfLines={2}
+          >
+            {note || "افزودن یادداشت در مورد این نوبت (مثلاً همراه با غذا)..."}
+          </AppText>
+        </Pressable>
 
         {/* Inventory balance banner if tracked */}
         {inventoryState ? (
@@ -852,29 +923,58 @@ export function ReminderOccurrenceDetailScreen() {
 
         {/* Clean Fields Container without heavy background card or dividers */}
         <View style={styles.cleanFieldsContainer}>
+          {/* Status Row */}
+          <View style={styles.cleanFieldRow}>
+            <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
+              وضعیت
+            </AppText>
+            <View
+              style={[
+                styles.statusBadge,
+                { backgroundColor: statusColor + "18" },
+              ]}
+            >
+              <AppText
+                variant="captionMd"
+                weight="bold"
+                style={{ color: statusColor }}
+              >
+                {statusLabel}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.fieldDivider} />
+
           {/* Time Selector Row */}
           <Pressable
-            onPress={() => setPickerVisible(true)}
+            onPress={() => !isCompleted && setPickerVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={`زمان مصرف، ${timeValue ? formatTimeValue(timeValue) : "انتخاب نشده"}. برای تغییر فعال کنید.`}
             style={({ pressed }) => [
               styles.cleanFieldRow,
-              pressed && { opacity: theme.motion.pressed.opacity },
+              !isCompleted && pressed && { opacity: theme.motion.pressed.opacity },
             ]}
           >
             <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
               زمان مصرف
             </AppText>
-            <View style={styles.cleanFieldValueBtn}>
-              <AppText variant="bodyMd" weight="bold" style={styles.cleanFieldValueText}>
+            {!isCompleted ? (
+              <View style={styles.cleanFieldValueBtn}>
+                <AppText variant="bodyMd" weight="bold" style={styles.cleanFieldValueText}>
+                  {formattedPickedTime}
+                </AppText>
+                <AppIcon
+                  name="ChevronDown"
+                  size={16}
+                  color={theme.colors.action.primary}
+                />
+              </View>
+            ) : (
+              <AppText variant="bodyMd" weight="bold" color="primary">
                 {formattedPickedTime}
               </AppText>
-              <AppIcon
-                name="ChevronDown"
-                size={16}
-                color={theme.colors.action.primary}
-              />
-            </View>
+            )}
           </Pressable>
 
           {timeError ? (
@@ -883,112 +983,80 @@ export function ReminderOccurrenceDetailScreen() {
             </AppText>
           ) : null}
 
+          <View style={styles.fieldDivider} />
+
+          {/* Date Row (Read-only) */}
+          <View style={styles.cleanFieldRow}>
+            <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
+              تاریخ مصرف
+            </AppText>
+            <AppText variant="bodyMd" weight="medium" color="primary">
+              {formattedPersianDate}
+            </AppText>
+          </View>
+
+          <View style={styles.fieldDivider} />
+
           {/* Dose Selector Row (Opens popup like Medication Wizard) */}
           <Pressable
-            onPress={() => setDosePickerVisible(true)}
+            onPress={() =>
+              !isCompleted &&
+              !isMeasurement &&
+              !isActivity &&
+              !isSymptom &&
+              setDosePickerVisible(true)
+            }
             accessibilityRole="button"
             accessibilityLabel={`مقدار مصرف، ${dose}. برای تغییر فعال کنید.`}
             style={({ pressed }) => [
               styles.cleanFieldRow,
-              pressed && { opacity: theme.motion.pressed.opacity },
+              !isCompleted && pressed && { opacity: theme.motion.pressed.opacity },
             ]}
           >
             <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
               مقدار مصرف
             </AppText>
-            <View style={styles.cleanFieldValueBtn}>
-              <AppText variant="bodyMd" weight="bold" style={styles.cleanFieldValueText}>
+            {!isCompleted && !isMeasurement && !isActivity && !isSymptom ? (
+              <View style={styles.cleanFieldValueBtn}>
+                <AppText variant="bodyMd" weight="bold" style={styles.cleanFieldValueText}>
+                  {dose}
+                </AppText>
+                <AppIcon
+                  name="ChevronDown"
+                  size={16}
+                  color={theme.colors.action.primary}
+                />
+              </View>
+            ) : (
+              <AppText variant="bodyMd" weight="bold" color="primary">
                 {dose}
               </AppText>
-              <AppIcon
-                name="ChevronDown"
-                size={16}
-                color={theme.colors.action.primary}
-              />
-            </View>
+            )}
           </Pressable>
 
           {/* Hidden/accessible TextInput to ensure seamless tests & form binding */}
           <View style={{ height: 0, overflow: "hidden", opacity: 0 }}>
             <Input
+              label="مقدار پنهان"
               placeholder="مثلاً: ۱ قرص"
               value={dose}
               onChangeText={setDose}
               editable={!isSaving}
             />
+            <Input
+              label="یادداشت پنهان"
+              value={note}
+              onChangeText={(text) =>
+                setNote(text.slice(0, NOTE_MAX_LENGTH + 50))
+              }
+              editable={!isSaving}
+            />
           </View>
-
-          {/* Note Row with Dialog button */}
-          <View style={styles.cleanNoteRow}>
-            <View style={styles.noteLabelRow}>
-              <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
-                یادداشت
-              </AppText>
-              <Pressable
-                onPress={openNoteDialog}
-                style={({ pressed }) => [
-                  styles.noteActionBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="نوشتن یا ویرایش یادداشت"
-              >
-                <AppIcon
-                  name={note ? "Pencil" : "Plus"}
-                  size={13}
-                  color={theme.colors.action.primary}
-                />
-                <AppText
-                  variant="captionMd"
-                  weight="bold"
-                  style={styles.noteActionBtnText}
-                >
-                  {note ? "ویرایش یادداشت" : "افزودن یادداشت"}
-                </AppText>
-              </Pressable>
-            </View>
-
-            {note ? (
-              <Pressable
-                onPress={openNoteDialog}
-                style={styles.notePreviewCleanBox}
-              >
-                <AppText
-                  variant="bodySm"
-                  color="secondary"
-                  numberOfLines={3}
-                  align="right"
-                >
-                  {note}
-                </AppText>
-                <AppText
-                  variant="captionSm"
-                  color="tertiary"
-                  align="left"
-                  style={styles.counter}
-                >
-                  {`${toPersianDigits(note.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
-                </AppText>
-              </Pressable>
-            ) : null}
-
-            {/* Hidden/accessible TextInput to ensure seamless tests & form binding */}
-            <View style={{ height: 0, overflow: "hidden", opacity: 0 }}>
-              <Input
-                label="یادداشت پنهان"
-                value={note}
-                onChangeText={(text) =>
-                  setNote(text.slice(0, NOTE_MAX_LENGTH + 50))
-                }
-                editable={!isSaving}
-              />
-            </View>
-            {note.length > NOTE_MAX_LENGTH ? (
-              <AppText variant="captionMd" color="error" style={styles.fieldError}>
-                {`یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد`}
-              </AppText>
-            ) : null}
-          </View>
+          {note.length > NOTE_MAX_LENGTH ? (
+            <AppText variant="captionMd" color="error" style={styles.fieldError}>
+              {`یادداشت نمی‌تواند بیشتر از ${toPersianDigits(NOTE_MAX_LENGTH)} کاراکتر باشد`}
+            </AppText>
+          ) : null}
         </View>
 
         {/* Injection Site Section (if applicable) */}
@@ -1034,19 +1102,9 @@ export function ReminderOccurrenceDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {/* 3-Button Footer for Pending Occurrences / Single for Completed */}
-      <View style={styles.footerContainer}>
-        {isCompleted ? (
-          <Button
-            title="ذخیره تغییرات"
-            onPress={handleSave}
-            loading={updateMutation.isPending}
-            disabled={isSaving || note.length > NOTE_MAX_LENGTH}
-            fullWidth
-            size="lg"
-            style={styles.saveBtn}
-          />
-        ) : (
+      {/* 3-Button Footer for Pending Occurrences (Hidden for Completed) */}
+      {!isCompleted && (
+        <View style={styles.footerContainer}>
           <View style={styles.pendingActionGrid}>
             {/* Top Row with 2 Secondary Action Buttons (50% width each, centered) */}
             <View style={styles.topSecondaryActionRow}>
@@ -1080,7 +1138,7 @@ export function ReminderOccurrenceDetailScreen() {
               />
             </View>
 
-            {/* Bottom Row: Full-width Confirm Intake Button in light/vibrant semantic success green (taller & larger) */}
+            {/* Bottom Row: Full-width Confirm Intake Button */}
             <Button
               title={
                 isDueOrPast
@@ -1096,8 +1154,8 @@ export function ReminderOccurrenceDetailScreen() {
               textStyle={styles.confirmTakeSuccessBtnText}
             />
           </View>
-        )}
-      </View>
+        </View>
+      )}
 
       {/* Dose Picker Modal */}
       <ReminderDosePickerModal
@@ -1177,18 +1235,18 @@ export function ReminderOccurrenceDetailScreen() {
             <View style={styles.modalActionRow}>
               <Pressable
                 onPress={() => setNoteModalVisible(false)}
+                hitSlop={8}
                 style={({ pressed }) => [
-                  styles.modalActionBtn,
-                  styles.modalCancelBtn,
+                  styles.modalTextBtn,
                   pressed && styles.modalBtnPressed,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="انصراف"
               >
                 <AppText
-                  variant="bodySm"
+                  variant="labelLg"
                   weight="bold"
-                  style={styles.modalCancelBtnText}
+                  style={styles.modalCancelText}
                 >
                   انصراف
                 </AppText>
@@ -1196,18 +1254,18 @@ export function ReminderOccurrenceDetailScreen() {
 
               <Pressable
                 onPress={saveNoteFromDialog}
+                hitSlop={8}
                 style={({ pressed }) => [
-                  styles.modalActionBtn,
-                  styles.modalConfirmBtn,
+                  styles.modalTextBtn,
                   pressed && styles.modalBtnPressed,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="تأیید"
               >
                 <AppText
-                  variant="bodySm"
+                  variant="labelLg"
                   weight="bold"
-                  style={styles.modalConfirmBtnText}
+                  style={styles.modalConfirmText}
                 >
                   تأیید
                 </AppText>
@@ -1351,6 +1409,49 @@ const createStyles = (theme: AppTheme) =>
     medicationInfoText: { flex: 1, gap: 2 },
     medicationNameText: {
       textAlign: "right",
+      fontSize: 18,
+      fontWeight: "800",
+    },
+    timingBadgeText: {
+      color: "#FFFFFF",
+      fontSize: 11.5,
+      fontWeight: "bold",
+    },
+    noteCardBox: {
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.xl,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      marginBottom: theme.spacing.md,
+      gap: 4,
+      ...theme.shadows.xs,
+    },
+    noteCardHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    noteCardTitleRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    noteCardText: {
+      textAlign: "right",
+      lineHeight: 20,
+    },
+    statusBadge: {
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    fieldDivider: {
+      height: 1,
+      backgroundColor: theme.colors.border.secondary,
+      marginVertical: 4,
     },
     inventoryBanner: {
       flexDirection: "row-reverse",
@@ -1361,19 +1462,24 @@ const createStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.background.secondary,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      marginBottom: theme.spacing.sm,
+      marginBottom: theme.spacing.md,
     },
     inventoryTextWrap: { flex: 1, gap: 2 },
     cleanFieldsContainer: {
-      paddingVertical: theme.spacing.xs,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.xl,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
       gap: 2,
+      ...theme.shadows.xs,
     },
     cleanFieldRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      minHeight: 48,
-      paddingVertical: 6,
+      minHeight: 44,
+      paddingVertical: 4,
     },
     cleanFieldLabel: {
       color: theme.colors.text.secondary,
@@ -1387,38 +1493,6 @@ const createStyles = (theme: AppTheme) =>
     cleanFieldValueText: {
       color: theme.colors.action.primary,
       textAlign: "left",
-    },
-    cleanNoteRow: {
-      paddingVertical: 2,
-    },
-    noteLabelRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      minHeight: 44,
-    },
-    noteActionBtn: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 4,
-      paddingVertical: 4,
-      paddingHorizontal: 8,
-      borderRadius: theme.radius.sm,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    noteActionBtnText: {
-      color: theme.colors.action.primary,
-      fontSize: 12,
-      fontWeight: "bold",
-    },
-    notePreviewCleanBox: {
-      marginTop: 6,
-      padding: theme.spacing.sm,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.secondary,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      gap: 4,
     },
     fieldError: {
       textAlign: "right",
@@ -1470,13 +1544,13 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 8,
+      gap: 10,
       width: "100%",
     },
     halfWidthButton: {
       flex: 1,
-      minHeight: 46,
-      borderRadius: theme.radius.lg,
+      minHeight: 48,
+      borderRadius: theme.radius.xl,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1529,39 +1603,26 @@ const createStyles = (theme: AppTheme) =>
     },
     modalActionRow: {
       flexDirection: "row-reverse",
-      justifyContent: "flex-end",
-      gap: 10,
+      justifyContent: "flex-start",
+      alignItems: "center",
+      gap: 12,
       width: "100%",
       marginTop: 4,
     },
-    modalActionBtn: {
-      minHeight: 38,
-      minWidth: 70,
-      paddingHorizontal: 16,
+    modalTextBtn: {
       paddingVertical: 8,
-      borderRadius: theme.radius.md,
+      paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
     },
-    modalCancelBtn: {
-      backgroundColor: theme.colors.action.primaryFaint,
+    modalCancelText: {
+      color: theme.colors.status.error,
     },
-    modalConfirmBtn: {
-      backgroundColor: theme.colors.action.primary,
-    },
-    modalCancelBtnText: {
+    modalConfirmText: {
       color: theme.colors.action.primary,
-      fontSize: 13.5,
-      fontWeight: "bold",
-    },
-    modalConfirmBtnText: {
-      color: "#FFFFFF",
-      fontSize: 13.5,
-      fontWeight: "bold",
     },
     modalBtnPressed: {
-      opacity: 0.8,
-      transform: [{ scale: 0.98 }],
+      opacity: 0.7,
     },
     confirmDialog: {
       backgroundColor: theme.colors.background.surface,
