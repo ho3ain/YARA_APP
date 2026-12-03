@@ -48,6 +48,10 @@ import {
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { parseDoseQuantity } from "@/src/features/reminder/local/localMedicationManagement";
+import {
+  activityCategoryIcon,
+  measurementCategoryIcon,
+} from "@/src/features/treatment/utils/catalogSearchPresentation";
 import Toast from "react-native-toast-message";
 
 import { useIsOffline } from "@/src/lib/net/useIsOffline";
@@ -990,16 +994,37 @@ export function TodayScreen() {
 
                             {/* Completed items inside this time slot */}
                             {group.items.map((r, idx) => {
-                              const entityIcon =
-                                r.reminder?.entity_type === "measurement_plan"
-                                  ? "Activity"
-                                  : r.reminder?.entity_type === "activity_plan"
-                                    ? "Flame"
-                                    : r.reminder?.entity_type === "symptom_plan"
-                                      ? "Smile"
-                                      : "Pill";
-
                               const title = getOccurrenceTitle(r);
+                              const category =
+                                (r.reminder?.metadata?.category as
+                                  | string
+                                  | undefined) ||
+                                (r.reminder?.schedule_config?.metadata
+                                  ?.category as string | undefined) ||
+                                (
+                                  r.reminder?.entity as
+                                    | { category?: string }
+                                    | undefined
+                                )?.category;
+
+                              const isMeasurement =
+                                r.reminder?.entity_type ===
+                                  "measurement_plan" ||
+                                r.reminder?.entity_type === "measurement";
+                              const isActivity =
+                                r.reminder?.entity_type === "activity_plan" ||
+                                r.reminder?.entity_type === "activity";
+                              const isSymptom =
+                                r.reminder?.entity_type === "symptom_plan" ||
+                                r.reminder?.entity_type === "symptom";
+
+                              const entityIcon = isMeasurement
+                                ? measurementCategoryIcon(category || title)
+                                : isActivity
+                                  ? activityCategoryIcon(category || title)
+                                  : isSymptom
+                                    ? "Smile"
+                                    : "Pill";
 
                               const dose =
                                 r.override_dose ||

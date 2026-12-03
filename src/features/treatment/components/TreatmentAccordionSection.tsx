@@ -208,6 +208,16 @@ export function MedicationSummaryCard({
       ]}
     >
       <View style={styles.medicationTopRow}>
+        <AppText
+          variant="labelLg"
+          weight="bold"
+          color="primary"
+          align="right"
+          numberOfLines={1}
+          style={styles.medicationName}
+        >
+          {name}
+        </AppText>
         <View
           style={[
             styles.medicationGlyph,
@@ -221,7 +231,7 @@ export function MedicationSummaryCard({
           <MedicationAppearanceGlyph
             icon={appearanceIcon}
             dosageForm={dosageForm}
-            size={theme.icons.lg}
+            size={28}
             color={
               appearanceColor
                 ? medicationAppearanceInk(theme, appearanceColor)
@@ -239,15 +249,6 @@ export function MedicationSummaryCard({
             }
           />
         </View>
-        <AppText
-          variant="labelLg"
-          weight="semibold"
-          color="primary"
-          numberOfLines={1}
-          style={styles.medicationName}
-        >
-          {name}
-        </AppText>
       </View>
 
       <AppText variant="bodySm" color="secondary" align="right">
@@ -341,6 +342,16 @@ export function TreatmentItemSummaryCard({
       ]}
     >
       <View style={styles.medicationTopRow}>
+        <AppText
+          variant="labelLg"
+          weight="bold"
+          color="primary"
+          align="right"
+          numberOfLines={1}
+          style={styles.medicationName}
+        >
+          {title}
+        </AppText>
         <View
           style={[
             styles.medicationGlyph,
@@ -351,19 +362,10 @@ export function TreatmentItemSummaryCard({
         >
           <AppIcon
             name={iconName}
-            size={theme.icons.lg}
+            size={28}
             color={theme.colors.action.primary}
           />
         </View>
-        <AppText
-          variant="labelLg"
-          weight="semibold"
-          color="primary"
-          numberOfLines={1}
-          style={styles.medicationName}
-        >
-          {title}
-        </AppText>
       </View>
 
       <AppText variant="bodySm" color="secondary" align="right">
@@ -459,17 +461,21 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     medicationTopRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      justifyContent: "space-between",
       gap: theme.spacing.md,
     },
     medicationGlyph: {
-      width: theme.spacing[24],
-      height: theme.spacing[24],
-      borderRadius: theme.radius.lg,
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.pill,
       alignItems: "center",
       justifyContent: "center",
     },
     medicationName: {
       flex: 1,
+      textAlign: "right",
+      fontSize: 16,
+      lineHeight: 24,
     },
     medicationBottomRow: {
       flexDirection: "row-reverse",

@@ -40,6 +40,12 @@ import {
   revertLocalInventoryConsumption,
   parseDoseQuantity,
 } from "@/src/features/reminder/local/localMedicationManagement";
+import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
+import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
+import {
+  buildLocalTreatmentPlanOccurrences,
+  filterStaleTreatmentServerOccurrences,
+} from "@/src/features/treatment/utils/treatmentOccurrences";
 
 export const reminderKeys = {
   all: ["reminders"] as const,
@@ -165,41 +171,63 @@ async function applyLocalOccurrenceAction(
       item.localId === parsed.localId &&
       (!ownerUserId || !item.ownerUserId || item.ownerUserId === ownerUserId),
   ) ?? store.records.find((item) => item.localId === parsed.localId);
-  if (!record) throw new Error("local medication reminder not found");
-  const dueKey = parsed.dueAt.toISOString();
-  const existing = record.occurrenceActions[dueKey];
 
-  if (status === "completed" && existing?.status !== "completed") {
-    const doseQty = parseDoseQuantity(
-      patch.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
+  if (record) {
+    const dueKey = parsed.dueAt.toISOString();
+    const existing = record.occurrenceActions[dueKey];
+
+    if (status === "completed" && existing?.status !== "completed") {
+      const doseQty = parseDoseQuantity(
+        patch.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
+      );
+      await store.applyManagementUpdate(record.localId, (curr) =>
+        applyLocalInventoryConsumption(curr, {
+          quantity: doseQty,
+          clientEventId: uuidv4(),
+          reason: "مصرف دارو",
+        }),
+      );
+    }
+
+    await store.setOccurrenceAction(record.localId, dueKey, {
+      status:
+        status === "edited" && existing && existing.status !== "edited"
+          ? existing.status
+          : status,
+      actionedAt: new Date().toISOString(),
+      overrideTime: patch.overrideTime ?? existing?.overrideTime,
+      overrideDose: patch.overrideDose ?? existing?.overrideDose,
+      note: patch.note ?? existing?.note,
+      syncState: "pending",
+      serverOccurrenceId: existing?.serverOccurrenceId,
+    });
+    await cancelLocalNotificationForOccurrence(id).catch(() => undefined);
+    const records = selectLocalMedicationReminders(
+      useLocalMedicationReminderStore.getState().records,
+      ownerUserId,
     );
-    await store.applyManagementUpdate(record.localId, (curr) =>
-      applyLocalInventoryConsumption(curr, {
-        quantity: doseQty,
-        clientEventId: uuidv4(),
-        reason: "مصرف دارو",
-      }),
-    );
+    void reconcileLocalMedicationNotifications(records).catch(() => undefined);
+    return;
   }
 
-  await store.setOccurrenceAction(record.localId, dueKey, {
-    status:
-      status === "edited" && existing && existing.status !== "edited"
-        ? existing.status
-        : status,
-    actionedAt: new Date().toISOString(),
-    overrideTime: patch.overrideTime ?? existing?.overrideTime,
-    overrideDose: patch.overrideDose ?? existing?.overrideDose,
-    note: patch.note ?? existing?.note,
-    syncState: "pending",
-    serverOccurrenceId: existing?.serverOccurrenceId,
-  });
-  await cancelLocalNotificationForOccurrence(id).catch(() => undefined);
-  const records = selectLocalMedicationReminders(
-    useLocalMedicationReminderStore.getState().records,
-    ownerUserId,
-  );
-  void reconcileLocalMedicationNotifications(records).catch(() => undefined);
+  // Check treatment plans
+  const treatmentStore = useTreatmentPlanStore.getState();
+  await treatmentStore.hydrate();
+  const plan = treatmentStore.plans.find((p) => p.id === parsed.localId);
+  if (plan) {
+    const dueKey = parsed.dueAt.toISOString();
+    await treatmentStore.setOccurrenceAction(plan.id, dueKey, {
+      status,
+      actionedAt: new Date().toISOString(),
+      overrideTime: patch.overrideTime,
+      overrideDose: patch.overrideDose,
+      note: patch.note,
+    });
+    await cancelLocalNotificationForOccurrence(id).catch(() => undefined);
+    return;
+  }
+
+  throw new Error("local reminder record not found");
 }
 
 async function applyLocalOccurrenceUndo(id: string): Promise<void> {
@@ -213,33 +241,51 @@ async function applyLocalOccurrenceUndo(id: string): Promise<void> {
       item.localId === parsed.localId &&
       (!ownerUserId || !item.ownerUserId || item.ownerUserId === ownerUserId),
   ) ?? store.records.find((item) => item.localId === parsed.localId);
-  if (!record) return;
-  const dueKey = parsed.dueAt.toISOString();
-  const existing = record.occurrenceActions[dueKey];
-  if (existing?.status === "completed") {
-    const doseQty = parseDoseQuantity(
-      existing.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
-    );
-    await store.applyManagementUpdate(record.localId, (curr) =>
-      revertLocalInventoryConsumption(curr, {
-        quantity: doseQty,
-        clientEventId: uuidv4(),
-        reason: "لغو ثبت مصرف دارو",
-      }),
-    );
+
+  if (record) {
+    const dueKey = parsed.dueAt.toISOString();
+    const existing = record.occurrenceActions[dueKey];
+    if (existing?.status === "completed") {
+      const doseQty = parseDoseQuantity(
+        existing.overrideDose ?? record.submission?.schedule?.quantity_per_dose ?? "1",
+      );
+      await store.applyManagementUpdate(record.localId, (curr) =>
+        revertLocalInventoryConsumption(curr, {
+          quantity: doseQty,
+          clientEventId: uuidv4(),
+          reason: "لغو ثبت مصرف دارو",
+        }),
+      );
+    }
+    const nextActions = { ...record.occurrenceActions };
+    delete nextActions[dueKey];
+    await store.updateRecord(record.localId, (r) => ({
+      ...r,
+      occurrenceActions: nextActions,
+      updatedAt: new Date().toISOString(),
+    }));
+    return;
   }
-  const nextActions = { ...record.occurrenceActions };
-  delete nextActions[dueKey];
-  await store.updateRecord(record.localId, (r) => ({
-    ...r,
-    occurrenceActions: nextActions,
-    updatedAt: new Date().toISOString(),
-  }));
+
+  const treatmentStore = useTreatmentPlanStore.getState();
+  await treatmentStore.hydrate();
+  const plan = treatmentStore.plans.find((p) => p.id === parsed.localId);
+  if (plan) {
+    const dueKey = parsed.dueAt.toISOString();
+    await treatmentStore.clearOccurrenceAction(plan.id, dueKey);
+  }
 }
 
 export function useTodayReminders(patientId?: string, date?: string) {
   const localRecords = useVisibleLocalMedicationRecords(patientId);
   const hasPatientContext = useRequestedPatientContext(patientId);
+  const treatmentPlans = useTreatmentPlanStore((s) => s.plans);
+  const deletedPlanIds = useTreatmentPlanStore((s) => s.deletedPlanIds);
+  const deletedPlanTitles = useTreatmentPlanStore((s) => s.deletedPlanTitles);
+  const customMeasurements = useCustomMeasurementStore(
+    (s) => s.customMeasurements,
+  );
+
   const query = useQuery({
     queryKey: reminderKeys.today(patientId, date),
     queryFn: async () => {
@@ -265,19 +311,44 @@ export function useTodayReminders(patientId?: string, date?: string) {
     staleTime: 30_000,
   });
 
-  const localOccurrences = useMemo(() => {
-    const day = date ? new Date(`${date}T00:00:00`) : new Date();
-    return buildLocalMedicationOccurrencesForDay(localRecords, day);
-  }, [localRecords, date]);
+  const day = useMemo(() => {
+    return date ? new Date(`${date}T00:00:00`) : new Date();
+  }, [date]);
 
-  const data = useMemo(
-    () =>
-      mergeOccurrences(
-        suppressStaleServerOccurrences(query.data ?? [], localRecords),
-        localOccurrences,
-      ),
-    [query.data, localOccurrences, localRecords],
-  );
+  const localOccurrences = useMemo(() => {
+    const medOccs = buildLocalMedicationOccurrencesForDay(localRecords, day);
+    const visibleTreatmentPlans = treatmentPlans.filter(
+      (p) =>
+        !p.patientId ||
+        !patientId ||
+        p.patientId === patientId ||
+        p.patientId === "me",
+    );
+    const planOccs = buildLocalTreatmentPlanOccurrences(
+      visibleTreatmentPlans,
+      day,
+    );
+    return [...medOccs, ...planOccs];
+  }, [localRecords, treatmentPlans, patientId, day]);
+
+  const data = useMemo(() => {
+    const serverCleaned = filterStaleTreatmentServerOccurrences(
+      suppressStaleServerOccurrences(query.data ?? [], localRecords),
+      treatmentPlans,
+      customMeasurements,
+      deletedPlanIds,
+      deletedPlanTitles,
+    );
+    return mergeOccurrences(serverCleaned, localOccurrences);
+  }, [
+    query.data,
+    localOccurrences,
+    localRecords,
+    treatmentPlans,
+    customMeasurements,
+    deletedPlanIds,
+    deletedPlanTitles,
+  ]);
 
   // Manual refetch (pull-to-refresh / retry) bypasses React Query's
   // `enabled` gate by design. Patient context is not a caller preference:
