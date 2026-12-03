@@ -64,7 +64,7 @@ export function ActivityEntryScreen() {
     metadata?.activity_name ||
     metadata?.displayName ||
     occurrence?.reminder?.title ||
-    "فعالیت";
+    "فعالیت سلامت";
 
   const rawUnit =
     metadata?.unit ||
@@ -119,8 +119,8 @@ export function ActivityEntryScreen() {
     const isPM = hour >= 12;
     const hour12 = hour % 12 === 0 ? 12 : hour % 12;
     const minuteStr = String(minute).padStart(2, "0");
-    const period = isPM ? "PM" : "AM";
-    return `${hour12}:${minuteStr} ${period}`;
+    const period = isPM ? "بعدازظهر" : "قبل‌ازظهر";
+    return `${toPersianDigits(hour12)}:${toPersianDigits(minuteStr)} ${period}`;
   }, [timeValue]);
 
   const step = useMemo(() => {
@@ -197,7 +197,7 @@ export function ActivityEntryScreen() {
         </Pressable>
 
         <AppText variant="headingSm" weight="bold" style={styles.topHeaderTitle}>
-          Activity
+          ثبت فعالیت
         </AppText>
 
         {isCompleted ? (
@@ -308,14 +308,14 @@ export function ActivityEntryScreen() {
             accessibilityLabel="افزودن یادداشت فعالیت"
           >
             <AppText style={styles.noteBoxText} numberOfLines={1}>
-              {note ? note : "+ Note"}
+              {note ? note : "+ یادداشت"}
             </AppText>
           </Pressable>
         </View>
 
         {/* Time Row */}
         <View style={styles.timeRowContainer}>
-          <AppText style={styles.timeRowLabel}>Time</AppText>
+          <AppText style={styles.timeRowLabel}>زمان ثبت</AppText>
           <Pressable
             onPress={() => setTimePickerVisible(true)}
             style={styles.timeValueBtn}
@@ -346,7 +346,7 @@ export function ActivityEntryScreen() {
                 <View style={styles.circleIconBadge}>
                   <AppIcon name="X" size={13} color="#FFFFFF" />
                 </View>
-                <AppText style={styles.secondaryBtnText}>Skip</AppText>
+                <AppText style={styles.secondaryBtnText}>رد کردن</AppText>
               </View>
             </Pressable>
 
@@ -362,7 +362,7 @@ export function ActivityEntryScreen() {
             >
               <View style={styles.btnContentRow}>
                 <AppIcon name="Bell" size={16} color="#8D3B2E" />
-                <AppText style={styles.secondaryBtnText}>Snooze</AppText>
+                <AppText style={styles.secondaryBtnText}>به تعویق انداختن</AppText>
               </View>
             </Pressable>
           </View>
@@ -381,7 +381,7 @@ export function ActivityEntryScreen() {
               <View style={styles.whiteCheckCircle}>
                 <AppIcon name="Check" size={14} color="#00C48C" />
               </View>
-              <AppText style={styles.confirmBtnText}>Confirm</AppText>
+              <AppText style={styles.confirmBtnText}>تأیید و ثبت</AppText>
             </View>
           </Pressable>
         </View>
@@ -522,7 +522,7 @@ export function ActivityEntryScreen() {
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     topHeader: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
@@ -559,7 +559,7 @@ const createStyles = (theme: AppTheme) =>
       marginTop: 8,
     },
     cardHeaderRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 12,
       marginBottom: 8,
@@ -595,7 +595,7 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: 14,
     },
     wheelsRowSingle: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "center",
       alignItems: "center",
       gap: 16,
@@ -634,7 +634,7 @@ const createStyles = (theme: AppTheme) =>
       fontSize: 20,
       fontWeight: "700",
       color: "#1F2937",
-      marginStart: 12,
+      marginEnd: 12,
     },
 
     completionPromptBox: {
@@ -664,7 +664,7 @@ const createStyles = (theme: AppTheme) =>
     },
 
     timeRowContainer: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 6,
@@ -677,7 +677,7 @@ const createStyles = (theme: AppTheme) =>
       color: "#1F2937",
     },
     timeValueBtn: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
     },
@@ -696,7 +696,7 @@ const createStyles = (theme: AppTheme) =>
       gap: 12,
     },
     secondaryActionRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       gap: 12,
     },
@@ -709,7 +709,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
     },
     btnContentRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
     },

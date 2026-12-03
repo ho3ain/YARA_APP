@@ -66,14 +66,14 @@ describe("MeasurementEntryScreen", () => {
     render(<MeasurementEntryScreen />);
 
     expect(screen.getByText("Blood pressure")).toBeTruthy();
-    expect(screen.getByText("sys")).toBeTruthy();
-    expect(screen.getByText("dia")).toBeTruthy();
-    expect(screen.getByText("pulse")).toBeTruthy();
+    expect(screen.getByText("سیستولیک (sys)")).toBeTruthy();
+    expect(screen.getByText("دیاستولیک (dia)")).toBeTruthy();
+    expect(screen.getByText("ضربان (pulse)")).toBeTruthy();
     expect(screen.getByText("120")).toBeTruthy();
     expect(screen.getByText("70")).toBeTruthy();
     expect(screen.getByText("65")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("Confirm"));
+    fireEvent.press(screen.getByText("تأیید و ثبت"));
     await waitFor(() => {
       expect(mockLogMeasurement).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -111,7 +111,7 @@ describe("MeasurementEntryScreen", () => {
     fireEvent.press(screen.getByText("101"));
     expect(screen.getByText("101")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("Confirm"));
+    fireEvent.press(screen.getByText("تأیید و ثبت"));
     await waitFor(() => {
       expect(mockLogMeasurement).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -141,7 +141,7 @@ describe("MeasurementEntryScreen", () => {
     expect(screen.getByText("00")).toBeTruthy();
     expect(screen.getByText("%")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("Confirm"));
+    fireEvent.press(screen.getByText("تأیید و ثبت"));
     await waitFor(() => {
       expect(mockLogMeasurement).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -162,7 +162,7 @@ describe("MeasurementEntryScreen", () => {
     mockLogMeasurement.mockRejectedValue(new Error("ECONNRESET"));
     render(<MeasurementEntryScreen />);
 
-    fireEvent.press(screen.getByText("Confirm"));
+    fireEvent.press(screen.getByText("تأیید و ثبت"));
     await screen.findByText("اتصال به سرور برقرار نیست — دوباره تلاش کنید");
 
     fireEvent.press(screen.getByText("تلاش دوباره"));
@@ -184,9 +184,9 @@ describe("ActivityEntryScreen", () => {
     render(<ActivityEntryScreen />);
 
     expect(screen.getByText("پیاده‌روی")).toBeTruthy();
-    expect(screen.getByText("Confirm")).toBeTruthy();
+    expect(screen.getByText("تأیید و ثبت")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("Confirm"));
+    fireEvent.press(screen.getByText("تأیید و ثبت"));
     await waitFor(() => {
       expect(mockLogActivity).toHaveBeenCalled();
       expect(mockNav.goBack).toHaveBeenCalled();

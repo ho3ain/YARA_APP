@@ -7,6 +7,7 @@ import {
   Modal,
   TextInput,
   PanResponder,
+  Animated,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
@@ -25,13 +26,13 @@ import {
   useSkipOccurrence,
   useSnoozeOccurrence,
   useUndoOccurrence,
-  type ReminderOccurrence,
 } from "@/src/features/today/hooks/useReminders";
 import { ReminderTimePickerModal } from "@/src/features/reminder/components/time-picker/ReminderTimePickerModal";
 import { ReminderSnoozeModal } from "@/src/features/today/components/ReminderSnoozeModal";
 import { ReminderSkipModal } from "@/src/features/today/components/ReminderSkipModal";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
-import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
+import { toLatinDigits, toPersianDigits, formatPersianTime } from "@/src/utils/digits";
+
 const NOTE_MAX_LENGTH = 150;
 
 function isOccurrenceDone(status?: string): boolean {
@@ -41,9 +42,9 @@ function isOccurrenceDone(status?: string): boolean {
 }
 
 /**
- * Interactive Number Wheel Column
- * Renders top (decremented), center (selected with underline), and bottom (incremented) values.
- * Supports tap and vertical drag gestures with haptic feedback.
+ * Animated Interactive Number Wheel Column
+ * Renders top (decremented), center (selected with spring animation and underline), and bottom (incremented) values.
+ * Supports tap and smooth vertical drag gestures with haptic feedback.
  */
 interface WheelColumnProps {
   value: number;
@@ -69,14 +70,35 @@ function WheelColumn({
   disabled = false,
 }: WheelColumnProps) {
   const accumulatedDy = useRef(0);
-  const DRAG_THRESHOLD = 20;
+  const DRAG_THRESHOLD = 18;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const opacityAnim = useRef(new Animated.Value(1)).current;
+
+  // Trigger smooth elastic animation on value change
+  useEffect(() => {
+    scaleAnim.setValue(1.12);
+    opacityAnim.setValue(0.75);
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [value, scaleAnim, opacityAnim]);
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => !disabled,
         onMoveShouldSetPanResponder: (_, gesture) =>
-          !disabled && Math.abs(gesture.dy) > 5,
+          !disabled && Math.abs(gesture.dy) > 4,
         onPanResponderGrant: () => {
           accumulatedDy.current = 0;
         },
@@ -131,13 +153,21 @@ function WheelColumn({
         </AppText>
       </Pressable>
 
-      {/* Center Value (Selected) */}
-      <View style={wheelStyles.centerSlot}>
+      {/* Center Value (Selected with spring scale animation) */}
+      <Animated.View
+        style={[
+          wheelStyles.centerSlot,
+          {
+            transform: [{ scale: scaleAnim }],
+            opacity: opacityAnim,
+          },
+        ]}
+      >
         <AppText style={wheelStyles.activeNumberText}>
           {formatNum(value)}
         </AppText>
         <View style={[wheelStyles.underlineBar, { width: underlineWidth }]} />
-      </View>
+      </Animated.View>
 
       {/* Bottom Value (Next) */}
       <Pressable
@@ -158,7 +188,7 @@ function WheelColumn({
         </AppText>
       </Pressable>
 
-      {/* Column Sub-label (e.g. sys, dia, pulse) */}
+      {/* Column Sub-label (e.g. sys / سیستولیک, dia / دیاستولیک, pulse / ضربان) */}
       {label ? (
         <AppText style={wheelStyles.columnLabelText}>{label}</AppText>
       ) : null}
@@ -200,7 +230,7 @@ const wheelStyles = StyleSheet.create({
   },
   columnLabelText: {
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: "600",
     color: "#4B5563",
     marginTop: 6,
     textAlign: "center",
@@ -224,13 +254,12 @@ export function MeasurementEntryScreen() {
 
   const isCompleted = occurrence ? isOccurrenceDone(occurrence.status) : false;
 
-  // Determine measurement type and configuration
   const title =
     metadata?.title ||
     metadata?.display_name ||
     metadata?.measurement_name ||
     occurrence?.reminder?.title ||
-    "اندازه‌گیری";
+    "اندازه‌گیری سلامت";
 
   const rawUnit =
     metadata?.unit_code ||
@@ -242,8 +271,6 @@ export function MeasurementEntryScreen() {
   const normalizedTitle = title.toLowerCase();
   const normalizedUnit = rawUnit.toLowerCase();
 
-  // Mode Detection:
-  // 1. Blood Pressure / Compound: 3 columns (sys, dia, pulse)
   const isBloodPressure =
     metadata?.value_type === "compound" ||
     normalizedTitle.includes("فشار") ||
@@ -252,7 +279,6 @@ export function MeasurementEntryScreen() {
     normalizedUnit === "mmhg" ||
     metadata?.category === "cardiovascular";
 
-  // 2. Decimal: 2 columns (integer, decimal) + unit
   const isDecimal =
     !isBloodPressure &&
     (metadata?.value_type === "decimal" ||
@@ -316,31 +342,27 @@ export function MeasurementEntryScreen() {
   const snoozeMutation = useSnoozeOccurrence();
   const undoMutation = useUndoOccurrence();
 
-  // Initialize from occurrence if existing
   useEffect(() => {
     if (occurrence?.note) {
       setNote(occurrence.note);
     }
   }, [occurrence?.note]);
 
-  // Format display time
   const formattedTimeLabel = useMemo(() => {
     const { hour, minute } = timeValue;
     const isPM = hour >= 12;
     const hour12 = hour % 12 === 0 ? 12 : hour % 12;
     const minuteStr = String(minute).padStart(2, "0");
-    const period = isPM ? "PM" : "AM";
-    return `${hour12}:${minuteStr} ${period}`;
+    const period = isPM ? "بعدازظهر" : "قبل‌ازظهر";
+    return `${toPersianDigits(hour12)}:${toPersianDigits(minuteStr)} ${period}`;
   }, [timeValue]);
 
-  // Unit display label
   const displayUnit = useMemo(() => {
     if (rawUnit) return rawUnit;
     if (isDecimal) return "%";
     return "cal";
   }, [rawUnit, isDecimal]);
 
-  // Note Modal Handlers
   const openNoteDialog = () => {
     setDraftNote(note);
     setNoteModalVisible(true);
@@ -351,7 +373,6 @@ export function MeasurementEntryScreen() {
     setNoteModalVisible(false);
   };
 
-  // Confirm / Save Log
   const handleConfirm = async () => {
     setSaveError(null);
     let components: { component_key: string; value: number }[] = [];
@@ -394,7 +415,6 @@ export function MeasurementEntryScreen() {
     }
   };
 
-  // Skip Handler
   const handleConfirmSkip = async (reason?: string) => {
     try {
       await skipMutation.mutateAsync({ id: occurrenceId, reason });
@@ -405,7 +425,6 @@ export function MeasurementEntryScreen() {
     }
   };
 
-  // Snooze Handler
   const handleConfirmSnooze = async (minutes: any) => {
     try {
       await snoozeMutation.mutateAsync({ id: occurrenceId, minutes });
@@ -416,7 +435,6 @@ export function MeasurementEntryScreen() {
     }
   };
 
-  // Undo Handler
   const handleConfirmUndo = async () => {
     try {
       await undoMutation.mutateAsync({ id: occurrenceId });
@@ -442,7 +460,7 @@ export function MeasurementEntryScreen() {
         </Pressable>
 
         <AppText variant="headingSm" weight="bold" style={styles.topHeaderTitle}>
-          Measurement
+          ثبت اندازه‌گیری
         </AppText>
 
         {isCompleted ? (
@@ -502,7 +520,7 @@ export function MeasurementEntryScreen() {
                   min={50}
                   max={260}
                   step={1}
-                  label="sys"
+                  label="سیستولیک (sys)"
                   underlineWidth={64}
                   disabled={isCompleted || isPending}
                 />
@@ -512,7 +530,7 @@ export function MeasurementEntryScreen() {
                   min={30}
                   max={180}
                   step={1}
-                  label="dia"
+                  label="دیاستولیک (dia)"
                   underlineWidth={64}
                   disabled={isCompleted || isPending}
                 />
@@ -522,7 +540,7 @@ export function MeasurementEntryScreen() {
                   min={30}
                   max={220}
                   step={1}
-                  label="pulse"
+                  label="ضربان (pulse)"
                   underlineWidth={64}
                   disabled={isCompleted || isPending}
                 />
@@ -581,14 +599,14 @@ export function MeasurementEntryScreen() {
             accessibilityLabel="افزودن یا ویرایش یادداشت"
           >
             <AppText style={styles.noteBoxText} numberOfLines={1}>
-              {note ? note : "+ Note"}
+              {note ? note : "+ یادداشت"}
             </AppText>
           </Pressable>
         </View>
 
         {/* Time Row */}
         <View style={styles.timeRowContainer}>
-          <AppText style={styles.timeRowLabel}>Time</AppText>
+          <AppText style={styles.timeRowLabel}>زمان ثبت</AppText>
           <Pressable
             onPress={() => setTimePickerVisible(true)}
             style={styles.timeValueBtn}
@@ -621,7 +639,7 @@ export function MeasurementEntryScreen() {
                 <View style={styles.circleIconBadge}>
                   <AppIcon name="X" size={13} color="#FFFFFF" />
                 </View>
-                <AppText style={styles.secondaryBtnText}>Skip</AppText>
+                <AppText style={styles.secondaryBtnText}>رد کردن</AppText>
               </View>
             </Pressable>
 
@@ -637,7 +655,7 @@ export function MeasurementEntryScreen() {
             >
               <View style={styles.btnContentRow}>
                 <AppIcon name="Bell" size={16} color="#8D3B2E" />
-                <AppText style={styles.secondaryBtnText}>Snooze</AppText>
+                <AppText style={styles.secondaryBtnText}>به تعویق انداختن</AppText>
               </View>
             </Pressable>
           </View>
@@ -657,7 +675,7 @@ export function MeasurementEntryScreen() {
               <View style={styles.whiteCheckCircle}>
                 <AppIcon name="Check" size={14} color="#00C48C" />
               </View>
-              <AppText style={styles.confirmBtnText}>Confirm</AppText>
+              <AppText style={styles.confirmBtnText}>تأیید و ثبت</AppText>
             </View>
           </Pressable>
         </View>
@@ -816,7 +834,7 @@ export function MeasurementEntryScreen() {
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     topHeader: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
@@ -862,7 +880,7 @@ const createStyles = (theme: AppTheme) =>
       marginTop: 8,
     },
     cardHeaderRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 12,
       marginBottom: 8,
@@ -899,20 +917,20 @@ const createStyles = (theme: AppTheme) =>
       borderRadius: 14,
     },
     wheelsRowBP: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-around",
       alignItems: "center",
       width: "100%",
     },
     wheelsRowDecimal: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "center",
       alignItems: "center",
       gap: 8,
       width: "100%",
     },
     wheelsRowSingle: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "center",
       alignItems: "center",
       gap: 16,
@@ -929,7 +947,7 @@ const createStyles = (theme: AppTheme) =>
       fontSize: 22,
       fontWeight: "700",
       color: "#1F2937",
-      marginStart: 12,
+      marginEnd: 12,
     },
 
     /* Dashed Note Box */
@@ -952,7 +970,7 @@ const createStyles = (theme: AppTheme) =>
 
     /* Time Row */
     timeRowContainer: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 6,
@@ -965,7 +983,7 @@ const createStyles = (theme: AppTheme) =>
       color: "#1F2937",
     },
     timeValueBtn: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
     },
@@ -985,7 +1003,7 @@ const createStyles = (theme: AppTheme) =>
       gap: 12,
     },
     secondaryActionRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       justifyContent: "space-between",
       gap: 12,
     },
@@ -998,7 +1016,7 @@ const createStyles = (theme: AppTheme) =>
       alignItems: "center",
     },
     btnContentRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
     },

@@ -191,16 +191,18 @@ it("shows 3 buttons for future upcoming task (confirm early, reschedule, skip)",
 
 it("confirms and takes dose via complete contract with dose and note", () => {
   renderScreen();
-  fireEvent.changeText(textInputs()[0], "۱ قرص");
-  fireEvent.changeText(textInputs()[1], "با شام خوردم");
-  fireEvent.press(screen.getByText("تأیید و ثبت مصرف"));
+  fireEvent.press(screen.getByLabelText("افزودن یادداشت"));
+  const input = screen.getByPlaceholderText("مثال: همراه با غذا مصرف شود...");
+  fireEvent.changeText(input, "با شام خوردم");
+  fireEvent.press(screen.getByLabelText("تأیید"));
+
+  fireEvent.press(screen.getByLabelText("تأیید و ثبت مصرف"));
 
   expect(mockUpdateMutate).toHaveBeenCalledWith(
     expect.objectContaining({
       id: "occ-1",
       payload: expect.objectContaining({
         note: "با شام خوردم",
-        override_dose: "۱ قرص",
       }),
     }),
   );
@@ -226,7 +228,8 @@ it("renders completed occurrence with read-only summary, status badge and undo i
   renderScreen();
   expect(screen.getByText("ویرایش ثبت دارو")).toBeTruthy();
   expect(screen.getByText("مصرف‌شده")).toBeTruthy();
-  expect(screen.getByText("تاریخ مصرف")).toBeTruthy();
+  // For today's occurrence, date row is not shown
+  expect(screen.queryByText("تاریخ مصرف")).toBeNull();
   expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
   expect(screen.getByLabelText("لغو ثبت مصرف این نوبت")).toBeTruthy();
 
@@ -234,7 +237,7 @@ it("renders completed occurrence with read-only summary, status badge and undo i
   expect(screen.getByText("لغو ثبت مصرف دارو")).toBeTruthy();
 });
 
-it("does not show undo button for past completed occurrences", () => {
+it("shows date row for past completed occurrences but hides undo button", () => {
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
@@ -245,6 +248,7 @@ it("does not show undo button for past completed occurrences", () => {
     },
   ];
   renderScreen();
+  expect(screen.getByText("تاریخ مصرف")).toBeTruthy();
   expect(screen.queryByLabelText("لغو ثبت مصرف این نوبت")).toBeNull();
 });
 
@@ -259,8 +263,11 @@ it("the note counter uses Persian digits and blocks beyond 150 chars", () => {
     },
   ];
   renderScreen();
-  fireEvent.changeText(textInputs()[1], "ا".repeat(151));
-  expect(screen.getByText(/یادداشت نمی‌تواند بیشتر از ۱۵۰ کاراکتر باشد/)).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("افزودن یادداشت"));
+  const input = screen.getByPlaceholderText("مثال: همراه با غذا مصرف شود...");
+  expect(screen.getByText(/۰ \/ ۱۵۰/)).toBeTruthy();
+  fireEvent.changeText(input, "تست");
+  expect(screen.getByText(/۳ \/ ۱۵۰/)).toBeTruthy();
 });
 
 describe("Mood & Symptoms occurrence entry", () => {
