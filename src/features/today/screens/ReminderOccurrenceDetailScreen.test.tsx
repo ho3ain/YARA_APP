@@ -382,7 +382,7 @@ describe("Timing label and semantic badges", () => {
     expect(screen.getByText("متفورمین")).toBeTruthy();
   });
 
-  it("renders elapsed time badge when overdue (> 15 min past)", () => {
+  it("renders elapsed time badge when overdue (> 15 min past) using 'پیش'", () => {
     mockRemindersData = [
       {
         occurrence_id: "occ-overdue",
@@ -396,7 +396,24 @@ describe("Timing label and semantic badges", () => {
 
     renderScreen();
 
-    expect(screen.getByText("۴۵ دقیقه گذشته")).toBeTruthy();
+    expect(screen.getByText("۴۵ دقیقه پیش")).toBeTruthy();
+  });
+
+  it("renders elapsed time without minutes when more than 2 hours have passed", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-overdue-3h",
+        status: "DUE",
+        due_at: "2026-11-09T07:00:00Z", // 3 hours in past
+        patient_id: "p1",
+        reminder: { entity: { custom_name: "آسپرین" } },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "occ-overdue-3h" };
+
+    renderScreen();
+
+    expect(screen.getByText("۳ ساعت پیش")).toBeTruthy();
   });
 
   it("renders remaining time badge when scheduled for future (> 5 min before)", () => {
