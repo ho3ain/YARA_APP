@@ -47,6 +47,7 @@ export type TodayStackParamList = {
     occurrenceId: string;
     metadata: any;
     patientId: string;
+    localDate?: string;
   };
 
   [Routes.Today.ActivityEntry]: {
@@ -54,6 +55,7 @@ export type TodayStackParamList = {
     metadata: any;
     patientId: string;
     planId: string;
+    localDate?: string;
   };
 
   [Routes.Today.SymptomEntry]: SymptomEntryRouteParams | undefined;

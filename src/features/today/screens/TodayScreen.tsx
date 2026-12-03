@@ -324,6 +324,57 @@ export function TodayScreen() {
     [totalEligibleTasks, completedEligibleTasks],
   );
 
+  const handleNavigateToOccurrenceDetail = useCallback(
+    (r: ReminderOccurrence) => {
+      if (isFuture) return;
+      if (
+        r.reminder?.entity_type === "measurement_plan" ||
+        r.reminder?.entity_type === "measurement"
+      ) {
+        navigation.navigate(Routes.Today.MeasurementEntry, {
+          occurrenceId: r.occurrence_id,
+          metadata:
+            r.reminder?.metadata ?? r.reminder?.schedule_config?.metadata,
+          patientId: r.patient_id,
+          localDate: dateParam,
+        });
+        return;
+      }
+      if (
+        r.reminder?.entity_type === "activity_plan" ||
+        r.reminder?.entity_type === "activity"
+      ) {
+        navigation.navigate(Routes.Today.ActivityEntry, {
+          occurrenceId: r.occurrence_id,
+          metadata:
+            r.reminder?.metadata ?? r.reminder?.schedule_config?.metadata,
+          patientId: r.patient_id,
+          planId: r.reminder?.entity_id,
+          localDate: dateParam,
+        });
+        return;
+      }
+      if (
+        r.reminder?.entity_type === "symptom_plan" ||
+        r.reminder?.entity_type === "symptom"
+      ) {
+        navigation.navigate(Routes.Today.SymptomEntry, {
+          occurrenceId: r.occurrence_id,
+          metadata:
+            r.reminder?.metadata ?? r.reminder?.schedule_config?.metadata,
+          patientId: r.patient_id,
+          planId: r.reminder?.entity_id,
+        });
+        return;
+      }
+      navigation.navigate(Routes.Today.ReminderDetail, {
+        occurrenceId: r.occurrence_id,
+        localDate: dateParam,
+      });
+    },
+    [isFuture, navigation, dateParam],
+  );
+
   const handleComplete = useCallback(
     (id: string) => {
       // Guard: already in progress or locked
@@ -332,15 +383,23 @@ export function TodayScreen() {
       const item = reminders.find((r) => r.occurrence_id === id);
       if (!item || isOccurrenceDone(item.status)) return;
 
-      if (item.reminder?.entity_type === "measurement_plan") {
+      if (
+        item.reminder?.entity_type === "measurement_plan" ||
+        item.reminder?.entity_type === "measurement"
+      ) {
         navigation.navigate(Routes.Today.MeasurementEntry, {
           occurrenceId: id,
-          metadata: item.reminder.metadata,
+          metadata:
+            item.reminder?.metadata ?? item.reminder?.schedule_config?.metadata,
           patientId: item.patient_id,
+          localDate: dateParam,
         });
         return;
       }
-      if (item.reminder?.entity_type === "activity_plan") {
+      if (
+        item.reminder?.entity_type === "activity_plan" ||
+        item.reminder?.entity_type === "activity"
+      ) {
         if (item.reminder.metadata?.metric_type === "completion") {
           completingIdsRef.current.add(id);
           setCompletingIds((prev) => ({ ...prev, [id]: true }));
@@ -384,14 +443,20 @@ export function TodayScreen() {
         } else {
           navigation.navigate(Routes.Today.ActivityEntry, {
             occurrenceId: id,
-            metadata: item.reminder.metadata,
+            metadata:
+              item.reminder.metadata ??
+              item.reminder.schedule_config?.metadata,
             patientId: item.patient_id,
             planId: item.reminder.entity_id,
+            localDate: dateParam,
           });
         }
         return;
       }
-      if (item.reminder?.entity_type === "symptom_plan") {
+      if (
+        item.reminder?.entity_type === "symptom_plan" ||
+        item.reminder?.entity_type === "symptom"
+      ) {
         navigation.navigate(Routes.Today.SymptomEntry, {
           occurrenceId: id,
           metadata:
@@ -877,13 +942,7 @@ export function TodayScreen() {
                           <ReminderTimelineItem
                             item={r}
                             hideTime={true}
-                            onPress={() => {
-                              if (isFuture) return;
-                              navigation.navigate(Routes.Today.ReminderDetail, {
-                                occurrenceId: r.occurrence_id,
-                                localDate: dateParam,
-                              });
-                            }}
+                            onPress={() => handleNavigateToOccurrenceDetail(r)}
                             syncState={syncStateFor(r.occurrence_id)}
                             {...(isPast || isFuture
                               ? {}
@@ -1070,16 +1129,9 @@ export function TodayScreen() {
                                     idx < group.items.length - 1 &&
                                       styles.completedItemDivider,
                                   ]}
-                                  onPress={() => {
-                                    if (isFuture) return;
-                                    navigation.navigate(
-                                      Routes.Today.ReminderDetail,
-                                      {
-                                        occurrenceId: r.occurrence_id,
-                                        localDate: dateParam,
-                                      },
-                                    );
-                                  }}
+                                  onPress={() =>
+                                    handleNavigateToOccurrenceDetail(r)
+                                  }
                                   accessibilityRole="button"
                                   accessibilityLabel={`مشاهده جزئیات ${title}`}
                                 >

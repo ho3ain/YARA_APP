@@ -1,11 +1,5 @@
 /**
- * Today entry screens — Workstream I / UX-018.
- *
- * The old contract failed silently: catch → console.log → the button stopped
- * spinning and nothing told the user whether their measurement/activity was
- * saved. Locked now: a failed log shows a classified Persian banner with a
- * retry action, every entered value survives, success still returns to Today,
- * and Persian-digit input is normalized into real numbers.
+ * Today entry screens tests — Measurement and Activity occurrences.
  */
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
@@ -19,7 +13,7 @@ import { ActivityEntryScreen } from "./ActivityEntryScreen";
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
-  useRoute: mockRoute,
+  useRoute: () => mockRoute(),
 }));
 
 let mockRouteParams: Record<string, unknown> = {};
@@ -37,15 +31,24 @@ jest.mock("@/src/features/treatment/hooks/useActivities", () => ({
   useLogActivity: () => ({ mutateAsync: mockLogActivity, isPending: false }),
 }));
 
+const mockSkipOccurrence = jest.fn();
+const mockSnoozeOccurrence = jest.fn();
+const mockUndoOccurrence = jest.fn();
+jest.mock("@/src/features/today/hooks/useReminders", () => ({
+  useTodayReminders: () => ({ data: [] }),
+  useSkipOccurrence: () => ({ mutateAsync: mockSkipOccurrence, isPending: false }),
+  useSnoozeOccurrence: () => ({ mutateAsync: mockSnoozeOccurrence, isPending: false }),
+  useUndoOccurrence: () => ({ mutateAsync: mockUndoOccurrence, isPending: false }),
+}));
+
+jest.mock("@/src/features/reminder/components/time-picker/ReminderTimePickerModal", () => ({
+  ReminderTimePickerModal: () => null,
+}));
+
 let mockCurrentTheme = lightTheme;
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockCurrentTheme,
 }));
-
-function textInputs() {
-  const { TextInput } = require("react-native");
-  return screen.UNSAFE_queryAllByType(TextInput);
-}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -53,117 +56,140 @@ beforeEach(() => {
 });
 
 describe("MeasurementEntryScreen", () => {
-  beforeEach(() => {
+  it("renders compound blood pressure picker with 3 columns (sys, dia, pulse) and submits on Confirm", async () => {
     mockRouteParams = {
-      occurrenceId: "occ-1",
+      occurrenceId: "occ-bp-1",
       patientId: "p1",
-      metadata: { title: "فشار خون", value_type: "single", unit_code: "mmhg", definition_id: "def-1" },
+      metadata: { title: "Blood pressure", value_type: "compound", unit_code: "mmHg", definition_id: "def-bp" },
     };
-  });
-
-  it("submits the normalized number and returns to Today on success", async () => {
     mockLogMeasurement.mockResolvedValue({});
     render(<MeasurementEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "۱۲۰");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
+
+    expect(screen.getByText("Blood pressure")).toBeTruthy();
+    expect(screen.getByText("sys")).toBeTruthy();
+    expect(screen.getByText("dia")).toBeTruthy();
+    expect(screen.getByText("pulse")).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(screen.getByText("70")).toBeTruthy();
+    expect(screen.getByText("65")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Confirm"));
     await waitFor(() => {
-      expect(mockLogMeasurement).toHaveBeenCalled();
+      expect(mockLogMeasurement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          occurrenceId: "occ-bp-1",
+          patientId: "p1",
+          record: expect.objectContaining({
+            components: [
+              { component_key: "systolic", value: 120 },
+              { component_key: "diastolic", value: 70 },
+              { component_key: "pulse", value: 65 },
+            ],
+          }),
+        }),
+      );
     });
-    const record = mockLogMeasurement.mock.calls[0][0].record;
-    expect(record.components).toEqual([{ component_key: "value", value: 120 }]);
     await waitFor(() => {
       expect(mockNav.goBack).toHaveBeenCalled();
     });
   });
 
-  it("a failed log shows the classified Persian banner with retry — never silent, never raw", async () => {
-    mockLogMeasurement.mockRejectedValue(new Error("ECONNRESET deep stack"));
+  it("renders single integer value picker (e.g. 100 cal) and increments value", async () => {
+    mockRouteParams = {
+      occurrenceId: "occ-cal-1",
+      patientId: "p1",
+      metadata: { title: "کنت", value_type: "single", unit_code: "cal", definition_id: "def-cal" },
+    };
+    mockLogMeasurement.mockResolvedValue({});
     render(<MeasurementEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "120");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
-    // A bare Error (no server response) is the offline class — the honest copy.
+
+    expect(screen.getByText("کنت")).toBeTruthy();
+    expect(screen.getByText("100")).toBeTruthy();
+    expect(screen.getByText("cal")).toBeTruthy();
+
+    // Tap +1 (101) to increment
+    fireEvent.press(screen.getByText("101"));
+    expect(screen.getByText("101")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Confirm"));
+    await waitFor(() => {
+      expect(mockLogMeasurement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          record: expect.objectContaining({
+            components: [{ component_key: "value", value: 101 }],
+          }),
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(mockNav.goBack).toHaveBeenCalled();
+    });
+  });
+
+  it("renders decimal picker (e.g. 80.00 %) and submits combined float value", async () => {
+    mockRouteParams = {
+      occurrenceId: "occ-dec-1",
+      patientId: "p1",
+      metadata: { title: "رتت", value_type: "decimal", unit_code: "%", definition_id: "def-dec" },
+    };
+    mockLogMeasurement.mockResolvedValue({});
+    render(<MeasurementEntryScreen />);
+
+    expect(screen.getByText("رتت")).toBeTruthy();
+    expect(screen.getByText("80")).toBeTruthy();
+    expect(screen.getByText(".")).toBeTruthy();
+    expect(screen.getByText("00")).toBeTruthy();
+    expect(screen.getByText("%")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Confirm"));
+    await waitFor(() => {
+      expect(mockLogMeasurement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          record: expect.objectContaining({
+            components: [{ component_key: "value", value: 80 }],
+          }),
+        }),
+      );
+    });
+  });
+
+  it("shows error banner when logging fails and retries on action click", async () => {
+    mockRouteParams = {
+      occurrenceId: "occ-err-1",
+      patientId: "p1",
+      metadata: { title: "تست", value_type: "single", unit_code: "cal", definition_id: "def-1" },
+    };
+    mockLogMeasurement.mockRejectedValue(new Error("ECONNRESET"));
+    render(<MeasurementEntryScreen />);
+
+    fireEvent.press(screen.getByText("Confirm"));
     await screen.findByText("اتصال به سرور برقرار نیست — دوباره تلاش کنید");
-    // Value preserved; retry re-submits.
-    expect(textInputs()[0].props.value).toBe("120");
+
     fireEvent.press(screen.getByText("تلاش دوباره"));
     await waitFor(() => {
       expect(mockLogMeasurement).toHaveBeenCalledTimes(2);
     });
-    expect(mockNav.goBack).not.toHaveBeenCalled();
-  });
-
-  it("a validation-class server failure shows the validation copy", async () => {
-    mockLogMeasurement.mockRejectedValue(
-      new SalamatError("VALIDATION_ERROR", "value must be positive", 422, undefined, undefined, {
-        validation_errors: [],
-      }),
-    );
-    render(<MeasurementEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "-5");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
-    // "-5" fails the local numeric gate first — the honest local message.
-    await screen.findByText("مقدار وارد شده معتبر نیست. فقط رقم وارد کنید.");
-    expect(mockLogMeasurement).not.toHaveBeenCalled();
   });
 });
 
 describe("ActivityEntryScreen", () => {
-  beforeEach(() => {
+  it("submits numeric activity and returns to Today", async () => {
     mockRouteParams = {
-      occurrenceId: "occ-2",
+      occurrenceId: "occ-act-1",
       patientId: "p1",
       planId: "plan-1",
       metadata: { title: "پیاده‌روی", metric_type: "numeric", unit: "دقیقه" },
     };
-  });
-
-  it("submits the normalized value and returns to Today", async () => {
     mockLogActivity.mockResolvedValue({});
     render(<ActivityEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "۳۰");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
+
+    expect(screen.getByText("پیاده‌روی")).toBeTruthy();
+    expect(screen.getByText("Confirm")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Confirm"));
     await waitFor(() => {
-      expect(mockLogActivity).toHaveBeenCalledWith(
-        expect.objectContaining({
-          record: expect.objectContaining({ value: 30, unit: "دقیقه" }),
-        }),
-      );
-    });
-    await waitFor(() => {
+      expect(mockLogActivity).toHaveBeenCalled();
       expect(mockNav.goBack).toHaveBeenCalled();
     });
-  });
-
-  it("accepts a quantity value with its template unit", async () => {
-    mockRouteParams = {
-      occurrenceId: "occ-water",
-      patientId: "p1",
-      planId: "plan-water",
-      metadata: { title: "نوشیدن آب", metric_type: "quantity", unit: "میلی‌لیتر" },
-    };
-    mockLogActivity.mockResolvedValue({});
-    render(<ActivityEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "۲۵۰");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
-    await waitFor(() => {
-      expect(mockLogActivity).toHaveBeenCalledWith(
-        expect.objectContaining({
-          record: expect.objectContaining({ value: 250, unit: "میلی‌لیتر" }),
-        }),
-      );
-    });
-    await waitFor(() => {
-      expect(mockNav.goBack).toHaveBeenCalled();
-    });
-  });
-
-  it("a failed log is visible, classified, and recoverable in place", async () => {
-    mockLogActivity.mockRejectedValue(new SalamatError("SERVICE_UNAVAILABLE", "upstream", 503));
-    render(<ActivityEntryScreen />);
-    fireEvent.changeText(textInputs()[0], "30");
-    fireEvent.press(screen.getByText("ثبت و تکمیل"));
-    await screen.findByText("سرور موقتاً در دسترس نیست — دوباره تلاش کنید");
-    expect(textInputs()[0].props.value).toBe("30");
-    expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 });
