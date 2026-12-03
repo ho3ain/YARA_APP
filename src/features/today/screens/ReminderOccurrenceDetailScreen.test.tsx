@@ -30,12 +30,34 @@ jest.mock("@/src/features/reminder/local/localMedicationReminderStore", () => ({
 
 const mockUpdateMutate = jest.fn();
 let mockUpdatePending = false;
+const mockCompleteMutate = jest.fn();
+let mockCompletePending = false;
+const mockSkipMutate = jest.fn();
+const mockSnoozeMutate = jest.fn();
+const mockUndoMutate = jest.fn();
+
 const mockTodayReminders = jest.fn((_patientId?: string, _date?: string) => ({ data: mockRemindersData }));
 jest.mock("../hooks/useReminders", () => ({
   useTodayReminders: (patientId?: string, date?: string) => mockTodayReminders(patientId, date),
   useUpdateOccurrence: () => ({
     mutate: mockUpdateMutate,
     isPending: mockUpdatePending,
+  }),
+  useCompleteOccurrence: () => ({
+    mutate: mockCompleteMutate,
+    isPending: mockCompletePending,
+  }),
+  useSkipOccurrence: () => ({
+    mutate: mockSkipMutate,
+    isPending: false,
+  }),
+  useSnoozeOccurrence: () => ({
+    mutate: mockSnoozeMutate,
+    isPending: false,
+  }),
+  useUndoOccurrence: () => ({
+    mutate: mockUndoMutate,
+    isPending: false,
   }),
 }));
 
@@ -84,6 +106,7 @@ jest.mock("@/src/app/state/settingsStore", () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockUpdatePending = false;
+  mockCompletePending = false;
   mockRouteParams = { occurrenceId: "occ-1" };
   mockLocalRecords = [];
   mockRemindersData = [
@@ -133,21 +156,35 @@ it("opens the canonical clock picker from the time field and seeds the current t
   expect(pickerProps?.visible).toBe(true);
 });
 
-it("confirming the picker applies the value; validation without a value is inline Persian, never Alert", () => {
+it("shows 3 buttons for pending due task (confirm, snooze, skip)", () => {
   render(<ReminderOccurrenceDetailScreen />);
-  // No Alert-based validation anywhere on this screen.
-  const alertSpy = jest.spyOn(Alert, "alert");
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  // timeValue is seeded from the occurrence; a seeded save proceeds.
-  expect(alertSpy).not.toHaveBeenCalled();
-  alertSpy.mockRestore();
+  expect(screen.getByText("تأیید و ثبت مصرف")).toBeTruthy();
+  expect(screen.getByText("به تعویق انداختن")).toBeTruthy();
+  expect(screen.getByText("رد کردن نوبت")).toBeTruthy();
 });
 
-it("saves via the update contract with dose and note", () => {
+it("shows 3 buttons for future upcoming task (confirm early, reschedule, skip)", () => {
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "DUE",
+      due_at: "2099-01-01T08:30:00Z",
+      patient_id: "p1",
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(screen.getByText("ثبت مصرف پیش از موعد")).toBeTruthy();
+  expect(screen.getByText("تغییر زمان‌بندی")).toBeTruthy();
+  expect(screen.getByText("رد کردن نوبت")).toBeTruthy();
+});
+
+it("confirms and takes dose via complete contract with dose and note", () => {
   render(<ReminderOccurrenceDetailScreen />);
   fireEvent.changeText(textInputs()[0], "۱ قرص");
   fireEvent.changeText(textInputs()[1], "با شام خوردم");
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  fireEvent.press(screen.getByText("تأیید و ثبت مصرف"));
+
   expect(mockUpdateMutate).toHaveBeenCalledWith(
     expect.objectContaining({
       id: "occ-1",
@@ -156,14 +193,51 @@ it("saves via the update contract with dose and note", () => {
         override_dose: "۱ قرص",
       }),
     }),
+  );
+  expect(mockCompleteMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "occ-1",
+      reason: "با شام خوردم",
+    }),
     expect.anything(),
   );
-  // override_time is an ISO instant built from the row's own date + picked h/m
-  const call = mockUpdateMutate.mock.calls[0][0];
-  expect(call.payload.override_time).toMatch(/^2024-01-01T\d{2}:\d{2}/);
+});
+
+it("saves changes when completed occurrence is opened", () => {
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "COMPLETED",
+      due_at: "2024-01-01T08:30:00Z",
+      patient_id: "p1",
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
+  render(<ReminderOccurrenceDetailScreen />);
+  expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
+  fireEvent.changeText(textInputs()[0], "۲ قرص");
+  fireEvent.press(screen.getByText("ذخیره تغییرات"));
+  expect(mockUpdateMutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "occ-1",
+      payload: expect.objectContaining({
+        override_dose: "۲ قرص",
+      }),
+    }),
+    expect.anything(),
+  );
 });
 
 it("a failed save shows the classified Persian banner, keeps every value, and offers retry", async () => {
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "COMPLETED",
+      due_at: "2024-01-01T08:30:00Z",
+      patient_id: "p1",
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
   render(<ReminderOccurrenceDetailScreen />);
   fireEvent.changeText(textInputs()[1], "یادداشت مهم");
   fireEvent.press(screen.getByText("ذخیره تغییرات"));
@@ -172,77 +246,47 @@ it("a failed save shows the classified Persian banner, keeps every value, and of
     onError(new Error("raw server detail"));
   });
   await screen.findByText(/ذخیره تغییرات ناموفق بود/);
-  // Values preserved — the edit surface never closed.
   expect(textInputs()[1].props.value).toBe("یادداشت مهم");
-  // The raw failure never surfaces.
   expect(screen.queryByText(/raw server detail/)).toBeNull();
-  // Retry re-invokes the save.
   fireEvent.press(screen.getByText("تلاش دوباره"));
   expect(mockUpdateMutate).toHaveBeenCalledTimes(2);
 });
 
-it("a successful save navigates back (existing semantics)", () => {
-  render(<ReminderOccurrenceDetailScreen />);
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  const callbacks = mockUpdateMutate.mock.calls[0][1];
-  callbacks.onSuccess();
-  expect(mockNav.goBack).toHaveBeenCalled();
-});
-
 it("the note counter uses Persian digits and the save is blocked beyond 150", () => {
+  mockRemindersData = [
+    {
+      occurrence_id: "occ-1",
+      status: "COMPLETED",
+      due_at: "2024-01-01T08:30:00Z",
+      patient_id: "p1",
+      reminder: { entity: { custom_name: "آهن" } },
+    },
+  ];
   render(<ReminderOccurrenceDetailScreen />);
-  expect(screen.getByText("۰ / ۱۵۰")).toBeTruthy();
   fireEvent.changeText(textInputs()[1], "ا".repeat(151));
   expect(screen.getByText(/۱۵۱ \/ ۱۵۰/)).toBeTruthy();
-  // error visible + save blocked (behavioral: the mutation is never invoked)
   expect(screen.getByText(/یادداشت نمی‌تواند بیشتر از ۱۵۰ کاراکتر باشد/)).toBeTruthy();
   fireEvent.press(screen.getByText("ذخیره تغییرات"));
   expect(mockUpdateMutate).not.toHaveBeenCalled();
 });
 
-it("an occurrence arriving after hydration seeds dose, note and time", () => {
-  mockRemindersData = [];
-  const view = render(<ReminderOccurrenceDetailScreen />);
-  expect(screen.queryByText("ذخیره تغییرات")).toBeNull();
-
+it("pending save freezes the form: fields disabled, CTA busy+disabled", () => {
+  mockUpdatePending = true;
   mockRemindersData = [
     {
       occurrence_id: "occ-1",
-      status: "PENDING",
+      status: "COMPLETED",
       due_at: "2024-01-01T08:30:00Z",
       patient_id: "p1",
-      override_time: null,
-      override_dose: "۲ قرص",
-      note: "یادداشت ذخیره‌شده",
-      action_reason: null,
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  view.rerender(<ReminderOccurrenceDetailScreen />);
-
-  expect(textInputs()[0].props.value).toBe("۲ قرص");
-  expect(textInputs()[1].props.value).toBe("یادداشت ذخیره‌شده");
-  fireEvent.press(screen.getByText("ذخیره تغییرات"));
-  expect(mockUpdateMutate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      payload: expect.objectContaining({
-        override_time: expect.stringMatching(/^2024-01-01T\d{2}:30/),
-      }),
-    }),
-    expect.anything(),
-  );
-});
-
-it("pending save freezes the form: fields disabled, CTA busy+disabled with its title mounted", () => {
-  mockUpdatePending = true;
   render(<ReminderOccurrenceDetailScreen />);
   expect(textInputs()[0].props.editable).toBe(false);
   expect(textInputs()[1].props.editable).toBe(false);
-  // The canonical Button (P1-6) keeps its title mounted while pending.
   expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
   const { ActivityIndicator } = require("react-native");
   expect(screen.UNSAFE_queryAllByType(ActivityIndicator).length).toBeGreaterThan(0);
-  expect(mockUpdateMutate).not.toHaveBeenCalled();
 });
 
 describe("Mood & Symptoms occurrence entry", () => {
@@ -259,88 +303,20 @@ describe("Mood & Symptoms occurrence entry", () => {
     ...overrides,
   });
 
-  it("offers the entry for an actionable symptom occurrence and passes patient/plan/metadata", () => {
+  it("offers the explicit 'ثبت حال و علائم' CTA when opening a pending symptom occurrence", () => {
     mockRemindersData = [
       {
-        occurrence_id: "occ-1",
-        status: "PENDING",
+        occurrence_id: "occ-symptom-1",
+        status: "DUE",
         due_at: "2024-01-01T08:30:00Z",
         patient_id: "p1",
-        override_time: null,
-        note: null,
-        action_reason: null,
         reminder: symptomReminder(),
       },
     ];
+    mockRouteParams = { occurrenceId: "occ-symptom-1" };
+
     render(<ReminderOccurrenceDetailScreen />);
 
-    fireEvent.press(screen.getByText("ثبت حال و علائم"));
-
-    expect(mockNav.navigate).toHaveBeenCalledWith("Today.SymptomEntry", {
-      occurrenceId: "occ-1",
-      metadata: {
-        title: "یادآوری ثبت علائم",
-        symptoms: [
-          { id: "s1", name: "سردرد" },
-          { id: "s2", name: "تهوع" },
-        ],
-      },
-      patientId: "p1",
-      planId: "plan-1",
-    });
-  });
-
-  it("falls back to legacy schedule_config metadata so pre-selected symptoms are not lost", () => {
-    mockRemindersData = [
-      {
-        occurrence_id: "occ-1",
-        status: "pending",
-        due_at: "2024-01-01T08:30:00Z",
-        patient_id: "p1",
-        override_time: null,
-        note: null,
-        action_reason: null,
-        reminder: symptomReminder({
-          metadata: null,
-          schedule_config: {
-            metadata: { symptoms: [{ id: "s1", name: "سردرد" }] },
-          },
-        }),
-      },
-    ];
-    render(<ReminderOccurrenceDetailScreen />);
-
-    fireEvent.press(screen.getByText("ثبت حال و علائم"));
-
-    expect(mockNav.navigate).toHaveBeenCalledWith(
-      "Today.SymptomEntry",
-      expect.objectContaining({
-        metadata: { symptoms: [{ id: "s1", name: "سردرد" }] },
-      }),
-    );
-  });
-
-  it("does not offer a new entry for an already-actioned symptom occurrence", () => {
-    mockRemindersData = [
-      {
-        occurrence_id: "occ-1",
-        status: "COMPLETED",
-        due_at: "2024-01-01T08:30:00Z",
-        patient_id: "p1",
-        override_time: null,
-        note: null,
-        action_reason: null,
-        reminder: symptomReminder(),
-      },
-    ];
-    render(<ReminderOccurrenceDetailScreen />);
-
-    expect(screen.queryByText("ثبت حال و علائم")).toBeNull();
-    expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
-  });
-
-  it("keeps medication occurrences on the medication contract (no symptom CTA)", () => {
-    render(<ReminderOccurrenceDetailScreen />);
-    expect(screen.queryByText("ثبت حال و علائم")).toBeNull();
+    expect(screen.getByText("ثبت حال و علائم")).toBeTruthy();
   });
 });

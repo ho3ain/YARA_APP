@@ -823,109 +823,154 @@ export function TodayScreen() {
             ) : (
               <>
                 {/* 1. Upcoming / Pending Task Groups */}
-                {groupedPendingReminders.map((group) => (
-                  <View key={`time-group-${group.timeKey}`} style={styles.timeGroup}>
-                    {/* Time Section Label with Clock Icon */}
+                {groupedPendingReminders.map((group) => {
+                  const nowMs = Date.now();
+                  const firstDueMs = new Date(
+                    group.items[0]?.override_time ?? group.items[0]?.due_at,
+                  ).getTime();
+                  const isGroupDueOrPast =
+                    !Number.isNaN(firstDueMs) && firstDueMs <= nowMs;
+                  const isGroupAlarmActive =
+                    !Number.isNaN(firstDueMs) &&
+                    nowMs >= firstDueMs &&
+                    nowMs <= firstDueMs + 10 * 60 * 1000;
+
+                  return (
                     <View
-                      style={styles.timeSectionHeader}
-                      testID={`time-section-${group.timeKey}`}
+                      key={`time-group-${group.timeKey}`}
+                      style={styles.timeGroup}
                     >
-                      <AppIcon
-                        name="Clock"
-                        size={15}
-                        color={theme.colors.text.secondary}
-                      />
-                      <AppText
-                        variant="bodyMd"
-                        weight="bold"
-                        style={styles.timeLabelText}
+                      {/* Time Section Label with Clock Icon */}
+                      <View
+                        style={styles.timeSectionHeader}
+                        testID={`time-section-${group.timeKey}`}
                       >
-                        {group.timeLabel}
-                      </AppText>
-                    </View>
-
-                    {group.items.map((r) => {
-                      const isCompleted = isOccurrenceDone(r.status);
-                      const isCompleting = Boolean(completingIds[r.occurrence_id]);
-                      const isRowDone = isCompleted || isCompleting;
-
-                      const row = (
-                        <ReminderTimelineItem
-                          item={r}
-                          hideTime={true}
-                          onPress={() =>
-                            navigation.navigate(Routes.Today.ReminderDetail, {
-                              occurrenceId: r.occurrence_id,
-                            })
+                        <AppIcon
+                          name={isGroupAlarmActive ? "BellRing" : "Clock"}
+                          size={15}
+                          color={
+                            isGroupDueOrPast
+                              ? theme.colors.status.error
+                              : theme.colors.text.secondary
                           }
-                          syncState={syncStateFor(r.occurrence_id)}
-                          {...(isPast
-                            ? {}
-                            : {
-                                onComplete: () =>
-                                  handleComplete(r.occurrence_id),
-                                onSkip: () =>
-                                  handleOpenSkipModal(r.occurrence_id),
-                              })}
-                          isLoadingAction={
-                            isCompleting ||
-                            completeMutation.isPending ||
-                            skipMutation.isPending
-                          }
-                          hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
                         />
-                      );
-
-                      return (
-                        <View
-                          key={`row-${r.occurrence_id}`}
-                          style={styles.medicationRowContainer}
+                        <AppText
+                          variant="bodyMd"
+                          weight="bold"
+                          style={[
+                            styles.timeLabelText,
+                            isGroupDueOrPast && {
+                              color: theme.colors.status.error,
+                            },
+                          ]}
                         >
-                          {/* 90% Card Box */}
-                          <View style={styles.medicationCardWrapper}>
-                            {row}
-                          </View>
+                          {group.timeLabel}
+                        </AppText>
+                        {isGroupAlarmActive && (
+                          <AppIcon
+                            name="BellRing"
+                            size={15}
+                            color={theme.colors.status.error}
+                          />
+                        )}
+                      </View>
 
-                          {/* 10% Circular Action Button OUTSIDE the Card Box */}
-                          {!isPast && (
-                            <Pressable
-                              testID={`quick-action-circle-${r.occurrence_id}`}
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                isRowDone
-                                  ? "مصرف دارو تأیید شده"
-                                  : "تأیید مصرف سریع دارو"
-                              }
-                              disabled={
-                                isRowDone || completeMutation.isPending
-                              }
-                              onPress={() => handleComplete(r.occurrence_id)}
-                              style={({ pressed }) => [
-                                styles.quickCircleBtn,
-                                isRowDone
-                                  ? styles.quickCircleCompleted
-                                  : styles.quickCirclePending,
-                                pressed &&
-                                  !isRowDone && {
-                                    opacity: 0.7,
-                                    transform: [{ scale: 0.94 }],
-                                  },
-                              ]}
-                            >
-                              {isRowDone ? (
-                                <AppIcon
-                                  name="Check"
-                                  size={20}
-                                  color="#FFFFFF"
-                                />
-                              ) : null}
-                            </Pressable>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
+                      {group.items.map((r) => {
+                        const isCompleted = isOccurrenceDone(r.status);
+                        const isCompleting = Boolean(
+                          completingIds[r.occurrence_id],
+                        );
+                        const isRowDone = isCompleted || isCompleting;
+                        const itemDueMs = new Date(
+                          r.override_time ?? r.due_at,
+                        ).getTime();
+                        const isItemDueOrPast =
+                          !isRowDone &&
+                          !Number.isNaN(itemDueMs) &&
+                          itemDueMs <= nowMs;
+
+                        const row = (
+                          <ReminderTimelineItem
+                            item={r}
+                            hideTime={true}
+                            onPress={() =>
+                              navigation.navigate(Routes.Today.ReminderDetail, {
+                                occurrenceId: r.occurrence_id,
+                              })
+                            }
+                            syncState={syncStateFor(r.occurrence_id)}
+                            {...(isPast
+                              ? {}
+                              : {
+                                  onComplete: () =>
+                                    handleComplete(r.occurrence_id),
+                                  onSkip: () =>
+                                    handleOpenSkipModal(r.occurrence_id),
+                                })}
+                            isLoadingAction={
+                              isCompleting ||
+                              completeMutation.isPending ||
+                              skipMutation.isPending
+                            }
+                            hideActions={isPast} // Past days are read-only history (PD-05 binding-now rule: no fake controls)
+                          />
+                        );
+
+                        return (
+                          <View
+                            key={`row-${r.occurrence_id}`}
+                            style={styles.medicationRowContainer}
+                          >
+                            {/* 90% Card Box */}
+                            <View style={styles.medicationCardWrapper}>
+                              {row}
+                            </View>
+
+                            {/* 10% Circular Action Button OUTSIDE the Card Box */}
+                            {!isPast && (
+                              <Pressable
+                                testID={`quick-action-circle-${r.occurrence_id}`}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  isRowDone
+                                    ? "مصرف دارو تأیید شده"
+                                    : "تأیید مصرف سریع دارو"
+                                }
+                                disabled={
+                                  isRowDone || completeMutation.isPending
+                                }
+                                onPress={() => handleComplete(r.occurrence_id)}
+                                style={({ pressed }) => [
+                                  styles.quickCircleBtn,
+                                  isRowDone
+                                    ? styles.quickCircleCompleted
+                                    : isItemDueOrPast
+                                      ? styles.quickCircleOverdue
+                                      : styles.quickCirclePending,
+                                  pressed &&
+                                    !isRowDone && {
+                                      opacity: 0.7,
+                                      transform: [{ scale: 0.94 }],
+                                    },
+                                ]}
+                              >
+                                {isRowDone ? (
+                                  <AppIcon
+                                    name="Check"
+                                    size={20}
+                                    color="#FFFFFF"
+                                  />
+                                ) : isItemDueOrPast ? (
+                                  <View style={styles.quickCircleOverdueDot} />
+                                ) : null}
+                              </Pressable>
+                            )}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
 
                 {/* 2. Resolved Tasks Accordion (Positioned beneath all upcoming task groups, or directly under date picker when all tasks are resolved) */}
                 {completedReminders.length > 0 && (
@@ -1353,6 +1398,17 @@ const createStyles = (theme: AppTheme) =>
     quickCirclePending: {
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
+    },
+    quickCircleOverdue: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: "rgba(220, 38, 38, 0.08)",
+      borderWidth: 2,
+    },
+    quickCircleOverdueDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.status.error,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,

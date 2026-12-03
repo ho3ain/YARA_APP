@@ -244,6 +244,22 @@ export function ReminderTimelineItem({
   const isSkipped = normStatus === "SKIPPED";
   const isMissed = normStatus === "MISSED";
 
+  const dueTimeMs = new Date(item.override_time ?? item.due_at).getTime();
+  const nowMs = Date.now();
+  const isDueOrPast =
+    !isRowDone &&
+    !isSkipped &&
+    !isMissed &&
+    !Number.isNaN(dueTimeMs) &&
+    dueTimeMs <= nowMs;
+  const isAlarmActive =
+    !isRowDone &&
+    !isSkipped &&
+    !isMissed &&
+    !Number.isNaN(dueTimeMs) &&
+    nowMs >= dueTimeMs &&
+    nowMs <= dueTimeMs + 10 * 60 * 1000;
+
   const category =
     (item.reminder?.metadata?.category as string | undefined) ||
     (item.reminder?.schedule_config?.metadata?.category as string | undefined) ||
@@ -272,7 +288,10 @@ export function ReminderTimelineItem({
             : theme.colors.background.surface,
           borderColor: isRowDone
             ? theme.colors.border.secondary
-            : theme.colors.border.secondary,
+            : isDueOrPast
+              ? theme.colors.status.error
+              : theme.colors.border.secondary,
+          borderWidth: isDueOrPast && !isRowDone ? 1.5 : 1,
           ...theme.shadows.xs,
           opacity: isRowDone ? 0.52 : pressed ? theme.motion.pressed.opacity : 1,
         },
@@ -330,12 +349,21 @@ export function ReminderTimelineItem({
               <AppText
                 variant="bodyLg"
                 weight="bold"
-                color={isMissed ? "error" : isRowDone ? "secondary" : "primary"}
+                color={
+                  isMissed || isDueOrPast
+                    ? "error"
+                    : isRowDone
+                      ? "secondary"
+                      : "primary"
+                }
                 numberOfLines={1}
                 align="right"
                 style={[
                   styles.titleText,
                   isRowDone ? styles.titleTextDone : null,
+                  isDueOrPast && !isRowDone
+                    ? { color: theme.colors.status.error }
+                    : null,
                 ]}
               >
                 {title}
@@ -349,7 +377,23 @@ export function ReminderTimelineItem({
               )}
               {!hideTime ? (
                 <View style={styles.timeTag}>
-                  <AppText variant="captionMd" color="secondary" weight="medium">
+                  {isAlarmActive && (
+                    <AppIcon
+                      name="BellRing"
+                      size={14}
+                      color={theme.colors.status.error}
+                    />
+                  )}
+                  <AppText
+                    variant="captionMd"
+                    color={isDueOrPast ? "error" : "secondary"}
+                    weight="medium"
+                    style={
+                      isDueOrPast
+                        ? { color: theme.colors.status.error }
+                        : undefined
+                    }
+                  >
                     {toPersianDigits(time)}
                     {period ? ` ${period}` : ""}
                   </AppText>
@@ -365,7 +409,16 @@ export function ReminderTimelineItem({
             {/* Dose and Unit or Inventory placed underneath the name */}
             {!isMeasurement && !isActivity && !isSymptom ? (
               <View style={styles.doseRow}>
-                <AppText variant="captionMd" color="secondary" align="right">
+                <AppText
+                  variant="captionMd"
+                  color={isDueOrPast ? "error" : "secondary"}
+                  align="right"
+                  style={
+                    isDueOrPast
+                      ? { color: theme.colors.status.error }
+                      : undefined
+                  }
+                >
                   {formattedDose}
                 </AppText>
                 {remainingCount !== undefined ? (
@@ -373,12 +426,21 @@ export function ReminderTimelineItem({
                     <AppIcon
                       name="Package"
                       size={12}
-                      color={theme.colors.text.tertiary}
+                      color={
+                        isDueOrPast
+                          ? theme.colors.status.error
+                          : theme.colors.text.tertiary
+                      }
                     />
                     <AppText
                       variant="captionMd"
-                      color="tertiary"
+                      color={isDueOrPast ? "error" : "tertiary"}
                       weight="medium"
+                      style={
+                        isDueOrPast
+                          ? { color: theme.colors.status.error }
+                          : undefined
+                      }
                     >
                       {`موجودی: ${toPersianDigits(remainingCount)} ${dosageUnit}`}
                     </AppText>
@@ -386,8 +448,18 @@ export function ReminderTimelineItem({
                 ) : null}
               </View>
             ) : isMeasurement ? (
-              item.reminder?.schedule_config?.unit || item.reminder?.metadata?.unit ? (
-                <AppText variant="captionMd" color="secondary" align="right">
+              item.reminder?.schedule_config?.unit ||
+              item.reminder?.metadata?.unit ? (
+                <AppText
+                  variant="captionMd"
+                  color={isDueOrPast ? "error" : "secondary"}
+                  align="right"
+                  style={
+                    isDueOrPast
+                      ? { color: theme.colors.status.error }
+                      : undefined
+                  }
+                >
                   {`واحد: ${item.reminder?.schedule_config?.unit || item.reminder?.metadata?.unit}`}
                 </AppText>
               ) : null
