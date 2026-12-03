@@ -209,15 +209,15 @@ export function ReminderOccurrenceDetailScreen() {
   const patientId = localOccurrence
     ? localRecord?.subjectPatientId ?? localRecord?.submission?.patientId
     : route.params.patientId;
-  const localDateParam = localOccurrence
+  const targetDateParam = localOccurrence
     ? [
         localOccurrence.dueAt.getFullYear(),
         String(localOccurrence.dueAt.getMonth() + 1).padStart(2, "0"),
         String(localOccurrence.dueAt.getDate()).padStart(2, "0"),
       ].join("-")
-    : undefined;
+    : route.params.localDate;
 
-  const { data: reminders } = useTodayReminders(patientId, localDateParam);
+  const { data: reminders } = useTodayReminders(patientId, targetDateParam);
   const occurrence = reminders?.find((r) => r.occurrence_id === occurrenceId);
 
   // If localRecord wasn't found by occurrenceId, check against occurrence reminder IDs

@@ -39,6 +39,8 @@ export type TodayStackParamList = {
     occurrenceId: string;
     /** Optional context from a notification; local records take precedence. */
     patientId?: string;
+    /** Optional local ISO date YYYY-MM-DD for the day the occurrence belongs to. */
+    localDate?: string;
   };
 
   [Routes.Today.MeasurementEntry]: {

@@ -881,7 +881,7 @@ export function TodayScreen() {
                               if (isFuture) return;
                               navigation.navigate(Routes.Today.ReminderDetail, {
                                 occurrenceId: r.occurrence_id,
-                                localDate: localDateParam,
+                                localDate: dateParam,
                               });
                             }}
                             syncState={syncStateFor(r.occurrence_id)}
@@ -1076,7 +1076,7 @@ export function TodayScreen() {
                                       Routes.Today.ReminderDetail,
                                       {
                                         occurrenceId: r.occurrence_id,
-                                        localDate: localDateParam,
+                                        localDate: dateParam,
                                       },
                                     );
                                   }}
