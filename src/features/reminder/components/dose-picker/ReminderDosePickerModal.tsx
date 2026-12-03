@@ -98,7 +98,7 @@ export function ReminderDosePickerModal({
   };
 
   return (
-    <Dialog visible={visible} onClose={onCancel} title="دوز">
+    <Dialog visible={visible} onClose={onCancel}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
@@ -134,8 +134,16 @@ export function ReminderDosePickerModal({
           </View>
 
           <View style={styles.footer}>
-            <Pressable onPress={onCancel} hitSlop={theme.accessibility.hitSlop}>
-              <AppText style={styles.cancelText}>لغو</AppText>
+            <Pressable
+              onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel="لغو"
+              hitSlop={theme.accessibility.hitSlop}
+              style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+            >
+              <AppText variant="labelMd" color="secondary">
+                لغو
+              </AppText>
             </Pressable>
 
             <Pressable
@@ -147,9 +155,18 @@ export function ReminderDosePickerModal({
                 );
                 onConfirm(finalValue);
               }}
+              accessibilityRole="button"
+              accessibilityLabel="تأیید"
               hitSlop={theme.accessibility.hitSlop}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                styles.confirmButton,
+                pressed && styles.pressed,
+              ]}
             >
-              <AppText style={styles.confirmText}>تأیید</AppText>
+              <AppText variant="labelMd" color="inverse" weight="bold">
+                تأیید
+              </AppText>
             </Pressable>
           </View>
         </View>
@@ -165,7 +182,7 @@ const createStyles = (theme: AppTheme) =>
     },
 
     content: {
-      gap: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
 
     header: {
@@ -182,19 +199,26 @@ const createStyles = (theme: AppTheme) =>
     footer: {
       flexDirection: "row",
       justifyContent: "flex-end",
-      gap: theme.spacing.lg,
-      marginTop: theme.spacing.sm,
-      padding: theme.spacing.md,
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.xs,
     },
 
-    confirmText: {
-      color: theme.colors.action.primary,
-      fontWeight: fontWeights.semibold,
-      marginHorizontal: theme.spacing.sm,
+    actionBtn: {
+      minHeight: 38,
+      minWidth: 64,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radius.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
 
-    cancelText: {
-      color: theme.colors.status.error,
-      marginHorizontal: theme.spacing.sm,
+    confirmButton: {
+      backgroundColor: theme.colors.action.primary,
+    },
+
+    pressed: {
+      opacity: theme.motion.pressed.opacity,
     },
   });

@@ -32,7 +32,7 @@ export function formatClockTime(
 
   return {
     time,
-    period: use24 ? null : hour24 < 12 ? "ب.ظ" : "ظ.ظ",
+    period: use24 ? null : hour24 < 12 ? "ق.ظ" : "ب.ظ",
   };
 }
 

@@ -22,13 +22,13 @@ describe("formatClockTime", () => {
     });
     expect(formatClockTime("2026-09-05T21:07:00", { clockFormat: "12h" })).toEqual({
       time: "09:07",
-      period: "ظ.ظ",
+      period: "ب.ظ",
     });
   });
 
   it("follows the device only when told what the device is", () => {
     expect(formatClockTime("2026-09-05T00:30:00", { clockFormat: "device", deviceIs24Hour: false }))
-      .toEqual({ time: "12:30", period: "ب.ظ" });
+      .toEqual({ time: "12:30", period: "ق.ظ" });
     expect(formatClockTime("2026-09-05T00:30:00", { clockFormat: "device", deviceIs24Hour: true }))
       .toEqual({ time: "00:30", period: null });
   });

@@ -106,6 +106,6 @@ describe("recorded time policy in the Today row", () => {
     const { getByText } = renderRow(occurrence({}));
     // The device clock here is UTC, so 06:30 is morning.
     expect(getByText(/۰۶:۳۰/)).toBeTruthy();
-    expect(getByText(/ب\.ظ|ظ\.ظ/)).toBeTruthy();
+    expect(getByText(/ق\.ظ/)).toBeTruthy();
   });
 });

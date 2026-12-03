@@ -6,13 +6,17 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import {
+  Animated,
+  Easing,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
@@ -316,6 +320,28 @@ export function ReminderOccurrenceDetailScreen() {
   const [noteModalVisible, setNoteModalVisible] = useState(false);
   const [dosePickerVisible, setDosePickerVisible] = useState(false);
   const [tempNote, setTempNote] = useState("");
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.25,
+          duration: 1500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.85,
+          duration: 1500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim]);
 
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore(
@@ -711,6 +737,14 @@ export function ReminderOccurrenceDetailScreen() {
                   { backgroundColor: timingBadge.backgroundColor },
                 ]}
               >
+                <Animated.View
+                  style={[
+                    styles.timingPulsingDot,
+                    {
+                      transform: [{ scale: pulseAnim }],
+                    },
+                  ]}
+                />
                 <AppText
                   variant="captionSm"
                   weight="bold"
@@ -1121,25 +1155,13 @@ export function ReminderOccurrenceDetailScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.noteDialog}>
-            <View style={styles.noteDialogHeader}>
-              <AppText variant="headingSm" weight="bold">
-                یادداشت مصرف دارو
-              </AppText>
-              <Pressable
-                onPress={() => setNoteModalVisible(false)}
-                hitSlop={8}
-                style={styles.iconBtn}
-              >
-                <AppIcon name="X" size={20} color={theme.colors.text.primary} />
-              </Pressable>
-            </View>
-
-            <Input
+            <TextInput
               placeholder="یادداشت خود را بنویسید (مثلاً: همراه با غذا مصرف شد)..."
+              placeholderTextColor={theme.colors.text.tertiary}
               value={tempNote}
               onChangeText={(t) => setTempNote(t.slice(0, NOTE_MAX_LENGTH))}
               multiline
-              numberOfLines={4}
+              numberOfLines={3}
               style={styles.dialogTextInput}
             />
 
@@ -1152,19 +1174,44 @@ export function ReminderOccurrenceDetailScreen() {
               {`${toPersianDigits(tempNote.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
             </AppText>
 
-            <View style={styles.dialogActions}>
-              <Button
-                title="تأیید یادداشت"
-                variant="primary"
-                onPress={saveNoteFromDialog}
-                style={styles.dialogBtn}
-              />
-              <Button
-                title="انصراف"
-                variant="outline"
+            <View style={styles.modalActionRow}>
+              <Pressable
                 onPress={() => setNoteModalVisible(false)}
-                style={styles.dialogBtn}
-              />
+                style={({ pressed }) => [
+                  styles.modalActionBtn,
+                  styles.modalCancelBtn,
+                  pressed && styles.modalBtnPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="انصراف"
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={styles.modalCancelBtnText}
+                >
+                  انصراف
+                </AppText>
+              </Pressable>
+
+              <Pressable
+                onPress={saveNoteFromDialog}
+                style={({ pressed }) => [
+                  styles.modalActionBtn,
+                  styles.modalConfirmBtn,
+                  pressed && styles.modalBtnPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="تأیید"
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={styles.modalConfirmBtnText}
+                >
+                  تأیید
+                </AppText>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -1253,17 +1300,35 @@ const createStyles = (theme: AppTheme) =>
       ...theme.shadows.xs,
     },
     timingBadgeContainer: {
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       justifyContent: "flex-start",
+      alignSelf: "flex-start",
       marginBottom: 8,
     },
     timingBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
       paddingHorizontal: 12,
       paddingVertical: 5,
       minHeight: 28,
       borderRadius: theme.radius.full,
-      alignItems: "center",
-      justifyContent: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.18,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    timingPulsingDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: "rgba(255, 255, 255, 0.85)",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.2,
+      shadowRadius: 2,
+      elevation: 2,
     },
     timingBadgeText: {
       color: "#FFFFFF",
@@ -1384,7 +1449,7 @@ const createStyles = (theme: AppTheme) =>
       bottom: 0,
       left: 0,
       right: 0,
-      paddingHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.md,
       paddingTop: theme.spacing.sm,
       paddingBottom: 12,
       backgroundColor: theme.colors.background.primary,
@@ -1404,14 +1469,14 @@ const createStyles = (theme: AppTheme) =>
     topSecondaryActionRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
-      gap: 10,
+      justifyContent: "space-between",
+      gap: 8,
       width: "100%",
     },
     halfWidthButton: {
       flex: 1,
-      minHeight: 48,
-      borderRadius: theme.radius.xl,
+      minHeight: 46,
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1440,22 +1505,63 @@ const createStyles = (theme: AppTheme) =>
     noteDialog: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius["2xl"],
-      padding: theme.spacing.xl,
+      padding: theme.spacing.lg,
       width: "100%",
-      maxWidth: 400,
-      gap: theme.spacing.md,
-    },
-    noteDialogHeader: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
+      maxWidth: 380,
+      gap: theme.spacing.sm,
+      ...theme.shadows.lg,
     },
     dialogTextInput: {
-      minHeight: 100,
+      minHeight: 90,
       textAlignVertical: "top",
+      fontSize: 13.5,
+      lineHeight: 22,
+      padding: theme.spacing.sm,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.secondary,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      color: theme.colors.text.primary,
+      textAlign: "right",
     },
     dialogCounter: {
-      marginTop: -8,
+      marginTop: -2,
+    },
+    modalActionRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "flex-end",
+      gap: 10,
+      width: "100%",
+      marginTop: 4,
+    },
+    modalActionBtn: {
+      minHeight: 38,
+      minWidth: 70,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: theme.radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalCancelBtn: {
+      backgroundColor: theme.colors.action.primaryFaint,
+    },
+    modalConfirmBtn: {
+      backgroundColor: theme.colors.action.primary,
+    },
+    modalCancelBtnText: {
+      color: theme.colors.action.primary,
+      fontSize: 13.5,
+      fontWeight: "bold",
+    },
+    modalConfirmBtnText: {
+      color: "#FFFFFF",
+      fontSize: 13.5,
+      fontWeight: "bold",
+    },
+    modalBtnPressed: {
+      opacity: 0.8,
+      transform: [{ scale: 0.98 }],
     },
     confirmDialog: {
       backgroundColor: theme.colors.background.surface,

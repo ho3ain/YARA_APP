@@ -99,7 +99,8 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       alignItems: "center",
-      marginBottom: theme.spacing.lg,
+      marginBottom: theme.spacing.md,
+      marginTop: theme.spacing.xs,
     },
 
     controlRow: {
@@ -111,8 +112,8 @@ const createStyles = (theme: AppTheme) =>
     },
 
     iconButton: {
-      width: 52,
-      height: 52,
+      width: 44,
+      height: 44,
       borderRadius: theme.radius.full,
       alignItems: "center",
       justifyContent: "center",
@@ -126,27 +127,28 @@ const createStyles = (theme: AppTheme) =>
     },
 
     inputContainer: {
-      minWidth: 140,
-      minHeight: 112,
-      borderRadius: theme.radius.xl,
+      minWidth: 96,
+      minHeight: 84,
+      borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 6,
     },
 
     input: {
-      minWidth: 80,
-      fontSize: theme.typography.display.md.fontSize,
+      minWidth: 60,
+      fontSize: 26,
+      fontWeight: "bold",
       color: theme.colors.text.primary,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: 2,
     },
 
     unitText: {
-      marginTop: theme.spacing.sm,
+      marginTop: 2,
       textAlign: "center",
     },
 

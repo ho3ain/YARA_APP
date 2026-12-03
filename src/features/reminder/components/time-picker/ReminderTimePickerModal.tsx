@@ -121,15 +121,6 @@ export function ReminderTimePickerModal({
       >
         <View style={styles.dialogBody}>
           <View style={styles.content}>
-            <View style={styles.titleRow}>
-              <AppText variant="headingMd" style={{ flex: 1 }} accessibilityRole="header">
-                {title}
-              </AppText>
-              <AppText variant="captionMd" color="secondary">
-                {`مقدار: ${toPersianDigits(formatTimeValue(draft))}`}
-              </AppText>
-            </View>
-
             <TimePickerHeader
               value={draft}
               activeStep={step}

@@ -94,10 +94,10 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.primary,
     },
 
-    actions: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: theme.spacing.sm },
+    actions: { flex: 1, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: theme.spacing.sm },
 
     textButton: {
-      minHeight: 44,
+      minHeight: 38,
       minWidth: 64,
       paddingHorizontal: theme.spacing.md,
       borderRadius: theme.radius.md,
