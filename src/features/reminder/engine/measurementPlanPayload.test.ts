@@ -1,9 +1,11 @@
 import { buildMeasurementPlanPayload } from "./measurementPlanPayload";
 import { validateReminderDraft } from "./reminderValidation";
 import type { ReminderDraft } from "../types/reminderDraft.types";
-const base: ReminderDraft = { targetType: "measurement", recipient: { id: "me", name: "خودم" }, measurementDetails: { definitionId: "def", displayName: "وزن", valueType: "single", unitCode: "kg" }, startDate: "2026-11-01", pattern: "daily", schedule: { times: [{ hour: 8, minute: 30 }, { hour: 20, minute: 0 }] } };
+const base: ReminderDraft = { targetType: "measurement", recipient: { id: "me", name: "خودم" }, measurementDetails: { definitionId: "def-1234", displayName: "وزن", valueType: "single", unitCode: "kg" }, startDate: "2026-11-01", pattern: "daily", schedule: { times: [{ hour: 8, minute: 30 }, { hour: 20, minute: 0 }] } };
 it("translates a daily times list without losing a time", () => {
-  expect(buildMeasurementPlanPayload(base, "2026-11-01")).toMatchObject({ frequency_type: "daily", times_of_day: ["08:30:00", "20:00:00"], selected_unit_code: "kg", reminder_enabled: true });
+  const payload = buildMeasurementPlanPayload(base, "2026-11-01");
+  expect(payload).toMatchObject({ frequency_type: "daily", times_of_day: ["08:30:00", "20:00:00"], selected_unit_code: "kg", reminder_enabled: true });
+  expect(payload.measurement_definition_id).toBe("def-1234");
   expect(validateReminderDraft(base).valid).toBe(true);
 });
 it("preserves the measurement API's Sunday=0 convention", () => {
@@ -21,7 +23,7 @@ it("writes an as-needed plan without a reminder", () => {
   expect(buildMeasurementPlanPayload(draft, "2026-11-01")).toMatchObject({ frequency_type: "as_needed", reminder_enabled: false });
   expect(buildMeasurementPlanPayload(draft, "2026-11-01").times_of_day).toBeUndefined();
 });
-it("writes a custom measurement plan payload with custom_name", () => {
+it("writes a custom measurement plan payload with custom_name and omits measurement_definition_id", () => {
   const customDraft: ReminderDraft = {
     targetType: "measurement",
     recipient: { id: "me", name: "خودم" },
@@ -37,13 +39,35 @@ it("writes a custom measurement plan payload with custom_name", () => {
     schedule: { times: [{ hour: 10, minute: 0 }] },
   };
   expect(validateReminderDraft(customDraft).valid).toBe(true);
-  expect(buildMeasurementPlanPayload(customDraft, "2026-11-01")).toMatchObject({
+  const payload = buildMeasurementPlanPayload(customDraft, "2026-11-01");
+  expect(payload).toMatchObject({
     custom_name: "فشار چشم",
     selected_unit_code: "mmHg",
     frequency_type: "daily",
     times_of_day: ["10:00:00"],
     reminder_enabled: true,
   });
+  expect(payload.measurement_definition_id).toBeUndefined();
+});
+
+it("omits measurement_definition_id when definitionId is 'custom'", () => {
+  const customDraft: ReminderDraft = {
+    targetType: "measurement",
+    recipient: { id: "me", name: "خودم" },
+    measurementDetails: {
+      definitionId: "custom",
+      displayName: "تست قند",
+      valueType: "single",
+      unitCode: "mg/dL",
+      isCustom: false,
+    },
+    startDate: "2026-11-01",
+    pattern: "daily",
+    schedule: { times: [{ hour: 10, minute: 0 }] },
+  };
+  const payload = buildMeasurementPlanPayload(customDraft, "2026-11-01");
+  expect(payload.custom_name).toBe("تست قند");
+  expect(payload.measurement_definition_id).toBeUndefined();
 });
 
 it("refuses unsupported patterns instead of silently making them daily", () => {

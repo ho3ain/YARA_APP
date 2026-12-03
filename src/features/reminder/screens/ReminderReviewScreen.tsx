@@ -311,7 +311,10 @@ export function ReminderReviewScreen() {
           : "برنامه اضافه شد؛ نمایش اعلان به مجوز و تنظیمات دستگاه بستگی دارد.",
       });
       resetDraft();
-      navigation.navigate(Routes.Treatment.Home);
+      navigation.reset({
+        index: 0,
+        routes: [{ name: Routes.Treatment.Home }],
+      });
     } catch (error) {
       console.error("Failed to create plan:", error);
       // Human, classified copy — keep the draft so the user can retry (F3/E3).

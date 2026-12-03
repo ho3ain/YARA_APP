@@ -94,6 +94,37 @@ function occurrenceMergeKey(occurrence: ReminderOccurrence): string {
   return `${occurrence.reminder?.entity_id ?? occurrence.reminder_id}|${Date.parse(occurrence.due_at)}`;
 }
 
+function occurrenceTitleTimeKey(occurrence: ReminderOccurrence): string {
+  const candidates = [
+    occurrence.reminder?.schedule_config?.metadata?.measurement_name,
+    occurrence.reminder?.schedule_config?.metadata?.activity_name,
+    occurrence.reminder?.schedule_config?.metadata?.symptom_name,
+    occurrence.reminder?.schedule_config?.metadata?.medication_name,
+    occurrence.reminder?.metadata?.measurement_name,
+    occurrence.reminder?.metadata?.activity_name,
+    occurrence.reminder?.metadata?.symptom_name,
+    occurrence.reminder?.metadata?.medication_name,
+    occurrence.reminder?.metadata?.displayName,
+    occurrence.reminder?.metadata?.title,
+    occurrence.reminder?.metadata?.custom_name,
+    occurrence.reminder?.title,
+    occurrence.reminder?.custom_name,
+    occurrence.reminder?.entity?.name,
+    occurrence.reminder?.entity?.custom_name,
+    occurrence.reminder?.entity?.medication?.name,
+  ];
+  const title = (
+    candidates.find((t) => typeof t === "string" && t.trim().length > 0) ?? ""
+  )
+    .trim()
+    .toLowerCase();
+
+  const dueMs = Date.parse(occurrence.due_at);
+  const d = new Date(Number.isNaN(dueMs) ? 0 : dueMs);
+  const timeSlot = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}:${d.getUTCMinutes()}`;
+  return `${title}|${timeSlot}`;
+}
+
 export function normalizeOccurrence(occurrence: ReminderOccurrence): ReminderOccurrence {
   const rawStatus = (occurrence.status ?? "DUE").toUpperCase();
   const normalizedStatus =
@@ -117,17 +148,33 @@ function mergeOccurrences(
 ): ReminderOccurrence[] {
   const normServer = server.map(normalizeOccurrence);
   const normLocal = local.map(normalizeOccurrence);
-  const localByKey = new Map(
+
+  const localByIdKey = new Map(
     normLocal.map((occurrence) => [occurrenceMergeKey(occurrence), occurrence]),
   );
-  const serverKeys = new Set(normServer.map(occurrenceMergeKey));
+  const localByTitleTimeKey = new Map(
+    normLocal.map((occurrence) => [
+      occurrenceTitleTimeKey(occurrence),
+      occurrence,
+    ]),
+  );
+
+  const serverKeys = new Set<string>();
+  for (const occurrence of normServer) {
+    serverKeys.add(occurrenceMergeKey(occurrence));
+    serverKeys.add(occurrenceTitleTimeKey(occurrence));
+  }
+
   // A local twin of a server occurrence is this device's newest truth for
   // presentation metadata (e.g. a critical-reminder toggle that has not
   // synced yet). The server row keeps its identity/status — actions still
   // target the real occurrence — but its metadata is overlaid so Today and
   // the notification reconciler do not keep using the stale presentation.
   const mergedServer = normServer.map((occurrence) => {
-    const twin = localByKey.get(occurrenceMergeKey(occurrence));
+    const twin =
+      localByIdKey.get(occurrenceMergeKey(occurrence)) ||
+      localByTitleTimeKey.get(occurrenceTitleTimeKey(occurrence));
+
     if (!twin?.reminder) return occurrence;
     return {
       ...occurrence,
@@ -135,7 +182,8 @@ function mergeOccurrences(
         ? {
             ...occurrence.reminder,
             schedule_config:
-              twin.reminder.schedule_config ?? occurrence.reminder.schedule_config,
+              twin.reminder.schedule_config ??
+              occurrence.reminder.schedule_config,
             metadata: {
               ...(occurrence.reminder.metadata ?? {}),
               ...(twin.reminder.metadata ?? {}),
@@ -148,9 +196,13 @@ function mergeOccurrences(
         : twin.reminder,
     };
   });
+
   const uniqueLocal = normLocal.filter(
-    (occurrence) => !serverKeys.has(occurrenceMergeKey(occurrence)),
+    (occurrence) =>
+      !serverKeys.has(occurrenceMergeKey(occurrence)) &&
+      !serverKeys.has(occurrenceTitleTimeKey(occurrence)),
   );
+
   return [...mergedServer, ...uniqueLocal].sort(
     (a, b) => Date.parse(a.due_at) - Date.parse(b.due_at),
   );

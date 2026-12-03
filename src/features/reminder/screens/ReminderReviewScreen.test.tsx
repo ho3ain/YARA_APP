@@ -16,7 +16,15 @@ jest.mock("@/src/lib/settings/notificationsRuntime", () => ({
 }));
 beforeEach(() => { mockMeasurement.mockClear(); mockActivity.mockClear(); mockMood.mockClear(); mockPermission.mockReset().mockResolvedValue({ readable: true, granted: true, canAsk: true }); mockRequestPermission.mockReset(); });
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
-jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), createNavigationContainerRef: () => ({ isReady: () => false }) }));
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({
+    navigate: jest.fn(),
+    goBack: jest.fn(),
+    reset: jest.fn(),
+    getParent: () => ({ setOptions: jest.fn() }),
+  }),
+  createNavigationContainerRef: () => ({ isReady: () => false }),
+}));
 jest.mock("@/src/features/treatment/hooks/useMedications", () => ({ useCreatePatientMedication: () => ({ mutateAsync: jest.fn() }), useCreateMedicationPlan: () => ({ mutateAsync: jest.fn() }) }));
 jest.mock("@/src/features/treatment/hooks/useMeasurements", () => ({ useCreateMeasurementPlan: () => ({ mutateAsync: mockMeasurement }) }));
 jest.mock("@/src/features/treatment/hooks/useActivities", () => ({ useCreateActivityPlan: () => ({ mutateAsync: mockActivity }) }));
