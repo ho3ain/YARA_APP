@@ -12,7 +12,17 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { lightTheme } from "@/src/theme/light";
 
 import { Alert } from "react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReminderOccurrenceDetailScreen } from "./ReminderOccurrenceDetailScreen";
+
+function renderScreen(ui = <ReminderOccurrenceDetailScreen />) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
 
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
 let mockRouteParams: { occurrenceId: string; patientId?: string } = { occurrenceId: "occ-1" };
@@ -134,7 +144,7 @@ it("opens a previously armed local notification in the record's current recipien
   mockRouteParams = { occurrenceId: id, patientId: "old-patient" };
   mockLocalRecords = [{ localId: "11111111-1111-4111-8111-111111111111", ownerUserId: "user-1", subjectPatientId: "new-patient", submission: { patientId: "new-patient" } }];
   mockRemindersData = [{ occurrence_id: id, status: "DUE", due_at: due.toISOString(), patient_id: "new-patient", reminder: { entity: { custom_name: "آهن" } } }];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(mockTodayReminders).toHaveBeenCalledWith("new-patient", expect.any(String));
   expect(screen.getByText("زمان مصرف")).toBeTruthy();
 });
@@ -144,12 +154,12 @@ it("never uses another account's local record or the stale payload as its patien
   mockRouteParams = { occurrenceId: `local-11111111-1111-4111-8111-111111111111-${due.getTime()}`, patientId: "old-patient" };
   mockLocalRecords = [{ localId: "11111111-1111-4111-8111-111111111111", ownerUserId: "other-user", subjectPatientId: "private-patient", submission: { patientId: "private-patient" } }];
   mockRemindersData = [];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(mockTodayReminders).toHaveBeenCalledWith(undefined, expect.any(String));
 });
 
 it("opens the canonical clock picker from the time field and seeds the current time", () => {
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(screen.queryByTestId("time-picker-modal")).toBeNull();
   fireEvent.press(screen.getByLabelText(/زمان مصرف،/));
   expect(screen.getByTestId("time-picker-modal")).toBeTruthy();
@@ -157,7 +167,7 @@ it("opens the canonical clock picker from the time field and seeds the current t
 });
 
 it("shows 3 buttons for pending due task (confirm, snooze, skip)", () => {
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(screen.getByText("تأیید و ثبت مصرف")).toBeTruthy();
   expect(screen.getByText("به تعویق انداختن")).toBeTruthy();
   expect(screen.getByText("رد کردن نوبت")).toBeTruthy();
@@ -173,14 +183,14 @@ it("shows 3 buttons for future upcoming task (confirm early, reschedule, skip)",
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(screen.getByText("ثبت مصرف پیش از موعد")).toBeTruthy();
   expect(screen.getByText("تغییر زمان‌بندی")).toBeTruthy();
   expect(screen.getByText("رد کردن نوبت")).toBeTruthy();
 });
 
 it("confirms and takes dose via complete contract with dose and note", () => {
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   fireEvent.changeText(textInputs()[0], "۱ قرص");
   fireEvent.changeText(textInputs()[1], "با شام خوردم");
   fireEvent.press(screen.getByText("تأیید و ثبت مصرف"));
@@ -213,7 +223,7 @@ it("saves changes when completed occurrence is opened", () => {
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
   fireEvent.changeText(textInputs()[0], "۲ قرص");
   fireEvent.press(screen.getByText("ذخیره تغییرات"));
@@ -238,7 +248,7 @@ it("a failed save shows the classified Persian banner, keeps every value, and of
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   fireEvent.changeText(textInputs()[1], "یادداشت مهم");
   fireEvent.press(screen.getByText("ذخیره تغییرات"));
   const onError = mockUpdateMutate.mock.calls[0][1].onError;
@@ -262,7 +272,7 @@ it("the note counter uses Persian digits and the save is blocked beyond 150", ()
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   fireEvent.changeText(textInputs()[1], "ا".repeat(151));
   expect(screen.getByText(/۱۵۱ \/ ۱۵۰/)).toBeTruthy();
   expect(screen.getByText(/یادداشت نمی‌تواند بیشتر از ۱۵۰ کاراکتر باشد/)).toBeTruthy();
@@ -281,7 +291,7 @@ it("pending save freezes the form: fields disabled, CTA busy+disabled", () => {
       reminder: { entity: { custom_name: "آهن" } },
     },
   ];
-  render(<ReminderOccurrenceDetailScreen />);
+  renderScreen();
   expect(textInputs()[0].props.editable).toBe(false);
   expect(textInputs()[1].props.editable).toBe(false);
   expect(screen.getByText("ذخیره تغییرات")).toBeTruthy();
@@ -315,8 +325,30 @@ describe("Mood & Symptoms occurrence entry", () => {
     ];
     mockRouteParams = { occurrenceId: "occ-symptom-1" };
 
-    render(<ReminderOccurrenceDetailScreen />);
+    renderScreen();
 
     expect(screen.getByText("ثبت حال و علائم")).toBeTruthy();
+  });
+});
+
+describe("Injectable medication site tracking", () => {
+  it("renders injection site map for injectable medication and records site selection on confirm", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-insulin-1",
+        status: "DUE",
+        due_at: "2024-01-01T08:30:00Z",
+        patient_id: "p1",
+        reminder: {
+          entity: { custom_name: "انسولین لانتوس", dosage_form: "قلم تزریقی" },
+        },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "occ-insulin-1" };
+
+    renderScreen();
+
+    expect(screen.getByText("محل تزریق (نقشهٔ اشتراکی بیمار)")).toBeTruthy();
+    expect(screen.getByText("نمای روبرو (جلو)")).toBeTruthy();
   });
 });

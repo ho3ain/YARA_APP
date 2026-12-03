@@ -152,6 +152,9 @@ export function ReminderOccurrenceDetailScreen() {
   const removeInjection = usePatientInjectionHistoryStore?.(
     (state) => state.removeInjectionByOccurrence,
   );
+  const existingInjection = usePatientInjectionHistoryStore?.((state) =>
+    state.records.find((r) => r.occurrenceId === occurrenceId),
+  );
 
   // Mutations
   const updateMutation = useUpdateOccurrence();
@@ -201,7 +204,7 @@ export function ReminderOccurrenceDetailScreen() {
   );
   const [dose, setDose] = useState(scheduledDoseDefault);
   const [selectedSiteId, setSelectedSiteId] = useState<InjectionSiteId | null>(
-    null,
+    () => existingInjection?.siteId ?? null,
   );
 
   // Modals
@@ -249,6 +252,7 @@ export function ReminderOccurrenceDetailScreen() {
         effectiveRecord?.submission?.schedule?.quantity_per_dose ||
         "۱ عدد",
     );
+    setSelectedSiteId(existingInjection?.siteId ?? null);
     if (isDueOrPast && !isCompleted) {
       setTimeValue(getCurrentTimeSeed());
     } else {
