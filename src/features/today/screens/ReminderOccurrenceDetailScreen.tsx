@@ -65,6 +65,92 @@ import Toast from "react-native-toast-message";
 /** The maximum note length allowed. */
 const NOTE_MAX_LENGTH = 150;
 
+/** Timing label info interface */
+interface TimingBadgeInfo {
+  text: string;
+  backgroundColor: string;
+}
+
+function getTimingBadgeInfo(
+  occurrence: ReminderOccurrence | undefined,
+  theme: AppTheme,
+): TimingBadgeInfo | null {
+  if (!occurrence) return null;
+  const status = String(occurrence.status ?? "DUE").toUpperCase();
+  if (status === "COMPLETED") {
+    return {
+      text: "مصرف شده",
+      backgroundColor: theme.colors.status.success,
+    };
+  }
+  if (status === "SKIPPED") {
+    return {
+      text: "رد شده",
+      backgroundColor: theme.colors.text.tertiary,
+    };
+  }
+  if (status === "MISSED") {
+    return {
+      text: "فراموش شده",
+      backgroundColor: theme.colors.status.error,
+    };
+  }
+
+  const scheduledIso = occurrence.override_time ?? occurrence.due_at;
+  const scheduledMs = new Date(scheduledIso).getTime();
+  if (Number.isNaN(scheduledMs)) return null;
+
+  const nowMs = Date.now();
+  const diffMinutes = Math.round((nowMs - scheduledMs) / (60 * 1000));
+
+  // If 5 minutes before up to 15 minutes after -> "الان مصرف کنید"
+  if (diffMinutes >= -5 && diffMinutes <= 15) {
+    return {
+      text: "الان مصرف کنید",
+      backgroundColor: theme.colors.status.success,
+    };
+  }
+
+  // If overdue (> 15 minutes past) -> show how much time has passed
+  if (diffMinutes > 15) {
+    if (diffMinutes < 60) {
+      return {
+        text: `${toPersianDigits(diffMinutes)} دقیقه گذشته`,
+        backgroundColor: theme.colors.status.error,
+      };
+    }
+    const hours = Math.floor(diffMinutes / 60);
+    const mins = diffMinutes % 60;
+    const text =
+      mins === 0
+        ? `${toPersianDigits(hours)} ساعت گذشته`
+        : `${toPersianDigits(hours)} ساعت و ${toPersianDigits(mins)} دقیقه گذشته`;
+    return {
+      text,
+      backgroundColor: theme.colors.status.error,
+    };
+  }
+
+  // If in future (> 5 minutes before) -> show how much time is remaining
+  const remainingMinutes = Math.abs(diffMinutes);
+  if (remainingMinutes < 60) {
+    return {
+      text: `${toPersianDigits(remainingMinutes)} دقیقه مانده`,
+      backgroundColor: "#475569",
+    };
+  }
+  const hours = Math.floor(remainingMinutes / 60);
+  const mins = remainingMinutes % 60;
+  const text =
+    mins === 0
+      ? `${toPersianDigits(hours)} ساعت مانده`
+      : `${toPersianDigits(hours)} ساعت و ${toPersianDigits(mins)} دقیقه مانده`;
+  return {
+    text,
+    backgroundColor: "#475569",
+  };
+}
+
 /** «HH:mm» from an occurrence instant, in 24h — the value the picker seeds from. */
 function toPickerSeed(instant?: string | null): TimeValue | null {
   if (!instant) return null;
@@ -542,8 +628,10 @@ export function ReminderOccurrenceDetailScreen() {
       })()
     : "انتخاب زمان";
 
+  const timingBadge = getTimingBadgeInfo(occurrence, theme);
+
   return (
-    <Screen contentPadding={0} edges={["top"]}>
+    <Screen contentPadding={0} edges={["top", "bottom"]}>
       {/* Compact Header */}
       <View style={styles.header}>
         <Pressable
@@ -645,15 +733,34 @@ export function ReminderOccurrenceDetailScreen() {
             )}
           </View>
           <View style={styles.medicationInfoText}>
-            <AppText
-              variant="bodyLg"
-              weight="bold"
-              color={isDueOrPast && !isCompleted ? "error" : "primary"}
-              align="right"
-              numberOfLines={2}
-            >
-              {medicationName}
-            </AppText>
+            <View style={styles.titleAndBadgeRow}>
+              <AppText
+                variant="bodyLg"
+                weight="bold"
+                color="primary"
+                align="right"
+                style={styles.medicationNameText}
+                numberOfLines={2}
+              >
+                {medicationName}
+              </AppText>
+              {timingBadge ? (
+                <View
+                  style={[
+                    styles.timingBadge,
+                    { backgroundColor: timingBadge.backgroundColor },
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={styles.timingBadgeText}
+                  >
+                    {timingBadge.text}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
             {genericName && genericName !== medicationName ? (
               <AppText variant="captionMd" color="secondary" align="right">
                 {genericName}
@@ -688,32 +795,32 @@ export function ReminderOccurrenceDetailScreen() {
           </View>
         ) : null}
 
-        {/* Details Section Box */}
-        <View style={styles.detailsCard}>
+        {/* Clean Fields Container without heavy background card */}
+        <View style={styles.cleanFieldsContainer}>
           {/* Time Selector Row */}
-          <View style={styles.fieldRow}>
-            <AppText variant="bodyMd" weight="bold" style={styles.fieldLabel}>
+          <Pressable
+            onPress={() => setPickerVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`زمان مصرف، ${timeValue ? formatTimeValue(timeValue) : "انتخاب نشده"}. برای تغییر فعال کنید.`}
+            style={({ pressed }) => [
+              styles.cleanFieldRow,
+              pressed && { opacity: theme.motion.pressed.opacity },
+            ]}
+          >
+            <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
               زمان مصرف
             </AppText>
-            <Pressable
-              onPress={() => setPickerVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`زمان مصرف، ${timeValue ? formatTimeValue(timeValue) : "انتخاب نشده"}. برای تغییر فعال کنید.`}
-              style={({ pressed }) => [
-                styles.timePill,
-                pressed && { opacity: theme.motion.pressed.opacity },
-              ]}
-            >
-              <AppText variant="bodyMd" weight="bold" color="primary">
+            <View style={styles.cleanFieldValueBtn}>
+              <AppText variant="bodyMd" weight="bold" style={styles.cleanFieldValueText}>
                 {formattedPickedTime}
               </AppText>
               <AppIcon
-                name="Clock"
+                name="ChevronDown"
                 size={16}
                 color={theme.colors.action.primary}
               />
-            </Pressable>
-          </View>
+            </View>
+          </Pressable>
 
           {timeError ? (
             <AppText variant="captionMd" color="error" style={styles.fieldError}>
@@ -721,60 +828,61 @@ export function ReminderOccurrenceDetailScreen() {
             </AppText>
           ) : null}
 
-          <View style={styles.divider} />
+          <View style={styles.cleanDivider} />
 
           {/* Dose Selector Row */}
-          <View style={styles.fieldRow}>
-            <AppText variant="bodyMd" weight="bold" style={styles.fieldLabel}>
+          <View style={styles.cleanFieldRow}>
+            <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
               مقدار مصرف
             </AppText>
-            <View style={styles.doseInputWrap}>
+            <View style={styles.cleanDoseInputWrap}>
               <Input
                 placeholder="مثلاً: ۱ قرص"
                 value={dose}
                 onChangeText={setDose}
                 editable={!isSaving}
-                style={styles.doseInput}
+                style={styles.cleanDoseInput}
               />
             </View>
           </View>
 
-          <View style={styles.divider} />
+          <View style={styles.cleanDivider} />
 
           {/* Note Row with Dialog button */}
-          <View style={styles.noteFieldRow}>
-            <View style={styles.noteLabelRow}>
-              <AppText variant="bodyMd" weight="bold" style={styles.fieldLabel}>
+          <View style={styles.cleanNoteRow}>
+            <Pressable
+              onPress={openNoteDialog}
+              accessibilityRole="button"
+              accessibilityLabel="نوشتن یا ویرایش یادداشت"
+              style={({ pressed }) => [
+                styles.cleanFieldRow,
+                pressed && { opacity: theme.motion.pressed.opacity },
+              ]}
+            >
+              <AppText variant="bodyMd" weight="medium" style={styles.cleanFieldLabel}>
                 یادداشت
               </AppText>
-              <Pressable
-                onPress={openNoteDialog}
-                style={({ pressed }) => [
-                  styles.noteActionBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="نوشتن یا ویرایش یادداشت"
-              >
+              <View style={styles.cleanFieldValueBtn}>
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  style={styles.cleanFieldValueText}
+                  numberOfLines={1}
+                >
+                  {note ? (note.length > 20 ? `${note.slice(0, 20)}...` : note) : "افزودن یادداشت"}
+                </AppText>
                 <AppIcon
                   name={note ? "Pencil" : "Plus"}
                   size={14}
                   color={theme.colors.action.primary}
                 />
-                <AppText
-                  variant="captionMd"
-                  weight="bold"
-                  style={{ color: theme.colors.action.primary }}
-                >
-                  {note ? "ویرایش یادداشت" : "افزودن یادداشت"}
-                </AppText>
-              </Pressable>
-            </View>
+              </View>
+            </Pressable>
 
             {note ? (
               <Pressable
                 onPress={openNoteDialog}
-                style={styles.notePreviewBox}
+                style={styles.notePreviewCleanBox}
               >
                 <AppText
                   variant="bodySm"
@@ -871,53 +979,53 @@ export function ReminderOccurrenceDetailScreen() {
           />
         ) : (
           <View style={styles.pendingActionGrid}>
-            {/* Top Primary Confirm Button */}
-            <Button
-              title={
-                isDueOrPast
-                  ? "تأیید و ثبت مصرف"
-                  : "ثبت مصرف پیش از موعد"
-              }
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={handleConfirmTaken}
-              loading={isSaving}
-              disabled={isSaving || note.length > NOTE_MAX_LENGTH}
-              style={styles.primaryActionBtn}
-            />
-
-            {/* Bottom Row with 2 Outline Action Buttons */}
-            <View style={styles.secondaryActionRow}>
+            {/* Top Row with 2 Outline Action Buttons (each taking 50% width) */}
+            <View style={styles.topSecondaryActionRow}>
               {isDueOrPast ? (
                 <Button
                   title="به تعویق انداختن"
                   variant="outline"
-                  size="md"
+                  size="lg"
                   onPress={() => setSnoozeModalVisible(true)}
                   disabled={isSaving}
-                  style={styles.subActionBtn}
+                  style={styles.halfWidthButton}
                 />
               ) : (
                 <Button
                   title="تغییر زمان‌بندی"
                   variant="outline"
-                  size="md"
+                  size="lg"
                   onPress={() => setPickerVisible(true)}
                   disabled={isSaving}
-                  style={styles.subActionBtn}
+                  style={styles.halfWidthButton}
                 />
               )}
 
               <Button
                 title="رد کردن نوبت"
                 variant="outline"
-                size="md"
+                size="lg"
                 onPress={() => setSkipModalVisible(true)}
                 disabled={isSaving}
-                style={styles.subActionBtn}
+                style={styles.halfWidthButton}
               />
             </View>
+
+            {/* Bottom Row: Full-width Confirm Intake Button in light/vibrant semantic success green */}
+            <Button
+              title={
+                isDueOrPast
+                  ? "تأیید و ثبت مصرف"
+                  : "ثبت مصرف پیش از موعد"
+              }
+              size="lg"
+              fullWidth
+              onPress={handleConfirmTaken}
+              loading={isSaving}
+              disabled={isSaving || note.length > NOTE_MAX_LENGTH}
+              style={styles.confirmTakeSuccessBtn}
+              textStyle={styles.confirmTakeSuccessBtnText}
+            />
           </View>
         )}
       </View>
@@ -1114,67 +1222,71 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.secondary,
     },
     inventoryTextWrap: { flex: 1, gap: 2 },
-    detailsCard: {
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      gap: theme.spacing.md,
-      ...theme.shadows.xs,
-    },
-    fieldRow: {
+    titleAndBadgeRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: theme.spacing.md,
+      gap: theme.spacing.xs,
+      width: "100%",
     },
-    fieldLabel: {
-      color: theme.colors.text.primary,
+    medicationNameText: {
+      flex: 1,
       textAlign: "right",
     },
-    timePill: {
+    timingBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: theme.radius.full,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    timingBadgeText: {
+      color: "#FFFFFF",
+      fontSize: 11.5,
+      fontWeight: "bold",
+    },
+    cleanFieldsContainer: {
+      paddingVertical: theme.spacing.xs,
+      gap: 0,
+    },
+    cleanFieldRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 48,
+      paddingVertical: 6,
+    },
+    cleanFieldLabel: {
+      color: theme.colors.text.secondary,
+      textAlign: "right",
+    },
+    cleanFieldValueBtn: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 6,
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.background.secondary,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
-    doseInputWrap: {
+    cleanFieldValueText: {
+      color: theme.colors.action.primary,
+      textAlign: "left",
+    },
+    cleanDoseInputWrap: {
       width: 140,
     },
-    doseInput: {
+    cleanDoseInput: {
       textAlign: "center",
       minHeight: 40,
     },
-    divider: {
+    cleanDivider: {
       height: 1,
       backgroundColor: theme.colors.border.secondary,
       width: "100%",
+      marginVertical: 4,
     },
-    noteFieldRow: {
-      gap: theme.spacing.xs,
+    cleanNoteRow: {
+      paddingVertical: 2,
     },
-    noteLabelRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    noteActionBtn: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 4,
-      paddingVertical: 4,
-      paddingHorizontal: 8,
-      borderRadius: theme.radius.sm,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    notePreviewBox: {
-      marginTop: 4,
+    notePreviewCleanBox: {
+      marginTop: 6,
       padding: theme.spacing.sm,
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.background.secondary,
@@ -1212,7 +1324,7 @@ const createStyles = (theme: AppTheme) =>
       right: 0,
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.lg,
+      paddingBottom: 24,
       backgroundColor: theme.colors.background.primary,
       borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,
@@ -1222,17 +1334,30 @@ const createStyles = (theme: AppTheme) =>
       width: "100%",
     },
     pendingActionGrid: {
-      gap: theme.spacing.xs,
-    },
-    primaryActionBtn: {
-      width: "100%",
-    },
-    secondaryActionRow: {
-      flexDirection: "row-reverse",
       gap: theme.spacing.sm,
     },
-    subActionBtn: {
+    topSecondaryActionRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      width: "100%",
+    },
+    halfWidthButton: {
       flex: 1,
+      minHeight: 44,
+      borderRadius: theme.radius.lg,
+    },
+    confirmTakeSuccessBtn: {
+      backgroundColor: "#16A34A",
+      borderColor: "#16A34A",
+      minHeight: 48,
+      borderRadius: theme.radius.xl,
+      ...theme.shadows.sm,
+    },
+    confirmTakeSuccessBtnText: {
+      color: "#FFFFFF",
+      fontWeight: "bold",
+      fontSize: 16,
     },
     modalOverlay: {
       flex: 1,

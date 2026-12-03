@@ -840,22 +840,13 @@ export function TodayScreen() {
                       key={`time-group-${group.timeKey}`}
                       style={styles.timeGroup}
                     >
-                      {/* Time Section Label with Clock Icon */}
+                      {/* Time Section Label without Icon */}
                       <View
                         style={styles.timeSectionHeader}
                         testID={`time-section-${group.timeKey}`}
                       >
-                        <AppIcon
-                          name={isGroupAlarmActive ? "BellRing" : "Clock"}
-                          size={15}
-                          color={
-                            isGroupDueOrPast
-                              ? theme.colors.status.error
-                              : theme.colors.text.secondary
-                          }
-                        />
                         <AppText
-                          variant="bodyMd"
+                          variant="labelMd"
                           weight="bold"
                           style={[
                             styles.timeLabelText,
@@ -866,13 +857,6 @@ export function TodayScreen() {
                         >
                           {group.timeLabel}
                         </AppText>
-                        {isGroupAlarmActive && (
-                          <AppIcon
-                            name="BellRing"
-                            size={15}
-                            color={theme.colors.status.error}
-                          />
-                        )}
                       </View>
 
                       {group.items.map((r) => {
@@ -944,9 +928,7 @@ export function TodayScreen() {
                                   styles.quickCircleBtn,
                                   isRowDone
                                     ? styles.quickCircleCompleted
-                                    : isItemDueOrPast
-                                      ? styles.quickCircleOverdue
-                                      : styles.quickCirclePending,
+                                    : styles.quickCirclePending,
                                   pressed &&
                                     !isRowDone && {
                                       opacity: 0.7,
@@ -960,8 +942,6 @@ export function TodayScreen() {
                                     size={20}
                                     color="#FFFFFF"
                                   />
-                                ) : isItemDueOrPast ? (
-                                  <View style={styles.quickCircleOverdueDot} />
                                 ) : null}
                               </Pressable>
                             )}
@@ -1366,13 +1346,12 @@ const createStyles = (theme: AppTheme) =>
     timeSectionHeader: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 6,
       marginBottom: theme.spacing.xs,
       marginTop: theme.spacing.sm,
       paddingHorizontal: 2,
     },
     timeLabelText: {
-      fontSize: 15,
+      fontSize: 13,
       color: theme.colors.text.secondary,
       fontWeight: "bold",
     },
@@ -1398,17 +1377,6 @@ const createStyles = (theme: AppTheme) =>
     quickCirclePending: {
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
-    },
-    quickCircleOverdue: {
-      borderColor: theme.colors.status.error,
-      backgroundColor: "rgba(220, 38, 38, 0.08)",
-      borderWidth: 2,
-    },
-    quickCircleOverdueDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: theme.colors.status.error,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,

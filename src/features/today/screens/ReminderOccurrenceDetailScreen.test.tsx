@@ -352,3 +352,67 @@ describe("Injectable medication site tracking", () => {
     expect(screen.getByText("نمای روبرو (جلو)")).toBeTruthy();
   });
 });
+
+describe("Timing label and semantic badges", () => {
+  let nowSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    nowSpy = jest.spyOn(Date, "now").mockReturnValue(new Date("2026-11-09T10:00:00Z").getTime());
+  });
+
+  afterEach(() => {
+    nowSpy.mockRestore();
+  });
+
+  it("renders 'الان مصرف کنید' badge when within -5m to +15m window", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-now",
+        status: "DUE",
+        due_at: "2026-11-09T10:05:00Z", // 5 min in future (within -5m window)
+        patient_id: "p1",
+        reminder: { entity: { custom_name: "متفورمین" } },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "occ-now" };
+
+    renderScreen();
+
+    expect(screen.getByText("الان مصرف کنید")).toBeTruthy();
+    expect(screen.getByText("متفورمین")).toBeTruthy();
+  });
+
+  it("renders elapsed time badge when overdue (> 15 min past)", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-overdue",
+        status: "DUE",
+        due_at: "2026-11-09T09:15:00Z", // 45 min in past
+        patient_id: "p1",
+        reminder: { entity: { custom_name: "آسپرین" } },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "occ-overdue" };
+
+    renderScreen();
+
+    expect(screen.getByText("۴۵ دقیقه گذشته")).toBeTruthy();
+  });
+
+  it("renders remaining time badge when scheduled for future (> 5 min before)", () => {
+    mockRemindersData = [
+      {
+        occurrence_id: "occ-future",
+        status: "DUE",
+        due_at: "2026-11-09T10:30:00Z", // 30 min in future
+        patient_id: "p1",
+        reminder: { entity: { custom_name: "لووتیروکسین" } },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "occ-future" };
+
+    renderScreen();
+
+    expect(screen.getByText("۳۰ دقیقه مانده")).toBeTruthy();
+  });
+});
