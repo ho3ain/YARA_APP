@@ -161,7 +161,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     header: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing["3xl"],
+      paddingVertical: theme.spacing.xxxl,
       gap: theme.spacing.sm,
     },
     brandMarkContainer: {
@@ -207,7 +207,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     footer: {
       alignItems: "center",
       paddingHorizontal: theme.spacing.lg,
-      paddingBottom: theme.spacing["3xl"],
+      paddingBottom: theme.spacing.xxxl,
       gap: theme.spacing.md,
     },
     footerLine: {

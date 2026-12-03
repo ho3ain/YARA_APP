@@ -119,6 +119,7 @@ let mockStreak: {
   data?: { currentStreak: number } | null;
   isPending?: boolean;
   isError?: boolean;
+  hasPatientContext?: boolean;
 } = {};
 let lastCompleteOptions: { onActionError?: (f: unknown, e: unknown) => void } =
   {};

@@ -73,6 +73,7 @@ function createStyles(theme: AppTheme) { return StyleSheet.create({
   scroll: { flex: 1 }, content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
   imageSpace: { height: theme.spacing["6xl"] }, titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs },
   medicationName: { color: theme.colors.text.tertiary, textAlign: "right" }, title: { color: theme.colors.text.primary, textAlign: "right" },
+  list: { gap: theme.spacing.sm },
     footer: {
       position: "absolute",
       left: 0,

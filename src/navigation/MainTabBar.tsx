@@ -37,7 +37,7 @@ import {
 /** Icon box, logical units. One size for every destination, in both states. */
 export const TAB_ICON_SIZE = 22;
 
-type TabBadge = { count?: number; symbol?: string };
+type TabBadge = { count?: number; symbol?: string; unreadA11y?: string };
 
 /**
  * MainTabBar — THE bottom navigation of the app.

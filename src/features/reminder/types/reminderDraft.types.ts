@@ -59,6 +59,7 @@ export type MeasurementDraftDetails = {
   unitCode: string;
   allowedUnitCodes?: string[];
   targetConfig?: Record<string, unknown>;
+  isCustom?: boolean;
 };
 
 export type ActivityDraftDetails = {

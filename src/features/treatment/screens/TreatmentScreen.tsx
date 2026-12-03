@@ -169,7 +169,7 @@ export function TreatmentHomeScreen() {
             local?.submission?.inventory?.remaining_count;
           const localThreshold =
             localManagement?.inventory?.refillThreshold ??
-            local?.draft?.inventory?.refillThreshold ??
+            local?.draft?.inventory?.lowStockThreshold ??
             local?.submission?.inventory?.refill_threshold ??
             0;
           return {
@@ -237,7 +237,7 @@ export function TreatmentHomeScreen() {
           record.submission?.inventory?.remaining_count;
         const localThreshold =
           management.inventory?.refillThreshold ??
-          record.draft?.inventory?.refillThreshold ??
+          record.draft?.inventory?.lowStockThreshold ??
           record.submission?.inventory?.refill_threshold ??
           0;
         return {

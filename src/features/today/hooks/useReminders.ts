@@ -1,8 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo } from "react";
-import { reminderApi, ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+import { reminderApi, type ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+export type { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import { useNetInfo } from "@react-native-community/netinfo";
+import type { SnoozeDurationMinutes } from "../components/ReminderSnoozeModal";
 
 import { v4 as uuidv4 } from "uuid";
 
@@ -682,12 +684,14 @@ export function useSnoozeOccurrence() {
     mutationFn: async ({
       id,
       minutes,
+      snoozeUntil: passedSnoozeUntil,
     }: {
       id: string;
       minutes: SnoozeDurationMinutes;
+      snoozeUntil?: Date;
     }) => {
       const now = new Date();
-      const snoozeUntil = new Date(now.getTime() + minutes * 60 * 1000);
+      const snoozeUntil = passedSnoozeUntil ?? new Date(now.getTime() + minutes * 60 * 1000);
       const payload = {
         override_time: snoozeUntil.toISOString(),
         note: `به تعویق افتاده (${minutes} دقیقه)`,

@@ -202,7 +202,6 @@ export function ReminderTimelineItem({
     item.override_dose ||
     item.reminder?.schedule_config?.quantity_per_dose ||
     localRecord?.submission?.schedule?.quantity_per_dose ||
-    localRecord?.draft?.schedule?.quantity_per_dose ||
     "1";
   const formattedDose = `${toPersianDigits(rawDose)} ${dosageUnit}`;
 

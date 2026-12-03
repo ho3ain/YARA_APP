@@ -63,6 +63,7 @@ import {
 import { useAuthStore } from "@/src/app/state/authStore";
 
 import {
+  ReminderOccurrence,
   useNotificationWindowSync,
   useTodayReminders,
   useReminderStreak,
@@ -424,7 +425,10 @@ export function TodayScreen() {
           0,
           matchingRecord.submission.inventory.remaining_count - doseQty,
         );
-        const unit = matchingRecord.submission.inventory.unit ?? "عدد";
+        const unit =
+          (matchingRecord?.draft as any)?.unitLabel ||
+          (matchingRecord?.draft as any)?.customUnit ||
+          "عدد";
         remainingText = `موجودی باقیمانده: ${toPersianDigits(rem)} ${unit}`;
       }
 
