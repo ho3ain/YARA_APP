@@ -49,8 +49,12 @@ import {
   type LocalMedicationReminderRecord,
 } from "@/src/features/reminder/local/localMedicationReminderStore";
 import {
+  getLocalMedicationManagement,
   parseDoseQuantity,
 } from "@/src/features/reminder/local/localMedicationManagement";
+import { usePatientMedications } from "@/src/features/treatment/hooks/useMedications";
+import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
 import {
   isLocalOccurrenceId,
@@ -79,7 +83,6 @@ import {
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
 import { celebrate } from "@/src/lib/celebration";
 import { useAuthStore } from "@/src/app/state/authStore";
-import { useAccountStore } from "@/src/app/state/accountStore";
 import Toast from "react-native-toast-message";
 
 const NOTE_MAX_LENGTH = 150;
@@ -184,20 +187,35 @@ export function ReminderOccurrenceDetailScreen() {
     [occurrenceId, isLocalId],
   );
 
+  const activePerson = useAccountStore((s) => s.activePerson);
   const ownerUserId = useAuthStore((state) => state.user?.user_id);
-  const localRecord = useLocalMedicationReminderStore((state) =>
-    state.records.find((record) => {
+  const allLocalRecords = useLocalMedicationReminderStore((state) => state.records);
+  const hydrateLocal = useLocalMedicationReminderStore((state) => state.hydrate);
+  const treatmentPlans = useTreatmentPlanStore((state) => state.plans);
+  const hydrateTreatmentPlans = useTreatmentPlanStore((state) => state.hydrate);
+
+  useEffect(() => {
+    if (typeof hydrateLocal === "function") {
+      void hydrateLocal();
+    }
+    if (typeof hydrateTreatmentPlans === "function") {
+      void hydrateTreatmentPlans();
+    }
+  }, [hydrateLocal, hydrateTreatmentPlans]);
+
+  const localRecord = useMemo(() => {
+    return allLocalRecords.find((record) => {
       if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId)
         return false;
       if (localOccurrence && record.localId === localOccurrence.localId)
         return true;
       return false;
-    }),
-  );
+    });
+  }, [allLocalRecords, ownerUserId, localOccurrence]);
 
   const patientId = localOccurrence
-    ? localRecord?.subjectPatientId ?? localRecord?.submission?.patientId
-    : route.params.patientId;
+    ? localRecord?.subjectPatientId ?? localRecord?.submission?.patientId ?? activePerson?.id
+    : route.params.patientId ?? activePerson?.id;
   const targetDateParam = localOccurrence
     ? [
         localOccurrence.dueAt.getFullYear(),
@@ -209,19 +227,34 @@ export function ReminderOccurrenceDetailScreen() {
   const { data: reminders } = useTodayReminders(patientId, targetDateParam);
   const occurrence = reminders?.find((r) => r.occurrence_id === occurrenceId);
 
-  const resolvedLocalRecord = useLocalMedicationReminderStore((state) => {
+  const { data: patientMedications } = usePatientMedications(patientId);
+
+  const resolvedLocalRecord = useMemo(() => {
     if (localRecord) return localRecord;
-    if (!occurrence) return undefined;
-    const entityId = occurrence.reminder?.entity_id ?? occurrence.reminder_id;
+    const entityId = occurrence?.reminder?.entity_id ?? occurrence?.reminder_id;
     const pmId =
-      occurrence.reminder?.patient_medication_id ??
-      occurrence.reminder?.entity?.patient_medication_id ??
-      occurrence.reminder?.metadata?.patient_medication_id;
-    return state.records.find((record) => {
-      if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId)
+      occurrence?.reminder?.patient_medication_id ??
+      occurrence?.reminder?.entity?.patient_medication_id ??
+      occurrence?.reminder?.metadata?.patient_medication_id;
+    const localRemId =
+      occurrence?.reminder?.metadata?.local_reminder_id ??
+      (occurrence?.reminder_id?.startsWith("local-")
+        ? occurrence.reminder_id.slice("local-".length)
+        : undefined);
+
+    return allLocalRecords.find((record) => {
+      if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId) {
         return false;
-      if (record.localId === entityId || record.server?.planId === entityId)
+      }
+      if (localOccurrence && record.localId === localOccurrence.localId) {
         return true;
+      }
+      if (localRemId && record.localId === localRemId) {
+        return true;
+      }
+      if (entityId && (record.localId === entityId || record.server?.planId === entityId)) {
+        return true;
+      }
       if (
         pmId &&
         (record.server?.patientMedicationId === pmId ||
@@ -229,83 +262,215 @@ export function ReminderOccurrenceDetailScreen() {
       ) {
         return true;
       }
+      if (
+        occurrence?.reminder?.title &&
+        record.medicationName &&
+        record.medicationName.trim().toLowerCase() === occurrence.reminder.title.trim().toLowerCase()
+      ) {
+        return true;
+      }
       return false;
     });
-  });
+  }, [localRecord, occurrence, allLocalRecords, ownerUserId, localOccurrence]);
+
+  const matchedPatientMedication = useMemo(() => {
+    if (!patientMedications?.length) return undefined;
+    const pmId =
+      occurrence?.reminder?.patient_medication_id ??
+      occurrence?.reminder?.entity?.patient_medication_id ??
+      occurrence?.reminder?.metadata?.patient_medication_id ??
+      resolvedLocalRecord?.server?.patientMedicationId;
+    if (pmId) {
+      const found = patientMedications.find((pm) => pm.patient_medication_id === pmId);
+      if (found) return found;
+    }
+    const searchName =
+      resolvedLocalRecord?.medicationName ??
+      occurrence?.reminder?.entity?.custom_name ??
+      occurrence?.reminder?.metadata?.medication_name ??
+      occurrence?.reminder?.title;
+    if (searchName) {
+      const trimmed = searchName.trim().toLowerCase();
+      const byName = patientMedications.find(
+        (pm) =>
+          pm.custom_name?.trim().toLowerCase() === trimmed ||
+          pm.medication?.name?.trim().toLowerCase() === trimmed ||
+          pm.medication?.name_fa?.trim().toLowerCase() === trimmed,
+      );
+      if (byName) return byName;
+    }
+    return undefined;
+  }, [patientMedications, occurrence, resolvedLocalRecord]);
+
+  const matchedTreatmentPlan = useMemo(() => {
+    if (!treatmentPlans?.length) return undefined;
+    const entityId = occurrence?.reminder?.entity_id ?? occurrence?.reminder_id;
+    if (entityId) {
+      const found = treatmentPlans.find((p) => p.id === entityId);
+      if (found) return found;
+    }
+    const searchName =
+      resolvedLocalRecord?.medicationName ??
+      occurrence?.reminder?.title ??
+      occurrence?.reminder?.metadata?.title;
+    if (searchName) {
+      const trimmed = searchName.trim().toLowerCase();
+      const found = treatmentPlans.find((p) => p.title?.trim().toLowerCase() === trimmed);
+      if (found) return found;
+    }
+    return undefined;
+  }, [treatmentPlans, occurrence, resolvedLocalRecord]);
+
+  const resolvedManagement = useMemo(() => {
+    if (!resolvedLocalRecord) return undefined;
+    return getLocalMedicationManagement(resolvedLocalRecord);
+  }, [resolvedLocalRecord]);
 
   const isSymptom = occurrence?.reminder?.entity_type === "symptom_plan";
 
-  const medicationName =
-    resolvedLocalRecord?.submission?.medication?.name_fa ||
-    resolvedLocalRecord?.draft?.brandName ||
-    resolvedLocalRecord?.draft?.genericName ||
-    occurrence?.reminder?.entity?.custom_name ||
-    occurrence?.reminder?.entity?.name ||
-    occurrence?.reminder?.entity?.medication?.name_fa ||
-    occurrence?.reminder?.entity?.medication?.name ||
-    occurrence?.reminder?.metadata?.custom_name ||
-    occurrence?.reminder?.metadata?.medication_name ||
-    occurrence?.reminder?.metadata?.title ||
-    occurrence?.reminder?.title ||
-    occurrence?.reminder?.custom_name ||
-    occurrence?.reminder?.display_name ||
-    "داروی تجویزی";
+  const medicationName = useMemo(() => {
+    const candidates = [
+      resolvedLocalRecord?.medicationName,
+      resolvedLocalRecord?.draft?.medication?.medicationName,
+      resolvedLocalRecord?.draft?.brandName,
+      resolvedLocalRecord?.submission?.patientMedication?.custom_name,
+      resolvedLocalRecord?.submission?.medication?.name_fa,
+      resolvedLocalRecord?.submission?.medication?.name,
+      matchedPatientMedication?.custom_name,
+      matchedPatientMedication?.medication?.name_fa,
+      matchedPatientMedication?.medication?.name,
+      occurrence?.reminder?.entity?.custom_name,
+      occurrence?.reminder?.entity?.medication?.name_fa,
+      occurrence?.reminder?.entity?.medication?.name,
+      occurrence?.reminder?.entity?.name,
+      occurrence?.reminder?.metadata?.custom_name,
+      occurrence?.reminder?.metadata?.medication_name,
+      occurrence?.reminder?.metadata?.displayName,
+      occurrence?.reminder?.metadata?.title,
+      occurrence?.reminder?.custom_name,
+      occurrence?.reminder?.display_name,
+      occurrence?.reminder?.title,
+      matchedTreatmentPlan?.title,
+      resolvedLocalRecord?.draft?.genericName,
+      resolvedLocalRecord?.genericName,
+    ];
+    const found = candidates.find(
+      (c) => typeof c === "string" && c.trim().length > 0 && c.trim() !== "دارو",
+    );
+    return found ? found.trim() : "داروی تجویزی";
+  }, [resolvedLocalRecord, matchedPatientMedication, occurrence, matchedTreatmentPlan]);
 
-  const genericName =
-    resolvedLocalRecord?.submission?.medication?.generic_name ||
-    resolvedLocalRecord?.draft?.genericName ||
-    occurrence?.reminder?.entity?.medication?.generic_name ||
-    occurrence?.reminder?.metadata?.generic_name ||
-    occurrence?.reminder?.subtitle;
+  const genericName = useMemo(() => {
+    const candidates = [
+      resolvedLocalRecord?.genericName,
+      resolvedLocalRecord?.draft?.genericName,
+      resolvedLocalRecord?.submission?.medication?.generic_name,
+      matchedPatientMedication?.medication?.generic_name,
+      occurrence?.reminder?.entity?.medication?.generic_name,
+      occurrence?.reminder?.metadata?.generic_name,
+      occurrence?.reminder?.subtitle,
+      matchedTreatmentPlan?.subtitle,
+    ];
+    const found = candidates.find(
+      (c) => typeof c === "string" && c.trim().length > 0,
+    );
+    return found ? found.trim() : undefined;
+  }, [resolvedLocalRecord, matchedPatientMedication, occurrence, matchedTreatmentPlan]);
 
-  const dosageForm =
-    resolvedLocalRecord?.submission?.medication?.dosage_form ||
-    resolvedLocalRecord?.draft?.dosageForm ||
-    occurrence?.reminder?.entity?.dosage_form ||
-    occurrence?.reminder?.metadata?.dosage_form ||
-    occurrence?.reminder?.entity?.medication?.dosage_form;
+  const dosageForm = useMemo(() => {
+    const candidates = [
+      resolvedLocalRecord?.draft?.medication?.dosageForm,
+      resolvedLocalRecord?.submission?.medication?.dosage_form,
+      resolvedLocalRecord?.draft?.dosageForm,
+      matchedPatientMedication?.medication?.dosage_form,
+      occurrence?.reminder?.entity?.dosage_form,
+      occurrence?.reminder?.metadata?.dosage_form,
+      occurrence?.reminder?.entity?.medication?.dosage_form,
+    ];
+    const found = candidates.find(
+      (c) => typeof c === "string" && c.trim().length > 0,
+    );
+    return found ? found.trim() : undefined;
+  }, [resolvedLocalRecord, matchedPatientMedication, occurrence]);
 
-  const isInjectable =
-    isInjectableMedication({
-      name: medicationName,
-      genericName: genericName,
-      dosageForm: dosageForm,
-    }) ||
-    isInjectableMedication(
-      dosageForm,
-      resolvedLocalRecord?.draft?.unitLabel ??
-        resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
-    ) ||
-    dosageForm === "قلم تزریقی" ||
-    dosageForm === "آمپول" ||
-    dosageForm === "ویال" ||
-    dosageForm === "INJECTION" ||
-    occurrence?.reminder?.entity?.dosage_form === "INJECTION" ||
-    occurrence?.reminder?.entity?.dosage_form === "قلم تزریقی" ||
-    occurrence?.reminder?.title?.toLowerCase().includes("injection") ||
-    occurrence?.reminder?.title?.includes("تزریق") ||
-    occurrence?.reminder?.title?.toLowerCase().includes("pen") ||
-    medicationName.toLowerCase().includes("injection") ||
-    medicationName.includes("تزریق") ||
-    medicationName.toLowerCase().includes("diavic") ||
-    medicationName.toLowerCase().includes("insulin") ||
-    medicationName.includes("انسولین");
+  const isInjectable = useMemo(() => {
+    return (
+      isInjectableMedication({
+        name: medicationName,
+        genericName: genericName,
+        dosageForm: dosageForm,
+      }) ||
+      isInjectableMedication(
+        dosageForm,
+        resolvedLocalRecord?.draft?.unitLabel ??
+          resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
+      ) ||
+      dosageForm === "قلم تزریقی" ||
+      dosageForm === "آمپول" ||
+      dosageForm === "ویال" ||
+      dosageForm === "INJECTION" ||
+      occurrence?.reminder?.entity?.dosage_form === "INJECTION" ||
+      occurrence?.reminder?.entity?.dosage_form === "قلم تزریقی" ||
+      occurrence?.reminder?.title?.toLowerCase().includes("injection") ||
+      occurrence?.reminder?.title?.includes("تزریق") ||
+      occurrence?.reminder?.title?.toLowerCase().includes("pen") ||
+      medicationName.toLowerCase().includes("injection") ||
+      medicationName.includes("تزریق") ||
+      medicationName.toLowerCase().includes("diavic") ||
+      medicationName.toLowerCase().includes("insulin") ||
+      medicationName.includes("انسولین")
+    );
+  }, [medicationName, genericName, dosageForm, resolvedLocalRecord, occurrence]);
 
-  const appearanceIcon =
-    resolvedLocalRecord?.submission?.appearance?.icon ||
-    resolvedLocalRecord?.draft?.appearance?.icon ||
-    occurrence?.reminder?.entity?.appearance?.icon ||
-    occurrence?.reminder?.metadata?.appearance?.icon ||
-    occurrence?.reminder?.schedule_config?.metadata?.appearance?.icon ||
-    (isInjectable ? "syringe" : "pill");
+  const appearanceIcon = useMemo(() => {
+    const candidates = [
+      resolvedManagement?.appearanceIcon,
+      resolvedLocalRecord?.submission?.patientMedication?.appearance_icon,
+      resolvedLocalRecord?.submission?.appearance?.icon,
+      resolvedLocalRecord?.draft?.appearance?.icon,
+      matchedPatientMedication?.appearance_icon,
+      occurrence?.reminder?.entity?.appearance_icon,
+      occurrence?.reminder?.metadata?.appearance_icon,
+      occurrence?.reminder?.schedule_config?.metadata?.appearance_icon,
+      occurrence?.reminder?.entity?.appearance?.icon,
+      occurrence?.reminder?.metadata?.appearance?.icon,
+      occurrence?.reminder?.schedule_config?.metadata?.appearance?.icon,
+    ];
+    const found = candidates.find(
+      (c) => typeof c === "string" && c.trim().length > 0,
+    );
+    if (found) return found.trim();
+    return isInjectable ? "Syringe" : "Pill";
+  }, [resolvedManagement, resolvedLocalRecord, matchedPatientMedication, occurrence, isInjectable]);
 
-  const appearanceColor =
-    resolvedLocalRecord?.submission?.appearance?.color ||
-    resolvedLocalRecord?.draft?.appearance?.color ||
-    occurrence?.reminder?.entity?.appearance?.color ||
-    occurrence?.reminder?.metadata?.appearance?.color ||
-    occurrence?.reminder?.schedule_config?.metadata?.appearance?.color ||
-    "coral";
+  const appearanceColor = useMemo(() => {
+    const candidates = [
+      resolvedManagement?.appearanceColor,
+      resolvedLocalRecord?.submission?.patientMedication?.appearance_color,
+      resolvedLocalRecord?.submission?.appearance?.color,
+      resolvedLocalRecord?.draft?.appearance?.color,
+      matchedPatientMedication?.appearance_color,
+      occurrence?.reminder?.entity?.appearance_color,
+      occurrence?.reminder?.metadata?.appearance_color,
+      occurrence?.reminder?.schedule_config?.metadata?.appearance_color,
+      occurrence?.reminder?.entity?.appearance?.color,
+      occurrence?.reminder?.metadata?.appearance?.color,
+      occurrence?.reminder?.schedule_config?.metadata?.appearance?.color,
+    ];
+    const found = candidates.find(
+      (c) => typeof c === "string" && c.trim().length > 0,
+    );
+    return found ? found.trim() : "mint";
+  }, [resolvedManagement, resolvedLocalRecord, matchedPatientMedication, occurrence]);
+
+  const intakeAdvice = useMemo(() => {
+    return (
+      resolvedManagement?.intakeAdvice ??
+      resolvedLocalRecord?.submission?.patientMedication?.intake_advice ??
+      matchedPatientMedication?.intake_advice ??
+      undefined
+    );
+  }, [resolvedManagement, resolvedLocalRecord, matchedPatientMedication]);
 
   const inventoryState = resolvedLocalRecord?.submission?.inventory
     ? {
@@ -631,7 +796,7 @@ export function ReminderOccurrenceDetailScreen() {
             <MedicationAppearanceGlyph
               icon={appearanceIcon}
               dosageForm={dosageForm}
-              size={22}
+              size={26}
               color={
                 appearanceColor
                   ? medicationAppearanceInk(theme, appearanceColor)
@@ -657,6 +822,11 @@ export function ReminderOccurrenceDetailScreen() {
             {genericName && genericName !== medicationName ? (
               <AppText variant="captionMd" color="secondary" align="right">
                 {genericName}
+              </AppText>
+            ) : null}
+            {intakeAdvice ? (
+              <AppText variant="captionSm" color="tertiary" align="right" style={{ marginTop: 2 }}>
+                {intakeAdvice}
               </AppText>
             ) : null}
           </View>
@@ -1241,9 +1411,9 @@ const createStyles = (theme: AppTheme) =>
       marginBottom: 12,
     },
     medicationGlyphCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       justifyContent: "center",
       alignItems: "center",
     },

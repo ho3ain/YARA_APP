@@ -407,4 +407,78 @@ describe("Timing label and semantic badges", () => {
 
     expect(screen.getByText("۳۰ دقیقه مانده")).toBeTruthy();
   });
+
+  it("renders custom medication name, generic name, and custom appearance icon from treatment", () => {
+    mockLocalRecords = [
+      {
+        localId: "rec-custom-1",
+        ownerUserId: "user-1",
+        subjectPatientId: "p1",
+        medicationName: "متفورمین ۵۰۰ میلی‌گرم",
+        genericName: "متفورمین هیدروکلراید",
+        management: {
+          appearanceIcon: "tablet_heart",
+          appearanceColor: "blue",
+          intakeAdvice: "همراه صبحانه",
+        },
+        draft: {
+          brandName: "متفورمین ۵۰۰ میلی‌گرم",
+          genericName: "متفورمین هیدروکلراید",
+          medication: {
+            medicationName: "متفورمین ۵۰۰ میلی‌گرم",
+            dosageForm: "TABLET",
+          },
+          appearance: {
+            icon: "tablet_heart",
+            color: "blue",
+          },
+        },
+        submission: {
+          patientId: "p1",
+          patientMedication: {
+            custom_name: "متفورمین ۵۰۰ میلی‌گرم",
+            appearance_icon: "tablet_heart",
+            appearance_color: "blue",
+            intake_advice: "همراه صبحانه",
+          },
+        },
+      } as any,
+    ];
+
+    mockRemindersData = [
+      {
+        occurrence_id: "local-rec-custom-1-1794218400000",
+        reminder_id: "local-rec-custom-1",
+        status: "DUE",
+        due_at: "2026-11-09T08:00:00Z",
+        patient_id: "p1",
+        reminder: {
+          entity_id: "plan-1",
+          entity: {
+            custom_name: "متفورمین ۵۰۰ میلی‌گرم",
+            appearance_icon: "tablet_heart",
+            appearance_color: "blue",
+          },
+          metadata: {
+            local_reminder_id: "rec-custom-1",
+            medication_name: "متفورمین ۵۰۰ میلی‌گرم",
+            appearance_icon: "tablet_heart",
+            appearance_color: "blue",
+          },
+        },
+      },
+    ];
+    mockRouteParams = { occurrenceId: "local-rec-custom-1-1794218400000" };
+
+    renderScreen();
+
+    expect(screen.getByText("متفورمین ۵۰۰ میلی‌گرم")).toBeTruthy();
+    expect(screen.getByText("متفورمین هیدروکلراید")).toBeTruthy();
+    expect(screen.getByText("همراه صبحانه")).toBeTruthy();
+    expect(
+      screen.getByTestId("medication-glyph-tablet_heart", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+  });
 });
