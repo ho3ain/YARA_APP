@@ -67,7 +67,10 @@ import {
   isInjectableMedication,
   type InjectionSite,
 } from "../types/injectionSite.types";
-import { InjectionSiteMap } from "../components/InjectionSiteMap";
+import {
+  InjectionSiteModal,
+  getInjectionSiteLabel,
+} from "../components/InjectionSiteModal";
 import { usePatientInjectionHistoryStore } from "../state/patientInjectionHistoryStore";
 import {
   ReminderSnoozeModal,
@@ -208,14 +211,15 @@ export function ReminderOccurrenceDetailScreen() {
 
   const resolvedLocalRecord = useLocalMedicationReminderStore((state) => {
     if (localRecord) return localRecord;
-    if (!ownerUserId || !occurrence) return undefined;
+    if (!occurrence) return undefined;
     const entityId = occurrence.reminder?.entity_id ?? occurrence.reminder_id;
     const pmId =
       occurrence.reminder?.patient_medication_id ??
       occurrence.reminder?.entity?.patient_medication_id ??
       occurrence.reminder?.metadata?.patient_medication_id;
     return state.records.find((record) => {
-      if (record.ownerUserId !== ownerUserId) return false;
+      if (ownerUserId && record.ownerUserId && record.ownerUserId !== ownerUserId)
+        return false;
       if (record.localId === entityId || record.server?.planId === entityId)
         return true;
       if (
@@ -232,25 +236,71 @@ export function ReminderOccurrenceDetailScreen() {
   const isSymptom = occurrence?.reminder?.entity_type === "symptom_plan";
 
   const medicationName =
-    resolvedLocalRecord?.submission?.medication?.name_fa ??
-    resolvedLocalRecord?.draft?.brandName ??
-    resolvedLocalRecord?.draft?.genericName ??
-    occurrence?.reminder?.entity?.custom_name ??
-    occurrence?.reminder?.title ??
+    resolvedLocalRecord?.submission?.medication?.name_fa ||
+    resolvedLocalRecord?.draft?.brandName ||
+    resolvedLocalRecord?.draft?.genericName ||
+    occurrence?.reminder?.entity?.custom_name ||
+    occurrence?.reminder?.entity?.name ||
+    occurrence?.reminder?.entity?.medication?.name_fa ||
+    occurrence?.reminder?.entity?.medication?.name ||
+    occurrence?.reminder?.metadata?.custom_name ||
+    occurrence?.reminder?.metadata?.medication_name ||
+    occurrence?.reminder?.metadata?.title ||
+    occurrence?.reminder?.title ||
+    occurrence?.reminder?.custom_name ||
+    occurrence?.reminder?.display_name ||
     "داروی تجویزی";
 
   const genericName =
-    resolvedLocalRecord?.submission?.medication?.generic_name ??
-    resolvedLocalRecord?.draft?.genericName ??
+    resolvedLocalRecord?.submission?.medication?.generic_name ||
+    resolvedLocalRecord?.draft?.genericName ||
+    occurrence?.reminder?.entity?.medication?.generic_name ||
+    occurrence?.reminder?.metadata?.generic_name ||
     occurrence?.reminder?.subtitle;
 
   const dosageForm =
-    resolvedLocalRecord?.submission?.medication?.dosage_form ??
-    resolvedLocalRecord?.draft?.dosageForm ??
-    occurrence?.reminder?.entity?.dosage_form ??
-    occurrence?.reminder?.metadata?.dosage_form;
-  const appearanceIcon = resolvedLocalRecord?.submission?.appearance?.icon;
-  const appearanceColor = resolvedLocalRecord?.submission?.appearance?.color;
+    resolvedLocalRecord?.submission?.medication?.dosage_form ||
+    resolvedLocalRecord?.draft?.dosageForm ||
+    occurrence?.reminder?.entity?.dosage_form ||
+    occurrence?.reminder?.metadata?.dosage_form ||
+    occurrence?.reminder?.entity?.medication?.dosage_form;
+
+  const isInjectable =
+    isInjectableMedication(
+      dosageForm,
+      resolvedLocalRecord?.draft?.unitLabel ??
+        resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
+    ) ||
+    dosageForm === "قلم تزریقی" ||
+    dosageForm === "آمپول" ||
+    dosageForm === "ویال" ||
+    dosageForm === "INJECTION" ||
+    occurrence?.reminder?.entity?.dosage_form === "INJECTION" ||
+    occurrence?.reminder?.entity?.dosage_form === "قلم تزریقی" ||
+    occurrence?.reminder?.title?.toLowerCase().includes("injection") ||
+    occurrence?.reminder?.title?.includes("تزریق") ||
+    occurrence?.reminder?.title?.toLowerCase().includes("pen") ||
+    medicationName.toLowerCase().includes("injection") ||
+    medicationName.includes("تزریق") ||
+    medicationName.toLowerCase().includes("diavic") ||
+    medicationName.toLowerCase().includes("insulin") ||
+    medicationName.includes("انسولین");
+
+  const appearanceIcon =
+    resolvedLocalRecord?.submission?.appearance?.icon ||
+    resolvedLocalRecord?.draft?.appearance?.icon ||
+    occurrence?.reminder?.entity?.appearance?.icon ||
+    occurrence?.reminder?.metadata?.appearance?.icon ||
+    occurrence?.reminder?.schedule_config?.metadata?.appearance?.icon ||
+    (isInjectable ? "syringe" : "pill");
+
+  const appearanceColor =
+    resolvedLocalRecord?.submission?.appearance?.color ||
+    resolvedLocalRecord?.draft?.appearance?.color ||
+    occurrence?.reminder?.entity?.appearance?.color ||
+    occurrence?.reminder?.metadata?.appearance?.color ||
+    occurrence?.reminder?.schedule_config?.metadata?.appearance?.color ||
+    "coral";
 
   const inventoryState = resolvedLocalRecord?.submission?.inventory
     ? {
@@ -268,6 +318,7 @@ export function ReminderOccurrenceDetailScreen() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [dosePickerVisible, setDosePickerVisible] = useState(false);
   const [noteModalVisible, setNoteModalVisible] = useState(false);
+  const [injectionSiteModalVisible, setInjectionSiteModalVisible] = useState(false);
   const [snoozeModalVisible, setSnoozeModalVisible] = useState(false);
   const [skipModalVisible, setSkipModalVisible] = useState(false);
   const [voidConfirmVisible, setVoidConfirmVisible] = useState(false);
@@ -277,18 +328,6 @@ export function ReminderOccurrenceDetailScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const clockFormat = useSettingsStore((s) => s.clockFormat);
-  const isInjectable =
-    isInjectableMedication(
-      dosageForm,
-      resolvedLocalRecord?.draft?.unitLabel ??
-        resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
-    ) ||
-    dosageForm === "قلم تزریقی" ||
-    dosageForm === "آمپول" ||
-    dosageForm === "ویال" ||
-    dosageForm === "INJECTION" ||
-    medicationName.includes("انسولین") ||
-    medicationName.includes("تزریق");
 
   const completeMutation = useCompleteOccurrence();
   const skipMutation = useSkipOccurrence();
@@ -376,7 +415,7 @@ export function ReminderOccurrenceDetailScreen() {
       if (isInjectable && selectedSiteId && recordInjection) {
         await recordInjection({
           patientId: occurrence.patient_id || patientId || "self",
-          siteId: selectedSiteId,
+          siteId: selectedSiteId as any,
           medicationName,
           injectedAt: new Date().toISOString(),
           occurrenceId: occurrence.occurrence_id,
@@ -584,7 +623,7 @@ export function ReminderOccurrenceDetailScreen() {
           </View>
         </View>
 
-        {/* 4. Action Chips Row (Dose Chip + Note Chip) for pending intake */}
+        {/* 4. Action Chips Row (Dose Chip + Note Chip + Injection Site Chip) */}
         {!isCompleted ? (
           <View style={styles.chipsRow}>
             {/* Dose Chip */}
@@ -609,6 +648,29 @@ export function ReminderOccurrenceDetailScreen() {
                 {note ? note : "+ یادداشت"}
               </AppText>
             </Pressable>
+
+            {/* Injection Site Chip */}
+            {isInjectable ? (
+              <Pressable
+                onPress={() => setInjectionSiteModalVisible(true)}
+                style={selectedSiteId ? styles.dosePillChip : styles.noteDashedChip}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  selectedSiteId
+                    ? `محل تزریق: ${getInjectionSiteLabel(selectedSiteId)}`
+                    : "انتخاب محل تزریق"
+                }
+              >
+                {selectedSiteId ? (
+                  <AppIcon name="Check" size={14} color="#00C48C" />
+                ) : null}
+                <AppText style={selectedSiteId ? styles.dosePillText : styles.noteDashedText}>
+                  {selectedSiteId
+                    ? `${getInjectionSiteLabel(selectedSiteId)}`
+                    : "+ محل تزریق"}
+                </AppText>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           /* For Completed / Edit Screen */
@@ -622,6 +684,18 @@ export function ReminderOccurrenceDetailScreen() {
                 <AppIcon name="Pencil" size={14} color="#1F2937" />
                 <AppText style={styles.dosePillText}>{dose || "۱ عدد"}</AppText>
               </Pressable>
+
+              {isInjectable && selectedSiteId ? (
+                <Pressable
+                  onPress={() => !isPastDay && setInjectionSiteModalVisible(true)}
+                  style={[styles.dosePillChip, { marginRight: 8 }]}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.dosePillText}>
+                    {`محل: ${getInjectionSiteLabel(selectedSiteId)}`}
+                  </AppText>
+                </Pressable>
+              ) : null}
             </View>
 
             {/* Note Card in Edit View */}
@@ -671,28 +745,7 @@ export function ReminderOccurrenceDetailScreen() {
           />
         ) : null}
 
-        {/* 6. Injection Site Map if applicable */}
-        {isInjectable ? (
-          <View style={styles.injectionSection}>
-            <AppText
-              variant="captionMd"
-              weight="bold"
-              color="secondary"
-              align="right"
-              style={styles.injectionSectionTitle}
-            >
-              محل تزریق (نقشهٔ اشتراکی بیمار)
-            </AppText>
-            <InjectionSiteMap
-              selectedSiteId={selectedSiteId}
-              onSelectSite={(siteId: any) => setSelectedSiteId(typeof siteId === "string" ? siteId : siteId?.id)}
-              patientId={occurrence?.patient_id || patientId}
-              readOnly={isCompleted}
-            />
-          </View>
-        ) : null}
-
-        {/* 7. Field Rows */}
+        {/* 6. Field Rows */}
         <View style={styles.fieldRowsContainer}>
           {/* Status Row (only in Edit/Completed mode) */}
           {isCompleted && (
@@ -832,6 +885,14 @@ export function ReminderOccurrenceDetailScreen() {
         </View>
       )}
 
+      {/* Injection Site Selection Modal */}
+      <InjectionSiteModal
+        visible={injectionSiteModalVisible}
+        selectedSiteId={selectedSiteId}
+        onClose={() => setInjectionSiteModalVisible(false)}
+        onSave={(siteId) => setSelectedSiteId(siteId)}
+      />
+
       {/* Dose Picker Modal */}
       <ReminderDosePickerModal
         visible={dosePickerVisible}
@@ -894,32 +955,37 @@ export function ReminderOccurrenceDetailScreen() {
             style={styles.noteModalCard}
             onPress={(e) => e.stopPropagation()}
           >
-            <AppText variant="headingSm" weight="bold" color="primary" align="right">
-              یادداشت مصرف دارو
-            </AppText>
-            <AppText variant="captionMd" color="secondary" align="right" style={styles.modalSubtitle}>
-              یادداشت خود را وارد کنید (حداکثر ۱۵۰ نویسه):
+            <AppText variant="headingSm" weight="bold" color="primary" align="right" style={styles.noteModalTitle}>
+              افزودن یادداشت شخصی
             </AppText>
 
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="مثال: همراه با غذا مصرف شود..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              value={tempNote}
-              onChangeText={setTempNote}
-              multiline
-              maxLength={NOTE_MAX_LENGTH}
-              autoFocus
-              textAlign="right"
-            />
+            <View style={styles.noteInnerBox}>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="می‌توانید یادداشت شخصی خود را در اینجا وارد کنید."
+                placeholderTextColor={theme.colors.text.tertiary}
+                value={tempNote}
+                onChangeText={setTempNote}
+                multiline
+                maxLength={NOTE_MAX_LENGTH}
+                autoFocus
+                textAlign="right"
+              />
 
-            <View style={styles.charCountRow}>
-              <AppText variant="captionSm" color="tertiary">
-                {`${toPersianDigits(tempNote.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
-              </AppText>
+              <View style={styles.noteInnerFooter}>
+                <View style={styles.editNoteHelperWrap}>
+                  <AppIcon name="Info" size={13} color={theme.colors.text.tertiary} />
+                  <AppText variant="captionSm" color="tertiary">
+                    مشاهده یادداشت‌ها در روند و گزارش سلامت
+                  </AppText>
+                </View>
+                <AppText variant="captionSm" color="tertiary">
+                  {`${toPersianDigits(tempNote.length)}/${toPersianDigits(NOTE_MAX_LENGTH)}`}
+                </AppText>
+              </View>
             </View>
 
-            {/* Right-aligned Text Action Buttons (Cancel in red, Confirm in primary) */}
+            {/* Bottom Actions Row */}
             <View style={styles.modalActionRow}>
               <Pressable
                 onPress={() => setNoteModalVisible(false)}
@@ -1034,7 +1100,7 @@ export function ReminderOccurrenceDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="انصراف"
               >
-                <AppText variant="bodyMd" weight="bold" color="secondary">
+                <AppText variant="bodyMd" weight="bold" style={styles.modalCancelText}>
                   انصراف
                 </AppText>
               </Pressable>
@@ -1045,7 +1111,7 @@ export function ReminderOccurrenceDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="لغو ثبت"
               >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalCancelText}>
+                <AppText variant="bodyMd" weight="bold" style={styles.modalConfirmText}>
                   لغو ثبت
                 </AppText>
               </Pressable>
@@ -1171,6 +1237,7 @@ const createStyles = (theme: AppTheme) =>
     /* Completed View Elements */
     completedDoseRow: {
       flexDirection: "row-reverse",
+      alignItems: "center",
       marginBottom: 12,
     },
     editNoteCard: {
@@ -1200,13 +1267,6 @@ const createStyles = (theme: AppTheme) =>
 
     symptomCtaBtn: {
       marginBottom: 16,
-    },
-
-    injectionSection: {
-      marginBottom: 16,
-    },
-    injectionSectionTitle: {
-      marginBottom: 8,
     },
 
     /* Field Rows */
@@ -1320,21 +1380,35 @@ const createStyles = (theme: AppTheme) =>
       shadowRadius: 16,
       elevation: 8,
     },
+    noteModalTitle: {
+      marginBottom: 12,
+    },
+    noteInnerBox: {
+      borderWidth: 1,
+      borderColor: "#E5E7EB",
+      borderRadius: 14,
+      padding: 12,
+      backgroundColor: "#FAFAFA",
+    },
     modalSubtitle: {
       marginTop: 4,
       marginBottom: 12,
     },
     modalTextInput: {
-      minHeight: 90,
-      maxHeight: 140,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      borderRadius: 12,
-      padding: theme.spacing.md,
+      minHeight: 80,
+      maxHeight: 130,
       fontSize: 14,
       color: theme.colors.text.primary,
-      backgroundColor: theme.colors.background.secondary,
       textAlignVertical: "top",
+    },
+    noteInnerFooter: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 8,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: "#F3F4F6",
     },
     charCountRow: {
       flexDirection: "row-reverse",
@@ -1345,17 +1419,21 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       justifyContent: "flex-start",
       gap: theme.spacing.lg,
-      marginTop: theme.spacing.sm,
+      marginTop: theme.spacing.md,
     },
     modalTextBtn: {
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xs,
     },
     modalCancelText: {
-      color: theme.colors.status.error,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
     modalConfirmText: {
-      color: theme.colors.action.primary,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
     statusOptionsList: {
       marginTop: 12,

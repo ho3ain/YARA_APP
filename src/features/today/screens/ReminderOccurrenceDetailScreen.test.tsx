@@ -192,7 +192,7 @@ it("shows 3 buttons for future upcoming task (confirm early, reschedule, skip)",
 it("confirms and takes dose via complete contract with dose and note", () => {
   renderScreen();
   fireEvent.press(screen.getByLabelText("افزودن یادداشت"));
-  const input = screen.getByPlaceholderText("مثال: همراه با غذا مصرف شود...");
+  const input = screen.getByPlaceholderText("می‌توانید یادداشت شخصی خود را در اینجا وارد کنید.");
   fireEvent.changeText(input, "با شام خوردم");
   fireEvent.press(screen.getByLabelText("تأیید"));
 
@@ -264,10 +264,10 @@ it("the note counter uses Persian digits and blocks beyond 150 chars", () => {
   ];
   renderScreen();
   fireEvent.press(screen.getByLabelText("افزودن یادداشت"));
-  const input = screen.getByPlaceholderText("مثال: همراه با غذا مصرف شود...");
-  expect(screen.getByText(/۰ \/ ۱۵۰/)).toBeTruthy();
+  const input = screen.getByPlaceholderText("می‌توانید یادداشت شخصی خود را در اینجا وارد کنید.");
+  expect(screen.getByText(/۰\/۱۵۰/)).toBeTruthy();
   fireEvent.changeText(input, "تست");
-  expect(screen.getByText(/۳ \/ ۱۵۰/)).toBeTruthy();
+  expect(screen.getByText(/۳\/۱۵۰/)).toBeTruthy();
 });
 
 describe("Mood & Symptoms occurrence entry", () => {
@@ -303,7 +303,7 @@ describe("Mood & Symptoms occurrence entry", () => {
 });
 
 describe("Injectable medication site tracking", () => {
-  it("renders injection site map for injectable medication and records site selection on confirm", () => {
+  it("renders injection site chip for injectable medication and opens modal", () => {
     mockRemindersData = [
       {
         occurrence_id: "occ-insulin-1",
@@ -319,8 +319,12 @@ describe("Injectable medication site tracking", () => {
 
     renderScreen();
 
-    expect(screen.getByText("محل تزریق (نقشهٔ اشتراکی بیمار)")).toBeTruthy();
-    expect(screen.getByText("نمای روبرو (جلو)")).toBeTruthy();
+    expect(screen.getByText("انسولین لانتوس")).toBeTruthy();
+    expect(screen.getByText("+ محل تزریق")).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("انتخاب محل تزریق"));
+    expect(screen.getByLabelText("پاک کردن")).toBeTruthy();
+    expect(screen.getByLabelText("ذخیره")).toBeTruthy();
   });
 });
 

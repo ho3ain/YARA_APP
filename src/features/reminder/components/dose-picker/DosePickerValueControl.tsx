@@ -37,6 +37,7 @@ export function DosePickerValueControl({
           onPress={onPressDecrement}
           disabled={disableDecrement}
           accessibilityRole="button"
+          accessibilityLabel="کاهش دوز"
           style={({ pressed }) => [
             styles.iconButton,
             disableDecrement && styles.iconButtonDisabled,
@@ -45,35 +46,39 @@ export function DosePickerValueControl({
         >
           <AppIcon
             name="Minus"
-            size={theme.icons.md}
-            color={
-              disableDecrement
-                ? theme.colors.text.disabled
-                : theme.colors.text.primary
-            }
+            size={22}
+            color="#FFFFFF"
           />
         </Pressable>
 
-        <View style={styles.inputContainer}>
-          <TextInput
-            value={valueText}
-            onChangeText={onChangeText}
-            onBlur={onBlur}
-            keyboardType="number-pad"
-            maxLength={3}
-            style={styles.input}
-            textAlign="center"
-          />
+        <View style={styles.inputWrapper}>
+          <View style={styles.inputContainer}>
+            <TextInput
+              value={valueText}
+              onChangeText={onChangeText}
+              onBlur={onBlur}
+              keyboardType="number-pad"
+              maxLength={3}
+              style={styles.input}
+              textAlign="center"
+              autoFocus
+              selectTextOnFocus
+            />
+            <View style={styles.accentUnderline} />
+          </View>
 
-          <AppText variant="bodySm" color="tertiary" style={styles.unitText}>
-            {unitLabel || "-"}
-          </AppText>
+          {unitLabel ? (
+            <AppText variant="captionMd" color="secondary" style={styles.unitText}>
+              {unitLabel}
+            </AppText>
+          ) : null}
         </View>
 
         <Pressable
           onPress={onPressIncrement}
           disabled={disableIncrement}
           accessibilityRole="button"
+          accessibilityLabel="افزایش دوز"
           style={({ pressed }) => [
             styles.iconButton,
             disableIncrement && styles.iconButtonDisabled,
@@ -82,12 +87,8 @@ export function DosePickerValueControl({
         >
           <AppIcon
             name="Plus"
-            size={theme.icons.md}
-            color={
-              disableIncrement
-                ? theme.colors.text.disabled
-                : theme.colors.text.primary
-            }
+            size={22}
+            color="#FFFFFF"
           />
         </Pressable>
       </View>
@@ -99,8 +100,7 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       alignItems: "center",
-      marginBottom: theme.spacing.md,
-      marginTop: theme.spacing.xs,
+      marginVertical: theme.spacing.sm,
     },
 
     controlRow: {
@@ -108,52 +108,69 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: theme.spacing.md,
+      gap: theme.spacing.lg,
     },
 
     iconButton: {
       width: 44,
       height: 44,
-      borderRadius: theme.radius.full,
+      borderRadius: 22,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
+      backgroundColor: "#FF9E80",
+      shadowColor: "#FF9E80",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.2,
+      shadowRadius: 4,
+      elevation: 2,
     },
 
     iconButtonDisabled: {
-      opacity: 0.5,
+      opacity: 0.4,
+    },
+
+    inputWrapper: {
+      alignItems: "center",
+      minWidth: 120,
     },
 
     inputContainer: {
-      minWidth: 96,
-      minHeight: 84,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
+      width: 120,
+      height: 60,
+      borderRadius: 12,
+      backgroundColor: "#F8F9FA",
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: 6,
+      position: "relative",
+      overflow: "hidden",
     },
 
     input: {
-      minWidth: 60,
-      fontSize: 26,
-      fontWeight: "bold",
+      width: "100%",
+      fontSize: 28,
+      fontWeight: "700",
       color: theme.colors.text.primary,
-      paddingVertical: 2,
+      textAlign: "center",
+      paddingVertical: 0,
+    },
+
+    accentUnderline: {
+      position: "absolute",
+      bottom: 0,
+      left: 16,
+      right: 16,
+      height: 2.5,
+      backgroundColor: "#FF7A59",
+      borderRadius: 2,
     },
 
     unitText: {
-      marginTop: 2,
+      marginTop: 8,
       textAlign: "center",
     },
 
     pressed: {
-      opacity: theme.motion.pressed.opacity,
-      transform: [{ scale: theme.motion.pressed.scale }],
+      opacity: 0.85,
+      transform: [{ scale: 0.95 }],
     },
   });

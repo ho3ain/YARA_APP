@@ -9,7 +9,6 @@ import {
 
 import { Dialog } from "@/src/components/ui/Dialog";
 import { AppText } from "@/src/components/ui/AppText";
-import { fontWeights } from "@/src/constants/typography";
 
 import {
   clampDoseValue,
@@ -103,8 +102,13 @@ export function ReminderDosePickerModal({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.dialogBody}>
-          <View style={styles.content}>
+          <View style={styles.header}>
+            <AppText variant="headingSm" weight="bold" align="right" style={styles.title}>
+              مقدار مصرف
+            </AppText>
+          </View>
 
+          <View style={styles.content}>
             <DosePickerValueControl
               valueText={valueText}
               unitLabel={unitLabel}
@@ -138,11 +142,11 @@ export function ReminderDosePickerModal({
               onPress={onCancel}
               accessibilityRole="button"
               accessibilityLabel="لغو"
-              hitSlop={theme.accessibility.hitSlop}
+              hitSlop={8}
               style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
             >
-              <AppText variant="labelLg" weight="bold" style={styles.cancelText}>
-                انصراف
+              <AppText variant="bodyMd" weight="bold" style={styles.cancelText}>
+                لغو
               </AppText>
             </Pressable>
 
@@ -157,10 +161,10 @@ export function ReminderDosePickerModal({
               }}
               accessibilityRole="button"
               accessibilityLabel="تأیید"
-              hitSlop={theme.accessibility.hitSlop}
+              hitSlop={8}
               style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
             >
-              <AppText variant="labelLg" weight="bold" style={styles.confirmText}>
+              <AppText variant="bodyMd" weight="bold" style={styles.confirmText}>
                 تأیید
               </AppText>
             </Pressable>
@@ -174,11 +178,12 @@ export function ReminderDosePickerModal({
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     dialogBody: {
-      padding: theme.spacing.sm,
+      padding: theme.spacing.md,
     },
 
     content: {
       gap: theme.spacing.sm,
+      marginVertical: theme.spacing.sm,
     },
 
     header: {
@@ -188,36 +193,37 @@ const createStyles = (theme: AppTheme) =>
 
     title: {
       color: theme.colors.text.primary,
-      fontSize: theme.typography.heading.lg.fontSize,
-      marginHorizontal: theme.spacing.md,
+      fontSize: 18,
+      fontWeight: "700",
     },
 
     footer: {
       flexDirection: "row-reverse",
       justifyContent: "flex-start",
       alignItems: "center",
-      gap: theme.spacing.sm,
-      marginTop: theme.spacing.xs,
+      gap: theme.spacing.lg,
+      marginTop: theme.spacing.md,
       paddingHorizontal: theme.spacing.xs,
-      width: "100%",
     },
 
     textBtn: {
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      alignItems: "center",
-      justifyContent: "center",
+      paddingVertical: 6,
+      paddingHorizontal: 8,
     },
 
     cancelText: {
-      color: theme.colors.status.error,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
 
     confirmText: {
-      color: theme.colors.action.primary,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
 
     pressed: {
-      opacity: theme.motion.pressed.opacity,
+      opacity: 0.6,
     },
   });

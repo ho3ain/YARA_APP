@@ -14,18 +14,26 @@ type Props = {
   onConfirm: () => void;
 };
 
-/**
- * Dialog actions: keyboard/clock toggle, cancel, confirm.
- *
- * Cancel never emits a value — a half-changed schedule is worse than the old
- * one, and the backdrop/Android-back path behaves exactly the same way.
- */
 export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.container}>
+      <Pressable
+        onPress={onToggleMode}
+        accessibilityRole="button"
+        accessibilityLabel={mode === "clock" ? "تغییر به ورودی متنی" : "تغییر به صفحهٔ ساعت"}
+        hitSlop={6}
+        style={({ pressed }) => [styles.modeButton, pressed && styles.pressed]}
+      >
+        <AppIcon
+          name={mode === "clock" ? "Keyboard" : "Clock"}
+          size={20}
+          color={theme.colors.text.primary}
+        />
+      </Pressable>
+
       <View style={styles.actions}>
         <Pressable
           onPress={onCancel}
@@ -34,8 +42,8 @@ export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Pr
           hitSlop={8}
           style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
         >
-          <AppText variant="labelLg" weight="bold" style={styles.cancelText}>
-            انصراف
+          <AppText variant="bodyMd" weight="bold" style={styles.cancelText}>
+            لغو
           </AppText>
         </Pressable>
 
@@ -46,25 +54,11 @@ export function TimePickerFooter({ mode, onToggleMode, onCancel, onConfirm }: Pr
           hitSlop={8}
           style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
         >
-          <AppText variant="labelLg" weight="bold" style={styles.confirmText}>
+          <AppText variant="bodyMd" weight="bold" style={styles.confirmText}>
             تأیید
           </AppText>
         </Pressable>
       </View>
-
-      <Pressable
-        onPress={onToggleMode}
-        accessibilityRole="button"
-        accessibilityLabel={mode === "clock" ? "تغییر به ورودی متنی" : "تغییر به صفحهٔ ساعت"}
-        hitSlop={6}
-        style={({ pressed }) => [styles.modeButton, pressed && styles.pressed]}
-      >
-        <AppIcon
-          name={mode === "clock" ? "Keyboard" : "Clock"}
-          size={theme.icons.md}
-          color={theme.colors.text.primary}
-        />
-      </Pressable>
     </View>
   );
 }
@@ -75,42 +69,43 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      marginTop: theme.spacing.sm,
-      gap: theme.spacing.md,
+      marginTop: theme.spacing.md,
       width: "100%",
     },
 
     modeButton: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.full,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.colors.background.primary,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
+      backgroundColor: "transparent",
     },
 
     actions: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      gap: theme.spacing.lg,
     },
 
     textBtn: {
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      alignItems: "center",
-      justifyContent: "center",
+      paddingVertical: 6,
+      paddingHorizontal: 8,
     },
 
     cancelText: {
-      color: theme.colors.status.error,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
 
     confirmText: {
-      color: theme.colors.action.primary,
+      color: "#8D3B2E",
+      fontSize: 15,
+      fontWeight: "700",
     },
 
-    pressed: { opacity: theme.motion.pressed.opacity },
+    pressed: {
+      opacity: 0.6,
+    },
   });
