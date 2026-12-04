@@ -400,6 +400,15 @@ export function TreatmentHomeScreen() {
     [navigation],
   );
 
+  const openSymptomDetail = useCallback(
+    (id: string) => {
+      navigation.navigate(Routes.Treatment.SymptomDetail, {
+        itemId: id,
+      });
+    },
+    [navigation],
+  );
+
   const measurementRows = useMemo(() => {
     const plans = treatmentPlans.filter(
       (p) =>
@@ -552,8 +561,8 @@ export function TreatmentHomeScreen() {
                           title={row.title}
                           scheduleLabel={row.scheduleLabel ?? "روزانه"}
                           iconName="Smile"
-                          onPress={() => goToSectionAdd("mood")}
-                          onPressReminder={() => goToSectionAdd("mood")}
+                          onPress={() => openSymptomDetail(row.id)}
+                          onPressReminder={() => openSymptomDetail(row.id)}
                           testID={`treatment-mood-${row.id}`}
                         />
                       ))}

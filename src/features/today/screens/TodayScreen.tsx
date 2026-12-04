@@ -373,6 +373,7 @@ export function TodayScreen() {
       }
       navigation.navigate(Routes.Today.ReminderDetail, {
         occurrenceId: r.occurrence_id,
+        patientId: r.patient_id,
         localDate: dateParam,
       });
     },

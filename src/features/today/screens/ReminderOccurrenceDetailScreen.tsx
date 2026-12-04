@@ -266,6 +266,11 @@ export function ReminderOccurrenceDetailScreen() {
     occurrence?.reminder?.entity?.medication?.dosage_form;
 
   const isInjectable =
+    isInjectableMedication({
+      name: medicationName,
+      genericName: genericName,
+      dosageForm: dosageForm,
+    }) ||
     isInjectableMedication(
       dosageForm,
       resolvedLocalRecord?.draft?.unitLabel ??
@@ -328,6 +333,29 @@ export function ReminderOccurrenceDetailScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const clockFormat = useSettingsStore((s) => s.clockFormat);
+
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.4,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim]);
 
   const completeMutation = useCompleteOccurrence();
   const skipMutation = useSkipOccurrence();
@@ -567,9 +595,20 @@ export function ReminderOccurrenceDetailScreen() {
             <View
               style={[
                 styles.timingBadge,
-                { backgroundColor: timingBadge.backgroundColor },
+                {
+                  backgroundColor: timingBadge.backgroundColor,
+                  shadowColor: timingBadge.backgroundColor,
+                },
               ]}
             >
+              <Animated.View
+                style={[
+                  styles.timingPulsingDot,
+                  {
+                    transform: [{ scale: pulseAnim }],
+                  },
+                ]}
+              />
               <AppText variant="captionSm" weight="bold" style={styles.timingBadgeText}>
                 {timingBadge.text}
               </AppText>
@@ -1162,16 +1201,35 @@ const createStyles = (theme: AppTheme) =>
 
     timingBadgeWrap: {
       flexDirection: "row-reverse",
-      marginBottom: 8,
+      marginBottom: 10,
     },
     timingBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 6,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 14,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 5,
+      elevation: 3,
+    },
+    timingPulsingDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 3.5,
+      backgroundColor: "#FFFFFF",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.2,
+      shadowRadius: 2,
+      elevation: 2,
     },
     timingBadgeText: {
       color: "#FFFFFF",
-      fontSize: 11,
+      fontSize: 12,
+      fontWeight: "700",
     },
 
     /* Medication Title Row */

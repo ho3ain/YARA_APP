@@ -216,6 +216,7 @@ export const Routes = {
     SelectSymptom: "Treatment.SelectSymptom",
     SymptomRecipient: "Treatment.SymptomRecipient",
     SymptomEntry: "Treatment.SymptomEntry",
+    SymptomDetail: "Treatment.SymptomDetail",
   },
 
   Reminder: {

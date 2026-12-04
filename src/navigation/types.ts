@@ -247,6 +247,10 @@ export type TreatmentStackParamList = {
 
   [Routes.Treatment.SymptomEntry]: SymptomEntryRouteParams | undefined;
 
+  [Routes.Treatment.SymptomDetail]: {
+    itemId: string;
+  };
+
   /**
    * Reminder Flow Entry
    * بعد از انتخاب medication و recipient
