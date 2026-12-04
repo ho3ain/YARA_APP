@@ -29,6 +29,8 @@ import {
 import { ReminderTimePickerModal } from "@/src/features/reminder/components/time-picker/ReminderTimePickerModal";
 import { ReminderSnoozeModal } from "@/src/features/today/components/ReminderSnoozeModal";
 import { ReminderSkipModal } from "@/src/features/today/components/ReminderSkipModal";
+import { SmoothWheelColumn } from "@/src/features/today/components/SmoothWheelColumn";
+import { OccurrenceNoteModal } from "@/src/features/today/components/OccurrenceNoteModal";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
 import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 import { activityCategoryIcon } from "@/src/features/treatment/utils/catalogSearchPresentation";
@@ -83,6 +85,18 @@ export function ActivityEntryScreen() {
     return 1;
   }, [metadata, rawUnit, title]);
 
+  const step = useMemo(() => {
+    if (rawUnit.includes("قدم") || title.includes("قدم") || title.includes("پیاده")) return 100;
+    if (rawUnit.includes("دقیقه") || title.includes("ورزش") || title.includes("تمرین")) return 5;
+    return 1;
+  }, [rawUnit, title]);
+
+  const maxVal = useMemo(() => {
+    if (rawUnit.includes("قدم") || title.includes("قدم")) return 50000;
+    if (rawUnit.includes("دقیقه")) return 300;
+    return 1000;
+  }, [rawUnit, title]);
+
   const [numericValue, setNumericValue] = useState<number>(initialNumeric);
   const [note, setNote] = useState(occurrence?.note || "");
   const [draftNote, setDraftNote] = useState("");
@@ -122,12 +136,6 @@ export function ActivityEntryScreen() {
     const period = isPM ? "بعدازظهر" : "قبل‌ازظهر";
     return `${toPersianDigits(hour12)}:${toPersianDigits(minuteStr)} ${period}`;
   }, [timeValue]);
-
-  const step = useMemo(() => {
-    if (rawUnit.includes("قدم") || title.includes("قدم")) return 500;
-    if (rawUnit.includes("دقیقه")) return 5;
-    return 1;
-  }, [rawUnit, title]);
 
   const handleSave = async () => {
     setSaveError(null);
@@ -245,41 +253,16 @@ export function ActivityEntryScreen() {
           {/* Value Picker / Checkmark Area */}
           {!isCompletionOnly ? (
             <View style={styles.wheelSectionWrapper}>
-              <View style={styles.highlightBar} />
               <View style={styles.wheelsRowSingle}>
-                {/* Previous Number */}
-                <Pressable
-                  onPress={() => {
-                    setNumericValue((v) => Math.max(0, v - step));
-                    haptics.selection();
-                  }}
-                  style={styles.numberSlot}
-                >
-                  <AppText style={styles.mutedNumberText}>
-                    {numericValue - step >= 0 ? numericValue - step : ""}
-                  </AppText>
-                </Pressable>
-
-                {/* Selected Number */}
-                <View style={styles.centerSlot}>
-                  <AppText style={styles.activeNumberText}>
-                    {numericValue}
-                  </AppText>
-                  <View style={styles.underlineBar} />
-                </View>
-
-                {/* Next Number */}
-                <Pressable
-                  onPress={() => {
-                    setNumericValue((v) => v + step);
-                    haptics.selection();
-                  }}
-                  style={styles.numberSlot}
-                >
-                  <AppText style={styles.mutedNumberText}>
-                    {numericValue + step}
-                  </AppText>
-                </Pressable>
+                <SmoothWheelColumn
+                  value={numericValue}
+                  onChange={setNumericValue}
+                  min={0}
+                  max={maxVal}
+                  step={step}
+                  underlineWidth={70}
+                  disabled={isCompleted || isPending}
+                />
 
                 {rawUnit ? (
                   <AppText style={styles.unitText}>{rawUnit}</AppText>
@@ -418,60 +401,17 @@ export function ActivityEntryScreen() {
       />
 
       {/* Note Modal */}
-      <Modal
+      <OccurrenceNoteModal
         visible={noteModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNoteModalVisible(false)}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setNoteModalVisible(false)}
-        >
-          <Pressable
-            style={styles.noteModalCard}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <AppText variant="headingSm" weight="bold" color="primary" align="right">
-              یادداشت فعالیت
-            </AppText>
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="یادداشت خود را وارد کنید..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              value={draftNote}
-              onChangeText={setDraftNote}
-              multiline
-              maxLength={NOTE_MAX_LENGTH}
-              autoFocus
-              textAlign="right"
-            />
-            <View style={styles.modalActionRow}>
-              <Pressable
-                onPress={() => setNoteModalVisible(false)}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalCancelText}>
-                  لغو
-                </AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setNote(draftNote.trim());
-                  setNoteModalVisible(false);
-                }}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalConfirmText}>
-                  تأیید
-                </AppText>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        title="یادداشت فعالیت"
+        placeholder="می‌توانید یادداشت فعالیت خود را در اینجا وارد کنید."
+        initialNote={note}
+        onCancel={() => setNoteModalVisible(false)}
+        onSave={(newNote) => {
+          setNote(newNote);
+          setNoteModalVisible(false);
+        }}
+      />
 
       {/* Undo Modal */}
       <Modal

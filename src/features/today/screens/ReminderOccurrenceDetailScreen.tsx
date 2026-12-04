@@ -81,6 +81,7 @@ import {
   type SnoozeDurationMinutes,
 } from "../components/ReminderSnoozeModal";
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
+import { OccurrenceNoteModal } from "../components/OccurrenceNoteModal";
 import { celebrate } from "@/src/lib/celebration";
 import { useAuthStore } from "@/src/app/state/authStore";
 import Toast from "react-native-toast-message";
@@ -1150,77 +1151,16 @@ export function ReminderOccurrenceDetailScreen() {
       />
 
       {/* Note Input Dialog Modal */}
-      <Modal
+      <OccurrenceNoteModal
         visible={noteModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNoteModalVisible(false)}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setNoteModalVisible(false)}
-        >
-          <Pressable
-            style={styles.noteModalCard}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <AppText variant="headingSm" weight="bold" color="primary" align="right" style={styles.noteModalTitle}>
-              افزودن یادداشت شخصی
-            </AppText>
-
-            <View style={styles.noteInnerBox}>
-              <TextInput
-                style={styles.modalTextInput}
-                placeholder="می‌توانید یادداشت شخصی خود را در اینجا وارد کنید."
-                placeholderTextColor={theme.colors.text.tertiary}
-                value={tempNote}
-                onChangeText={setTempNote}
-                multiline
-                maxLength={NOTE_MAX_LENGTH}
-                autoFocus
-                textAlign="right"
-              />
-
-              <View style={styles.noteInnerFooter}>
-                <View style={styles.editNoteHelperWrap}>
-                  <AppIcon name="Info" size={13} color={theme.colors.text.tertiary} />
-                  <AppText variant="captionSm" color="tertiary">
-                    مشاهده یادداشت‌ها در روند و گزارش سلامت
-                  </AppText>
-                </View>
-                <AppText variant="captionSm" color="tertiary">
-                  {`${toPersianDigits(tempNote.length)}/${toPersianDigits(NOTE_MAX_LENGTH)}`}
-                </AppText>
-              </View>
-            </View>
-
-            {/* Bottom Actions Row */}
-            <View style={styles.modalActionRow}>
-              <Pressable
-                onPress={() => setNoteModalVisible(false)}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-                accessibilityLabel="لغو"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalCancelText}>
-                  لغو
-                </AppText>
-              </Pressable>
-
-              <Pressable
-                onPress={saveNoteFromDialog}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-                accessibilityLabel="تأیید"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalConfirmText}>
-                  تأیید
-                </AppText>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        title="افزودن یادداشت شخصی"
+        initialNote={note}
+        onCancel={() => setNoteModalVisible(false)}
+        onSave={(newNote) => {
+          setNote(newNote);
+          setNoteModalVisible(false);
+        }}
+      />
 
       {/* Status Picker Modal */}
       <Modal

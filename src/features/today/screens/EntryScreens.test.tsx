@@ -69,9 +69,9 @@ describe("MeasurementEntryScreen", () => {
     expect(screen.getByText("سیستولیک (sys)")).toBeTruthy();
     expect(screen.getByText("دیاستولیک (dia)")).toBeTruthy();
     expect(screen.getByText("ضربان (pulse)")).toBeTruthy();
-    expect(screen.getByText("120")).toBeTruthy();
-    expect(screen.getByText("70")).toBeTruthy();
-    expect(screen.getByText("65")).toBeTruthy();
+    expect(screen.getAllByText("120").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("70").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("65").length).toBeGreaterThan(0);
 
     fireEvent.press(screen.getByText("تأیید و ثبت"));
     await waitFor(() => {

@@ -30,6 +30,8 @@ import {
 import { ReminderTimePickerModal } from "@/src/features/reminder/components/time-picker/ReminderTimePickerModal";
 import { ReminderSnoozeModal } from "@/src/features/today/components/ReminderSnoozeModal";
 import { ReminderSkipModal } from "@/src/features/today/components/ReminderSkipModal";
+import { SmoothWheelColumn as WheelColumn } from "@/src/features/today/components/SmoothWheelColumn";
+import { OccurrenceNoteModal } from "@/src/features/today/components/OccurrenceNoteModal";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
 import { toLatinDigits, toPersianDigits, formatPersianTime } from "@/src/utils/digits";
 
@@ -40,202 +42,6 @@ function isOccurrenceDone(status?: string): boolean {
   const s = status.toUpperCase();
   return s === "COMPLETED" || s === "TAKEN" || s === "RECORDED" || s === "SKIPPED";
 }
-
-/**
- * Animated Interactive Number Wheel Column
- * Renders top (decremented), center (selected with spring animation and underline), and bottom (incremented) values.
- * Supports tap and smooth vertical drag gestures with haptic feedback.
- */
-interface WheelColumnProps {
-  value: number;
-  onChange: (val: number) => void;
-  min: number;
-  max: number;
-  step?: number;
-  label?: string;
-  padZero?: boolean;
-  underlineWidth?: number;
-  disabled?: boolean;
-}
-
-function WheelColumn({
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  label,
-  padZero = false,
-  underlineWidth = 60,
-  disabled = false,
-}: WheelColumnProps) {
-  const accumulatedDy = useRef(0);
-  const DRAG_THRESHOLD = 18;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const opacityAnim = useRef(new Animated.Value(1)).current;
-
-  // Trigger smooth elastic animation on value change
-  useEffect(() => {
-    scaleAnim.setValue(1.12);
-    opacityAnim.setValue(0.75);
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 6,
-        tension: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: 1,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [value, scaleAnim, opacityAnim]);
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !disabled,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          !disabled && Math.abs(gesture.dy) > 4,
-        onPanResponderGrant: () => {
-          accumulatedDy.current = 0;
-        },
-        onPanResponderMove: (_, gesture) => {
-          if (disabled) return;
-          const delta = gesture.dy - accumulatedDy.current;
-          if (delta < -DRAG_THRESHOLD) {
-            // Dragged upwards -> increment value
-            accumulatedDy.current = gesture.dy;
-            onChange(Math.min(max, value + step));
-            haptics.selection();
-          } else if (delta > DRAG_THRESHOLD) {
-            // Dragged downwards -> decrement value
-            accumulatedDy.current = gesture.dy;
-            onChange(Math.max(min, value - step));
-            haptics.selection();
-          }
-        },
-      }),
-    [disabled, value, min, max, step, onChange],
-  );
-
-  const topValue = value - step >= min ? value - step : null;
-  const bottomValue = value + step <= max ? value + step : null;
-
-  const formatNum = (n: number | null) => {
-    if (n === null) return "";
-    if (padZero) {
-      return String(n).padStart(2, "0");
-    }
-    return String(n);
-  };
-
-  return (
-    <View style={wheelStyles.columnWrapper} {...panResponder.panHandlers}>
-      {/* Top Value (Previous) */}
-      <Pressable
-        onPress={() => {
-          if (disabled) return;
-          if (topValue !== null) {
-            onChange(topValue);
-            haptics.selection();
-          }
-        }}
-        hitSlop={8}
-        style={wheelStyles.numberSlot}
-        accessibilityRole="button"
-        accessibilityLabel={`کاهش مقدار به ${topValue ?? ""}`}
-      >
-        <AppText style={wheelStyles.mutedNumberText}>
-          {topValue !== null ? formatNum(topValue) : ""}
-        </AppText>
-      </Pressable>
-
-      {/* Center Value (Selected with spring scale animation) */}
-      <Animated.View
-        style={[
-          wheelStyles.centerSlot,
-          {
-            transform: [{ scale: scaleAnim }],
-            opacity: opacityAnim,
-          },
-        ]}
-      >
-        <AppText style={wheelStyles.activeNumberText}>
-          {formatNum(value)}
-        </AppText>
-        <View style={[wheelStyles.underlineBar, { width: underlineWidth }]} />
-      </Animated.View>
-
-      {/* Bottom Value (Next) */}
-      <Pressable
-        onPress={() => {
-          if (disabled) return;
-          if (bottomValue !== null) {
-            onChange(bottomValue);
-            haptics.selection();
-          }
-        }}
-        hitSlop={8}
-        style={wheelStyles.numberSlot}
-        accessibilityRole="button"
-        accessibilityLabel={`افزایش مقدار به ${bottomValue ?? ""}`}
-      >
-        <AppText style={wheelStyles.mutedNumberText}>
-          {bottomValue !== null ? formatNum(bottomValue) : ""}
-        </AppText>
-      </Pressable>
-
-      {/* Column Sub-label (e.g. sys / سیستولیک, dia / دیاستولیک, pulse / ضربان) */}
-      {label ? (
-        <AppText style={wheelStyles.columnLabelText}>{label}</AppText>
-      ) : null}
-    </View>
-  );
-}
-
-const wheelStyles = StyleSheet.create({
-  columnWrapper: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 64,
-  },
-  numberSlot: {
-    height: 34,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  centerSlot: {
-    height: 48,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  mutedNumberText: {
-    fontSize: 16,
-    color: "#9E9E9E",
-    fontWeight: "400",
-  },
-  activeNumberText: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#1F2937",
-    textAlign: "center",
-  },
-  underlineBar: {
-    height: 1.8,
-    backgroundColor: "#1F2937",
-    marginTop: 2,
-  },
-  columnLabelText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#4B5563",
-    marginTop: 6,
-    textAlign: "center",
-  },
-});
 
 export function MeasurementEntryScreen() {
   const theme = useAppTheme();
@@ -712,72 +518,17 @@ export function MeasurementEntryScreen() {
       />
 
       {/* Note Modal */}
-      <Modal
+      <OccurrenceNoteModal
         visible={noteModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNoteModalVisible(false)}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setNoteModalVisible(false)}
-        >
-          <Pressable
-            style={styles.noteModalCard}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <AppText variant="headingSm" weight="bold" color="primary" align="right">
-              یادداشت اندازه‌گیری
-            </AppText>
-            <AppText variant="captionMd" color="secondary" align="right" style={styles.modalSubtitle}>
-              یادداشت خود را وارد کنید (حداکثر ۱۵۰ نویسه):
-            </AppText>
-
-            <TextInput
-              style={styles.modalTextInput}
-              placeholder="مثال: بعد از ۲۰ دقیقه استراحت..."
-              placeholderTextColor={theme.colors.text.tertiary}
-              value={draftNote}
-              onChangeText={setDraftNote}
-              multiline
-              maxLength={NOTE_MAX_LENGTH}
-              autoFocus
-              textAlign="right"
-            />
-
-            <View style={styles.charCountRow}>
-              <AppText variant="captionSm" color="tertiary">
-                {`${toPersianDigits(draftNote.length)} / ${toPersianDigits(NOTE_MAX_LENGTH)}`}
-              </AppText>
-            </View>
-
-            {/* Right-aligned Text Action Buttons (Cancel in red, Confirm in primary) */}
-            <View style={styles.modalActionRow}>
-              <Pressable
-                onPress={() => setNoteModalVisible(false)}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-                accessibilityLabel="لغو"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalCancelText}>
-                  لغو
-                </AppText>
-              </Pressable>
-
-              <Pressable
-                onPress={handleConfirmNote}
-                style={styles.modalTextBtn}
-                accessibilityRole="button"
-                accessibilityLabel="تأیید"
-              >
-                <AppText variant="bodyMd" weight="bold" style={styles.modalConfirmText}>
-                  تأیید
-                </AppText>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        title="یادداشت اندازه‌گیری"
+        placeholder="می‌توانید یادداشت خود را در اینجا وارد کنید (مثال: بعد از ۲۰ دقیقه استراحت...)"
+        initialNote={note}
+        onCancel={() => setNoteModalVisible(false)}
+        onSave={(newNote) => {
+          setNote(newNote);
+          setNoteModalVisible(false);
+        }}
+      />
 
       {/* Undo Confirmation Modal */}
       <Modal
