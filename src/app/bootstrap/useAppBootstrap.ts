@@ -5,6 +5,9 @@ import { useAuthStore } from "../state/authStore";
 import { useSettingsStore } from "../state/settingsStore";
 import { linkInstallPrincipalToAccount } from "@/src/lib/settings/installPrincipal";
 import { useIntroStore } from "@/src/features/onboarding/state/introStore";
+import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
+import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
+import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import {
   bootstrapAuth,
   installAuthEventBridge,
@@ -78,6 +81,9 @@ export function useAppBootstrap() {
       // hydrating after the fonts would paint the wrong theme for a frame (which
       // is also how a "dark mode" setting ends up feeling broken).
       void useSettingsStore.getState().hydrate();
+      void useTreatmentPlanStore.getState().hydrate();
+      void useCustomMeasurementStore.getState().hydrate();
+      void useLocalMedicationReminderStore.getState().hydrate();
       // The intro flag must be resolved BEFORE the first phase decision:
       // a returning device must never flash the intro on frame one.
       await useIntroStore.getState().hydrate();

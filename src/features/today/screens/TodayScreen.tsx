@@ -47,6 +47,8 @@ import {
 } from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
+import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
+import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
 import { parseDoseQuantity } from "@/src/features/reminder/local/localMedicationManagement";
 import {
   activityCategoryIcon,
@@ -265,6 +267,8 @@ export function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       void useLocalMedicationReminderStore.getState().hydrate();
+      void useTreatmentPlanStore.getState().hydrate();
+      void useCustomMeasurementStore.getState().hydrate();
     }, []),
   );
   // The +7d scheduling window: tomorrow's reminders get their device-local

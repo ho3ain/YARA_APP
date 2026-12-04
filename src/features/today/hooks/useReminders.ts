@@ -340,6 +340,24 @@ export function useTodayReminders(patientId?: string, date?: string) {
     (s) => s.customMeasurements,
   );
 
+  const hydrateMedicationReminders = useLocalMedicationReminderStore(
+    (s) => s.hydrate,
+  );
+  const hydrateTreatmentPlans = useTreatmentPlanStore((s) => s.hydrate);
+  const hydrateCustomMeasurements = useCustomMeasurementStore(
+    (s) => s.hydrate,
+  );
+
+  useEffect(() => {
+    void hydrateMedicationReminders();
+    void hydrateTreatmentPlans();
+    void hydrateCustomMeasurements();
+  }, [
+    hydrateMedicationReminders,
+    hydrateTreatmentPlans,
+    hydrateCustomMeasurements,
+  ]);
+
   const query = useQuery({
     queryKey: reminderKeys.today(patientId, date),
     queryFn: async () => {
