@@ -45,6 +45,8 @@ import {
   PharmacistSpecialistSvg,
 } from "@/src/components/illustrations";
 
+const servicesBackground = require("../../../../assets/images/services-background.png");
+
 type Props = {
   data: ServiceHubData;
   navigation: ReturnType<typeof useServiceHubNavigation>;
@@ -76,8 +78,8 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
       topInsetColor={theme.colors.header.secondary.from}
     >
       <Image
-        source={require("@/assets/images/services-background.png")}
-        style={StyleSheet.absoluteFillObject}
+        source={servicesBackground}
+        style={styles.backgroundImage}
         resizeMode="cover"
         fadeDuration={0}
         accessibilityElementsHidden
@@ -94,6 +96,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        style={styles.scrollView}
         refreshControl={
           <RefreshControl
             refreshing={data.isRefreshing}
@@ -611,6 +614,19 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    backgroundImage: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: "100%",
+      height: "100%",
+    },
+    scrollView: {
+      flex: 1,
+      backgroundColor: "transparent",
+    },
     content: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing.xxxl,
