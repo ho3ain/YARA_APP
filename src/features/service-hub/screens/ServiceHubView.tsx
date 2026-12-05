@@ -77,14 +77,17 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
       edges={["top", "left", "right"]}
       topInsetColor={theme.colors.header.secondary.from}
     >
-      <Image
-        source={servicesBackground}
-        style={styles.backgroundImage}
-        resizeMode="cover"
-        fadeDuration={0}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
+      {!theme.isDark ? (
+        <Image
+          source={servicesBackground}
+          style={styles.backgroundImage}
+          resizeMode="cover"
+          fadeDuration={0}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="service-hub-background-image"
+        />
+      ) : null}
       <ServicesHeader
         unreadCount={data.unreadCount}
         onProfile={() => openFeature("header_profile")}

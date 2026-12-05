@@ -365,5 +365,16 @@ describe("Services final visual refinements", () => {
     expect(screen.getByTestId("service-hub-pro-cta")).toHaveStyle({
       backgroundColor: darkTheme.colors.accent.onSurface,
     });
+    expect(screen.queryByTestId("service-hub-background-image")).toBeNull();
+  });
+
+  it("renders light flowing waves background image in light mode", () => {
+    mockTheme = lightTheme;
+    render(<ServiceHubScreen />);
+    expect(
+      screen.getByTestId("service-hub-background-image", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
   });
 });
