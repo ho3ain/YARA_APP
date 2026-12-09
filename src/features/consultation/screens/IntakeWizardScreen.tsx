@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   Pressable,
@@ -6,9 +6,12 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { useMutation, useQuery } from "@tanstack/react-query";
+
+import { STORAGE_KEYS } from "@/src/lib/storage/keys";
 
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { AppText } from "@/src/components/ui/AppText";
@@ -306,6 +309,110 @@ export function IntakeWizardScreen() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const wizardKeyRef = useRef<string>(newIdempotencyKey());
 
+  // Draft persistence state
+  const [savedDraft, setSavedDraft] = useState<any | null>(null);
+  const [showDraftBanner, setShowDraftBanner] = useState<boolean>(false);
+
+  // Address and home service location details
+  const [districtInput, setDistrictInput] = useState<string>("");
+  const [addressDetailsInput, setAddressDetailsInput] = useState<string>("");
+  const [hasPrescriptionCheck, setHasPrescriptionCheck] = useState<boolean>(false);
+  const [hasFastingCheck, setHasFastingCheck] = useState<boolean>(false);
+
+  // Hydrate draft from AsyncStorage on mount
+  useEffect(() => {
+    let isMounted = true;
+    AsyncStorage.getItem(STORAGE_KEYS.CARE_SERVICES_DRAFT)
+      .then((raw) => {
+        if (!isMounted || !raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.step === "number" && parsed.step > 1) {
+            setSavedDraft(parsed);
+            setShowDraftBanner(true);
+          }
+        } catch {
+          // ignore corrupt draft
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Resume saved draft
+  const handleResumeDraft = () => {
+    if (!savedDraft) return;
+    if (savedDraft.step) setStep(savedDraft.step);
+    if (savedDraft.selectedRecipientId) setSelectedRecipientId(savedDraft.selectedRecipientId);
+    if (savedDraft.selectedTopicId) setSelectedTopicId(savedDraft.selectedTopicId);
+    if (savedDraft.urgencyLevel) setUrgencyLevel(savedDraft.urgencyLevel);
+    if (savedDraft.redFlagAnswers) setRedFlagAnswers(savedDraft.redFlagAnswers);
+    if (savedDraft.modality) setModality(savedDraft.modality);
+    if (savedDraft.providerSelectionMode) setProviderSelectionMode(savedDraft.providerSelectionMode);
+    if (savedDraft.countryCode) setCountryCode(savedDraft.countryCode);
+    if (savedDraft.selectedIranCity) setSelectedIranCity(savedDraft.selectedIranCity);
+    if (savedDraft.districtInput) setDistrictInput(savedDraft.districtInput);
+    if (savedDraft.addressDetailsInput) setAddressDetailsInput(savedDraft.addressDetailsInput);
+    if (savedDraft.preferredLanguage) setPreferredLanguage(savedDraft.preferredLanguage);
+    if (savedDraft.accessibility) setAccessibility(savedDraft.accessibility);
+    if (savedDraft.selectedProviderId) setSelectedProviderId(savedDraft.selectedProviderId);
+    setShowDraftBanner(false);
+  };
+
+  // Discard saved draft
+  const handleDiscardDraft = async () => {
+    setShowDraftBanner(false);
+    setSavedDraft(null);
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEYS.CARE_SERVICES_DRAFT);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Auto-save draft when progress changes
+  useEffect(() => {
+    if (step <= 1 && !selectedTopicId) return;
+    const draftPayload = {
+      step,
+      selectedRecipientId,
+      selectedTopicId,
+      urgencyLevel,
+      redFlagAnswers,
+      modality,
+      providerSelectionMode,
+      countryCode,
+      selectedIranCity,
+      districtInput,
+      addressDetailsInput,
+      preferredLanguage,
+      accessibility,
+      selectedProviderId,
+      updatedAt: Date.now(),
+    };
+    AsyncStorage.setItem(
+      STORAGE_KEYS.CARE_SERVICES_DRAFT,
+      JSON.stringify(draftPayload),
+    ).catch(() => {});
+  }, [
+    step,
+    selectedRecipientId,
+    selectedTopicId,
+    urgencyLevel,
+    redFlagAnswers,
+    modality,
+    providerSelectionMode,
+    countryCode,
+    selectedIranCity,
+    districtInput,
+    addressDetailsInput,
+    preferredLanguage,
+    accessibility,
+    selectedProviderId,
+  ]);
+
   const activeRedFlags = useMemo(
     () =>
       Object.entries(redFlagAnswers)
@@ -572,6 +679,7 @@ export function IntakeWizardScreen() {
         wizardKeyRef.current,
       ),
     onSuccess: (res: any) => {
+      AsyncStorage.removeItem(STORAGE_KEYS.CARE_SERVICES_DRAFT).catch(() => {});
       if (
         res.action === "EMERGENCY_REDIRECT" ||
         res.blocked ||
@@ -749,6 +857,48 @@ export function IntakeWizardScreen() {
                 setStep(3);
               }}
             />
+          </Card>
+        ) : null}
+
+        {/* Draft Resume Banner */}
+        {!emergencyStop && showDraftBanner && savedDraft ? (
+          <Card
+            testID="wizard-draft-resume-banner"
+            variant="outlined"
+            padding="md"
+            style={{
+              backgroundColor: theme.colors.action.primarySoft,
+              borderColor: theme.colors.action.primary,
+              borderWidth: 1.5,
+              borderRadius: 16,
+              marginBottom: 16,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
+              <AppText variant="bodyMd" weight="bold" style={{ color: theme.colors.action.primary, flex: 1, textAlign: "right" }}>
+                {`یک پیش‌نویس ذخیره‌شده از درخواست قبلی شما وجود دارد (مرحله ${toPersianDigits(savedDraft.step ?? 2)}).`}
+              </AppText>
+              <AppIcon name="History" size={22} color={theme.colors.action.primary} />
+            </View>
+            <AppText variant="captionSm" color="secondary" align="right">
+              می‌توانید اطلاعات قبلی را ادامه دهید یا با شروع مجدد، فرم جدیدی پر کنید.
+            </AppText>
+            <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
+              <Button
+                title="شروع مجدد"
+                variant="ghost"
+                size="sm"
+                onPress={handleDiscardDraft}
+              />
+              <Button
+                title="ادامه پیش‌نویس"
+                variant="primary"
+                size="sm"
+                leftIcon="ArrowLeft"
+                onPress={handleResumeDraft}
+              />
+            </View>
           </Card>
         ) : null}
 
@@ -1292,6 +1442,40 @@ export function IntakeWizardScreen() {
                 </View>
               </View>
             </Pressable>
+
+            {/* Contextual Clinical Scope / Guidance Card */}
+            {selectedTopicId && selectedTopic ? (
+              <Card
+                variant="flat"
+                padding="md"
+                style={{
+                  backgroundColor: theme.colors.action.primarySoft,
+                  borderColor: theme.colors.action.primary,
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  marginTop: 12,
+                  gap: 6,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
+                  <AppText variant="labelMd" weight="bold" style={{ color: theme.colors.action.primary }}>
+                    {`راهنمای بالینی خدمت: ${selectedTopic.name_fa}`}
+                  </AppText>
+                  <AppIcon name="Info" size={18} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionMd" color="secondary" align="right">
+                  {selectedTopic.topic_id === "top-1" || selectedTopic.name_fa.includes("دارو")
+                    ? "مشاوره داروسازی شامل بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی است. صدور نسخه و تشخیص بالینی در صلاحیت ویزیت پزشک می‌باشد."
+                    : selectedTopic.topic_id === "top-4" || selectedTopic.name_fa.includes("نمونه‌گیری")
+                    ? "نمونه‌گیری با تجهیزات استریل توسط کارشناس آزمایشگاه در محل شما یا در آزمایشگاه منتخب انجام می‌شود. در صورت نیاز به ناشتایی، پیش از اعزام اطلاع‌رسانی خواهد شد."
+                    : selectedTopic.topic_id === "top-5" || selectedTopic.name_fa.includes("پرستاری")
+                    ? "خدمات تزریقات و پانسمان در محل منوط به ارائه نسخه یا دستور معتبر پزشک توسط کارشناس پرستاری دارای پروانه است."
+                    : selectedTopic.topic_id === "top-9" || selectedTopic.name_fa.includes("روان")
+                    ? "جلسات مشاوره و سلامت روان با محرمانگی بالا برگزار می‌شود. در صورت بحران حاد، تماس فوری با ۱۲۳ یا ۱۱۵ الزامی است."
+                    : "پزشک متخصص سوابق و شرح‌حال شما را بررسی کرده و بهترین اقدام درمانی را توصیه خواهد کرد."}
+                </AppText>
+              </Card>
+            ) : null}
           </AnimatedView>
         )}
 
@@ -1655,6 +1839,124 @@ export function IntakeWizardScreen() {
                       />
                     ))}
                   </View>
+
+                  {/* District & Street Address for in-person / home services */}
+                  {(modality === "in_person_home" || modality === "in_person_office") ? (
+                    <View style={{ gap: 8, marginTop: 8 }}>
+                      <Input
+                        label="منطقه / محله"
+                        value={districtInput}
+                        onChangeText={setDistrictInput}
+                        placeholder="مثلاً منطقه ۲، سعادت‌آباد، پونک..."
+                      />
+                      <Input
+                        label="آدرس دقیق، پلاک و واحد"
+                        value={addressDetailsInput}
+                        onChangeText={setAddressDetailsInput}
+                        placeholder="خیابان اصلی، کوچه، پلاک، طبقه و واحد..."
+                      />
+                      {/* Live Coverage Verification Badge */}
+                      <Card
+                        variant="flat"
+                        padding="sm"
+                        style={{
+                          backgroundColor: [
+                            "tehran",
+                            "isfahan",
+                            "mashhad",
+                            "shiraz",
+                            "tabriz",
+                            "karaj",
+                            "ahvaz",
+                            "rasht",
+                          ].includes(selectedIranCity)
+                            ? theme.colors.status.successSoft
+                            : theme.colors.status.warningSoft,
+                          borderColor: [
+                            "tehran",
+                            "isfahan",
+                            "mashhad",
+                            "shiraz",
+                            "tabriz",
+                            "karaj",
+                            "ahvaz",
+                            "rasht",
+                          ].includes(selectedIranCity)
+                            ? theme.colors.status.success
+                            : theme.colors.status.warning,
+                          borderWidth: 1,
+                          marginTop: 4,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          justifyContent: "flex-end",
+                        }}
+                      >
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{
+                            color: [
+                              "tehran",
+                              "isfahan",
+                              "mashhad",
+                              "shiraz",
+                              "tabriz",
+                              "karaj",
+                              "ahvaz",
+                              "rasht",
+                            ].includes(selectedIranCity)
+                              ? theme.colors.status.success
+                              : theme.colors.status.warning,
+                            flex: 1,
+                            textAlign: "right",
+                          }}
+                        >
+                          {[
+                            "tehran",
+                            "isfahan",
+                            "mashhad",
+                            "shiraz",
+                            "tabriz",
+                            "karaj",
+                            "ahvaz",
+                            "rasht",
+                          ].includes(selectedIranCity)
+                            ? "پوشش فعال اعزام در محل — هماهنگی و حضور کارشناس در کمتر از ۲ ساعت"
+                            : "خدمات در محل در این شهر با هماهنگی تلفنی و رزرو قبلی ارائه می‌شود."}
+                        </AppText>
+                        <AppIcon
+                          name={[
+                            "tehran",
+                            "isfahan",
+                            "mashhad",
+                            "shiraz",
+                            "tabriz",
+                            "karaj",
+                            "ahvaz",
+                            "rasht",
+                          ].includes(selectedIranCity)
+                            ? "ShieldCheck"
+                            : "Clock"}
+                          size={18}
+                          color={
+                            [
+                              "tehran",
+                              "isfahan",
+                              "mashhad",
+                              "shiraz",
+                              "tabriz",
+                              "karaj",
+                              "ahvaz",
+                              "rasht",
+                            ].includes(selectedIranCity)
+                              ? theme.colors.status.success
+                              : theme.colors.status.warning
+                          }
+                        />
+                      </Card>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
             </Card>
@@ -1806,10 +2108,10 @@ export function IntakeWizardScreen() {
                 <View style={styles.reviewItemRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="captionSm" color="secondary" align="right">
-                      کشور حضور و زبان
+                      موقعیت مکانی و زبان
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
-                      {`کشور: ${countryCode} | زبان: ${preferredLanguage === "fa" ? "فارسی" : "English"}`}
+                      {`کشور: ${countryCode} ${countryCode === "IR" ? `• شهر: ${IRAN_CITIES.find((c) => c.id === selectedIranCity)?.name || selectedIranCity}` : ""} ${districtInput ? `• محله: ${districtInput}` : ""} | زبان: ${preferredLanguage === "fa" ? "فارسی" : "English"}`}
                     </AppText>
                   </View>
                   <Pressable onPress={() => setStep(5)}>

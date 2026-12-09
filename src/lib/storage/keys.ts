@@ -57,6 +57,12 @@ export const STORAGE_KEYS = {
    * created and saved locally on this device.
    */
   TREATMENT_PLANS: "salamat.treatment_plans.v1",
+
+  /**
+   * Account-scoped Smart Care Services Intake Wizard draft.
+   * Persists in-progress selections across app restarts and enables resuming.
+   */
+  CARE_SERVICES_DRAFT: "salamat.care_services_draft.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
