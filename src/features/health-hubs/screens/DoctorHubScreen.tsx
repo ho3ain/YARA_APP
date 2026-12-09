@@ -311,17 +311,30 @@ function DoctorHubBody({ navigation }: Props) {
     // 1 & 2: Dedicated Search Section (Hero Box, Care Continuation, and Doctor Search/Filters)
     search: (
       <View style={s.stack}>
-        {/* Requirement 1: First Box - Glossy, Full Width, Centered White Title, 2 Full-Width Stacked Buttons */}
+        {/* Requirement 1: Unified Smart Care Services Hero Container */}
         <View style={localStyles.heroGlossyContainer}>
           <View style={localStyles.heroShineOverlay} />
+
+          <View style={localStyles.heroHeaderRow}>
+            <View style={localStyles.heroBadgePill}>
+              <AppIcon name="Sparkles" size={13} color="#FFFFFF" />
+              <AppText variant="captionSm" weight="bold" style={{ color: "#FFFFFF" }}>
+                درگاه هوشمند خدمات سلامت یارا
+              </AppText>
+            </View>
+          </View>
 
           <AppText
             variant="headingMd"
             weight="bold"
-            align="center"
+            align="right"
             style={localStyles.heroTitle}
           >
-            برای دریافت خدمات پزشکی از اینجا شروع کنید
+            نیاز سلامتی‌تان را مطرح کنید؛ یارا بهترین مسیر دریافت خدمت را پیدا می‌کند
+          </AppText>
+
+          <AppText variant="captionMd" style={localStyles.heroSubtitle} align="right">
+            مشاوره آنلاین و حضوری با پزشک و داروساز، بررسی و تفسیر آزمایش، تزریقات و خدمات پرستاری
           </AppText>
 
           {/* Full-width Stacked Buttons */}
@@ -334,6 +347,7 @@ function DoctorHubBody({ navigation }: Props) {
               ]}
               accessibilityRole="button"
               accessibilityLabel="شروع مشاوره آنلاین با پزشک"
+              testID="start-smart-care-journey-btn"
             >
               <AppIcon name="Stethoscope" size={20} color="#0F766E" />
               <AppText
@@ -341,7 +355,7 @@ function DoctorHubBody({ navigation }: Props) {
                 weight="bold"
                 style={{ color: "#0F766E" }}
               >
-                شروع مشاوره آنلاین با پزشک
+                شروع مشاوره و ویزارد هوشمند خدمت
               </AppText>
             </Pressable>
 
@@ -353,14 +367,15 @@ function DoctorHubBody({ navigation }: Props) {
               ]}
               accessibilityRole="button"
               accessibilityLabel="تطبیق فوری و جست‌وجوی پزشک"
+              testID="instant-doctor-matching-btn"
             >
-              <AppIcon name="Users" size={20} color="#FFFFFF" />
+              <AppIcon name="Clock" size={18} color="#FFFFFF" />
               <AppText
                 variant="bodyMd"
                 weight="bold"
                 style={{ color: "#FFFFFF" }}
               >
-                تطبیق فوری و جست‌وجوی پزشک
+                پزشکان آنلاین و نوبت فوری
               </AppText>
             </Pressable>
           </View>
@@ -882,12 +897,32 @@ const localStyles = StyleSheet.create({
   },
   heroTitle: {
     color: "#FFFFFF",
-    fontSize: 21,
-    lineHeight: 30,
-    textAlign: "center",
+    fontSize: 20,
+    lineHeight: 28,
+    textAlign: "right",
     textShadowColor: "rgba(0, 0, 0, 0.2)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
+  },
+  heroHeaderRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+  },
+  heroBadgePill: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.3)",
+  },
+  heroSubtitle: {
+    color: "rgba(255, 255, 255, 0.9)",
+    lineHeight: 22,
+    fontSize: 13,
   },
   heroButtonsStack: {
     width: "100%",
