@@ -1150,15 +1150,17 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   chipsRowContainer: {
+    width: "100%",
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 8,
   },
   chipsScrollContent: {
     flexDirection: "row-reverse",
     alignItems: "center",
+    justifyContent: "flex-start",
     gap: 8,
     paddingHorizontal: 2,
+    minWidth: "100%",
   },
   filterChipBox: {
     flexDirection: "row-reverse",

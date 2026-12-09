@@ -7,7 +7,7 @@ import type { AppTheme } from "@/src/theme/types";
 
 type Props = {
   /** Small caption above the group — the only chrome it gets. */
-  title: string;
+  title?: string;
   children: React.ReactNode;
   testID?: string;
   /** Lock physical separator insets for a manually laid-out settings group. */
@@ -32,15 +32,17 @@ export function ProfileGroup({ title, children, testID, fixedDirection = false }
 
   return (
     <View style={styles.container} testID={testID}>
-      <AppText
-        variant="labelSm"
-        color="tertiary"
-        align="right"
-        style={styles.caption}
-        accessibilityRole="header"
-      >
-        {title}
-      </AppText>
+      {title ? (
+        <AppText
+          variant="labelSm"
+          color="tertiary"
+          align="right"
+          style={styles.caption}
+          accessibilityRole="header"
+        >
+          {title}
+        </AppText>
+      ) : null}
 
       <View style={fixedDirection ? [styles.surface, styles.fixedDirection] : styles.surface}>
         {rows.map((row, index) => (

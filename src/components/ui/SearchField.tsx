@@ -103,6 +103,10 @@ export function SearchField({
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={theme.colors.text.tertiary}
+          multiline={false}
+          scrollEnabled={false}
+          numberOfLines={1}
+          textAlignVertical="center"
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -117,7 +121,12 @@ export function SearchField({
             fontFamily: theme.typography.fontFamily.persian,
             fontSize: theme.typography.body[inputSize].fontSize,
             textAlign: "right",
-            paddingVertical: theme.spacing.sm,
+            textAlignVertical: "center",
+            paddingVertical: 0,
+            paddingHorizontal: 0,
+            margin: 0,
+            height: "100%",
+            includeFontPadding: false,
             ...(appearance === "hub"
               ? { outlineWidth: 0, outlineStyle: "solid" }
               : {}),

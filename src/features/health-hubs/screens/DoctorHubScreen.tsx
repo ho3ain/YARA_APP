@@ -782,23 +782,23 @@ function DoctorHubBody({ navigation }: Props) {
     // Requirement 3: User Action Section matched 1:1 with ProfileEntryRow & ProfileGroup
     consultations: (
       <View style={s.stack}>
-        <ProfileGroup title="سوابق و بخش اختصاصی شما">
+        <ProfileGroup>
           <ProfileEntryRow
+            compact
             icon="MessagesSquare"
             title="پرونده‌ها و مشاوره‌های من"
-            subtitle="مشاهده سوابق و پیام‌های مشاوره‌های قبلی"
             onPress={() => openHubAction("consultations")}
           />
           <ProfileEntryRow
+            compact
             icon="CalendarDays"
             title="نوبت‌های رزرو شده من"
-            subtitle="مدیریت و پیگیری زمان نوبت‌های حضوری"
             onPress={() => openHubAction("doctorBooking")}
           />
           <ProfileEntryRow
+            compact
             icon="FileCheck2"
             title="نسخه‌ها و پرونده دارویی من"
-            subtitle="مشاهده نسخه‌های الکترونیک ثبت‌شده برای شما"
             onPress={() =>
               navigationRef.navigate(Routes.Tabs.Treatment, {
                 screen: Routes.Treatment.Home,
@@ -806,15 +806,15 @@ function DoctorHubBody({ navigation }: Props) {
             }
           />
           <ProfileEntryRow
+            compact
             icon="Bookmark"
             title="پزشکان ذخیره‌شده و تیم مراقبت من"
-            subtitle="دسترسی سریع به پزشکان منتخب و معتمد"
             onPress={() => openHubAction("doctorDirectory")}
           />
           <ProfileEntryRow
+            compact
             icon="FlaskConical"
             title="مدارک پزشکی و نتایج آزمایش"
-            subtitle="سوابق و پرونده‌های ارسالی برای بررسی"
             onPress={() => openHubAction("doctorLab")}
           />
         </ProfileGroup>
