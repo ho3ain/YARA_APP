@@ -601,12 +601,21 @@ export function IntakeWizardScreen() {
     onError: (err) => setErrorText(describeConsultationError(err)),
   });
 
-  const rawTopics = ((topicsQuery.data as any)?.items ?? (Array.isArray(topicsQuery.data) ? topicsQuery.data : [
-    { topic_id: "top-1", name_fa: "ایمنی دارو", description_fa: "بررسی تداخلات و عوارض جانبی داروها" },
-    { topic_id: "top-2", name_fa: "مشاوره عمومی", description_fa: "بررسی علائم عمومی و راهنمایی پزشکی" },
-    { topic_id: "top-3", name_fa: "پوست و مو", description_fa: "مشاوره بیماری‌ها و مراقبت‌های پوستی" },
-    { topic_id: "top-4", name_fa: "اطفال و نوزادان", description_fa: "پایش سلامت و بیماری‌های کودکان" },
-  ])) as any[];
+  const serverTopics = (topicsQuery.data as any)?.topics ?? (topicsQuery.data as any)?.items ?? (Array.isArray(topicsQuery.data) ? topicsQuery.data : null);
+
+  const rawTopics = (serverTopics && Array.isArray(serverTopics) && serverTopics.length > 0 ? serverTopics : [
+    { topic_id: "top-1", name_fa: "ایمنی دارو", description_fa: "بررسی تداخلات، عوارض و نحوه مصرف داروها", icon: "Pill" },
+    { topic_id: "top-2", name_fa: "مشاوره عمومی و تخصصی پزشک", description_fa: "بررسی علائم، ویزیت آنلاین یا حضوری", icon: "Stethoscope" },
+    { topic_id: "top-3", name_fa: "بررسی و تفسیر جواب آزمایش", description_fa: "تحلیل برگه آزمایش و تصویربرداری توسط متخصص", icon: "FileSpreadsheet" },
+    { topic_id: "top-4", name_fa: "انجام آزمایش و نمونه‌گیری", description_fa: "هماهنگی نمونه‌گیری در منزل یا آزمایشگاه", icon: "FlaskConical" },
+    { topic_id: "top-5", name_fa: "تزریقات و خدمات پرستاری در محل", description_fa: "تزریقات مجاز با نسخه، پانسمان و مراقبت", icon: "Activity" },
+    { topic_id: "top-6", name_fa: "پایش سلامت و اندازه‌گیری شاخص‌ها", description_fa: "کنترل فشارخون، قندخون و پایش دوره‌ای", icon: "HeartPulse" },
+    { topic_id: "top-7", name_fa: "بررسی مدارک و نظر دوم تخصصی", description_fa: "بررسی سوابق، مدارک بیمارستانی و رادیولوژی", icon: "FileText" },
+    { topic_id: "top-8", name_fa: "توانبخشی، فیزیوتراپی و تغذیه", description_fa: "فیزیوتراپی در منزل یا مرکز و رژیم‌درمانی", icon: "Sparkles" },
+    { topic_id: "top-9", name_fa: "سلامت روان و مدیریت استرس", description_fa: "مشاوره روان‌شناسی و سلامت روان", icon: "Smile" },
+    { topic_id: "top-10", name_fa: "پوست و مو", description_fa: "مشاوره بیماری‌ها و مراقبت‌های پوستی", icon: "Sparkles" },
+    { topic_id: "top-11", name_fa: "اطفال و نوزادان", description_fa: "پایش سلامت و بیماری‌های کودکان", icon: "Baby" },
+  ]) as any[];
 
   const topics = useMemo(() => {
     if (!topicSearch.trim()) return rawTopics;
@@ -1212,7 +1221,7 @@ export function IntakeWizardScreen() {
                         ]}
                       >
                         <AppIcon
-                          name="Stethoscope"
+                          name={(t.icon as any) || "Stethoscope"}
                           size={22}
                           color={theme.colors.action.primary}
                         />
