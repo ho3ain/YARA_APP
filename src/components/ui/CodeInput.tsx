@@ -117,6 +117,8 @@ export function CodeInput({
                 disabled,
               }}
               maxLength={1}
+              placeholder="–"
+              placeholderTextColor={theme.colors.text.tertiary}
               onChangeText={(t) => setDigit(idx, t)}
               onKeyPress={(e) => handleKey(idx, e)}
               onFocus={() => setFocusedIdx(idx)}
@@ -156,19 +158,21 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     box: {
       width: 48,
-      height: 60,
+      height: 52,
       borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.pill,
       textAlign: "center",
-      fontSize: theme.typography.heading.lg.fontSize,
+      fontSize: 20,
+      fontWeight: "bold",
       color: theme.colors.text.primary,
-      backgroundColor: theme.colors.background.surface,
+      backgroundColor: theme.isDark ? theme.colors.background.tinted : "#F4F6F8",
       fontFamily: theme.typography.fontFamily.persian,
     },
     boxFocused: {
-      borderColor: theme.colors.border.focus,
+      borderColor: theme.colors.action.primary,
       borderWidth: 2,
+      backgroundColor: theme.colors.background.surface,
     },
     boxError: {
       borderColor: theme.colors.border.error,
