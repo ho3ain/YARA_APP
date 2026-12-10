@@ -1,0 +1,224 @@
+import React, { useMemo } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppText } from "@/src/components/ui/AppText";
+import { useAppTheme } from "@/src/theme/useAppTheme";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { Routes } from "@/src/navigation/routes";
+
+export type CareCategoryItem = {
+  id: string;
+  title: string;
+  description: string;
+  icon: IconName;
+  accentColor: string;
+  onPress: () => void;
+};
+
+export function CoreCareCategories() {
+  const theme = useAppTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+
+  const categories: CareCategoryItem[] = useMemo(
+    () => [
+      {
+        id: "doctor",
+        title: "خدمات پزشک",
+        description: "ویزیت آنلاین و نوبت حضوری",
+        icon: "Stethoscope",
+        accentColor: "#0D9488",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.HealthHubs, {
+            screen: Routes.HealthHubs.Doctor,
+          }),
+      },
+      {
+        id: "lab",
+        title: "آزمایشگاه و تشخیص",
+        description: "تحلیل جواب و نمونه‌گیری منزل",
+        icon: "FlaskConical",
+        accentColor: "#2563EB",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "lab_review" },
+          }),
+      },
+      {
+        id: "nursing",
+        title: "پرستاری در منزل",
+        description: "تزریقات، سرم و پانسمان",
+        icon: "Activity",
+        accentColor: "#E11D48",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "home_nursing" },
+          }),
+      },
+      {
+        id: "pharmacy",
+        title: "مشاوره داروسازی",
+        description: "تداخلات و راهنمایی داروها",
+        icon: "Pill",
+        accentColor: "#059669",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.HealthHubs, {
+            screen: Routes.HealthHubs.Pharmacy,
+          }),
+      },
+      {
+        id: "documents",
+        title: "مدارک و نظر دوم",
+        description: "بررسی پرونده و MRI",
+        icon: "FileText",
+        accentColor: "#7C3AED",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "prescription_review" },
+          }),
+      },
+      {
+        id: "monitoring",
+        title: "پایش علائم حیاتی",
+        description: "کنترل فشار، قند و وزن",
+        icon: "HeartPulse",
+        accentColor: "#EA580C",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Treatment, {
+            screen: Routes.Treatment.Home,
+          }),
+      },
+      {
+        id: "rehab",
+        title: "توان‌بخشی و فیزیوتراپی",
+        description: "کاردرمانی و بازتوانی حرکتی",
+        icon: "Accessibility",
+        accentColor: "#0284C7",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "rehabilitation" },
+          }),
+      },
+      {
+        id: "mental",
+        title: "سلامت روان",
+        description: "مشاوره فردی و اضطراب",
+        icon: "Brain",
+        accentColor: "#D97706",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "mental_health" },
+          }),
+      },
+      {
+        id: "prevention",
+        title: "پیشگیری و چکاپ",
+        description: "غربالگری دوره‌ای سلامت",
+        icon: "ShieldCheck",
+        accentColor: "#10B981",
+        onPress: () =>
+          navigationRef.navigate(Routes.Root.Consultation, {
+            screen: Routes.Consultation.IntakeWizard,
+            params: { topicId: "smart_intake" },
+          }),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <View style={styles.gridContainer} testID="core-care-categories-grid">
+      {categories.map((cat) => (
+        <Pressable
+          key={cat.id}
+          onPress={cat.onPress}
+          style={({ pressed }) => [
+            styles.categoryCard,
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={cat.title}
+          testID={`care-category-${cat.id}`}
+        >
+          <View
+            style={[
+              styles.iconCircle,
+              { backgroundColor: `${cat.accentColor}18` },
+            ]}
+          >
+            <AppIcon name={cat.icon} size={22} color={cat.accentColor} />
+          </View>
+          <AppText
+            variant="bodySm"
+            weight="bold"
+            align="center"
+            style={styles.cardTitle}
+            numberOfLines={1}
+          >
+            {cat.title}
+          </AppText>
+          <AppText
+            variant="captionSm"
+            color="secondary"
+            align="center"
+            style={styles.cardDesc}
+            numberOfLines={1}
+          >
+            {cat.description}
+          </AppText>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function makeStyles(theme: ReturnType<typeof useAppTheme>) {
+  return StyleSheet.create({
+    gridContainer: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: 10,
+      width: "100%",
+    },
+    categoryCard: {
+      width: "31.3%",
+      backgroundColor: theme.isDark ? theme.colors.background.surface : "#FFFFFF",
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.isDark ? theme.colors.border.secondary : "#E2E8F0",
+      paddingVertical: 12,
+      paddingHorizontal: 6,
+      alignItems: "center",
+      justifyContent: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 4,
+      elevation: 1,
+    },
+    iconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 8,
+    },
+    cardTitle: {
+      fontSize: 12,
+      marginBottom: 2,
+    },
+    cardDesc: {
+      fontSize: 10,
+      lineHeight: 14,
+    },
+  });
+}

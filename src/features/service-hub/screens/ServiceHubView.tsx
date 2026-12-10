@@ -1,5 +1,5 @@
-/** Services tab: action first, seven deliberate sections, no fabricated services. */
-import React, { useId, useMemo, useState } from "react";
+/** Services tab: action first, natural search, 9 core care families, seven deliberate sections. */
+import React, { useId, useMemo } from "react";
 import {
   FlatList,
   Image,
@@ -13,6 +13,8 @@ import {
 
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { ServicesHeader } from "../components/ServicesHeader";
+import { SmartNaturalSearch } from "../components/SmartNaturalSearch";
+import { CoreCareCategories } from "../components/CoreCareCategories";
 
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -22,14 +24,11 @@ import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryR
 import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import type { AppTheme } from "@/src/theme/types";
 
-import { SERVICE_HUB_FEATURES } from "../catalog/serviceHubCatalog";
 import {
   ErrorBlock,
   HubSectionTitle,
   QuotaBar,
-  ServiceRow,
   SkeletonBlock,
 } from "../components/ServiceHubUI";
 import type { ServiceHubData } from "../hooks/useServiceHubData";
@@ -109,8 +108,10 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
           />
         }
       >
-        {/* 1 — One next step, before every discovery surface. */}
+        {/* 1 — Natural Language Search & One next step (Continue / Resume). */}
         <View testID="service-hub-resume" onLayout={onSectionLayout("resume")}>
+          <SmartNaturalSearch />
+          <View style={{ height: 12 }} />
           {data.isCasesLoading ? (
             <SkeletonBlock label="در حال دریافت کارهای در جریان" />
           ) : data.isCasesError ? (
@@ -273,7 +274,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
           </Pressable>
         </View>
 
-        {/* 3 — Equal-width specialist doors, not two long feature inventories. */}
+        {/* 3 — Specialist doors and 9 Core Care Service Families */}
         <View
           style={styles.section}
           testID="service-hub-specialist"
@@ -348,9 +349,16 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
               </View>
             </Pressable>
           </View>
+
+          <View style={{ height: 18 }} />
+          <HubSectionTitle
+            title="دسته‌بندی خدمات سلامت"
+            caption="انتخاب مستقیم از میان ۹ خانواده خدمت اصلی یارا"
+          />
+          <CoreCareCategories />
         </View>
 
-        {/* 4 — Instagram-like discovery rail. No fabricated discounts or providers. */}
+        {/* 4 — Discovery & recommendation rail. */}
         <View
           style={styles.section}
           testID="service-hub-recommendations"
@@ -558,58 +566,36 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
             />
             <ProfileEntryRow
               compact
-              icon="Bookmark"
-              title="علاقه‌مندی‌ها"
-              onPress={() => openFeature("activity_favorites")}
-              accessibilityHint="مشاهدهٔ مقاله‌های ذخیره‌شده"
+              icon="FileText"
+              title="سوابق و پرونده سلامت"
+              onPress={() => openFeature("activity_consultation_history")}
             />
             <ProfileEntryRow
               compact
               icon="Wallet"
-              title="کیف پول و اعتبارها"
+              title="تراکنش‌ها و کیف پول"
               onPress={() => openFeature("quick_wallet")}
             />
-          </ProfileGroup>
-          <ProfileGroup title="همراهی و پشتیبانی">
             <ProfileEntryRow
               compact
-              icon="HeartHandshake"
-              title="شبکهٔ مراقبت"
-              onPress={() => openFeature("care_family_access")}
+              icon="Heart"
+              title="علاقه‌مندی‌ها"
+              onPress={() => openFeature("activity_favorites")}
             />
-            <ProfileEntryRow
-              compact
-              icon="LifeBuoy"
-              title="مرکز کمک و ارتباط"
+          </ProfileGroup>
+
+          <View style={styles.supportButtonWrap}>
+            <Button
+              title="مرکز پشتیبانی و راهنما"
+              leftIcon="HelpCircle"
+              variant="outline"
+              size="md"
+              fullWidth
               onPress={() => openFeature("quick_help_center")}
+              testID="service-hub-support-button"
             />
-          </ProfileGroup>
+          </View>
         </View>
-        <Pressable
-          testID="service-hub-support-button"
-          accessibilityRole="button"
-          accessibilityLabel="پشتیبانی"
-          accessibilityHint="ورود به مرکز کمک و ارتباط یارا"
-          onPress={() => openFeature("quick_help_center")}
-          style={({ pressed }) => [
-            styles.supportButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <AppIcon
-            name="LifeBuoy"
-            size={theme.icons.md}
-            color={theme.colors.action.primary}
-          />
-          <AppText variant="labelMd" weight="semibold">
-            پشتیبانی
-          </AppText>
-          <AppIcon
-            name="ChevronLeft"
-            size={theme.icons.sm}
-            color={theme.colors.text.secondary}
-          />
-        </Pressable>
       </ScrollView>
     </Screen>
   );
@@ -617,209 +603,178 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    scrollView: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.xl,
+    },
     backgroundImage: {
-      position: "absolute",
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
+      ...StyleSheet.absoluteFillObject,
       width: "100%",
       height: "100%",
     },
-    scrollView: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    content: {
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxxl,
-      gap: theme.spacing.xxxl,
-    },
-    flex: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
-    row: {
-      flexDirection: "row-reverse",
-      direction: "ltr",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    notice: {
-      padding: theme.spacing.md,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.tinted,
+    section: {
+      gap: theme.spacing.md,
     },
     resumeCard: {
-      flexDirection: "row-reverse",
-      direction: "ltr",
-      alignItems: "center",
+      borderRadius: theme.radius.lg,
       padding: theme.spacing.lg,
+      flexDirection: "row-reverse",
+      alignItems: "center",
       gap: theme.spacing.md,
-      borderRadius: theme.radius.xl,
       overflow: "hidden",
-      backgroundColor: theme.colors.header.secondary.to,
+      ...theme.shadows.sm,
     },
     resumeGlyph: {
-      width: theme.spacing.xxxl,
-      minWidth: theme.spacing.xxxl,
-      height: theme.spacing.xxxl,
-      flexShrink: 0,
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.md,
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
       alignItems: "center",
       justifyContent: "center",
     },
     resumeLink: {
       flexDirection: "row-reverse",
-      alignItems: "flex-end",
-      flexShrink: 0,
-      alignSelf: "flex-end",
-      minHeight: theme.accessibility.touchTarget,
-      gap: theme.spacing.xxs,
+      alignItems: "center",
+      gap: theme.spacing.xs,
     },
-    section: { gap: theme.spacing.md },
     quickGrid: {
       flexDirection: "row-reverse",
-      direction: "ltr",
       flexWrap: "wrap",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
-      rowGap: theme.spacing.lg,
     },
     quickTile: {
       width: "31%",
-      minHeight: theme.spacing["6xl"] + theme.spacing.xxl,
-      padding: theme.spacing.xs,
-      gap: theme.spacing.sm,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.xs,
+      borderRadius: theme.radius.md,
       alignItems: "center",
       justifyContent: "center",
+      gap: theme.spacing.xs,
     },
     quickIcon: {
-      width: theme.spacing["5xl"],
-      height: theme.spacing["5xl"],
-      borderRadius: theme.radius.lg,
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.colors.action.primaryFaint,
+      marginBottom: 2,
     },
     allServicesLink: {
       flexDirection: "row-reverse",
-      direction: "ltr",
-      alignSelf: "center",
       alignItems: "center",
-      minHeight: theme.accessibility.touchTarget,
+      justifyContent: "center",
       gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.xs,
     },
     specialists: {
       flexDirection: "row-reverse",
-      direction: "ltr",
       gap: theme.spacing.md,
-      alignItems: "stretch",
     },
     specialistCard: {
       flex: 1,
-      minWidth: 0,
+      backgroundColor: theme.isDark
+        ? theme.colors.background.surface
+        : "#FFFFFF",
+      borderRadius: theme.radius.lg,
       padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-      alignItems: "flex-end",
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.borders.thin,
+      gap: theme.spacing.xs,
+      borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
+      ...theme.shadows.xs,
     },
     portraitWrap: {
-      width: "100%",
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing.xs,
-    },
-    portrait: {
-      width: "100%",
-      height: theme.spacing["6xl"] + theme.spacing.xxxl,
-      alignSelf: "center",
+      marginVertical: theme.spacing.xs,
     },
     inlineLink: {
       flexDirection: "row-reverse",
-      direction: "ltr",
-      alignSelf: "flex-start",
       alignItems: "center",
       gap: theme.spacing.xs,
-      minHeight: theme.accessibility.touchTarget,
-      marginTop: "auto",
+      marginTop: theme.spacing.xs,
     },
-    rail: { paddingVertical: theme.spacing.xs },
+    rail: {
+      paddingVertical: theme.spacing.xs,
+    },
     suggestionCard: {
-      padding: theme.spacing.xs,
-      borderRadius: theme.radius.xl,
-      borderWidth: theme.borders.thin,
+      backgroundColor: theme.isDark
+        ? theme.colors.background.surface
+        : "#FFFFFF",
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.lg,
+      borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
+      gap: theme.spacing.md,
+      ...theme.shadows.xs,
     },
     suggestionArt: {
-      height: theme.spacing["6xl"] * 2,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.health.surface,
+      width: 48,
+      height: 48,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
     suggestionBody: {
-      flex: 1,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
+      gap: theme.spacing.xs,
     },
     proCard: {
-      padding: theme.spacing.xl,
       borderRadius: theme.radius.xl,
-      gap: theme.spacing.md,
+      padding: theme.spacing.xl,
       backgroundColor: theme.colors.accent.surface,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.accent.surfaceBorder,
+      gap: theme.spacing.md,
+      ...theme.shadows.sm,
+    },
+    row: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
     },
     proBadge: {
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: 4,
       borderRadius: theme.radius.pill,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.accent.onSurfaceMuted,
+    },
+    proState: {
+      marginVertical: theme.spacing.xs,
     },
     proCta: {
       flexDirection: "row-reverse",
-      direction: "ltr",
-      justifyContent: "space-between",
       alignItems: "center",
-      gap: theme.spacing.sm,
-      minHeight: theme.accessibility.touchTarget + theme.spacing.xs,
-      marginTop: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-      borderRadius: theme.radius.md,
+      justifyContent: "center",
       backgroundColor: theme.colors.accent.onSurface,
-    },
-    proState: {
       borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.surface,
-      padding: theme.spacing.sm,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.lg,
+      gap: theme.spacing.xs,
     },
     adCard: {
-      padding: theme.spacing.xl,
-      minHeight: theme.spacing["6xl"] + theme.spacing.xxl,
-      justifyContent: "center",
       borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
+      padding: theme.spacing.xl,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
       borderStyle: "dashed",
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.tinted,
-    },
-    supportButton: {
-      flexDirection: "row-reverse",
-      direction: "ltr",
-      alignSelf: "center",
       alignItems: "center",
-      minHeight: theme.accessibility.touchTarget,
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.xxl,
-      paddingVertical: theme.spacing.md,
-      borderRadius: theme.radius.pill,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.surface,
+      justifyContent: "center",
+      minHeight: 80,
     },
-    pressed: { opacity: theme.motion.pressed.opacity },
+    supportButtonWrap: {
+      marginTop: theme.spacing.md,
+    },
+    pressed: {
+      opacity: 0.88,
+      transform: [{ scale: 0.99 }],
+    },
+    flex: {
+      flex: 1,
+    },
   });
 }
