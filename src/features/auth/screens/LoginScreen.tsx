@@ -1,16 +1,8 @@
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Dimensions,
-  Easing,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -20,6 +12,7 @@ import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Screen } from "@/src/components/layout/Screen";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { YaraLogo } from "@/src/components/brand/YaraLogo";
+import { AnimatedView } from "@/src/components/motion/AnimatedView";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useIntroStore } from "@/src/features/onboarding/state/introStore";
 import { SalamatError } from "@/src/lib/api";
@@ -39,9 +32,7 @@ import {
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, "Auth.Login">;
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-// Simple Iranian phone validator (accepts 9-11 digits or leading 0/98)
+// Iranian phone validator (accepts 9 digits or leading 0/98)
 const isValidPhone = (phone: string) => /^(\+98|0)?9\d{9}$/.test(phone.trim());
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -56,13 +47,11 @@ const normalizePhone = (phone: string) => {
   return "+98" + p;
 };
 
-/** Format input digits into 3-3-4 chunks: 912 345 6789 */
-function formatPhoneInputChunks(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  const clean = digits.startsWith("0") ? digits.replace(/^0+/, "") : digits;
-  if (clean.length <= 3) return clean;
-  if (clean.length <= 6) return `${clean.slice(0, 3)} ${clean.slice(3)}`;
-  return `${clean.slice(0, 3)} ${clean.slice(3, 6)} ${clean.slice(6, 10)}`;
+/** Masked destination for the OTP step: keep the edges, hide the middle. */
+function maskPhone(phone: string): string {
+  const p = normalizePhone(phone);
+  if (p.length < 8) return p;
+  return `${p.slice(0, 6)}••••${p.slice(-4)}`;
 }
 
 /** Formatted display number: +98 912 345 6789 */
@@ -75,11 +64,13 @@ function formatDisplayPhone(phone: string): string {
   return norm;
 }
 
-/** Masked destination for the OTP step: keep the edges, hide the middle. */
-function maskPhone(phone: string): string {
-  const norm = normalizePhone(phone);
-  if (norm.length < 8) return norm;
-  return `${norm.slice(0, 6)}••••${norm.slice(-4)}`;
+/** Groups phone input digits into 3-3-4 pattern (e.g. 912 345 6789) */
+function formatPhoneInputChunks(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+  return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 10)}`;
 }
 
 export function LoginScreen() {
@@ -94,8 +85,6 @@ export function LoginScreen() {
   const [otp, setOtp] = useState("");
   const [otpComplete, setOtpComplete] = useState(false);
   const [isVerifiedSuccess, setIsVerifiedSuccess] = useState(false);
-  const [showWelcomeOverlay, setShowWelcomeOverlay] = useState(false);
-  const [showSmsToast, setShowSmsToast] = useState(false);
   const [countdown, setCountdown] = useState(30);
 
   const [phoneError, setPhoneError] = useState<string | undefined>();
@@ -104,49 +93,20 @@ export function LoginScreen() {
   const [topError, setTopError] = useState<string | null>(null);
   const [resentNotice, setResentNotice] = useState<string | null>(null);
 
+  // Bottom Toast Popup state & animation
+  const [toastTrigger, setToastTrigger] = useState(0);
+  const [showSmsToast, setShowSmsToast] = useState(false);
+  const toastAnim = React.useRef(new Animated.Value(120)).current;
+
+  // Fullscreen Welcome Modal state & animation
+  const [showWelcomeOverlay, setShowWelcomeOverlay] = useState(false);
+  const welcomeAnim = React.useRef(new Animated.Value(0)).current;
+
   const setSession = useAuthStore((s) => s.setSession);
-
-  // Screen horizontal slide transition (0 = input step, 1 = otp step)
-  const slideAnim = useRef(new Animated.Value(0)).current;
-
-  // Bottom Toast Slide Animation (120 = offscreen bottom, 0 = active visible)
-  const toastAnim = useRef(new Animated.Value(120)).current;
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Welcome Fullscreen Overlay Opacity
-  const welcomeAnim = useRef(new Animated.Value(0)).current;
-
-  const triggerToast = useCallback(() => {
-    setShowSmsToast(true);
-    Animated.spring(toastAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 60,
-    }).start();
-
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-
-    // Hide after 3 seconds
-    toastTimerRef.current = setTimeout(() => {
-      Animated.timing(toastAnim, {
-        toValue: 120,
-        duration: 250,
-        useNativeDriver: true,
-      }).start(() => setShowSmsToast(false));
-    }, 3000);
-  }, [toastAnim]);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (step !== "otp") return;
     setCountdown(30);
-    triggerToast();
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
@@ -156,47 +116,40 @@ export function LoginScreen() {
         return prev - 1;
       });
     }, 1000);
-    return () => {
-      clearInterval(interval);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, [step, triggerToast]);
+    return () => clearInterval(interval);
+  }, [step]);
 
-  const goToOtpStep = () => {
-    setStep("otp");
-    setOtp("");
-    setOtpComplete(false);
-    setIsVerifiedSuccess(false);
-    setShowWelcomeOverlay(false);
-    setResentNotice(null);
-    Animated.timing(slideAnim, {
-      toValue: 1,
-      duration: 320,
-      easing: Easing.bezier(0.2, 0, 0, 1),
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handleGoBackToInput = () => {
-    Animated.timing(slideAnim, {
+  // Trigger Bottom Toast when entering OTP step or on resend
+  useEffect(() => {
+    if (step !== "otp" || toastTrigger === 0) {
+      setShowSmsToast(false);
+      toastAnim.setValue(120);
+      return;
+    }
+    setShowSmsToast(true);
+    Animated.spring(toastAnim, {
       toValue: 0,
-      duration: 300,
-      easing: Easing.bezier(0.2, 0, 0, 1),
       useNativeDriver: true,
-    }).start(() => {
-      setStep("input");
-      setResentNotice(null);
-      setOtpError(undefined);
-      setIsVerifiedSuccess(false);
-      setShowWelcomeOverlay(false);
-    });
-  };
+      tension: 60,
+      friction: 9,
+    }).start();
+
+    const timer = setTimeout(() => {
+      Animated.timing(toastAnim, {
+        toValue: 120,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setShowSmsToast(false));
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [step, toastTrigger, toastAnim]);
 
   /**
-   * Single post-login success path:
-   *   1. Persist refresh token (secure storage)
-   *   2. Establish session
-   *   3. Hydrate account store
+   * Single post-login success path for phone/OTP verify:
+   *   1. Persist the refresh token (secure storage)
+   *   2. Establish the in-memory session (access token + user)
+   *   3. Hydrate the account store (role, onboarding status, self patient)
    */
   const handleLoginSuccess = useCallback(
     async (data: LoginResponse) => {
@@ -242,14 +195,48 @@ export function LoginScreen() {
     }
   };
 
+  // Success verification transition effect
+  const [successPayload, setSuccessPayload] = useState<LoginResponse | null>(null);
+
+  useEffect(() => {
+    if (!successPayload) return;
+    setIsVerifiedSuccess(true);
+    setOtpError(undefined);
+    setTopError(null);
+
+    // Two-step verification celebration:
+    // Stage 1: 0.5s green boxes on CodeInput
+    const t1 = setTimeout(() => {
+      // Stage 2: 0.5s Fullscreen Welcome Modal
+      setShowWelcomeOverlay(true);
+      Animated.timing(welcomeAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+
+      const t2 = setTimeout(() => {
+        void handleLoginSuccess(successPayload);
+      }, 500);
+
+      return () => clearTimeout(t2);
+    }, 500);
+
+    return () => clearTimeout(t1);
+  }, [successPayload, welcomeAnim, handleLoginSuccess]);
+
   const requestOtpMut = useRequestOtp({
     onSuccess: () => {
       setTopError(null);
+      setToastTrigger((prev) => prev + 1);
       if (step === "input") {
-        goToOtpStep();
+        setStep("otp");
+        setOtp("");
+        setOtpComplete(false);
+        setIsVerifiedSuccess(false);
+        setResentNotice(null);
       } else {
         setResentNotice("کد تأیید دوباره ارسال شد.");
-        triggerToast();
       }
     },
     onError: (err) => {
@@ -259,29 +246,10 @@ export function LoginScreen() {
 
   const verifyOtpMut = useVerifyOtp({
     onSuccess: (data) => {
-      // Step 1: Turn boxes green for 500ms
-      setIsVerifiedSuccess(true);
-      setOtpError(undefined);
-      setTopError(null);
-
-      // Step 2: Show Welcome Fullscreen Overlay for 500ms
-      setTimeout(() => {
-        setShowWelcomeOverlay(true);
-        Animated.timing(welcomeAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }).start();
-
-        // Step 3: Navigate / enter app after 500ms
-        setTimeout(() => {
-          void handleLoginSuccess(data);
-        }, 500);
-      }, 500);
+      setSuccessPayload(data);
     },
     onError: (err) => {
       setIsVerifiedSuccess(false);
-      setShowWelcomeOverlay(false);
       handleApiError(err);
     },
   });
@@ -337,46 +305,27 @@ export function LoginScreen() {
     if (phoneError) setPhoneError(undefined);
   };
 
-  const inputTranslateX = slideAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -SCREEN_WIDTH],
-  });
-
-  const otpTranslateX = slideAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [SCREEN_WIDTH, 0],
-  });
+  const handleGoBackToInput = () => {
+    setStep("input");
+    setResentNotice(null);
+    setOtpError(undefined);
+    setIsVerifiedSuccess(false);
+  };
 
   return (
     <Screen scrollable keyboardAvoiding>
       <View style={styles.container}>
-        {/* Horizontal Sliding Window */}
-        <View style={styles.slidingTrack}>
-          {/* ========================================================================= */}
-          {/* STEP 1: Phone / Email Input Screen                                       */}
-          {/* ========================================================================= */}
-          <Animated.View
-            style={[
-              styles.screenPane,
-              {
-                transform: [{ translateX: inputTranslateX }],
-                opacity: slideAnim.interpolate({
-                  inputRange: [0, 0.7, 1],
-                  outputRange: [1, 0.3, 0],
-                }),
-              },
-            ]}
-            pointerEvents={step === "input" ? "auto" : "none"}
-          >
+        {step === "input" ? (
+          <AnimatedView enter="fadeUp" style={styles.stepContent}>
             {/* Header with YARA Brand Logo */}
             <View style={styles.headerLogoContainer}>
               <YaraLogo
                 variant={theme.isDark ? "symbol-white" : "primary-horizontal"}
-                width={136}
+                width={132}
               />
             </View>
 
-            <Spacer size={20} />
+            <Spacer size={24} />
 
             {/* Instruction Headline (Centered & Bold) */}
             <AppText
@@ -391,9 +340,9 @@ export function LoginScreen() {
                 : "آدرس ایمیل خود را برای دریافت کد تأیید وارد کنید"}
             </AppText>
 
-            <Spacer size={24} />
+            <Spacer size={28} />
 
-            {step === "input" && topError ? (
+            {topError ? (
               <>
                 <ErrorBanner
                   message={topError}
@@ -403,7 +352,7 @@ export function LoginScreen() {
               </>
             ) : null}
 
-            {/* Input Container */}
+            {/* Input Section (No extra label above input) */}
             {authMode === "phone" ? (
               <View style={styles.inputSection}>
                 <View
@@ -476,7 +425,6 @@ export function LoginScreen() {
               </View>
             )}
 
-            {/* Generous Spacing between Input and Action Button */}
             <Spacer size={32} />
 
             {/* Primary Action Button */}
@@ -492,9 +440,9 @@ export function LoginScreen() {
 
             <Spacer size={24} />
 
-            {/* Unified Action Links: Mode Switch & Register */}
+            {/* Symmetrical Action Links */}
             <View style={styles.actionLinksStack}>
-              {/* Email / Phone Mode Switch Button */}
+              {/* Email / Phone Alternative Switch */}
               <Pressable
                 onPress={() => {
                   setAuthMode((prev) => (prev === "phone" ? "email" : "phone"));
@@ -503,20 +451,25 @@ export function LoginScreen() {
                   setEmailError(undefined);
                 }}
                 style={styles.actionPillLink}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <AppIcon
                   name={authMode === "phone" ? "Mail" : "Phone"}
                   size={18}
                   color={theme.colors.action.primary}
                 />
-                <AppText variant="bodyMd" weight="medium" style={{ color: theme.colors.action.primary }}>
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  style={{ color: theme.colors.action.primary }}
+                >
                   {authMode === "phone" ? "ورود از طریق ایمیل" : "ورود با شماره موبایل"}
                 </AppText>
               </Pressable>
 
-              <Spacer size={12} />
+              <Spacer size={16} />
 
-              {/* Register Link: "اگر در یارا حسابی ندارید، ثبت‌نام کنید" */}
+              {/* Register Link */}
               <View style={styles.actionPillLink}>
                 <AppText variant="bodyMd" color="secondary">
                   اگر در یارا حسابی ندارید،{" "}
@@ -547,29 +500,14 @@ export function LoginScreen() {
                 <AppText variant="captionSm">ورود بدون رمز عبور</AppText>
               </Pressable>
             </View>
-          </Animated.View>
-
-          {/* ========================================================================= */}
-          {/* STEP 2: Verify OTP Code Screen                                            */}
-          {/* ========================================================================= */}
-          <Animated.View
-            style={[
-              styles.screenPane,
-              {
-                transform: [{ translateX: otpTranslateX }],
-                opacity: slideAnim.interpolate({
-                  inputRange: [0, 0.3, 1],
-                  outputRange: [0, 0.7, 1],
-                }),
-              },
-            ]}
-            pointerEvents={step === "otp" ? "auto" : "none"}
-          >
+          </AnimatedView>
+        ) : (
+          <AnimatedView enter="fadeUp" style={styles.stepContent}>
             {/* Header with YARA Brand Logo */}
             <View style={styles.headerLogoContainer}>
               <YaraLogo
                 variant={theme.isDark ? "symbol-white" : "primary-horizontal"}
-                width={124}
+                width={120}
               />
             </View>
 
@@ -586,9 +524,9 @@ export function LoginScreen() {
               تأیید شماره موبایل
             </AppText>
 
-            <Spacer size={16} />
+            <Spacer size={14} />
 
-            {/* Centered Phone Number + Edit Button */}
+            {/* Centered Phone Number + Edit Button Badge */}
             <View style={styles.centeredEditContainer}>
               <View style={styles.editPhoneBadge}>
                 <AppText
@@ -620,9 +558,9 @@ export function LoginScreen() {
               </View>
             </View>
 
-            <Spacer size={28} />
+            <Spacer size={24} />
 
-            {step === "otp" && topError ? (
+            {topError ? (
               <>
                 <ErrorBanner
                   message={topError}
@@ -649,7 +587,7 @@ export function LoginScreen() {
               />
             </View>
 
-            <Spacer size={28} />
+            <Spacer size={24} />
 
             {/* Submit Verification Button */}
             <Button
@@ -701,8 +639,8 @@ export function LoginScreen() {
                 {`کد تأیید به شماره ${toPersianDigits(maskPhone(phone || "9123456789"))} ارسال شد.`}
               </AppText>
             </View>
-          </Animated.View>
-        </View>
+          </AnimatedView>
+        )}
 
         {/* ========================================================================= */}
         {/* POPUP 1: Bottom Toast Banner ("کد تأیید برای شما ارسال شد")                 */}
@@ -713,6 +651,7 @@ export function LoginScreen() {
               styles.bottomToastContainer,
               { transform: [{ translateY: toastAnim }] },
             ]}
+            pointerEvents="none"
           >
             <View style={styles.bottomToastContent}>
               <AppIcon name="CheckCircle2" size={20} color="#FFFFFF" />
@@ -766,11 +705,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       paddingTop: theme.spacing.md,
       paddingBottom: theme.spacing.xxxl,
     },
-    slidingTrack: {
-      width: "100%",
-      position: "relative",
-    },
-    screenPane: {
+    stepContent: {
       width: "100%",
     },
     headerLogoContainer: {
@@ -880,7 +815,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      minHeight: 40,
+      minHeight: 36,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.md,
     },
@@ -929,7 +864,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       shadowRadius: 10,
     },
     bottomToastContent: {
-      backgroundColor: "#16A34A", // Vibrant Green
+      backgroundColor: "#16A34A",
       borderRadius: 16,
       paddingVertical: 14,
       paddingHorizontal: 18,
@@ -960,9 +895,9 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       padding: theme.spacing.xl,
     },
     welcomeIconCircle: {
-      width: 76,
-      height: 76,
-      borderRadius: 38,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       backgroundColor: "rgba(22, 163, 74, 0.12)",
       alignItems: "center",
       justifyContent: "center",
