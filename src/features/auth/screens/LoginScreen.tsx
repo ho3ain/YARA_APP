@@ -64,6 +64,16 @@ function formatDisplayPhone(phone: string): string {
   return norm;
 }
 
+/** Formats seconds into mm:ss or seconds label */
+function formatCountdown(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  if (m > 0) {
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+  return `${s} ثانیه`;
+}
+
 /** Groups phone input digits into 3-3-4 pattern (e.g. 912 345 6789) */
 function formatPhoneInputChunks(phone: string): string {
   const digits = phone.replace(/\D/g, "");
@@ -85,7 +95,7 @@ export function LoginScreen() {
   const [otp, setOtp] = useState("");
   const [otpComplete, setOtpComplete] = useState(false);
   const [isVerifiedSuccess, setIsVerifiedSuccess] = useState(false);
-  const [countdown, setCountdown] = useState(30);
+  const [countdown, setCountdown] = useState(120);
 
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [emailError, setEmailError] = useState<string | undefined>();
@@ -106,7 +116,7 @@ export function LoginScreen() {
 
   useEffect(() => {
     if (step !== "otp") return;
-    setCountdown(30);
+    setCountdown(120);
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
@@ -281,7 +291,7 @@ export function LoginScreen() {
       setPhoneError("شماره موبایل معتبر نیست.");
       return;
     }
-    setCountdown(30);
+    setCountdown(120);
     requestOtpMut.mutate({ phone: normalizePhone(phone || "9120000000") });
   }, [authMode, phone, requestOtpMut]);
 
@@ -520,9 +530,7 @@ export function LoginScreen() {
               تأیید شماره موبایل
             </AppText>
 
-            <Spacer size={14} />
-
-            {/* Centered Phone Number + Edit Button Badge (Compact) */}
+            {/* Centered Phone Number + Edit Button Badge (Compact with top & bottom margins) */}
             <View style={styles.centeredEditContainer}>
               <View style={styles.editPhoneBadge}>
                 <AppText
@@ -553,8 +561,6 @@ export function LoginScreen() {
                 </Pressable>
               </View>
             </View>
-
-            <Spacer size={28} />
 
             {topError ? (
               <>
@@ -605,7 +611,7 @@ export function LoginScreen() {
             <View style={styles.resendCardContainer}>
               {countdown > 0 ? (
                 <AppText variant="captionSm" color="tertiary" align="center" style={{ marginBottom: 6 }}>
-                  {`ارسال مجدد کد تا ${toPersianDigits(countdown)} ثانیه دیگر`}
+                  {`ارسال مجدد کد تا ${toPersianDigits(formatCountdown(countdown))} دیگر`}
                 </AppText>
               ) : null}
               <Button
@@ -807,6 +813,8 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       paddingHorizontal: theme.spacing.md,
     },
     centeredEditContainer: {
+      marginTop: 18,
+      marginBottom: 32,
       alignItems: "center",
       justifyContent: "center",
       width: "100%",
@@ -840,7 +848,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     },
     bottomToastContainer: {
       position: "absolute",
-      bottom: 24,
+      bottom: 72,
       left: 16,
       right: 16,
       zIndex: 999,
