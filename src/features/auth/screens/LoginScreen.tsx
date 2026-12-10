@@ -325,10 +325,7 @@ export function LoginScreen() {
               />
             </View>
 
-            {/* Standard spacious gap pushing remaining elements down */}
-            <Spacer size={56} />
-
-            {/* Instruction Headline (Centered & Bold) */}
+            {/* Instruction Headline (Centered & Bold with dedicated marginTop) */}
             <AppText
               variant="bodyMd"
               weight="bold"
@@ -512,10 +509,7 @@ export function LoginScreen() {
               />
             </View>
 
-            {/* Standard spacious gap pushing remaining elements down */}
-            <Spacer size={56} />
-
-            {/* Standalone Shield Icon (no background box) */}
+            {/* Standalone Shield Icon with identical dedicated marginTop */}
             <View style={styles.topIconCircle}>
               <AppIcon name="ShieldCheck" size={28} color={theme.colors.action.primary} />
             </View>
@@ -716,10 +710,12 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       paddingVertical: theme.spacing.xs,
     },
     instructionHeadline: {
+      marginTop: 64,
       paddingHorizontal: theme.spacing.sm,
       lineHeight: 24,
     },
     topIconCircle: {
+      marginTop: 64,
       alignItems: "center",
       justifyContent: "center",
       alignSelf: "center",
