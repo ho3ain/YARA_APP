@@ -325,7 +325,8 @@ export function LoginScreen() {
               />
             </View>
 
-            <Spacer size={36} />
+            {/* Standard spacious gap pushing remaining elements down */}
+            <Spacer size={56} />
 
             {/* Instruction Headline (Centered & Bold) */}
             <AppText
@@ -340,7 +341,7 @@ export function LoginScreen() {
                 : "آدرس ایمیل خود را برای دریافت کد تأیید وارد کنید"}
             </AppText>
 
-            <Spacer size={36} />
+            <Spacer size={32} />
 
             {topError ? (
               <>
@@ -511,14 +512,15 @@ export function LoginScreen() {
               />
             </View>
 
-            <Spacer size={28} />
+            {/* Standard spacious gap pushing remaining elements down */}
+            <Spacer size={56} />
 
             {/* Standalone Shield Icon (no background box) */}
             <View style={styles.topIconCircle}>
               <AppIcon name="ShieldCheck" size={28} color={theme.colors.action.primary} />
             </View>
 
-            <Spacer size={14} />
+            <Spacer size={16} />
 
             <AppText variant="headingSm" weight="bold" color="primary" align="center">
               تأیید شماره موبایل
@@ -558,7 +560,7 @@ export function LoginScreen() {
               </View>
             </View>
 
-            <Spacer size={24} />
+            <Spacer size={28} />
 
             {topError ? (
               <>
