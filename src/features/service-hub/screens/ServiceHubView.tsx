@@ -569,12 +569,13 @@ function makeStyles(theme: AppTheme) {
       borderBottomLeftRadius: 32,
       borderBottomRightRadius: 32,
       paddingTop: theme.spacing.sm,
-      paddingBottom: 36, // stretched further vertically
+      paddingBottom: 40,
+      marginBottom: 20, // generous bottom margin
       shadowColor: "#000",
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.14,
-      shadowRadius: 12,
-      elevation: 6,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.18,
+      shadowRadius: 16,
+      elevation: 8,
     },
     heroSearchWrap: {
       paddingHorizontal: theme.spacing.lg,
