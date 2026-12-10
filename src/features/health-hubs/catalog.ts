@@ -60,6 +60,15 @@ export const DOCTOR_ACTIONS: readonly HubFeature[] = [
     "doctorMatching",
   ),
   feature(
+    "findDoctor",
+    "یافتن پزشک",
+    "جست‌وجو میان پزشکان و تخصص‌ها",
+    "Search",
+    "READY",
+    "professionals.directory",
+    "doctorDirectory",
+  ),
+  feature(
     "lab",
     "تحلیل برگه آزمایش",
     "ثبت پرونده و بررسی تخصصی نتیجهٔ آزمایش",

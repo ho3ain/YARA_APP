@@ -346,7 +346,7 @@ function DoctorHubBody({ navigation }: Props) {
                 pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
               ]}
               accessibilityRole="button"
-              accessibilityLabel="شروع مشاوره و ویزارد هوشمند خدمت"
+              accessibilityLabel="خدمت مناسب خود را کشف کنید"
               testID="start-smart-care-journey-btn"
             >
               <AppIcon name="Sparkles" size={20} color="#0F766E" />
@@ -355,7 +355,7 @@ function DoctorHubBody({ navigation }: Props) {
                 weight="bold"
                 style={{ color: "#0F766E" }}
               >
-                شروع مشاوره و ویزارد هوشمند خدمت
+                خدمت مناسب خود را کشف کنید
               </AppText>
             </Pressable>
           </View>

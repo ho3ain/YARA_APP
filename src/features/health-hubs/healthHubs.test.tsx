@@ -252,8 +252,8 @@ describe("Frozen hub structure and truthful states", () => {
       expect(all.getAllByTestId(/^hub-section-/)).toHaveLength(sections.length);
     },
   );
-  it("keeps all six doctor and ten pharmacy actions; only real destinations are actionable", () => {
-    expect(DOCTOR_ACTIONS).toHaveLength(6);
+  it("keeps all seven doctor and ten pharmacy actions; only real destinations are actionable", () => {
+    expect(DOCTOR_ACTIONS).toHaveLength(7);
     expect(PHARMACY_ACTIONS.map((item) => item.id)).toEqual([
       "inquiry",
       "interactions",
