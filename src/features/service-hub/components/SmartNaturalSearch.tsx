@@ -15,13 +15,6 @@ import {
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 
-const PROMPT_SUGGESTIONS = [
-  "برای مادرم پزشک می‌خوام",
-  "بررسی و تفسیر جواب آزمایش",
-  "پرستار برای پانسمان در منزل",
-  "مشاوره با داروساز درباره داروهام",
-];
-
 type Props = {
   onStartIntake?: (intentQuery: string, topicId?: string) => void;
 };
@@ -52,7 +45,7 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
 
   return (
     <View style={styles.container} testID="service-hub-smart-search">
-      {/* 1. Hero H1 Question Heading */}
+      {/* 1. Hero H1 Question Heading with generous top spacing */}
       <View style={styles.heroHeadingWrap}>
         <AppText
           variant="headingLg"
@@ -66,16 +59,19 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
         </AppText>
       </View>
 
-      {/* 2. Borderless Search Input Box with Full-Height Right Column Button */}
+      {/* 2. Borderless Search Input Box with Full-Height Orange Action Button */}
       <View style={styles.searchBar}>
-        {/* Right Column Button matching box height */}
+        {/* Right Column Button matching box height in vibrant Orange */}
         <Pressable
-          style={styles.searchButtonColumn}
+          style={({ pressed }) => [
+            styles.searchButtonColumn,
+            pressed && { opacity: 0.9 },
+          ]}
           onPress={() => query && handleLaunchWizard()}
           accessibilityRole="button"
           accessibilityLabel="جستجوی نیاز سلامت"
         >
-          <AppIcon name="Sparkles" size={20} color={theme.colors.action.primary} />
+          <AppIcon name="Sparkles" size={20} color="#FFFFFF" />
         </Pressable>
 
         {/* Text Input Area */}
@@ -103,32 +99,7 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
         ) : null}
       </View>
 
-      {/* 3. Example Prompt Chips (Frosted Glass style on Brand Background) */}
-      {!query ? (
-        <View style={styles.promptsContainer}>
-          <AppText variant="captionSm" style={styles.promptLabel}>
-            پیشنهادهای متداول:
-          </AppText>
-          <View style={styles.promptsRow}>
-            {PROMPT_SUGGESTIONS.map((p) => (
-              <Pressable
-                key={p}
-                onPress={() => setQuery(p)}
-                style={({ pressed }) => [
-                  styles.promptChip,
-                  pressed && { opacity: 0.75 },
-                ]}
-              >
-                <AppText variant="captionSm" style={styles.promptText}>
-                  {p}
-                </AppText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {/* 4. Dynamic Intent & Ambiguity Resolution Card */}
+      {/* 3. Dynamic Intent & Ambiguity Resolution Card */}
       {intentResult ? (
         <View style={styles.intentCard} testID="care-intent-result-card">
           <View style={styles.intentHeader}>
@@ -239,7 +210,8 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       width: "100%",
     },
     heroHeadingWrap: {
-      marginBottom: 14,
+      marginTop: 20, // generous spacing from top header
+      marginBottom: 16,
     },
     heroH1: {
       color: "#FFFFFF",
@@ -251,8 +223,8 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       alignItems: "center",
       backgroundColor: "#FFFFFF",
       borderRadius: 16,
-      borderWidth: 0, // borderless as requested
-      height: 56, // increased height as requested
+      borderWidth: 0, // borderless
+      height: 56, // tall input
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.08,
@@ -262,8 +234,8 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     },
     searchButtonColumn: {
       width: 54,
-      height: "100%", // exact same height as the box
-      backgroundColor: "#F1F5F9",
+      height: "100%", // exact same height
+      backgroundColor: "#FF6A00", // vibrant brand orange
       alignItems: "center",
       justifyContent: "center",
       borderTopRightRadius: 16,
@@ -279,31 +251,6 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
     },
     clearBtn: {
       padding: 10,
-    },
-    promptsContainer: {
-      marginTop: 12,
-      gap: 8,
-    },
-    promptLabel: {
-      marginRight: 4,
-      color: "rgba(255, 255, 255, 0.8)",
-    },
-    promptsRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    promptChip: {
-      backgroundColor: "rgba(255, 255, 255, 0.16)",
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: "rgba(255, 255, 255, 0.28)",
-    },
-    promptText: {
-      color: "#FFFFFF",
-      fontSize: 12,
     },
     intentCard: {
       marginTop: 14,

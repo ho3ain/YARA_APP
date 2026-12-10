@@ -53,7 +53,6 @@ type Props = {
 export function ServiceHubView({ data, navigation, isConnected }: Props) {
   const theme = useAppTheme();
   const resumeGradientId = `services-resume-${useId().replace(/:/g, "")}`;
-  const resumeInk = theme.colors.header.secondary.foreground;
   const proInk = theme.colors.accent.onSurface;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { width } = useWindowDimensions();
@@ -103,7 +102,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
         </View>
 
         <View style={styles.bodyContainer}>
-          {/* 1 — One next step (Continue / Resume active case). */}
+          {/* 1 — One next step (Continue / Resume active case with smooth soft gradient & white text). */}
           <View testID="service-hub-resume" onLayout={onSectionLayout("resume")}>
             {data.isCasesLoading ? (
               <SkeletonBlock label="در حال دریافت کارهای در جریان" />
@@ -147,12 +146,12 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                       y2="1"
                     >
                       <Stop
-                        offset="0"
-                        stopColor={theme.colors.header.secondary.from}
+                        offset="0%"
+                        stopColor="#14B8A6"
                       />
                       <Stop
-                        offset="1"
-                        stopColor={theme.colors.header.secondary.to}
+                        offset="100%"
+                        stopColor="#0F766E"
                       />
                     </LinearGradient>
                   </Defs>
@@ -170,7 +169,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                   <AppIcon
                     name={resume ? "MessagesSquare" : "HeartHandshake"}
                     size={theme.icons.lg}
-                    color={resumeInk}
+                    color="#FFFFFF"
                   />
                 </View>
                 <View style={styles.flex}>
@@ -178,27 +177,27 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                     variant="bodyMd"
                     weight="bold"
                     align="right"
-                    style={{ color: resumeInk }}
+                    style={styles.resumeWhiteTitle}
                   >
                     {resume?.title ?? "از اینجا شروع کنیم"}
                   </AppText>
                   <AppText
                     variant="captionMd"
                     align="right"
-                    style={{ color: resumeInk }}
+                    style={styles.resumeWhiteCaption}
                   >
                     {resume?.caption ??
                       "پرسش دارویی دارید؟ با داروساز مطرح کنید."}
                   </AppText>
                 </View>
                 <View style={styles.resumeLink} accessible={false}>
-                  <AppText variant="labelSm" style={{ color: resumeInk }}>
+                  <AppText variant="labelSm" weight="bold" style={styles.resumeWhiteLink}>
                     ادامه
                   </AppText>
                   <AppIcon
                     name="ChevronLeft"
                     size={theme.icons.sm}
-                    color={resumeInk}
+                    color="#FFFFFF"
                   />
                 </View>
               </Pressable>
@@ -634,9 +633,18 @@ function makeStyles(theme: AppTheme) {
       width: 44,
       height: 44,
       borderRadius: theme.radius.md,
-      backgroundColor: "rgba(255, 255, 255, 0.2)",
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
       alignItems: "center",
       justifyContent: "center",
+    },
+    resumeWhiteTitle: {
+      color: "#FFFFFF",
+    },
+    resumeWhiteCaption: {
+      color: "rgba(255, 255, 255, 0.92)",
+    },
+    resumeWhiteLink: {
+      color: "#FFFFFF",
     },
     resumeLink: {
       flexDirection: "row-reverse",

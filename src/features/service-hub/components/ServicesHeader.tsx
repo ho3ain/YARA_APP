@@ -1,5 +1,5 @@
 /**
- * Services Hub Top Header — Greeting, User Name, Profile, and quick notifications.
+ * Services Hub Top Header — Greeting, User Name, and Profile button with circular frame.
  * Rendered in white on YARA brand primary background.
  */
 import React from "react";
@@ -9,18 +9,15 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type Props = {
-  unreadCount: number | null;
+  unreadCount?: number | null;
   onProfile: () => void;
-  onWallet: () => void;
-  onNotifications: () => void;
+  onWallet?: () => void;
+  onNotifications?: () => void;
   userName?: string;
 };
 
 export function ServicesHeader({
-  unreadCount,
   onProfile,
-  onWallet,
-  onNotifications,
   userName,
 }: Props) {
   const theme = useAppTheme();
@@ -30,46 +27,43 @@ export function ServicesHeader({
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.sm,
       width: "100%",
     },
     greetingWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
+      paddingRight: theme.spacing.xs, // Slightly more centered/balanced
     },
     greetingText: {
       color: "#FFFFFF",
-      fontSize: 18,
+      fontSize: 19,
+      letterSpacing: -0.2,
     },
     handEmoji: {
-      fontSize: 18,
+      fontSize: 20,
     },
-    actions: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
-    button: {
-      width: theme.accessibility.touchTarget,
-      height: theme.accessibility.touchTarget,
+    profileButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
       justifyContent: "center",
       alignItems: "center",
-      borderRadius: theme.radius.pill,
-      backgroundColor: "rgba(255, 255, 255, 0.12)",
+      borderWidth: 1.5,
+      borderColor: "rgba(255, 255, 255, 0.85)",
+      backgroundColor: "rgba(255, 255, 255, 0.16)",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 2,
     },
     pressed: {
       opacity: theme.motion.pressed.opacity,
-      backgroundColor: "rgba(255, 255, 255, 0.22)",
-    },
-    dot: {
-      position: "absolute",
-      top: 6,
-      right: 6,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: "#EF4444",
+      backgroundColor: "rgba(255, 255, 255, 0.28)",
+      transform: [{ scale: 0.96 }],
     },
   });
 
@@ -90,42 +84,16 @@ export function ServicesHeader({
         <AppText style={styles.handEmoji}>👋</AppText>
       </View>
 
-      {/* Opposite side (Left): Profile and utility icons in pure white */}
-      <View style={styles.actions}>
-        <Pressable
-          onPress={onNotifications}
-          accessibilityRole="button"
-          accessibilityLabel={
-            (unreadCount ?? 0) > 0
-              ? `اعلان‌های خدمات، ${unreadCount} پیام خوانده‌نشده`
-              : "اعلان‌های خدمات"
-          }
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <AppIcon name="Bell" size={theme.icons.sm} color="#FFFFFF" />
-          {(unreadCount ?? 0) > 0 ? <View style={styles.dot} /> : null}
-        </Pressable>
-
-        <Pressable
-          onPress={onWallet}
-          testID="services-wallet-button"
-          accessibilityRole="button"
-          accessibilityLabel="کیف پول"
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <AppIcon name="Wallet" size={theme.icons.sm} color="#FFFFFF" />
-        </Pressable>
-
-        <Pressable
-          onPress={onProfile}
-          testID="services-profile-button"
-          accessibilityRole="button"
-          accessibilityLabel="پروفایل"
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <AppIcon name="UserRound" size={theme.icons.md} color="#FFFFFF" />
-        </Pressable>
-      </View>
+      {/* Opposite side (Left): Only Profile button with crisp white circular border */}
+      <Pressable
+        onPress={onProfile}
+        testID="services-profile-button"
+        accessibilityRole="button"
+        accessibilityLabel="پروفایل کاربری"
+        style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
+      >
+        <AppIcon name="UserRound" size={20} color="#FFFFFF" strokeWidth={2.2} />
+      </Pressable>
     </View>
   );
 }

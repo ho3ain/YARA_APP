@@ -42,23 +42,77 @@ describe("Intelligent Natural Care Intent Engine", () => {
     expect(res?.primaryIntent.confidence).toBe("high");
   });
 
-  it("matches orthopedic symptoms (knee pain / disk)", () => {
-    const res = parseNaturalCareIntent("زانودرد شدید و دیسک کمر دارم");
+  it("matches orthopedic symptoms (knee pain / disk / sciatica)", () => {
+    const res = parseNaturalCareIntent("زانودرد شدید و دیسک کمر و سیاتیک دارم");
     expect(res).not.toBeNull();
     expect(res?.primaryIntent.category).toContain("ارتوپدی");
   });
 
-  it("matches gastroenterology symptoms (stomach ache / reflux)", () => {
-    const res = parseNaturalCareIntent("سوزش سر دل و رفلاکس شدید معده");
+  it("matches gastroenterology symptoms (stomach ache / reflux / ibs)", () => {
+    const res = parseNaturalCareIntent("سوزش سر دل و رفلاکس شدید معده و روده");
     expect(res).not.toBeNull();
     expect(res?.primaryIntent.category).toContain("گوارش");
   });
 
-  it("matches pediatric symptoms (child fever / baby crying)", () => {
-    const res = parseNaturalCareIntent("تب شدید بچم و گریه نوزاد");
+  it("matches pediatric symptoms (child fever / baby colic)", () => {
+    const res = parseNaturalCareIntent("تب شدید بچم و دل پیچه و کولیک نوزاد");
     expect(res).not.toBeNull();
     expect(res?.extractedDetails.recipient).toBe("فرزند / کودک");
     expect(res?.primaryIntent.category).toContain("اطفال");
+  });
+
+  it("matches gynecology and pregnancy queries", () => {
+    const res = parseNaturalCareIntent("مشاوره بارداری و تنبلی تخمدان و سونوگرافی جنین");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("زنان");
+  });
+
+  it("matches ophthalmology and vision symptoms", () => {
+    const res = parseNaturalCareIntent("تاری دید و سوزش چشم و تعیین نمره عینک");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("چشم");
+  });
+
+  it("matches pulmonology and respiratory symptoms", () => {
+    const res = parseNaturalCareIntent("تنگی نفس شدید و سرفه خشک و اسپری سالبوتامول");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("ریه");
+  });
+
+  it("matches neurology and severe headache / migraine", () => {
+    const res = parseNaturalCareIntent("سردرد شدید میگرنی و سرگیجه و بی حسی دست");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("مغز و اعصاب");
+  });
+
+  it("matches urology and kidney symptoms", () => {
+    const res = parseNaturalCareIntent("سوزش ادرار و درد پهلو و سنگ کلیه");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("کلیه");
+  });
+
+  it("matches dermatology, hair loss, and acne", () => {
+    const res = parseNaturalCareIntent("ریزش موی شدید و جوش و آکنه پوستی");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("پوست");
+  });
+
+  it("matches medical imaging and MRI / CT scan reviews", () => {
+    const res = parseNaturalCareIntent("تفسیر گزارش ام آر آی کمر و سی تی اسکن");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("مدارک پزشکی");
+  });
+
+  it("matches physiotherapy and motor rehabilitation", () => {
+    const res = parseNaturalCareIntent("فیزیوتراپی در منزل و تمرین درمانی بعد از عمل");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("توان‌بخشی");
+  });
+
+  it("matches nutrition and diet counseling", () => {
+    const res = parseNaturalCareIntent("رژیم لاغری و برنامه غذایی کاهش وزن");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("پیشگیری");
   });
 
   it("handles typos gracefully via fuzzy matching (e.g. ارتوپت or فزیوتراپی)", () => {

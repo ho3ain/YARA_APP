@@ -256,14 +256,10 @@ describe("Services home", () => {
 });
 
 describe("Services final visual refinements", () => {
-  it("uses the brand header with greeting, profile, wallet and notification actions", () => {
+  it("uses the brand header with greeting and profile action", () => {
     render(<ServiceHubScreen />);
     expect(screen.getByTestId("service-hub-greeting")).toHaveTextContent(/سلام/);
     expect(screen.queryByText("برای حال بهتر، کنار شما هستیم")).toBeNull();
-    fireEvent.press(screen.getByTestId("services-wallet-button"));
-    expect(mockOpen).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "quick_wallet" }),
-    );
     fireEvent.press(screen.getByTestId("services-profile-button"));
     expect(mockOpen).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -274,10 +270,6 @@ describe("Services final visual refinements", () => {
           params: { screen: "Account.Home" },
         },
       }),
-    );
-    fireEvent.press(screen.getByLabelText(/اعلان‌های خدمات/));
-    expect(mockOpen).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "header_notifications" }),
     );
   });
 
