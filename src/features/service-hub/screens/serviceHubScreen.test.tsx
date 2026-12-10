@@ -105,7 +105,7 @@ beforeEach(() => {
 describe("Services home", () => {
   it("renders the seven sections in the requested order", () => {
     render(<ServiceHubScreen />);
-    expect(screen.getByTestId("service-hub-title")).toHaveTextContent("خدمات");
+    expect(screen.getByTestId("service-hub-greeting")).toHaveTextContent(/سلام/);
     const ids = [
       "resume",
       "quick",
@@ -256,9 +256,9 @@ describe("Services home", () => {
 });
 
 describe("Services final visual refinements", () => {
-  it("uses Today’s centred band and all three real header actions", () => {
+  it("uses the brand header with greeting, profile, wallet and notification actions", () => {
     render(<ServiceHubScreen />);
-    expect(screen.getByTestId("wave-header-title")).toBeTruthy();
+    expect(screen.getByTestId("service-hub-greeting")).toHaveTextContent(/سلام/);
     expect(screen.queryByText("برای حال بهتر، کنار شما هستیم")).toBeNull();
     fireEvent.press(screen.getByTestId("services-wallet-button"));
     expect(mockOpen).toHaveBeenLastCalledWith(

@@ -52,21 +52,45 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
 
   return (
     <View style={styles.container} testID="service-hub-smart-search">
-      {/* Search Input Box with AI Assistant Badge */}
+      {/* 1. Hero H1 Question Heading */}
+      <View style={styles.heroHeadingWrap}>
+        <AppText
+          variant="headingLg"
+          weight="bold"
+          align="right"
+          style={styles.heroH1}
+          accessibilityRole="header"
+          testID="smart-search-hero-h1"
+        >
+          چه کاری می‌تونم برات انجام بدم؟
+        </AppText>
+      </View>
+
+      {/* 2. Borderless Search Input Box with Full-Height Right Column Button */}
       <View style={styles.searchBar}>
-        <View style={styles.aiBadge}>
-          <AppIcon name="Sparkles" size={16} color={theme.colors.action.primary} />
-        </View>
+        {/* Right Column Button matching box height */}
+        <Pressable
+          style={styles.searchButtonColumn}
+          onPress={() => query && handleLaunchWizard()}
+          accessibilityRole="button"
+          accessibilityLabel="جستجوی نیاز سلامت"
+        >
+          <AppIcon name="Sparkles" size={20} color={theme.colors.action.primary} />
+        </Pressable>
+
+        {/* Text Input Area */}
         <TextInput
           style={styles.input}
           placeholder="نیاز سلامت خود را به زبان خودتان بنویسید..."
-          placeholderTextColor={theme.colors.text.tertiary}
+          placeholderTextColor="#94A3B8"
           value={query}
           onChangeText={setQuery}
           textAlign="right"
           accessibilityLabel="جستجوی هوشمند نیاز سلامت"
           testID="smart-search-input"
         />
+
+        {/* Left Clear Button when query has text */}
         {query ? (
           <Pressable
             onPress={() => setQuery("")}
@@ -74,15 +98,15 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="پاک کردن متن جستجو"
           >
-            <AppIcon name="X" size={16} color={theme.colors.text.tertiary} />
+            <AppIcon name="X" size={18} color="#64748B" />
           </Pressable>
         ) : null}
       </View>
 
-      {/* Example Prompt Chips */}
+      {/* 3. Example Prompt Chips (Frosted Glass style on Brand Background) */}
       {!query ? (
         <View style={styles.promptsContainer}>
-          <AppText variant="captionSm" color="secondary" style={styles.promptLabel}>
+          <AppText variant="captionSm" style={styles.promptLabel}>
             پیشنهادهای متداول:
           </AppText>
           <View style={styles.promptsRow}>
@@ -104,7 +128,7 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
         </View>
       ) : null}
 
-      {/* Dynamic Intent & Ambiguity Resolution Card */}
+      {/* 4. Dynamic Intent & Ambiguity Resolution Card */}
       {intentResult ? (
         <View style={styles.intentCard} testID="care-intent-result-card">
           <View style={styles.intentHeader}>
@@ -125,8 +149,10 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
             {intentResult.primaryIntent.description}
           </AppText>
 
-          {/* Extracted Context Badges (Recipient / Modality) */}
-          {(intentResult.extractedDetails.recipient || intentResult.extractedDetails.modality) ? (
+          {/* Extracted Context Badges (Recipient / Modality / Urgency) */}
+          {(intentResult.extractedDetails.recipient ||
+            intentResult.extractedDetails.modality ||
+            intentResult.extractedDetails.urgency) ? (
             <View style={styles.detailsRow}>
               {intentResult.extractedDetails.recipient ? (
                 <View style={styles.detailPill}>
@@ -141,6 +167,14 @@ export function SmartNaturalSearch({ onStartIntake }: Props) {
                   <AppIcon name="MapPin" size={12} color={theme.colors.text.secondary} />
                   <AppText variant="captionSm" color="secondary">
                     {intentResult.extractedDetails.modality}
+                  </AppText>
+                </View>
+              ) : null}
+              {intentResult.extractedDetails.urgency ? (
+                <View style={[styles.detailPill, { borderColor: "#F87171" }]}>
+                  <AppIcon name="AlertCircle" size={12} color="#EF4444" />
+                  <AppText variant="captionSm" style={{ color: "#EF4444" }}>
+                    {intentResult.extractedDetails.urgency}
                   </AppText>
                 </View>
               ) : null}
@@ -203,68 +237,76 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
   return StyleSheet.create({
     container: {
       width: "100%",
-      paddingVertical: theme.spacing.xs,
+    },
+    heroHeadingWrap: {
+      marginBottom: 14,
+    },
+    heroH1: {
+      color: "#FFFFFF",
+      fontSize: 22,
+      lineHeight: 32,
     },
     searchBar: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      backgroundColor: theme.isDark ? theme.colors.background.surface : "#FFFFFF",
+      backgroundColor: "#FFFFFF",
       borderRadius: 16,
-      borderWidth: 1.5,
-      borderColor: theme.isDark ? theme.colors.border.secondary : "#E2E8F0",
-      paddingHorizontal: 12,
-      height: 52,
+      borderWidth: 0, // borderless as requested
+      height: 56, // increased height as requested
       shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 6,
-      elevation: 2,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 10,
+      elevation: 4,
+      overflow: "hidden",
     },
-    aiBadge: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
-      backgroundColor: theme.colors.action.primarySoft,
+    searchButtonColumn: {
+      width: 54,
+      height: "100%", // exact same height as the box
+      backgroundColor: "#F1F5F9",
       alignItems: "center",
       justifyContent: "center",
-      marginLeft: 8,
+      borderTopRightRadius: 16,
+      borderBottomRightRadius: 16,
     },
     input: {
       flex: 1,
       height: "100%",
       fontSize: 14,
       fontFamily: theme.typography.fontFamily.persian,
-      color: theme.colors.text.primary,
-      paddingHorizontal: 6,
+      color: "#1E293B",
+      paddingHorizontal: 12,
     },
     clearBtn: {
-      padding: 6,
+      padding: 10,
     },
     promptsContainer: {
-      marginTop: 10,
-      gap: 6,
+      marginTop: 12,
+      gap: 8,
     },
     promptLabel: {
       marginRight: 4,
+      color: "rgba(255, 255, 255, 0.8)",
     },
     promptsRow: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: 6,
+      gap: 8,
     },
     promptChip: {
-      backgroundColor: theme.isDark ? theme.colors.background.tinted : "#F1F5F9",
-      paddingVertical: 5,
-      paddingHorizontal: 10,
-      borderRadius: 12,
+      backgroundColor: "rgba(255, 255, 255, 0.16)",
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 14,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderColor: "rgba(255, 255, 255, 0.28)",
     },
     promptText: {
-      color: theme.colors.text.secondary,
+      color: "#FFFFFF",
+      fontSize: 12,
     },
     intentCard: {
-      marginTop: 12,
+      marginTop: 14,
       backgroundColor: theme.isDark ? theme.colors.background.surface : "#FFFFFF",
       borderRadius: 18,
       borderWidth: 1.5,
@@ -273,9 +315,9 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       gap: 10,
       shadowColor: "#0D9488",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
+      shadowOpacity: 0.12,
       shadowRadius: 10,
-      elevation: 3,
+      elevation: 4,
     },
     intentHeader: {
       flexDirection: "row-reverse",

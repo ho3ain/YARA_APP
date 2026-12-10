@@ -13,6 +13,7 @@ import { consultationKeys } from "@/src/features/consultation/hooks/queryKeys";
 import { loadServiceHubCases } from "../utils/loadServiceHubCases";
 
 import { useAuthStore } from "@/src/app/state/authStore";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import {
   consultationCommerceApi,
   consultationLifecycleApi,
@@ -44,6 +45,7 @@ export const serviceHubKeys = {
 } as const;
 
 export type ServiceHubData = {
+  userName?: string;
   isPatient: boolean;
   isLoading: boolean;
   isError: boolean;
@@ -116,6 +118,8 @@ function localRefillSignal(
 
 export function useServiceHubData(): ServiceHubData {
   const user = useAuthStore((state) => state.user);
+  const selfPatient = useAccountStore((state) => state.selfPatient);
+  const userName = (selfPatient?.first_name || selfPatient?.nickname || user?.name || "").trim();
   const isPatient = String(user?.role) === "patient";
   const ownerUserId = user?.user_id ?? null;
 
@@ -195,6 +199,7 @@ export function useServiceHubData(): ServiceHubData {
   const isError = Boolean(entitlements.isError && subscription.isError);
 
   return {
+    userName: userName || "همراه عزیز",
     isPatient,
     isLoading,
     isError,

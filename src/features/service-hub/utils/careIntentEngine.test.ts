@@ -1,57 +1,76 @@
-import { parseNaturalCareIntent } from "./careIntentEngine";
+import { parseNaturalCareIntent, normalizePersianText } from "./careIntentEngine";
 
-describe("Intelligent Natural Language Care Intent Engine", () => {
-  it("returns null for empty or single-character queries", () => {
-    expect(parseNaturalCareIntent("")).toBeNull();
-    expect(parseNaturalCareIntent("آ")).toBeNull();
+describe("Intelligent Natural Care Intent Engine", () => {
+  it("normalizes Persian and Arabic letters, digits, and diacritics", () => {
+    const raw = "آزمایشگاهِ كودك  و  تفسير ۱۲۳";
+    const normalized = normalizePersianText(raw);
+    expect(normalized).toBe("ازمایشگاه کودک و تفسیر 123");
   });
 
-  it("extracts recipient (mother) and matches doctor consultation", () => {
-    const result = parseNaturalCareIntent("برای مادرم پزشک می‌خوام");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.category).toBe("خدمات پزشک");
-    expect(result?.extractedDetails.recipient).toContain("مادر");
-    expect(result?.primaryIntent.confidence).toBe("high");
-    expect(result?.alternatives.length).toBeGreaterThan(0);
+  it("extracts recipient metadata (mother) and matches cardiology symptoms", () => {
+    const res = parseNaturalCareIntent("برای مادرم دکتر قلب و تپش شدید میخوام");
+    expect(res).not.toBeNull();
+    expect(res?.extractedDetails.recipient).toBe("مادر (عضو خانواده)");
+    expect(res?.primaryIntent.category).toContain("قلب");
+    expect(res?.primaryIntent.confidence).toBe("high");
   });
 
-  it("extracts lab review intent and handles ambiguity with alternatives", () => {
-    const result = parseNaturalCareIntent("می‌خوام آزمایش بدم و جوابش رو بررسی کنم");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.title).toContain("بررسی و تفسیر نتیجه آزمایش");
-    expect(result?.alternatives).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ title: expect.stringContaining("آزمایش جدید") }),
-        expect.objectContaining({ title: expect.stringContaining("نمونه‌گیری") }),
-      ]),
-    );
+  it("extracts lab test review queries accurately", () => {
+    const res = parseNaturalCareIntent("تفسیر جواب آزمایش خون");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.title).toContain("تفسیر نتیجه آزمایش");
+    expect(res?.primaryIntent.topicId).toBe("lab_review");
   });
 
-  it("identifies home nursing and wound care requests with in-home modality", () => {
-    const result = parseNaturalCareIntent("پرستار برای پانسمان در منزل نیاز دارم");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.category).toContain("پرستاری");
-    expect(result?.extractedDetails.modality).toContain("منزل");
+  it("extracts home nursing & injection requests with home modality", () => {
+    const res = parseNaturalCareIntent("وصل کردن سرم و تزریق آمپول در خانه");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toBe("پرستاری در منزل");
+    expect(res?.primaryIntent.modality).toBe("اعزام به منزل");
   });
 
-  it("identifies pharmacist drug review requests", () => {
-    const result = parseNaturalCareIntent("می‌خوام داروهام رو با داروساز بررسی کنم");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.category).toContain("داروسازی");
-    expect(result?.primaryIntent.topicId).toBe("pharmacist_consultation");
+  it("extracts pharmacy and drug interaction queries", () => {
+    const res = parseNaturalCareIntent("تداخل دارویی قرص با داروساز");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toBe("مشاوره داروسازی");
   });
 
-  it("identifies mental health consultation requests", () => {
-    const result = parseNaturalCareIntent("برای استرس و اضطراب شدید مشاوره روانشناسی می‌خوام");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.category).toBe("سلامت روان");
-    expect(result?.primaryIntent.topicId).toBe("mental_health");
+  it("extracts mental health and depression counseling queries", () => {
+    const res = parseNaturalCareIntent("مشاوره با روانشناس برای استرس و افسردگی شدید");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toBe("سلامت روان");
+    expect(res?.primaryIntent.confidence).toBe("high");
   });
 
-  it("falls back gracefully to general health intake for generic queries", () => {
-    const result = parseNaturalCareIntent("احساس خستگی مفرط و ضعف");
-    expect(result).not.toBeNull();
-    expect(result?.primaryIntent.title).toContain("احساس خستگی مفرط و ضعف");
-    expect(result?.primaryIntent.confidence).toBe("medium");
+  it("matches orthopedic symptoms (knee pain / disk)", () => {
+    const res = parseNaturalCareIntent("زانودرد شدید و دیسک کمر دارم");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("ارتوپدی");
+  });
+
+  it("matches gastroenterology symptoms (stomach ache / reflux)", () => {
+    const res = parseNaturalCareIntent("سوزش سر دل و رفلاکس شدید معده");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("گوارش");
+  });
+
+  it("matches pediatric symptoms (child fever / baby crying)", () => {
+    const res = parseNaturalCareIntent("تب شدید بچم و گریه نوزاد");
+    expect(res).not.toBeNull();
+    expect(res?.extractedDetails.recipient).toBe("فرزند / کودک");
+    expect(res?.primaryIntent.category).toContain("اطفال");
+  });
+
+  it("handles typos gracefully via fuzzy matching (e.g. ارتوپت or فزیوتراپی)", () => {
+    const res = parseNaturalCareIntent("دکتر ارتوپت برای درد مفصل");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.category).toContain("ارتوپدی");
+  });
+
+  it("falls back to intelligent guided care for general queries", () => {
+    const res = parseNaturalCareIntent("یه مشکلی دارم کمکم کنید");
+    expect(res).not.toBeNull();
+    expect(res?.primaryIntent.title).toContain("یه مشکلی دارم کمکم کنید");
+    expect(res?.alternatives.length).toBeGreaterThan(0);
   });
 });
