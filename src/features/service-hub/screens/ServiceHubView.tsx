@@ -2,7 +2,6 @@
 import React, { useId, useMemo } from "react";
 import {
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -44,8 +43,6 @@ import {
   PharmacistSpecialistSvg,
 } from "@/src/components/illustrations";
 
-const servicesBackground = require("../../../../assets/images/services-background.png");
-
 type Props = {
   data: ServiceHubData;
   navigation: ReturnType<typeof useServiceHubNavigation>;
@@ -76,17 +73,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
       edges={["top", "left", "right"]}
       topInsetColor={theme.colors.header.secondary.from}
     >
-      {!theme.isDark ? (
-        <Image
-          source={servicesBackground}
-          style={styles.backgroundImage}
-          resizeMode="cover"
-          fadeDuration={0}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          testID="service-hub-background-image"
-        />
-      ) : null}
       <ServicesHeader
         unreadCount={data.unreadCount}
         onProfile={() => openFeature("header_profile")}
@@ -611,11 +597,6 @@ function makeStyles(theme: AppTheme) {
       paddingTop: theme.spacing.md,
       paddingBottom: theme.spacing.xxxl,
       gap: theme.spacing.xl,
-    },
-    backgroundImage: {
-      ...StyleSheet.absoluteFillObject,
-      width: "100%",
-      height: "100%",
     },
     section: {
       gap: theme.spacing.md,
