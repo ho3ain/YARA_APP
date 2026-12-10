@@ -337,7 +337,7 @@ function DoctorHubBody({ navigation }: Props) {
             مشاوره آنلاین و حضوری با پزشک و داروساز، بررسی و تفسیر آزمایش، تزریقات و خدمات پرستاری
           </AppText>
 
-          {/* Full-width Stacked Buttons */}
+          {/* Unified Smart Gateway Action Button */}
           <View style={localStyles.heroButtonsStack}>
             <Pressable
               onPress={() => openHubAction("doctorConsultation")}
@@ -346,36 +346,16 @@ function DoctorHubBody({ navigation }: Props) {
                 pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
               ]}
               accessibilityRole="button"
-              accessibilityLabel="شروع مشاوره آنلاین با پزشک"
+              accessibilityLabel="شروع مشاوره و ویزارد هوشمند خدمت"
               testID="start-smart-care-journey-btn"
             >
-              <AppIcon name="Stethoscope" size={20} color="#0F766E" />
+              <AppIcon name="Sparkles" size={20} color="#0F766E" />
               <AppText
                 variant="bodyMd"
                 weight="bold"
                 style={{ color: "#0F766E" }}
               >
                 شروع مشاوره و ویزارد هوشمند خدمت
-              </AppText>
-            </Pressable>
-
-            <Pressable
-              onPress={() => openHubAction("doctorMatching")}
-              style={({ pressed }) => [
-                localStyles.heroSecondaryBtn,
-                pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="تطبیق فوری و جست‌وجوی پزشک"
-              testID="instant-doctor-matching-btn"
-            >
-              <AppIcon name="Clock" size={18} color="#FFFFFF" />
-              <AppText
-                variant="bodyMd"
-                weight="bold"
-                style={{ color: "#FFFFFF" }}
-              >
-                پزشکان آنلاین و نوبت فوری
               </AppText>
             </Pressable>
           </View>
