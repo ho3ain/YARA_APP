@@ -1,19 +1,13 @@
 /**
  * CodeInput — Phase 2 v3 + Phase 6 canonical extensions.
  *
- * 6 separate digit input boxes (RTL-aware, auto-advance).
- *
- * Phase 6 additions (generic capability gaps, not auth-specific logic — the
- * connection flow keeps working unchanged):
- * - Persian/Arabic digits are normalized to Latin at the input boundary, so a
- *   Persian-digit keystroke fills the box instead of being silently dropped;
- * - every box carries accessibility state («رقم n از ۶») and the whole group
- *   is reachable as one labelled unit;
- * - optional `otpAutofill` wires the platform SMS-OTP autofill hints.
+ * 6 separate digit input boxes (LTR left-to-right filling, auto-advance,
+ * error shake animation, success bounce animation, active/filled styling).
  */
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Animated,
   StyleSheet,
   TextInput,
   View,
@@ -27,6 +21,7 @@ type Props = {
   value: string;
   onChange: (v: string) => void;
   error?: string;
+  success?: boolean;
   disabled?: boolean;
   /** Accessible name for the code group (e.g. «کد تأیید»). */
   accessibilityLabel?: string;
@@ -43,6 +38,7 @@ export function CodeInput({
   value,
   onChange,
   error,
+  success = false,
   disabled,
   accessibilityLabel,
   otpAutofill = false,
@@ -52,6 +48,34 @@ export function CodeInput({
 
   const refs = useRef<(TextInput | null)[]>([]);
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+
+  // Animations: Shake on error, Scale/Pulse on success
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (error) {
+      Animated.sequence([
+        Animated.timing(shakeAnim, { toValue: -10, duration: 60, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 10, duration: 60, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -8, duration: 60, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 8, duration: 60, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -4, duration: 50, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 4, duration: 50, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [error, shakeAnim]);
+
+  useEffect(() => {
+    if (success) {
+      Animated.sequence([
+        Animated.timing(scaleAnim, { toValue: 1.06, duration: 150, useNativeDriver: true }),
+        Animated.timing(scaleAnim, { toValue: 0.98, duration: 120, useNativeDriver: true }),
+        Animated.timing(scaleAnim, { toValue: 1.0, duration: 120, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [success, scaleAnim]);
 
   const setDigit = (idx: number, d: string) => {
     const digit = d ? toDigitChunk(d) : d;
@@ -88,10 +112,22 @@ export function CodeInput({
           : undefined
       }
     >
-      <View style={styles.row}>
+      <Animated.View
+        style={[
+          styles.row,
+          {
+            transform: [
+              { translateX: shakeAnim },
+              { scale: scaleAnim },
+            ],
+          },
+        ]}
+      >
         {Array.from({ length: 6 }).map((_, idx) => {
           const isFocused = focusedIdx === idx;
           const digit = value[idx] || "";
+          const hasDigit = Boolean(digit);
+
           return (
             <TextInput
               key={idx}
@@ -100,8 +136,10 @@ export function CodeInput({
               }}
               style={[
                 styles.box,
+                hasDigit && styles.boxFilled,
                 isFocused && styles.boxFocused,
-                error && styles.boxError,
+                Boolean(error) && styles.boxError,
+                success && styles.boxSuccess,
                 disabled && styles.boxDisabled,
               ]}
               value={digit}
@@ -128,12 +166,12 @@ export function CodeInput({
                 const text = e.nativeEvent.text;
                 if (text.length > 1) handlePaste(text);
               }}
-              editable={!disabled}
+              editable={!disabled && !success}
               selectTextOnFocus
             />
           );
         })}
-      </View>
+      </Animated.View>
       {error ? (
         <AppText
           variant="captionMd"
@@ -151,31 +189,47 @@ export function CodeInput({
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     row: {
-      flexDirection: "row-reverse",
+      flexDirection: "row", // LTR left-to-right filling
       justifyContent: "center",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      gap: 10,
     },
     box: {
       width: 48,
-      height: 52,
+      height: 54,
       borderWidth: 1.5,
       borderColor: theme.colors.border.secondary,
-      borderRadius: theme.radius.pill,
+      borderRadius: theme.radius.md,
       textAlign: "center",
-      fontSize: 20,
+      fontSize: 22,
       fontWeight: "bold",
       color: theme.colors.text.primary,
-      backgroundColor: theme.isDark ? theme.colors.background.tinted : "#F4F6F8",
+      backgroundColor: theme.isDark ? theme.colors.background.tinted : "#F6F8FA",
       fontFamily: theme.typography.fontFamily.persian,
+    },
+    boxFilled: {
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.background.surface,
     },
     boxFocused: {
       borderColor: theme.colors.action.primary,
       borderWidth: 2,
       backgroundColor: theme.colors.background.surface,
+      shadowColor: theme.colors.action.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 2,
     },
     boxError: {
-      borderColor: theme.colors.border.error,
+      borderColor: theme.colors.status.error,
+      borderWidth: 2,
+      backgroundColor: theme.isDark ? "rgba(217, 56, 58, 0.12)" : "#FFF5F5",
+    },
+    boxSuccess: {
+      borderColor: theme.colors.status.success,
+      borderWidth: 2,
+      backgroundColor: theme.isDark ? "rgba(34, 197, 94, 0.12)" : "#F0FDF4",
     },
     boxDisabled: {
       backgroundColor: theme.colors.background.disabled,

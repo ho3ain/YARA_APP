@@ -92,7 +92,7 @@ beforeEach(() => {
 describe("phone step", () => {
   it("rejects an invalid phone locally without calling the API", () => {
     renderLogin();
-    fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "12345");
+    fireEvent.changeText(screen.getByLabelText("شماره موبایل"), "12345");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
     expect(screen.getByText("شماره موبایل معتبر نیست.")).toBeTruthy();
     expect(authApi.requestOtp).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe("phone step", () => {
       () => new Promise((resolve) => { resolveOtp = resolve; }),
     );
     renderLogin();
-    fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "09123456789");
+    fireEvent.changeText(screen.getByLabelText("شماره موبایل"), "09123456789");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
 
     // While pending the canonical Button (P1-6) keeps its title mounted (no
@@ -164,7 +164,7 @@ describe("OTP step", () => {
   async function enterOtpStep() {
     (authApi.requestOtp as jest.Mock).mockResolvedValue({ message: "sent" });
     renderLogin();
-    fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "09123456789");
+    fireEvent.changeText(screen.getByLabelText("شماره موبایل"), "09123456789");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
     await waitFor(() => {
       expect(screen.getByLabelText("کد تأیید، ۰ رقم از ۶ وارد شده")).toBeTruthy();
@@ -243,7 +243,7 @@ describe("OTP step", () => {
         new SalamatError("RATE_LIMITED", "Too many requests", 429),
       );
     renderLogin();
-    fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "09123456789");
+    fireEvent.changeText(screen.getByLabelText("شماره موبایل"), "09123456789");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
     await waitFor(() => {
       expect(screen.getByText("ارسال مجدد کد")).toBeTruthy();
@@ -276,13 +276,13 @@ describe("OTP step", () => {
   it("returns to the phone step with ویرایش شماره", async () => {
     await enterOtpStep();
     fireEvent.press(screen.getByText("ویرایش شماره"));
-    expect(screen.getByPlaceholderText("09123456789")).toBeTruthy();
+    expect(screen.getByLabelText("شماره موبایل")).toBeTruthy();
   });
 
   it("maps a timeout to the timeout copy", async () => {
     (authApi.requestOtp as jest.Mock).mockRejectedValue(new TimeoutError(30000));
     renderLogin();
-    fireEvent.changeText(screen.getByPlaceholderText("09123456789"), "09123456789");
+    fireEvent.changeText(screen.getByLabelText("شماره موبایل"), "09123456789");
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
     await waitFor(() => {
       expect(Toast.show).toHaveBeenCalledWith(
