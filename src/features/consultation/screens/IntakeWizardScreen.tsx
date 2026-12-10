@@ -903,9 +903,173 @@ export function IntakeWizardScreen() {
         ) : null}
 
         {/* ========================================================================= */}
-        {/* ۱. مرحله اول: تعیین دریافت‌کننده خدمت (Care Recipient Selection)           */}
+        {/* ۱. مرحله اول: انتخاب موضوع درخواست (Dynamic Topic Selection)            */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 1 && (
+          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
+            <View style={styles.stepTitleWrap}>
+              <AppText variant="headingSm" weight="bold" align="right">
+                موضوع درخواست شما چیست؟
+              </AppText>
+              <AppText variant="captionMd" color="secondary" align="right">
+                نزدیک‌ترین گزینه به موضوع خود را انتخاب کنید. لازم نیست تشخیص
+                پزشکی داشته باشید.
+              </AppText>
+            </View>
+
+            {/* Search topic */}
+            <Input
+              label="جستجوی موضوع یا علائم"
+              value={topicSearch}
+              onChangeText={setTopicSearch}
+              placeholder="مثلاً سردرد، قلب، پوست، آزمایش..."
+            />
+
+            {/* Server Topics List */}
+            <View style={styles.topicsGrid}>
+              {topics.map((t) => {
+                const isSel = selectedTopicId === t.topic_id;
+                return (
+                  <Pressable
+                    key={t.topic_id}
+                    onPress={() => setSelectedTopicId(t.topic_id)}
+                    style={({ pressed }) => [
+                      styles.topicSelectCard,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: isSel
+                          ? theme.colors.action.primary
+                          : theme.colors.border.secondary,
+                        borderWidth: isSel ? 2 : 1,
+                        ...theme.shadows.xs,
+                      },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={styles.topicCardRow}>
+                      <View
+                        style={[
+                          styles.topicIconWrap,
+                          {
+                            backgroundColor: isSel
+                              ? theme.colors.action.primarySoft
+                              : theme.colors.background.secondary,
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name={(t.icon as any) || "Stethoscope"}
+                          size={22}
+                          color={theme.colors.action.primary}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <AppText variant="bodyMd" weight="bold" align="right">
+                          {t.name_fa}
+                        </AppText>
+                        {t.description_fa ? (
+                          <AppText
+                            variant="captionSm"
+                            color="secondary"
+                            align="right"
+                            numberOfLines={1}
+                          >
+                            {t.description_fa}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Prominent Fallback Chip */}
+            <Pressable
+              onPress={() => setSelectedTopicId(null)}
+              style={({ pressed }) => [
+                styles.topicSelectCard,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  borderColor:
+                    selectedTopicId === null
+                      ? theme.colors.action.primary
+                      : theme.colors.border.secondary,
+                  borderWidth: selectedTopicId === null ? 2 : 1,
+                  ...theme.shadows.xs,
+                },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <View style={styles.topicCardRow}>
+                <View
+                  style={[
+                    styles.topicIconWrap,
+                    {
+                      backgroundColor:
+                        selectedTopicId === null
+                          ? theme.colors.action.primarySoft
+                          : theme.colors.background.secondary,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="HelpCircle"
+                    size={22}
+                    color={theme.colors.action.primary}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="bodySm" weight="bold" align="right">
+                    مطمئن نیستم / موضوع من در این فهرست نیست
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    ادامه مسیر با راهنمایی عمومی و ارزیابی ایمن
+                  </AppText>
+                </View>
+              </View>
+            </Pressable>
+
+            {/* Contextual Clinical Scope / Guidance Card */}
+            {selectedTopicId && selectedTopic ? (
+              <Card
+                variant="flat"
+                padding="md"
+                style={{
+                  backgroundColor: theme.colors.action.primarySoft,
+                  borderColor: theme.colors.action.primary,
+                  borderWidth: 1,
+                  borderRadius: 16,
+                  marginTop: 12,
+                  gap: 6,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
+                  <AppText variant="labelMd" weight="bold" style={{ color: theme.colors.action.primary }}>
+                    {`راهنمای بالینی خدمت: ${selectedTopic.name_fa}`}
+                  </AppText>
+                  <AppIcon name="Info" size={18} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionMd" color="secondary" align="right">
+                  {selectedTopic.topic_id === "top-1" || selectedTopic.name_fa.includes("دارو")
+                    ? "مشاوره داروسازی شامل بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی است. صدور نسخه و تشخیص بالینی در صلاحیت ویزیت پزشک می‌باشد."
+                    : selectedTopic.topic_id === "top-4" || selectedTopic.name_fa.includes("نمونه‌گیری")
+                    ? "نمونه‌گیری با تجهیزات استریل توسط کارشناس آزمایشگاه در محل شما یا در آزمایشگاه منتخب انجام می‌شود. در صورت نیاز به ناشتایی، پیش از اعزام اطلاع‌رسانی خواهد شد."
+                    : selectedTopic.topic_id === "top-5" || selectedTopic.name_fa.includes("پرستاری")
+                    ? "خدمات تزریقات و پانسمان در محل منوط به ارائه نسخه یا دستور معتبر پزشک توسط کارشناس پرستاری دارای پروانه است."
+                    : selectedTopic.topic_id === "top-9" || selectedTopic.name_fa.includes("روان")
+                    ? "جلسات مشاوره و سلامت روان با محرمانگی بالا برگزار می‌شود. در صورت بحران حاد، تماس فوری با ۱۲۳ یا ۱۱۵ الزامی است."
+                    : "پزشک متخصص سوابق و شرح‌حال شما را بررسی کرده و بهترین اقدام درمانی را توصیه خواهد کرد."}
+                </AppText>
+              </Card>
+            ) : null}
+          </AnimatedView>
+        )}
+
+        {/* ========================================================================= */}
+        {/* ۲. مرحله دوم: تعیین دریافت‌کننده خدمت (Care Recipient Selection)           */}
+        {/* ========================================================================= */}
+        {!emergencyStop && step === 2 && (
           <AnimatedView enter="fadeUp" style={styles.stepContainer}>
             <View style={styles.stepTitleWrap}>
               <AppText variant="headingSm" weight="bold" align="right">
@@ -1316,170 +1480,6 @@ export function IntakeWizardScreen() {
         )}
 
         {/* ========================================================================= */}
-        {/* ۲. مرحله دوم: انتخاب موضوع درخواست (Dynamic Topic Selection)            */}
-        {/* ========================================================================= */}
-        {!emergencyStop && step === 2 && (
-          <AnimatedView enter="fadeUp" style={styles.stepContainer}>
-            <View style={styles.stepTitleWrap}>
-              <AppText variant="headingSm" weight="bold" align="right">
-                موضوع درخواست شما چیست؟
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                نزدیک‌ترین گزینه به موضوع خود را انتخاب کنید. لازم نیست تشخیص
-                پزشکی داشته باشید.
-              </AppText>
-            </View>
-
-            {/* Search topic */}
-            <Input
-              label="جستجوی موضوع یا علائم"
-              value={topicSearch}
-              onChangeText={setTopicSearch}
-              placeholder="مثلاً سردرد، قلب، پوست، آزمایش..."
-            />
-
-            {/* Server Topics List */}
-            <View style={styles.topicsGrid}>
-              {topics.map((t) => {
-                const isSel = selectedTopicId === t.topic_id;
-                return (
-                  <Pressable
-                    key={t.topic_id}
-                    onPress={() => setSelectedTopicId(t.topic_id)}
-                    style={({ pressed }) => [
-                      styles.topicSelectCard,
-                      {
-                        backgroundColor: theme.colors.background.surface,
-                        borderColor: isSel
-                          ? theme.colors.action.primary
-                          : theme.colors.border.secondary,
-                        borderWidth: isSel ? 2 : 1,
-                        ...theme.shadows.xs,
-                      },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <View style={styles.topicCardRow}>
-                      <View
-                        style={[
-                          styles.topicIconWrap,
-                          {
-                            backgroundColor: isSel
-                              ? theme.colors.action.primarySoft
-                              : theme.colors.background.secondary,
-                          },
-                        ]}
-                      >
-                        <AppIcon
-                          name={(t.icon as any) || "Stethoscope"}
-                          size={22}
-                          color={theme.colors.action.primary}
-                        />
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="bodyMd" weight="bold" align="right">
-                          {t.name_fa}
-                        </AppText>
-                        {t.description_fa ? (
-                          <AppText
-                            variant="captionSm"
-                            color="secondary"
-                            align="right"
-                            numberOfLines={1}
-                          >
-                            {t.description_fa}
-                          </AppText>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Prominent Fallback Chip */}
-            <Pressable
-              onPress={() => setSelectedTopicId(null)}
-              style={({ pressed }) => [
-                styles.topicSelectCard,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor:
-                    selectedTopicId === null
-                      ? theme.colors.action.primary
-                      : theme.colors.border.secondary,
-                  borderWidth: selectedTopicId === null ? 2 : 1,
-                  ...theme.shadows.xs,
-                },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.topicCardRow}>
-                <View
-                  style={[
-                    styles.topicIconWrap,
-                    {
-                      backgroundColor:
-                        selectedTopicId === null
-                          ? theme.colors.action.primarySoft
-                          : theme.colors.background.secondary,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="HelpCircle"
-                    size={22}
-                    color={theme.colors.action.primary}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="bodySm" weight="bold" align="right">
-                    مطمئن نیستم / موضوع من در این فهرست نیست
-                  </AppText>
-                  <AppText variant="captionSm" color="secondary" align="right">
-                    ادامه مسیر با راهنمایی عمومی و ارزیابی ایمن
-                  </AppText>
-                </View>
-              </View>
-            </Pressable>
-
-            {/* Contextual Clinical Scope / Guidance Card */}
-            {selectedTopicId && selectedTopic ? (
-              <Card
-                variant="flat"
-                padding="md"
-                style={{
-                  backgroundColor: theme.colors.action.primarySoft,
-                  borderColor: theme.colors.action.primary,
-                  borderWidth: 1,
-                  borderRadius: 16,
-                  marginTop: 12,
-                  gap: 6,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
-                  <AppText variant="labelMd" weight="bold" style={{ color: theme.colors.action.primary }}>
-                    {`راهنمای بالینی خدمت: ${selectedTopic.name_fa}`}
-                  </AppText>
-                  <AppIcon name="Info" size={18} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionMd" color="secondary" align="right">
-                  {selectedTopic.topic_id === "top-1" || selectedTopic.name_fa.includes("دارو")
-                    ? "مشاوره داروسازی شامل بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی است. صدور نسخه و تشخیص بالینی در صلاحیت ویزیت پزشک می‌باشد."
-                    : selectedTopic.topic_id === "top-4" || selectedTopic.name_fa.includes("نمونه‌گیری")
-                    ? "نمونه‌گیری با تجهیزات استریل توسط کارشناس آزمایشگاه در محل شما یا در آزمایشگاه منتخب انجام می‌شود. در صورت نیاز به ناشتایی، پیش از اعزام اطلاع‌رسانی خواهد شد."
-                    : selectedTopic.topic_id === "top-5" || selectedTopic.name_fa.includes("پرستاری")
-                    ? "خدمات تزریقات و پانسمان در محل منوط به ارائه نسخه یا دستور معتبر پزشک توسط کارشناس پرستاری دارای پروانه است."
-                    : selectedTopic.topic_id === "top-9" || selectedTopic.name_fa.includes("روان")
-                    ? "جلسات مشاوره و سلامت روان با محرمانگی بالا برگزار می‌شود. در صورت بحران حاد، تماس فوری با ۱۲۳ یا ۱۱۵ الزامی است."
-                    : "پزشک متخصص سوابق و شرح‌حال شما را بررسی کرده و بهترین اقدام درمانی را توصیه خواهد کرد."}
-                </AppText>
-              </Card>
-            ) : null}
-          </AnimatedView>
-        )}
-
-        {/* ========================================================================= */}
         {/* ۳. مرحله سوم: ارزیابی اولیه ایمنی (Urgency & Red-Flags Screening)        */}
         {/* ========================================================================= */}
         {!emergencyStop && step === 3 && (
@@ -1841,7 +1841,7 @@ export function IntakeWizardScreen() {
                   </View>
 
                   {/* District & Street Address for in-person / home services */}
-                  {(modality === "in_person_home" || modality === "in_person_office") ? (
+                  {modality === "in_person" ? (
                     <View style={{ gap: 8, marginTop: 8 }}>
                       <Input
                         label="منطقه / محله"
@@ -2034,15 +2034,15 @@ export function IntakeWizardScreen() {
 
             {/* Summary Review Cards with Edit Buttons */}
             <View style={styles.reviewCardsStack}>
-              {/* Item 1: Patient */}
+              {/* Item 1: Topic */}
               <Card variant="flat" padding="md" style={styles.reviewItemCard}>
                 <View style={styles.reviewItemRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="captionSm" color="secondary" align="right">
-                      دریافت‌کننده خدمت
+                      موضوع مشاوره
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
-                      {`${activeRecipient.name} (${activeRecipient.relationshipLabel}) • سن: ${activeRecipient.ageLabel} (${effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel})`}
+                      {selectedTopic?.name_fa ?? "انتخاب‌نشده / کلی"}
                     </AppText>
                   </View>
                   <Pressable onPress={() => setStep(1)}>
@@ -2057,15 +2057,15 @@ export function IntakeWizardScreen() {
                 </View>
               </Card>
 
-              {/* Item 2: Topic */}
+              {/* Item 2: Patient */}
               <Card variant="flat" padding="md" style={styles.reviewItemCard}>
                 <View style={styles.reviewItemRow}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="captionSm" color="secondary" align="right">
-                      موضوع مشاوره
+                      دریافت‌کننده خدمت
                     </AppText>
                     <AppText variant="bodySm" weight="bold" align="right">
-                      {selectedTopic?.name_fa ?? "انتخاب‌نشده / کلی"}
+                      {`${activeRecipient.name} (${activeRecipient.relationshipLabel}) • سن: ${activeRecipient.ageLabel} (${effectiveAgeBand ? AGE_BAND_SELECT_OPTIONS.find(o => o.key === effectiveAgeBand)?.label || effectiveAgeBand : activeRecipient.bandLabel})`}
                     </AppText>
                   </View>
                   <Pressable onPress={() => setStep(2)}>
@@ -2218,7 +2218,7 @@ export function IntakeWizardScreen() {
           {step === 1 && (
             <Button
               testID="wizard-next-step-1"
-              title="مرحله بعد: انتخاب موضوع درخواست"
+              title="مرحله بعد: انتخاب دریافت‌کننده خدمت"
               variant="primary"
               size="lg"
               onPress={() => setStep(2)}

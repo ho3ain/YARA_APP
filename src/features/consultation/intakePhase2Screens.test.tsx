@@ -173,7 +173,11 @@ describe("Phase 2 6-Step Care Matching Wizard", () => {
 
     renderWithQuery(<IntakeWizardScreen />);
 
-    // Step 1: pick representative & create dependent with canonical first_name + last_name DTO
+    // Step 1: pick topic
+    fireEvent.press(await screen.findByText("ایمنی دارو"));
+    fireEvent.press(screen.getByTestId("wizard-next-step-1"));
+
+    // Step 2: pick representative & create dependent with canonical first_name + last_name DTO
     fireEvent.press(await screen.findByText("به نمایندگی برای شخص دیگر (بیمار واقعی)"));
     fireEvent.changeText(screen.getByTestId("dependent-first-name-input"), "پدر");
     fireEvent.changeText(screen.getByTestId("dependent-last-name-input"), "من");
@@ -184,10 +188,6 @@ describe("Phase 2 6-Step Care Matching Wizard", () => {
         expect.objectContaining({ first_name: "پدر", last_name: "من", relationship_type: "family_member" }),
       ),
     );
-    fireEvent.press(screen.getByTestId("wizard-next-step-1"));
-
-    // Step 2: pick topic
-    fireEvent.press(await screen.findByText("ایمنی دارو"));
     fireEvent.press(screen.getByTestId("wizard-next-step-2"));
 
     // Step 3: emergency red flag triggers EMERGENCY_REDIRECT hard stop
@@ -406,8 +406,8 @@ describe("Phase 2.1 APP Completion & Clinical Integrity", () => {
     });
 
     renderWithQuery(<IntakeWizardScreen />);
-    fireEvent.press(await screen.findByTestId("age-band-40_64"));
     fireEvent.press(screen.getByTestId("wizard-next-step-1"));
+    fireEvent.press(await screen.findByTestId("age-band-40_64"));
     fireEvent.press(await screen.findByTestId("wizard-next-step-2"));
     fireEvent.press(await screen.findByTestId("wizard-safety-check-btn"));
     fireEvent.press(await screen.findByText("مرحله بعد: موقعیت مکانی و زبان"));
