@@ -210,7 +210,7 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       width: "100%",
     },
     heroHeadingWrap: {
-      marginTop: 20, // generous spacing from top header
+      marginTop: 28, // generous top spacing
       marginBottom: 16,
     },
     heroH1: {
@@ -223,18 +223,20 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       alignItems: "center",
       backgroundColor: "#FFFFFF",
       borderRadius: 16,
-      borderWidth: 0, // borderless
-      height: 56, // tall input
+      borderWidth: 0,
+      height: 56,
+      marginTop: 4,
+      marginBottom: 8,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.08,
+      shadowOpacity: 0.1,
       shadowRadius: 10,
       elevation: 4,
       overflow: "hidden",
     },
     searchButtonColumn: {
       width: 54,
-      height: "100%", // exact same height
+      height: "100%",
       backgroundColor: "#FF6A00", // vibrant brand orange
       alignItems: "center",
       justifyContent: "center",

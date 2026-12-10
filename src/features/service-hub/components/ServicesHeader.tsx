@@ -1,6 +1,6 @@
 /**
  * Services Hub Top Header — Greeting, User Name, and Profile button with circular frame.
- * Rendered in white on YARA brand primary background.
+ * Rendered in white on YARA brand primary background without any inner background tint.
  */
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -27,15 +27,15 @@ export function ServicesHeader({
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.sm,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.xs,
       width: "100%",
     },
     greetingWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
-      paddingRight: theme.spacing.xs, // Slightly more centered/balanced
+      paddingRight: theme.spacing.xs,
     },
     greetingText: {
       color: "#FFFFFF",
@@ -46,23 +46,18 @@ export function ServicesHeader({
       fontSize: 20,
     },
     profileButton: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       justifyContent: "center",
       alignItems: "center",
-      borderWidth: 1.5,
-      borderColor: "rgba(255, 255, 255, 0.85)",
-      backgroundColor: "rgba(255, 255, 255, 0.16)",
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 4,
-      elevation: 2,
+      borderWidth: 1.8,
+      borderColor: "#FFFFFF",
+      backgroundColor: "transparent", // No inner background tint
     },
     pressed: {
       opacity: theme.motion.pressed.opacity,
-      backgroundColor: "rgba(255, 255, 255, 0.28)",
+      backgroundColor: "rgba(255, 255, 255, 0.15)",
       transform: [{ scale: 0.96 }],
     },
   });
@@ -84,7 +79,7 @@ export function ServicesHeader({
         <AppText style={styles.handEmoji}>👋</AppText>
       </View>
 
-      {/* Opposite side (Left): Only Profile button with crisp white circular border */}
+      {/* Opposite side (Left): Profile button with crisp white circular border & transparent body */}
       <Pressable
         onPress={onProfile}
         testID="services-profile-button"
@@ -92,7 +87,7 @@ export function ServicesHeader({
         accessibilityLabel="پروفایل کاربری"
         style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
       >
-        <AppIcon name="UserRound" size={20} color="#FFFFFF" strokeWidth={2.2} />
+        <AppIcon name="UserRound" size={22} color="#FFFFFF" strokeWidth={2} />
       </Pressable>
     </View>
   );

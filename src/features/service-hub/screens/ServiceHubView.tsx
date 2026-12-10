@@ -1,5 +1,5 @@
 /** Services tab: action first, natural search, 9 core care families, seven deliberate sections. */
-import React, { useId, useMemo } from "react";
+import React, { useMemo } from "react";
 import {
   FlatList,
   Pressable,
@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { ServicesHeader } from "../components/ServicesHeader";
 import { SmartNaturalSearch } from "../components/SmartNaturalSearch";
 import { CoreCareCategories } from "../components/CoreCareCategories";
@@ -52,7 +51,6 @@ type Props = {
 /** Pure screen surface: production hooks stay in ServiceHubScreen. */
 export function ServiceHubView({ data, navigation, isConnected }: Props) {
   const theme = useAppTheme();
-  const resumeGradientId = `services-resume-${useId().replace(/:/g, "")}`;
   const proInk = theme.colors.accent.onSurface;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { width } = useWindowDimensions();
@@ -87,7 +85,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
           />
         }
       >
-        {/* Unified Top Hero Header (Brand background with Greeting, Profile, H1 Question, and Natural Search) */}
+        {/* Unified Top Hero Header (Stretched teal background with Greeting, Profile, H1 Question, and Natural Search) */}
         <View style={styles.topHeroContainer}>
           <ServicesHeader
             userName={data.userName}
@@ -102,7 +100,7 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
         </View>
 
         <View style={styles.bodyContainer}>
-          {/* 1 — One next step (Continue / Resume active case with smooth soft gradient & white text). */}
+          {/* 1 — One next step (Continue / Resume active case with unified, solid single-layer medical-teal background). */}
           <View testID="service-hub-resume" onLayout={onSectionLayout("resume")}>
             {data.isCasesLoading ? (
               <SkeletonBlock label="در حال دریافت کارهای در جریان" />
@@ -129,38 +127,6 @@ export function ServiceHubView({ data, navigation, isConnected }: Props) {
                 }
                 testID="service-hub-resume-cta"
               >
-                <Svg
-                  style={StyleSheet.absoluteFill}
-                  width="100%"
-                  height="100%"
-                  pointerEvents="none"
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Defs>
-                    <LinearGradient
-                      id={resumeGradientId}
-                      x1="1"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <Stop
-                        offset="0%"
-                        stopColor="#14B8A6"
-                      />
-                      <Stop
-                        offset="100%"
-                        stopColor="#0F766E"
-                      />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect
-                    width="100%"
-                    height="100%"
-                    fill={`url(#${resumeGradientId})`}
-                  />
-                </Svg>
                 <View
                   style={styles.resumeGlyph}
                   testID="service-hub-resume-icon"
@@ -600,18 +566,19 @@ function makeStyles(theme: AppTheme) {
     },
     topHeroContainer: {
       backgroundColor: theme.colors.action.primary,
-      borderBottomLeftRadius: 28,
-      borderBottomRightRadius: 28,
-      paddingBottom: theme.spacing.xl,
+      borderBottomLeftRadius: 32,
+      borderBottomRightRadius: 32,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: 36, // stretched further vertically
       shadowColor: "#000",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 10,
-      elevation: 5,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.14,
+      shadowRadius: 12,
+      elevation: 6,
     },
     heroSearchWrap: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.xs,
+      paddingTop: theme.spacing.sm,
     },
     bodyContainer: {
       paddingHorizontal: theme.spacing.lg,
@@ -621,12 +588,13 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.md,
     },
     resumeCard: {
-      borderRadius: theme.radius.lg,
+      borderRadius: 18,
       padding: theme.spacing.lg,
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.md,
       overflow: "hidden",
+      backgroundColor: "#0D9488", // unified single-layer solid background
       ...theme.shadows.sm,
     },
     resumeGlyph: {
