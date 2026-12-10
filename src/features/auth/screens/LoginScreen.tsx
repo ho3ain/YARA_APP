@@ -325,7 +325,7 @@ export function LoginScreen() {
               />
             </View>
 
-            <Spacer size={24} />
+            <Spacer size={36} />
 
             {/* Instruction Headline (Centered & Bold) */}
             <AppText
@@ -340,7 +340,7 @@ export function LoginScreen() {
                 : "آدرس ایمیل خود را برای دریافت کد تأیید وارد کنید"}
             </AppText>
 
-            <Spacer size={28} />
+            <Spacer size={36} />
 
             {topError ? (
               <>
@@ -511,11 +511,11 @@ export function LoginScreen() {
               />
             </View>
 
-            <Spacer size={16} />
+            <Spacer size={28} />
 
-            {/* Compact Shield Icon */}
+            {/* Standalone Shield Icon (no background box) */}
             <View style={styles.topIconCircle}>
-              <AppIcon name="ShieldCheck" size={24} color={theme.colors.action.primary} />
+              <AppIcon name="ShieldCheck" size={28} color={theme.colors.action.primary} />
             </View>
 
             <Spacer size={14} />
@@ -526,14 +526,14 @@ export function LoginScreen() {
 
             <Spacer size={14} />
 
-            {/* Centered Phone Number + Edit Button Badge */}
+            {/* Centered Phone Number + Edit Button Badge (Compact) */}
             <View style={styles.centeredEditContainer}>
               <View style={styles.editPhoneBadge}>
                 <AppText
-                  variant="bodyMd"
+                  variant="bodySm"
                   weight="bold"
                   color="primary"
-                  style={{ letterSpacing: 1.2 }}
+                  style={{ letterSpacing: 1 }}
                 >
                   {authMode === "phone"
                     ? formatDisplayPhone(phone || "9123456789")
@@ -547,13 +547,13 @@ export function LoginScreen() {
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <AppText
-                    variant="labelSm"
+                    variant="captionSm"
                     weight="bold"
                     style={{ color: theme.colors.action.primary }}
                   >
                     ویرایش شماره
                   </AppText>
-                  <AppIcon name="Edit3" size={15} color={theme.colors.action.primary} />
+                  <AppIcon name="Edit3" size={13} color={theme.colors.action.primary} />
                 </Pressable>
               </View>
             </View>
@@ -718,20 +718,9 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       lineHeight: 24,
     },
     topIconCircle: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: theme.isDark ? theme.colors.background.surface : "#FFFFFF",
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
       alignSelf: "center",
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
-      elevation: 1,
     },
     inputSection: {
       width: "100%",
@@ -828,10 +817,10 @@ function makeStyles(theme: ReturnType<typeof useAppTheme>) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
-      gap: 12,
+      gap: 8,
       backgroundColor: theme.isDark ? theme.colors.background.tinted : "#F1F5F9",
-      paddingVertical: 8,
-      paddingHorizontal: 16,
+      paddingVertical: 5,
+      paddingHorizontal: 12,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
