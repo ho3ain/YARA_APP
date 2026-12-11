@@ -68,6 +68,17 @@ export function CareTaskDetailScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
 
   const handleCancelConfirm = async () => {
+    if (isOffline) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "CANCEL_CARE_TASK",
+        payload: { taskId: route.params.taskId },
+        idempotencyKey: uuidv4(),
+      });
+      setCancelOpen(false);
+      navigation.navigate(Routes.CareNetwork.Tasks);
+      return;
+    }
     try {
       await cancel.mutateAsync(route.params.taskId);
       setCancelOpen(false);
@@ -91,6 +102,36 @@ export function CareTaskDetailScreen() {
       return;
     }
     await run(() => complete.mutateAsync(t.id));
+  };
+
+  const confirmTask = async () => {
+    if (isOffline) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "CONFIRM_CARE_TASK",
+        payload: { taskId: t.id },
+        idempotencyKey: uuidv4(),
+      });
+      setError("آفلاین هستید؛ تأیید وظیفه در صف همگام‌سازی ذخیره شد.");
+      return;
+    }
+    await run(() => confirm.mutateAsync(t.id));
+  };
+
+  const assignTask = async (assignedToUserId: string) => {
+    if (isOffline) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "ASSIGN_CARE_TASK",
+        payload: { taskId: t.id, assignedToUserId },
+        idempotencyKey: uuidv4(),
+      });
+      setError("آفلاین هستید؛ واگذاری وظیفه در صف همگام‌سازی ذخیره شد.");
+      return;
+    }
+    await run(() =>
+      assign.mutateAsync({ id: t.id, assignedToUserId }),
+    );
   };
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -203,7 +244,7 @@ export function CareTaskDetailScreen() {
           <Button
             title="تأیید انجام توسط بیمار"
             loading={confirm.isPending}
-            onPress={() => void run(() => confirm.mutateAsync(t.id))}
+            onPress={() => void confirmTask()}
           />
         ) : null}
 
@@ -248,9 +289,7 @@ export function CareTaskDetailScreen() {
                   loading={assign.isPending}
                   leftIcon="ArrowLeftRight"
                   onPress={() =>
-                    void run(() =>
-                      assign.mutateAsync({ id: t.id, assignedToUserId: c.acceptor_account_id }),
-                    )
+                    void assignTask(c.acceptor_account_id)
                   }
                 />
               );

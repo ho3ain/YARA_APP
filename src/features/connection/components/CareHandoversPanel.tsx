@@ -20,6 +20,9 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
+import { v4 as uuidv4 } from "uuid";
+import { useOfflineQueue } from "@/src/app/offline/offlineQueue";
 import {
   useCareHandovers,
   useCareTeam,
@@ -53,6 +56,8 @@ export function CareHandoversPanel({ patientId }: { patientId: string }) {
 
   const receivers = (team.data ?? []).filter((m) => m.user_id !== myUserId);
 
+  const isOffline = useIsOffline();
+
   const submit = async () => {
     setError(null);
     if (!toUserId) {
@@ -61,6 +66,26 @@ export function CareHandoversPanel({ patientId }: { patientId: string }) {
     }
     if (summary.trim().length < 2) {
       setError("خلاصهٔ وضعیت را بنویسید.");
+      return;
+    }
+    if (isOffline) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "CREATE_CARE_HANDOVER",
+        payload: {
+          body: {
+            patient_id: patientId,
+            to_user_id: toUserId,
+            summary: summary.trim(),
+            open_items: openItems.trim() || undefined,
+          },
+        },
+        idempotencyKey: uuidv4(),
+      });
+      setSummary("");
+      setOpenItems("");
+      setToUserId(null);
+      setError("آفلاین هستید؛ انتقال مسئولیت در صف همگام‌سازی ذخیره شد.");
       return;
     }
     try {
@@ -75,6 +100,24 @@ export function CareHandoversPanel({ patientId }: { patientId: string }) {
       setToUserId(null);
     } catch (err) {
       setError(connectionErrorToMessage(err, "ثبت انتقال انجام نشد."));
+    }
+  };
+
+  const handleRespond = async (id: string, accept: boolean) => {
+    if (isOffline) {
+      useOfflineQueue.getState().addOperation({
+        ownerUserId: myUserId,
+        action: "RESPOND_CARE_HANDOVER",
+        payload: { handoverId: id, accept },
+        idempotencyKey: uuidv4(),
+      });
+      setError("آفلاین هستید؛ پاسخ به انتقال در صف همگام‌سازی ذخیره شد.");
+      return;
+    }
+    try {
+      await respond.mutateAsync({ id, accept });
+    } catch (err) {
+      setError(connectionErrorToMessage(err, "پاسخ به انتقال انجام نشد."));
     }
   };
 
@@ -156,13 +199,13 @@ export function CareHandoversPanel({ patientId }: { patientId: string }) {
                 <Button
                   title="تأیید و پذیرش مسئولیت"
                   loading={respond.isPending}
-                  onPress={() => void respond.mutateAsync({ id: h.id, accept: true })}
+                  onPress={() => void handleRespond(h.id, true)}
                 />
                 <Button
                   title="رد انتقال"
                   variant="secondary"
                   loading={respond.isPending}
-                  onPress={() => void respond.mutateAsync({ id: h.id, accept: false })}
+                  onPress={() => void handleRespond(h.id, false)}
                 />
               </View>
             ) : null}

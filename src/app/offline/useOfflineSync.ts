@@ -12,6 +12,8 @@ import { measurementApi } from '@/src/lib/api/endpoints/measurement';
 import { activityApi } from '@/src/lib/api/endpoints/activity';
 import { symptomApi } from '@/src/lib/api/endpoints/symptom';
 import { careTasksApi } from "@/src/lib/api/endpoints/careTasks";
+import { careHandoversApi } from "@/src/lib/api/endpoints/careHandovers";
+import { connectionApi } from "@/src/lib/api/endpoints/connection";
 import { medicationApi } from '@/src/lib/api/endpoints/medication';
 import { submitMedicationWizardSubmission } from '@/src/features/reminder/engine/medicationWizardSubmit';
 import { useQueryClient } from '@tanstack/react-query';
@@ -173,6 +175,22 @@ export function useOfflineSync() {
           await careTasksApi.create(op.payload.body, op.idempotencyKey);
         } else if (op.action === "COMPLETE_CARE_TASK") {
           await careTasksApi.complete(op.payload.taskId, op.idempotencyKey);
+        } else if (op.action === "CONFIRM_CARE_TASK") {
+          await careTasksApi.confirm(op.payload.taskId);
+        } else if (op.action === "CANCEL_CARE_TASK") {
+          await careTasksApi.cancel(op.payload.taskId);
+        } else if (op.action === "ASSIGN_CARE_TASK") {
+          await careTasksApi.assign(op.payload.taskId, op.payload.assignedToUserId);
+        } else if (op.action === "CREATE_CARE_HANDOVER") {
+          await careHandoversApi.create(op.payload.body);
+        } else if (op.action === "RESPOND_CARE_HANDOVER") {
+          if (op.payload.accept) {
+            await careHandoversApi.acknowledge(op.payload.handoverId);
+          } else {
+            await careHandoversApi.decline(op.payload.handoverId);
+          }
+        } else if (op.action === "MUTE_CARE_CONNECTION") {
+          await connectionApi.setNotificationMute(op.payload.connectionId, op.payload.muted);
         } else if (op.action === "CREATE_CONSULTATION_CASE") {
           // Consultation draft replay: three distinct server calls, each with
           // its OWN derived idempotency key, so a partially completed earlier
@@ -257,6 +275,9 @@ export function useOfflineSync() {
       queryClient.invalidateQueries({ queryKey: reminderKeys.all });
       queryClient.invalidateQueries({ queryKey: medicationKeys.all });
       queryClient.invalidateQueries({ queryKey: consultationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["care-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["care-handovers"] });
+      queryClient.invalidateQueries({ queryKey: ["connection"] });
     }
     } finally {
       offlineSyncInFlight = false;
