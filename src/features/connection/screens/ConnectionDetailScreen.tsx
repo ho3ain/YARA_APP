@@ -5,8 +5,8 @@
  *  1. Identity box: Avatar and names aligned right, edit icon positioned left.
  *  2. Access status box: Symmetric status band, date rows matching operations typography & height.
  *  3. Operations list: ProfileGroup & ProfileEntryRow with compact layout (6 operations).
- *  4. Notification settings: Smooth optimistic Push toggle (no screen loading), right-aligned RTL text,
- *     compact switch buttons, larger pill-shaped Pro badge with primary background and white text.
+ *  4. Notification settings: Whole row clickable, zero-flicker Push toggle, right-aligned RTL text,
+ *     clean Persian labels («اعلان درون برنامه»، «اعلان پیامک»، «اعلان صوتی (تماس)»), Pro-gated without navigation crash.
  *  5. Revoke action & refined extend access dialog with centered title, borderless duration row, and red cancel.
  */
 
@@ -225,8 +225,43 @@ export function ConnectionDetailScreen() {
 
   const handleProGatedPress = () => {
     if (!isPro) {
-      navigationRef.navigate(Routes.Pro.Landing);
+      try {
+        (navigationRef as any).navigate(Routes.Tabs.Profile, {
+          screen: Routes.Pro.Landing,
+        });
+      } catch {
+        // Fallback safely
+      }
     }
+  };
+
+  const togglePush = () => {
+    const nextState = !isPushActive;
+    setLocalPushMuted(!nextState);
+    void setMute
+      .mutateAsync({
+        connectionId: connection.id,
+        muted: !nextState,
+      })
+      .catch(() => {
+        setLocalPushMuted(!isPushActive);
+      });
+  };
+
+  const toggleSms = () => {
+    if (!isPro) {
+      handleProGatedPress();
+      return;
+    }
+    setCustomization(connection.id, { sms_enabled: !smsEnabled });
+  };
+
+  const toggleCall = () => {
+    if (!isPro) {
+      handleProGatedPress();
+      return;
+    }
+    setCustomization(connection.id, { call_enabled: !callEnabled });
   };
 
   return (
@@ -425,39 +460,38 @@ export function ConnectionDetailScreen() {
           </ProfileGroup>
         </View>
 
-        {/* 4. Notifications Management (Optimistic toggle, RTL right-aligned, compact switches, rounded Pro badge) */}
+        {/* 4. Notifications Management: Full-box clickable, Persian labels, compact switches, rounded Pro badge */}
         {isActive ? (
           <>
             <SectionTitle>تنظیمات اعلان‌ها</SectionTitle>
             <Card variant="flat" style={styles.notificationsCard}>
-              {/* Channel 1: In-App / Push */}
-              <View style={styles.switchRow}>
+              {/* Channel 1: In-App */}
+              <Pressable
+                onPress={togglePush}
+                accessibilityRole="button"
+                accessibilityLabel="اعلان درون برنامه"
+                style={styles.switchRow}
+              >
                 <AppText variant="bodySm" weight="medium" align="right" style={styles.switchLabel}>
-                  اعلان‌های درون‌برنامه‌ای (Push)
+                  اعلان درون برنامه
                 </AppText>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اعلان‌های درون‌برنامه‌ای"
+                    label="اعلان درون برنامه"
                     value={isPushActive}
-                    onValueChange={(active) => {
-                      setLocalPushMuted(!active);
-                      void setMute.mutateAsync({
-                        connectionId: connection.id,
-                        muted: !active,
-                      }).catch(() => {
-                        setLocalPushMuted(active);
-                      });
-                    }}
+                    onValueChange={togglePush}
                     accessibilityHint="خاموش یا روشن کردن دریافت اعلان‌های درون‌برنامه‌ای"
                   />
                 </View>
-              </View>
+              </Pressable>
 
               <View style={styles.compactRowDivider} />
 
               {/* Channel 2: SMS (Pro Gated) */}
               <Pressable
-                onPress={!isPro ? handleProGatedPress : undefined}
+                onPress={toggleSms}
+                accessibilityRole="button"
+                accessibilityLabel="اعلان پیامک"
                 style={styles.switchRow}
               >
                 <View style={styles.labelWithProRow}>
@@ -467,7 +501,7 @@ export function ConnectionDetailScreen() {
                     align="right"
                     style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
                   >
-                    اطلاع‌رسانی از طریق پیامک (SMS)
+                    اعلان پیامک
                   </AppText>
                   {!isPro ? (
                     <View style={styles.proBadge}>
@@ -479,14 +513,10 @@ export function ConnectionDetailScreen() {
                 </View>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اطلاع‌رسانی از طریق پیامک"
+                    label="اعلان پیامک"
                     value={smsEnabled}
                     disabled={!isPro}
-                    onValueChange={(active) => {
-                      if (isPro) {
-                        setCustomization(connection.id, { sms_enabled: active });
-                      }
-                    }}
+                    onValueChange={toggleSms}
                     accessibilityHint="خاموش یا روشن کردن پیامک‌های این همراه"
                   />
                 </View>
@@ -496,7 +526,9 @@ export function ConnectionDetailScreen() {
 
               {/* Channel 3: AI Voice Call (Pro Gated) */}
               <Pressable
-                onPress={!isPro ? handleProGatedPress : undefined}
+                onPress={toggleCall}
+                accessibilityRole="button"
+                accessibilityLabel="اعلان صوتی (تماس)"
                 style={styles.switchRow}
               >
                 <View style={styles.labelWithProRow}>
@@ -506,7 +538,7 @@ export function ConnectionDetailScreen() {
                     align="right"
                     style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
                   >
-                    اطلاع‌رسانی از طریق تماس هوشمند (AI Call)
+                    اعلان صوتی (تماس)
                   </AppText>
                   {!isPro ? (
                     <View style={styles.proBadge}>
@@ -518,14 +550,10 @@ export function ConnectionDetailScreen() {
                 </View>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اطلاع‌رسانی از طریق تماس هوشمند"
+                    label="اعلان صوتی (تماس)"
                     value={callEnabled}
                     disabled={!isPro}
-                    onValueChange={(active) => {
-                      if (isPro) {
-                        setCustomization(connection.id, { call_enabled: active });
-                      }
-                    }}
+                    onValueChange={toggleCall}
                     accessibilityHint="خاموش یا روشن کردن تماس‌های هوشمند این همراه"
                   />
                 </View>
@@ -831,7 +859,7 @@ const makeStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
       overflow: "hidden",
-      padding: theme.spacing.md,
+      padding: theme.spacing.sm,
       gap: theme.spacing.xs,
     },
     switchRow: {
@@ -840,6 +868,7 @@ const makeStyles = (theme: AppTheme) =>
       justifyContent: "space-between",
       gap: theme.spacing.md,
       paddingVertical: theme.spacing[8],
+      paddingHorizontal: theme.spacing.sm,
       minHeight: theme.accessibility.touchTarget,
     },
     switchLabel: {

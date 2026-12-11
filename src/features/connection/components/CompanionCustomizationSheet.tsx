@@ -4,10 +4,9 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import { Input } from "@/src/components/ui/Input";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -15,7 +14,6 @@ import type { AppTheme } from "@/src/theme/types";
 import {
   MEDICATION_COLORS,
   medicationAppearanceColor,
-  medicationAppearanceFill,
   medicationAppearanceInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
@@ -140,7 +138,7 @@ export function CompanionCustomizationSheet({
 
         <Spacer size={16} />
 
-        {/* Alias Row: Tap to edit with "تعیین نشده" fallback */}
+        {/* Alias Section: Tap to edit with "تعیین نشده" fallback & Borderless Input with Exit Button */}
         {!isEditingAlias ? (
           <Pressable
             onPress={() => setIsEditingAlias(true)}
@@ -151,16 +149,16 @@ export function CompanionCustomizationSheet({
               pressed && { opacity: 0.75 },
             ]}
           >
-            <AppText variant="bodyMd" weight="medium" color="primary">
+            <AppText variant="bodySm" weight="medium" color="primary">
               نام مستعار
             </AppText>
             <View style={styles.aliasValueSide}>
               {alias.trim() ? (
-                <AppText variant="bodyMd" weight="bold" color="primary">
+                <AppText variant="bodySm" weight="bold" color="primary">
                   {alias.trim()}
                 </AppText>
               ) : (
-                <AppText variant="bodyMd" color="tertiary">
+                <AppText variant="bodySm" color="tertiary">
                   تعیین نشده
                 </AppText>
               )}
@@ -169,15 +167,41 @@ export function CompanionCustomizationSheet({
           </Pressable>
         ) : (
           <View style={styles.aliasEditContainer}>
-            <Input
-              label="نام مستعار"
-              placeholder="مثال: مادر، همسر، پرستار شیفت"
+            <AppText variant="bodySm" weight="medium" color="primary" align="right">
+              نام مستعار
+            </AppText>
+            <Spacer size={6} />
+            <TextInput
               value={alias}
               onChangeText={setAlias}
+              placeholder="مثال: مادر، همسر، پرستار شیفت"
+              placeholderTextColor={theme.colors.text.tertiary}
               autoFocus
-              labelStyle={styles.rightLabel}
-              helperText="این نام فقط در گوشی شما نمایش داده می‌شود."
+              textAlign="right"
+              style={[
+                styles.borderlessTextInput,
+                {
+                  color: theme.colors.text.primary,
+                  fontFamily: theme.typography.fontFamily.persian,
+                },
+              ]}
             />
+            <Spacer size={8} />
+            {/* Button to exit editing mode */}
+            <Pressable
+              onPress={() => setIsEditingAlias(false)}
+              accessibilityRole="button"
+              accessibilityLabel="بستن ویرایش نام مستعار"
+              style={({ pressed }) => [
+                styles.exitAliasEditButton,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <AppIcon name="Check" size={14} color={theme.colors.action.primaryDark} />
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                تأیید ویرایش نام
+              </AppText>
+            </Pressable>
           </View>
         )}
 
@@ -288,9 +312,6 @@ function makeStyles(theme: AppTheme) {
     sheetTitle: {
       paddingVertical: theme.spacing.xs,
     },
-    rightLabel: {
-      textAlign: "right",
-    },
     previewContainer: {
       alignItems: "center",
       justifyContent: "center",
@@ -305,20 +326,39 @@ function makeStyles(theme: AppTheme) {
       ...theme.shadows.sm,
     },
     aliasDisplayRow: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: theme.spacing[12],
-      paddingHorizontal: theme.spacing[8],
+      paddingVertical: theme.spacing[10],
+      paddingHorizontal: theme.spacing[4],
+      minHeight: 44,
     },
     aliasValueSide: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
     aliasEditContainer: {
       width: "100%",
+      paddingVertical: theme.spacing[4],
+    },
+    borderlessTextInput: {
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      paddingVertical: theme.spacing[8],
+      paddingHorizontal: 0,
+      fontSize: 15,
+      minHeight: 40,
+    },
+    exitAliasEditButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      alignSelf: "flex-end",
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
+      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: theme.radius.full,
     },
     colorHeader: {
       direction: "rtl",

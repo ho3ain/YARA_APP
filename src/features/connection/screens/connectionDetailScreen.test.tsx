@@ -249,9 +249,9 @@ describe("ConnectionDetailScreen", () => {
     mockGet.mockResolvedValue(connection({ notification_muted: true }));
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("اعلان‌های درون‌برنامه‌ای (Push)")).toBeTruthy());
-    expect(screen.getByText("اطلاع‌رسانی از طریق پیامک (SMS)")).toBeTruthy();
-    expect(screen.getByText("اطلاع‌رسانی از طریق تماس هوشمند (AI Call)")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("اعلان درون برنامه")).toBeTruthy());
+    expect(screen.getByText("اعلان پیامک")).toBeTruthy();
+    expect(screen.getByText("اعلان صوتی (تماس)")).toBeTruthy();
   });
 
   it("offline cached data is labeled as cached", async () => {
