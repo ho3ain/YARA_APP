@@ -2,7 +2,7 @@
  * ConnectionDetailScreen — جزئیات همراه درمان (Care Circle), finalized.
  *
  * One relationship from the patient's perspective:
- *  1. Identity box with dynamic theme color background, smaller name typography & edit nickname sheet.
+ *  1. Identity box with dynamic theme color background, refined smaller typography & edit nickname sheet.
  *  2. Access status box: spacious, elegant card with flush semantic header, generous row heights,
  *     Jalali start & end dates, remaining days badge, and flush-attached extend button.
  *  3. Operations list matching Profile screen style (clean icon without background chip, no subtitles,
@@ -18,7 +18,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-n
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
@@ -27,6 +27,8 @@ import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { YaraBrandLoading } from "@/src/components/feedback/YaraBrandLoading";
 import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { AnimatedSwitch } from "@/src/components/motion/AnimatedSwitch";
+import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
+import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryRow";
 import {
   useConnection,
   useExtendConnection,
@@ -47,6 +49,7 @@ import { CompanionCustomizationSheet } from "../components/CompanionCustomizatio
 import {
   medicationAppearanceColor,
   medicationAppearanceFill,
+  medicationAppearanceInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Detail">;
@@ -74,34 +77,6 @@ function SectionTitle({ children }: { children: string }) {
     >
       {children}
     </AppText>
-  );
-}
-
-/** Operations row matching the Profile screen compact row style (no icon background chip, no subtitles). */
-function ProfileStyleCompactRow({
-  icon,
-  title,
-  onPress,
-}: {
-  icon: IconName;
-  title: string;
-  onPress: () => void;
-}) {
-  const theme = useAppTheme();
-  const styles = makeStyles(theme);
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => [styles.compactRow, pressed && styles.compactRowPressed]}
-    >
-      <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.tertiary} />
-      <AppText variant="bodyMd" weight="medium" align="right" style={styles.compactRowText} numberOfLines={1}>
-        {title}
-      </AppText>
-      <AppIcon name={icon} size={20} color={theme.colors.action.primary} />
-    </Pressable>
   );
 }
 
@@ -198,7 +173,7 @@ export function ConnectionDetailScreen() {
     ? medicationAppearanceFill(theme, colorId)
     : theme.colors.background.surface;
   const avatarTextColor = colorId
-    ? "#FFFFFF"
+    ? medicationAppearanceInk(theme, colorId)
     : theme.colors.action.primaryDark;
 
   // Semantic status banner mapping
@@ -415,63 +390,65 @@ export function ConnectionDetailScreen() {
           ) : null}
         </Card>
 
-        {/* 3. Operations List matching Profile hub rows (no icon background chip, no subtitles, all 6 items) */}
-        <SectionTitle>عملیات و مدیریت</SectionTitle>
-        <Card variant="flat" style={styles.operationsCard}>
-          {isActive ? (
-            <>
-              <ProfileStyleCompactRow
-                icon="ListChecks"
-                title="وظایف مراقبت"
-                onPress={() =>
-                  navigation.navigate(Routes.CareNetwork.Tasks, {
-                    connectionId: connection.id,
-                    patientId: connection.target_person_id,
-                  })
-                }
-              />
-              <View style={styles.compactRowDivider} />
-              <ProfileStyleCompactRow
-                icon="CalendarDays"
-                title="تقویم مشترک"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
-              />
-              <View style={styles.compactRowDivider} />
-              <ProfileStyleCompactRow
-                icon="ArrowLeftRight"
-                title="انتقال مسئولیت"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
-              />
-              <View style={styles.compactRowDivider} />
-              <ProfileStyleCompactRow
-                icon="FileText"
-                title="گزارش مراقبت"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
-              />
-              <View style={styles.compactRowDivider} />
-              <ProfileStyleCompactRow
-                icon="ShieldCheck"
-                title="مشاهده و ویرایش دسترسی‌ها"
-                onPress={() =>
-                  navigation.navigate(Routes.CareNetwork.EditPermissions, {
-                    connectionId: connection.id,
-                  })
-                }
-              />
-              <View style={styles.compactRowDivider} />
-            </>
-          ) : null}
+        {/* 3. Operations List matching Profile hub rows (ProfileGroup & ProfileEntryRow compact style, all 6 items) */}
+        <View style={styles.operationsGroupContainer}>
+          <ProfileGroup title="عملیات و مدیریت">
+            {isActive ? (
+              <>
+                <ProfileEntryRow
+                  compact
+                  icon="ListChecks"
+                  title="وظایف مراقبت"
+                  onPress={() =>
+                    navigation.navigate(Routes.CareNetwork.Tasks, {
+                      connectionId: connection.id,
+                      patientId: connection.target_person_id,
+                    })
+                  }
+                />
+                <ProfileEntryRow
+                  compact
+                  icon="CalendarDays"
+                  title="تقویم مشترک"
+                  onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
+                />
+                <ProfileEntryRow
+                  compact
+                  icon="ArrowLeftRight"
+                  title="انتقال مسئولیت"
+                  onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
+                />
+                <ProfileEntryRow
+                  compact
+                  icon="FileText"
+                  title="گزارش مراقبت"
+                  onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
+                />
+                <ProfileEntryRow
+                  compact
+                  icon="ShieldCheck"
+                  title="مشاهده و ویرایش دسترسی‌ها"
+                  onPress={() =>
+                    navigation.navigate(Routes.CareNetwork.EditPermissions, {
+                      connectionId: connection.id,
+                    })
+                  }
+                />
+              </>
+            ) : null}
 
-          <ProfileStyleCompactRow
-            icon="History"
-            title="تاریخچهٔ رابطه و دسترسی"
-            onPress={() =>
-              navigation.navigate(Routes.CareNetwork.Activity, {
-                connectionId: connection.id,
-              })
-            }
-          />
-        </Card>
+            <ProfileEntryRow
+              compact
+              icon="History"
+              title="تاریخچهٔ رابطه و دسترسی"
+              onPress={() =>
+                navigation.navigate(Routes.CareNetwork.Activity, {
+                  connectionId: connection.id,
+                })
+              }
+            />
+          </ProfileGroup>
+        </View>
 
         {/* 4. Notifications Management (3 Channels: In-App, SMS, Voice Call) */}
         {isActive ? (
@@ -848,27 +825,8 @@ const makeStyles = (theme: AppTheme) =>
     flushExtendButtonPressed: {
       opacity: 0.88,
     },
-    operationsCard: {
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
-      overflow: "hidden",
-      padding: 0,
-    },
-    compactRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      minHeight: theme.accessibility.touchTarget,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing[12],
-      gap: theme.spacing.md,
-    },
-    compactRowPressed: {
-      backgroundColor: theme.colors.action.primaryFaint,
-    },
-    compactRowText: {
-      flex: 1,
+    operationsGroupContainer: {
+      marginTop: theme.spacing[20],
     },
     compactRowDivider: {
       height: StyleSheet.hairlineWidth,
