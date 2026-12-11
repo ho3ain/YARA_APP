@@ -5,10 +5,10 @@
  * status band carries state semantically (active / near-expiry / ended)
  * with Jalali dates and a remaining-days chip; permissions and activity
  * live on their own pages (no inline permission list); the extend dialog
- * calls the real backend capability; the notification switch speaks
- * plainly; revoke is a quiet red text action confirmed in the canonical
- * Dialog, and only leaves for the Care Network home after the server
- * confirms. Expired/revoked relationships are never shown as authorized.
+ * calls the real backend capability with a minimal dropdown duration selector;
+ * the notification switch speaks plainly; revoke is a quiet red text action
+ * confirmed in the canonical Dialog, and only leaves for the Care Network home
+ * after the server confirms. Expired/revoked relationships are never shown as authorized.
  */
 
 import React from "react";
@@ -100,7 +100,7 @@ describe("ConnectionDetailScreen", () => {
     expect(screen.getByText("مراقب")).toBeTruthy();
     expect(screen.queryByText(/همراه درمان شما/)).toBeNull();
     expect(screen.getByText("دسترسی این همراه فعال است")).toBeTruthy();
-    expect(screen.getByText("بدون انقضا")).toBeTruthy();
+    expect(screen.getByText("بدون انقضا (دائمی)")).toBeTruthy();
     // No permanent access → no extend button.
     expect(screen.queryByText("تمدید دسترسی")).toBeNull();
   });
@@ -132,7 +132,7 @@ describe("ConnectionDetailScreen", () => {
     expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
   });
 
-  it("extend dialog calls the real backend capability", async () => {
+  it("extend dialog calls the real backend capability with dropdown duration selector", async () => {
     mockGet.mockResolvedValue(
       connection({ expires_at: new Date(Date.now() + 5 * DAY).toISOString() }),
     );
@@ -141,10 +141,34 @@ describe("ConnectionDetailScreen", () => {
 
     await waitFor(() => expect(screen.getByText("تمدید دسترسی")).toBeTruthy());
     fireEvent.press(screen.getByText("تمدید دسترسی"));
-    await waitFor(() => expect(screen.getByText(/چند روز تمدید شود/)).toBeTruthy());
-    const extendButtons = screen.getAllByText("تمدید دسترسی");
-    fireEvent.press(extendButtons[extendButtons.length - 1]);
+    await waitFor(() => expect(screen.getByText("مدت زمان تمدید")).toBeTruthy());
+    expect(screen.queryByText(/چند روز تمدید شود/)).toBeNull();
+
+    // Default duration is 30 days
+    const extendTextBtn = screen.getByText("تمدید");
+    fireEvent.press(extendTextBtn);
     await waitFor(() => expect(mockExtend).toHaveBeenCalledWith("conn-1", 30));
+  });
+
+  it("extend dialog dropdown allows changing duration to 14 days", async () => {
+    mockGet.mockResolvedValue(
+      connection({ expires_at: new Date(Date.now() + 5 * DAY).toISOString() }),
+    );
+    mockExtend.mockResolvedValue(connection({ expires_at: new Date(Date.now() + 19 * DAY).toISOString() }));
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("تمدید دسترسی")).toBeTruthy());
+    fireEvent.press(screen.getByText("تمدید دسترسی"));
+    await waitFor(() => expect(screen.getByText("مدت زمان تمدید")).toBeTruthy());
+
+    // Toggle dropdown
+    fireEvent.press(screen.getByText("مدت زمان تمدید"));
+    await waitFor(() => expect(screen.getByText("۱۴ روز")).toBeTruthy());
+    fireEvent.press(screen.getByText("۱۴ روز"));
+
+    // Submit
+    fireEvent.press(screen.getByText("تمدید"));
+    await waitFor(() => expect(mockExtend).toHaveBeenCalledWith("conn-1", 14));
   });
 
   it("an expired relationship is never presented as authorized", async () => {
@@ -172,7 +196,7 @@ describe("ConnectionDetailScreen", () => {
     await waitFor(() =>
       expect(screen.getByText("دسترسی این همراه لغو شده است")).toBeTruthy(),
     );
-    expect(screen.queryByText("لغو دسترسی")).toBeNull();
+    expect(screen.queryByText("لغو دسترسی این همراه")).toBeNull();
     expect(screen.queryByText("تمدید دسترسی")).toBeNull();
     expect(screen.queryByText("وظایف مراقبت")).toBeNull();
     expect(screen.getByText("تاریخچهٔ رابطه و دسترسی")).toBeTruthy();
@@ -183,8 +207,8 @@ describe("ConnectionDetailScreen", () => {
     mockRevoke.mockResolvedValue({ message: "ok" });
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("لغو دسترسی")).toBeTruthy());
-    fireEvent.press(screen.getByText("لغو دسترسی"));
+    await waitFor(() => expect(screen.getByText("لغو دسترسی این همراه")).toBeTruthy());
+    fireEvent.press(screen.getByText("لغو دسترسی این همراه"));
     await waitFor(() =>
       expect(screen.getByText(/آیا از لغو دسترسی علی محمدی مطمئن هستید/)).toBeTruthy(),
     );
@@ -200,8 +224,8 @@ describe("ConnectionDetailScreen", () => {
     mockRevoke.mockRejectedValue(new Error("down"));
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("لغو دسترسی")).toBeTruthy());
-    fireEvent.press(screen.getByText("لغو دسترسی"));
+    await waitFor(() => expect(screen.getByText("لغو دسترسی این همراه")).toBeTruthy());
+    fireEvent.press(screen.getByText("لغو دسترسی این همراه"));
     await waitFor(() => expect(screen.getByText("بله، لغو دسترسی")).toBeTruthy());
     fireEvent.press(screen.getByText("بله، لغو دسترسی"));
     await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith("conn-1"));

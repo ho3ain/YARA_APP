@@ -8,6 +8,7 @@
  *  3. Operations list styled like Profile Screen menu rows (icon chip right, chevron left).
  *  4. Clean privacy container with link to Yara's data protection policies.
  *  5. Management area with flipped RTL switch layout and AI Voice Call / SMS escalation alerts.
+ *  6. Redesigned Extend Access dialog with minimal dropdown duration picker and text buttons.
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -134,6 +135,7 @@ export function ConnectionDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
+  const [extendDropdownOpen, setExtendDropdownOpen] = useState(false);
   const [customizationOpen, setCustomizationOpen] = useState(false);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [extendDays, setExtendDays] = useState<number>(30);
@@ -237,6 +239,7 @@ export function ConnectionDetailScreen() {
     try {
       await extend.mutateAsync({ id: connectionId, durationDays: extendDays });
       setExtendOpen(false);
+      setExtendDropdownOpen(false);
     } catch (err) {
       setError(connectionErrorToMessage(err, "خطا در تمدید دسترسی. لطفاً دوباره تلاش کنید."));
     }
@@ -252,285 +255,240 @@ export function ConnectionDetailScreen() {
       >
         <OfflineBanner
           visible={isOffline}
-          message="شما آفلاین هستید؛ اطلاعات ذخیره‌شدهٔ این همراه نمایش داده می‌شود. برای بررسی وضعیت دسترسی به اینترنت متصل شوید."
+          message="شما آفلاین هستید؛ اطلاعات ذخیره‌شدهٔ این همراه را مشاهده می‌کنید."
         />
-        {error ? <ErrorBanner message={error} /> : null}
+        {error ? (
+          <>
+            <ErrorBanner message={error} />
+            <Spacer size={12} />
+          </>
+        ) : null}
 
-        {/* 1 — Identity box with Edit Nickname & Theme Color */}
+        {/* 1. Identity section with customizable avatar & nickname */}
         <View style={styles.identityRow}>
           <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
-            {initials ? (
-              <AppText variant="headingMd" weight="bold" style={{ color: avatarTextColor }}>
-                {initials}
-              </AppText>
-            ) : (
-              <AppIcon name="User" size={28} color={avatarTextColor} />
-            )}
+            <AppText variant="headingLg" weight="bold" style={{ color: avatarTextColor }}>
+              {initials || "—"}
+            </AppText>
           </View>
           <View style={styles.identityTextCol}>
             <View style={styles.nameWithEditRow}>
-              <AppText variant="headingMd" weight="bold" numberOfLines={1} style={styles.identityName}>
+              <AppText variant="headingMd" weight="bold" align="right" numberOfLines={1} style={styles.identityName}>
                 {displayName}
               </AppText>
               <Pressable
                 onPress={() => setCustomizationOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel="ویرایش نام مستعار و رنگ همراه"
+                accessibilityLabel="شخصی‌سازی نام و رنگ همراه"
                 style={styles.editAliasButton}
               >
-                <AppIcon name="Pencil" size={16} color={theme.colors.action.primaryDark} />
+                <AppIcon name="Edit3" size={14} color={theme.colors.action.primaryDark} />
               </Pressable>
             </View>
-            {originalName !== displayName ? (
-              <AppText variant="captionSm" color="secondary" numberOfLines={1}>
-                نام حساب: {originalName}
-              </AppText>
-            ) : null}
+            <AppText variant="captionSm" color="secondary" align="right">
+              {originalName !== displayName ? `نام واقعی: ${originalName}` : "عضو حلقه مراقبت یارای شما"}
+            </AppText>
           </View>
           <View style={styles.typeBadge}>
-            <AppIcon name="HeartHandshake" size={14} color={theme.colors.text.inverse} />
-            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.text.inverse }}>
-              {CONNECTION_TYPE_LABELS[connection.connection_type]}
+            <AppIcon name="Shield" size={12} color={theme.colors.text.inverse} />
+            <AppText variant="labelSm" weight="bold" style={{ color: theme.colors.text.inverse }}>
+              {CONNECTION_TYPE_LABELS[connection.connection_type] ?? "مراقب"}
             </AppText>
           </View>
         </View>
 
-        {/* 2 — Access status box with solid semantic header and remaining days sub-box */}
-        <SectionTitle>وضعیت دسترسی</SectionTitle>
-        <Card padding="none" style={styles.statusCard}>
-          {/* Header Band: Full Semantic Background with White Text and 24px Icon */}
+        <Spacer size={20} />
+
+        {/* 2. Access status box (semantic solid header + remaining days) */}
+        <Card variant="elevated" style={styles.statusCard}>
           <View style={[styles.statusBand, { backgroundColor: band.bg }]}>
-            <AppIcon name={band.icon} size={24} color={band.fg} />
-            <AppText variant="bodyMd" weight="bold" align="right" style={{ color: band.fg, flex: 1 }}>
+            <AppIcon name={band.icon} size={22} color={band.fg} />
+            <AppText variant="bodyMd" weight="bold" style={{ color: band.fg, flex: 1 }}>
               {band.text}
             </AppText>
           </View>
 
           <View style={styles.statusBody}>
-            {/* If Active & Time-boxed: Dedicated Clean Remaining Days Sub-Box */}
-            {isActive && daysLeft !== null ? (
-              <View style={styles.remainingDaysBox}>
-                <View style={styles.remainingDaysHeader}>
-                  <View style={styles.daysBadge}>
-                    <AppText variant="headingSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-                      {toPersianDigits(String(daysLeft))}
-                    </AppText>
-                    <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-                      {toPersianDigits(String(daysLeft))} روز مانده
-                    </AppText>
-                  </View>
-                  <View style={styles.remainingDaysTexts}>
-                    <AppText variant="bodyMd" weight="bold" align="right">
-                      زمان باقی‌مانده تا پایان دسترسی
-                    </AppText>
-                    <AppText variant="captionSm" color="secondary" align="right">
-                      پس از اتمام زمان، دسترسی همراه متوقف می‌شود مگر اینکه تمدید گردد.
-                    </AppText>
+            {isActive ? (
+              connection.expires_at ? (
+                <View style={styles.remainingDaysBox}>
+                  <View style={styles.remainingDaysHeader}>
+                    <View style={styles.daysBadge}>
+                      <AppText variant="labelLg" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                        {toPersianDigits(String(daysLeft ?? 0))} روز مانده
+                      </AppText>
+                    </View>
+                    <View style={styles.remainingDaysTexts}>
+                      <AppText variant="bodySm" weight="bold" align="right">
+                        اعتبار تا {jalaliLabel(connection.expires_at)}
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        شروع دسترسی از {jalaliLabel(connection.created_at)}
+                      </AppText>
+                    </View>
                   </View>
                 </View>
-
-                <View style={styles.divider} />
-
+              ) : (
                 <View style={styles.kvRow}>
-                  <AppText variant="bodySm" color="secondary">تاریخ شروع دسترسی</AppText>
-                  <AppText variant="bodySm" weight="medium">{jalaliLabel(connection.created_at)}</AppText>
+                  <AppText variant="bodySm" color="secondary">مدت اعتبار</AppText>
+                  <AppText variant="bodySm" weight="bold">بدون انقضا (دائمی)</AppText>
                 </View>
-                <View style={styles.kvRow}>
-                  <AppText variant="bodySm" color="secondary">تاریخ انقضای دسترسی</AppText>
-                  <AppText variant="bodySm" weight="medium">
-                    {connection.expires_at ? jalaliLabel(connection.expires_at) : "بدون انقضا"}
-                  </AppText>
-                </View>
-              </View>
+              )
             ) : (
               <View style={styles.inactiveDateBox}>
                 <View style={styles.kvRow}>
-                  <AppText variant="bodySm" color="secondary">شروع دسترسی</AppText>
-                  <AppText variant="bodySm">{jalaliLabel(connection.created_at)}</AppText>
-                </View>
-                <View style={styles.kvRow}>
-                  <AppText variant="bodySm" color="secondary">پایان دسترسی</AppText>
-                  <AppText variant="bodySm">
-                    {connection.expires_at
-                      ? isExpired
-                        ? `${jalaliLabel(connection.expires_at)} (به پایان رسیده)`
-                        : jalaliLabel(connection.expires_at)
-                      : "بدون انقضا"}
+                  <AppText variant="bodySm" color="secondary">تاریخ پایان</AppText>
+                  <AppText variant="bodySm" weight="bold">
+                    {connection.revoked_at
+                      ? jalaliLabel(connection.revoked_at)
+                      : connection.expires_at
+                        ? jalaliLabel(connection.expires_at)
+                        : "—"}
                   </AppText>
                 </View>
-                {connection.revoked_at ? (
-                  <View style={styles.kvRow}>
-                    <AppText variant="bodySm" color="secondary">تاریخ لغو</AppText>
-                    <AppText variant="bodySm" color="error">{jalaliLabel(connection.revoked_at)}</AppText>
-                  </View>
-                ) : null}
               </View>
             )}
           </View>
 
-          {/* Extend / Renew Button: Attached Flush to the Bottom of Status Card (only if expires_at & not revoked) */}
-          {connection.expires_at && !isRevoked ? (
+          {/* Dynamic Extension Button: Flush attached to bottom of card */}
+          {!isRevoked && connection.expires_at ? (
             <Pressable
-              onPress={() => setExtendOpen(true)}
+              onPress={() => {
+                setExtendDays(30);
+                setExtendDropdownOpen(false);
+                setExtendOpen(true);
+              }}
               accessibilityRole="button"
-              accessibilityLabel={band.buttonText}
+              accessibilityLabel="تمدید دسترسی"
               style={({ pressed }) => [
                 styles.flushExtendButton,
                 pressed && styles.flushExtendButtonPressed,
               ]}
             >
-              <AppIcon name="CalendarClock" size={20} color="#FFFFFF" />
-              <AppText variant="bodyMd" weight="bold" style={{ color: "#FFFFFF" }}>
+              <AppIcon name="CalendarPlus" size={18} color={theme.colors.text.inverse} />
+              <AppText variant="labelLg" weight="bold" style={{ color: theme.colors.text.inverse }}>
                 {band.buttonText}
               </AppText>
             </Pressable>
           ) : null}
         </Card>
 
-        {/* 3 — Care operations (Profile Screen row style) */}
-        <SectionTitle>عملیات مراقبتی</SectionTitle>
-        <Card padding="none" style={styles.operationsCard}>
+        {/* 3. Operations List styled like Profile screen rows */}
+        <SectionTitle>عملیات و مدیریت</SectionTitle>
+        <Card variant="elevated" style={styles.operationsCard}>
           {isActive ? (
             <>
               <ProfileStyleOperationRow
-                icon="ListChecks"
+                icon="CheckSquare"
                 title="وظایف مراقبت"
-                subtitle="مشاهده، ایجاد و مدیریت وظایف روزانه همراه"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
+                subtitle="مشاهده و تخصیص اقدامات درمانی این همراه"
+                onPress={() =>
+                  navigation.navigate(Routes.CareNetwork.Tasks, {
+                    connectionId: connection.id,
+                    patientId: connection.target_person_id,
+                  })
+                }
               />
               <View style={styles.rowDivider} />
               <ProfileStyleOperationRow
-                icon="CalendarDays"
-                title="تقویم مشترک"
-                subtitle="برنامه درمانی و موعدهای ثبت سلامت"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
-              />
-              <View style={styles.rowDivider} />
-              <ProfileStyleOperationRow
-                icon="ArrowLeftRight"
-                title="واگذاری مسئولیت"
-                subtitle="انتقال مسئولیت مراقبت به همراه دیگر"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
-              />
-              <View style={styles.rowDivider} />
-              <ProfileStyleOperationRow
-                icon="FileText"
-                title="گزارش مراقبت"
-                subtitle="خلاصه پایبندی و سوابق دارویی مشترک"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
-              />
-              <View style={styles.rowDivider} />
-              <ProfileStyleOperationRow
-                icon="Bell"
-                title="تنظیمات اعلان‌ها"
-                subtitle="سفارشی‌سازی یادآورها و اعلان‌های حساس"
-                onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
-              />
-              <View style={styles.rowDivider} />
-              <ProfileStyleOperationRow
-                icon="ShieldCheck"
+                icon="Shield"
                 title="مشاهده و ویرایش دسترسی‌ها"
-                subtitle="کنترل سطوح دسترسی به پرونده سلامت"
-                onPress={() => navigation.navigate(Routes.CareNetwork.EditPermissions, { connectionId })}
+                subtitle="تعیین مجوزهای مشاهده پرونده، داروها و گزارش‌ها"
+                onPress={() =>
+                  navigation.navigate(Routes.CareNetwork.EditPermissions, {
+                    connectionId: connection.id,
+                  })
+                }
               />
               <View style={styles.rowDivider} />
-              <ProfileStyleOperationRow
-                icon="History"
-                title="تاریخچهٔ رابطه و دسترسی"
-                subtitle="ثبت لاگ تغییرات و اقدامات مراقبتی"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Activity, { connectionId })}
-              />
             </>
-          ) : (
-            <View style={styles.inactiveOpsBox}>
-              <ProfileStyleOperationRow
-                icon="History"
-                title="تاریخچهٔ رابطه و دسترسی"
-                subtitle="ثبت لاگ تغییرات و اقدامات مراقبتی"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Activity, { connectionId })}
-              />
-            </View>
-          )}
+          ) : null}
+
+          <ProfileStyleOperationRow
+            icon="Clock"
+            title="تاریخچهٔ رابطه و دسترسی"
+            subtitle="لاگ کامل ورودها، ویرایش‌ها و تغییرات انجام‌شده"
+            onPress={() =>
+              navigation.navigate(Routes.CareNetwork.Activity, {
+                connectionId: connection.id,
+              })
+            }
+          />
         </Card>
 
-        {/* 4 — Privacy & patient control box (Standalone label removed, generous padding, text button) */}
-        <Spacer size={16} />
-        <Card padding="lg" style={styles.privacyCard}>
+        {/* 4. Privacy and Data Security Section */}
+        <SectionTitle>امنیت و حریم خصوصی</SectionTitle>
+        <Card variant="flat" style={styles.privacyCard}>
           <View style={styles.privacyHead}>
-            <AppIcon name="ShieldCheck" size={22} color={theme.colors.action.primaryDark} />
+            <AppIcon name="Lock" size={20} color={theme.colors.action.primaryDark} />
             <AppText variant="bodyMd" weight="bold" align="right" style={styles.privacyTitle}>
-              کنترل اطلاعات سلامت شما همیشه در اختیار شماست
+              اطلاعات شما محافظت‌شده است
             </AppText>
           </View>
           <AppText variant="bodySm" color="secondary" align="right" style={styles.privacyBody}>
-            این همراه فقط به بخش‌هایی دسترسی دارد که شما صراحتاً اجازه داده‌اید. هر زمان بخواهید می‌توانید
-            دسترسی‌ها را ویرایش کرده یا ارتباط را به‌طور کامل لغو کنید؛ کلیه تغییرات بدون تاخیر روی سرور امن یارا اعمال می‌شود.
+            این همراه تنها به اطلاعاتی که شما در بخش دسترسی‌ها تأیید کرده‌اید دسترسی دارد. دسترسی‌ها در هر زمان
+            قابل ویرایش یا لغو آنی هستند.
           </AppText>
-
-          <Spacer size={12} />
-
+          <Spacer size={8} />
           <Pressable
             onPress={() => setPrivacyPolicyOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel="بیشتر با سیاست‌های یارا آشنا شوید"
+            accessibilityLabel="مطالعه قوانین حریم خصوصی و امنیت یارا"
             style={styles.privacyTextButton}
           >
-            <AppText variant="labelMd" weight="bold" color="brand">
-              بیشتر با سیاست‌های یارا آشنا شوید
+            <AppText variant="labelMd" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+              مشاهده منشور حفاظت از داده‌های یارا
             </AppText>
             <AppIcon name="ChevronLeft" size={16} color={theme.colors.action.primaryDark} />
           </Pressable>
         </Card>
 
-        {/* 5 — Management: Notification switch & AI Voice Call / SMS escalation alerts + Quiet revoke */}
-        <SectionTitle>مدیریت دسترسی</SectionTitle>
+        {/* 5. Notifications & Alerts Management */}
         {isActive ? (
           <>
-            <Card padding="md" style={styles.managementCard}>
+            <SectionTitle>تنظیمات اعلان‌ها</SectionTitle>
+            <Card variant="elevated" style={styles.managementCard}>
               <View style={styles.switchRow}>
                 <View style={styles.switchTextCol}>
-                  <AppText variant="bodyMd" weight="semibold" align="right">
+                  <AppText variant="bodyMd" weight="medium" align="right">
                     اعلان‌های این همراه
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    دریافت پیام و رویدادهای مربوط به اقدامات درمانی این همراه
                   </AppText>
                 </View>
                 <AnimatedSwitch
                   label="اعلان‌های این همراه"
                   value={!connection.notification_muted}
-                  onValueChange={(on) =>
-                    void setMute
-                      .mutateAsync({ connectionId, muted: !on })
-                      .catch((err: unknown) =>
-                        setError(connectionErrorToMessage(err, "خطا در تغییر وضعیت اعلان‌ها.")),
-                      )
-                  }
-                  accessibilityHint="روشن یا خاموش‌کردن اعلان‌های مربوط به همین رابطه"
+                  onValueChange={(active) => {
+                    void setMute.mutateAsync({
+                      connectionId: connection.id,
+                      muted: !active,
+                    });
+                  }}
+                  accessibilityHint="خاموش یا روشن کردن دریافت پیام‌های این همراه"
                 />
               </View>
             </Card>
-
-            <Pressable
-              onPress={() => setRevokeOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel="لغو دسترسی این همراه"
-              style={styles.revokeTextButton}
-            >
-              <AppText variant="bodyMd" weight="bold" style={{ color: theme.colors.status.error }}>
-                لغو دسترسی
-              </AppText>
-            </Pressable>
           </>
-        ) : (
-          <AppText variant="bodySm" color="secondary" align="right">
-            {isRevoked
-              ? "این دسترسی لغو شده است و این همراه دیگر به اطلاعات شما دسترسی ندارد."
-              : "مهلت این دسترسی به پایان رسیده است. برای دسترسی دوباره، از دکمه تمدید استفاده کرده یا دعوت تازه‌ای بسازید."}
-          </AppText>
-        )}
+        ) : null}
 
-        <Spacer size={32} />
+        {/* 6. Revoke Action Button */}
+        {isActive ? (
+          <Pressable
+            onPress={() => setRevokeOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="لغو دسترسی این همراه"
+            style={styles.revokeTextButton}
+          >
+            <AppText variant="labelLg" weight="bold" color="error">
+              لغو دسترسی این همراه
+            </AppText>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
-      {/* Companion Alias & Color Customization BottomSheet */}
+      {/* Companion Nickname & Theme Customization Bottom Sheet */}
       <CompanionCustomizationSheet
         visible={customizationOpen}
         connectionId={connectionId}
@@ -539,19 +497,13 @@ export function ConnectionDetailScreen() {
       />
 
       {/* Privacy Policy Dialog */}
-      <Dialog
-        visible={privacyPolicyOpen}
-        onClose={() => setPrivacyPolicyOpen(false)}
-        title="حریم خصوصی و حفاظت از داده‌ها در یارا"
-      >
+      <Dialog visible={privacyPolicyOpen} onClose={() => setPrivacyPolicyOpen(false)} title="حفاظت از داده‌ها در یارا">
         <View style={styles.dialogContent}>
-          <AppText variant="bodyMd" align="right" style={{ lineHeight: 22 }}>
-            در سامانه سلامت یارا، داده‌های سلامت متعلق به شخص بیمار است و اشتراک‌گذاری آن‌ها مبتنی بر اصل رضایت آگاهانه و تفکیک دسترسی (Granular Consent) انجام می‌شود.
-          </AppText>
-          <Spacer size={12} />
-          <AppText variant="bodySm" color="secondary" align="right" style={{ lineHeight: 20 }}>
-            • کلیه داده‌های بالینی و هویتی با رمزنگاری پیشرفته ذخیره و منتقل می‌شوند.{"\n"}
-            • همراه فقط در بازه زمانی تعیین‌شده و با مجوزهای اعطا شده امکان مشاهده دارد.{"\n"}
+          <AppText variant="bodyMd" align="right" style={{ lineHeight: 24 }}>
+            در سامانه سلامت یارا، داده‌های پزشکی و درمانی شما با بالاترین استانداردهای رمزنگاری نگهداری می‌شوند.{"\n\n"}
+            • هیچ‌کس بدون مجوز صریح شما اجازه ورود به پرونده‌تان را ندارد.{"\n"}
+            • همراهان درمان فقط مواردی را که اجازه داده‌اید (داروها، اندازه‌گیری‌ها و…) مشاهده می‌کنند.{"\n"}
+            • تمام دسترسی‌ها در تاریخچه ثبت شده و امکان مشاهده دارد.{"\n"}
             • لغو دسترسی به صورت بلادرنگ و برگشت‌ناپذیر اعمال می‌شود.
           </AppText>
           <Spacer size={16} />
@@ -591,55 +543,123 @@ export function ConnectionDetailScreen() {
         </View>
       </Dialog>
 
-      {/* Extend access Dialog */}
+      {/* Extend access Dialog (Redesigned with minimal dropdown and bottom-right text buttons) */}
       <Dialog visible={extendOpen} onClose={() => setExtendOpen(false)} title="تمدید دسترسی">
         <View style={styles.dialogContent}>
-          <AppText variant="bodyMd" align="right">
-            دسترسی {displayName} تا {connection.expires_at ? jalaliLabel(connection.expires_at) : "—"} اعتبار دارد.
-            چند روز تمدید شود؟
-          </AppText>
-          <View style={styles.extendChips}>
-            {EXTEND_OPTIONS.map((days) => {
-              const selected = extendDays === days;
-              return (
-                <Pressable
-                  key={days}
-                  onPress={() => setExtendDays(days)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${toPersianDigits(String(days))} روز`}
-                  style={[
-                    styles.extendChip,
-                    selected
-                      ? { backgroundColor: theme.colors.action.primary, borderColor: theme.colors.action.primary }
-                      : { backgroundColor: theme.colors.background.surface, borderColor: theme.colors.border.secondary },
-                  ]}
-                >
-                  <AppText
-                    variant="bodySm"
-                    weight="bold"
-                    style={{ color: selected ? theme.colors.text.inverse : theme.colors.text.primary }}
+          {/* Duration Selector Row */}
+          <Pressable
+            style={styles.durationSelectorRow}
+            onPress={() => setExtendDropdownOpen((prev) => !prev)}
+            accessibilityRole="combobox"
+            accessibilityExpanded={extendDropdownOpen}
+            accessibilityLabel={`مدت زمان تمدید، انتخاب شده: ${toPersianDigits(String(extendDays))} روز`}
+          >
+            <AppText variant="bodyMd" weight="medium" color="primary">
+              مدت زمان تمدید
+            </AppText>
+            <View style={styles.durationSelectorValue}>
+              <AppText variant="bodyMd" weight="bold" color="primary">
+                {toPersianDigits(String(extendDays))} روز
+              </AppText>
+              <AppIcon
+                name={extendDropdownOpen ? "ChevronUp" : "ChevronDown"}
+                size={18}
+                color={theme.colors.text.secondary}
+              />
+            </View>
+          </Pressable>
+
+          {/* Minimal Expandable Dropdown */}
+          {extendDropdownOpen ? (
+            <View style={styles.dropdownMenu}>
+              {EXTEND_OPTIONS.map((days) => {
+                const selected = extendDays === days;
+                return (
+                  <Pressable
+                    key={days}
+                    onPress={() => {
+                      setExtendDays(days);
+                      setExtendDropdownOpen(false);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${toPersianDigits(String(days))} روز`}
+                    style={[
+                      styles.dropdownItem,
+                      selected && styles.dropdownItemSelected,
+                    ]}
                   >
-                    {toPersianDigits(String(days))} روز
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <AppText
+                      variant="bodySm"
+                      weight={selected ? "bold" : "regular"}
+                      color={selected ? "primary" : "secondary"}
+                    >
+                      {toPersianDigits(String(days))} روز
+                    </AppText>
+                    {selected ? (
+                      <AppIcon
+                        name="Check"
+                        size={16}
+                        color={theme.colors.action.primaryDark}
+                      />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
           {error ? (
-            <AppText variant="bodySm" color="error" align="right" style={{ marginTop: theme.spacing.sm }}>
+            <AppText
+              variant="bodySm"
+              color="error"
+              align="right"
+              style={{ marginTop: theme.spacing.sm }}
+            >
               {error}
             </AppText>
           ) : null}
-          <Spacer size={16} />
-          <View style={styles.dialogActions}>
-            <View style={styles.dialogButton}>
-              <Button title="تمدید دسترسی" loading={extend.isPending} onPress={() => void handleExtendConfirm()} />
-            </View>
-            <Spacer size={12} horizontal />
-            <View style={styles.dialogButton}>
-              <Button title="انصراف" variant="secondary" onPress={() => setExtendOpen(false)} />
-            </View>
+
+          <Spacer size={20} />
+
+          {/* Text action buttons located at the bottom right */}
+          <View style={styles.extendDialogTextActions}>
+            <Pressable
+              onPress={() => void handleExtendConfirm()}
+              accessibilityRole="button"
+              accessibilityLabel="تمدید"
+              disabled={extend.isPending}
+              style={({ pressed }) => [
+                styles.dialogTextButton,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <AppText
+                variant="labelLg"
+                weight="bold"
+                style={{ color: theme.colors.action.primaryDark }}
+              >
+                {extend.isPending ? "در حال تمدید..." : "تمدید"}
+              </AppText>
+            </Pressable>
+            <Spacer size={16} horizontal />
+            <Pressable
+              onPress={() => setExtendOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="انصراف"
+              style={({ pressed }) => [
+                styles.dialogTextButton,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <AppText
+                variant="labelLg"
+                weight="medium"
+                style={{ color: theme.colors.text.secondary }}
+              >
+                انصراف
+              </AppText>
+            </Pressable>
           </View>
         </View>
       </Dialog>
@@ -739,10 +759,6 @@ const makeStyles = (theme: AppTheme) =>
       flex: 1,
       gap: 2,
     },
-    divider: {
-      height: 1,
-      backgroundColor: theme.colors.border.secondary,
-    },
     inactiveDateBox: {
       backgroundColor: theme.colors.background.secondary,
       borderRadius: theme.radius.md,
@@ -802,9 +818,6 @@ const makeStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.border.secondary,
       marginHorizontal: theme.spacing[16],
     },
-    inactiveOpsBox: {
-      padding: theme.spacing[16],
-    },
     privacyCard: {
       backgroundColor: theme.colors.action.primarySoft,
       borderWidth: 0,
@@ -860,17 +873,55 @@ const makeStyles = (theme: AppTheme) =>
     },
     dialogActions: { flexDirection: "row-reverse" },
     dialogButton: { flex: 1 },
-    extendChips: {
+    durationSelectorRow: {
       direction: "rtl",
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: theme.spacing.sm,
-      marginTop: theme.spacing[16],
-    },
-    extendChip: {
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
-      borderRadius: theme.radius.full,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing[14],
+      paddingVertical: theme.spacing[12],
+      minHeight: 48,
+    },
+    durationSelectorValue: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    dropdownMenu: {
+      marginTop: theme.spacing.xs,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.md,
+      overflow: "hidden",
+    },
+    dropdownItem: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
       paddingHorizontal: theme.spacing[16],
+      paddingVertical: theme.spacing[12],
+    },
+    dropdownItemSelected: {
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+    extendDialogTextActions: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-start",
+      paddingTop: theme.spacing.xs,
+    },
+    dialogTextButton: {
       paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xs,
+      minHeight: 36,
+      justifyContent: "center",
+      alignItems: "center",
     },
   });

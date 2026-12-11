@@ -25,14 +25,14 @@ import { useUpdateConnectionCustomization } from "../hooks/useConnections";
 type Props = {
   visible: boolean;
   connectionId: string;
-  originalName: string;
+  originalName?: string;
   onClose: () => void;
 };
 
 export function CompanionCustomizationSheet({
   visible,
   connectionId,
-  originalName,
+  originalName = "همراه",
   onClose,
 }: Props) {
   const theme = useAppTheme();
@@ -53,7 +53,8 @@ export function CompanionCustomizationSheet({
   const [selectedColor, setSelectedColor] = useState<string | null>(initialColor);
 
   const displayName = alias.trim() || originalName;
-  const nameParts = displayName.split(/\s+/).filter(Boolean);
+  const safeName = displayName || "همراه";
+  const nameParts = safeName.split(/\s+/).filter(Boolean);
   const initials =
     nameParts.length > 1
       ? `${nameParts[0].slice(0, 1)}${nameParts[nameParts.length - 1].slice(0, 1)}`
@@ -141,7 +142,7 @@ export function CompanionCustomizationSheet({
               accessibilityRole="button"
               accessibilityLabel="بازگشت به رنگ پیش‌فرض"
             >
-              <AppText variant="captionMd" color="brand">
+              <AppText variant="captionMd" style={{ color: theme.colors.action.primaryDark }}>
                 پیش‌فرض
               </AppText>
             </Pressable>
