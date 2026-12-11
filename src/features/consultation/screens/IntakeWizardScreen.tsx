@@ -44,6 +44,8 @@ import {
 } from "@/src/lib/api/endpoints";
 
 import { consultationKeys } from "../hooks/queryKeys";
+import { useConsultationCases } from "../hooks";
+import { computeUserCareRecommendations } from "../utils/careAffinityEngine";
 import { describeConsultationError } from "../utils/consultationErrors";
 import { asString } from "../utils/records";
 import { CareAvatarIllustration } from "@/src/features/treatment/components/CareAvatarIllustration";
@@ -709,6 +711,8 @@ export function IntakeWizardScreen() {
     enabled: isOnline,
   });
 
+  const casesQuery = useConsultationCases({ page: 1, limit: 15 }, isOnline);
+
   const countriesQuery = useQuery({
     queryKey: consultationKeys.intakeCountries,
     queryFn: () => intakeApi.countries(),
@@ -1018,6 +1022,14 @@ export function IntakeWizardScreen() {
   }, [rawTopics, topicSearch]);
 
   const selectedTopic = rawTopics.find((t) => t.topic_id === selectedTopicId);
+
+  const userRecommendations = useMemo(() => {
+    return computeUserCareRecommendations(casesQuery.data?.items, rawTopics);
+  }, [casesQuery.data, rawTopics]);
+
+  const hasHistoryRecommendations = useMemo(() => {
+    return userRecommendations.some((r) => r.basedOnHistory);
+  }, [userRecommendations]);
 
   const serverCountries = countriesQuery.data;
   const rawCountries =
@@ -1420,40 +1432,58 @@ export function IntakeWizardScreen() {
               })}
             </ScrollView>
 
-            {/* Recommended for You Section (Transcarent Hero Cards) */}
+            {/* Intelligent Care Continuation & Personalized Recommendations */}
             <View style={styles.sectionHeaderRow}>
-              <AppText variant="labelLg" weight="bold" align="right" color="primary">
-                خدمات برگزیده و فوری
-              </AppText>
-              <View style={styles.featuredBadge}>
-                <AppIcon name="Sparkles" size={12} color="#0D9488" />
-                <AppText variant="captionSm" weight="bold" style={{ color: "#0D9488" }}>
-                  پیشنهاد یارا
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
+                <AppText variant="labelLg" weight="bold" align="right" color="primary">
+                  {hasHistoryRecommendations
+                    ? "پیشنهاد بر اساس سوابق مراقبت شما"
+                    : "خدمات برگزیده و فوری"}
+                </AppText>
+                <AppIcon
+                  name={hasHistoryRecommendations ? "History" : "Sparkles"}
+                  size={18}
+                  color={theme.colors.action.primary}
+                />
+              </View>
+              <View
+                style={[
+                  styles.featuredBadge,
+                  hasHistoryRecommendations && { backgroundColor: theme.colors.action.primarySoft },
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  style={{ color: theme.colors.action.primary }}
+                >
+                  {hasHistoryRecommendations ? "شخصی‌سازی‌شده" : "پیشنهاد یارا"}
                 </AppText>
               </View>
             </View>
 
             <View style={styles.featuredGrid}>
-              {FEATURED_RECOMMENDED_SERVICES.map((feat) => {
-                const isSel = selectedTopicId === feat.topicId;
-                const matchingTopic = rawTopics.find((t) => t.topic_id === feat.topicId);
+              {userRecommendations.map((rec) => {
+                const isSel = selectedTopicId === rec.topicId;
+                const matchingTopic = rawTopics.find((t) => t.topic_id === rec.topicId);
 
                 return (
                   <Pressable
-                    key={feat.topicId}
-                    onPress={() => setSelectedTopicId(feat.topicId)}
+                    key={rec.id}
+                    onPress={() => setSelectedTopicId(rec.topicId)}
                     style={({ pressed }) => [
                       styles.featuredCard,
                       {
                         backgroundColor: theme.colors.background.surface,
                         borderColor: isSel
-                          ? feat.accentColor
+                          ? rec.accentColor
                           : theme.colors.border.secondary,
                         borderWidth: isSel ? 2 : 1,
                       },
                       pressed && { opacity: 0.85 },
                     ]}
                   >
+                    {/* Top row with rationale badge and info icon */}
                     <View style={styles.featuredCardTopRow}>
                       <Pressable
                         onPress={(e) => {
@@ -1462,7 +1492,7 @@ export function IntakeWizardScreen() {
                         }}
                         style={styles.featuredInfoBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityLabel={`اطلاعات بیشتر درباره ${feat.title}`}
+                        accessibilityLabel={`اطلاعات بیشتر درباره ${rec.title}`}
                       >
                         <AppIcon name="Info" size={16} color={theme.colors.text.tertiary} />
                       </Pressable>
@@ -1470,37 +1500,44 @@ export function IntakeWizardScreen() {
                       <View
                         style={[
                           styles.featuredIconWrap,
-                          { backgroundColor: feat.bgSoft },
+                          { backgroundColor: rec.bgSoft },
                         ]}
                       >
                         <AppIcon
-                          name={feat.icon as any}
+                          name={rec.icon as any}
                           size={24}
-                          color={feat.accentColor}
+                          color={rec.accentColor}
                         />
                       </View>
                     </View>
 
+                    {/* Title & Subtitle */}
                     <View style={{ gap: 4 }}>
                       <AppText variant="bodyMd" weight="bold" align="right" color="primary">
-                        {feat.title}
+                        {rec.title}
                       </AppText>
                       <AppText variant="captionSm" color="secondary" align="right" numberOfLines={2}>
-                        {feat.subtitle}
+                        {rec.subtitle}
                       </AppText>
                     </View>
 
+                    {/* Bottom rationale / badge row */}
                     <View style={styles.featuredCardBottomRow}>
-                      <View style={[styles.featuredTagPill, { backgroundColor: feat.bgSoft }]}>
-                        <View style={[styles.featuredGreenDot, { backgroundColor: feat.accentColor }]} />
-                        <AppText variant="captionSm" weight="bold" style={{ color: feat.accentColor }}>
-                          {feat.badge}
+                      <View style={[styles.featuredTagPill, { backgroundColor: rec.bgSoft, maxWidth: "85%" }]}>
+                        <View style={[styles.featuredGreenDot, { backgroundColor: rec.accentColor }]} />
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{ color: rec.accentColor }}
+                          numberOfLines={1}
+                        >
+                          {rec.rationale}
                         </AppText>
                       </View>
                       <AppIcon
                         name="ChevronLeft"
                         size={16}
-                        color={isSel ? feat.accentColor : theme.colors.text.tertiary}
+                        color={isSel ? rec.accentColor : theme.colors.text.tertiary}
                       />
                     </View>
                   </Pressable>
