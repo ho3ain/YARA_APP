@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
   Linking,
   Modal,
   Pressable,
@@ -10,6 +11,7 @@ import {
 } from "react-native";
 import {
   parseNaturalCareIntent,
+  INTENT_TO_TOPIC_MAP,
   type CareIntentResult,
 } from "@/src/features/service-hub/utils/careIntentEngine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -35,6 +37,7 @@ import { Routes } from "@/src/navigation/routes";
 import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { haptics } from "@/src/lib/haptics";
 import {
   intakeApi,
   type DependentRelationshipType,
@@ -1071,6 +1074,7 @@ export function IntakeWizardScreen() {
   const estimatedMinutes = Math.max(1, 7 - step);
 
   const handleBack = () => {
+    haptics.selection();
     if (step > 1) {
       setStep(step - 1);
     } else {
@@ -1217,8 +1221,14 @@ export function IntakeWizardScreen() {
                   pressed && { opacity: 0.85 },
                 ]}
                 onPress={() => {
-                  if (searchIntentResult?.primaryIntent?.topicId) {
-                    setSelectedTopicId(searchIntentResult.primaryIntent.topicId);
+                  Keyboard.dismiss();
+                  if (searchIntentResult?.primaryIntent) {
+                    const rawId = searchIntentResult.primaryIntent.canonicalTopicId || searchIntentResult.primaryIntent.topicId;
+                    const resolved = rawId ? (INTENT_TO_TOPIC_MAP[rawId] || rawId) : null;
+                    if (resolved) {
+                      setSelectedTopicId(resolved);
+                      haptics.selection();
+                    }
                   }
                 }}
                 accessibilityRole="button"
@@ -1235,11 +1245,27 @@ export function IntakeWizardScreen() {
                 onChangeText={setTopicSearch}
                 textAlign="right"
                 accessibilityLabel="جستجوی موضوع یا علائم"
+                returnKeyType="search"
+                onSubmitEditing={() => {
+                  Keyboard.dismiss();
+                  if (searchIntentResult?.primaryIntent) {
+                    const rawId = searchIntentResult.primaryIntent.canonicalTopicId || searchIntentResult.primaryIntent.topicId;
+                    const resolved = rawId ? (INTENT_TO_TOPIC_MAP[rawId] || rawId) : null;
+                    if (resolved) {
+                      setSelectedTopicId(resolved);
+                      haptics.selection();
+                    }
+                  }
+                }}
               />
 
               {topicSearch ? (
                 <Pressable
-                  onPress={() => setTopicSearch("")}
+                  onPress={() => {
+                    setTopicSearch("");
+                    Keyboard.dismiss();
+                    haptics.selection();
+                  }}
                   style={styles.searchClearBtn}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="پاک کردن جستجو"
@@ -1291,8 +1317,12 @@ export function IntakeWizardScreen() {
                     variant="primary"
                     size="sm"
                     onPress={() => {
-                      if (searchIntentResult.primaryIntent.topicId) {
-                        setSelectedTopicId(searchIntentResult.primaryIntent.topicId);
+                      Keyboard.dismiss();
+                      const rawId = searchIntentResult.primaryIntent.canonicalTopicId || searchIntentResult.primaryIntent.topicId;
+                      const resolved = rawId ? (INTENT_TO_TOPIC_MAP[rawId] || rawId) : null;
+                      if (resolved) {
+                        setSelectedTopicId(resolved);
+                        haptics.selection();
                       }
                     }}
                     style={{ marginTop: 8 }}
@@ -1310,8 +1340,12 @@ export function IntakeWizardScreen() {
                         <Pressable
                           key={idx}
                           onPress={() => {
-                            if (alt.topicId) {
-                              setSelectedTopicId(alt.topicId);
+                            Keyboard.dismiss();
+                            const rawId = alt.canonicalTopicId || alt.topicId;
+                            const resolved = rawId ? (INTENT_TO_TOPIC_MAP[rawId] || rawId) : null;
+                            if (resolved) {
+                              setSelectedTopicId(resolved);
+                              haptics.selection();
                             }
                           }}
                           style={({ pressed }) => [
@@ -1383,7 +1417,10 @@ export function IntakeWizardScreen() {
                 return (
                   <Pressable
                     key={svc.topicId}
-                    onPress={() => setSelectedTopicId(isSel ? null : svc.topicId)}
+                    onPress={() => {
+                      haptics.selection();
+                      setSelectedTopicId(isSel ? null : svc.topicId);
+                    }}
                     style={({ pressed }) => [
                       styles.compactServiceCard,
                       {
@@ -1447,7 +1484,10 @@ export function IntakeWizardScreen() {
                 return (
                   <Pressable
                     key={t.topic_id}
-                    onPress={() => setSelectedTopicId(isSel ? null : t.topic_id)}
+                    onPress={() => {
+                      haptics.selection();
+                      setSelectedTopicId(isSel ? null : t.topic_id);
+                    }}
                     style={({ pressed }) => [
                       styles.categoryCircleCard,
                       {
@@ -1465,6 +1505,7 @@ export function IntakeWizardScreen() {
                     <Pressable
                       onPress={(e) => {
                         e.stopPropagation();
+                        haptics.selection();
                         setDetailModalTopic(t);
                       }}
                       style={styles.categoryInfoBadge}
@@ -1562,7 +1603,11 @@ export function IntakeWizardScreen() {
             {/* Mode selection buttons */}
             <View style={styles.requesterModeRow}>
               <Pressable
-                onPress={() => setSelectedRecipientId("self")}
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedRecipientId("self");
+                  setShowAddDependent(false);
+                }}
                 style={({ pressed }) => [
                   styles.requesterModeCard,
                   {
@@ -1603,6 +1648,7 @@ export function IntakeWizardScreen() {
 
               <Pressable
                 onPress={() => {
+                  haptics.selection();
                   setShowAddDependent(true);
                   setSelectedRecipientId("representative");
                 }}
@@ -2696,10 +2742,17 @@ export function IntakeWizardScreen() {
           {step === 1 && (
             <Button
               testID="wizard-next-step-1"
-              title="مرحله بعد: انتخاب دریافت‌کننده خدمت"
+              title={
+                selectedTopic
+                  ? `ادامه فرآیند با: ${selectedTopic.name_fa}`
+                  : "مرحله بعد: انتخاب دریافت‌کننده خدمت"
+              }
               variant="primary"
               size="lg"
-              onPress={() => setStep(2)}
+              onPress={() => {
+                haptics.selection();
+                setStep(2);
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2710,7 +2763,10 @@ export function IntakeWizardScreen() {
               title="مرحله بعد: ارزیابی ایمنی و فوریت"
               variant="primary"
               size="lg"
-              onPress={() => setStep(3)}
+              onPress={() => {
+                haptics.selection();
+                setStep(3);
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2722,7 +2778,10 @@ export function IntakeWizardScreen() {
               variant="primary"
               size="lg"
               loading={checkCompatibility.isPending}
-              onPress={() => checkCompatibility.mutate()}
+              onPress={() => {
+                haptics.selection();
+                checkCompatibility.mutate();
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2732,7 +2791,10 @@ export function IntakeWizardScreen() {
               title="مرحله بعد: موقعیت مکانی و زبان"
               variant="primary"
               size="lg"
-              onPress={() => setStep(5)}
+              onPress={() => {
+                haptics.selection();
+                setStep(5);
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2742,7 +2804,10 @@ export function IntakeWizardScreen() {
               title="مرحله بعد: مرور خلاصه و شروع شرح‌حال"
               variant="primary"
               size="lg"
-              onPress={() => setStep(6)}
+              onPress={() => {
+                haptics.selection();
+                setStep(6);
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2755,7 +2820,10 @@ export function IntakeWizardScreen() {
               size="lg"
               loading={startWizard.isPending}
               disabled={!isOnline}
-              onPress={() => startWizard.mutate()}
+              onPress={() => {
+                haptics.selection();
+                startWizard.mutate();
+              }}
               style={styles.fullWidthBtn}
             />
           )}
@@ -2901,6 +2969,7 @@ export function IntakeWizardScreen() {
                       variant="primary"
                       size="lg"
                       onPress={() => {
+                        haptics.selection();
                         setSelectedTopicId(detailModalTopic.topic_id);
                         setDetailModalTopic(null);
                       }}
