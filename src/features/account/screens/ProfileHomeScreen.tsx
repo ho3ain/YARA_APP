@@ -270,19 +270,19 @@ export function ProfileHomeScreen() {
           </View>
         )}
 
-        {/* نوار همراهان درمان (مراقبان) بصورت اسلایدر افقی شفاف و راست‌به‌چپ */}
+        {/* نوار هم‌مسیرها (همراهان درمان) بصورت اسلایدر افقی شفاف و سایه‌دار */}
         <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
           <View style={styles.caregiversSection} testID="profile-caregivers-section">
             <View style={styles.caregiversSectionHeader}>
               <AppText variant="labelSm" color="tertiary" align="right">
-                همراهان درمان (مراقبان)
+                هم‌مسیرها
               </AppText>
               <Pressable
                 onPress={openCaregivers}
                 hitSlop={theme.accessibility.hitSlop}
                 style={({ pressed }) => [styles.caregiversHeaderLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel="مدیریت شبکه مراقبت"
+                accessibilityLabel="مدیریت هم‌مسیرها"
               >
                 <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
                   مدیریت همه
@@ -296,7 +296,7 @@ export function ProfileHomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.caregiversScrollContent}
             >
-              {/* دکمه افزودن مراقب جدید (بدون پس‌زمینه، بوردر خاکستری ۲برابر، بدون لیبل) */}
+              {/* دکمه افزودن (بدون پس‌زمینه، بوردر خاکستری ۲برابر، بدون لیبل) */}
               <Pressable
                 onPress={openCaregivers}
                 style={({ pressed }) => [
@@ -304,7 +304,7 @@ export function ProfileHomeScreen() {
                   pressed && { opacity: 0.8 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="افزودن همراه درمان جدید"
+                accessibilityLabel="افزودن هم‌مسیر جدید"
                 testID="profile-add-caregiver-btn"
               >
                 <View style={styles.caregiverAddCircle}>
@@ -312,9 +312,9 @@ export function ProfileHomeScreen() {
                 </View>
               </Pressable>
 
-              {/* لیست مراقبان فعال */}
+              {/* لیست هم‌مسیران فعال */}
               {activeCaregivers.map((conn) => {
-                const displayName = conn.counterparty_display_name || "مراقب همراه";
+                const displayName = conn.counterparty_display_name || "هم‌مسیر درمان";
                 const isMyCaregiver = conn.target_person_id === selfPatient?.patient_id || !isCaregiver;
                 const roleLabel = isMyCaregiver ? "مراقب من" : "تحت مراقبت من";
 
@@ -332,7 +332,7 @@ export function ProfileHomeScreen() {
                       pressed && { opacity: 0.8 },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`جزئیات همراه درمان ${displayName}`}
+                    accessibilityLabel={`جزئیات هم‌مسیر ${displayName}`}
                     testID={`profile-caregiver-item-${conn.id}`}
                   >
                     <View style={styles.caregiverAvatarCircle}>
@@ -490,10 +490,10 @@ function makeStyles(theme: AppTheme) {
       gap: 2,
     },
     caregiversScrollContent: {
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       alignItems: "flex-start",
       gap: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
       paddingHorizontal: theme.spacing.xs,
     },
     caregiverAddCircleCard: {
@@ -522,14 +522,16 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.pill,
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.action.primarySoft,
+      backgroundColor: theme.colors.background.surface,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
+      ...theme.shadows.sm,
     },
     caregiverIconBadge: {
       width: 56,
       height: 56,
+      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
