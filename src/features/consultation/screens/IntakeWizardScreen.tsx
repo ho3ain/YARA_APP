@@ -1346,13 +1346,10 @@ export function IntakeWizardScreen() {
               </Card>
             ) : null}
 
-            {/* Horizontal Categories Scroll (Transcarent Inspired) */}
+            {/* Horizontal Categories Scroll (RTL & Transcarent Inspired) */}
             <View style={styles.sectionHeaderRow}>
               <AppText variant="labelLg" weight="bold" align="right" color="primary">
                 دسته‌بندی موضوعات سلامت
-              </AppText>
-              <AppText variant="captionSm" color="tertiary" align="right">
-                جهت مشاهده، به چپ بکشید
               </AppText>
             </View>
 
@@ -1372,7 +1369,7 @@ export function IntakeWizardScreen() {
                 return (
                   <Pressable
                     key={t.topic_id}
-                    onPress={() => setSelectedTopicId(t.topic_id)}
+                    onPress={() => setSelectedTopicId(isSel ? null : t.topic_id)}
                     style={({ pressed }) => [
                       styles.categoryCircleCard,
                       {
@@ -1382,9 +1379,8 @@ export function IntakeWizardScreen() {
                         borderColor: isSel
                           ? theme.colors.action.primary
                           : theme.colors.border.secondary,
-                        borderWidth: isSel ? 2 : 1,
                       },
-                      pressed && { opacity: 0.85 },
+                      pressed && { opacity: 0.8 },
                     ]}
                   >
                     {/* Top Info Icon Button */}
@@ -1470,7 +1466,7 @@ export function IntakeWizardScreen() {
                 return (
                   <Pressable
                     key={rec.id}
-                    onPress={() => setSelectedTopicId(rec.topicId)}
+                    onPress={() => setSelectedTopicId(isSel ? null : rec.topicId)}
                     style={({ pressed }) => [
                       styles.featuredCard,
                       {
@@ -1478,7 +1474,6 @@ export function IntakeWizardScreen() {
                         borderColor: isSel
                           ? rec.accentColor
                           : theme.colors.border.secondary,
-                        borderWidth: isSel ? 2 : 1,
                       },
                       pressed && { opacity: 0.85 },
                     ]}
@@ -1539,94 +1534,6 @@ export function IntakeWizardScreen() {
                         size={16}
                         color={isSel ? rec.accentColor : theme.colors.text.tertiary}
                       />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* All Topics Section */}
-            <View style={styles.sectionHeaderRow}>
-              <AppText variant="labelLg" weight="bold" align="right" color="primary">
-                همه موضوعات و خدمات بالینی
-              </AppText>
-              <AppText variant="captionSm" color="tertiary" align="right">
-                {`${toPersianDigits(topics.length)} خدمت`}
-              </AppText>
-            </View>
-
-            {/* Server Topics List */}
-            <View style={styles.topicsGrid}>
-              {topics.map((t) => {
-                const isSel = selectedTopicId === t.topic_id;
-                const conf = TOPIC_VISUAL_CONFIG[t.topic_id] || {
-                  bg: theme.colors.background.secondary,
-                  color: theme.colors.action.primary,
-                  icon: "Stethoscope",
-                };
-
-                return (
-                  <Pressable
-                    key={t.topic_id}
-                    onPress={() => setSelectedTopicId(t.topic_id)}
-                    style={({ pressed }) => [
-                      styles.topicSelectCard,
-                      {
-                        backgroundColor: theme.colors.background.surface,
-                        borderColor: isSel
-                          ? theme.colors.action.primary
-                          : theme.colors.border.secondary,
-                        borderWidth: isSel ? 2 : 1,
-                        ...theme.shadows.xs,
-                      },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <View style={styles.topicCardRow}>
-                      <View
-                        style={[
-                          styles.topicIconWrap,
-                          {
-                            backgroundColor: isSel
-                              ? theme.colors.action.primarySoft
-                              : conf.bg,
-                          },
-                        ]}
-                      >
-                        <AppIcon
-                          name={(conf.icon as any) || (t.icon as any) || "Stethoscope"}
-                          size={22}
-                          color={conf.color}
-                        />
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <AppText variant="bodyMd" weight="bold" align="right">
-                          {t.name_fa}
-                        </AppText>
-                        {t.description_fa ? (
-                          <AppText
-                            variant="captionSm"
-                            color="secondary"
-                            align="right"
-                            numberOfLines={1}
-                          >
-                            {t.description_fa}
-                          </AppText>
-                        ) : null}
-                      </View>
-
-                      {/* Info Button for Detail Modal */}
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          setDetailModalTopic(t);
-                        }}
-                        style={styles.topicInfoBtn}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityLabel={`مشاهده جزئیات ${t.name_fa}`}
-                      >
-                        <AppIcon name="Info" size={18} color={theme.colors.text.tertiary} />
-                      </Pressable>
                     </View>
                   </Pressable>
                 );
@@ -2940,7 +2847,7 @@ export function IntakeWizardScreen() {
       <Modal
         visible={Boolean(detailModalTopic)}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setDetailModalTopic(null)}
       >
         <Pressable
@@ -2948,7 +2855,10 @@ export function IntakeWizardScreen() {
           onPress={() => setDetailModalTopic(null)}
         >
           <Pressable
-            style={styles.modalSheetContainer}
+            style={[
+              styles.modalSheetContainer,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
             onPress={(e) => e.stopPropagation()}
           >
             {detailModalTopic ? (() => {
@@ -2970,18 +2880,16 @@ export function IntakeWizardScreen() {
               };
 
               return (
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.modalContent}
-                >
-                  {/* Header row */}
+                <View style={styles.modalInnerWrapper}>
+                  {/* Fixed Header row with transparent Close button and clean title */}
                   <View style={styles.modalHeaderRow}>
                     <Pressable
                       onPress={() => setDetailModalTopic(null)}
-                      style={styles.modalCloseBtn}
+                      style={styles.modalCloseBtnTransparent}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                       accessibilityLabel="بستن"
                     >
-                      <AppIcon name="X" size={20} color={theme.colors.text.secondary} />
+                      <AppIcon name="X" size={22} color={theme.colors.text.secondary} />
                     </Pressable>
                     <View style={styles.modalTitleBox}>
                       <View
@@ -2996,98 +2904,99 @@ export function IntakeWizardScreen() {
                           color={conf.color}
                         />
                       </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
-                          <View style={[styles.modalBadge, { backgroundColor: conf.bg }]}>
-                            <AppText variant="captionSm" weight="bold" style={{ color: conf.color }}>
-                              {conf.badge}
+                      <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                        {detailModalTopic.name_fa}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Flexible Scrollable Body */}
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.modalScrollContent}
+                    style={styles.modalScrollView}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {/* Scope / Description */}
+                    <Card variant="flat" padding="md" style={{ backgroundColor: theme.colors.background.secondary, borderRadius: 14 }}>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary" style={{ marginBottom: 4 }}>
+                        درباره این خدمت:
+                      </AppText>
+                      <AppText variant="bodySm" color="secondary" align="right" style={{ lineHeight: 22 }}>
+                        {conf.scopeFa}
+                      </AppText>
+                    </Card>
+
+                    {/* Common Applications */}
+                    <View style={styles.modalSection}>
+                      <View style={styles.modalSectionHeader}>
+                        <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                          کاربردها و موارد مناسب:
+                        </AppText>
+                        <AppIcon name="CheckCircle2" size={18} color={conf.color} />
+                      </View>
+                      <View style={{ gap: 8 }}>
+                        {conf.applications.map((app, idx) => (
+                          <View key={idx} style={styles.modalBulletRow}>
+                            <AppText variant="captionMd" color="secondary" align="right" style={{ flex: 1 }}>
+                              {app}
+                            </AppText>
+                            <View style={[styles.bulletDot, { backgroundColor: conf.color }]} />
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Sample Questions */}
+                    <View style={styles.modalSection}>
+                      <View style={styles.modalSectionHeader}>
+                        <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                          نمونه پرسش‌ها و موضوعات قابل طرح:
+                        </AppText>
+                        <AppIcon name="HelpCircle" size={18} color={conf.color} />
+                      </View>
+                      <View style={{ gap: 6 }}>
+                        {conf.sampleQuestions.map((q, idx) => (
+                          <View key={idx} style={styles.modalQuestionCard}>
+                            <AppText variant="captionSm" color="primary" align="right">
+                              {`«${q}»`}
                             </AppText>
                           </View>
-                        </View>
-                        <AppText variant="headingSm" weight="bold" align="right" color="primary">
-                          {detailModalTopic.name_fa}
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Provider and SLA badges */}
+                    <View style={styles.modalMetaRow}>
+                      <View style={styles.modalMetaItem}>
+                        <AppIcon name="Clock" size={16} color={conf.color} />
+                        <AppText variant="captionSm" color="secondary" align="right">
+                          {conf.slaFa}
+                        </AppText>
+                      </View>
+                      <View style={styles.modalMetaItem}>
+                        <AppIcon name="ShieldCheck" size={16} color={conf.color} />
+                        <AppText variant="captionSm" color="secondary" align="right">
+                          {conf.providerFa}
                         </AppText>
                       </View>
                     </View>
+                  </ScrollView>
+
+                  {/* Fixed Safe Bottom Action Button */}
+                  <View style={styles.modalFooterFixed}>
+                    <Button
+                      title={`انتخاب «${detailModalTopic.name_fa}» و ادامه`}
+                      variant="primary"
+                      size="lg"
+                      onPress={() => {
+                        setSelectedTopicId(detailModalTopic.topic_id);
+                        setDetailModalTopic(null);
+                      }}
+                      style={{ width: "100%" }}
+                    />
                   </View>
-
-                  {/* Scope / Description */}
-                  <Card variant="flat" padding="md" style={{ backgroundColor: theme.colors.background.secondary, borderRadius: 14 }}>
-                    <AppText variant="labelMd" weight="bold" align="right" color="primary" style={{ marginBottom: 4 }}>
-                      درباره این خدمت:
-                    </AppText>
-                    <AppText variant="bodySm" color="secondary" align="right" style={{ lineHeight: 22 }}>
-                      {conf.scopeFa}
-                    </AppText>
-                  </Card>
-
-                  {/* Common Applications */}
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalSectionHeader}>
-                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
-                        کاربردها و موارد مناسب:
-                      </AppText>
-                      <AppIcon name="CheckCircle2" size={18} color={conf.color} />
-                    </View>
-                    <View style={{ gap: 8 }}>
-                      {conf.applications.map((app, idx) => (
-                        <View key={idx} style={styles.modalBulletRow}>
-                          <AppText variant="captionMd" color="secondary" align="right" style={{ flex: 1 }}>
-                            {app}
-                          </AppText>
-                          <View style={[styles.bulletDot, { backgroundColor: conf.color }]} />
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  {/* Sample Questions */}
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalSectionHeader}>
-                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
-                        نمونه پرسش‌ها و موضوعات قابل طرح:
-                      </AppText>
-                      <AppIcon name="HelpCircle" size={18} color={conf.color} />
-                    </View>
-                    <View style={{ gap: 6 }}>
-                      {conf.sampleQuestions.map((q, idx) => (
-                        <View key={idx} style={styles.modalQuestionCard}>
-                          <AppText variant="captionSm" color="primary" align="right">
-                            {`«${q}»`}
-                          </AppText>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  {/* Provider and SLA badges */}
-                  <View style={styles.modalMetaRow}>
-                    <View style={styles.modalMetaItem}>
-                      <AppIcon name="Clock" size={16} color={conf.color} />
-                      <AppText variant="captionSm" color="secondary" align="right">
-                        {conf.slaFa}
-                      </AppText>
-                    </View>
-                    <View style={styles.modalMetaItem}>
-                      <AppIcon name="ShieldCheck" size={16} color={conf.color} />
-                      <AppText variant="captionSm" color="secondary" align="right">
-                        {conf.providerFa}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {/* Action button inside modal */}
-                  <Button
-                    title={`انتخاب «${detailModalTopic.name_fa}» و ادامه`}
-                    variant="primary"
-                    size="lg"
-                    onPress={() => {
-                      setSelectedTopicId(detailModalTopic.topic_id);
-                      setDetailModalTopic(null);
-                    }}
-                    style={{ marginTop: 12, width: "100%" }}
-                  />
-                </ScrollView>
+                </View>
               );
             })() : null}
           </Pressable>
@@ -3461,6 +3370,7 @@ function makeStyles(theme: AppTheme) {
       borderRadius: 100,
     },
     horizontalCategoriesScroll: {
+      flexDirection: "row-reverse",
       gap: 12,
       paddingVertical: 4,
       paddingHorizontal: 2,
@@ -3470,6 +3380,7 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: 12,
       paddingHorizontal: 8,
       borderRadius: 18,
+      borderWidth: 1.5,
       alignItems: "center",
       justifyContent: "center",
       position: "relative",
@@ -3505,6 +3416,7 @@ function makeStyles(theme: AppTheme) {
     },
     featuredCard: {
       borderRadius: 20,
+      borderWidth: 1.5,
       padding: 16,
       gap: 12,
       ...theme.shadows.xs,
@@ -3555,30 +3467,24 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.surface,
       borderTopLeftRadius: 28,
       borderTopRightRadius: 28,
-      maxHeight: "85%",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 24,
+      maxHeight: "82%",
       ...theme.shadows.lg,
     },
-    modalContent: {
-      gap: 16,
-      paddingBottom: 20,
+    modalInnerWrapper: {
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      maxHeight: "100%",
     },
     modalHeaderRow: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
-      alignItems: "flex-start",
-      gap: 12,
+      alignItems: "center",
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
       paddingBottom: 14,
     },
-    modalCloseBtn: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: theme.colors.background.secondary,
+    modalCloseBtnTransparent: {
+      padding: 6,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -3589,16 +3495,19 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
     },
     modalIconCircle: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
     },
-    modalBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 8,
+    modalScrollView: {
+      flexShrink: 1,
+      marginVertical: 12,
+    },
+    modalScrollContent: {
+      gap: 14,
+      paddingBottom: 8,
     },
     modalSection: {
       gap: 8,
@@ -3627,7 +3536,7 @@ function makeStyles(theme: AppTheme) {
     },
     modalMetaRow: {
       gap: 8,
-      paddingTop: 6,
+      paddingTop: 8,
       borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,
     },
@@ -3635,6 +3544,11 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
+    },
+    modalFooterFixed: {
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
     },
   });
 }
