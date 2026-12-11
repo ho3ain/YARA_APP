@@ -66,16 +66,18 @@ export function ProfileHomeScreen() {
   // P6 — «تغییر آواتار»: the canonical picker drafts locally; only «تأیید»
   // reaches the existing patient-profile PATCH. Server-first, honest errors.
   const setSelfPatient = useAccountStore((s) => s.setSelfPatient);
+  const selfPatient = useAccountStore((s) => s.selfPatient);
   const patientAvatarMutation = useUpdatePatientAvatar();
   const caregiverAvatarMutation = useUpdateCaregiverAvatar();
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
   const canChangeAvatar =
     identity.editTarget === "patient" || identity.editTarget === "caregiver";
+  const isCaregiver = identity.editTarget === "caregiver" || identity.role === "caregiver";
 
   const handleAvatarConfirm = useCallback(
     (avatar: { color: string | null; icon: string | null }) => {
-      const isCaregiver = identity.editTarget === "caregiver";
-      const mutation = isCaregiver
+      const isCaregiverTarget = identity.editTarget === "caregiver";
+      const mutation = isCaregiverTarget
         ? caregiverAvatarMutation
         : patientAvatarMutation;
       mutation.mutate(
@@ -84,7 +86,7 @@ export function ProfileHomeScreen() {
           onSuccess: (updated) => {
             // The patient mirror lives in the account store; the caregiver's
             // truth flows through the invalidated caregiver-profile query.
-            if (!isCaregiver) setSelfPatient(updated as PatientProfile);
+            if (!isCaregiverTarget) setSelfPatient(updated as PatientProfile);
             setIsAvatarPickerOpen(false);
             celebrate("profileUpdated");
             Toast.show({ type: "success", text1: "آواتار ذخیره شد" });
@@ -268,10 +270,13 @@ export function ProfileHomeScreen() {
           </View>
         )}
 
-        {/* نوار همراهان درمان (مراقبان) بصورت دایره‌ای با دکمه افزودن (+) */}
+        {/* نوار همراهان درمان (مراقبان) بصورت اسلایدر افقی شفاف و راست‌به‌چپ */}
         <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
           <View style={styles.caregiversSection} testID="profile-caregivers-section">
             <View style={styles.caregiversSectionHeader}>
+              <AppText variant="labelSm" color="tertiary" align="right">
+                همراهان درمان (مراقبان)
+              </AppText>
               <Pressable
                 onPress={openCaregivers}
                 hitSlop={theme.accessibility.hitSlop}
@@ -284,9 +289,6 @@ export function ProfileHomeScreen() {
                 </AppText>
                 <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
               </Pressable>
-              <AppText variant="labelMd" weight="bold" color="primary" align="right">
-                همراهان درمان (مراقبان)
-              </AppText>
             </View>
 
             <ScrollView
@@ -294,46 +296,27 @@ export function ProfileHomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.caregiversScrollContent}
             >
-              {/* دکمه افزودن مراقب جدید */}
+              {/* دکمه افزودن مراقب جدید (بدون پس‌زمینه، بوردر خاکستری ۲برابر، بدون لیبل) */}
               <Pressable
                 onPress={openCaregivers}
                 style={({ pressed }) => [
-                  styles.caregiverCircleCard,
+                  styles.caregiverAddCircleCard,
                   pressed && { opacity: 0.8 },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="افزودن همراه درمان جدید"
                 testID="profile-add-caregiver-btn"
               >
-                <View
-                  style={[
-                    styles.caregiverAddCircle,
-                    {
-                      borderColor: theme.colors.action.primary,
-                      backgroundColor: theme.colors.action.primarySoft,
-                    },
-                  ]}
-                >
-                  <AppIcon name="Plus" size={22} color={theme.colors.action.primary} />
+                <View style={styles.caregiverAddCircle}>
+                  <AppIcon name="Plus" size={24} color={theme.colors.text.tertiary} />
                 </View>
-                <AppText
-                  variant="captionSm"
-                  weight="bold"
-                  align="center"
-                  numberOfLines={1}
-                  style={{ color: theme.colors.action.primary, marginTop: 6 }}
-                >
-                  افزودن
-                </AppText>
-                <AppText variant="captionSm" color="tertiary" align="center" numberOfLines={1}>
-                  مراقب جدید
-                </AppText>
               </Pressable>
 
               {/* لیست مراقبان فعال */}
               {activeCaregivers.map((conn) => {
                 const displayName = conn.counterparty_display_name || "مراقب همراه";
-                const roleLabel = "همراه درمان";
+                const isMyCaregiver = conn.target_person_id === selfPatient?.patient_id || !isCaregiver;
+                const roleLabel = isMyCaregiver ? "مراقب من" : "تحت مراقبت من";
 
                 return (
                   <Pressable
@@ -352,24 +335,11 @@ export function ProfileHomeScreen() {
                     accessibilityLabel={`جزئیات همراه درمان ${displayName}`}
                     testID={`profile-caregiver-item-${conn.id}`}
                   >
-                    <View
-                      style={[
-                        styles.caregiverAvatarCircle,
-                        {
-                          backgroundColor: theme.colors.background.surface,
-                          borderColor: theme.colors.border.secondary,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.caregiverIconBadge,
-                          { backgroundColor: theme.colors.action.primarySoft },
-                        ]}
-                      >
+                    <View style={styles.caregiverAvatarCircle}>
+                      <View style={styles.caregiverIconBadge}>
                         <AppIcon
                           name="HeartHandshake"
-                          size={22}
+                          size={24}
                           color={theme.colors.action.primary}
                         />
                       </View>
@@ -380,7 +350,7 @@ export function ProfileHomeScreen() {
                       color="primary"
                       align="center"
                       numberOfLines={1}
-                      style={{ marginTop: 6, maxWidth: 76 }}
+                      style={styles.caregiverNameText}
                     >
                       {displayName}
                     </AppText>
@@ -389,7 +359,7 @@ export function ProfileHomeScreen() {
                       color="secondary"
                       align="center"
                       numberOfLines={1}
-                      style={{ maxWidth: 76 }}
+                      style={styles.caregiverRoleText}
                     >
                       {roleLabel}
                     </AppText>
@@ -505,21 +475,17 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     caregiversSection: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.md,
+      backgroundColor: "transparent",
       gap: theme.spacing.sm,
     },
     caregiversSectionHeader: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.xs,
     },
     caregiversHeaderLink: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 2,
     },
@@ -530,16 +496,23 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xs,
     },
+    caregiverAddCircleCard: {
+      alignItems: "center",
+      justifyContent: "center",
+      width: 56,
+    },
     caregiverCircleCard: {
       alignItems: "center",
-      width: 76,
+      width: 72,
     },
     caregiverAddCircle: {
       width: 56,
       height: 56,
       borderRadius: theme.radius.pill,
-      borderWidth: 1.5,
+      borderWidth: 2,
       borderStyle: "dashed",
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: "transparent",
       alignItems: "center",
       justifyContent: "center",
     },
@@ -548,16 +521,24 @@ function makeStyles(theme: AppTheme) {
       height: 56,
       borderRadius: theme.radius.pill,
       borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
-      ...theme.shadows.xs,
+      overflow: "hidden",
     },
     caregiverIconBadge: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.pill,
+      width: 56,
+      height: 56,
       alignItems: "center",
       justifyContent: "center",
+    },
+    caregiverNameText: {
+      marginTop: 6,
+      maxWidth: 72,
+    },
+    caregiverRoleText: {
+      maxWidth: 72,
     },
     proBlock: { marginTop: theme.spacing.xs },
   });

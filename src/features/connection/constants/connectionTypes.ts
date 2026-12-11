@@ -225,3 +225,36 @@ export const PERMISSION_CAPABILITY_DESCRIPTIONS: Record<PermissionCapability, st
   manage: "همراه می‌تواند برنامهٔ مربوط به این بخش را مدیریت کند.",
   receive: "همراه اعلان‌های مربوط به این بخش را دریافت می‌کند.",
 };
+
+export type AccessTier = "full" | "limited" | "view_only" | "none";
+
+/**
+ * 3-tier access classification:
+ *   - full: all core management/log/view capabilities active (or >= 10 permissions)
+ *   - limited: has write/log/manage capabilities, but not 100% full
+ *   - view_only: only viewing permissions (no log or manage capabilities)
+ *   - none: empty permissions
+ */
+export function getAccessTier(permissions: readonly string[]): AccessTier {
+  if (!permissions || permissions.length === 0) return "none";
+
+  const upper = permissions.map((p) => p.trim().toUpperCase());
+  const hasLog = upper.some((p) => p.startsWith("LOG_") || p.startsWith("EDIT_"));
+  const hasManage = upper.some((p) => p.startsWith("MANAGE_"));
+  const hasView = upper.some((p) => p.startsWith("VIEW_"));
+
+  const hasCoreManage = upper.includes("MANAGE_MEDICATION_PLAN") || upper.includes("MANAGE_CARE_TASKS") || upper.includes("MANAGE_MEDICATIONS");
+  const hasCoreLog = upper.includes("LOG_MEDICATIONS") || upper.includes("LOG_MEDICATION_TAKEN");
+  const hasCoreView = upper.includes("VIEW_MEDICATIONS");
+
+  if (permissions.length >= 10 || (hasCoreManage && hasCoreLog && hasCoreView)) {
+    return "full";
+  }
+  if (hasLog || hasManage) {
+    return "limited";
+  }
+  if (hasView) {
+    return "view_only";
+  }
+  return "limited";
+}

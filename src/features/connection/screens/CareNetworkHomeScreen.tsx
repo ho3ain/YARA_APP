@@ -1,28 +1,25 @@
 /**
  * CareNetworkHomeScreen — شبکه مراقبت.
  *
- * Opens straight on your people — no marketing hero. Section captions match
- * the profile page (small tertiary label, right-aligned). Member cards sit
- * on a soft tinted surface with the avatar on the right; quick actions are
- * three-per-row tiles on a brand band; and the page CTAs close the page,
- * «افزودن مراقب» last — the wizard's primary-button language. A patient who
- * also cares for others gets «از دیگران مراقبت کن» into the companion door
- * instead of a raw "enter code" button.
+ * Member list in grouped card with subtle dividers, access tier chips,
+ * and profile-style «اقدامات» action rows.
  */
 
 import React, { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/src/components/layout/Screen";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
+import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryRow";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { navigationRef, Routes } from "@/src/navigation";
@@ -33,6 +30,14 @@ import { ConnectionListItem } from "../components/ConnectionListItem";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Home">;
 
+function useSafeInsets() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, bottom: 0, left: 0, right: 0 };
+  }
+}
+
 function SectionTitle({ children }: { children: string }) {
   const theme = useAppTheme();
   return (
@@ -41,45 +46,18 @@ function SectionTitle({ children }: { children: string }) {
       color="tertiary"
       align="right"
       accessibilityRole="header"
-      style={{ marginBottom: theme.spacing[12] }}
+      style={{ marginBottom: theme.spacing.sm, paddingHorizontal: theme.spacing.xs }}
     >
       {children}
     </AppText>
   );
 }
 
-function QuickAction({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: "ListChecks" | "CalendarDays" | "ArrowLeftRight" | "FileText" | "Bell";
-  label: string;
-  onPress: () => void;
-}) {
-  const theme = useAppTheme();
-  const styles = makeStyles(theme);
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
-    >
-      <View style={styles.tileIcon}>
-        <AppIcon name={icon} size={22} color={theme.colors.action.primaryDark} />
-      </View>
-      <AppText variant="bodySm" weight="bold" align="center">
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 export function CareNetworkHomeScreen() {
   const navigation = useNavigation<Nav>();
   const theme = useAppTheme();
-  const styles = makeStyles(theme);
+  const styles = useMemo(() => makeStyles(theme), [theme]);
+  const insets = useSafeInsets();
   const accountInfo = useAccountStore((s) => s.accountInfo);
 
   const { data, isLoading, isError, refetch } = useConnections();
@@ -87,11 +65,13 @@ export function CareNetworkHomeScreen() {
 
   const isPatient = accountInfo?.role === "patient";
 
+  const safeBottomPadding = Math.max(insets.bottom, 24) + theme.spacing["3xl"];
+
   return (
     <Screen contentPadding={0}>
       <MedicationSelectionHeader title="شبکه مراقبت" onBack={() => navigation.goBack()} />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: safeBottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
         {isLoading ? (
@@ -111,58 +91,62 @@ export function CareNetworkHomeScreen() {
         ) : (
           <>
             <SectionTitle>{isPatient ? "مراقبان شما" : "افراد تحت مراقبت"}</SectionTitle>
-            {connections.map((conn) => (
-              <View key={conn.id} style={styles.cardGap}>
+            <View style={styles.connectionsListContainer}>
+              {connections.map((conn, idx) => (
                 <ConnectionListItem
+                  key={conn.id}
                   connection={conn}
+                  isLast={idx === connections.length - 1}
                   onPress={() =>
                     navigation.navigate(Routes.CareNetwork.Detail, {
                       connectionId: conn.id,
                     })
                   }
                 />
-              </View>
-            ))}
+              ))}
+            </View>
 
             {isPatient ? (
               <>
                 <Spacer size={24} />
-                <SectionTitle>دسترسی سریع</SectionTitle>
-                <View style={styles.band}>
-                  <View style={styles.tiles}>
-                    <QuickAction
-                      icon="ListChecks"
-                      label="وظایف مراقبتی"
-                      onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
-                    />
-                    <QuickAction
-                      icon="CalendarDays"
-                      label="تقویم مشترک"
-                      onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
-                    />
-                    <QuickAction
-                      icon="ArrowLeftRight"
-                      label="انتقال مسئولیت"
-                      onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
-                    />
-                    <QuickAction
-                      icon="FileText"
-                      label="گزارش مراقبت"
-                      onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
-                    />
-                    <QuickAction
-                      icon="Bell"
-                      label="تنظیمات اعلان"
-                      onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
-                    />
-                  </View>
-                </View>
+                <ProfileGroup title="اقدامات" testID="care-network-actions">
+                  <ProfileEntryRow
+                    compact
+                    icon="ListChecks"
+                    title="وظایف مراقبتی"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
+                  />
+                  <ProfileEntryRow
+                    compact
+                    icon="CalendarDays"
+                    title="تقویم مشترک"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
+                  />
+                  <ProfileEntryRow
+                    compact
+                    icon="ArrowLeftRight"
+                    title="انتقال مسئولیت"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
+                  />
+                  <ProfileEntryRow
+                    compact
+                    icon="FileText"
+                    title="گزارش مراقبت"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
+                  />
+                  <ProfileEntryRow
+                    compact
+                    icon="Bell"
+                    title="تنظیمات اعلان"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.NotificationSettings)}
+                  />
+                </ProfileGroup>
               </>
             ) : null}
           </>
         )}
 
-        <Spacer size={24} />
+        <Spacer size={28} />
         <View style={styles.bottomActions}>
           {isPatient ? (
             <>
@@ -204,39 +188,18 @@ export function CareNetworkHomeScreen() {
 
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[32], flexGrow: 1 },
-    cardGap: { marginBottom: theme.spacing[12] },
-    bottomActions: { gap: theme.spacing[12] },
-    band: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderRadius: theme.radius.xl,
-      padding: theme.spacing[12],
-    },
-    tiles: {
-      direction: "rtl",
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: theme.spacing[12],
-    },
-    tile: {
-      width: "31%",
+    content: {
+      padding: theme.spacing.lg,
       flexGrow: 1,
-      minHeight: 96,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: theme.spacing.sm,
+    },
+    connectionsListContainer: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
-      paddingVertical: theme.spacing[12],
-      paddingHorizontal: theme.spacing.xs,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
     },
-    tilePressed: { backgroundColor: theme.colors.action.primaryFaint },
-    tileIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.action.primarySoft,
-      alignItems: "center",
-      justifyContent: "center",
+    bottomActions: {
+      gap: theme.spacing[12],
     },
   });

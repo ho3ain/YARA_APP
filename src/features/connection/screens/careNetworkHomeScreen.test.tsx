@@ -4,7 +4,7 @@
  * Pinned here: the list renders the contract's real counterparty names,
  * the three render states behave (loading, error
  * with retry, empty per role), and BOTH roles can reach every transport the
-* contract supports: a patient creates a caregiver request *and* can step
+ * contract supports: a patient creates a caregiver request *and* can step
  * into the companion space to care for others.
  */
 
@@ -122,11 +122,9 @@ describe("CareNetworkHomeScreen", () => {
     // Real counterparty names, access level, expiry and status chips.
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
     expect(screen.getByText("مریم رضایی")).toBeTruthy();
-    expect(screen.getByText("مشاهده داروها، مشاهده یادآورها")).toBeTruthy();
     expect(screen.getByText("فقط مشاهده")).toBeTruthy();
     expect(screen.getByText("بدون انقضا")).toBeTruthy();
     expect(screen.getByText("لغوشده")).toBeTruthy();
-    expect(screen.getByText(/دسترسی دیگر/)).toBeTruthy();
   });
 
   it("empty state speaks to the role and offers the path forward", async () => {
@@ -179,7 +177,7 @@ describe("CareNetworkHomeScreen", () => {
     renderHome();
 
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
-    fireEvent.press(screen.getByText("مشاهده داروها، مشاهده یادآورها"));
+    fireEvent.press(screen.getByText("علی محمدی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Detail, {
       connectionId: "conn-1",
     });
