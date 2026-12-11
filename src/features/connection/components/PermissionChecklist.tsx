@@ -11,6 +11,8 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import {
   CONNECTION_PERMISSIONS,
+  PERMISSION_CAPABILITY_DESCRIPTIONS,
+  permissionCapability,
   type ConnectionPermission,
 } from "../constants/connectionTypes";
 
@@ -69,12 +71,14 @@ export function PermissionChecklist({
               <View style={[styles.checkbox, styles.checkboxSelected]}>
                 <AppIcon name="Check" size={16} color={theme.colors.text.inverse} />
               </View>
-              <AppText
-                variant="bodyMd"
-                style={{ flex: 1, marginStart: theme.spacing.md }}
-              >
-                {p.label}
-              </AppText>
+              <View style={{ flex: 1, marginStart: theme.spacing.md }}>
+                <AppText variant="bodyMd" color="primary">
+                  {p.label}
+                </AppText>
+                <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                  {PERMISSION_CAPABILITY_DESCRIPTIONS[permissionCapability(p.id)]}
+                </AppText>
+              </View>
             </View>
           );
         }
@@ -98,13 +102,14 @@ export function PermissionChecklist({
                 <AppIcon name="Check" size={16} color={theme.colors.text.inverse} />
               ) : null}
             </View>
-            <AppText
-              variant="bodyMd"
-              style={{ flex: 1, marginStart: theme.spacing.md }}
-              color={isSelected ? "primary" : "primary"}
-            >
-              {p.label}
-            </AppText>
+            <View style={{ flex: 1, marginStart: theme.spacing.md }}>
+              <AppText variant="bodyMd" color="primary">
+                {p.label}
+              </AppText>
+              <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                {PERMISSION_CAPABILITY_DESCRIPTIONS[permissionCapability(p.id)]}
+              </AppText>
+            </View>
           </Pressable>
         );
       })}

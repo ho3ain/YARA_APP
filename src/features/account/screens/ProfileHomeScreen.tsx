@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Screen } from "@/src/components/layout/Screen";
@@ -33,8 +33,18 @@ import {
   useUpdateCaregiverAvatar,
   useUpdatePatientAvatar,
 } from "../hooks/useAccount";
+import { useConnections } from "@/src/features/connection/hooks/useConnections";
+import { AppText } from "@/src/components/ui/AppText";
 
 type Nav = NativeStackNavigationProp<AccountStackParamList, "Account.Home">;
+
+function useSafeCaregiverConnections() {
+  try {
+    return useConnections({ type: "caregiver" });
+  } catch {
+    return { data: undefined, isLoading: false, isError: false } as any;
+  }
+}
 
 /** Account hub: centered identity above compact navigation and the Pro card. */
 export function ProfileHomeScreen() {
@@ -44,6 +54,11 @@ export function ProfileHomeScreen() {
 
   const { identity, isResolvingName, identityLoadFailed, retryIdentityLoad } =
     useProfileIdentity();
+
+  const connectionsQuery = useSafeCaregiverConnections();
+  const activeCaregivers = useMemo(() => {
+    return (connectionsQuery.data?.items ?? []).filter((c) => c.status === "active");
+  }, [connectionsQuery.data]);
 
   const completion = identity.accountCompletion ?? {
     status: "unknown" as const,
@@ -253,7 +268,139 @@ export function ProfileHomeScreen() {
           </View>
         )}
 
+        {/* نوار همراهان درمان (مراقبان) بصورت دایره‌ای با دکمه افزودن (+) */}
         <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
+          <View style={styles.caregiversSection} testID="profile-caregivers-section">
+            <View style={styles.caregiversSectionHeader}>
+              <Pressable
+                onPress={openCaregivers}
+                hitSlop={theme.accessibility.hitSlop}
+                style={({ pressed }) => [styles.caregiversHeaderLink, pressed && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel="مدیریت شبکه مراقبت"
+              >
+                <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                  مدیریت همه
+                </AppText>
+                <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
+              </Pressable>
+              <AppText variant="labelMd" weight="bold" color="primary" align="right">
+                همراهان درمان (مراقبان)
+              </AppText>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.caregiversScrollContent}
+            >
+              {/* دکمه افزودن مراقب جدید */}
+              <Pressable
+                onPress={openCaregivers}
+                style={({ pressed }) => [
+                  styles.caregiverCircleCard,
+                  pressed && { opacity: 0.8 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="افزودن همراه درمان جدید"
+                testID="profile-add-caregiver-btn"
+              >
+                <View
+                  style={[
+                    styles.caregiverAddCircle,
+                    {
+                      borderColor: theme.colors.action.primary,
+                      backgroundColor: theme.colors.action.primarySoft,
+                    },
+                  ]}
+                >
+                  <AppIcon name="Plus" size={22} color={theme.colors.action.primary} />
+                </View>
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  align="center"
+                  numberOfLines={1}
+                  style={{ color: theme.colors.action.primary, marginTop: 6 }}
+                >
+                  افزودن
+                </AppText>
+                <AppText variant="captionSm" color="tertiary" align="center" numberOfLines={1}>
+                  مراقب جدید
+                </AppText>
+              </Pressable>
+
+              {/* لیست مراقبان فعال */}
+              {activeCaregivers.map((conn) => {
+                const displayName = conn.counterparty_display_name || "مراقب همراه";
+                const roleLabel = "همراه درمان";
+
+                return (
+                  <Pressable
+                    key={conn.id}
+                    onPress={() =>
+                      navigationRef.navigate(Routes.Root.CareNetwork, {
+                        screen: Routes.CareNetwork.Detail,
+                        params: { connectionId: conn.id },
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.caregiverCircleCard,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`جزئیات همراه درمان ${displayName}`}
+                    testID={`profile-caregiver-item-${conn.id}`}
+                  >
+                    <View
+                      style={[
+                        styles.caregiverAvatarCircle,
+                        {
+                          backgroundColor: theme.colors.background.surface,
+                          borderColor: theme.colors.border.secondary,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.caregiverIconBadge,
+                          { backgroundColor: theme.colors.action.primarySoft },
+                        ]}
+                      >
+                        <AppIcon
+                          name="HeartHandshake"
+                          size={22}
+                          color={theme.colors.action.primary}
+                        />
+                      </View>
+                    </View>
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      color="primary"
+                      align="center"
+                      numberOfLines={1}
+                      style={{ marginTop: 6, maxWidth: 76 }}
+                    >
+                      {displayName}
+                    </AppText>
+                    <AppText
+                      variant="captionSm"
+                      color="secondary"
+                      align="center"
+                      numberOfLines={1}
+                      style={{ maxWidth: 76 }}
+                    >
+                      {roleLabel}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </AnimatedView>
+
+        <AnimatedView enter="fadeUp" delay={useStaggerDelay(2)}>
           <ProfileGroup title="مدیریت شخصی" testID="profile-group-personal">
             <ProfileEntryRow
               compact
@@ -354,6 +501,61 @@ function makeStyles(theme: AppTheme) {
       height: theme.accessibility.touchTarget,
       borderRadius: theme.radius.pill,
       borderWidth: theme.borders.thin,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    caregiversSection: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    caregiversSectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.xs,
+    },
+    caregiversHeaderLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    caregiversScrollContent: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.xs,
+    },
+    caregiverCircleCard: {
+      alignItems: "center",
+      width: 76,
+    },
+    caregiverAddCircle: {
+      width: 56,
+      height: 56,
+      borderRadius: theme.radius.pill,
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    caregiverAvatarCircle: {
+      width: 56,
+      height: 56,
+      borderRadius: theme.radius.pill,
+      borderWidth: theme.borders.thin,
+      alignItems: "center",
+      justifyContent: "center",
+      ...theme.shadows.xs,
+    },
+    caregiverIconBadge: {
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.pill,
       alignItems: "center",
       justifyContent: "center",
     },
