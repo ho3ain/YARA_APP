@@ -174,7 +174,8 @@ describe("Phase 2 6-Step Care Matching Wizard", () => {
     renderWithQuery(<IntakeWizardScreen />);
 
     // Step 1: pick topic
-    fireEvent.press(await screen.findByText("ایمنی دارو"));
+    const topicButtons = await screen.findAllByText("ایمنی دارو");
+    fireEvent.press(topicButtons[0]);
     fireEvent.press(screen.getByTestId("wizard-next-step-1"));
 
     // Step 2: pick representative & create dependent with canonical first_name + last_name DTO

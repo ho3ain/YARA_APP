@@ -1,11 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
+import {
+  parseNaturalCareIntent,
+  type CareIntentResult,
+} from "@/src/features/service-hub/utils/careIntentEngine";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -47,6 +53,276 @@ import type {
   CareColorId,
 } from "@/src/features/treatment/avatar/careAvatar";
 import { toPersianDigits } from "@/src/utils/digits";
+
+const TOPIC_VISUAL_CONFIG: Record<
+  string,
+  {
+    bg: string;
+    color: string;
+    icon: string;
+    badge: string;
+    scopeFa: string;
+    applications: string[];
+    sampleQuestions: string[];
+    providerFa: string;
+    slaFa: string;
+  }
+> = {
+  "top-1": {
+    bg: "#ECFDF5",
+    color: "#059669",
+    icon: "Pill",
+    badge: "داروسازی و مکمل",
+    scopeFa: "بررسی تخصصی تداخلات دارویی، دوز و نحوه بهینه مصرف، عوارض جانبی و ایمنی داروهای مصرفی همزمان توسط دکتر داروساز.",
+    applications: [
+      "بررسی تداخل داروهای جدید با داروهای قبلی و بیماری‌های زمینه‌ای",
+      "نحوه و زمان بهینه مصرف دارو نسبت به غذا یا خواب",
+      "عوارض گوارشی، پوستی یا حساسیتی پس از شروع داروی جدید",
+      "بررسی ایمنی مصرف دارو در دوران بارداری، شیردهی یا سالمندی",
+    ],
+    sampleQuestions: [
+      "آیا مصرف همزمان قرص متفورمین با مکمل آهن مشکلی دارد؟",
+      "اگر یک نوبت از آنتی‌بیوتیک را فراموش کردم، دوز بعد چه کنم؟",
+      "علت افت فشار و سرگیجه پس از شروع داروی جدید چیست؟",
+    ],
+    providerFa: "دکتر داروساز دارای شماره نظام پزشکی و پروانه معتبر",
+    slaFa: "پاسخگویی سریع متنی یا تلفنی در کمتر از ۱۵ دقیقه",
+  },
+  "top-2": {
+    bg: "#F0FDFA",
+    color: "#0D9488",
+    icon: "Stethoscope",
+    badge: "پزشک عمومی و تخصصی",
+    scopeFa: "ویزیت بالینی، بررسی شرح‌حال و علائم، تشخیص افتراقی، راهنمایی گام‌به‌گام درمانی و صدور نسخه یا درخواست آزمایش الکترونیک.",
+    applications: [
+      "بررسی علائم حاد مانند تب، سرفه، سردرد، درد شکم یا علائم تنفسی",
+      "ویزیت دوره‌ای بیماری‌های مزمن (فشارخون، دیابت، تیروئید)",
+      "ارزیابی اولیه و ارجاع به متخصص مناسب",
+      "دریافت دستور درمانی و نسخه الکترونیک معتبر بیمه‌ای",
+    ],
+    sampleQuestions: [
+      "سردرد ضربان‌دار همراه با حساسیت به نور دارم، چه درمانی لازم است؟",
+      "فشار خونم امروز روی ۱۶ رفته، چه اقدامی باید انجام دهم؟",
+      "برای سرفه خشک بیش از ۲ هفته به چه متخصصی مراجعه کنم؟",
+    ],
+    providerFa: "پزشک عمومی یا متخصص دارای پروانه طبابت معتبر",
+    slaFa: "ویزیت فوری متنی/صوتی/تصویری در کمتر از ۵ دقیقه",
+  },
+  "top-3": {
+    bg: "#EFF6FF",
+    color: "#2563EB",
+    icon: "FileSpreadsheet",
+    badge: "تحلیل آزمایش",
+    scopeFa: "تحلیل جامع برگه آزمایش‌های خون، ادرار، هورمونی، پاتولوژی، سونوگرافی و تصویربرداری پزشکی توسط پزشک متخصص.",
+    applications: [
+      "تفسیر فاکتورهای غیرطبیعی خون (CBC، چربی، قند، آنزیم‌های کبد و کلیه)",
+      "بررسی نتایج آزمایش تیروئید و هورمون‌های زنانه/مردانه",
+      "تطبیق آزمایش جدید با آزمایش‌های قبلی جهت بررسی سیر درمان",
+      "توصیه آزمایش‌های تکمیلی و داروهای اصلاحی",
+    ],
+    sampleQuestions: [
+      "عدد ویتامین D و فریتین من در آزمایش پایین است، دوز مکمل چقدر باشد؟",
+      "بالا بودن خفیف آنزیم کبد SGPT نشانه چیست؟",
+      "آیا نتیجه آزمایش ادرار نشان‌دهنده عفونت فعال است؟",
+    ],
+    providerFa: "پزشک متخصص پاتولوژی یا پزشک بالینی",
+    slaFa: "تحلیل کامل همراه با گزارش متنی در کمتر از ۳۰ دقیقه",
+  },
+  "top-4": {
+    bg: "#FAF5FF",
+    color: "#7C3AED",
+    icon: "FlaskConical",
+    badge: "نمونه‌گیری در محل",
+    scopeFa: "هماهنگی اعزام کارشناس آزمایشگاه به محل شما یا رزرو نوبت آزمایشگاه منتخب با رعایت کامل زنجیره استریل.",
+    applications: [
+      "نمونه‌گیری خون و ادرار در منزل یا محل کار برای سالمندان و بیماران",
+      "چکاپ‌های دوره‌ای و پکیج‌های کامل سلامت",
+      "آزمایش‌های پیش از جراحی یا بارداری",
+    ],
+    sampleQuestions: [
+      "آیا برای این پکیج آزمایش ناشتایی ۱۰ ساعته لازم است؟",
+      "هزینه نمونه‌گیری در منزل شامل پوشش بیمه می‌شود؟",
+    ],
+    providerFa: "کارشناس آزمایشگاه دارای کارت پرسنلی و مجوز رسمی",
+    slaFa: "اعزام نمونه‌گیر در بازه زمانی انتخابی شما",
+  },
+  "top-5": {
+    bg: "#FFF1F2",
+    color: "#E11D48",
+    icon: "Activity",
+    badge: "پرستاری در منزل",
+    scopeFa: "ارائه خدمات بالینی در منزل شامل تزریق عضلانی/وریدی، وصل سرم، پانسمان نوین زخم و تعویض سوند با ارائه نسخه پزشک.",
+    applications: [
+      "تزریق سرم تقویتی، آنتی‌بیوتیک یا مسکن طبق نسخه معتبر",
+      "پانسمان زخم‌های جراحی یا زخم بستر با پانسمان‌های تخصصی",
+      "سونداژ و کنترل علائم حیاتی در بیماران بستری در منزل",
+    ],
+    sampleQuestions: [
+      "برای وصل سرم در منزل چه مدارک پزشکی باید ارائه دهم؟",
+      "آیا پرستار تجهیزات فشارسنج و پالس‌اکسی‌متر به همراه دارد؟",
+    ],
+    providerFa: "کارشناس پرستاری دارای کارت نظام پرستاری و پروانه کار",
+    slaFa: "حضور کارشناس پرستاری در محل ظرف ۳۰ تا ۴۵ دقیقه",
+  },
+  "top-6": {
+    bg: "#FFF7ED",
+    color: "#EA580C",
+    icon: "HeartPulse",
+    badge: "پایش سلامت",
+    scopeFa: "ثبت و تحلیل روند تغییرات فشار خون، قند خون، ضربان قلب و وزن جهت ارزیابی اثربخشی داروها و کنترل بیماری مزمن.",
+    applications: [
+      "پایش روزانه فشارخون و ضربان قلب در بیماران قلبی",
+      "کنترل قندخون ناشتا و بعد از غذا در بیماران دیابتی",
+      "بررسی نوسانات وزن و شاخص توده بدنی (BMI)",
+    ],
+    sampleQuestions: [
+      "میانگین قند ناشتای من ۱۲۵ است، آیا نیازمند تنظیم دارو هستم؟",
+      "علت نوسان فشارخون صبحگاهی چیست؟",
+    ],
+    providerFa: "پزشک عمومی یا کارشناس سلامت",
+    slaFa: "گزارش تحلیلی نمودار روند و هشدار نوسانات نامتعارف",
+  },
+  "top-7": {
+    bg: "#EEF2FF",
+    color: "#4F46E5",
+    icon: "FileText",
+    badge: "نظر دوم تخصصی",
+    scopeFa: "بررسی فوق‌تخصصی پرونده پزشکی، ام‌آر‌آی (MRI)، سی‌تی‌اسکن و پاتولوژی برای تصمیم‌گیری آگاهانه درباره جراحی یا پروتکل درمانی.",
+    applications: [
+      "مشاوره دوم پیش از انجام جراحی‌های ارتوپدی، ستون فقرات یا قلب",
+      "بررسی گزارش‌های رادیولوژی و ام‌آر‌آی مشکوک",
+      "ارزیابی پروتکل‌های درمانی انکولوژی و شیمی‌درمانی",
+    ],
+    sampleQuestions: [
+      "آیا بر اساس MRI حتماً نیاز به جراحی دیسک کمر دارم یا فیزیوتراپی کافی است؟",
+      "آیا نتیجه پاتولوژی نیاز به نمونه‌برداری مجدد دارد؟",
+    ],
+    providerFa: "پزشک فوق‌تخصص و استاد دانشگاه",
+    slaFa: "بررسی موشکافانه پرونده ظرف حداکثر ۲۴ ساعت",
+  },
+  "top-8": {
+    bg: "#F0F9FF",
+    color: "#0284C7",
+    icon: "Accessibility",
+    badge: "توانبخشی و تغذیه",
+    scopeFa: "برنامه‌های فیزیوتراپی و تمرین‌درمانی در منزل، کاردرمانی، و رژیم‌های درمانی تخصصی توسط کارشناس تغذیه.",
+    applications: [
+      "فیزیوتراپی بعد از سکته مغزی، جراحی یا شکستگی",
+      "رژیم‌درمانی برای کبد چرب، دیابت، کلیه و کاهش/افزایش وزن",
+      "ورزش‌درمانی و اصلاح پاسچر و دردهای عضلانی",
+    ],
+    sampleQuestions: [
+      "برنامه تمرینی مناسب برای کاهش درد سیاتیک چیست؟",
+      "رژیم غذایی مناسب برای گرید ۲ کبد چرب چه ویژگی‌هایی دارد؟",
+    ],
+    providerFa: "کارشناس ارشد فیزیوتراپی و متخصص تغذیه و رژیم‌درمانی",
+    slaFa: "طراحی برنامه اختصاصی و تمرینات ویدئویی گام‌به‌گام",
+  },
+  "top-9": {
+    bg: "#FEF3C7",
+    color: "#D97706",
+    icon: "Brain",
+    badge: "سلامت روان",
+    scopeFa: "جلسات مشاوره آنلاین محرمانه با روان‌شناس برای اضطراب، افسردگی، مشکلات ارتباطی، وسواس و مدیریت استرس فردی.",
+    applications: [
+      "کنترل حملات پانیک، اضطراب فراگیر و استرس کاری/تحصیلی",
+      "مشاوره فردی برای افسردگی، بی‌انگیزگی و فرسودگی",
+      "مشاوره پیش از ازدواج و بهبود روابط خانوادگی",
+    ],
+    sampleQuestions: [
+      "چگونه علائم فیزیکی اضطراب و تپش قلب ناگهانی را مهار کنم؟",
+      "راهکارهای غلبه بر بی‌خوابی ناشی از مشغله فکری چیست؟",
+    ],
+    providerFa: "روان‌شناس بالینی دارای شماره نظام روان‌شناسی",
+    slaFa: "جلسه مشاوره امن و محرمانه متنی یا تلفنی ۴۵ دقیقه‌ای",
+  },
+  "top-10": {
+    bg: "#FDF2F8",
+    color: "#EC4899",
+    icon: "Sparkles",
+    badge: "پوست، مو و زیبایی",
+    scopeFa: "مشاوره بیماری‌های پوستی، آکنه، ریزش مو، اگزما و بررسی ضایعات پوستی با ارسال عکس باکیفیت و محرمانه.",
+    applications: [
+      "بررسی علت و درمان ریزش موی سکه‌ای، هورمونی یا ارثی",
+      "درمان جوش و لک‌های صورت و جای آکنه",
+      "تشخیص حساسیت‌های پوستی، کهیر، پسوریازیس و اگزما",
+    ],
+    sampleQuestions: [
+      "علت خشکی و خارش شدید پوست دست در فصل سرد چیست؟",
+      "بهترین روتین درمانی برای آکنه مقاوم چیست؟",
+    ],
+    providerFa: "متخصص پوست، مو و زیبایی (درماتولوژیست)",
+    slaFa: "ارزیابی تصویر ضایعه و تجویز نسخه در کمتر از ۱ ساعت",
+  },
+  "top-11": {
+    bg: "#ECFDF5",
+    color: "#10B981",
+    icon: "Baby",
+    badge: "اطفال و نوزادان",
+    scopeFa: "پایش رشد و وزن‌گیری، واکسیناسیون، تغذیه نوزاد، تب، حساسیت‌های غذایی و بیماری‌های شایع کودکان.",
+    applications: [
+      "بررسی تب، اسهال، استفراغ و سرماخوردگی در کودکان",
+      "راهنمای تغذیه تکمیلی و حساسیت به پروتئین گاوی",
+      "پایش منحنی رشد قد و وزن و رفلاکس نوزاد",
+    ],
+    sampleQuestions: [
+      "دوز مناسب استامینوفن برای کودک ۱۲ کیلوگرمی چقدر است؟",
+      "علت بی‌قراری شدید و دل‌درد شبانه نوزاد ۲ ماهه چیست؟",
+    ],
+    providerFa: "متخصص کودکان و نوزادان (پدیاتریسین)",
+    slaFa: "مشاوره فوری با متخصص اطفال در کمتر از ۱۰ دقیقه",
+  },
+};
+
+const QUICK_SYMPTOM_SUGGESTIONS = [
+  { label: "سردرد و میگرن", topicId: "top-2", query: "سردرد" },
+  { label: "تفسیر آزمایش خون", topicId: "top-3", query: "تفسیر آزمایش" },
+  { label: "تداخل و عوارض دارویی", topicId: "top-1", query: "تداخل دارو" },
+  { label: "تزریقات و پانسمان در منزل", topicId: "top-5", query: "تزریقات منزل" },
+  { label: "قلب و تپش قلب", topicId: "top-2", query: "تپش قلب" },
+  { label: "پوست، مو و جوش", topicId: "top-10", query: "جوش صورت" },
+  { label: "اضطراب و روان‌شناسی", topicId: "top-9", query: "اضطراب" },
+  { label: "چکاپ کامل نوزاد و کودک", topicId: "top-11", query: "کودک" },
+];
+
+const FEATURED_RECOMMENDED_SERVICES = [
+  {
+    topicId: "top-2",
+    title: "ویزیت آنلاین و فوری پزشک",
+    subtitle: "پزشکان عمومی و متخصص آماده ویزیت، بررسی شرح‌حال و صدور نسخه آنلاین",
+    badge: "شروع در کمتر از ۲ دقیقه",
+    icon: "Stethoscope",
+    accentColor: "#0D9488",
+    bgSoft: "#F0FDFA",
+  },
+  {
+    topicId: "top-3",
+    title: "تفسیر هوشمند آزمایش و نظر دوم",
+    subtitle: "تحلیل دقیق برگه آزمایش، سونوگرافی و تصویربرداری توسط متخصص",
+    badge: "پاسخ تخصصی دقیق",
+    icon: "FileSpreadsheet",
+    accentColor: "#2563EB",
+    bgSoft: "#EFF6FF",
+  },
+  {
+    topicId: "top-1",
+    title: "مشاوره تخصصی ایمنی دارو",
+    subtitle: "بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی با دکتر داروساز",
+    badge: "پوشش کامل داروسازی",
+    icon: "Pill",
+    accentColor: "#059669",
+    bgSoft: "#ECFDF5",
+  },
+  {
+    topicId: "top-5",
+    title: "پرستاری و تزریقات در محل",
+    subtitle: "اعزام کارشناس پرستاری برای تزریقات، سرم و پانسمان با نسخه معتبر",
+    badge: "اعزام فوری در محل",
+    icon: "Activity",
+    accentColor: "#E11D48",
+    bgSoft: "#FFF1F2",
+  },
+];
 
 const URGENCY_OPTIONS: { value: UrgencyLevel; label: string }[] = [
   { value: "routine", label: "عادی (غیراورژانسی)" },
@@ -318,6 +594,12 @@ export function IntakeWizardScreen() {
   const [addressDetailsInput, setAddressDetailsInput] = useState<string>("");
   const [hasPrescriptionCheck, setHasPrescriptionCheck] = useState<boolean>(false);
   const [hasFastingCheck, setHasFastingCheck] = useState<boolean>(false);
+  const [detailModalTopic, setDetailModalTopic] = useState<any | null>(null);
+
+  const searchIntentResult = useMemo(() => {
+    if (!topicSearch.trim()) return null;
+    return parseNaturalCareIntent(topicSearch);
+  }, [topicSearch]);
 
   // Hydrate draft from AsyncStorage on mount
   useEffect(() => {
@@ -792,7 +1074,7 @@ export function IntakeWizardScreen() {
     <Screen contentPadding={0}>
       {/* Top Header */}
       <Header
-        title="راهنمای انتخاب پزشک"
+        title="خدمت‌های یارا برای شما"
         titleVariant="headingSm"
         showBack
         onBackPress={handleBack}
@@ -907,28 +1189,345 @@ export function IntakeWizardScreen() {
         {/* ========================================================================= */}
         {!emergencyStop && step === 1 && (
           <AnimatedView enter="fadeUp" style={styles.stepContainer}>
+            {/* Step 1 Title */}
             <View style={styles.stepTitleWrap}>
-              <AppText variant="headingSm" weight="bold" align="right">
+              <AppText variant="headingLg" weight="bold" align="right" color="primary">
                 موضوع درخواست شما چیست؟
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right">
-                نزدیک‌ترین گزینه به موضوع خود را انتخاب کنید. لازم نیست تشخیص
-                پزشکی داشته باشید.
               </AppText>
             </View>
 
-            {/* Search topic */}
-            <Input
-              label="جستجوی موضوع یا علائم"
-              value={topicSearch}
-              onChangeText={setTopicSearch}
-              placeholder="مثلاً سردرد، قلب، پوست، آزمایش..."
-            />
+            {/* Advanced Search Input Bar */}
+            <View style={styles.advancedSearchBar}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.searchActionBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+                onPress={() => {
+                  if (searchIntentResult?.primaryIntent?.topicId) {
+                    setSelectedTopicId(searchIntentResult.primaryIntent.topicId);
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="جستجوی نیاز بالینی"
+              >
+                <AppIcon name="Sparkles" size={20} color="#FFFFFF" />
+              </Pressable>
+
+              <TextInput
+                style={styles.advancedSearchInput}
+                placeholder="جستجوی علائم، تخصص، آزمایش یا دارو..."
+                placeholderTextColor={theme.colors.text.tertiary}
+                value={topicSearch}
+                onChangeText={setTopicSearch}
+                textAlign="right"
+                accessibilityLabel="جستجوی موضوع یا علائم"
+              />
+
+              {topicSearch ? (
+                <Pressable
+                  onPress={() => setTopicSearch("")}
+                  style={styles.searchClearBtn}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel="پاک کردن جستجو"
+                >
+                  <AppIcon name="X" size={18} color={theme.colors.text.tertiary} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {/* Quick Symptom / Service Filter Chips */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickChipsScroll}
+            >
+              {QUICK_SYMPTOM_SUGGESTIONS.map((sug, idx) => {
+                const isActive = topicSearch === sug.query || selectedTopicId === sug.topicId;
+                return (
+                  <Pressable
+                    key={idx}
+                    onPress={() => {
+                      setTopicSearch(sug.query);
+                      if (sug.topicId) {
+                        setSelectedTopicId(sug.topicId);
+                      }
+                    }}
+                    style={({ pressed }) => [
+                      styles.quickChip,
+                      {
+                        backgroundColor: isActive
+                          ? theme.colors.action.primarySoft
+                          : theme.colors.background.surface,
+                        borderColor: isActive
+                          ? theme.colors.action.primary
+                          : theme.colors.border.secondary,
+                      },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={isActive ? "bold" : "regular"}
+                      style={{
+                        color: isActive
+                          ? theme.colors.action.primary
+                          : theme.colors.text.primary,
+                      }}
+                    >
+                      {sug.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Dynamic Intent Resolution Banner when searching */}
+            {searchIntentResult ? (
+              <Card
+                variant="flat"
+                padding="md"
+                style={[
+                  styles.intentCard,
+                  {
+                    backgroundColor: theme.colors.action.primarySoft,
+                    borderColor: theme.colors.action.primary,
+                  },
+                ]}
+              >
+                <View style={styles.intentHeaderRow}>
+                  <View style={styles.intentIconBadge}>
+                    <AppIcon name="Sparkles" size={16} color={theme.colors.action.primary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: theme.colors.action.primary }}
+                      align="right"
+                    >
+                      پیشنهاد هوشمند یارا:
+                    </AppText>
+                    <AppText variant="bodyMd" weight="bold" align="right" color="primary">
+                      {searchIntentResult.primaryIntent.title}
+                    </AppText>
+                  </View>
+                </View>
+
+                <AppText variant="captionSm" color="secondary" align="right" style={{ marginTop: 4 }}>
+                  {searchIntentResult.primaryIntent.description}
+                </AppText>
+
+                {searchIntentResult.primaryIntent.topicId ? (
+                  <Button
+                    title={`انتخاب این خدمت (${searchIntentResult.primaryIntent.title})`}
+                    variant="primary"
+                    size="sm"
+                    onPress={() => {
+                      if (searchIntentResult.primaryIntent.topicId) {
+                        setSelectedTopicId(searchIntentResult.primaryIntent.topicId);
+                      }
+                    }}
+                    style={{ marginTop: 8 }}
+                  />
+                ) : null}
+              </Card>
+            ) : null}
+
+            {/* Horizontal Categories Scroll (Transcarent Inspired) */}
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="labelLg" weight="bold" align="right" color="primary">
+                دسته‌بندی موضوعات سلامت
+              </AppText>
+              <AppText variant="captionSm" color="tertiary" align="right">
+                جهت مشاهده، به چپ بکشید
+              </AppText>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalCategoriesScroll}
+            >
+              {rawTopics.map((t) => {
+                const isSel = selectedTopicId === t.topic_id;
+                const conf = TOPIC_VISUAL_CONFIG[t.topic_id] || {
+                  bg: theme.colors.background.secondary,
+                  color: theme.colors.action.primary,
+                  icon: "Stethoscope",
+                };
+
+                return (
+                  <Pressable
+                    key={t.topic_id}
+                    onPress={() => setSelectedTopicId(t.topic_id)}
+                    style={({ pressed }) => [
+                      styles.categoryCircleCard,
+                      {
+                        backgroundColor: isSel
+                          ? theme.colors.action.primarySoft
+                          : theme.colors.background.surface,
+                        borderColor: isSel
+                          ? theme.colors.action.primary
+                          : theme.colors.border.secondary,
+                        borderWidth: isSel ? 2 : 1,
+                      },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    {/* Top Info Icon Button */}
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setDetailModalTopic(t);
+                      }}
+                      style={styles.categoryInfoBadge}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={`اطلاعات بیشتر درباره ${t.name_fa}`}
+                    >
+                      <AppIcon name="Info" size={14} color={theme.colors.text.tertiary} />
+                    </Pressable>
+
+                    {/* Circular Icon */}
+                    <View
+                      style={[
+                        styles.categoryIconCircle,
+                        { backgroundColor: conf.bg },
+                      ]}
+                    >
+                      <AppIcon
+                        name={(conf.icon as any) || (t.icon as any) || "Stethoscope"}
+                        size={24}
+                        color={conf.color}
+                      />
+                    </View>
+
+                    {/* Category Title */}
+                    <AppText
+                      variant="captionSm"
+                      weight={isSel ? "bold" : "medium"}
+                      align="center"
+                      numberOfLines={2}
+                      style={[
+                        styles.categoryTitleText,
+                        isSel && { color: theme.colors.action.primary },
+                      ]}
+                    >
+                      {t.name_fa}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Recommended for You Section (Transcarent Hero Cards) */}
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="labelLg" weight="bold" align="right" color="primary">
+                خدمات برگزیده و فوری
+              </AppText>
+              <View style={styles.featuredBadge}>
+                <AppIcon name="Sparkles" size={12} color="#0D9488" />
+                <AppText variant="captionSm" weight="bold" style={{ color: "#0D9488" }}>
+                  پیشنهاد یارا
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.featuredGrid}>
+              {FEATURED_RECOMMENDED_SERVICES.map((feat) => {
+                const isSel = selectedTopicId === feat.topicId;
+                const matchingTopic = rawTopics.find((t) => t.topic_id === feat.topicId);
+
+                return (
+                  <Pressable
+                    key={feat.topicId}
+                    onPress={() => setSelectedTopicId(feat.topicId)}
+                    style={({ pressed }) => [
+                      styles.featuredCard,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: isSel
+                          ? feat.accentColor
+                          : theme.colors.border.secondary,
+                        borderWidth: isSel ? 2 : 1,
+                      },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={styles.featuredCardTopRow}>
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          if (matchingTopic) setDetailModalTopic(matchingTopic);
+                        }}
+                        style={styles.featuredInfoBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel={`اطلاعات بیشتر درباره ${feat.title}`}
+                      >
+                        <AppIcon name="Info" size={16} color={theme.colors.text.tertiary} />
+                      </Pressable>
+
+                      <View
+                        style={[
+                          styles.featuredIconWrap,
+                          { backgroundColor: feat.bgSoft },
+                        ]}
+                      >
+                        <AppIcon
+                          name={feat.icon as any}
+                          size={24}
+                          color={feat.accentColor}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={{ gap: 4 }}>
+                      <AppText variant="bodyMd" weight="bold" align="right" color="primary">
+                        {feat.title}
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" align="right" numberOfLines={2}>
+                        {feat.subtitle}
+                      </AppText>
+                    </View>
+
+                    <View style={styles.featuredCardBottomRow}>
+                      <View style={[styles.featuredTagPill, { backgroundColor: feat.bgSoft }]}>
+                        <View style={[styles.featuredGreenDot, { backgroundColor: feat.accentColor }]} />
+                        <AppText variant="captionSm" weight="bold" style={{ color: feat.accentColor }}>
+                          {feat.badge}
+                        </AppText>
+                      </View>
+                      <AppIcon
+                        name="ChevronLeft"
+                        size={16}
+                        color={isSel ? feat.accentColor : theme.colors.text.tertiary}
+                      />
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* All Topics Section */}
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="labelLg" weight="bold" align="right" color="primary">
+                همه موضوعات و خدمات بالینی
+              </AppText>
+              <AppText variant="captionSm" color="tertiary" align="right">
+                {`${toPersianDigits(topics.length)} خدمت`}
+              </AppText>
+            </View>
 
             {/* Server Topics List */}
             <View style={styles.topicsGrid}>
               {topics.map((t) => {
                 const isSel = selectedTopicId === t.topic_id;
+                const conf = TOPIC_VISUAL_CONFIG[t.topic_id] || {
+                  bg: theme.colors.background.secondary,
+                  color: theme.colors.action.primary,
+                  icon: "Stethoscope",
+                };
+
                 return (
                   <Pressable
                     key={t.topic_id}
@@ -953,14 +1552,14 @@ export function IntakeWizardScreen() {
                           {
                             backgroundColor: isSel
                               ? theme.colors.action.primarySoft
-                              : theme.colors.background.secondary,
+                              : conf.bg,
                           },
                         ]}
                       >
                         <AppIcon
-                          name={(t.icon as any) || "Stethoscope"}
+                          name={(conf.icon as any) || (t.icon as any) || "Stethoscope"}
                           size={22}
-                          color={theme.colors.action.primary}
+                          color={conf.color}
                         />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
@@ -978,6 +1577,19 @@ export function IntakeWizardScreen() {
                           </AppText>
                         ) : null}
                       </View>
+
+                      {/* Info Button for Detail Modal */}
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          setDetailModalTopic(t);
+                        }}
+                        style={styles.topicInfoBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel={`مشاهده جزئیات ${t.name_fa}`}
+                      >
+                        <AppIcon name="Info" size={18} color={theme.colors.text.tertiary} />
+                      </Pressable>
                     </View>
                   </Pressable>
                 );
@@ -1051,15 +1663,17 @@ export function IntakeWizardScreen() {
                   <AppIcon name="Info" size={18} color={theme.colors.action.primary} />
                 </View>
                 <AppText variant="captionMd" color="secondary" align="right">
-                  {selectedTopic.topic_id === "top-1" || selectedTopic.name_fa.includes("دارو")
-                    ? "مشاوره داروسازی شامل بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی است. صدور نسخه و تشخیص بالینی در صلاحیت ویزیت پزشک می‌باشد."
-                    : selectedTopic.topic_id === "top-4" || selectedTopic.name_fa.includes("نمونه‌گیری")
-                    ? "نمونه‌گیری با تجهیزات استریل توسط کارشناس آزمایشگاه در محل شما یا در آزمایشگاه منتخب انجام می‌شود. در صورت نیاز به ناشتایی، پیش از اعزام اطلاع‌رسانی خواهد شد."
-                    : selectedTopic.topic_id === "top-5" || selectedTopic.name_fa.includes("پرستاری")
-                    ? "خدمات تزریقات و پانسمان در محل منوط به ارائه نسخه یا دستور معتبر پزشک توسط کارشناس پرستاری دارای پروانه است."
-                    : selectedTopic.topic_id === "top-9" || selectedTopic.name_fa.includes("روان")
-                    ? "جلسات مشاوره و سلامت روان با محرمانگی بالا برگزار می‌شود. در صورت بحران حاد، تماس فوری با ۱۲۳ یا ۱۱۵ الزامی است."
-                    : "پزشک متخصص سوابق و شرح‌حال شما را بررسی کرده و بهترین اقدام درمانی را توصیه خواهد کرد."}
+                  {TOPIC_VISUAL_CONFIG[selectedTopic.topic_id]?.scopeFa || (
+                    selectedTopic.topic_id === "top-1" || selectedTopic.name_fa.includes("دارو")
+                      ? "مشاوره داروسازی شامل بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی است. صدور نسخه و تشخیص بالینی در صلاحیت ویزیت پزشک می‌باشد."
+                      : selectedTopic.topic_id === "top-4" || selectedTopic.name_fa.includes("نمونه‌گیری")
+                      ? "نمونه‌گیری با تجهیزات استریل توسط کارشناس آزمایشگاه در محل شما یا در آزمایشگاه منتخب انجام می‌شود. در صورت نیاز به ناشتایی، پیش از اعزام اطلاع‌رسانی خواهد شد."
+                      : selectedTopic.topic_id === "top-5" || selectedTopic.name_fa.includes("پرستاری")
+                      ? "خدمات تزریقات و پانسمان در محل منوط به ارائه نسخه یا دستور معتبر پزشک توسط کارشناس پرستاری دارای پروانه است."
+                      : selectedTopic.topic_id === "top-9" || selectedTopic.name_fa.includes("روان")
+                      ? "جلسات مشاوره و سلامت روان با محرمانگی بالا برگزار می‌شود. در صورت بحران حاد، تماس فوری با ۱۲۳ یا ۱۱۵ الزامی است."
+                      : "پزشک متخصص سوابق و شرح‌حال شما را بررسی کرده و بهترین اقدام درمانی را توصیه خواهد کرد."
+                  )}
                 </AppText>
               </Card>
             ) : null}
@@ -2283,6 +2897,165 @@ export function IntakeWizardScreen() {
           )}
         </View>
       )}
+      {/* ========================================================================= */}
+      {/* مودال جزئیات و راهنمای بالینی خدمت (Topic Detail & Clinical Scope Modal)   */}
+      {/* ========================================================================= */}
+      <Modal
+        visible={Boolean(detailModalTopic)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailModalTopic(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setDetailModalTopic(null)}
+        >
+          <Pressable
+            style={styles.modalSheetContainer}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {detailModalTopic ? (() => {
+              const conf = TOPIC_VISUAL_CONFIG[detailModalTopic.topic_id] || {
+                bg: theme.colors.action.primarySoft,
+                color: theme.colors.action.primary,
+                icon: "Stethoscope",
+                badge: "خدمت سلامت",
+                scopeFa: detailModalTopic.description_fa || "مشاوره و خدمات درمانی یارا با استانداردهای بالای بالینی و نظارت پزشکان متخصص.",
+                applications: [
+                  "بررسی تخصصی و راهنمایی گام‌به‌گام درمانی",
+                  "ارزیابی اولیه علائم و ارجاع دقیق به کادر درمان",
+                ],
+                sampleQuestions: [
+                  "بهترین اقدام درمانی برای شرایط فعلی من چیست؟",
+                ],
+                providerFa: "کادر درمانی و متخصصین دارای پروانه معتبر",
+                slaFa: "پاسخگویی سریع و پشتیبانی پیوسته تا پایان درمان",
+              };
+
+              return (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.modalContent}
+                >
+                  {/* Header row */}
+                  <View style={styles.modalHeaderRow}>
+                    <Pressable
+                      onPress={() => setDetailModalTopic(null)}
+                      style={styles.modalCloseBtn}
+                      accessibilityLabel="بستن"
+                    >
+                      <AppIcon name="X" size={20} color={theme.colors.text.secondary} />
+                    </Pressable>
+                    <View style={styles.modalTitleBox}>
+                      <View
+                        style={[
+                          styles.modalIconCircle,
+                          { backgroundColor: conf.bg },
+                        ]}
+                      >
+                        <AppIcon
+                          name={(conf.icon as any) || (detailModalTopic.icon as any) || "Stethoscope"}
+                          size={24}
+                          color={conf.color}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
+                          <View style={[styles.modalBadge, { backgroundColor: conf.bg }]}>
+                            <AppText variant="captionSm" weight="bold" style={{ color: conf.color }}>
+                              {conf.badge}
+                            </AppText>
+                          </View>
+                        </View>
+                        <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                          {detailModalTopic.name_fa}
+                        </AppText>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Scope / Description */}
+                  <Card variant="flat" padding="md" style={{ backgroundColor: theme.colors.background.secondary, borderRadius: 14 }}>
+                    <AppText variant="labelMd" weight="bold" align="right" color="primary" style={{ marginBottom: 4 }}>
+                      درباره این خدمت:
+                    </AppText>
+                    <AppText variant="bodySm" color="secondary" align="right" style={{ lineHeight: 22 }}>
+                      {conf.scopeFa}
+                    </AppText>
+                  </Card>
+
+                  {/* Common Applications */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                        کاربردها و موارد مناسب:
+                      </AppText>
+                      <AppIcon name="CheckCircle2" size={18} color={conf.color} />
+                    </View>
+                    <View style={{ gap: 8 }}>
+                      {conf.applications.map((app, idx) => (
+                        <View key={idx} style={styles.modalBulletRow}>
+                          <AppText variant="captionMd" color="secondary" align="right" style={{ flex: 1 }}>
+                            {app}
+                          </AppText>
+                          <View style={[styles.bulletDot, { backgroundColor: conf.color }]} />
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* Sample Questions */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                        نمونه پرسش‌ها و موضوعات قابل طرح:
+                      </AppText>
+                      <AppIcon name="HelpCircle" size={18} color={conf.color} />
+                    </View>
+                    <View style={{ gap: 6 }}>
+                      {conf.sampleQuestions.map((q, idx) => (
+                        <View key={idx} style={styles.modalQuestionCard}>
+                          <AppText variant="captionSm" color="primary" align="right">
+                            {`«${q}»`}
+                          </AppText>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* Provider and SLA badges */}
+                  <View style={styles.modalMetaRow}>
+                    <View style={styles.modalMetaItem}>
+                      <AppIcon name="Clock" size={16} color={conf.color} />
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        {conf.slaFa}
+                      </AppText>
+                    </View>
+                    <View style={styles.modalMetaItem}>
+                      <AppIcon name="ShieldCheck" size={16} color={conf.color} />
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        {conf.providerFa}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Action button inside modal */}
+                  <Button
+                    title={`انتخاب «${detailModalTopic.name_fa}» و ادامه`}
+                    variant="primary"
+                    size="lg"
+                    onPress={() => {
+                      setSelectedTopicId(detailModalTopic.topic_id);
+                      setDetailModalTopic(null);
+                    }}
+                    style={{ marginTop: 12, width: "100%" }}
+                  />
+                </ScrollView>
+              );
+            })() : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -2576,6 +3349,255 @@ function makeStyles(theme: AppTheme) {
     },
     fullWidthBtn: {
       width: "100%",
+    },
+    advancedSearchBar: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      backgroundColor: theme.colors.background.surface,
+      borderColor: theme.colors.border.secondary,
+      borderWidth: 1,
+      borderRadius: 16,
+      height: 52,
+      paddingHorizontal: 8,
+      ...theme.shadows.xs,
+    },
+    searchActionBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: theme.colors.action.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    advancedSearchInput: {
+      flex: 1,
+      height: "100%",
+      paddingHorizontal: 12,
+      fontSize: 14,
+      color: theme.colors.text.primary,
+    },
+    searchClearBtn: {
+      padding: 6,
+    },
+    quickChipsScroll: {
+      gap: 8,
+      paddingVertical: 2,
+    },
+    quickChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 100,
+      borderWidth: 1,
+    },
+    intentCard: {
+      borderRadius: 16,
+      borderWidth: 1,
+      gap: 4,
+    },
+    intentHeaderRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    intentIconBadge: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sectionHeaderRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 8,
+      marginBottom: 2,
+    },
+    featuredBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "#F0FDFA",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 100,
+    },
+    horizontalCategoriesScroll: {
+      gap: 12,
+      paddingVertical: 4,
+      paddingHorizontal: 2,
+    },
+    categoryCircleCard: {
+      width: 105,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      position: "relative",
+      gap: 8,
+      ...theme.shadows.xs,
+    },
+    categoryInfoBadge: {
+      position: "absolute",
+      top: 6,
+      left: 6,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.background.secondary,
+      zIndex: 2,
+    },
+    categoryIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 4,
+    },
+    categoryTitleText: {
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    featuredGrid: {
+      gap: 12,
+    },
+    featuredCard: {
+      borderRadius: 20,
+      padding: 16,
+      gap: 12,
+      ...theme.shadows.xs,
+    },
+    featuredCardTopRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    featuredIconWrap: {
+      width: 48,
+      height: 48,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    featuredInfoBtn: {
+      padding: 4,
+    },
+    featuredCardBottomRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingTop: 4,
+    },
+    featuredTagPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 100,
+    },
+    featuredGreenDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    topicInfoBtn: {
+      padding: 6,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.55)",
+      justifyContent: "flex-end",
+    },
+    modalSheetContainer: {
+      backgroundColor: theme.colors.background.surface,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      maxHeight: "85%",
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 24,
+      ...theme.shadows.lg,
+    },
+    modalContent: {
+      gap: 16,
+      paddingBottom: 20,
+    },
+    modalHeaderRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border.secondary,
+      paddingBottom: 14,
+    },
+    modalCloseBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalTitleBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    modalIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+    },
+    modalSection: {
+      gap: 8,
+    },
+    modalSectionHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    modalBulletRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 4,
+    },
+    bulletDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    modalQuestionCard: {
+      backgroundColor: theme.colors.background.secondary,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    modalMetaRow: {
+      gap: 8,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
+    },
+    modalMetaItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
     },
   });
 }
