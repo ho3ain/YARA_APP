@@ -3,7 +3,7 @@
  * and theme appearance color, with text action buttons and clean RTL layout.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { Input } from "@/src/components/ui/Input";
@@ -23,6 +23,8 @@ type Props = {
   visible: boolean;
   connectionId: string;
   originalName?: string;
+  initialColorId?: string | null;
+  initialAliasName?: string | null;
   onClose: () => void;
 };
 
@@ -30,6 +32,8 @@ export function CompanionCustomizationSheet({
   visible,
   connectionId,
   originalName = "همراه",
+  initialColorId,
+  initialAliasName,
   onClose,
 }: Props) {
   const theme = useAppTheme();
@@ -37,17 +41,31 @@ export function CompanionCustomizationSheet({
   const { width } = useWindowDimensions();
 
   const updateServerCustomization = useUpdateConnectionCustomization();
-  const getAlias = useCompanionCustomizationStore((s) => s.getAlias);
-  const getColorId = useCompanionCustomizationStore((s) => s.getColorId);
+  const customization = useCompanionCustomizationStore(
+    (s) => s.customizations[connectionId],
+  );
   const setCustomization = useCompanionCustomizationStore(
     (s) => s.setCustomization,
   );
 
-  const initialAlias = getAlias(connectionId, "");
-  const initialColor = getColorId(connectionId, "teal");
+  const currentAlias = customization?.alias !== undefined
+    ? customization.alias || ""
+    : (initialAliasName && initialAliasName !== originalName ? initialAliasName : "");
 
-  const [alias, setAlias] = useState(initialAlias === originalName ? "" : initialAlias);
-  const [selectedColor, setSelectedColor] = useState<string | null>(initialColor);
+  const currentColor = customization?.colorId !== undefined
+    ? customization.colorId
+    : (initialColorId ?? "teal");
+
+  const [alias, setAlias] = useState(currentAlias);
+  const [selectedColor, setSelectedColor] = useState<string | null>(currentColor);
+
+  // Sync state whenever the bottom sheet opens or connection changes
+  useEffect(() => {
+    if (visible) {
+      setAlias(currentAlias);
+      setSelectedColor(currentColor);
+    }
+  }, [visible, connectionId, currentAlias, currentColor]);
 
   const displayName = alias.trim() || originalName;
   const safeName = displayName || "همراه";
@@ -63,12 +81,13 @@ export function CompanionCustomizationSheet({
   const columns = Math.max(1, Math.min(6, Math.floor(usableWidth / touchTarget)));
   const cellWidth = `${100 / columns}%` as const;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     const customAlias = alias.trim() ? alias.trim() : null;
     setCustomization(connectionId, {
       alias: customAlias,
       colorId: selectedColor,
     });
+
     // Async server sync
     void updateServerCustomization
       .mutateAsync({

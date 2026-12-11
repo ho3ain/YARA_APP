@@ -120,8 +120,12 @@ describe("ConnectionDetailScreen", () => {
       connectionId: "conn-1",
       patientId: "p-3",
     });
+    fireEvent.press(screen.getByText("تقویم مشترک"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Calendar);
     fireEvent.press(screen.getByText("انتقال مسئولیت"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Handovers);
+    fireEvent.press(screen.getByText("گزارش مراقبت"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Report);
     fireEvent.press(screen.getByText("تاریخچهٔ رابطه و دسترسی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Activity, {
       connectionId: "conn-1",
@@ -239,13 +243,13 @@ describe("ConnectionDetailScreen", () => {
     expect(mockNavigate).not.toHaveBeenCalledWith(Routes.CareNetwork.Home);
   });
 
-  it("management shows the notification switch with its label, no subtitle", async () => {
+  it("management shows the notification switches with plain labels", async () => {
     mockGet.mockResolvedValue(connection({ notification_muted: true }));
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("اعلان‌های این همراه")).toBeTruthy());
-    expect(screen.getByLabelText("اعلان‌های این همراه")).toBeTruthy();
-    expect(screen.queryByText(/خاموش است؛ رویدادهای این رابطه/)).toBeNull();
+    await waitFor(() => expect(screen.getByText("اعلان‌های درون‌برنامه‌ای (Push)")).toBeTruthy());
+    expect(screen.getByText("اطلاع‌رسانی از طریق پیامک (SMS)")).toBeTruthy();
+    expect(screen.getByText("اطلاع‌رسانی از طریق تماس هوشمند (AI Call)")).toBeTruthy();
   });
 
   it("offline cached data is labeled as cached", async () => {

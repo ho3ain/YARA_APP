@@ -1,9 +1,9 @@
 /**
  * Companion Customization Store.
  *
- * Persists local alias / nickname and appearance color theme for caregivers/companions
- * so patients can identify their companions with personal aliases (e.g. «مادر»، «همسر»)
- * and custom theme colors matching the medication palette.
+ * Persists local alias / nickname, appearance theme color, and channel preferences
+ * (SMS, AI Voice Call) for caregivers/companions so patients can identify their companions
+ * with personal aliases (e.g. «مادر»، «همسر») and custom theme colors matching the medication palette.
  */
 
 import { create } from "zustand";
@@ -14,6 +14,8 @@ import { serializeStorage } from "@/src/app/offline/serializedStorage";
 export interface CompanionCustomization {
   alias?: string | null;
   colorId?: string | null;
+  sms_enabled?: boolean;
+  call_enabled?: boolean;
 }
 
 interface CompanionCustomizationState {
@@ -23,7 +25,9 @@ interface CompanionCustomizationState {
     data: Partial<CompanionCustomization>,
   ) => void;
   getAlias: (connectionId: string, fallbackName?: string) => string;
-  getColorId: (connectionId: string, fallbackColor?: string) => string | null;
+  getColorId: (connectionId: string, fallbackColor?: string | null) => string | null;
+  getSmsEnabled: (connectionId: string, fallback?: boolean) => boolean;
+  getCallEnabled: (connectionId: string, fallback?: boolean) => boolean;
   clearCustomizations: () => void;
 }
 
@@ -53,7 +57,17 @@ export const useCompanionCustomizationStore =
 
         getColorId: (connectionId, fallbackColor = null) => {
           const item = get().customizations[connectionId];
-          return item?.colorId || fallbackColor;
+          return item?.colorId !== undefined ? item.colorId : fallbackColor;
+        },
+
+        getSmsEnabled: (connectionId, fallback = true) => {
+          const item = get().customizations[connectionId];
+          return item?.sms_enabled !== undefined ? item.sms_enabled : fallback;
+        },
+
+        getCallEnabled: (connectionId, fallback = true) => {
+          const item = get().customizations[connectionId];
+          return item?.call_enabled !== undefined ? item.call_enabled : fallback;
         },
 
         clearCustomizations: () => set({ customizations: {} }),
