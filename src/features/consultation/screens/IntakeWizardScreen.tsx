@@ -287,30 +287,27 @@ const QUICK_SYMPTOM_SUGGESTIONS = [
   { label: "چکاپ کامل نوزاد و کودک", topicId: "top-11", query: "کودک" },
 ];
 
-const FEATURED_RECOMMENDED_SERVICES = [
+const COMMON_CARE_SERVICES = [
   {
     topicId: "top-2",
     title: "ویزیت آنلاین و فوری پزشک",
-    subtitle: "پزشکان عمومی و متخصص آماده ویزیت، بررسی شرح‌حال و صدور نسخه آنلاین",
-    badge: "شروع در کمتر از ۲ دقیقه",
+    subtitle: "بررسی علائم بالینی، مشاوره و تجویز نسخه آنلاین",
     icon: "Stethoscope",
     accentColor: "#0D9488",
     bgSoft: "#F0FDFA",
   },
   {
     topicId: "top-3",
-    title: "تفسیر هوشمند آزمایش و نظر دوم",
-    subtitle: "تحلیل دقیق برگه آزمایش، سونوگرافی و تصویربرداری توسط متخصص",
-    badge: "پاسخ تخصصی دقیق",
-    icon: "FileSpreadsheet",
+    title: "تفسیر آزمایش و پرونده پزشکی",
+    subtitle: "تحلیل برگه آزمایش و تصویربرداری توسط متخصص",
+    icon: "FlaskConical",
     accentColor: "#2563EB",
     bgSoft: "#EFF6FF",
   },
   {
     topicId: "top-1",
-    title: "مشاوره تخصصی ایمنی دارو",
-    subtitle: "بررسی تداخلات دارویی، دوز مصرفی و عوارض جانبی با دکتر داروساز",
-    badge: "پوشش کامل داروسازی",
+    title: "مشاوره تخصصی ایمنی داروها",
+    subtitle: "بررسی تداخلات و عوارض جانبی با دکتر داروساز",
     icon: "Pill",
     accentColor: "#059669",
     bgSoft: "#ECFDF5",
@@ -318,8 +315,7 @@ const FEATURED_RECOMMENDED_SERVICES = [
   {
     topicId: "top-5",
     title: "پرستاری و تزریقات در محل",
-    subtitle: "اعزام کارشناس پرستاری برای تزریقات، سرم و پانسمان با نسخه معتبر",
-    badge: "اعزام فوری در محل",
+    subtitle: "اعزام کارشناس پرستاری جهت تزریق، سرم و پانسمان",
     icon: "Activity",
     accentColor: "#E11D48",
     bgSoft: "#FFF1F2",
@@ -1027,6 +1023,11 @@ export function IntakeWizardScreen() {
     return computeUserCareRecommendations(casesQuery.data?.items, rawTopics);
   }, [casesQuery.data, rawTopics]);
 
+  const activeCases = useMemo(() => {
+    const items = casesQuery.data?.items ?? [];
+    return items.filter((c: any) => c.status !== "completed" && c.status !== "cancelled");
+  }, [casesQuery.data]);
+
   const hasHistoryRecommendations = useMemo(() => {
     return userRecommendations.some((r) => r.basedOnHistory);
   }, [userRecommendations]);
@@ -1208,7 +1209,7 @@ export function IntakeWizardScreen() {
               </AppText>
             </View>
 
-            {/* Advanced Search Input Bar */}
+            {/* بخش ۱: جست‌وجوی هوشمند (بیان نیاز به زبان طبیعی) */}
             <View style={styles.advancedSearchBar}>
               <Pressable
                 style={({ pressed }) => [
@@ -1228,7 +1229,7 @@ export function IntakeWizardScreen() {
 
               <TextInput
                 style={styles.advancedSearchInput}
-                placeholder="جستجوی علائم، تخصص، آزمایش یا دارو..."
+                placeholder="نیاز سلامت خود را به زبان خودتان بنویسید..."
                 placeholderTextColor={theme.colors.text.tertiary}
                 value={topicSearch}
                 onChangeText={setTopicSearch}
@@ -1248,53 +1249,7 @@ export function IntakeWizardScreen() {
               ) : null}
             </View>
 
-            {/* Quick Symptom / Service Filter Chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.quickChipsScroll}
-            >
-              {QUICK_SYMPTOM_SUGGESTIONS.map((sug, idx) => {
-                const isActive = topicSearch === sug.query || selectedTopicId === sug.topicId;
-                return (
-                  <Pressable
-                    key={idx}
-                    onPress={() => {
-                      setTopicSearch(sug.query);
-                      if (sug.topicId) {
-                        setSelectedTopicId(sug.topicId);
-                      }
-                    }}
-                    style={({ pressed }) => [
-                      styles.quickChip,
-                      {
-                        backgroundColor: isActive
-                          ? theme.colors.action.primarySoft
-                          : theme.colors.background.surface,
-                        borderColor: isActive
-                          ? theme.colors.action.primary
-                          : theme.colors.border.secondary,
-                      },
-                      pressed && { opacity: 0.8 },
-                    ]}
-                  >
-                    <AppText
-                      variant="captionSm"
-                      weight={isActive ? "bold" : "regular"}
-                      style={{
-                        color: isActive
-                          ? theme.colors.action.primary
-                          : theme.colors.text.primary,
-                      }}
-                    >
-                      {sug.label}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Dynamic Intent Resolution Banner when searching */}
+            {/* کارت تطابق هوشمند و مدیریت ابهام (Ambiguity & Intent Resolution) */}
             {searchIntentResult ? (
               <Card
                 variant="flat"
@@ -1318,7 +1273,7 @@ export function IntakeWizardScreen() {
                       style={{ color: theme.colors.action.primary }}
                       align="right"
                     >
-                      پیشنهاد هوشمند یارا:
+                      نیاز شما احتمالاً این است:
                     </AppText>
                     <AppText variant="bodyMd" weight="bold" align="right" color="primary">
                       {searchIntentResult.primaryIntent.title}
@@ -1326,7 +1281,7 @@ export function IntakeWizardScreen() {
                   </View>
                 </View>
 
-                <AppText variant="captionSm" color="secondary" align="right" style={{ marginTop: 4 }}>
+                <AppText variant="captionSm" color="secondary" align="right" style={{ marginTop: 4, lineHeight: 20 }}>
                   {searchIntentResult.primaryIntent.description}
                 </AppText>
 
@@ -1343,13 +1298,136 @@ export function IntakeWizardScreen() {
                     style={{ marginTop: 8 }}
                   />
                 ) : null}
+
+                {/* مدیریت ابهام / گزینه‌های جانشین هوشمند */}
+                {searchIntentResult.alternatives && searchIntentResult.alternatives.length > 0 ? (
+                  <View style={styles.intentAlternativesWrap}>
+                    <AppText variant="captionSm" weight="bold" color="secondary" align="right">
+                      یا شاید منظورتان این باشد:
+                    </AppText>
+                    <View style={{ gap: 6, marginTop: 4 }}>
+                      {searchIntentResult.alternatives.map((alt, idx) => (
+                        <Pressable
+                          key={idx}
+                          onPress={() => {
+                            if (alt.topicId) {
+                              setSelectedTopicId(alt.topicId);
+                            }
+                          }}
+                          style={({ pressed }) => [
+                            styles.intentAltItem,
+                            pressed && { opacity: 0.8 },
+                          ]}
+                        >
+                          <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
+                          <View style={{ flex: 1 }}>
+                            <AppText variant="captionSm" weight="bold" color="primary" align="right">
+                              {alt.title}
+                            </AppText>
+                            {alt.description ? (
+                              <AppText variant="captionSm" color="secondary" align="right" numberOfLines={1}>
+                                {alt.description}
+                              </AppText>
+                            ) : null}
+                          </View>
+                          <View style={styles.altDot} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
               </Card>
             ) : null}
 
-            {/* Horizontal Categories Scroll (RTL & Transcarent Inspired) */}
+            {/* بخش ۴: درخواست‌های من (در صورت وجود پرونده‌های فعال) */}
+            {activeCases.length > 0 ? (
+              <Card variant="flat" padding="md" style={styles.activeCasesCard}>
+                <View style={styles.activeCasesRow}>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, flex: 1 }}>
+                    <View style={styles.activeCasesIconBadge}>
+                      <AppIcon name="Clock" size={18} color={theme.colors.action.primary} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                        درخواست‌های فعال شما
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        {`شما ${toPersianDigits(activeCases.length)} درخواست مشاوره در حال پیگیری دارید.`}
+                      </AppText>
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={() => navigationRef.navigate(Routes.Consultation.Cases)}
+                    style={styles.activeCasesLink}
+                  >
+                    <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+                      مشاهده
+                    </AppText>
+                    <AppIcon name="ChevronLeft" size={16} color={theme.colors.action.primary} />
+                  </Pressable>
+                </View>
+              </Card>
+            ) : null}
+
+            {/* بخش ۲: خدمات پرکاربرد (کارت‌های جمع‌وجور و تمیز با تیتر و آیکون در یک خط) */}
             <View style={styles.sectionHeaderRow}>
               <AppText variant="labelLg" weight="bold" align="right" color="primary">
-                دسته‌بندی موضوعات سلامت
+                خدمات پرکاربرد
+              </AppText>
+            </View>
+
+            <View style={styles.compactServicesGrid}>
+              {COMMON_CARE_SERVICES.map((svc) => {
+                const isSel = selectedTopicId === svc.topicId;
+
+                return (
+                  <Pressable
+                    key={svc.topicId}
+                    onPress={() => setSelectedTopicId(isSel ? null : svc.topicId)}
+                    style={({ pressed }) => [
+                      styles.compactServiceCard,
+                      {
+                        backgroundColor: isSel
+                          ? theme.colors.action.primarySoft
+                          : theme.colors.background.surface,
+                        borderColor: isSel
+                          ? svc.accentColor
+                          : theme.colors.border.secondary,
+                      },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={styles.compactServiceRow}>
+                      <View style={[styles.compactIconCircle, { backgroundColor: svc.bgSoft }]}>
+                        <AppIcon
+                          name={svc.icon as any}
+                          size={22}
+                          color={svc.accentColor}
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <AppText variant="bodyMd" weight="bold" align="right" color="primary">
+                          {svc.title}
+                        </AppText>
+                        <AppText variant="captionSm" color="secondary" align="right" numberOfLines={1}>
+                          {svc.subtitle}
+                        </AppText>
+                      </View>
+                      <AppIcon
+                        name={isSel ? "CheckCircle2" : "ChevronLeft"}
+                        size={18}
+                        color={isSel ? svc.accentColor : theme.colors.text.tertiary}
+                      />
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* بخش ۳: دسته‌بندی خدمات (مرور ۹ خانواده خدمت در اسلایدر افقی RTL) */}
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="labelLg" weight="bold" align="right" color="primary">
+                دسته‌بندی خدمات
               </AppText>
             </View>
 
@@ -1427,164 +1505,6 @@ export function IntakeWizardScreen() {
                 );
               })}
             </ScrollView>
-
-            {/* Intelligent Care Continuation & Personalized Recommendations */}
-            <View style={styles.sectionHeaderRow}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
-                <AppText variant="labelLg" weight="bold" align="right" color="primary">
-                  {hasHistoryRecommendations
-                    ? "پیشنهاد بر اساس سوابق مراقبت شما"
-                    : "خدمات برگزیده و فوری"}
-                </AppText>
-                <AppIcon
-                  name={hasHistoryRecommendations ? "History" : "Sparkles"}
-                  size={18}
-                  color={theme.colors.action.primary}
-                />
-              </View>
-              <View
-                style={[
-                  styles.featuredBadge,
-                  hasHistoryRecommendations && { backgroundColor: theme.colors.action.primarySoft },
-                ]}
-              >
-                <AppText
-                  variant="captionSm"
-                  weight="bold"
-                  style={{ color: theme.colors.action.primary }}
-                >
-                  {hasHistoryRecommendations ? "شخصی‌سازی‌شده" : "پیشنهاد یارا"}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.featuredGrid}>
-              {userRecommendations.map((rec) => {
-                const isSel = selectedTopicId === rec.topicId;
-                const matchingTopic = rawTopics.find((t) => t.topic_id === rec.topicId);
-
-                return (
-                  <Pressable
-                    key={rec.id}
-                    onPress={() => setSelectedTopicId(isSel ? null : rec.topicId)}
-                    style={({ pressed }) => [
-                      styles.featuredCard,
-                      {
-                        backgroundColor: theme.colors.background.surface,
-                        borderColor: isSel
-                          ? rec.accentColor
-                          : theme.colors.border.secondary,
-                      },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    {/* Top row with rationale badge and info icon */}
-                    <View style={styles.featuredCardTopRow}>
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          if (matchingTopic) setDetailModalTopic(matchingTopic);
-                        }}
-                        style={styles.featuredInfoBtn}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityLabel={`اطلاعات بیشتر درباره ${rec.title}`}
-                      >
-                        <AppIcon name="Info" size={16} color={theme.colors.text.tertiary} />
-                      </Pressable>
-
-                      <View
-                        style={[
-                          styles.featuredIconWrap,
-                          { backgroundColor: rec.bgSoft },
-                        ]}
-                      >
-                        <AppIcon
-                          name={rec.icon as any}
-                          size={24}
-                          color={rec.accentColor}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Title & Subtitle */}
-                    <View style={{ gap: 4 }}>
-                      <AppText variant="bodyMd" weight="bold" align="right" color="primary">
-                        {rec.title}
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary" align="right" numberOfLines={2}>
-                        {rec.subtitle}
-                      </AppText>
-                    </View>
-
-                    {/* Bottom rationale / badge row */}
-                    <View style={styles.featuredCardBottomRow}>
-                      <View style={[styles.featuredTagPill, { backgroundColor: rec.bgSoft, maxWidth: "85%" }]}>
-                        <View style={[styles.featuredGreenDot, { backgroundColor: rec.accentColor }]} />
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{ color: rec.accentColor }}
-                          numberOfLines={1}
-                        >
-                          {rec.rationale}
-                        </AppText>
-                      </View>
-                      <AppIcon
-                        name="ChevronLeft"
-                        size={16}
-                        color={isSel ? rec.accentColor : theme.colors.text.tertiary}
-                      />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Prominent Fallback Chip */}
-            <Pressable
-              onPress={() => setSelectedTopicId(null)}
-              style={({ pressed }) => [
-                styles.topicSelectCard,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor:
-                    selectedTopicId === null
-                      ? theme.colors.action.primary
-                      : theme.colors.border.secondary,
-                  borderWidth: selectedTopicId === null ? 2 : 1,
-                  ...theme.shadows.xs,
-                },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={styles.topicCardRow}>
-                <View
-                  style={[
-                    styles.topicIconWrap,
-                    {
-                      backgroundColor:
-                        selectedTopicId === null
-                          ? theme.colors.action.primarySoft
-                          : theme.colors.background.secondary,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="HelpCircle"
-                    size={22}
-                    color={theme.colors.action.primary}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="bodySm" weight="bold" align="right">
-                    مطمئن نیستم / موضوع من در این فهرست نیست
-                  </AppText>
-                  <AppText variant="captionSm" color="secondary" align="right">
-                    ادامه مسیر با راهنمایی عمومی و ارزیابی ایمن
-                  </AppText>
-                </View>
-              </View>
-            </Pressable>
 
             {/* Contextual Clinical Scope / Guidance Card */}
             {selectedTopicId && selectedTopic ? (
@@ -2855,10 +2775,7 @@ export function IntakeWizardScreen() {
           onPress={() => setDetailModalTopic(null)}
         >
           <Pressable
-            style={[
-              styles.modalSheetContainer,
-              { paddingBottom: Math.max(insets.bottom, 16) },
-            ]}
+            style={styles.modalSheetContainer}
             onPress={(e) => e.stopPropagation()}
           >
             {detailModalTopic ? (() => {
@@ -2929,19 +2846,16 @@ export function IntakeWizardScreen() {
 
                     {/* Common Applications */}
                     <View style={styles.modalSection}>
-                      <View style={styles.modalSectionHeader}>
-                        <AppText variant="labelMd" weight="bold" align="right" color="primary">
-                          کاربردها و موارد مناسب:
-                        </AppText>
-                        <AppIcon name="CheckCircle2" size={18} color={conf.color} />
-                      </View>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                        کاربردها و موارد مناسب:
+                      </AppText>
                       <View style={{ gap: 8 }}>
                         {conf.applications.map((app, idx) => (
                           <View key={idx} style={styles.modalBulletRow}>
-                            <AppText variant="captionMd" color="secondary" align="right" style={{ flex: 1 }}>
+                            <View style={[styles.bulletDot, { backgroundColor: conf.color }]} />
+                            <AppText variant="bodySm" color="secondary" align="right" style={styles.modalBulletText}>
                               {app}
                             </AppText>
-                            <View style={[styles.bulletDot, { backgroundColor: conf.color }]} />
                           </View>
                         ))}
                       </View>
@@ -2949,16 +2863,13 @@ export function IntakeWizardScreen() {
 
                     {/* Sample Questions */}
                     <View style={styles.modalSection}>
-                      <View style={styles.modalSectionHeader}>
-                        <AppText variant="labelMd" weight="bold" align="right" color="primary">
-                          نمونه پرسش‌ها و موضوعات قابل طرح:
-                        </AppText>
-                        <AppIcon name="HelpCircle" size={18} color={conf.color} />
-                      </View>
-                      <View style={{ gap: 6 }}>
+                      <AppText variant="labelMd" weight="bold" align="right" color="primary">
+                        نمونه پرسش‌ها و موضوعات قابل طرح:
+                      </AppText>
+                      <View style={{ gap: 8 }}>
                         {conf.sampleQuestions.map((q, idx) => (
                           <View key={idx} style={styles.modalQuestionCard}>
-                            <AppText variant="captionSm" color="primary" align="right">
+                            <AppText variant="bodySm" color="primary" align="right" style={{ lineHeight: 22 }}>
                               {`«${q}»`}
                             </AppText>
                           </View>
@@ -2984,9 +2895,9 @@ export function IntakeWizardScreen() {
                   </ScrollView>
 
                   {/* Fixed Safe Bottom Action Button */}
-                  <View style={styles.modalFooterFixed}>
+                  <View style={[styles.modalFooterFixed, { paddingBottom: Math.max(insets.bottom, 12) }]}>
                     <Button
-                      title={`انتخاب «${detailModalTopic.name_fa}» و ادامه`}
+                      title="ادامه فرآیند"
                       variant="primary"
                       size="lg"
                       onPress={() => {
@@ -3325,15 +3236,79 @@ function makeStyles(theme: AppTheme) {
     searchClearBtn: {
       padding: 6,
     },
-    quickChipsScroll: {
-      gap: 8,
-      paddingVertical: 2,
-    },
-    quickChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 100,
+    activeCasesCard: {
+      borderRadius: 16,
+      backgroundColor: theme.colors.background.surface,
+      borderColor: theme.colors.border.secondary,
       borderWidth: 1,
+      ...theme.shadows.xs,
+    },
+    activeCasesRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    activeCasesIconBadge: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    activeCasesLink: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      padding: 4,
+    },
+    compactServicesGrid: {
+      gap: 10,
+    },
+    compactServiceCard: {
+      borderRadius: 16,
+      borderWidth: 1.5,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      ...theme.shadows.xs,
+    },
+    compactServiceRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    compactIconCircle: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    intentAlternativesWrap: {
+      marginTop: 8,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(0,0,0,0.06)",
+    },
+    intentAltItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 8,
+      borderRadius: 10,
+      backgroundColor: theme.colors.background.surface,
+    },
+    altDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.colors.action.primary,
+    },
+    modalBulletText: {
+      flex: 1,
+      textAlign: "right",
+      lineHeight: 22,
     },
     intentCard: {
       borderRadius: 16,
