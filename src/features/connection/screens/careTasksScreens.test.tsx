@@ -218,4 +218,21 @@ describe("CareTaskCreateScreen", () => {
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect((mockCreate.mock.calls[0][0] as { priority: string }).priority).toBe("urgent");
   });
+
+  it("selects appointment category and submits with appointment task_type", async () => {
+    mockCreate.mockResolvedValue(task({ task_type: "appointment" } as any));
+    renderWithQuery(<CareTaskCreateScreen />);
+
+    // Click on appointment category chip
+    await waitFor(() => expect(screen.getByText("قرارهای ملاقات و بالینی")).toBeTruthy());
+    fireEvent.press(screen.getByText("قرارهای ملاقات و بالینی"));
+
+    fireEvent.changeText(screen.getByLabelText(/عنوان وظیفه/), "ویزیت دکتر قلب");
+    fireEvent.press(screen.getByText("ساخت وظیفه"));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    const body = mockCreate.mock.calls[0][0] as { task_type: string; title: string };
+    expect(body.task_type).toBe("appointment");
+    expect(body.title).toBe("ویزیت دکتر قلب");
+  });
 });
