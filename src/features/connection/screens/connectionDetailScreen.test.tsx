@@ -92,12 +92,12 @@ beforeEach(() => {
 });
 
 describe("ConnectionDetailScreen", () => {
-  it("identity shows the name and an info role badge, no subtitle", async () => {
+  it("identity shows the name without role badge or extra subtitle", async () => {
     mockGet.mockResolvedValue(connection());
     renderDetail();
 
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
-    expect(screen.getByText("مراقب")).toBeTruthy();
+    expect(screen.queryByText("مراقب")).toBeNull();
     expect(screen.queryByText(/همراه درمان شما/)).toBeNull();
     expect(screen.getByText("دسترسی این همراه فعال است")).toBeTruthy();
     expect(screen.getByText("بدون انقضا (دائمی)")).toBeTruthy();
@@ -132,14 +132,16 @@ describe("ConnectionDetailScreen", () => {
     });
   });
 
-  it("expiry shows a remaining-days chip; near expiry warns", async () => {
+  it("near expiry warns with dynamic status banner", async () => {
     mockGet.mockResolvedValue(
       connection({ expires_at: new Date(Date.now() + 5 * DAY).toISOString() }),
     );
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("۵ روز مانده")).toBeTruthy());
-    expect(screen.getByText("دسترسی این همراه به‌زودی به پایان می‌رسد")).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByText("دسترسی این همراه به‌زودی به پایان می‌رسد")).toBeTruthy(),
+    );
+    expect(screen.queryByText("۵ روز مانده")).toBeNull();
     expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
   });
 

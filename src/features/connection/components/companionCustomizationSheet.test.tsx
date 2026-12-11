@@ -59,6 +59,9 @@ describe("CompanionCustomizationSheet", () => {
       onClose,
     });
 
+    // Tap on the alias row to open editing
+    fireEvent.press(screen.getByLabelText("ویرایش نام مستعار"));
+
     const input = screen.getByPlaceholderText("مثال: مادر، همسر، پرستار شیفت");
     fireEvent.changeText(input, "مادر");
 
