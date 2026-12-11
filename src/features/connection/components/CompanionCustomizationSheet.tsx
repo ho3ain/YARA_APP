@@ -1,13 +1,11 @@
 /**
  * CompanionCustomizationSheet — Bottom sheet for editing companion nickname (alias)
- * and theme appearance color, styled identically to the medication appearance sheet.
+ * and theme appearance color, with text action buttons and clean RTL layout.
  */
 
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
 import { Input } from "@/src/components/ui/Input";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -18,7 +16,6 @@ import {
   medicationAppearanceColor,
   medicationAppearanceFill,
 } from "@/src/features/treatment/utils/medicationAppearance";
-import { medicationAppearanceSurface } from "@/src/constants/medicationAppearanceColors";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 import { useUpdateConnectionCustomization } from "../hooks/useConnections";
 
@@ -100,6 +97,13 @@ export function CompanionCustomizationSheet({
       style={styles.sheet}
     >
       <View style={styles.content}>
+        {/* Top Sheet Header */}
+        <AppText variant="headingSm" weight="bold" align="center" style={styles.sheetTitle}>
+          شخصی‌سازی همراه
+        </AppText>
+
+        <Spacer size={8} />
+
         {/* Header Preview */}
         <View style={styles.previewContainer}>
           <View style={[styles.avatarPreview, { backgroundColor: previewBg }]}>
@@ -107,24 +111,26 @@ export function CompanionCustomizationSheet({
               {initials || "هم"}
             </AppText>
           </View>
-          <Spacer size={12} />
-          <AppText variant="headingSm" weight="bold" align="center">
+          <Spacer size={10} />
+          <AppText variant="bodyMd" weight="bold" align="center">
             {displayName}
           </AppText>
-          <AppText variant="captionSm" color="secondary" align="center">
-            {originalName !== displayName ? `نام اصلی حساب: ${originalName}` : "شخصی‌سازی نام و رنگ تم همراه"}
-          </AppText>
+          {originalName !== displayName ? (
+            <AppText variant="captionSm" color="secondary" align="center">
+              نام حساب: {originalName}
+            </AppText>
+          ) : null}
         </View>
 
         <Spacer size={16} />
 
         {/* Alias Input */}
         <Input
-          label="نام مستعار همراه (اختیاری)"
+          label="نام مستعار"
           placeholder="مثال: مادر، همسر، پرستار شیفت"
           value={alias}
           onChangeText={setAlias}
-          leftIcon="UserCheck"
+          labelStyle={styles.rightLabel}
           helperText="این نام فقط در گوشی شما نمایش داده می‌شود و برای شناخت آسان‌تر است."
         />
 
@@ -132,21 +138,9 @@ export function CompanionCustomizationSheet({
 
         {/* Color Palette Header */}
         <View style={styles.colorHeader}>
-          <AppText variant="labelLg" weight="bold">
-            رنگ تم همراه
+          <AppText variant="labelLg" weight="bold" align="right">
+            رنگ تم
           </AppText>
-          {selectedColor ? (
-            <Pressable
-              onPress={() => setSelectedColor(null)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="بازگشت به رنگ پیش‌فرض"
-            >
-              <AppText variant="captionMd" style={{ color: theme.colors.action.primaryDark }}>
-                پیش‌فرض
-              </AppText>
-            </Pressable>
-          ) : null}
         </View>
 
         <Spacer size={12} />
@@ -189,23 +183,45 @@ export function CompanionCustomizationSheet({
           })}
         </View>
 
-        <Spacer size={28} />
+        <Spacer size={24} />
 
-        {/* Action Buttons */}
-        <View style={styles.actions}>
-          <Button
-            title="ذخیره تغییرات"
-            variant="primary"
-            fullWidth
+        {/* Action Buttons: Text buttons located at bottom right */}
+        <View style={styles.textActionsRow}>
+          <Pressable
             onPress={handleSave}
-          />
-          <Spacer size={10} />
-          <Button
-            title="انصراف"
-            variant="outline"
-            fullWidth
+            accessibilityRole="button"
+            accessibilityLabel="ذخیره"
+            style={({ pressed }) => [
+              styles.dialogTextButton,
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <AppText
+              variant="labelLg"
+              weight="bold"
+              style={{ color: theme.colors.action.primaryDark }}
+            >
+              ذخیره
+            </AppText>
+          </Pressable>
+          <Spacer size={16} horizontal />
+          <Pressable
             onPress={onClose}
-          />
+            accessibilityRole="button"
+            accessibilityLabel="انصراف"
+            style={({ pressed }) => [
+              styles.dialogTextButton,
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <AppText
+              variant="labelLg"
+              weight="medium"
+              style={{ color: theme.colors.text.secondary }}
+            >
+              انصراف
+            </AppText>
+          </Pressable>
         </View>
       </View>
     </Sheet>
@@ -219,26 +235,33 @@ function makeStyles(theme: AppTheme) {
     },
     content: {
       paddingHorizontal: theme.spacing[16],
-      paddingTop: theme.spacing[8],
+      paddingTop: theme.spacing[4],
       paddingBottom: theme.spacing[16],
+    },
+    sheetTitle: {
+      paddingVertical: theme.spacing.xs,
+    },
+    rightLabel: {
+      textAlign: "right",
     },
     previewContainer: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing[12],
+      paddingVertical: theme.spacing[8],
     },
     avatarPreview: {
-      width: 72,
-      height: 72,
+      width: 68,
+      height: 68,
       borderRadius: theme.radius.full,
       alignItems: "center",
       justifyContent: "center",
       ...theme.shadows.sm,
     },
     colorHeader: {
-      flexDirection: "row-reverse",
+      direction: "rtl",
+      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
+      justifyContent: "flex-start",
     },
     colorGrid: {
       direction: "ltr",
@@ -264,8 +287,19 @@ function makeStyles(theme: AppTheme) {
       height: 26,
       borderRadius: theme.radius.full,
     },
-    actions: {
-      marginTop: theme.spacing[8],
+    textActionsRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-start",
+      paddingTop: theme.spacing.xs,
+    },
+    dialogTextButton: {
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xs,
+      minHeight: 36,
+      justifyContent: "center",
+      alignItems: "center",
     },
   });
 }

@@ -2,13 +2,11 @@
  * ConnectionDetailScreen — جزئیات همراه درمان (Care Circle), finalized.
  *
  * One relationship from the patient's perspective:
- *  1. Identity box with customizable avatar color & nickname (alias) edit sheet.
- *  2. Access status box: white text with full semantic background, larger icon,
- *     dedicated remaining days sub-box, and flush-attached dynamic colored extension button.
- *  3. Operations list styled like Profile Screen menu rows (icon chip right, chevron left).
- *  4. Clean privacy container with link to Yara's data protection policies.
- *  5. Management area with flipped RTL switch layout and AI Voice Call / SMS escalation alerts.
- *  6. Redesigned Extend Access dialog with minimal dropdown duration picker and text buttons.
+ *  1. Identity box with dynamic theme color background & nickname edit sheet.
+ *  2. Access status box: flush-attached centered semantic header, Jalali start & end dates.
+ *  3. Operations list: Care Tasks, Care Handovers, Edit Permissions, Activity Log.
+ *  4. Notifications management with flipped RTL switch.
+ *  5. Revoke action & redesigned minimal extend access dialog.
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -70,7 +68,7 @@ function SectionTitle({ children }: { children: string }) {
       color="tertiary"
       align="right"
       accessibilityRole="header"
-      style={{ marginBottom: theme.spacing[12], marginTop: theme.spacing[24] }}
+      style={{ marginBottom: theme.spacing[12], marginTop: theme.spacing[20] }}
     >
       {children}
     </AppText>
@@ -137,7 +135,6 @@ export function ConnectionDetailScreen() {
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendDropdownOpen, setExtendDropdownOpen] = useState(false);
   const [customizationOpen, setCustomizationOpen] = useState(false);
-  const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [extendDays, setExtendDays] = useState<number>(30);
   const [nowMs] = useState(() => Date.now());
 
@@ -185,14 +182,18 @@ export function ConnectionDetailScreen() {
       ? `${nameParts[0].slice(0, 1)}${nameParts[nameParts.length - 1].slice(0, 1)}`
       : (nameParts[0]?.slice(0, 1) ?? "");
 
-  const avatarBg = colorId
+  // Box background adapts dynamically to the chosen theme color
+  const boxBg = colorId
     ? medicationAppearanceColor(theme, colorId)
+    : theme.colors.action.primarySoft;
+  const avatarBg = colorId
+    ? medicationAppearanceFill(theme, colorId)
     : theme.colors.background.surface;
   const avatarTextColor = colorId
-    ? medicationAppearanceFill(theme, colorId)
+    ? "#FFFFFF"
     : theme.colors.action.primaryDark;
 
-  // Semantic status banner mapping (white text + semantic solid background)
+  // Semantic status banner mapping (white text + flush centered header)
   const band = isRevoked
     ? {
         bg: theme.colors.status.error,
@@ -264,8 +265,8 @@ export function ConnectionDetailScreen() {
           </>
         ) : null}
 
-        {/* 1. Identity section with customizable avatar & nickname */}
-        <View style={styles.identityRow}>
+        {/* 1. Identity section with dynamic theme color background & edit nickname */}
+        <View style={[styles.identityRow, { backgroundColor: boxBg }]}>
           <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
             <AppText variant="headingLg" weight="bold" style={{ color: avatarTextColor }}>
               {initials || "—"}
@@ -285,9 +286,11 @@ export function ConnectionDetailScreen() {
                 <AppIcon name="Edit3" size={14} color={theme.colors.action.primaryDark} />
               </Pressable>
             </View>
-            <AppText variant="captionSm" color="secondary" align="right">
-              {originalName !== displayName ? `نام واقعی: ${originalName}` : "عضو حلقه مراقبت یارای شما"}
-            </AppText>
+            {originalName !== displayName ? (
+              <AppText variant="captionSm" color="secondary" align="right" numberOfLines={1}>
+                نام حساب: {originalName}
+              </AppText>
+            ) : null}
           </View>
           <View style={styles.typeBadge}>
             <AppIcon name="Shield" size={12} color={theme.colors.text.inverse} />
@@ -297,35 +300,40 @@ export function ConnectionDetailScreen() {
           </View>
         </View>
 
-        <Spacer size={20} />
+        <Spacer size={16} />
 
-        {/* 2. Access status box (semantic solid header + remaining days) */}
+        {/* 2. Access status box (centered flush header, Jalali start & end dates) */}
         <Card variant="elevated" style={styles.statusCard}>
           <View style={[styles.statusBand, { backgroundColor: band.bg }]}>
-            <AppIcon name={band.icon} size={22} color={band.fg} />
-            <AppText variant="bodyMd" weight="bold" style={{ color: band.fg, flex: 1 }}>
+            <AppIcon name={band.icon} size={18} color={band.fg} />
+            <AppText variant="labelMd" weight="bold" align="center" style={{ color: band.fg }}>
               {band.text}
             </AppText>
           </View>
 
           <View style={styles.statusBody}>
+            {/* Start Date */}
+            <View style={styles.kvRow}>
+              <AppText variant="bodySm" color="secondary">تاریخ شروع دسترسی</AppText>
+              <AppText variant="bodySm" weight="medium">{jalaliLabel(connection.created_at)}</AppText>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* End Date / Expiry */}
             {isActive ? (
               connection.expires_at ? (
-                <View style={styles.remainingDaysBox}>
-                  <View style={styles.remainingDaysHeader}>
-                    <View style={styles.daysBadge}>
-                      <AppText variant="labelLg" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-                        {toPersianDigits(String(daysLeft ?? 0))} روز مانده
-                      </AppText>
-                    </View>
-                    <View style={styles.remainingDaysTexts}>
-                      <AppText variant="bodySm" weight="bold" align="right">
-                        اعتبار تا {jalaliLabel(connection.expires_at)}
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary" align="right">
-                        شروع دسترسی از {jalaliLabel(connection.created_at)}
-                      </AppText>
-                    </View>
+                <View style={styles.kvRow}>
+                  <AppText variant="bodySm" color="secondary">تاریخ پایان دسترسی</AppText>
+                  <View style={styles.kvValue}>
+                    <AppText variant="bodySm" weight="bold">{jalaliLabel(connection.expires_at)}</AppText>
+                    {daysLeft !== null ? (
+                      <View style={styles.daysBadge}>
+                        <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                          {toPersianDigits(String(daysLeft))} روز مانده
+                        </AppText>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               ) : (
@@ -335,17 +343,15 @@ export function ConnectionDetailScreen() {
                 </View>
               )
             ) : (
-              <View style={styles.inactiveDateBox}>
-                <View style={styles.kvRow}>
-                  <AppText variant="bodySm" color="secondary">تاریخ پایان</AppText>
-                  <AppText variant="bodySm" weight="bold">
-                    {connection.revoked_at
-                      ? jalaliLabel(connection.revoked_at)
-                      : connection.expires_at
-                        ? jalaliLabel(connection.expires_at)
-                        : "—"}
-                  </AppText>
-                </View>
+              <View style={styles.kvRow}>
+                <AppText variant="bodySm" color="secondary">تاریخ پایان دسترسی</AppText>
+                <AppText variant="bodySm" weight="bold">
+                  {connection.revoked_at
+                    ? jalaliLabel(connection.revoked_at)
+                    : connection.expires_at
+                      ? jalaliLabel(connection.expires_at)
+                      : "—"}
+                </AppText>
               </View>
             )}
           </View>
@@ -391,6 +397,13 @@ export function ConnectionDetailScreen() {
               />
               <View style={styles.rowDivider} />
               <ProfileStyleOperationRow
+                icon="Repeat"
+                title="انتقال مسئولیت"
+                subtitle="تحویل شیفت و سپردن مراقبت به همراه دیگر"
+                onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
+              />
+              <View style={styles.rowDivider} />
+              <ProfileStyleOperationRow
                 icon="Shield"
                 title="مشاهده و ویرایش دسترسی‌ها"
                 subtitle="تعیین مجوزهای مشاهده پرونده، داروها و گزارش‌ها"
@@ -416,34 +429,7 @@ export function ConnectionDetailScreen() {
           />
         </Card>
 
-        {/* 4. Privacy and Data Security Section */}
-        <SectionTitle>امنیت و حریم خصوصی</SectionTitle>
-        <Card variant="flat" style={styles.privacyCard}>
-          <View style={styles.privacyHead}>
-            <AppIcon name="Lock" size={20} color={theme.colors.action.primaryDark} />
-            <AppText variant="bodyMd" weight="bold" align="right" style={styles.privacyTitle}>
-              اطلاعات شما محافظت‌شده است
-            </AppText>
-          </View>
-          <AppText variant="bodySm" color="secondary" align="right" style={styles.privacyBody}>
-            این همراه تنها به اطلاعاتی که شما در بخش دسترسی‌ها تأیید کرده‌اید دسترسی دارد. دسترسی‌ها در هر زمان
-            قابل ویرایش یا لغو آنی هستند.
-          </AppText>
-          <Spacer size={8} />
-          <Pressable
-            onPress={() => setPrivacyPolicyOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="مطالعه قوانین حریم خصوصی و امنیت یارا"
-            style={styles.privacyTextButton}
-          >
-            <AppText variant="labelMd" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-              مشاهده منشور حفاظت از داده‌های یارا
-            </AppText>
-            <AppIcon name="ChevronLeft" size={16} color={theme.colors.action.primaryDark} />
-          </Pressable>
-        </Card>
-
-        {/* 5. Notifications & Alerts Management */}
+        {/* 4. Notifications Management */}
         {isActive ? (
           <>
             <SectionTitle>تنظیمات اعلان‌ها</SectionTitle>
@@ -473,7 +459,7 @@ export function ConnectionDetailScreen() {
           </>
         ) : null}
 
-        {/* 6. Revoke Action Button */}
+        {/* 5. Revoke Action Button */}
         {isActive ? (
           <Pressable
             onPress={() => setRevokeOpen(true)}
@@ -495,21 +481,6 @@ export function ConnectionDetailScreen() {
         originalName={originalName}
         onClose={() => setCustomizationOpen(false)}
       />
-
-      {/* Privacy Policy Dialog */}
-      <Dialog visible={privacyPolicyOpen} onClose={() => setPrivacyPolicyOpen(false)} title="حفاظت از داده‌ها در یارا">
-        <View style={styles.dialogContent}>
-          <AppText variant="bodyMd" align="right" style={{ lineHeight: 24 }}>
-            در سامانه سلامت یارا، داده‌های پزشکی و درمانی شما با بالاترین استانداردهای رمزنگاری نگهداری می‌شوند.{"\n\n"}
-            • هیچ‌کس بدون مجوز صریح شما اجازه ورود به پرونده‌تان را ندارد.{"\n"}
-            • همراهان درمان فقط مواردی را که اجازه داده‌اید (داروها، اندازه‌گیری‌ها و…) مشاهده می‌کنند.{"\n"}
-            • تمام دسترسی‌ها در تاریخچه ثبت شده و امکان مشاهده دارد.{"\n"}
-            • لغو دسترسی به صورت بلادرنگ و برگشت‌ناپذیر اعمال می‌شود.
-          </AppText>
-          <Spacer size={16} />
-          <Button title="متوجه شدم" variant="primary" onPress={() => setPrivacyPolicyOpen(false)} fullWidth />
-        </View>
-      </Dialog>
 
       {/* Revoke confirmation Dialog */}
       <Dialog visible={revokeOpen} onClose={() => setRevokeOpen(false)} title="لغو دسترسی">
@@ -676,7 +647,6 @@ const makeStyles = (theme: AppTheme) =>
       flexDirection: "row",
       alignItems: "center",
       gap: theme.spacing[12],
-      backgroundColor: theme.colors.action.primarySoft,
       borderRadius: theme.radius.xl,
       padding: theme.spacing[16],
     },
@@ -723,53 +693,42 @@ const makeStyles = (theme: AppTheme) =>
     statusCard: {
       overflow: "hidden",
       borderRadius: theme.radius.xl,
+      padding: 0,
     },
     statusBand: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      justifyContent: "center",
+      gap: theme.spacing.xs,
       paddingHorizontal: theme.spacing[16],
-      paddingVertical: theme.spacing[14],
+      paddingVertical: theme.spacing[10],
+      margin: 0,
     },
     statusBody: {
       padding: theme.spacing[16],
-    },
-    remainingDaysBox: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing[14],
       gap: theme.spacing[10],
     },
-    remainingDaysHeader: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing[12],
-    },
-    daysBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderRadius: theme.radius.lg,
-      paddingHorizontal: theme.spacing[14],
-      paddingVertical: theme.spacing[8],
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    remainingDaysTexts: {
-      flex: 1,
-      gap: 2,
-    },
-    inactiveDateBox: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.md,
-      padding: theme.spacing[12],
-      gap: theme.spacing[6],
+    divider: {
+      height: 1,
+      backgroundColor: theme.colors.border.secondary,
     },
     kvRow: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+    },
+    kvValue: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    daysBadge: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
     },
     flushExtendButton: {
       direction: "rtl",
@@ -818,33 +777,6 @@ const makeStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.border.secondary,
       marginHorizontal: theme.spacing[16],
     },
-    privacyCard: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderWidth: 0,
-      borderRadius: theme.radius.xl,
-      padding: theme.spacing[18],
-    },
-    privacyHead: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    privacyTitle: {
-      flex: 1,
-    },
-    privacyBody: {
-      marginTop: theme.spacing.sm,
-      lineHeight: 24,
-    },
-    privacyTextButton: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: theme.spacing.xxs,
-      paddingVertical: theme.spacing.xs,
-    },
     managementCard: {
       borderRadius: theme.radius.xl,
     },
@@ -861,8 +793,8 @@ const makeStyles = (theme: AppTheme) =>
     },
     revokeTextButton: {
       alignItems: "center",
-      marginTop: theme.spacing[24],
-      paddingVertical: theme.spacing[16],
+      marginTop: theme.spacing[20],
+      paddingVertical: theme.spacing[14],
       minHeight: theme.accessibility.touchTarget,
       justifyContent: "center",
     },

@@ -115,6 +115,13 @@ describe("ConnectionDetailScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EditPermissions, {
       connectionId: "conn-1",
     });
+    fireEvent.press(screen.getByText("وظایف مراقبت"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks, {
+      connectionId: "conn-1",
+      patientId: "p-3",
+    });
+    fireEvent.press(screen.getByText("انتقال مسئولیت"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Handovers);
     fireEvent.press(screen.getByText("تاریخچهٔ رابطه و دسترسی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Activity, {
       connectionId: "conn-1",
