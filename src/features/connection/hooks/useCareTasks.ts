@@ -6,6 +6,9 @@
  * relationships, and a 403 here means the relationship or permission is gone
  * (the screens render that as an explicit ended/denied state, not an error
  * toast).
+ *
+ * Integrated with offline persistent caching via useCareTasksOfflineStore
+ * for instant render without multi-stage loading spinners.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,17 +18,44 @@ import type {
   CreateCareTaskBody,
   ListCareTasksParams,
 } from "@/src/lib/api/endpoints/careTasks";
+import { useCareTasksOfflineStore } from "../state/useCareTasksOfflineStore";
 
 // ============== Care Handover (launch completion) ==============
 import type { CareHandover } from "@/src/lib/api/endpoints/careHandovers";
 
 const TASKS_KEY = "care-tasks";
+const EMPTY_TASKS: CareTask[] = [];
 
 export function useCareTasks(params: ListCareTasksParams, enabled = true) {
+  const cachedTasks = useCareTasksOfflineStore((s) =>
+    params.patient_id
+      ? (s.cachedTasksByPatient[params.patient_id] ?? EMPTY_TASKS)
+      : EMPTY_TASKS,
+  );
+
   return useQuery({
     queryKey: [TASKS_KEY, params],
-    queryFn: () => careTasksApi.list(params),
+    queryFn: async () => {
+      const result = await careTasksApi.list(params);
+      if (params.patient_id && result?.items) {
+        useCareTasksOfflineStore
+          .getState()
+          .setCachedTasks(params.patient_id, result.items);
+      }
+      return result;
+    },
     enabled,
+    placeholderData:
+      cachedTasks && cachedTasks.length > 0
+        ? {
+            items: cachedTasks,
+            total: cachedTasks.length,
+            page: 1,
+            limit: params.limit ?? 100,
+            total_pages: 1,
+          }
+        : undefined,
+    staleTime: 30_000,
   });
 }
 
@@ -34,6 +64,7 @@ export function useCareTask(id: string | undefined) {
     queryKey: [TASKS_KEY, "detail", id],
     queryFn: () => careTasksApi.get(id!),
     enabled: !!id,
+    staleTime: 30_000,
   });
 }
 
@@ -43,7 +74,16 @@ function useTaskMutation<TInput>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    onSuccess: (task) => {
+      if (task?.id) {
+        if (task.patient_id) {
+          useCareTasksOfflineStore
+            .getState()
+            .addCachedTask(task.patient_id, task);
+        } else {
+          useCareTasksOfflineStore.getState().updateCachedTask(task.id, task);
+        }
+      }
       qc.invalidateQueries({ queryKey: [TASKS_KEY] });
     },
   });

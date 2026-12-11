@@ -10,12 +10,15 @@
  *
  * Features floating action button (FAB) opening CareTaskAddSheet and
  * rich interactive task cards matching TreatmentItemSummaryCard.
+ *
+ * Offline-first: Renders instantly from persistent offline cache without
+ * jarring multi-stage loading screens.
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useMemo, useState } from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -23,9 +26,11 @@ import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
+import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { useIsOffline } from "@/src/lib/net/useIsOffline";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useCareTasks } from "../hooks/useCareTasks";
@@ -35,7 +40,6 @@ import { PermissionDeniedState } from "../components/CareContextComponents";
 import {
   TreatmentAccordionSection,
   TreatmentEmptyInvite,
-  TreatmentItemSummaryCard,
 } from "@/src/features/treatment/components/TreatmentAccordionSection";
 import {
   CARE_TASK_CATEGORIES,
@@ -43,8 +47,6 @@ import {
   type CareTaskCategory,
 } from "../components/CareTaskAddSheet";
 import type { CareTask } from "@/src/lib/api/endpoints/careTasks";
-import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { toPersianDigits } from "@/src/utils/digits";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Tasks">;
 type Route = RouteProp<CareNetworkStackParamList, "CareNetwork.Tasks">;
@@ -57,6 +59,7 @@ export function CareTasksScreen() {
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const accountInfo = useAccountStore((s) => s.accountInfo);
   const patientId = route.params?.patientId ?? selfPatient?.patient_id;
+  const isOffline = useIsOffline();
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<CareTaskCategory, boolean>>({
@@ -124,26 +127,23 @@ export function CareTasksScreen() {
     );
   }
 
+  // Initial loading only when there is no cached data to display
+  const isInitialLoading = tasksQuery.isPending && visibleTasks.length === 0;
+
   return (
     <Screen contentPadding={0}>
       <View style={styles.root}>
         <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
 
+        {isOffline ? <OfflineBanner /> : null}
+
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          {/* Hero Banner */}
-          <Image
-            source={require("../../../../assets/images/care-tasks-hero.png")}
-            style={styles.hero}
-            resizeMode="cover"
-            accessibilityLabel="تصویر همراهی در مراقبت"
-          />
-
-          {tasksQuery.isPending ? (
+          {isInitialLoading ? (
             <LoadingState message="در حال بارگذاری وظایف مراقبتی…" />
-          ) : tasksQuery.isError ? (
+          ) : tasksQuery.isError && visibleTasks.length === 0 ? (
             tasksQuery.error instanceof SalamatError && tasksQuery.error.code === "FORBIDDEN" ? (
               <PermissionDeniedState permissionLabel="مدیریت وظایف مراقبتی" />
             ) : (
@@ -177,29 +177,18 @@ export function CareTasksScreen() {
                       />
                     ) : (
                       <View style={styles.tasksList}>
-                        {sectionTasks.map((t) => {
-                          const dueLabel = t.due_at
-                            ? (() => {
-                                const d = new Date(t.due_at);
-                                const hh = String(d.getHours()).padStart(2, "0");
-                                const mm = String(d.getMinutes()).padStart(2, "0");
-                                return `${formatJalaliDayFa(t.due_at)} · ساعت ${toPersianDigits(`${hh}:${mm}`)}`;
-                              })()
-                            : "بدون موعد";
-
-                          return (
-                            <CareTaskRow
-                              key={t.id}
-                              task={t}
-                              viewerUserId={accountInfo?.userId}
-                              onPress={() =>
-                                navigation.navigate(Routes.CareNetwork.TaskDetail, {
-                                  taskId: t.id,
-                                })
-                              }
-                            />
-                          );
-                        })}
+                        {sectionTasks.map((t) => (
+                          <CareTaskRow
+                            key={t.id}
+                            task={t}
+                            viewerUserId={accountInfo?.userId}
+                            onPress={() =>
+                              navigation.navigate(Routes.CareNetwork.TaskDetail, {
+                                taskId: t.id,
+                              })
+                            }
+                          />
+                        ))}
                       </View>
                     )}
                   </TreatmentAccordionSection>
@@ -250,13 +239,7 @@ function makeStyles(theme: AppTheme) {
       paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
       gap: theme.spacing[12],
     },
-    hero: {
-      width: "100%",
-      height: 140,
-      borderRadius: theme.radius.xl,
-    },
     sectionsWrapper: {
-      marginTop: theme.spacing[8],
       gap: theme.spacing[8],
     },
     tasksList: {

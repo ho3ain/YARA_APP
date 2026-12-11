@@ -1,7 +1,8 @@
 /**
  * CareTaskCreateScreen (spec §5 page 6) — Comprehensive care task creation wizard
  * supporting 5 clinical treatment categories (medication, measurement, activity,
- * symptom, appointment), companion assignment, due scheduling, and patient confirmation.
+ * symptom, appointment) aligned with Yara's catalog system, companion assignment,
+ * due scheduling, and patient confirmation.
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -43,6 +44,11 @@ import {
   CARE_TASK_CATEGORIES,
   type CareTaskCategory,
 } from "../components/CareTaskAddSheet";
+import {
+  CareTaskCatalogPickerSheet,
+  type SelectedCatalogItem,
+} from "../components/CareTaskCatalogPickerSheet";
+import { useCareTasksOfflineStore } from "../state/useCareTasksOfflineStore";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.TaskCreate">;
 type Route = RouteProp<CareNetworkStackParamList, "CareNetwork.TaskCreate">;
@@ -54,26 +60,31 @@ const PRIORITIES: { id: CareTaskPriority; label: string }[] = [
   { id: "urgent", label: "فوری" },
 ];
 
-const CATEGORY_PLACEHOLDERS: Record<CareTaskCategory, { title: string; desc: string }> = {
+const CATEGORY_PLACEHOLDERS: Record<CareTaskCategory, { title: string; desc: string; catalogBtn: string }> = {
   medication: {
     title: "مثلاً مصرف قرص متفورمین ۵۰۰ بعد از ناهار",
     desc: "دستور مصرف یا نکات دارویی مرتبط با این وظیفه",
+    catalogBtn: "جست‌وجو و انتخاب از فهرست داروهای یارا",
   },
   measurement: {
     title: "مثلاً ثبت فشار خون ناشتا و ضربان قلب",
     desc: "یادداشت درباره زمان و شرایط سنجش شاخص",
+    catalogBtn: "جست‌وجو و انتخاب از فهرست شاخص‌های یارا",
   },
   activity: {
     title: "مثلاً ۳۰ دقیقه پیاده‌روی ملایم در پارک",
     desc: "نکات مربوط به مدت زمان یا شدت تمرین",
+    catalogBtn: "جست‌وجو و انتخاب از فهرست فعالیت‌های یارا",
   },
   symptom: {
     title: "مثلاً بررسی شدت درد و ثبت علائم گوارشی",
     desc: "توضیح درباره مواردی که باید پایش شود",
+    catalogBtn: "جست‌وجو و انتخاب از فهرست علائم و حال‌روحی یارا",
   },
   appointment: {
     title: "مثلاً ویزیت متخصص قلب و عروق / نوبت آزمایشگاه",
     desc: "آدرس مطب، مدارک لازم یا شماره نوبت",
+    catalogBtn: "جست‌وجو و انتخاب از قرارهای بالینی و درمانی",
   },
 };
 
@@ -100,6 +111,8 @@ export function CareTaskCreateScreen() {
   const [category, setCategory] = useState<CareTaskCategory>(initialCategory);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [selectedCatalogItem, setSelectedCatalogItem] = useState<SelectedCatalogItem | null>(null);
+  const [catalogPickerOpen, setCatalogPickerOpen] = useState(false);
   const [hasDue, setHasDue] = useState(false);
   const [dueDate, setDueDate] = useState<CalendarDateValue>(() => tomorrowJalali());
   const [dueTime, setDueTime] = useState({ hour: 8, minute: 0 });
@@ -115,6 +128,8 @@ export function CareTaskCreateScreen() {
   const connections = useConnections({ type: "caregiver", status: "active" });
   const isOffline = useIsOffline();
   const myUserId = useAccountStore((s) => s.accountInfo?.userId);
+  const selfPatient = useAccountStore((s) => s.selfPatient);
+  const patientId = route.params?.patientId ?? selfPatient?.patient_id;
 
   const timeLabel = `${toPersianDigits(String(dueTime.hour).padStart(2, "0"))}:${toPersianDigits(String(dueTime.minute).padStart(2, "0"))}`;
   const priorityLabel = PRIORITIES.find((p) => p.id === priority)?.label ?? "معمولی";
@@ -123,6 +138,19 @@ export function CareTaskCreateScreen() {
   const activeCompanions = (connections.data?.items ?? []).filter(
     (c) => c.status === "active",
   );
+
+  const handleCategoryChange = (newCat: CareTaskCategory) => {
+    setCategory(newCat);
+    setSelectedCatalogItem(null);
+  };
+
+  const handleCatalogSelect = (item: SelectedCatalogItem) => {
+    setSelectedCatalogItem(item);
+    setTitle(item.name);
+    if (item.description && !description) {
+      setDescription(item.description);
+    }
+  };
 
   const buildDueAt = (): string | undefined => {
     if (!hasDue) return undefined;
@@ -138,7 +166,7 @@ export function CareTaskCreateScreen() {
       return;
     }
     const body = {
-      patient_id: route.params.patientId,
+      patient_id: patientId!,
       task_type: category,
       title: title.trim(),
       description: description.trim() || undefined,
@@ -149,15 +177,40 @@ export function CareTaskCreateScreen() {
     };
 
     if (isOffline) {
+      const idempotencyKey = uuidv4();
       useOfflineQueue.getState().addOperation({
         ownerUserId: myUserId,
         action: "CREATE_CARE_TASK",
         payload: { body },
-        idempotencyKey: uuidv4(),
+        idempotencyKey,
       });
-      setError("آفلاین هستید؛ وظیفه در صف همگام‌سازی ذخیره شد و با اتصال اینترنت ساخته می‌شود.");
+
+      // Optimistically add to local offline store
+      useCareTasksOfflineStore.getState().addCachedTask(patientId!, {
+        id: `offline-${idempotencyKey}`,
+        patient_id: patientId!,
+        created_by_user_id: myUserId ?? "me",
+        assigned_to_user_id: assignedToUserId ?? null,
+        task_type: category,
+        status: "pending",
+        priority,
+        title: title.trim(),
+        description: description.trim() || null,
+        due_at: buildDueAt() ?? null,
+        completed_at: null,
+        completed_by_user_id: null,
+        related_treatment_id: null,
+        related_occurrence_id: null,
+        patient_confirmation_required: needsConfirm,
+        patient_confirmation_status: "none",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+
+      navigation.goBack();
       return;
     }
+
     try {
       await create.mutateAsync(body);
       navigation.goBack();
@@ -199,7 +252,7 @@ export function CareTaskCreateScreen() {
             return (
               <Pressable
                 key={cat.id}
-                onPress={() => setCategory(cat.id)}
+                onPress={() => handleCategoryChange(cat.id)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isSelected }}
                 style={[
@@ -224,12 +277,71 @@ export function CareTaskCreateScreen() {
           })}
         </ScrollView>
 
-        <Spacer size={8} />
+        {/* Catalog Selector Action Card */}
+        <Pressable
+          onPress={() => setCatalogPickerOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={placeholder.catalogBtn}
+          style={({ pressed }) => [
+            styles.catalogPickerCard,
+            pressed && { opacity: theme.motion.pressed.opacity },
+          ]}
+        >
+          <View style={styles.catalogCardContent}>
+            <View style={styles.catalogIconSlot}>
+              <AppIcon
+                name="Search"
+                size={18}
+                color={theme.colors.action.primary}
+              />
+            </View>
+            <View style={styles.catalogCardTexts}>
+              <AppText variant="bodyMd" weight="bold" style={{ color: theme.colors.action.primary }}>
+                {placeholder.catalogBtn}
+              </AppText>
+              <AppText variant="captionSm" color="secondary">
+                جست‌وجو در پایگاه داده جامع یارا یا انتخاب با نام دلخواه
+              </AppText>
+            </View>
+          </View>
+          <AppIcon
+            name="ChevronLeft"
+            size={18}
+            color={theme.colors.action.primary}
+          />
+        </Pressable>
+
+        {selectedCatalogItem ? (
+          <View style={styles.selectedItemChip}>
+            <View style={styles.selectedItemTextWrap}>
+              <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primaryDark} />
+              <AppText variant="captionMd" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                انتخاب شده: {selectedCatalogItem.name}
+              </AppText>
+            </View>
+            <Pressable
+              onPress={() => {
+                setSelectedCatalogItem(null);
+                setTitle("");
+              }}
+              hitSlop={8}
+            >
+              <AppIcon name="X" size={14} color={theme.colors.text.tertiary} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        <Spacer size={4} />
 
         <Input
           label="عنوان وظیفه"
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(text) => {
+            setTitle(text);
+            if (selectedCatalogItem && text !== selectedCatalogItem.name) {
+              setSelectedCatalogItem(null);
+            }
+          }}
           placeholder={placeholder.title}
           labelStyle={styles.rightLabel}
         />
@@ -358,6 +470,14 @@ export function CareTaskCreateScreen() {
         </View>
       </ScrollView>
 
+      {/* Catalog Selector Sheet */}
+      <CareTaskCatalogPickerSheet
+        visible={catalogPickerOpen}
+        category={category}
+        onClose={() => setCatalogPickerOpen(false)}
+        onSelect={handleCatalogSelect}
+      />
+
       <CalendarPickerModal
         visible={datePickerOpen}
         value={dueDate}
@@ -440,6 +560,53 @@ function makeStyles(theme: AppTheme) {
     categoryChipSelected: {
       backgroundColor: theme.colors.action.primary,
       borderColor: theme.colors.action.primary,
+    },
+    catalogPickerCard: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing[12],
+      paddingVertical: theme.spacing[12],
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+    catalogCardContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      flex: 1,
+    },
+    catalogIconSlot: {
+      width: 34,
+      height: 34,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.background.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    catalogCardTexts: {
+      flex: 1,
+      gap: 1,
+    },
+    selectedItemChip: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing[12],
+      paddingVertical: theme.spacing[8],
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
+      borderWidth: 1,
+      borderColor: theme.colors.action.primary,
+    },
+    selectedItemTextWrap: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.xs,
     },
     assignSection: {
       gap: theme.spacing.xs,

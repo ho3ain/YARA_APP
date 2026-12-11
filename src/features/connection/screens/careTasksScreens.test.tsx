@@ -1,14 +1,14 @@
 /**
  * Care task screens — list, detail, create (finalized UI contract).
  *
- * Pinned: the list opens with the hero image (no intro copy), cancelled
- * tasks are gone from the working list, and «ساخت وظیفهٔ جدید» closes the
- * page; detail centers the title, shows status + Jalali date in one row,
+ * Pinned: the list renders cleanly without top hero image, cancelled
+ * tasks are gone from the working list, and «ساخت وظیفهٔ جدید» opens the
+ * category sheet; detail centers the title, shows status + Jalali date in one row,
  * assigns via shared Buttons carrying real companion names, and cancels
  * only through the canonical confirmation Dialog, leaving for the task
- * list after the server confirms; create uses the due switch (tomorrow
- * 08:00 by default), a priority selection popup, the app Checkbox, and
- * submits the picked due moment.
+ * list after the server confirms; create uses the catalog picker for all 5
+ * categories (medication, measurement, activity, symptom, appointment),
+ * due switch (tomorrow 08:00 by default), priority popup, and submits.
  */
 
 import React from "react";
@@ -24,6 +24,7 @@ import { CareTaskDetailScreen } from "./CareTaskDetailScreen";
 import { CareTaskCreateScreen } from "./CareTaskCreateScreen";
 import type { CareTask } from "@/src/lib/api/endpoints/careTasks";
 import type { Connection } from "../types/connection.types";
+import { useCareTasksOfflineStore } from "../state/useCareTasksOfflineStore";
 
 const mockList = jest.fn();
 const mockGetTask = jest.fn();
@@ -64,6 +65,44 @@ jest.mock("@/src/lib/api/endpoints", () => ({
     setNotificationMute: jest.fn().mockResolvedValue({ muted: true }),
   },
   careHandoversApi: { list: jest.fn(), create: jest.fn(), acknowledge: jest.fn(), decline: jest.fn() },
+}));
+
+jest.mock("@/src/lib/api/endpoints/medication", () => ({
+  medicationApi: {
+    searchCatalog: jest.fn().mockResolvedValue({
+      items: [
+        { medication_id: "med-1", name: "متفورمین ۵۰۰", generic_name: "Metformin", dosage_form: "tablet" },
+      ],
+      total: 1,
+    }),
+  },
+}));
+
+jest.mock("@/src/lib/api/endpoints/measurement", () => ({
+  measurementApi: {
+    catalog: jest.fn().mockResolvedValue([
+      { id: "meas-1", display_name: "فشار خون ناشتا", category: "cardiovascular", description: "میلی‌متر جیوه", slug: "bp", search_keywords: [] },
+    ]),
+    searchCatalog: jest.fn().mockResolvedValue([
+      { id: "meas-1", display_name: "فشار خون ناشتا", category: "cardiovascular", description: "میلی‌متر جیوه", slug: "bp", search_keywords: [] },
+    ]),
+  },
+}));
+
+jest.mock("@/src/lib/api/endpoints/activity", () => ({
+  activityApi: {
+    templates: jest.fn().mockResolvedValue([
+      { id: "act-1", name: "پیاده‌روی روزانه", category: "ورزش هوازی", key: "walking" },
+    ]),
+  },
+}));
+
+jest.mock("@/src/lib/api/endpoints/symptom", () => ({
+  symptomApi: {
+    catalog: jest.fn().mockResolvedValue([
+      { id: "symp-1", name: "سردرد و میگرن", category_name: "عصبی", description: "درد در ناحیه سر" },
+    ]),
+  },
 }));
 
 jest.mock("@/src/lib/net/useIsOffline", () => ({
@@ -108,6 +147,7 @@ function renderWithQuery(node: React.ReactElement) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useCareTasksOfflineStore.getState().clearCache();
   mockRouteParams = { patientId: "patient-1" };
   useAccountStore.setState({
     selfPatient: { patient_id: "patient-1" },
@@ -117,7 +157,7 @@ beforeEach(() => {
 });
 
 describe("CareTasksScreen", () => {
-  it("shows the hero image, hides cancelled tasks, create closes the page", async () => {
+  it("renders clean screen without hero banner, hides cancelled tasks", async () => {
     mockList.mockResolvedValue({
       items: [task(), task({ id: "task-2", title: "وظیفهٔ لغوشده", status: "cancelled" })],
       page: 1, limit: 50, total: 2, total_pages: 1,
@@ -125,11 +165,22 @@ describe("CareTasksScreen", () => {
     renderWithQuery(<CareTasksScreen />);
 
     await waitFor(() => expect(screen.getByText("نوار قلب همراه بیمار باشد")).toBeTruthy());
-    expect(screen.getByLabelText("تصویر همراهی در مراقبت")).toBeTruthy();
+    expect(screen.queryByLabelText("تصویر همراهی در مراقبت")).toBeNull();
     expect(screen.queryByText("وظیفهٔ لغوشده")).toBeNull();
-    expect(screen.queryByText(/وظیفه‌های مشترکی که خودتان ساخته‌اید/)).toBeNull();
     expect(screen.getByText("ساخت وظیفهٔ جدید")).toBeTruthy();
     expect(screen.getByText("در انتظار")).toBeTruthy();
+  });
+
+  it("renders instantly from offline cache when available", async () => {
+    useCareTasksOfflineStore.getState().setCachedTasks("patient-1", [
+      task({ id: "task-cached-1", title: "وظیفه آفلاین ذخیره‌شده" }),
+    ]);
+    mockList.mockReturnValue(new Promise(() => {})); // Never resolves to simulate pending network
+
+    renderWithQuery(<CareTasksScreen />);
+
+    // Cached task should be displayed immediately without waiting
+    await waitFor(() => expect(screen.getByText("وظیفه آفلاین ذخیره‌شده")).toBeTruthy());
   });
 });
 
@@ -196,7 +247,7 @@ describe("CareTaskCreateScreen", () => {
     fireEvent.press(screen.getByText("ساخت وظیفه"));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
-    const body = mockCreate.mock.calls[0][0] as { due_at?: string; priority: string };
+    const body = mockCreate.mock.calls[0][0] as { due_at?: string; priority: string; patient_id: string };
     const due = new Date(body.due_at ?? "");
     expect(due.getHours()).toBe(8);
     expect(due.getMinutes()).toBe(0);
@@ -204,6 +255,7 @@ describe("CareTaskCreateScreen", () => {
     tomorrow.setDate(tomorrow.getDate() + 1);
     expect(due.getDate()).toBe(tomorrow.getDate());
     expect(body.priority).toBe("normal");
+    expect(body.patient_id).toBe("patient-1");
   });
 
   it("priority is chosen from the selection popup", async () => {
@@ -219,7 +271,7 @@ describe("CareTaskCreateScreen", () => {
     expect((mockCreate.mock.calls[0][0] as { priority: string }).priority).toBe("urgent");
   });
 
-  it("selects appointment category and submits with appointment task_type", async () => {
+  it("selects appointment category and opens appointment catalog templates", async () => {
     mockCreate.mockResolvedValue(task({ task_type: "appointment" } as any));
     renderWithQuery(<CareTaskCreateScreen />);
 
@@ -227,12 +279,69 @@ describe("CareTaskCreateScreen", () => {
     await waitFor(() => expect(screen.getByText("قرارهای ملاقات و بالینی")).toBeTruthy());
     fireEvent.press(screen.getByText("قرارهای ملاقات و بالینی"));
 
-    fireEvent.changeText(screen.getByLabelText(/عنوان وظیفه/), "ویزیت دکتر قلب");
-    fireEvent.press(screen.getByText("ساخت وظیفه"));
+    // Open catalog picker
+    fireEvent.press(screen.getByLabelText("جست‌وجو و انتخاب از قرارهای بالینی و درمانی"));
+    await waitFor(() => expect(screen.getByText("انتخاب نوبت و قرار بالینی")).toBeTruthy());
 
+    // Select specialist visit template
+    fireEvent.press(screen.getByText("ویزیت پزشک متخصص"));
+
+    // Verify title and description populated from catalog
+    await waitFor(() => expect(screen.getByDisplayValue("ویزیت پزشک متخصص")).toBeTruthy());
+
+    fireEvent.press(screen.getByText("ساخت وظیفه"));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     const body = mockCreate.mock.calls[0][0] as { task_type: string; title: string };
     expect(body.task_type).toBe("appointment");
-    expect(body.title).toBe("ویزیت دکتر قلب");
+    expect(body.title).toBe("ویزیت پزشک متخصص");
+  });
+
+  it("supports catalog selection for measurements", async () => {
+    mockCreate.mockResolvedValue(task({ task_type: "measurement" } as any));
+    renderWithQuery(<CareTaskCreateScreen />);
+
+    // Switch to measurement
+    fireEvent.press(screen.getByText("اندازه‌گیری‌ها"));
+
+    // Open catalog picker
+    fireEvent.press(screen.getByLabelText("جست‌وجو و انتخاب از فهرست شاخص‌های یارا"));
+    await waitFor(() => expect(screen.getByText("انتخاب شاخص اندازه‌گیری")).toBeTruthy());
+
+    // Select measurement
+    await waitFor(() => expect(screen.getByText("فشار خون ناشتا")).toBeTruthy());
+    fireEvent.press(screen.getByText("فشار خون ناشتا"));
+
+    // Verify title populated
+    await waitFor(() => expect(screen.getByDisplayValue("فشار خون ناشتا")).toBeTruthy());
+
+    fireEvent.press(screen.getByText("ساخت وظیفه"));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    const body = mockCreate.mock.calls[0][0] as { task_type: string; title: string };
+    expect(body.task_type).toBe("measurement");
+    expect(body.title).toBe("فشار خون ناشتا");
+  });
+
+  it("supports custom item entry fallback in catalog picker", async () => {
+    mockCreate.mockResolvedValue(task());
+    renderWithQuery(<CareTaskCreateScreen />);
+
+    // Open catalog picker
+    fireEvent.press(screen.getByLabelText("جست‌وجو و انتخاب از فهرست داروهای یارا"));
+    await waitFor(() => expect(screen.getByText("انتخاب دارو از فهرست")).toBeTruthy());
+
+    // Type custom item in search
+    const searchField = screen.getByPlaceholderText("نام دارو یا نام ژنریک را جست‌وجو کنید…");
+    fireEvent.changeText(searchField, "داروی گیاهی ویژه");
+
+    // Click custom entry button
+    await waitFor(() => expect(screen.getByText("ثبت «داروی گیاهی ویژه» با نام دلخواه")).toBeTruthy());
+    fireEvent.press(screen.getByText("ثبت «داروی گیاهی ویژه» با نام دلخواه"));
+
+    // Title input has custom value
+    await waitFor(() => expect(screen.getByDisplayValue("داروی گیاهی ویژه")).toBeTruthy());
+
+    fireEvent.press(screen.getByText("ساخت وظیفه"));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect((mockCreate.mock.calls[0][0] as { title: string }).title).toBe("داروی گیاهی ویژه");
   });
 });
