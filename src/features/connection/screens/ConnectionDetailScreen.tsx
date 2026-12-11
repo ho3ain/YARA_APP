@@ -2,12 +2,11 @@
  * ConnectionDetailScreen — جزئیات همراه درمان (Care Circle), finalized.
  *
  * One relationship from the patient's perspective:
- *  1. Identity box with static avatar, custom alias above pure real name, edit icon at far left.
- *  2. Access status box: spacious status band with bottom margin matching bottom extend button,
- *     clean date rows with smaller labels and no remaining-days badge.
- *  3. Operations list matching Profile screen style (clean icon without background chip, no subtitles,
- *     all 6 care operations: Tasks, Calendar, Handovers, Report, Permissions, History).
- *  4. Notification settings matching operation typography, no subtitles, with Pro gating on SMS & Call.
+ *  1. Identity box: Avatar and names aligned right, edit icon positioned left.
+ *  2. Access status box: Symmetric status band, date rows matching operations typography & height.
+ *  3. Operations list: ProfileGroup & ProfileEntryRow with compact layout (6 operations).
+ *  4. Notification settings: Smooth optimistic Push toggle (no screen loading), right-aligned RTL text,
+ *     compact switch buttons, larger pill-shaped Pro badge with primary background and white text.
  *  5. Revoke action & refined extend access dialog with centered title, borderless duration row, and red cancel.
  */
 
@@ -99,6 +98,7 @@ export function ConnectionDetailScreen() {
     (s) => s.setCustomization,
   );
 
+  const [localPushMuted, setLocalPushMuted] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
@@ -107,7 +107,7 @@ export function ConnectionDetailScreen() {
   const [extendDays, setExtendDays] = useState<number>(30);
   const [nowMs] = useState(() => Date.now());
 
-  if (isLoading) {
+  if (isLoading && !connection) {
     return (
       <Screen contentPadding={0}>
         <MedicationSelectionHeader title="جزئیات همراه" onBack={() => navigation.goBack()} />
@@ -148,6 +148,8 @@ export function ConnectionDetailScreen() {
   const colorId = customization?.colorId !== undefined
     ? customization.colorId
     : (connection.theme_color || null);
+
+  const isPushActive = localPushMuted !== null ? !localPushMuted : !connection.notification_muted;
 
   const smsEnabled = isPro
     ? (customization?.sms_enabled !== undefined ? customization.sms_enabled : true)
@@ -246,28 +248,26 @@ export function ConnectionDetailScreen() {
           </>
         ) : null}
 
-        {/* 1. Identity section: Static avatar, alias above real name, edit icon at far left */}
+        {/* 1. Identity Box: Avatar & names grouped on RIGHT, edit icon on LEFT */}
         <View style={[styles.identityRow, { backgroundColor: boxBg }]}>
-          {/* Avatar on Right in RTL */}
-          <View style={styles.avatar}>
-            <AppText variant="bodyLg" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-              {initials || "—"}
-            </AppText>
-          </View>
-
-          {/* Names in Center */}
-          <View style={styles.identityTextCol}>
-            <AppText variant="bodyLg" weight="bold" align="right" numberOfLines={1} style={styles.identityName}>
-              {displayName}
-            </AppText>
-            {originalName !== displayName ? (
-              <AppText variant="captionSm" color="secondary" align="right" numberOfLines={1}>
-                {originalName}
+          <View style={styles.identityRightGroup}>
+            <View style={styles.avatar}>
+              <AppText variant="bodyLg" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                {initials || "—"}
               </AppText>
-            ) : null}
+            </View>
+            <View style={styles.identityTextCol}>
+              <AppText variant="bodyLg" weight="bold" align="right" numberOfLines={1} style={styles.identityName}>
+                {displayName}
+              </AppText>
+              {originalName !== displayName ? (
+                <AppText variant="captionSm" color="secondary" align="right" numberOfLines={1} style={styles.identitySubName}>
+                  {originalName}
+                </AppText>
+              ) : null}
+            </View>
           </View>
 
-          {/* Edit Icon on Far Left in RTL, no background chip */}
           <Pressable
             onPress={() => setCustomizationOpen(true)}
             accessibilityRole="button"
@@ -283,7 +283,7 @@ export function ConnectionDetailScreen() {
 
         <Spacer size={16} />
 
-        {/* 2. Access status box (Generous status band height with bottom margin matching bottom extend button) */}
+        {/* 2. Access status box: Date rows matching operations height & typography */}
         <Card variant="elevated" style={styles.statusCard}>
           <View style={[styles.statusBand, { backgroundColor: band.bg }]}>
             <AppIcon name={band.icon} size={20} color={band.fg} />
@@ -295,10 +295,10 @@ export function ConnectionDetailScreen() {
           <View style={styles.statusBody}>
             {/* Start Date */}
             <View style={styles.statusRow}>
-              <AppText variant="captionSm" color="secondary" align="right">
+              <AppText variant="bodySm" weight="medium" color="secondary" align="right">
                 تاریخ شروع دسترسی
               </AppText>
-              <AppText variant="bodyMd" weight="bold" color="primary">
+              <AppText variant="bodySm" weight="bold" color="primary">
                 {jalaliLabel(connection.created_at)}
               </AppText>
             </View>
@@ -309,29 +309,29 @@ export function ConnectionDetailScreen() {
             {isActive ? (
               connection.expires_at ? (
                 <View style={styles.statusRow}>
-                  <AppText variant="captionSm" color="secondary" align="right">
+                  <AppText variant="bodySm" weight="medium" color="secondary" align="right">
                     تاریخ پایان دسترسی
                   </AppText>
-                  <AppText variant="bodyMd" weight="bold" color="primary">
+                  <AppText variant="bodySm" weight="bold" color="primary">
                     {jalaliLabel(connection.expires_at)}
                   </AppText>
                 </View>
               ) : (
                 <View style={styles.statusRow}>
-                  <AppText variant="captionSm" color="secondary" align="right">
+                  <AppText variant="bodySm" weight="medium" color="secondary" align="right">
                     مدت اعتبار
                   </AppText>
-                  <AppText variant="bodyMd" weight="bold" color="primary">
+                  <AppText variant="bodySm" weight="bold" color="primary">
                     بدون انقضا (دائمی)
                   </AppText>
                 </View>
               )
             ) : (
               <View style={styles.statusRow}>
-                <AppText variant="captionSm" color="secondary" align="right">
+                <AppText variant="bodySm" weight="medium" color="secondary" align="right">
                   تاریخ پایان دسترسی
                 </AppText>
-                <AppText variant="bodyMd" weight="bold" color="primary">
+                <AppText variant="bodySm" weight="bold" color="primary">
                   {connection.revoked_at
                     ? jalaliLabel(connection.revoked_at)
                     : connection.expires_at
@@ -425,7 +425,7 @@ export function ConnectionDetailScreen() {
           </ProfileGroup>
         </View>
 
-        {/* 4. Notifications Management (No subtitles, compact switches, Pro-gated SMS & Voice Call) */}
+        {/* 4. Notifications Management (Optimistic toggle, RTL right-aligned, compact switches, rounded Pro badge) */}
         {isActive ? (
           <>
             <SectionTitle>تنظیمات اعلان‌ها</SectionTitle>
@@ -435,17 +435,22 @@ export function ConnectionDetailScreen() {
                 <AppText variant="bodySm" weight="medium" align="right" style={styles.switchLabel}>
                   اعلان‌های درون‌برنامه‌ای (Push)
                 </AppText>
-                <AnimatedSwitch
-                  label="اعلان‌های درون‌برنامه‌ای"
-                  value={!connection.notification_muted}
-                  onValueChange={(active) => {
-                    void setMute.mutateAsync({
-                      connectionId: connection.id,
-                      muted: !active,
-                    });
-                  }}
-                  accessibilityHint="خاموش یا روشن کردن دریافت اعلان‌های درون‌برنامه‌ای"
-                />
+                <View style={styles.switchWrapper}>
+                  <AnimatedSwitch
+                    label="اعلان‌های درون‌برنامه‌ای"
+                    value={isPushActive}
+                    onValueChange={(active) => {
+                      setLocalPushMuted(!active);
+                      void setMute.mutateAsync({
+                        connectionId: connection.id,
+                        muted: !active,
+                      }).catch(() => {
+                        setLocalPushMuted(active);
+                      });
+                    }}
+                    accessibilityHint="خاموش یا روشن کردن دریافت اعلان‌های درون‌برنامه‌ای"
+                  />
+                </View>
               </View>
 
               <View style={styles.compactRowDivider} />
@@ -472,17 +477,19 @@ export function ConnectionDetailScreen() {
                     </View>
                   ) : null}
                 </View>
-                <AnimatedSwitch
-                  label="اطلاع‌رسانی از طریق پیامک"
-                  value={smsEnabled}
-                  disabled={!isPro}
-                  onValueChange={(active) => {
-                    if (isPro) {
-                      setCustomization(connection.id, { sms_enabled: active });
-                    }
-                  }}
-                  accessibilityHint="خاموش یا روشن کردن پیامک‌های این همراه"
-                />
+                <View style={styles.switchWrapper}>
+                  <AnimatedSwitch
+                    label="اطلاع‌رسانی از طریق پیامک"
+                    value={smsEnabled}
+                    disabled={!isPro}
+                    onValueChange={(active) => {
+                      if (isPro) {
+                        setCustomization(connection.id, { sms_enabled: active });
+                      }
+                    }}
+                    accessibilityHint="خاموش یا روشن کردن پیامک‌های این همراه"
+                  />
+                </View>
               </Pressable>
 
               <View style={styles.compactRowDivider} />
@@ -509,17 +516,19 @@ export function ConnectionDetailScreen() {
                     </View>
                   ) : null}
                 </View>
-                <AnimatedSwitch
-                  label="اطلاع‌رسانی از طریق تماس هوشمند"
-                  value={callEnabled}
-                  disabled={!isPro}
-                  onValueChange={(active) => {
-                    if (isPro) {
-                      setCustomization(connection.id, { call_enabled: active });
-                    }
-                  }}
-                  accessibilityHint="خاموش یا روشن کردن تماس‌های هوشمند این همراه"
-                />
+                <View style={styles.switchWrapper}>
+                  <AnimatedSwitch
+                    label="اطلاع‌رسانی از طریق تماس هوشمند"
+                    value={callEnabled}
+                    disabled={!isPro}
+                    onValueChange={(active) => {
+                      if (isPro) {
+                        setCustomization(connection.id, { call_enabled: active });
+                      }
+                    }}
+                    accessibilityHint="خاموش یا روشن کردن تماس‌های هوشمند این همراه"
+                  />
+                </View>
               </Pressable>
             </Card>
           </>
@@ -718,12 +727,17 @@ const makeStyles = (theme: AppTheme) =>
     content: { padding: theme.spacing.lg, paddingBottom: theme.spacing[36] },
     errorBox: { flex: 1, justifyContent: "center", padding: theme.spacing.xxl },
     identityRow: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: theme.spacing[16],
+      borderRadius: theme.radius.xl,
+    },
+    identityRightGroup: {
+      flex: 1,
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing[12],
-      borderRadius: theme.radius.xl,
-      padding: theme.spacing[16],
     },
     avatar: {
       width: 52,
@@ -736,15 +750,18 @@ const makeStyles = (theme: AppTheme) =>
     },
     identityTextCol: {
       flex: 1,
-      minWidth: 0,
+      alignItems: "flex-end",
       gap: 2,
     },
     identityName: {
-      flexShrink: 1,
+      textAlign: "right",
+    },
+    identitySubName: {
+      textAlign: "right",
     },
     editAliasButton: {
-      width: 32,
-      height: 32,
+      width: 36,
+      height: 36,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: "transparent",
@@ -771,15 +788,14 @@ const makeStyles = (theme: AppTheme) =>
     statusBody: {
       paddingHorizontal: theme.spacing[20],
       paddingBottom: theme.spacing[16],
-      gap: theme.spacing[12],
+      gap: theme.spacing[8],
     },
     statusRow: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      minHeight: 44,
-      paddingVertical: theme.spacing[8],
+      minHeight: theme.accessibility.touchTarget,
+      paddingVertical: theme.spacing[12],
     },
     statusDivider: {
       height: StyleSheet.hairlineWidth,
@@ -819,33 +835,39 @@ const makeStyles = (theme: AppTheme) =>
       gap: theme.spacing.xs,
     },
     switchRow: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       gap: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      minHeight: 44,
+      paddingVertical: theme.spacing[8],
+      minHeight: theme.accessibility.touchTarget,
     },
     switchLabel: {
-      flex: 1,
+      textAlign: "right",
     },
     labelWithProRow: {
       flex: 1,
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      justifyContent: "flex-start",
+      gap: theme.spacing.sm,
+    },
+    switchWrapper: {
+      transform: [{ scale: 0.85 }],
     },
     proBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: theme.spacing.xs,
-      paddingVertical: 2,
-      borderRadius: theme.radius.xs,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing[8],
+      paddingVertical: 3,
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
     },
     proBadgeText: {
-      color: theme.colors.action.primaryDark,
-      fontSize: 10,
+      color: "#FFFFFF",
+      fontSize: 11,
+      fontWeight: "700",
+      lineHeight: 14,
     },
     revokeTextButton: {
       alignItems: "center",
@@ -865,8 +887,7 @@ const makeStyles = (theme: AppTheme) =>
     dialogActions: { flexDirection: "row-reverse" },
     dialogButton: { flex: 1 },
     durationSelectorRow: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       backgroundColor: theme.colors.background.surface,
@@ -888,8 +909,7 @@ const makeStyles = (theme: AppTheme) =>
       overflow: "hidden",
     },
     dropdownItem: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing[16],

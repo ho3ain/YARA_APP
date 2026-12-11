@@ -130,9 +130,24 @@ export function useSetNotificationMute() {
   return useMutation({
     mutationFn: (input: { connectionId: string; muted: boolean }) =>
       connectionApi.setNotificationMute(input.connectionId, input.muted),
-    onSuccess: (_data, input) => {
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: ["connection", "detail", input.connectionId] });
+      const previous = qc.getQueryData<any>(["connection", "detail", input.connectionId]);
+      if (previous) {
+        qc.setQueryData(["connection", "detail", input.connectionId], {
+          ...previous,
+          notification_muted: input.muted,
+        });
+      }
+      return { previous };
+    },
+    onError: (_err, input, context) => {
+      if (context?.previous) {
+        qc.setQueryData(["connection", "detail", input.connectionId], context.previous);
+      }
+    },
+    onSettled: (_data, _err, input) => {
       qc.invalidateQueries({ queryKey: ["connection", "detail", input.connectionId] });
-      qc.invalidateQueries({ queryKey: ["connection"] });
     },
   });
 }
