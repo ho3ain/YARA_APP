@@ -20,6 +20,7 @@ import {
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { medicationAppearanceSurface } from "@/src/constants/medicationAppearanceColors";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
+import { useUpdateConnectionCustomization } from "../hooks/useConnections";
 
 type Props = {
   visible: boolean;
@@ -38,6 +39,7 @@ export function CompanionCustomizationSheet({
   const styles = makeStyles(theme);
   const { width } = useWindowDimensions();
 
+  const updateServerCustomization = useUpdateConnectionCustomization();
   const getAlias = useCompanionCustomizationStore((s) => s.getAlias);
   const getColorId = useCompanionCustomizationStore((s) => s.getColorId);
   const setCustomization = useCompanionCustomizationStore(
@@ -63,11 +65,20 @@ export function CompanionCustomizationSheet({
   const columns = Math.max(1, Math.min(6, Math.floor(usableWidth / touchTarget)));
   const cellWidth = `${100 / columns}%` as const;
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    const customAlias = alias.trim() ? alias.trim() : null;
     setCustomization(connectionId, {
-      alias: alias.trim() ? alias.trim() : null,
+      alias: customAlias,
       colorId: selectedColor,
     });
+    // Async server sync
+    void updateServerCustomization
+      .mutateAsync({
+        id: connectionId,
+        payload: { custom_alias: customAlias, theme_color: selectedColor },
+      })
+      .catch(() => undefined);
+
     onClose();
   };
 

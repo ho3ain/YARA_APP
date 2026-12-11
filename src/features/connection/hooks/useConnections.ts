@@ -162,6 +162,35 @@ export function useRevokeConnection() {
   });
 }
 
+export function useUpdateConnectionCustomization() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: { custom_alias?: string | null; theme_color?: string | null };
+    }) => connectionApi.updateCustomization(id, payload),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["connection", "detail", vars.id] });
+      qc.invalidateQueries({ queryKey: ["connection", "list"] });
+    },
+  });
+}
+
+export function useEscalateConnection() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: { reason: string; medication_title?: string; scheduled_time?: string };
+    }) => connectionApi.escalate(id, payload),
+  });
+}
+
 // ============== Countdown hook ==============
 /**
  * useConnectionCountdown — counts down to expires_at.

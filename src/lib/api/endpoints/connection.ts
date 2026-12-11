@@ -146,4 +146,25 @@ export const connectionApi = {
         params: { page, limit },
       })
       .then((r) => r.data),
+
+  /** PATCH /connections/{id}/customization — update nickname/alias and appearance theme color */
+  updateCustomization: (
+    id: string,
+    payload: { custom_alias?: string | null; theme_color?: string | null },
+  ) =>
+    apiClient
+      .patch<Connection>(`${CONNECTION_PREFIX}/${id}/customization`, payload)
+      .then((r) => r.data),
+
+  /** POST /connections/:id/escalate — dispatch AI Voice Call & SMS alert to companion */
+  escalate: (
+    id: string,
+    payload: { reason: string; medication_title?: string; scheduled_time?: string },
+  ) =>
+    apiClient
+      .post<{ message: string; call_log_id: string; status: string }>(
+        `${CONNECTION_PREFIX}/${id}/escalate`,
+        payload,
+      )
+      .then((r) => r.data),
 };
