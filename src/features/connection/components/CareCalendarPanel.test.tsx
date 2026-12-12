@@ -108,7 +108,7 @@ describe("CareCalendarPanel", () => {
     ]);
   });
 
-  it("renders the current Jalali month, year, and doctor export button", async () => {
+  it("renders the current Jalali month, year, and top doctor export button", async () => {
     const today = getTodayJalaliDate();
     const expectedMonthHeader = `${getJalaliMonthLabel(today.month)} ${toPersianDigits(today.year)}`;
 
@@ -116,10 +116,10 @@ describe("CareCalendarPanel", () => {
 
     await waitFor(() => {
       expect(screen.getByText(expectedMonthHeader)).toBeTruthy();
-      expect(screen.getByLabelText("دریافت گزارش پزشک و خروجی تقویم")).toBeTruthy();
+      expect(screen.getByLabelText("دریافت گزارش خروجی")).toBeTruthy();
     });
 
-    fireEvent.press(screen.getByLabelText("دریافت گزارش پزشک و خروجی تقویم"));
+    fireEvent.press(screen.getByLabelText("دریافت گزارش خروجی"));
     expect(Toast.show).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "info",

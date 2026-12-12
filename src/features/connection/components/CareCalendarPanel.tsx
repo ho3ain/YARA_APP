@@ -1,20 +1,24 @@
 /**
  * CareCalendarPanel — Shared care monthly & weekly Jalali calendar with world-class UX.
  *
- * Capabilities:
- *  1. Header with soft light-blue tint and Doctor Share / PDF Export button.
- *  2. Day cells with Adherence Heatmap & status dots (100% completed, overdue, in-progress).
- *  3. Compact rounded weekday pills and compact grid margins.
- *  4. 100% full-width minimize/expand toggle button for switching between Weekly and Monthly views.
- *  5. Smart Filter Chips row (All, Medications, Tasks, My Tasks, Companion Tasks, Overdue, Completed).
- *  6. "Next Up" Focus Hero Banner for the imminent upcoming task/medication.
- *  7. Daily 100% Completion Celebration Banner with Level-1 celebration haptics.
- *  8. Interactive Task/Reminder cards with 0ms Optimistic UI completion, patient confirmation, and companion reactions.
- *  9. Directional slide-and-fade animations across month/week navigation and day selection.
+ * Refinements:
+ *  1. Top Export Button with primary design system color and white text on the right side (outside calendar header).
+ *  2. Semantic horizontal indicator bars (خطوط رنگی معنایی) under each day's date (green = 100% complete, red = overdue, blue = pending, dual-bar = mixed).
+ *  3. Increased top and bottom margins on the calendar grid first and last rows.
+ *  4. Taller, more comfortable minimize/expand toggle button with minHeight: 48 and increased padding.
+ *  5. Ultra-smooth delayed eased transition when toggling between weekly and monthly view.
+ *  6. Generous spacing (gap) between task cards.
  */
 
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StyleSheet,
+  UIManager,
+  View,
+} from "react-native";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
@@ -53,6 +57,10 @@ import {
 import { CareCalendarNextUpCard } from "./CareCalendarNextUpCard";
 import { CareCalendarDailyCelebrationCard } from "./CareCalendarDailyCelebrationCard";
 import { CareCalendarItemCard } from "./CareCalendarItemCard";
+
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const WEEKDAYS = [
   { key: "sat", label: "ش", full: "شنبه", isWeekend: false },
@@ -186,6 +194,29 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
       text1: "گزارش پزشک",
       text2: "قابلیت دریافت گزارش استاندارد و خروجی PDF پزشک در گام بعدی فعال می‌شود.",
     });
+  };
+
+  const handleToggleWeeklyMode = () => {
+    haptics.selection();
+    try {
+      LayoutAnimation.configureNext({
+        duration: 320,
+        create: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+        update: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+        },
+        delete: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+      });
+    } catch {
+      // safe fallback
+    }
+    setIsWeeklyMode((prev) => !prev);
   };
 
   const handleSelectDate = (cellDate: CalendarDateValue) => {
@@ -602,9 +633,27 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 
   return (
     <View style={styles.container}>
+      {/* 1. Top Export Button in Screen Header (Outside Calendar, on Right Side in RTL) */}
+      <View style={styles.topActionsRow}>
+        <Pressable
+          onPress={handleExportDoctorReport}
+          accessibilityRole="button"
+          accessibilityLabel="دریافت گزارش خروجی"
+          style={({ pressed }) => [
+            styles.topExportButton,
+            pressed && styles.topExportButtonPressed,
+          ]}
+        >
+          <AppIcon name="FileSpreadsheet" size={16} color={theme.colors.text.inverse} />
+          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.text.inverse }}>
+            دریافت گزارش خروجی
+          </AppText>
+        </Pressable>
+      </View>
+
       {/* Calendar Card Container */}
       <View style={styles.calendarCard}>
-        {/* 1. Header with Soft Light-Blue Tint & Doctor Share Button */}
+        {/* 2. Header with Soft Light-Blue Tint (Clean symmetric month navigation) */}
         <View style={styles.calendarHeaderContainer}>
           <View style={styles.monthHeaderRow}>
             <Pressable
@@ -637,32 +686,17 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
               ) : null}
             </View>
 
-            <View style={styles.headerTrailingActions}>
-              {/* Doctor Report / PDF Share Placeholder Button */}
-              <Pressable
-                onPress={handleExportDoctorReport}
-                accessibilityRole="button"
-                accessibilityLabel="دریافت گزارش پزشک و خروجی تقویم"
-                style={({ pressed }) => [
-                  styles.doctorReportButton,
-                  pressed && { opacity: theme.motion.pressed.opacity },
-                ]}
-              >
-                <AppIcon name="FileSpreadsheet" size={16} color={theme.colors.action.primaryDark} />
-              </Pressable>
-
-              <Pressable
-                onPress={handleNext}
-                accessibilityRole="button"
-                accessibilityLabel="ماه بعدی"
-                style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
-              >
-                <AppIcon name="ChevronLeft" size={18} color={theme.colors.action.primaryDark} />
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleNext}
+              accessibilityRole="button"
+              accessibilityLabel="ماه بعدی"
+              style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+            >
+              <AppIcon name="ChevronLeft" size={18} color={theme.colors.action.primaryDark} />
+            </Pressable>
           </View>
 
-          {/* 2. Weekdays Header with rounded pills and compact spacing */}
+          {/* Weekdays Header with rounded pills and compact spacing */}
           <View style={styles.weekdaysRow}>
             {WEEKDAYS.map((wd) => (
               <View
@@ -688,7 +722,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           </View>
         </View>
 
-        {/* 3. Days Grid with Heatmap & Smooth Transitions */}
+        {/* 3. Days Grid with Semantic Indicator Bars & Generous Top/Bottom Margins */}
         <View style={styles.gridContainer}>
           <DirectionalReveal
             key={`${visibleYear}-${visibleMonth}-${isWeeklyMode ? selectedRowIndex : "full"}`}
@@ -741,16 +775,16 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                         {toPersianDigits(cell.day)}
                       </AppText>
 
-                      {/* Heatmap & Adherence Indicators */}
+                      {/* Semantic Horizontal Indicator Bar(s) */}
                       {hasItems ? (
-                        <View style={styles.dotsRow}>
+                        <View style={styles.indicatorBarRow}>
                           {status === "completed" ? (
                             <View
                               style={[
-                                styles.taskDot,
+                                styles.indicatorBar,
                                 {
                                   backgroundColor: isSelected
-                                    ? theme.colors.text.inverse
+                                    ? "rgba(255, 255, 255, 0.95)"
                                     : theme.colors.status.success,
                                 },
                               ]}
@@ -758,44 +792,44 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                           ) : status === "overdue" ? (
                             <View
                               style={[
-                                styles.taskDot,
+                                styles.indicatorBar,
                                 {
                                   backgroundColor: isSelected
-                                    ? theme.colors.text.inverse
+                                    ? "rgba(255, 255, 255, 0.95)"
                                     : theme.colors.status.error,
                                 },
                               ]}
                             />
                           ) : status === "mixed" ? (
-                            <>
+                            <View style={styles.dualBarWrap}>
                               <View
                                 style={[
-                                  styles.taskDotMicro,
+                                  styles.indicatorBarMicro,
                                   {
                                     backgroundColor: isSelected
-                                      ? theme.colors.text.inverse
+                                      ? "rgba(255, 255, 255, 0.95)"
                                       : theme.colors.status.success,
                                   },
                                 ]}
                               />
                               <View
                                 style={[
-                                  styles.taskDotMicro,
+                                  styles.indicatorBarMicro,
                                   {
                                     backgroundColor: isSelected
-                                      ? theme.colors.text.inverse
+                                      ? "rgba(255, 255, 255, 0.95)"
                                       : theme.colors.action.primary,
                                   },
                                 ]}
                               />
-                            </>
+                            </View>
                           ) : (
                             <View
                               style={[
-                                styles.taskDot,
+                                styles.indicatorBar,
                                 {
                                   backgroundColor: isSelected
-                                    ? theme.colors.text.inverse
+                                    ? "rgba(255, 255, 255, 0.95)"
                                     : theme.colors.action.primary,
                                 },
                               ]}
@@ -803,7 +837,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                           )}
                         </View>
                       ) : (
-                        <View style={styles.taskDotPlaceholder} />
+                        <View style={styles.indicatorBarPlaceholder} />
                       )}
                     </View>
                   </Pressable>
@@ -813,12 +847,9 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           </DirectionalReveal>
         </View>
 
-        {/* 4. Full-Width 100% Minimize / Expand Toggle Button */}
+        {/* 4. Full-Width 100% Minimize / Expand Toggle Button with Increased Height */}
         <Pressable
-          onPress={() => {
-            haptics.selection();
-            setIsWeeklyMode((prev) => !prev);
-          }}
+          onPress={handleToggleWeeklyMode}
           accessibilityRole="button"
           accessibilityLabel={isWeeklyMode ? "نمایش تقویم ماهانه" : "نمایش تقویم هفتگی"}
           style={({ pressed }) => [
@@ -829,7 +860,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           <AppText variant="captionSm" weight="bold" color="secondary">
             {isWeeklyMode ? "مشاهده کامل ماه (تقویم ماهانه)" : "خلاصه‌سازی (تقویم هفتگی)"}
           </AppText>
-          <RotatingChevron expanded={!isWeeklyMode} size={15} color={theme.colors.text.secondary} />
+          <RotatingChevron expanded={!isWeeklyMode} size={16} color={theme.colors.text.secondary} />
         </Pressable>
       </View>
 
@@ -885,7 +916,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                 />
               ) : null}
 
-              {/* Filtered Task/Reminder Cards */}
+              {/* Filtered Task/Reminder Cards with Generous Spacing */}
               {filteredDayItems.length === 0 ? (
                 <View style={styles.emptyFilterCard}>
                   <AppText variant="captionSm" color="secondary" align="center">
@@ -914,6 +945,27 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
       gap: theme.spacing[16],
+    },
+    topActionsRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-start",
+      paddingHorizontal: 2,
+    },
+    topExportButton: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: theme.spacing[14],
+      paddingVertical: theme.spacing[8],
+      borderRadius: theme.radius.pill,
+      ...theme.shadows.sm,
+    },
+    topExportButtonPressed: {
+      opacity: theme.motion.pressed.opacity,
     },
     calendarCard: {
       backgroundColor: theme.colors.background.surface,
@@ -951,21 +1003,6 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: 2,
       borderRadius: theme.radius.pill,
     },
-    headerTrailingActions: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
-    doctorReportButton: {
-      width: 34,
-      height: 34,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     navButton: {
       width: 34,
       height: 34,
@@ -998,33 +1035,34 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: "rgba(254, 226, 226, 0.6)",
     },
     gridContainer: {
-      paddingHorizontal: theme.spacing[10],
-      paddingVertical: theme.spacing[10],
+      paddingHorizontal: theme.spacing[12],
+      paddingTop: theme.spacing[18],
+      paddingBottom: theme.spacing[18],
     },
     grid: {
       direction: "rtl",
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
-      rowGap: 4,
+      rowGap: theme.spacing[8],
     },
     emptyCell: {
       width: "14.28%",
-      height: 44,
+      height: 46,
     },
     dayCellContainer: {
       width: "14.28%",
-      height: 44,
+      height: 46,
       alignItems: "center",
       justifyContent: "center",
     },
     dayPill: {
-      width: 38,
-      height: 40,
+      width: 40,
+      height: 44,
       borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 2,
+      paddingVertical: 3,
     },
     dayPillSelected: {
       backgroundColor: theme.colors.action.primary,
@@ -1040,28 +1078,31 @@ function makeStyles(theme: AppTheme) {
       lineHeight: 18,
       textAlign: "center",
     },
-    dotsRow: {
-      flexDirection: "row",
+    indicatorBarRow: {
       alignItems: "center",
       justifyContent: "center",
-      gap: 2,
-      marginTop: 2,
-      height: 4,
-    },
-    taskDot: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
-    },
-    taskDotMicro: {
-      width: 3,
+      marginTop: 3,
       height: 3,
-      borderRadius: 1.5,
     },
-    taskDotPlaceholder: {
-      width: 4,
-      height: 4,
-      marginTop: 2,
+    indicatorBar: {
+      width: 18,
+      height: 3,
+      borderRadius: theme.radius.pill,
+    },
+    dualBarWrap: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    indicatorBarMicro: {
+      width: 8,
+      height: 3,
+      borderRadius: theme.radius.pill,
+    },
+    indicatorBarPlaceholder: {
+      width: 18,
+      height: 3,
+      marginTop: 3,
     },
     minimizeToggleRow: {
       direction: "rtl",
@@ -1069,7 +1110,8 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       gap: theme.spacing.xs,
-      paddingVertical: theme.spacing[10],
+      paddingVertical: theme.spacing[14],
+      minHeight: 48,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
@@ -1120,7 +1162,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     taskList: {
-      gap: theme.spacing[10],
+      gap: theme.spacing[14],
     },
   });
 }

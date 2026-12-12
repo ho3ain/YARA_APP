@@ -8,6 +8,7 @@
  *  4. Quick one-tap Patient Confirmation button if requested by companion.
  *  5. Empathetic companion reaction bar (❤️ ممنون، 🙏 انجام شد، 👏 خدا قوت، 💊 یادم بود).
  *  6. Performer action timestamp & live activity footprint.
+ *  7. Generous card padding and clean separation.
  */
 
 import React, { useState } from "react";
@@ -221,8 +222,8 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing[12],
-      gap: theme.spacing[10],
+      padding: theme.spacing[16],
+      gap: theme.spacing[12],
       ...theme.shadows.sm,
     },
     cardCompleted: {
