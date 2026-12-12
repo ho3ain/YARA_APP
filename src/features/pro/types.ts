@@ -63,4 +63,4 @@ export type ProCardViewModel = {
   ctaLabel: string | null;
 };
 
-export const PRO_CARD_TITLE = "یارا پرو";
+export const PRO_CARD_TITLE = "اشتراک ویژه";

@@ -270,22 +270,22 @@ export function ProfileHomeScreen() {
           </View>
         )}
 
-        {/* نوار هم‌مسیرها (همراهان درمان) بصورت اسلایدر افقی شفاف و سایه‌دار */}
+        {/* نوار همراهان من (همراهان درمان) بصورت اسلایدر افقی شفاف و سایه‌دار */}
         <AnimatedView enter="fadeUp" delay={useStaggerDelay(1)}>
           <View style={styles.caregiversSection} testID="profile-caregivers-section">
             <View style={styles.caregiversSectionHeader}>
               <AppText variant="labelSm" color="tertiary" align="right">
-                هم‌مسیرها
+                همراهان من
               </AppText>
               <Pressable
                 onPress={openCaregivers}
                 hitSlop={theme.accessibility.hitSlop}
                 style={({ pressed }) => [styles.caregiversHeaderLink, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel="مدیریت هم‌مسیرها"
+                accessibilityLabel="مدیریت حساب‌ها"
               >
                 <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
-                  مدیریت همه
+                  مدیریت حساب‌ها
                 </AppText>
                 <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
               </Pressable>
@@ -304,7 +304,7 @@ export function ProfileHomeScreen() {
                   pressed && { opacity: 0.8 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="افزودن هم‌مسیر جدید"
+                accessibilityLabel="افزودن همراه جدید"
                 testID="profile-add-caregiver-btn"
               >
                 <View style={styles.caregiverAddCircle}>
@@ -312,9 +312,9 @@ export function ProfileHomeScreen() {
                 </View>
               </Pressable>
 
-              {/* لیست هم‌مسیران فعال */}
+              {/* لیست همراهان فعال */}
               {activeCaregivers.map((conn) => {
-                const displayName = conn.counterparty_display_name || "هم‌مسیر درمان";
+                const displayName = conn.counterparty_display_name || "همراه درمان";
                 const isMyCaregiver = conn.target_person_id === selfPatient?.patient_id || !isCaregiver;
                 const roleLabel = isMyCaregiver ? "مراقب من" : "تحت مراقبت من";
 
@@ -332,7 +332,7 @@ export function ProfileHomeScreen() {
                       pressed && { opacity: 0.8 },
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`جزئیات هم‌مسیر ${displayName}`}
+                    accessibilityLabel={`جزئیات همراه ${displayName}`}
                     testID={`profile-caregiver-item-${conn.id}`}
                   >
                     <View style={styles.caregiverAvatarCircle}>
@@ -375,25 +375,25 @@ export function ProfileHomeScreen() {
             <ProfileEntryRow
               compact
               icon="HeartHandshake"
-              title="شبکه مراقبت"
+              title="همراهان درمان"
               onPress={openCaregivers}
             />
             <ProfileEntryRow
               compact
               icon="HandHeart"
-              title="مراقبت از دیگران"
+              title="مراقبت از عزیزان"
               onPress={openCompanion}
             />
             <ProfileEntryRow
               compact
               icon="Map"
-              title="مسیرهای درمانی من"
+              title="مسیر درمان من"
               onPress={openMyJourneys}
             />
             <ProfileEntryRow
               compact
               icon="Bookmark"
-              title="مقالات ذخیره‌شده"
+              title="مطالب ذخیره‌شده"
               onPress={openSavedContent}
             />
           </ProfileGroup>

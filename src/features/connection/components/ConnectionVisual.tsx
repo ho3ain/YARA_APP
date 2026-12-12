@@ -91,16 +91,16 @@ export function ConnectionVisual({ type, state = "generic", size = "lg", overrid
 export function connectionStateLabel(state: ConnectionVisualState): string | null {
   switch (state) {
     case "pending":
-      return "در انتظار پاسخ طرف مقابل";
+      return "در انتظار تأیید";
     case "accepted":
     case "connected":
-      return "متصل";
+      return "دسترسی فعال است";
     case "rejected":
       return "رد شده";
     case "revoked":
-      return "لغو شده";
+      return "دسترسی لغو شده است";
     case "expired":
-      return "منقضی شده";
+      return "مدت دسترسی به پایان رسیده است";
     case "failed":
       return "ناموفق";
     default:

@@ -26,11 +26,14 @@ export const CONNECTION_TYPE_LABELS: Record<ConnectionType, string> = {
   treatment_team: "تیم درمان",
 };
 
-export type ConnectionStatus = "active" | "revoked";
+export type ConnectionStatus = "active" | "revoked" | "expired" | "pending" | "suspended";
 
 export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
-  active: "فعال",
-  revoked: "لغو شده",
+  active: "دسترسی فعال است",
+  revoked: "دسترسی لغو شده است",
+  expired: "مدت دسترسی به پایان رسیده است",
+  pending: "در انتظار تأیید",
+  suspended: "دسترسی موقتاً غیرفعال است",
 };
 
 export type ConnectionRequestStatus =
@@ -41,11 +44,11 @@ export type ConnectionRequestStatus =
   | "revoked";
 
 export const CONNECTION_REQUEST_STATUS_LABELS: Record<ConnectionRequestStatus, string> = {
-  pending: "در انتظار",
+  pending: "در انتظار تأیید",
   accepted: "پذیرفته شده",
   rejected: "رد شده",
-  expired: "منقضی شده",
-  revoked: "لغو شده",
+  expired: "مدت دسترسی به پایان رسیده است",
+  revoked: "دسترسی لغو شده است",
 };
 
 // ============== Permissions ==============

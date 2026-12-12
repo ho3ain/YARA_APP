@@ -78,7 +78,7 @@ describe("the Pro landing page", () => {
     render(<ProLandingScreen />);
 
     // Unconfigured: the honest phrase, and no date fields to invent.
-    expect(screen.getByText("تجربهٔ کامل‌تر با یارا پرو")).toBeTruthy();
+    expect(screen.getByText("اشتراک ویژه")).toBeTruthy();
     expect(screen.queryByText("اعتبار تا")).toBeNull();
 
     useProStore.getState().setEntitlement({

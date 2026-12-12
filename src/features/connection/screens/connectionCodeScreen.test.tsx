@@ -109,7 +109,7 @@ describe("ConnectionCodeScreen", () => {
 
     // The code renders digit-by-digit (CodeDisplay boxes).
     "482913".split("").forEach((d) => expect(screen.getByText(d)).toBeTruthy());
-    expect(screen.getByText(/در انتظار پاسخ طرف مقابل/)).toBeTruthy();
+    expect(screen.getByText(/در انتظار تأیید/)).toBeTruthy();
     await waitFor(() => expect(mockGetRequest).toHaveBeenCalledWith("req-5"));
   });
 

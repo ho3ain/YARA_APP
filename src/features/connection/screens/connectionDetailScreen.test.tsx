@@ -99,7 +99,7 @@ describe("ConnectionDetailScreen", () => {
     await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
     expect(screen.queryByText("مراقب")).toBeNull();
     expect(screen.queryByText(/همراه درمان شما/)).toBeNull();
-    expect(screen.getByText("دسترسی این همراه فعال است")).toBeTruthy();
+    expect(screen.getByText("دسترسی فعال است")).toBeTruthy();
     expect(screen.getByText("بدون انقضا (دائمی)")).toBeTruthy();
     // No permanent access → no extend button.
     expect(screen.queryByText("تمدید دسترسی")).toBeNull();
@@ -109,24 +109,24 @@ describe("ConnectionDetailScreen", () => {
     mockGet.mockResolvedValue(connection());
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("مشاهده و ویرایش دسترسی‌ها")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("مدیریت دسترسی‌ها")).toBeTruthy());
     expect(screen.queryByText("مشاهده داروها")).toBeNull();
-    fireEvent.press(screen.getByText("مشاهده و ویرایش دسترسی‌ها"));
+    fireEvent.press(screen.getByText("مدیریت دسترسی‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EditPermissions, {
       connectionId: "conn-1",
     });
-    fireEvent.press(screen.getByText("وظایف مراقبت"));
+    fireEvent.press(screen.getByText("وظایف مراقبتی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks, {
       connectionId: "conn-1",
       patientId: "p-3",
     });
-    fireEvent.press(screen.getByText("تقویم مشترک"));
+    fireEvent.press(screen.getByText("تقویم مراقبت"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Calendar);
-    fireEvent.press(screen.getByText("انتقال مسئولیت"));
+    fireEvent.press(screen.getByText("واگذاری مسئولیت مراقبت"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Handovers);
-    fireEvent.press(screen.getByText("گزارش مراقبت"));
+    fireEvent.press(screen.getByText("گزارش‌های مراقبتی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Report);
-    fireEvent.press(screen.getByText("تاریخچهٔ رابطه و دسترسی"));
+    fireEvent.press(screen.getByText("تاریخچه همراهی و دسترسی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Activity, {
       connectionId: "conn-1",
     });
@@ -191,13 +191,13 @@ describe("ConnectionDetailScreen", () => {
     renderDetail();
 
     await waitFor(() =>
-      expect(screen.getByText("مهلت دسترسی این همراه به پایان رسیده است")).toBeTruthy(),
+      expect(screen.getByText("مدت دسترسی به پایان رسیده است")).toBeTruthy(),
     );
-    expect(screen.queryByText("وظایف مراقبت")).toBeNull();
-    expect(screen.queryByText("مشاهده و ویرایش دسترسی‌ها")).toBeNull();
+    expect(screen.queryByText("وظایف مراقبتی")).toBeNull();
+    expect(screen.queryByText("مدیریت دسترسی‌ها")).toBeNull();
     // …but extension can revive a time-boxed (not revoked) window.
     expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
-    expect(screen.getByText("تاریخچهٔ رابطه و دسترسی")).toBeTruthy();
+    expect(screen.getByText("تاریخچه همراهی و دسترسی")).toBeTruthy();
   });
 
   it("a revoked relationship loses management and operations", async () => {
@@ -207,12 +207,12 @@ describe("ConnectionDetailScreen", () => {
     renderDetail();
 
     await waitFor(() =>
-      expect(screen.getByText("دسترسی این همراه لغو شده است")).toBeTruthy(),
+      expect(screen.getByText("دسترسی لغو شده است")).toBeTruthy(),
     );
     expect(screen.queryByText("لغو دسترسی این همراه")).toBeNull();
     expect(screen.queryByText("تمدید دسترسی")).toBeNull();
-    expect(screen.queryByText("وظایف مراقبت")).toBeNull();
-    expect(screen.getByText("تاریخچهٔ رابطه و دسترسی")).toBeTruthy();
+    expect(screen.queryByText("وظایف مراقبتی")).toBeNull();
+    expect(screen.getByText("تاریخچه همراهی و دسترسی")).toBeTruthy();
   });
 
   it("revoke: Dialog names the companion; success goes to the Care Network home", async () => {
@@ -249,9 +249,9 @@ describe("ConnectionDetailScreen", () => {
     mockGet.mockResolvedValue(connection({ notification_muted: true }));
     renderDetail();
 
-    await waitFor(() => expect(screen.getByText("اعلان درون برنامه")).toBeTruthy());
-    expect(screen.getByText("اعلان پیامک")).toBeTruthy();
-    expect(screen.getByText("اعلان صوتی (تماس)")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("اعلان داخل یارا")).toBeTruthy());
+    expect(screen.getByText("پیامک")).toBeTruthy();
+    expect(screen.getByText("تماس تلفنی")).toBeTruthy();
   });
 
   it("offline cached data is labeled as cached", async () => {

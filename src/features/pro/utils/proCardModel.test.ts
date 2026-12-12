@@ -41,8 +41,10 @@ describe("not_configured — what this build can actually report", () => {
     // No "به‌زودی" chip on top of the sentence that already says it: one signal,
     // not two about the same fact.
     expect(model.badge).toBeNull();
-    expect(model.detail).toBe("در این نسخه از اپ، خرید اشتراک فعال نیست.");
-    expect(model.ctaLabel).toBe("مشاهده امکانات Pro");
+    expect(model.detail).toBe(
+      "هنوز اشتراک Pro برای حساب شما فعال نیست. با انتخاب یکی از طرح‌ها، می‌توانید از امکانات و مزایای متناسب با نیازتان بهره‌مند شوید.",
+    );
+    expect(model.ctaLabel).toBe("مشاهده طرح‌های اشتراک");
     // No invented fields: nothing to fill in, so nothing is shown.
     expect(model.rows).toEqual([]);
   });
@@ -133,11 +135,11 @@ describe("a real entitlement, once a provider exists", () => {
 describe("a real backend with no active quota", () => {
   it("reports the server-derived state without inventing a plan, pitch or date", () => {
     const model = buildProCardViewModel(entitlement({ status: "not_entitled" }));
-    expect(model.headline).toBe("اشتراک Pro فعالی ندارید");
-    expect(model.ctaLabel).toBe("مشاهدهٔ پلنها");
+    expect(model.headline).toBe("اشتراک ویژه");
+    expect(model.ctaLabel).toBe("مشاهده طرح‌های اشتراک");
     expect(model.rows).toEqual([]);
     expect(model.benefits).toEqual([]);
-    expect(model.detail).toContain("از سرور");
+    expect(model.detail).toContain("اشتراک Pro");
     expect(model.detail ?? "").not.toContain("تومان");
   });
 });

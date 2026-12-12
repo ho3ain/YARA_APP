@@ -176,7 +176,7 @@ export function ConnectionDetailScreen() {
         bg: theme.colors.status.error,
         fg: "#FFFFFF",
         icon: "Ban" as const,
-        text: "دسترسی این همراه لغو شده است",
+        text: "دسترسی لغو شده است",
         buttonText: "تمدید دسترسی",
       }
     : isExpired
@@ -184,7 +184,7 @@ export function ConnectionDetailScreen() {
           bg: theme.colors.status.error,
           fg: "#FFFFFF",
           icon: "Clock3" as const,
-          text: "مهلت دسترسی این همراه به پایان رسیده است",
+          text: "مدت دسترسی به پایان رسیده است",
           buttonText: "تمدید دسترسی",
         }
       : isNearExpiry
@@ -199,7 +199,7 @@ export function ConnectionDetailScreen() {
             bg: theme.colors.status.success,
             fg: "#FFFFFF",
             icon: "ShieldCheck" as const,
-            text: "دسترسی این همراه فعال است",
+            text: "دسترسی فعال است",
             buttonText: "تمدید دسترسی",
           };
 
@@ -331,7 +331,7 @@ export function ConnectionDetailScreen() {
             {/* Start Date */}
             <View style={styles.statusRow}>
               <AppText variant="bodySm" weight="medium" color="secondary" align="right">
-                تاریخ شروع دسترسی
+                شروع دسترسی
               </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {jalaliLabel(connection.created_at)}
@@ -345,7 +345,7 @@ export function ConnectionDetailScreen() {
               connection.expires_at ? (
                 <View style={styles.statusRow}>
                   <AppText variant="bodySm" weight="medium" color="secondary" align="right">
-                    تاریخ پایان دسترسی
+                    پایان دسترسی
                   </AppText>
                   <AppText variant="bodySm" weight="bold" color="primary">
                     {jalaliLabel(connection.expires_at)}
@@ -364,7 +364,7 @@ export function ConnectionDetailScreen() {
             ) : (
               <View style={styles.statusRow}>
                 <AppText variant="bodySm" weight="medium" color="secondary" align="right">
-                  تاریخ پایان دسترسی
+                  پایان دسترسی
                 </AppText>
                 <AppText variant="bodySm" weight="bold" color="primary">
                   {connection.revoked_at
@@ -402,13 +402,13 @@ export function ConnectionDetailScreen() {
 
         {/* 3. Operations List matching Profile hub rows (ProfileGroup & ProfileEntryRow compact style, all 6 items) */}
         <View style={styles.operationsGroupContainer}>
-          <ProfileGroup title="عملیات و مدیریت">
+          <ProfileGroup title="مدیریت همراهی و مراقبت">
             {isActive ? (
               <>
                 <ProfileEntryRow
                   compact
                   icon="ListChecks"
-                  title="وظایف مراقبت"
+                  title="وظایف مراقبتی"
                   onPress={() =>
                     navigation.navigate(Routes.CareNetwork.Tasks, {
                       connectionId: connection.id,
@@ -419,25 +419,25 @@ export function ConnectionDetailScreen() {
                 <ProfileEntryRow
                   compact
                   icon="CalendarDays"
-                  title="تقویم مشترک"
+                  title="تقویم مراقبت"
                   onPress={() => navigation.navigate(Routes.CareNetwork.Calendar)}
                 />
                 <ProfileEntryRow
                   compact
                   icon="ArrowLeftRight"
-                  title="انتقال مسئولیت"
+                  title="واگذاری مسئولیت مراقبت"
                   onPress={() => navigation.navigate(Routes.CareNetwork.Handovers)}
                 />
                 <ProfileEntryRow
                   compact
                   icon="FileText"
-                  title="گزارش مراقبت"
+                  title="گزارش‌های مراقبتی"
                   onPress={() => navigation.navigate(Routes.CareNetwork.Report)}
                 />
                 <ProfileEntryRow
                   compact
                   icon="ShieldCheck"
-                  title="مشاهده و ویرایش دسترسی‌ها"
+                  title="مدیریت دسترسی‌ها"
                   onPress={() =>
                     navigation.navigate(Routes.CareNetwork.EditPermissions, {
                       connectionId: connection.id,
@@ -450,7 +450,7 @@ export function ConnectionDetailScreen() {
             <ProfileEntryRow
               compact
               icon="History"
-              title="تاریخچهٔ رابطه و دسترسی"
+              title="تاریخچه همراهی و دسترسی"
               onPress={() =>
                 navigation.navigate(Routes.CareNetwork.Activity, {
                   connectionId: connection.id,
@@ -463,21 +463,26 @@ export function ConnectionDetailScreen() {
         {/* 4. Notifications Management: Full-box clickable, Persian labels, compact switches, rounded Pro badge */}
         {isActive ? (
           <>
-            <SectionTitle>تنظیمات اعلان‌ها</SectionTitle>
+            <SectionTitle>تنظیمات اطلاع‌رسانی</SectionTitle>
             <Card variant="flat" style={styles.notificationsCard}>
               {/* Channel 1: In-App */}
               <Pressable
                 onPress={togglePush}
                 accessibilityRole="button"
-                accessibilityLabel="اعلان درون برنامه"
+                accessibilityLabel="اعلان داخل یارا"
                 style={styles.switchRow}
               >
-                <AppText variant="bodySm" weight="medium" align="right" style={styles.switchLabel}>
-                  اعلان درون برنامه
-                </AppText>
+                <View style={styles.switchTextCol}>
+                  <AppText variant="bodySm" weight="medium" align="right" style={styles.switchLabel}>
+                    اعلان داخل یارا
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" align="right">
+                    دریافت پیام‌ها و یادآوری‌ها در برنامه یارا.
+                  </AppText>
+                </View>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اعلان درون برنامه"
+                    label="اعلان داخل یارا"
                     value={isPushActive}
                     onValueChange={togglePush}
                     accessibilityHint="خاموش یا روشن کردن دریافت اعلان‌های درون‌برنامه‌ای"
@@ -491,29 +496,36 @@ export function ConnectionDetailScreen() {
               <Pressable
                 onPress={toggleSms}
                 accessibilityRole="button"
-                accessibilityLabel="اعلان پیامک"
+                accessibilityLabel="پیامک"
                 style={styles.switchRow}
               >
                 <View style={styles.labelWithProRow}>
-                  <AppText
-                    variant="bodySm"
-                    weight="medium"
-                    align="right"
-                    style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
-                  >
-                    اعلان پیامک
-                  </AppText>
-                  {!isPro ? (
-                    <View style={styles.proBadge}>
-                      <AppText variant="captionSm" weight="bold" style={styles.proBadgeText}>
-                        پرو
+                  <View style={styles.switchTextCol}>
+                    <View style={styles.labelAndBadge}>
+                      <AppText
+                        variant="bodySm"
+                        weight="medium"
+                        align="right"
+                        style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
+                      >
+                        پیامک
                       </AppText>
+                      {!isPro ? (
+                        <View style={styles.proBadge}>
+                          <AppText variant="captionSm" weight="bold" style={styles.proBadgeText}>
+                            پرو
+                          </AppText>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
+                    <AppText variant="captionSm" color="secondary" align="right">
+                      دریافت اطلاع‌رسانی‌ها از طریق پیامک.
+                    </AppText>
+                  </View>
                 </View>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اعلان پیامک"
+                    label="پیامک"
                     value={smsEnabled}
                     disabled={!isPro}
                     onValueChange={toggleSms}
@@ -528,29 +540,36 @@ export function ConnectionDetailScreen() {
               <Pressable
                 onPress={toggleCall}
                 accessibilityRole="button"
-                accessibilityLabel="اعلان صوتی (تماس)"
+                accessibilityLabel="تماس تلفنی"
                 style={styles.switchRow}
               >
                 <View style={styles.labelWithProRow}>
-                  <AppText
-                    variant="bodySm"
-                    weight="medium"
-                    align="right"
-                    style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
-                  >
-                    اعلان صوتی (تماس)
-                  </AppText>
-                  {!isPro ? (
-                    <View style={styles.proBadge}>
-                      <AppText variant="captionSm" weight="bold" style={styles.proBadgeText}>
-                        پرو
+                  <View style={styles.switchTextCol}>
+                    <View style={styles.labelAndBadge}>
+                      <AppText
+                        variant="bodySm"
+                        weight="medium"
+                        align="right"
+                        style={[styles.switchLabel, !isPro && { color: theme.colors.text.secondary }]}
+                      >
+                        تماس تلفنی
                       </AppText>
+                      {!isPro ? (
+                        <View style={styles.proBadge}>
+                          <AppText variant="captionSm" weight="bold" style={styles.proBadgeText}>
+                            پرو
+                          </AppText>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
+                    <AppText variant="captionSm" color="secondary" align="right">
+                      دریافت اطلاع‌رسانی‌های ضروری از طریق تماس صوتی.
+                    </AppText>
+                  </View>
                 </View>
                 <View style={styles.switchWrapper}>
                   <AnimatedSwitch
-                    label="اعلان صوتی (تماس)"
+                    label="تماس تلفنی"
                     value={callEnabled}
                     disabled={!isPro}
                     onValueChange={toggleCall}
@@ -870,6 +889,17 @@ const makeStyles = (theme: AppTheme) =>
       paddingVertical: theme.spacing[8],
       paddingHorizontal: theme.spacing.sm,
       minHeight: theme.accessibility.touchTarget,
+    },
+    switchTextCol: {
+      flex: 1,
+      alignItems: "flex-end",
+      justifyContent: "center",
+      gap: 2,
+    },
+    labelAndBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
     },
     switchLabel: {
       textAlign: "right",

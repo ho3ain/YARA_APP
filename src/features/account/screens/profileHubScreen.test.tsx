@@ -350,16 +350,17 @@ describe("the page itself", () => {
 
     expect(screen.getByText("مدیریت شخصی")).toBeTruthy();
     expect(screen.getByText("برنامه")).toBeTruthy();
-    expect(screen.getByText("شبکه مراقبت")).toBeTruthy();
-    expect(screen.getByText("مسیرهای درمانی من")).toBeTruthy();
-    expect(screen.getByText("مقالات ذخیره‌شده")).toBeTruthy();
+    expect(screen.getByText("همراهان درمان")).toBeTruthy();
+    expect(screen.getByText("مراقبت از عزیزان")).toBeTruthy();
+    expect(screen.getByText("مسیر درمان من")).toBeTruthy();
+    expect(screen.getByText("مطالب ذخیره‌شده")).toBeTruthy();
     expect(screen.getByText("تنظیمات")).toBeTruthy();
   });
 
-  it("sends «شبکه مراقبت» to the care network that already exists", async () => {
+  it("sends «همراهان درمان» to the care network that already exists", async () => {
     await renderReady();
 
-    fireEvent.press(screen.getByText("شبکه مراقبت"));
+    fireEvent.press(screen.getByText("همراهان درمان"));
     expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.CareNetwork, {
       screen: Routes.CareNetwork.Home,
     });
@@ -368,12 +369,12 @@ describe("the page itself", () => {
   it("sends the two content rows to the journeys and saved screens", async () => {
     await renderReady();
 
-    fireEvent.press(screen.getByText("مسیرهای درمانی من"));
+    fireEvent.press(screen.getByText("مسیر درمان من"));
     expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Content, {
       screen: Routes.Content.Journeys,
     });
 
-    fireEvent.press(screen.getByText("مقالات ذخیره‌شده"));
+    fireEvent.press(screen.getByText("مطالب ذخیره‌شده"));
     expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Content, {
       screen: Routes.Content.Saved,
     });
@@ -429,7 +430,7 @@ describe("the page itself", () => {
     expect(screen.queryByText("max@example.com")).toBeNull();
     expect(screen.queryByText("جزئیات حساب")).toBeNull();
     expect(screen.queryByText("حساب کاربری")).toBeNull();
-    expect(screen.getByText("شبکه مراقبت")).toBeTruthy();
+    expect(screen.getByText("همراهان درمان")).toBeTruthy();
   });
 
   it("keeps the Pro card below every door, not between them", async () => {
@@ -437,7 +438,7 @@ describe("the page itself", () => {
     const tree = JSON.stringify(toJSON() ?? {});
 
     const settingsAt = tree.indexOf("تنظیمات");
-    const proAt = tree.indexOf("یارا پرو");
+    const proAt = tree.indexOf("اشتراک ویژه");
     expect(settingsAt).toBeGreaterThan(-1);
     expect(proAt).toBeGreaterThan(settingsAt);
   });
@@ -460,14 +461,12 @@ describe("settings and Pro", () => {
     // The card says what is true *in this build* — and it is the model's own line,
     // not the landing page's notice.
     expect(
-      screen.getByText("در این نسخه از اپ، خرید اشتراک فعال نیست."),
+      screen.getByText(
+        "هنوز اشتراک Pro برای حساب شما فعال نیست. با انتخاب یکی از طرح‌ها، می‌توانید از امکانات و مزایای متناسب با نیازتان بهره‌مند شوید.",
+      ),
     ).toBeTruthy();
-    expect(screen.getByText("تجربهٔ کامل‌تر با یارا پرو")).toBeTruthy();
-    expect(screen.getByText("بینش بیشتر دربارهٔ روند درمان")).toBeTruthy();
-    expect(screen.getByText("دسترسی زودتر به قابلیت‌های تازه")).toBeTruthy();
-    // The card is a glance: the framing sentence belongs to the landing page.
-    expect(screen.queryByText("Pro روی این سه محور طراحی می‌شود:")).toBeNull();
-    fireEvent.press(screen.getByText("مشاهده امکانات Pro"));
+    expect(screen.getAllByText("اشتراک ویژه").length).toBeGreaterThan(0);
+    fireEvent.press(screen.getByText("مشاهده طرح‌های اشتراک"));
     expect(mockStackNavigate).toHaveBeenCalledWith(Routes.Pro.Landing);
     // Nothing may be claimed about a plan this build cannot know about.
     expect(screen.queryByText("اعتبار تا")).toBeNull();

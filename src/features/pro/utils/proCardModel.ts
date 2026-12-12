@@ -30,7 +30,7 @@ const PITCH_BENEFITS = [...PRO_BENEFITS];
  * wired in, so the card never uses them.
  */
 const PRO_STATUS_CTA = "مدیریت اشتراک";
-const PRO_PITCH_CTA = "مشاهده امکانات Pro";
+const PRO_PITCH_CTA = "مشاهده طرح‌های اشتراک";
 
 function row(label: string, value: string | null | undefined): ProCardRow[] {
   const text = typeof value === "string" ? value.trim() : "";
@@ -116,17 +116,16 @@ export function buildProCardViewModel(
       };
 
     case "not_entitled":
-      // The backend exists and answered: no active quota. No pitch, no
-      // invented plan, no date. The only honest action is to see the plans.
       return {
         title: PRO_CARD_TITLE,
-        headline: "اشتراک Pro فعالی ندارید",
-        detail: "وضعیت شما از سرور خوانده شد؛ پلنها و سهمیه در بخش مشاوره قرار دارند.",
-        badge: { label: "بدون اشتراک", variant: "neutral" },
+        headline: "اشتراک ویژه",
+        detail:
+          "هنوز اشتراک Pro برای حساب شما فعال نیست. با انتخاب یکی از طرح‌ها، می‌توانید از امکانات و مزایای متناسب با نیازتان بهره‌مند شوید.",
+        badge: null,
         rows: [],
         benefits: [],
         benefitsLead: null,
-        ctaLabel: "مشاهدهٔ پلنها",
+        ctaLabel: PRO_PITCH_CTA,
       };
 
     case "not_configured":
@@ -136,10 +135,9 @@ export function buildProCardViewModel(
       // a purchase that does not exist.
       return {
         title: PRO_CARD_TITLE,
-        headline: "تجربهٔ کامل‌تر با یارا پرو",
-        detail: "در این نسخه از اپ، خرید اشتراک فعال نیست.",
-        // No badge here: the sentence above already says what a "به‌زودی" chip
-        // would, and two quiet signals about the same fact read as decoration.
+        headline: "اشتراک ویژه",
+        detail:
+          "هنوز اشتراک Pro برای حساب شما فعال نیست. با انتخاب یکی از طرح‌ها، می‌توانید از امکانات و مزایای متناسب با نیازتان بهره‌مند شوید.",
         badge: null,
         rows: [],
         benefits: PITCH_BENEFITS,

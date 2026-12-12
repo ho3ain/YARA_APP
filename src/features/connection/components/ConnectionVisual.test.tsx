@@ -53,12 +53,12 @@ describe("ConnectionVisual", () => {
 describe("connectionStateLabel", () => {
   it("names every connection-flow state in Persian — the one source of these words", () => {
     const cases: [ConnectionVisualState, string | null][] = [
-      ["pending", "در انتظار پاسخ طرف مقابل"],
-      ["accepted", "متصل"],
-      ["connected", "متصل"],
+      ["pending", "در انتظار تأیید"],
+      ["accepted", "دسترسی فعال است"],
+      ["connected", "دسترسی فعال است"],
       ["rejected", "رد شده"],
-      ["revoked", "لغو شده"],
-      ["expired", "منقضی شده"],
+      ["revoked", "دسترسی لغو شده است"],
+      ["expired", "مدت دسترسی به پایان رسیده است"],
       ["failed", "ناموفق"],
       ["generic", null],
     ];
