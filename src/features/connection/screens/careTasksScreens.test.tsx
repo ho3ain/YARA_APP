@@ -167,7 +167,9 @@ describe("CareTasksScreen", () => {
     await waitFor(() => expect(screen.getByText("نوار قلب همراه بیمار باشد")).toBeTruthy());
     expect(screen.queryByLabelText("تصویر همراهی در مراقبت")).toBeNull();
     expect(screen.queryByText("وظیفهٔ لغوشده")).toBeNull();
-    expect(screen.getByText("ساخت وظیفهٔ جدید")).toBeTruthy();
+    expect(screen.queryByText("ساخت وظیفهٔ جدید")).toBeNull();
+    expect(screen.getByTestId("care-tasks-add-fab")).toBeTruthy();
+    expect(screen.getByText("افزودن")).toBeTruthy();
     expect(screen.getByText("در انتظار")).toBeTruthy();
   });
 

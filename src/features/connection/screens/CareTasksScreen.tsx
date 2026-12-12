@@ -21,7 +21,6 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
-import { Button } from "@/src/components/ui/Button";
 import { FloatingAddButton } from "@/src/components/ui/FloatingAddButton";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -117,7 +116,7 @@ export function CareTasksScreen() {
 
   if (!patientId) {
     return (
-      <Screen contentPadding={0}>
+      <Screen contentPadding={0} edges={["top", "left", "right", "bottom"]}>
         <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
         <EmptyState
           title="پروفایل بیمار یافت نشد"
@@ -131,7 +130,7 @@ export function CareTasksScreen() {
   const isInitialLoading = tasksQuery.isPending && visibleTasks.length === 0;
 
   return (
-    <Screen contentPadding={0}>
+    <Screen contentPadding={0} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.root}>
         <MedicationSelectionHeader title="وظایف مراقبتی" onBack={() => navigation.goBack()} />
 
@@ -196,19 +195,9 @@ export function CareTasksScreen() {
               })}
             </View>
           )}
-
-          {/* Quick Create Action Button */}
-          <Button
-            title="ساخت وظیفهٔ جدید"
-            size="lg"
-            fullWidth
-            leftIcon="Plus"
-            style={styles.createButton}
-            onPress={() => setAddSheetOpen(true)}
-          />
         </ScrollView>
 
-        {/* Floating Action Button (matching TreatmentScreen FAB) */}
+        {/* Floating Action Button (matching TreatmentScreen and TodayScreen FAB exactly) */}
         <FloatingAddButton
           onPress={() => setAddSheetOpen(true)}
           label="افزودن"
@@ -236,7 +225,7 @@ function makeStyles(theme: AppTheme) {
     content: {
       paddingHorizontal: theme.spacing[16],
       paddingTop: theme.spacing[12],
-      paddingBottom: theme.spacing["6xl"] + theme.spacing.lg,
+      paddingBottom: theme.spacing["6xl"] + theme.spacing.xl,
       gap: theme.spacing[12],
     },
     sectionsWrapper: {
@@ -244,10 +233,6 @@ function makeStyles(theme: AppTheme) {
     },
     tasksList: {
       gap: theme.spacing[8],
-    },
-    createButton: {
-      marginTop: theme.spacing[16],
-      marginBottom: theme.spacing[16],
     },
   });
 }
