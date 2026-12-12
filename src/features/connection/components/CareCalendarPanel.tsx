@@ -1,16 +1,16 @@
 /**
  * CareCalendarPanel — Shared care monthly & weekly Jalali calendar with world-class UX.
  *
- * Refinements:
- *  1. Top Export Button with primary design system color and white text on the right side (outside calendar header).
- *  2. Semantic horizontal indicator bars (خطوط رنگی معنایی) under each day's date (green = 100% complete, red = overdue, blue = pending, dual-bar = mixed).
- *  3. Increased top and bottom margins on the calendar grid first and last rows.
- *  4. Taller, more comfortable minimize/expand toggle button with minHeight: 48 and increased padding.
+ * Capabilities:
+ *  1. Top Export Button with primary design system color and white text on the right side.
+ *  2. Semantic horizontal indicator bars (خطوط رنگی معنایی) under each day's date.
+ *  3. Increased top and bottom margins on the calendar grid.
+ *  4. Taller, more comfortable minimize/expand toggle button with minHeight: 48.
  *  5. Ultra-smooth delayed eased transition when toggling between weekly and monthly view.
  *  6. Generous spacing (gap) between task cards.
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutAnimation,
   Platform,
@@ -57,10 +57,6 @@ import {
 import { CareCalendarNextUpCard } from "./CareCalendarNextUpCard";
 import { CareCalendarDailyCelebrationCard } from "./CareCalendarDailyCelebrationCard";
 import { CareCalendarItemCard } from "./CareCalendarItemCard";
-
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 const WEEKDAYS = [
   { key: "sat", label: "ش", full: "شنبه", isWeekend: false },
@@ -135,6 +131,12 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+      UIManager.setLayoutAnimationEnabledExperimental(true);
+    }
+  }, []);
 
   const todayJalali = useMemo(() => getTodayJalaliDate(), []);
   const [visibleYear, setVisibleYear] = useState(todayJalali.year);
@@ -896,7 +898,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         ) : selectedDayItems.length === 0 ? (
           <View style={styles.emptyCard}>
             <AppIcon name="CalendarX" size={32} color={theme.colors.text.tertiary} />
-            <AppText variant="bodyMd" color="secondary" align="center" style={{ marginTop: 8 }}>
+            <AppText variant="bodyMd" color="secondary" align="center" style={{ marginTop: theme.spacing.sm }}>
               برای این روز وظیفه یا یادآوری ثبت نشده است.
             </AppText>
           </View>
@@ -944,14 +946,14 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      gap: theme.spacing[16],
+      gap: theme.spacing.lg,
     },
     topActionsRow: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "flex-start",
-      paddingHorizontal: 2,
+      paddingHorizontal: theme.spacing[2],
     },
     topExportButton: {
       direction: "rtl",
@@ -959,8 +961,8 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: theme.spacing.xs,
       backgroundColor: theme.colors.action.primary,
-      paddingHorizontal: theme.spacing[14],
-      paddingVertical: theme.spacing[8],
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
       borderRadius: theme.radius.pill,
       ...theme.shadows.sm,
     },
@@ -979,10 +981,10 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: "#EEF6FF",
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
-      paddingHorizontal: theme.spacing[14],
-      paddingTop: theme.spacing[14],
-      paddingBottom: theme.spacing[10],
-      gap: theme.spacing[10],
+      paddingHorizontal: theme.spacing.md,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
     monthHeaderRow: {
       direction: "rtl",
@@ -1000,7 +1002,7 @@ function makeStyles(theme: AppTheme) {
       borderWidth: 1,
       borderColor: "#BAE0FD",
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     navButton: {
@@ -1021,13 +1023,13 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-around",
-      gap: 2,
+      gap: theme.spacing[2],
     },
     weekdayPill: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 5,
+      paddingVertical: theme.spacing.xs + 1,
       borderRadius: theme.radius.md,
       backgroundColor: "rgba(255, 255, 255, 0.75)",
     },
@@ -1035,16 +1037,16 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: "rgba(254, 226, 226, 0.6)",
     },
     gridContainer: {
-      paddingHorizontal: theme.spacing[12],
-      paddingTop: theme.spacing[18],
-      paddingBottom: theme.spacing[18],
+      paddingHorizontal: theme.spacing.md,
+      paddingTop: theme.spacing.xl,
+      paddingBottom: theme.spacing.xl,
     },
     grid: {
       direction: "rtl",
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
-      rowGap: theme.spacing[8],
+      rowGap: theme.spacing.sm,
     },
     emptyCell: {
       width: "14.28%",
@@ -1092,7 +1094,7 @@ function makeStyles(theme: AppTheme) {
     dualBarWrap: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 2,
+      gap: theme.spacing[2],
     },
     indicatorBarMicro: {
       width: 8,
@@ -1110,7 +1112,7 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       gap: theme.spacing.xs,
-      paddingVertical: theme.spacing[14],
+      paddingVertical: theme.spacing.md,
       minHeight: 48,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
@@ -1120,7 +1122,7 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.action.primarySoft,
     },
     tasksSection: {
-      gap: theme.spacing[12],
+      gap: theme.spacing.md,
     },
     selectedDayHeader: {
       direction: "rtl",
@@ -1136,7 +1138,7 @@ function makeStyles(theme: AppTheme) {
     },
     countBadge: {
       backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: theme.spacing[10],
+      paddingHorizontal: theme.spacing.sm,
       paddingVertical: 3,
       borderRadius: theme.radius.pill,
     },
@@ -1148,7 +1150,7 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing[24],
+      padding: theme.spacing.xxl,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1157,12 +1159,12 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.md,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing[16],
+      padding: theme.spacing.lg,
       alignItems: "center",
       justifyContent: "center",
     },
     taskList: {
-      gap: theme.spacing[14],
+      gap: theme.spacing.md + 2,
     },
   });
 }

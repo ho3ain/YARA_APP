@@ -222,8 +222,8 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing[16],
-      gap: theme.spacing[12],
+      padding: theme.spacing.lg,
+      gap: theme.spacing.md,
       ...theme.shadows.sm,
     },
     cardCompleted: {
@@ -244,7 +244,7 @@ function makeStyles(theme: AppTheme) {
     headerTrailing: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing[6],
+      gap: theme.spacing.xs,
     },
     checkboxCircle: {
       width: 22,
@@ -266,20 +266,20 @@ function makeStyles(theme: AppTheme) {
     timeChip: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
+      gap: theme.spacing.xs,
       backgroundColor: theme.colors.background.primary,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     statusChip: {
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2.5,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     priorityChip: {
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2.5,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     cardBodyRow: {
@@ -302,7 +302,7 @@ function makeStyles(theme: AppTheme) {
     },
     titleColumn: {
       flex: 1,
-      gap: 2,
+      gap: theme.spacing[2],
     },
     taskTitle: {
       textAlign: "right",
@@ -324,7 +324,7 @@ function makeStyles(theme: AppTheme) {
     assigneeBox: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
+      gap: theme.spacing.xs,
     },
     footerActions: {
       flexDirection: "row-reverse",
@@ -337,7 +337,7 @@ function makeStyles(theme: AppTheme) {
       gap: 3,
       backgroundColor: theme.colors.status.warningSoft,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     reactionButton: {
@@ -346,14 +346,14 @@ function makeStyles(theme: AppTheme) {
       gap: 3,
       backgroundColor: theme.colors.background.primary,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     selectedReactionPill: {
       backgroundColor: "#EEF6FF",
       borderRadius: theme.radius.md,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: theme.spacing.xs,
       alignSelf: "flex-start",
     },
     reactionTray: {
@@ -361,14 +361,14 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: theme.spacing.xs,
-      paddingTop: theme.spacing[6],
+      paddingTop: theme.spacing.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
     },
     reactionTrayChip: {
       backgroundColor: theme.colors.background.primary,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: theme.spacing.xs,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
