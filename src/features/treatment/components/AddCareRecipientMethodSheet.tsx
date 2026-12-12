@@ -16,8 +16,6 @@ import type { AppTheme } from "@/src/theme/types";
 export interface RecipientMethodOption {
   id: "local" | "connect";
   title: string;
-  subtitle: string;
-  badge?: string;
   icon: IconName;
 }
 
@@ -25,15 +23,11 @@ const METHODS: RecipientMethodOption[] = [
   {
     id: "local",
     title: "افزودن فرد به صورت محلی",
-    subtitle: "تنظیم نام مستعار، رنگ و آواتار روی همین دستگاه (آفلاین)",
-    badge: "سریع و آفلاین",
     icon: "UserPlus",
   },
   {
     id: "connect",
     title: "اتصال به کاربر دیگر (شبکه مراقبت)",
-    subtitle: "ارسال کد ۶ رقمی یا اسکن بارکد QR برای همگام‌سازی",
-    badge: "همگام‌سازی آنلاین",
     icon: "QrCode",
   },
 ];
@@ -69,14 +63,6 @@ export function AddCareRecipientMethodSheet({
         <AppText variant="headingSm" weight="bold" align="center">
           افزودن فرد تحت مراقبت
         </AppText>
-        <AppText
-          variant="captionSm"
-          color="secondary"
-          align="center"
-          style={{ marginTop: 4 }}
-        >
-          روش مورد نظر خود را برای افزودن دریافت‌کننده انتخاب کنید
-        </AppText>
       </View>
 
       <View style={styles.group}>
@@ -92,38 +78,13 @@ export function AddCareRecipientMethodSheet({
                 pressed && { backgroundColor: theme.colors.action.primarySoft },
               ]}
             >
-              <View style={styles.iconChip}>
-                <AppIcon
-                  name={method.icon}
-                  size={22}
-                  color={theme.colors.action.primaryDark}
-                />
-              </View>
-              <View style={styles.textCol}>
-                <View style={styles.titleRow}>
-                  <AppText variant="bodyMd" weight="bold" align="right">
-                    {method.title}
-                  </AppText>
-                  {method.badge ? (
-                    <View style={styles.badge}>
-                      <AppText
-                        variant="captionSm"
-                        weight="bold"
-                        style={styles.badgeText}
-                      >
-                        {method.badge}
-                      </AppText>
-                    </View>
-                  ) : null}
-                </View>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  {method.subtitle}
-                </AppText>
-              </View>
+              <AppText variant="bodyMd" weight="bold" style={styles.optionTitle}>
+                {method.title}
+              </AppText>
               <AppIcon
-                name="ChevronLeft"
-                size={18}
-                color={theme.colors.text.tertiary}
+                name={method.icon}
+                size={22}
+                color={theme.colors.action.primaryDark}
               />
             </Pressable>
           </View>
@@ -148,41 +109,19 @@ function makeStyles(theme: AppTheme) {
       marginBottom: theme.spacing[16],
     },
     row: {
-      minHeight: 70,
+      minHeight: 56,
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing[20],
+      paddingVertical: theme.spacing[16],
       gap: theme.spacing.md,
-      paddingHorizontal: theme.spacing[16],
-      paddingVertical: theme.spacing[12],
     },
-    iconChip: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.action.primarySoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    textCol: {
+    optionTitle: {
+      textAlign: "right",
+      color: theme.colors.text.primary,
       flex: 1,
-      gap: 3,
-    },
-    titleRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: theme.spacing.sm,
-    },
-    badge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 2,
-      borderRadius: theme.radius.pill,
-    },
-    badgeText: {
-      color: theme.colors.action.primaryDark,
-      fontSize: 11,
     },
     separator: {
       height: StyleSheet.hairlineWidth,

@@ -79,7 +79,7 @@ export function CareRecipientSelector({ recipients, selectedRecipientId, onSelec
           const subtitle = recipient.subtitle
             ? recipient.subtitle
             : isConnectedCompanion
-              ? "عضو شبکه مراقبت"
+              ? undefined
               : isLocal
                 ? "ثبت‌شده روی این دستگاه"
                 : undefined;
