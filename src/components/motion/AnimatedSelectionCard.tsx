@@ -24,6 +24,8 @@ export function AnimatedSelectionCard({
   leading,
   compact = false,
   role = "radio",
+  customBackgroundColor,
+  selectedSurfaceColor,
 }: {
   title: string;
   subtitle?: string;
@@ -33,6 +35,8 @@ export function AnimatedSelectionCard({
   leading?: React.ReactNode;
   compact?: boolean;
   role?: "radio" | "button";
+  customBackgroundColor?: string;
+  selectedSurfaceColor?: string;
 }) {
   const theme = useAppTheme();
   const motion = useMotion();
@@ -47,8 +51,8 @@ export function AnimatedSelectionCard({
     });
   }, [selected, duration, progress]);
 
-  const surface = theme.colors.background.surface;
-  const selectedSurface = theme.colors.action.primarySoft;
+  const surface = customBackgroundColor ?? theme.colors.background.surface;
+  const selectedSurface = selectedSurfaceColor ?? customBackgroundColor ?? theme.colors.action.primarySoft;
   const border = theme.colors.border.secondary;
   const accent = theme.colors.action.primary;
 

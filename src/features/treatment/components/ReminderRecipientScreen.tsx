@@ -7,6 +7,8 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useConnections } from "@/src/features/connection/hooks/useConnections";
+import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
+import { medicationAppearanceColor } from "../utils/medicationAppearance";
 import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -14,6 +16,7 @@ import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { CareRecipientSelector, type CareRecipient } from "./CareRecipientSelector";
 import { MedicationSelectionHeader } from "./MedicationSelectionHeader";
+import { AddCareRecipientMethodSheet } from "./AddCareRecipientMethodSheet";
 
 import { COMPREHENSIVE_MEASUREMENT_UNITS } from "./MeasurementUnitPickerSheet";
 
@@ -42,27 +45,40 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const activePerson = useAccountStore(s => s.activePerson);
   const connectionsQuery = useConnections();
   const connections = connectionsQuery.data?.items ?? [];
+  const customizationStore = useCompanionCustomizationStore();
+
+  const [addMethodSheetOpen, setAddMethodSheetOpen] = useState(false);
 
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
   const [recipients, setRecipients] = useState<CareRecipient[]>(() => [{ id: "me", name: selfName || "حساب کاربری", avatarColor: theme.colors.action.primarySoft, isMe: true }]);
 
-  // Populate connected care recipients
+  // Populate connected care recipients with custom alias and theme color
   useEffect(() => {
     if (connections.length > 0) {
       setRecipients((prev) => {
         const existingIds = new Set(prev.map((r) => r.id));
         const toAdd = connections
-          .map((c) => ({
-            id: c.patient_id || c.counterparty_user_id || c.id,
-            name: c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
-            avatarColor: theme.colors.action.primarySoft,
-            isMe: false,
-          }))
+          .map((c) => {
+            const colorId = customizationStore.getColorId(c.id, c.theme_color || null);
+            const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
+            const aliasName = customizationStore.getAlias(
+              c.id,
+              c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+            );
+            return {
+              id: c.patient_id || c.counterparty_user_id || c.id,
+              connectionId: c.id,
+              name: aliasName,
+              avatarColor: boxBg ?? theme.colors.action.primarySoft,
+              boxBgColor: boxBg,
+              isMe: false,
+            };
+          })
           .filter((r) => !existingIds.has(r.id));
         return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
       });
     }
-  }, [connections, theme]);
+  }, [connections, customizationStore, theme]);
 
   const [selectedId, setSelectedId] = useState(() => {
     if (patientId) {
@@ -83,7 +99,15 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const selected = visibleRecipients.find(r => r.id === selectedId);
   const localOnlyRecipient = Boolean(selected && !selected.isMe && selected.id.startsWith("care-recipient-"));
   const selfAvatar = selfPatient ? { display_name: selfName, profile_picture_url: selfPatient.profile_picture_url ?? null, avatar_color: selfPatient.avatar_color ?? null, avatar_icon: selfPatient.avatar_icon ?? null, is_self: true } : null;
-  const add = () => navigation.navigate(Routes.Treatment.AddCareRecipient, { returnFlow: flow, [keys[flow]]: details });
+
+  const handleAddLocalCareRecipient = () => {
+    navigation.navigate(Routes.Treatment.AddCareRecipient, { returnFlow: flow, [keys[flow]]: details });
+  };
+
+  const handleConnectCareNetwork = () => {
+    navigation.navigate(Routes.CareNetwork.Permissions as any);
+  };
+
   const next = () => {
     if (!selected || localOnlyRecipient) return;
 
@@ -112,6 +136,30 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
 
     navigation.navigate(Routes.Reminder.Pattern, { targetType: flow, [keys[flow]]: details, recipientId: selected.id, recipientName: selected.name });
   };
+  return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
+    <MedicationSelectionHeader title="انتخاب دریافت کننده" onBack={() => navigation.goBack()} />
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <View style={styles.titleSection}><AppText variant="captionMd" weight="medium" style={styles.name}>{details?.displayName}</AppText><AppText variant="headingMd" weight="bold" style={styles.title}>{labels[flow]}</AppText></View>
+      <CareRecipientSelector
+        recipients={visibleRecipients}
+        selfAvatar={selfAvatar}
+        selectedRecipientId={selectedId}
+        onSelectRecipient={setSelectedId}
+        onAddRecipientPress={() => setAddMethodSheetOpen(true)}
+      />
+      {localOnlyRecipient ? <AppText variant="bodySm" color="secondary" align="right">این فرد فقط در این دستگاه ساخته شده و هنوز حساب قابل ثبت در سرور ندارد. برای ادامه حساب خودتان را انتخاب کنید.</AppText> : null}
+    </ScrollView>
+    <View style={styles.footer}><Button title="ادامه" onPress={next} disabled={!selected || localOnlyRecipient} fullWidth /><MedicationWizardProgress step={1} total={3} label="پیشرفت ثبت یادآور" /></View>
+
+    {/* Recipient addition method picker sheet (Local vs Online Care Network) */}
+    <AddCareRecipientMethodSheet
+      visible={addMethodSheetOpen}
+      onClose={() => setAddMethodSheetOpen(false)}
+      onSelectLocal={handleAddLocalCareRecipient}
+      onSelectConnect={handleConnectCareNetwork}
+    />
+  </Screen>;
+}
   return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
     <MedicationSelectionHeader title="انتخاب دریافت کننده" onBack={() => navigation.goBack()} />
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

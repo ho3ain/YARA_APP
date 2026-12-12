@@ -50,6 +50,14 @@ import { SelectSymptomScreen } from "@/src/features/treatment/screens/SelectSymp
 import { SymptomRecipientScreen } from "@/src/features/treatment/screens/SymptomRecipientScreen";
 import { SymptomEntryScreen } from "@/src/features/today/screens/SymptomEntryScreen";
 
+import {
+  ConnectionPermissionsScreen,
+  ConnectionCodeScreen,
+  EnterConnectionCodeScreen,
+  ScanConnectionQRScreen,
+  ConnectionConfirmationScreen,
+} from "@/src/features/connection/screens";
+
 const Stack = createNativeStackNavigator<TreatmentStackParamList>();
 
 export function TreatmentStackNavigator() {
@@ -175,6 +183,28 @@ export function TreatmentStackNavigator() {
       <Stack.Screen
         name={Routes.Treatment.AddCareRecipient}
         component={AddCareRecipientScreen}
+      />
+
+      {/* Care Network Connection Flow */}
+      <Stack.Screen
+        name={Routes.CareNetwork.Permissions}
+        component={ConnectionPermissionsScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Code}
+        component={ConnectionCodeScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.EnterCode}
+        component={EnterConnectionCodeScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.ScanQR}
+        component={ScanConnectionQRScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.Confirmation}
+        component={ConnectionConfirmationScreen}
       />
 
       <Stack.Screen

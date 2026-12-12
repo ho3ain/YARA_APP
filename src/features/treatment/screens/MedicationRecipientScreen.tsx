@@ -22,12 +22,15 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
 import { useConnections } from "@/src/features/connection/hooks/useConnections";
+import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
+import { medicationAppearanceColor } from "../utils/medicationAppearance";
 import { unitForMedicationType } from "../utils/medicationCatalogPresentation";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import {
   CareRecipient,
   CareRecipientSelector,
 } from "../components/CareRecipientSelector";
+import { AddCareRecipientMethodSheet } from "../components/AddCareRecipientMethodSheet";
 
 type MedicationRecipientRouteProp = NativeStackScreenProps<
   TreatmentStackParamList,
@@ -66,28 +69,41 @@ export function MedicationRecipientScreen() {
   const activePerson = useAccountStore((s) => s.activePerson);
   const connectionsQuery = useConnections();
   const connections = connectionsQuery.data?.items ?? [];
+  const customizationStore = useCompanionCustomizationStore();
+
+  const [addMethodSheetOpen, setAddMethodSheetOpen] = useState(false);
 
   const [recipients, setRecipients] = useState<CareRecipient[]>(() =>
     getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null, theme.colors.action.primarySoft),
   );
 
-  // Populate connected care recipients
+  // Populate connected care recipients with custom alias and theme color
   useEffect(() => {
     if (connections.length > 0) {
       setRecipients((prev) => {
         const existingIds = new Set(prev.map((r) => r.id));
         const toAdd = connections
-          .map((c) => ({
-            id: c.patient_id || c.counterparty_user_id || c.id,
-            name: c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
-            avatarColor: theme.colors.action.primarySoft,
-            isMe: false,
-          }))
+          .map((c) => {
+            const colorId = customizationStore.getColorId(c.id, c.theme_color || null);
+            const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
+            const aliasName = customizationStore.getAlias(
+              c.id,
+              c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+            );
+            return {
+              id: c.patient_id || c.counterparty_user_id || c.id,
+              connectionId: c.id,
+              name: aliasName,
+              avatarColor: boxBg ?? theme.colors.action.primarySoft,
+              boxBgColor: boxBg,
+              isMe: false,
+            };
+          })
           .filter((r) => !existingIds.has(r.id));
         return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
       });
     }
-  }, [connections, theme]);
+  }, [connections, customizationStore, theme]);
 
   const [selectedRecipientId, setSelectedRecipientId] = useState(() => {
     if (patientId) {
@@ -124,7 +140,7 @@ export function MedicationRecipientScreen() {
     is_self: true,
   } : null;
 
-  const handleAddCareRecipient = () => {
+  const handleAddLocalCareRecipient = () => {
     navigation.navigate(Routes.Treatment.AddCareRecipient, {
       medicationId: route.params.medicationId,
       medicationName: route.params.medicationName,
@@ -134,6 +150,10 @@ export function MedicationRecipientScreen() {
       medicationUnitLabel: route.params.medicationUnitLabel,
       medicationDosageForm: route.params.medicationDosageForm,
     });
+  };
+
+  const handleConnectCareNetwork = () => {
+    navigation.navigate(Routes.CareNetwork.Permissions as any);
   };
 
   const { startWizard, setRecipient } = useMedicationWizardStore();
@@ -210,7 +230,7 @@ export function MedicationRecipientScreen() {
           selfAvatar={selfAvatar}
           selectedRecipientId={selectedRecipientId}
           onSelectRecipient={setSelectedRecipientId}
-          onAddRecipientPress={handleAddCareRecipient}
+          onAddRecipientPress={() => setAddMethodSheetOpen(true)}
         />
       </ScrollView>
 
@@ -223,6 +243,14 @@ export function MedicationRecipientScreen() {
         />
         <MedicationWizardProgress step={1} />
       </View>
+
+      {/* Recipient addition method picker sheet (Local vs Online Care Network) */}
+      <AddCareRecipientMethodSheet
+        visible={addMethodSheetOpen}
+        onClose={() => setAddMethodSheetOpen(false)}
+        onSelectLocal={handleAddLocalCareRecipient}
+        onSelectConnect={handleConnectCareNetwork}
+      />
     </Screen>
   );
 }

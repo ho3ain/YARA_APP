@@ -157,7 +157,7 @@ export type TreatmentStackParamList = {
 
   [Routes.Treatment.MedicationReminderSettings]: { localId: string };
 
-  [Routes.Treatment.SelectMedication]: undefined;
+  [Routes.Treatment.SelectMedication]: { patientId?: string } | undefined;
 
   [Routes.Treatment.MedicationRecipient]: {
     medicationId?: string;
@@ -167,6 +167,7 @@ export type TreatmentStackParamList = {
     medicationUnit?: string;
     medicationUnitLabel?: string;
     medicationDosageForm?: string | null;
+    patientId?: string;
     /** Set when returning from AddCareRecipient with a fresh recipient. */
     newRecipient?: CareRecipient;
   };
@@ -183,6 +184,21 @@ export type TreatmentStackParamList = {
     measurementDetails?: any;
     activityDetails?: any;
     symptomDetails?: any;
+    patientId?: string;
+  };
+
+  // Care Network connection flow accessible from treatment
+  [Routes.CareNetwork.Permissions]: undefined;
+  [Routes.CareNetwork.Code]: {
+    connectionRequestId: string;
+    code: string;
+    qrRef: string;
+    expiresAt: string;
+  };
+  [Routes.CareNetwork.EnterCode]: undefined;
+  [Routes.CareNetwork.ScanQR]: undefined;
+  [Routes.CareNetwork.Confirmation]: {
+    lookupResult: string;
   };
 
   [Routes.Treatment.SelectMedicationUnit]: {

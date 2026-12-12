@@ -12,10 +12,12 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 export type CareRecipientAvatarIconName = IconName;
 export type CareRecipient = {
   id: string;
+  connectionId?: string;
   name: string;
   subtitle?: string;
   initials?: string;
   avatarColor: string;
+  boxBgColor?: string;
   avatarIconName?: IconName;
   /** Local creation draft only, not an API avatar identifier. */
   avatarPersona?: CareAvatarId;
@@ -46,8 +48,22 @@ export function CareRecipientSelector({ recipients, selectedRecipientId, onSelec
           };
           const label = recipient.isMe ? `${recipient.name} (خودم)` : recipient.name;
           return (
-            <AnimatedSelectionCard key={recipient.id} title={label} selected={selected} onPress={() => onSelectRecipient(recipient.id)}
-              leading={recipient.avatarPersona && !recipient.isMe ? <View style={[styles.localAvatar, { backgroundColor: recipient.avatarColor }]}><CareAvatarIllustration persona={recipient.avatarPersona} size={theme.spacing.xxl} /></View> : <ProgressAvatar person={person} size={40} />} />
+            <AnimatedSelectionCard
+              key={recipient.id}
+              title={label}
+              selected={selected}
+              onPress={() => onSelectRecipient(recipient.id)}
+              customBackgroundColor={recipient.boxBgColor}
+              leading={
+                recipient.avatarPersona && !recipient.isMe ? (
+                  <View style={[styles.localAvatar, { backgroundColor: recipient.avatarColor }]}>
+                    <CareAvatarIllustration persona={recipient.avatarPersona} size={theme.spacing.xxl} />
+                  </View>
+                ) : (
+                  <ProgressAvatar person={person} size={40} />
+                )
+              }
+            />
           );
         })}
       </View>
