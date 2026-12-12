@@ -106,6 +106,18 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByLabelText("رفتن به امروز")).toBeTruthy();
   });
 
+  it("toggles between monthly and weekly view using the 100% width button", async () => {
+    renderCalendar();
+
+    expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("خلاصه‌سازی (تقویم هفتگی)"));
+    expect(screen.getByText("مشاهده کامل ماه (تقویم ماهانه)")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("مشاهده کامل ماه (تقویم ماهانه)"));
+    expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
+  });
+
   it("renders tasks for the selected day with assignee label and status", async () => {
     renderCalendar();
 

@@ -1,12 +1,14 @@
 /**
- * CareCalendarPanel — Shared care monthly Jalali calendar.
+ * CareCalendarPanel — Shared care monthly & weekly Jalali calendar with fluid animations.
  *
- * Provides:
- *  1. Jalali month grid with smooth month navigation (previous, current, next months).
- *  2. Day selection with task count indicator dots.
- *  3. Time-grouped / time-sorted tasks and reminder occurrences for the selected day.
- *  4. Clear performer / assignee attribution labels («انجام‌دهنده»).
- *  5. Explicit task and reminder status badges («انجام‌شده»، «در انتظار»، «گذشته از موعد»، و...).
+ * Features:
+ *  1. Header with distinct light-blue tint («رنگ هدر متمایز و متمایل به آبی کمرنگ»).
+ *  2. Refined spacing and borderRadius on weekdays and day cells.
+ *  3. Full-width minimize/expand toggle button for switching between Weekly and Monthly views.
+ *  4. Smooth directional slide-and-fade animations when selecting days and changing months/weeks.
+ *  5. Time-grouped tasks and reminder occurrences for the selected day.
+ *  6. Clear performer / assignee attribution labels («انجام‌دهنده: ...»).
+ *  7. Explicit task & reminder status badges.
  */
 
 import React, { useMemo, useState } from "react";
@@ -14,9 +16,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
-import { EmptyState } from "@/src/components/feedback/EmptyState";
+import { DirectionalReveal } from "@/src/components/motion/DirectionalReveal";
+import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
 import { useQuery } from "@tanstack/react-query";
-import { reminderApi, type ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
+import { reminderApi } from "@/src/lib/api/endpoints/reminder";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { useCareTasks } from "../hooks/useCareTasks";
@@ -32,7 +35,6 @@ import {
   getJalaliWeekdayLabel,
   getTodayJalaliDate,
   isSameJalaliDate,
-  toGregorian,
   toJalaali,
 } from "@/src/shared/calendar/jalaliDate";
 import { CalendarDateValue } from "@/src/shared/calendar/calendar.types";
@@ -101,6 +103,11 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const [visibleYear, setVisibleYear] = useState(todayJalali.year);
   const [visibleMonth, setVisibleMonth] = useState(todayJalali.month);
   const [selectedDate, setSelectedDate] = useState<CalendarDateValue>(todayJalali);
+  const [isWeeklyMode, setIsWeeklyMode] = useState(false);
+
+  // Animation directional states
+  const [revealDirection, setRevealDirection] = useState<"next" | "prev">("next");
+  const [monthDirection, setMonthDirection] = useState<"next" | "prev">("next");
 
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const connectionsQuery = useConnections();
@@ -108,7 +115,8 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const customizationStore = useCompanionCustomizationStore();
 
   // Navigation handlers
-  const handlePrevMonth = () => {
+  const handlePrev = () => {
+    setMonthDirection("prev");
     if (visibleMonth === 1) {
       setVisibleYear((y) => y - 1);
       setVisibleMonth(12);
@@ -117,7 +125,8 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     }
   };
 
-  const handleNextMonth = () => {
+  const handleNext = () => {
+    setMonthDirection("next");
     if (visibleMonth === 12) {
       setVisibleYear((y) => y + 1);
       setVisibleMonth(1);
@@ -127,18 +136,54 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   };
 
   const handleGoToToday = () => {
+    setMonthDirection("prev");
     setVisibleYear(todayJalali.year);
     setVisibleMonth(todayJalali.month);
     setSelectedDate(todayJalali);
   };
 
+  const handleSelectDate = (cellDate: CalendarDateValue) => {
+    const curKey = jalaliKey(selectedDate.year, selectedDate.month, selectedDate.day);
+    const newKey = jalaliKey(cellDate.year, cellDate.month, cellDate.day);
+    if (curKey !== newKey) {
+      setRevealDirection(newKey > curKey ? "next" : "prev");
+      setSelectedDate(cellDate);
+    }
+  };
+
   const isCurrentMonthVisible =
     visibleYear === todayJalali.year && visibleMonth === todayJalali.month;
 
-  // Month grid
-  const monthCells = useMemo(() => {
+  // Full Month grid (42 cells)
+  const allMonthCells = useMemo(() => {
     return buildJalaliMonthGrid(visibleYear, visibleMonth, selectedDate);
   }, [visibleYear, visibleMonth, selectedDate]);
+
+  // Selected row index for weekly mode
+  const selectedCellIndex = useMemo(() => {
+    return allMonthCells.findIndex(
+      (c) => c.isCurrentMonth && c.day === selectedDate.day,
+    );
+  }, [allMonthCells, selectedDate.day]);
+
+  const selectedRowIndex = useMemo(() => {
+    if (selectedCellIndex < 0) return 0;
+    return Math.floor(selectedCellIndex / 7);
+  }, [selectedCellIndex]);
+
+  // Cells to display based on weekly vs monthly mode
+  const displayCells = useMemo(() => {
+    if (isWeeklyMode) {
+      const start = selectedRowIndex * 7;
+      return allMonthCells.slice(start, start + 7);
+    }
+    // Filter out trailing rows if completely empty
+    const trimmed = [...allMonthCells];
+    while (trimmed.length > 28 && trimmed.slice(-7).every((c) => !c.isCurrentMonth || c.day === 0)) {
+      trimmed.splice(-7, 7);
+    }
+    return trimmed;
+  }, [isWeeklyMode, selectedRowIndex, allMonthCells]);
 
   // Compute date range for server occurrences query
   const queryRange = useMemo(() => {
@@ -157,7 +202,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     });
 
     const fromDate = new Date(`${startIso}T00:00:00Z`);
-    fromDate.setDate(fromDate.getDate() - 2); // 2-day buffer for timezone boundaries
+    fromDate.setDate(fromDate.getDate() - 2);
 
     const toDate = new Date(`${endIso}T23:59:59Z`);
     toDate.setDate(toDate.getDate() + 2);
@@ -347,133 +392,165 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 
   return (
     <View style={styles.container}>
-      {/* 1. Month Header & Navigation */}
+      {/* Calendar Card Container */}
       <View style={styles.calendarCard}>
-        <View style={styles.monthHeaderRow}>
-          <Pressable
-            onPress={handlePrevMonth}
-            accessibilityRole="button"
-            accessibilityLabel="ماه قبلی"
-            style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
-          >
-            <AppIcon name="ChevronRight" size={20} color={theme.colors.text.primary} />
-          </Pressable>
+        {/* 1. Header with Soft Light-Blue Tint */}
+        <View style={styles.calendarHeaderContainer}>
+          <View style={styles.monthHeaderRow}>
+            <Pressable
+              onPress={handlePrev}
+              accessibilityRole="button"
+              accessibilityLabel="ماه قبلی"
+              style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+            >
+              <AppIcon name="ChevronRight" size={18} color={theme.colors.action.primaryDark} />
+            </Pressable>
 
-          <View style={styles.monthTitleCenter}>
-            <AppText variant="headingSm" weight="bold">
-              {getJalaliMonthLabel(visibleMonth)} {toPersianDigits(visibleYear)}
-            </AppText>
-            {!isCurrentMonthVisible ? (
-              <Pressable
-                onPress={handleGoToToday}
-                accessibilityRole="button"
-                accessibilityLabel="رفتن به امروز"
-                style={({ pressed }) => [styles.todayChip, pressed && { opacity: 0.7 }]}
-              >
-                <AppText variant="captionSm" weight="bold" color="primary">
-                  امروز
-                </AppText>
-              </Pressable>
-            ) : null}
+            <View style={styles.monthTitleCenter}>
+              <AppText variant="headingSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                {getJalaliMonthLabel(visibleMonth)} {toPersianDigits(visibleYear)}
+              </AppText>
+              {!isCurrentMonthVisible ? (
+                <Pressable
+                  onPress={handleGoToToday}
+                  accessibilityRole="button"
+                  accessibilityLabel="رفتن به امروز"
+                  style={({ pressed }) => [styles.todayChip, pressed && { opacity: 0.7 }]}
+                >
+                  <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                    امروز
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+
+            <Pressable
+              onPress={handleNext}
+              accessibilityRole="button"
+              accessibilityLabel="ماه بعدی"
+              style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
+            >
+              <AppIcon name="ChevronLeft" size={18} color={theme.colors.action.primaryDark} />
+            </Pressable>
           </View>
 
-          <Pressable
-            onPress={handleNextMonth}
-            accessibilityRole="button"
-            accessibilityLabel="ماه بعدی"
-            style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
-          >
-            <AppIcon name="ChevronLeft" size={20} color={theme.colors.text.primary} />
-          </Pressable>
-        </View>
-
-        {/* 2. Weekdays Header */}
-        <View style={styles.weekdaysRow}>
-          {WEEKDAYS.map((wd) => (
-            <View key={wd.key} style={styles.weekdayCol}>
-              <AppText
-                variant="captionSm"
-                weight="bold"
-                style={{
-                  color: wd.isWeekend
-                    ? theme.colors.status.error
-                    : theme.colors.text.tertiary,
-                }}
+          {/* 2. Weekdays Header with rounded pills and compact spacing */}
+          <View style={styles.weekdaysRow}>
+            {WEEKDAYS.map((wd) => (
+              <View
+                key={wd.key}
+                style={[
+                  styles.weekdayPill,
+                  wd.isWeekend && styles.weekdayPillWeekend,
+                ]}
               >
-                {wd.label}
-              </AppText>
-            </View>
-          ))}
-        </View>
-
-        {/* 3. Days Grid */}
-        <View style={styles.grid}>
-          {monthCells.map((cell) => {
-            if (!cell.isCurrentMonth || cell.day === 0) {
-              return <View key={cell.key} style={styles.emptyCell} />;
-            }
-
-            const cellDate: CalendarDateValue = {
-              year: visibleYear,
-              month: visibleMonth,
-              day: cell.day,
-              calendarType: "jalali",
-            };
-            const isSelected = isSameJalaliDate(cellDate, selectedDate);
-            const isToday = isSameJalaliDate(cellDate, todayJalali);
-            const cellKey = jalaliKey(visibleYear, visibleMonth, cell.day);
-            const cellItems = itemsByJalaliKey.get(cellKey) ?? [];
-            const hasItems = cellItems.length > 0;
-
-            return (
-              <Pressable
-                key={cell.key}
-                onPress={() => setSelectedDate(cellDate)}
-                accessibilityRole="button"
-                accessibilityLabel={`${cell.day} ${getJalaliMonthLabel(visibleMonth)}، ${cellItems.length} وظیفه`}
-                accessibilityState={{ selected: isSelected }}
-                style={styles.dayCellContainer}
-              >
-                <View
-                  style={[
-                    styles.dayPill,
-                    isSelected && styles.dayPillSelected,
-                    isToday && !isSelected && styles.dayPillToday,
-                  ]}
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  style={{
+                    color: wd.isWeekend
+                      ? theme.colors.status.error
+                      : theme.colors.action.primaryDark,
+                  }}
                 >
-                  <AppText
-                    variant="bodyMd"
-                    weight={isSelected || isToday ? "bold" : "medium"}
-                    style={[
-                      styles.dayText,
-                      isSelected && { color: theme.colors.text.inverse },
-                      isToday && !isSelected && { color: theme.colors.action.primaryDark },
-                    ]}
-                  >
-                    {toPersianDigits(cell.day)}
-                  </AppText>
+                  {wd.label}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </View>
 
-                  {/* Dot indicator for days with tasks */}
-                  {hasItems ? (
+        {/* 3. Days Grid with Smooth Transitions */}
+        <View style={styles.gridContainer}>
+          <DirectionalReveal
+            key={`${visibleYear}-${visibleMonth}-${isWeeklyMode ? selectedRowIndex : "full"}`}
+            direction={monthDirection}
+          >
+            <View style={styles.grid}>
+              {displayCells.map((cell) => {
+                if (!cell.isCurrentMonth || cell.day === 0) {
+                  return <View key={cell.key} style={styles.emptyCell} />;
+                }
+
+                const cellDate: CalendarDateValue = {
+                  year: visibleYear,
+                  month: visibleMonth,
+                  day: cell.day,
+                  calendarType: "jalali",
+                };
+                const isSelected = isSameJalaliDate(cellDate, selectedDate);
+                const isToday = isSameJalaliDate(cellDate, todayJalali);
+                const cellKey = jalaliKey(visibleYear, visibleMonth, cell.day);
+                const cellItems = itemsByJalaliKey.get(cellKey) ?? [];
+                const hasItems = cellItems.length > 0;
+
+                return (
+                  <Pressable
+                    key={cell.key}
+                    onPress={() => handleSelectDate(cellDate)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${cell.day} ${getJalaliMonthLabel(visibleMonth)}، ${cellItems.length} وظیفه`}
+                    accessibilityState={{ selected: isSelected }}
+                    style={styles.dayCellContainer}
+                  >
                     <View
                       style={[
-                        styles.taskDot,
-                        isSelected
-                          ? { backgroundColor: theme.colors.text.inverse }
-                          : { backgroundColor: theme.colors.action.primary },
+                        styles.dayPill,
+                        isSelected && styles.dayPillSelected,
+                        isToday && !isSelected && styles.dayPillToday,
                       ]}
-                    />
-                  ) : (
-                    <View style={styles.taskDotPlaceholder} />
-                  )}
-                </View>
-              </Pressable>
-            );
-          })}
+                    >
+                      <AppText
+                        variant="bodyMd"
+                        weight={isSelected || isToday ? "bold" : "medium"}
+                        style={[
+                          styles.dayText,
+                          isSelected && { color: theme.colors.text.inverse },
+                          isToday && !isSelected && { color: theme.colors.action.primaryDark },
+                        ]}
+                      >
+                        {toPersianDigits(cell.day)}
+                      </AppText>
+
+                      {/* Task Indicator Dot */}
+                      {hasItems ? (
+                        <View
+                          style={[
+                            styles.taskDot,
+                            isSelected
+                              ? { backgroundColor: theme.colors.text.inverse }
+                              : { backgroundColor: theme.colors.action.primary },
+                          ]}
+                        />
+                      ) : (
+                        <View style={styles.taskDotPlaceholder} />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </DirectionalReveal>
         </View>
+
+        {/* 4. Full-Width 100% Minimize / Expand Toggle Button */}
+        <Pressable
+          onPress={() => setIsWeeklyMode((prev) => !prev)}
+          accessibilityRole="button"
+          accessibilityLabel={isWeeklyMode ? "نمایش تقویم ماهانه" : "نمایش تقویم هفتگی"}
+          style={({ pressed }) => [
+            styles.minimizeToggleRow,
+            pressed && styles.minimizeTogglePressed,
+          ]}
+        >
+          <AppText variant="captionSm" weight="bold" color="secondary">
+            {isWeeklyMode ? "مشاهده کامل ماه (تقویم ماهانه)" : "خلاصه‌سازی (تقویم هفتگی)"}
+          </AppText>
+          <RotatingChevron expanded={!isWeeklyMode} size={15} color={theme.colors.text.secondary} />
+        </Pressable>
       </View>
 
-      {/* 4. Selected Day Tasks Section */}
+      {/* 5. Selected Day Tasks Section with Directional Slide Transition */}
       <View style={styles.tasksSection}>
         <View style={styles.selectedDayHeader}>
           <View style={styles.selectedDayTitleRow}>
@@ -501,76 +578,78 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
             </AppText>
           </View>
         ) : (
-          <View style={styles.taskList}>
-            {selectedDayItems.map((item) => (
-              <View key={item.id} style={styles.taskCard}>
-                {/* Time & Status Row */}
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.timeChip}>
-                    <AppIcon name="Clock" size={13} color={theme.colors.text.secondary} />
-                    <AppText variant="captionSm" weight="bold" color="secondary">
-                      {item.timeLabel}
-                    </AppText>
-                  </View>
-
-                  <View style={[styles.statusChip, { backgroundColor: item.statusBg }]}>
-                    <AppText variant="captionSm" weight="bold" style={{ color: item.statusFg }}>
-                      {item.statusLabel}
-                    </AppText>
-                  </View>
-                </View>
-
-                {/* Title & Icon Row */}
-                <View style={styles.cardTitleRow}>
-                  <View style={styles.taskIconWrapper}>
-                    <AppIcon
-                      name={item.categoryIcon}
-                      size={18}
-                      color={theme.colors.action.primaryDark}
-                    />
-                  </View>
-                  <View style={styles.titleTextCol}>
-                    <AppText variant="bodyMd" weight="bold" style={styles.taskTitle}>
-                      {item.title}
-                    </AppText>
-                    {item.description ? (
-                      <AppText variant="captionSm" color="secondary" numberOfLines={2}>
-                        {item.description}
+          <DirectionalReveal key={selectedKey} direction={revealDirection}>
+            <View style={styles.taskList}>
+              {selectedDayItems.map((item) => (
+                <View key={item.id} style={styles.taskCard}>
+                  {/* Time & Status Row */}
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.timeChip}>
+                      <AppIcon name="Clock" size={13} color={theme.colors.text.secondary} />
+                      <AppText variant="captionSm" weight="bold" color="secondary">
+                        {item.timeLabel}
                       </AppText>
-                    ) : null}
+                    </View>
+
+                    <View style={[styles.statusChip, { backgroundColor: item.statusBg }]}>
+                      <AppText variant="captionSm" weight="bold" style={{ color: item.statusFg }}>
+                        {item.statusLabel}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Title & Icon Row */}
+                  <View style={styles.cardTitleRow}>
+                    <View style={styles.taskIconWrapper}>
+                      <AppIcon
+                        name={item.categoryIcon}
+                        size={18}
+                        color={theme.colors.action.primaryDark}
+                      />
+                    </View>
+                    <View style={styles.titleTextCol}>
+                      <AppText variant="bodyMd" weight="bold" style={styles.taskTitle}>
+                        {item.title}
+                      </AppText>
+                      {item.description ? (
+                        <AppText variant="captionSm" color="secondary" numberOfLines={2}>
+                          {item.description}
+                        </AppText>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {/* Assignee & Meta Row */}
+                  <View style={styles.cardMetaRow}>
+                    <View style={styles.assigneeBox}>
+                      <AppIcon name="User" size={12} color={theme.colors.text.secondary} />
+                      <AppText variant="captionSm" color="secondary">
+                        انجام‌دهنده: <AppText variant="captionSm" weight="bold" color="primary">{item.assigneeLabel}</AppText>
+                      </AppText>
+                    </View>
+
+                    <View style={styles.metaEndTags}>
+                      {item.priorityLabel ? (
+                        <View style={[styles.tagChip, { backgroundColor: item.priorityBg }]}>
+                          <AppText variant="captionSm" weight="bold" style={{ color: item.priorityFg }}>
+                            {item.priorityLabel}
+                          </AppText>
+                        </View>
+                      ) : null}
+
+                      {item.needsConfirmation ? (
+                        <View style={[styles.tagChip, { backgroundColor: theme.colors.status.warningSoft }]}>
+                          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
+                            تأیید بیمار
+                          </AppText>
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
                 </View>
-
-                {/* Assignee & Meta Row */}
-                <View style={styles.cardMetaRow}>
-                  <View style={styles.assigneeBox}>
-                    <AppIcon name="User" size={12} color={theme.colors.text.secondary} />
-                    <AppText variant="captionSm" color="secondary">
-                      انجام‌دهنده: <AppText variant="captionSm" weight="bold" color="primary">{item.assigneeLabel}</AppText>
-                    </AppText>
-                  </View>
-
-                  <View style={styles.metaEndTags}>
-                    {item.priorityLabel ? (
-                      <View style={[styles.tagChip, { backgroundColor: item.priorityBg }]}>
-                        <AppText variant="captionSm" weight="bold" style={{ color: item.priorityFg }}>
-                          {item.priorityLabel}
-                        </AppText>
-                      </View>
-                    ) : null}
-
-                    {item.needsConfirmation ? (
-                      <View style={[styles.tagChip, { backgroundColor: theme.colors.status.warningSoft }]}>
-                        <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
-                          تأیید بیمار
-                        </AppText>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
+              ))}
+            </View>
+          </DirectionalReveal>
         )}
       </View>
     </View>
@@ -587,16 +666,23 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing[16],
-      gap: theme.spacing[12],
+      overflow: "hidden",
       ...theme.shadows.sm,
+    },
+    calendarHeaderContainer: {
+      backgroundColor: "#EEF6FF",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing[14],
+      paddingTop: theme.spacing[14],
+      paddingBottom: theme.spacing[10],
+      gap: theme.spacing[10],
     },
     monthHeaderRow: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingBottom: theme.spacing.xs,
     },
     monthTitleCenter: {
       flexDirection: "row-reverse",
@@ -604,16 +690,18 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.sm,
     },
     todayChip: {
-      backgroundColor: theme.colors.action.primarySoft,
+      backgroundColor: "#DCEEFE",
+      borderWidth: 1,
+      borderColor: "#BAE0FD",
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: 2,
       borderRadius: theme.radius.pill,
     },
     navButton: {
-      width: 36,
-      height: 36,
+      width: 34,
+      height: 34,
       borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.primary,
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       alignItems: "center",
@@ -627,35 +715,44 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-around",
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-      paddingBottom: theme.spacing.sm,
+      gap: 2,
     },
-    weekdayCol: {
-      width: "14.28%",
+    weekdayPill: {
+      flex: 1,
       alignItems: "center",
       justifyContent: "center",
+      paddingVertical: 5,
+      borderRadius: theme.radius.md,
+      backgroundColor: "rgba(255, 255, 255, 0.75)",
+    },
+    weekdayPillWeekend: {
+      backgroundColor: "rgba(254, 226, 226, 0.6)",
+    },
+    gridContainer: {
+      paddingHorizontal: theme.spacing[10],
+      paddingVertical: theme.spacing[10],
     },
     grid: {
       direction: "rtl",
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
+      rowGap: 4,
     },
     emptyCell: {
       width: "14.28%",
-      height: 48,
+      height: 44,
     },
     dayCellContainer: {
       width: "14.28%",
-      height: 48,
+      height: 44,
       alignItems: "center",
       justifyContent: "center",
     },
     dayPill: {
-      width: 40,
-      height: 44,
-      borderRadius: theme.radius.md,
+      width: 38,
+      height: 40,
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: 2,
@@ -684,6 +781,20 @@ function makeStyles(theme: AppTheme) {
       width: 4,
       height: 4,
       marginTop: 2,
+    },
+    minimizeToggleRow: {
+      direction: "rtl",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing[10],
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
+    },
+    minimizeTogglePressed: {
+      backgroundColor: theme.colors.action.primarySoft,
     },
     tasksSection: {
       gap: theme.spacing[12],
