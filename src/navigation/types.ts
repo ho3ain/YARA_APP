@@ -343,7 +343,6 @@ export type CareNetworkStackParamList = {
   [Routes.CareNetwork.Detail]: { connectionId: string };
   [Routes.CareNetwork.EditPermissions]: { connectionId: string };
   [Routes.CareNetwork.Tasks]: { patientId?: string } | undefined;
-  [Routes.CareNetwork.TaskCreate]: { patientId: string; taskType?: string };
   [Routes.CareNetwork.TaskDetail]: { taskId: string };
   [Routes.CareNetwork.Activity]: { connectionId: string };
   [Routes.CareNetwork.Report]: undefined;

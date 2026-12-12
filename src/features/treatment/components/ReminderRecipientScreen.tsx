@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -6,6 +6,7 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { MedicationWizardProgress } from "@/src/features/reminder/components/medication/MedicationWizardProgress";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -36,11 +37,41 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const route = useRoute<any>();
   const details = route.params?.[keys[flow]];
   const newRecipient: CareRecipient | undefined = route.params?.newRecipient;
+  const patientId: string | undefined = route.params?.patientId;
   const selfPatient = useAccountStore(s => s.selfPatient);
   const activePerson = useAccountStore(s => s.activePerson);
+  const connectionsQuery = useConnections();
+  const connections = connectionsQuery.data?.items ?? [];
+
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
   const [recipients, setRecipients] = useState<CareRecipient[]>(() => [{ id: "me", name: selfName || "حساب کاربری", avatarColor: theme.colors.action.primarySoft, isMe: true }]);
-  const [selectedId, setSelectedId] = useState(() => !activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id ? "me" : activePerson.id);
+
+  // Populate connected care recipients
+  useEffect(() => {
+    if (connections.length > 0) {
+      setRecipients((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id));
+        const toAdd = connections
+          .map((c) => ({
+            id: c.patient_id || c.counterparty_user_id || c.id,
+            name: c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+            avatarColor: theme.colors.action.primarySoft,
+            isMe: false,
+          }))
+          .filter((r) => !existingIds.has(r.id));
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+      });
+    }
+  }, [connections, theme]);
+
+  const [selectedId, setSelectedId] = useState(() => {
+    if (patientId) {
+      if (patientId === selfPatient?.patient_id) return "me";
+      return patientId;
+    }
+    if (!activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id) return "me";
+    return activePerson.id;
+  });
   const [lastReturnedId, setLastReturnedId] = useState<string | undefined>();
   // A route update is an input to this screen, not an external subscription.
   if (newRecipient && newRecipient.id !== lastReturnedId) {

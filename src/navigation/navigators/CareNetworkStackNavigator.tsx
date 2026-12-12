@@ -28,7 +28,6 @@ import {
   EnterConnectionCodeScreen,
   ScanConnectionQRScreen,
   CareTasksScreen,
-  CareTaskCreateScreen,
   CareTaskDetailScreen,
   ConnectionActivityScreen,
   CareReportScreen,
@@ -97,10 +96,6 @@ export function CareNetworkStackNavigator() {
       <Stack.Screen
         name={Routes.CareNetwork.Tasks}
         component={CareTasksScreen}
-      />
-      <Stack.Screen
-        name={Routes.CareNetwork.TaskCreate}
-        component={CareTaskCreateScreen}
       />
       <Stack.Screen
         name={Routes.CareNetwork.TaskDetail}

@@ -21,6 +21,7 @@ import { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useMedicationWizardStore } from "@/src/features/reminder/state/medicationWizardStore";
+import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { unitForMedicationType } from "../utils/medicationCatalogPresentation";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
 import {
@@ -42,8 +43,6 @@ function getInitialRecipients(
   selfPatientName: string | null,
   avatarColor: string,
 ): CareRecipient[] {
-  // V1: only Self is available.
-  // V1.1+: This will be replaced with useConnections() data.
   return [
     {
       id: "me",
@@ -61,16 +60,40 @@ export function MedicationRecipientScreen() {
   const navigation = useNavigation<MedicationRecipientNavigationProp>();
   const route = useRoute<MedicationRecipientRouteProp>();
 
-  const { medicationName, newRecipient } = route.params;
+  const { medicationName, newRecipient, patientId } = route.params;
 
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const activePerson = useAccountStore((s) => s.activePerson);
+  const connectionsQuery = useConnections();
+  const connections = connectionsQuery.data?.items ?? [];
 
   const [recipients, setRecipients] = useState<CareRecipient[]>(() =>
     getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null, theme.colors.action.primarySoft),
   );
 
+  // Populate connected care recipients
+  useEffect(() => {
+    if (connections.length > 0) {
+      setRecipients((prev) => {
+        const existingIds = new Set(prev.map((r) => r.id));
+        const toAdd = connections
+          .map((c) => ({
+            id: c.patient_id || c.counterparty_user_id || c.id,
+            name: c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+            avatarColor: theme.colors.action.primarySoft,
+            isMe: false,
+          }))
+          .filter((r) => !existingIds.has(r.id));
+        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+      });
+    }
+  }, [connections, theme]);
+
   const [selectedRecipientId, setSelectedRecipientId] = useState(() => {
+    if (patientId) {
+      if (patientId === selfPatient?.patient_id) return "me";
+      return patientId;
+    }
     // The list uses "me", whereas the active self context uses the patient UUID.
     // Preserve a different active person (do not silently redirect their care to self).
     if (!activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id) return "me";

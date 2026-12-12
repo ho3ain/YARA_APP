@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useState } from "react";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { Routes } from "@/src/navigation/routes";
@@ -13,6 +13,8 @@ import {
 export function SelectActivityScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<RouteProp<TreatmentStackParamList, typeof Routes.Treatment.SelectActivity>>();
+  const patientId = route.params?.patientId;
   const [query, setQuery] = useState("");
   const { data = [], isLoading, isError } = useActivityTemplates();
 
@@ -42,6 +44,7 @@ export function SelectActivityScreen() {
   const handleCustom = () => {
     const name = query.trim();
     navigation.navigate(Routes.Treatment.ActivityRecipient, {
+      patientId,
       activityDetails: {
         customName: name || "فعالیت دلخواه",
         displayName: name || "فعالیت دلخواه",
@@ -69,6 +72,7 @@ export function SelectActivityScreen() {
         const item = data.find((template) => template.id === id);
         if (!item) return;
         navigation.navigate(Routes.Treatment.ActivityRecipient, {
+          patientId,
           activityDetails: {
             templateId: item.id,
             displayName: item.name,

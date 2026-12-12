@@ -1,11 +1,10 @@
 /**
  * CareTaskAddSheet — Bottom sheet for choosing the category of a new care task,
- * styled identically to TreatmentAddSheet with 5 core clinical care categories:
- * 1. داروها (Medications)
+ * styled identically to TreatmentAddSheet with 4 core clinical care categories:
+ * 1. داروها و تزریقات (Medications & Injections)
  * 2. اندازه‌گیری‌ها (Measurements)
- * 3. فعالیت‌ها (Activities)
+ * 3. فعالیت‌ها و تمرینات (Activities & Exercises)
  * 4. علائم و حال‌روحی (Symptoms & Mood)
- * 5. قرارهای ملاقات (Appointments)
  */
 
 import React, { useMemo } from "react";
@@ -20,8 +19,7 @@ export type CareTaskCategory =
   | "medication"
   | "measurement"
   | "activity"
-  | "symptom"
-  | "appointment";
+  | "symptom";
 
 export interface CareTaskCategoryViewModel {
   id: CareTaskCategory;
@@ -54,12 +52,6 @@ export const CARE_TASK_CATEGORIES: CareTaskCategoryViewModel[] = [
     title: "علائم و حال‌روحی",
     subtitle: "ثبت درد، خلق‌وخو، علائم بیماری و تغییرات بدنی",
     icon: "HeartPulse",
-  },
-  {
-    id: "appointment",
-    title: "قرارهای ملاقات و بالینی",
-    subtitle: "ویزیت پزشک، آزمایشگاه، تصویربرداری و جلسات درمانی",
-    icon: "CalendarClock",
   },
 ];
 

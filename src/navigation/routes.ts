@@ -290,7 +290,6 @@ export const Routes = {
     // two-level notification settings — all inside the existing stack so no
     // current deep link or back behaviour changes.
     Tasks: "CareNetwork.Tasks",
-    TaskCreate: "CareNetwork.TaskCreate",
     TaskDetail: "CareNetwork.TaskDetail",
     Activity: "CareNetwork.Activity",
     Report: "CareNetwork.Report",

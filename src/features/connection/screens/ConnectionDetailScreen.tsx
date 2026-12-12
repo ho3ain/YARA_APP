@@ -44,6 +44,10 @@ import { navigationRef, Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 import { CompanionCustomizationSheet } from "../components/CompanionCustomizationSheet";
+import {
+  CareTaskAddSheet,
+  type CareTaskCategory,
+} from "../components/CareTaskAddSheet";
 import { useProStore } from "@/src/features/pro/state/proStore";
 import { medicationAppearanceColor } from "@/src/features/treatment/utils/medicationAppearance";
 
@@ -104,6 +108,7 @@ export function ConnectionDetailScreen() {
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendDropdownOpen, setExtendDropdownOpen] = useState(false);
   const [customizationOpen, setCustomizationOpen] = useState(false);
+  const [createTaskSheetOpen, setCreateTaskSheetOpen] = useState(false);
   const [extendDays, setExtendDays] = useState<number>(30);
   const [nowMs] = useState(() => Date.now());
 
@@ -264,6 +269,39 @@ export function ConnectionDetailScreen() {
     setCustomization(connection.id, { call_enabled: !callEnabled });
   };
 
+  const handleSelectTaskCategory = (category: CareTaskCategory) => {
+    setCreateTaskSheetOpen(false);
+    const patientId = connection?.patient_id || connection?.counterparty_user_id;
+
+    if (category === "medication") {
+      navigation.navigate(Routes.Treatment.SelectMedication as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "measurement") {
+      navigation.navigate(Routes.Treatment.SelectMeasurement as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "activity") {
+      navigation.navigate(Routes.Treatment.SelectActivity as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "symptom") {
+      navigation.navigate(Routes.Treatment.SelectSymptom as any, {
+        patientId,
+      });
+      return;
+    }
+  };
+
   return (
     <Screen contentPadding={0}>
       <MedicationSelectionHeader title="جزئیات همراه" onBack={() => navigation.goBack()} />
@@ -315,6 +353,18 @@ export function ConnectionDetailScreen() {
             <AppIcon name="Edit3" size={18} color={theme.colors.action.primaryDark} />
           </Pressable>
         </View>
+
+        <Spacer size={12} />
+
+        {/* Action: Create Task under identity box */}
+        <Button
+          title="ایجاد وظیفه"
+          icon="Plus"
+          variant="primary"
+          fullWidth
+          onPress={() => setCreateTaskSheetOpen(true)}
+          accessibilityLabel="ایجاد وظیفه برای این همراه"
+        />
 
         <Spacer size={16} />
 
@@ -765,6 +815,13 @@ export function ConnectionDetailScreen() {
           </View>
         </View>
       </Dialog>
+
+      {/* Task Creation Category Sheet */}
+      <CareTaskAddSheet
+        visible={createTaskSheetOpen}
+        onClose={() => setCreateTaskSheetOpen(false)}
+        onSelectCategory={handleSelectTaskCategory}
+      />
     </Screen>
   );
 }

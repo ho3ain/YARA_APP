@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Routes } from "@/src/navigation/routes";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
@@ -16,6 +16,8 @@ import {
 export function SelectMeasurementScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<RouteProp<TreatmentStackParamList, typeof Routes.Treatment.SelectMeasurement>>();
+  const patientId = route.params?.patientId;
   const [query, setQuery] = useState("");
 
   useLayoutEffect(() => {
@@ -81,6 +83,7 @@ export function SelectMeasurementScreen() {
     const name = query.trim();
     navigation.navigate(Routes.Treatment.MeasurementRecipient, {
       flow: "measurement",
+      patientId,
       measurementDetails: {
         displayName: name,
         unitCode: "%",
@@ -112,6 +115,7 @@ export function SelectMeasurementScreen() {
         if (customItem) {
           navigation.navigate(Routes.Treatment.MeasurementRecipient, {
             flow: "measurement",
+            patientId,
             measurementDetails: {
               displayName: customItem.displayName,
               unitCode: customItem.unitCode,
@@ -143,6 +147,7 @@ export function SelectMeasurementScreen() {
 
         navigation.navigate(Routes.Treatment.MeasurementRecipient, {
           flow: "measurement",
+          patientId,
           measurementDetails: {
             definitionId: item.id,
             displayName: item.display_name,

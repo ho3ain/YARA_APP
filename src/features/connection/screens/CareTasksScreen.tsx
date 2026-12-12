@@ -66,7 +66,6 @@ export function CareTasksScreen() {
     measurement: true,
     activity: true,
     symptom: true,
-    appointment: true,
   });
 
   const tasksQuery = useCareTasks({ patient_id: patientId, limit: 100 }, !!patientId);
@@ -82,7 +81,6 @@ export function CareTasksScreen() {
       measurement: [],
       activity: [],
       symptom: [],
-      appointment: [],
     };
 
     for (const t of visibleTasks) {
@@ -95,8 +93,6 @@ export function CareTasksScreen() {
         map.activity.push(t);
       } else if (type === "symptom" || type.includes("علامت") || type.includes("درد") || type.includes("خلق")) {
         map.symptom.push(t);
-      } else if (type === "appointment" || type.includes("ویزیت") || type.includes("پزشک") || type.includes("آزمایش")) {
-        map.appointment.push(t);
       } else {
         // Fallback default: medication
         map.medication.push(t);
@@ -108,10 +104,34 @@ export function CareTasksScreen() {
 
   const handleStartAdd = (category: CareTaskCategory) => {
     setAddSheetOpen(false);
-    navigation.navigate(Routes.CareNetwork.TaskCreate, {
-      patientId: patientId!,
-      taskType: category,
-    } as any);
+
+    if (category === "medication") {
+      navigation.navigate(Routes.Treatment.SelectMedication as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "measurement") {
+      navigation.navigate(Routes.Treatment.SelectMeasurement as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "activity") {
+      navigation.navigate(Routes.Treatment.SelectActivity as any, {
+        patientId,
+      });
+      return;
+    }
+
+    if (category === "symptom") {
+      navigation.navigate(Routes.Treatment.SelectSymptom as any, {
+        patientId,
+      });
+      return;
+    }
   };
 
   if (!patientId) {

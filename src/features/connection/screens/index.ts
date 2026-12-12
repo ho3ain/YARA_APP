@@ -7,7 +7,6 @@ export { ConnectionConfirmationScreen } from "./ConnectionConfirmationScreen";
 export { ConnectionDetailScreen } from "./ConnectionDetailScreen";
 export { EditConnectionPermissionsScreen } from "./EditConnectionPermissionsScreen";
 export { CareTasksScreen } from "./CareTasksScreen";
-export { CareTaskCreateScreen } from "./CareTaskCreateScreen";
 export { CareTaskDetailScreen } from "./CareTaskDetailScreen";
 export { ConnectionActivityScreen } from "./ConnectionActivityScreen";
 export { CareReportScreen } from "./CareReportScreen";

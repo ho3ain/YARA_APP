@@ -270,4 +270,19 @@ describe("ConnectionDetailScreen", () => {
     await waitFor(() => expect(screen.getByText("خطا در بارگذاری اطلاعات")).toBeTruthy());
     expect(screen.getByText("تلاش مجدد")).toBeTruthy();
   });
+
+  it("create task button opens category sheet and navigates to medication wizard", async () => {
+    mockGet.mockResolvedValue(connection({ patient_id: "patient-100" }));
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("ایجاد وظیفه")).toBeTruthy());
+    fireEvent.press(screen.getByText("ایجاد وظیفه"));
+
+    await waitFor(() => expect(screen.getByLabelText("افزودن وظیفه در دسته‌بندی داروها و تزریقات")).toBeTruthy());
+    fireEvent.press(screen.getByLabelText("افزودن وظیفه در دسته‌بندی داروها و تزریقات"));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Treatment.SelectMedication, {
+      patientId: "patient-100",
+    });
+  });
 });

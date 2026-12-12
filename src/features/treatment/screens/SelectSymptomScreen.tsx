@@ -6,7 +6,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { TreatmentStackParamList } from "@/src/navigation/types";
 import { Routes } from "@/src/navigation";
 
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import React, { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import {
   FlatList,
@@ -33,6 +33,8 @@ export function SelectSymptomScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<NativeStackNavigationProp<TreatmentStackParamList>>();
+  const route = useRoute<RouteProp<TreatmentStackParamList, typeof Routes.Treatment.SelectSymptom>>();
+  const patientId = route.params?.patientId;
 
   useLayoutEffect(() => {
     const parent = navigation.getParent?.();
@@ -51,13 +53,14 @@ export function SelectSymptomScreen() {
   const handleSelect = useCallback(
     (symptom: Symptom) => {
       navigation.navigate(Routes.Treatment.SymptomRecipient, {
+        patientId,
         symptomDetails: {
           symptomId: symptom.id,
           displayName: symptom.name,
         }
       });
     },
-    [navigation]
+    [navigation, patientId]
   );
 
   return (

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -32,6 +32,8 @@ export function SelectMedicationScreen() {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<TreatmentStackParamList, typeof Routes.Treatment.SelectMedication>>();
+  const patientId = route.params?.patientId;
 
   useLayoutEffect(() => {
     const parent = navigation.getParent?.();
@@ -50,14 +52,16 @@ export function SelectMedicationScreen() {
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: medication.medication_id, medicationName: medication.name, isCustom: false,
       medicationUnitLabel: unitForCatalogForm(medication.dosage_form), medicationDosageForm: medication.dosage_form,
+      patientId,
     });
-  }, [navigation]);
+  }, [navigation, patientId]);
   const createCustom = useCallback(() => {
     if (!query) return;
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: undefined, medicationName: query, isCustom: true,
+      patientId,
     });
-  }, [navigation, query]);
+  }, [navigation, query, patientId]);
   const renderItem = useCallback(({ item, index }: { item: CatalogMedication; index: number }) => (
     <MedicationSearchItem item={item} searchQuery={debounced} alternate={index % 2 === 1} onPress={select} />
   ), [debounced, select]);
