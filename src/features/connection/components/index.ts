@@ -12,3 +12,8 @@ export {
   TYPE_VISUALS,
   type ConnectionVisualState,
 } from "./ConnectionVisual";
+export { CareCalendarPanel } from "./CareCalendarPanel";
+export { CareCalendarFilterBar } from "./CareCalendarFilterBar";
+export { CareCalendarNextUpCard } from "./CareCalendarNextUpCard";
+export { CareCalendarDailyCelebrationCard } from "./CareCalendarDailyCelebrationCard";
+export { CareCalendarItemCard } from "./CareCalendarItemCard";

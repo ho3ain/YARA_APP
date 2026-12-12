@@ -5,17 +5,36 @@ import { CareCalendarPanel } from "./CareCalendarPanel";
 import { lightTheme as mockTheme } from "@/src/theme/light";
 import { getTodayJalaliDate, getJalaliMonthLabel } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/utils/digits";
+import Toast from "react-native-toast-message";
 
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
 
+jest.mock("react-native-toast-message", () => ({
+  show: jest.fn(),
+  hide: jest.fn(),
+}));
+
 const mockTasksList = jest.fn();
 const mockOccurrencesList = jest.fn();
+const mockCompleteTask = jest.fn().mockResolvedValue({});
+const mockConfirmTask = jest.fn().mockResolvedValue({});
+const mockCompleteOccurrence = jest.fn().mockResolvedValue({});
+
+jest.mock("@/src/lib/api/endpoints/careTasks", () => ({
+  careTasksApi: {
+    list: (params: any) => mockTasksList(params),
+    complete: (id: string) => mockCompleteTask(id),
+    confirm: (id: string) => mockConfirmTask(id),
+  },
+}));
 
 jest.mock("@/src/lib/api/endpoints", () => ({
   careTasksApi: {
     list: (params: any) => mockTasksList(params),
+    complete: (id: string) => mockCompleteTask(id),
+    confirm: (id: string) => mockConfirmTask(id),
   },
   connectionApi: {
     list: jest.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 100, total_pages: 1 }),
@@ -26,6 +45,7 @@ jest.mock("@/src/lib/api/endpoints/reminder", () => ({
   reminderApi: {
     getOccurrenceRange: (from: string, to: string, patientId?: string) =>
       mockOccurrencesList(from, to, patientId),
+    completeOccurrence: (id: string) => mockCompleteOccurrence(id),
   },
 }));
 
@@ -62,12 +82,12 @@ describe("CareCalendarPanel", () => {
           title: "مصرف قرص ویتامین D",
           description: "همراه با ناهار",
           task_type: "medication",
-          status: "completed",
-          priority: "normal",
+          status: "pending",
+          priority: "high",
           due_at: new Date().toISOString(),
           completed_at: null,
-          patient_confirmation_required: false,
-          patient_confirmation_status: "none",
+          patient_confirmation_required: true,
+          patient_confirmation_status: "requested",
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
@@ -76,10 +96,19 @@ describe("CareCalendarPanel", () => {
       page: 1,
       limit: 100,
     });
-    mockOccurrencesList.mockResolvedValue([]);
+    mockOccurrencesList.mockResolvedValue([
+      {
+        occurrence_id: "occ-1",
+        reminder_id: "rem-1",
+        patient_id: "patient-1",
+        due_at: new Date().toISOString(),
+        status: "DUE",
+        reminder: { title: "تزریق انسولین لانتوس" },
+      },
+    ]);
   });
 
-  it("renders the current Jalali month and year in the header", async () => {
+  it("renders the current Jalali month, year, and doctor export button", async () => {
     const today = getTodayJalaliDate();
     const expectedMonthHeader = `${getJalaliMonthLabel(today.month)} ${toPersianDigits(today.year)}`;
 
@@ -87,10 +116,19 @@ describe("CareCalendarPanel", () => {
 
     await waitFor(() => {
       expect(screen.getByText(expectedMonthHeader)).toBeTruthy();
+      expect(screen.getByLabelText("دریافت گزارش پزشک و خروجی تقویم")).toBeTruthy();
     });
+
+    fireEvent.press(screen.getByLabelText("دریافت گزارش پزشک و خروجی تقویم"));
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "info",
+        text1: "گزارش پزشک",
+      }),
+    );
   });
 
-  it("navigates between months using next and previous buttons", async () => {
+  it("navigates between months and returns to today", async () => {
     renderCalendar();
 
     const prevButton = screen.getByLabelText("ماه قبلی");
@@ -106,7 +144,7 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByLabelText("رفتن به امروز")).toBeTruthy();
   });
 
-  it("toggles between monthly and weekly view using the 100% width button", async () => {
+  it("toggles between monthly and weekly view using the full-width button", async () => {
     renderCalendar();
 
     expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
@@ -118,13 +156,86 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
   });
 
-  it("renders tasks for the selected day with assignee label and status", async () => {
+  it("renders Smart Filter Chips and filters items accordingly", async () => {
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getByText("مصرف قرص ویتامین D")).toBeTruthy();
-      expect(screen.getByText("انجام‌شده")).toBeTruthy();
-      expect(screen.getByText(/سارا \(من\)/)).toBeTruthy();
+      expect(screen.getAllByText(/مصرف قرص ویتامین D/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/تزریق انسولین لانتوس/)).toBeTruthy();
     });
+
+    // Tap on Medications filter
+    const medsFilter = screen.getByRole("button", { name: /^داروها،/ });
+    fireEvent.press(medsFilter);
+
+    // Only the medication occurrence should remain visible
+    expect(screen.getByText(/تزریق انسولین لانتوس/)).toBeTruthy();
+    expect(screen.queryByText(/مصرف قرص ویتامین D/)).toBeNull();
+
+    // Tap on Tasks filter
+    const tasksFilter = screen.getByRole("button", { name: /^وظایف،/ });
+    fireEvent.press(tasksFilter);
+
+    expect(screen.getByText(/مصرف قرص ویتامین D/)).toBeTruthy();
+    expect(screen.queryByText(/تزریق انسولین لانتوس/)).toBeNull();
+  });
+
+  it("renders Next Up Focus Banner and allows quick completion", async () => {
+    renderCalendar();
+
+    await waitFor(() => {
+      expect(screen.getByText("نزدیک‌ترین برنامه پیش‌رو")).toBeTruthy();
+    });
+
+    const quickCompleteBtn = screen.getAllByRole("button", { name: /ثبت سریع انجام/ })[0];
+    fireEvent.press(quickCompleteBtn);
+
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "success",
+        text1: "ثبت با موفقیت انجام شد",
+      }),
+    );
+  });
+
+  it("allows completing a task with optimistic update and reaction sending", async () => {
+    renderCalendar();
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/مصرف قرص ویتامین D/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Checkbox press
+    const checkbox = screen.getByRole("checkbox", { name: /تکمیل مصرف قرص ویتامین D/ });
+    fireEvent.press(checkbox);
+
+    expect(mockCompleteTask).toHaveBeenCalledWith("task-1");
+
+    // Open reaction tray
+    const reactionBtn = screen.getAllByRole("button", { name: "ارسال واکنش سریع" })[0];
+    fireEvent.press(reactionBtn);
+
+    expect(screen.getByText("❤️ ممنون عزیزم")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("❤️ ممنون عزیزم"));
+    expect(Toast.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "success",
+        text1: "واکنش ثبت شد",
+      }),
+    );
+  });
+
+  it("allows patient confirmation on tasks requiring it", async () => {
+    renderCalendar();
+
+    await waitFor(() => {
+      expect(screen.getByText("تأیید بیمار")).toBeTruthy();
+    });
+
+    const confirmBtn = screen.getByRole("button", { name: "تأیید انجام وظیفه توسط بیمار" });
+    fireEvent.press(confirmBtn);
+
+    expect(mockConfirmTask).toHaveBeenCalledWith("task-1");
   });
 });
