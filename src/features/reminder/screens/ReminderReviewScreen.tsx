@@ -25,6 +25,7 @@ import { buildReminderSummary } from "../engine/reminderSummary";
 import { validateReminderDraft } from "../engine/reminderValidation";
 import { ReminderScreenLayout } from "../forms/ui/layout/ReminderScreenLayout";
 import { useReminderDraftStore } from "../state/reminderDraftStore";
+import { ReviewInstructionsAndPrioritySection } from "../components/review/ReviewInstructionsAndPrioritySection";
 
 import { useCreatePatientMedication, useCreateMedicationPlan } from "@/src/features/treatment/hooks/useMedications";
 import { useCreateMeasurementPlan } from "@/src/features/treatment/hooks/useMeasurements";
@@ -54,7 +55,26 @@ export function ReminderReviewScreen() {
     };
   }, [navigation]);
 
-  const { draft, finalizeDraft, resetDraft } = useReminderDraftStore();
+  const {
+    draft,
+    finalizeDraft,
+    resetDraft,
+    setInstructions,
+    setNotes,
+    setPriority,
+    setPatientConfirmationRequired,
+  } = useReminderDraftStore();
+
+  const handleToggleInstruction = (instruction: string) => {
+    const current = draft.instructions ?? [];
+    if (current.includes(instruction)) {
+      setInstructions(current.filter((i) => i !== instruction));
+    } else {
+      setInstructions([...current, instruction]);
+    }
+  };
+
+  const isForCaregiver = Boolean(draft.recipient?.id && draft.recipient?.id !== "me");
 
   const summaryText = useMemo(() => buildReminderSummary(draft), [draft]);
 
@@ -357,6 +377,19 @@ export function ReminderReviewScreen() {
     >
       <View style={styles.hero}><View style={styles.icon}><AppIcon name={icon} size={theme.spacing[48]} color={theme.colors.action.primary} /></View><AppText variant="headingLg" weight="medium" align="center">برنامهٔ شما برای <AppText variant="headingLg" weight="bold" style={{ color: theme.colors.action.primary }}>{name}</AppText> آمادهٔ ثبت است.</AppText></View>
       <View style={styles.card}>{rows.map(row => <View key={row.label} style={styles.row}><AppText variant="bodySm" color="secondary">{row.label}</AppText><AppText variant="bodyMd" style={styles.rowValue}>{row.value}</AppText></View>)}</View>
+
+      <ReviewInstructionsAndPrioritySection
+        targetType={draft.targetType}
+        selectedInstructions={draft.instructions ?? []}
+        onToggleInstruction={handleToggleInstruction}
+        notes={draft.notes ?? ""}
+        onChangeNotes={setNotes}
+        priority={draft.priority ?? "normal"}
+        onChangePriority={setPriority}
+        showPatientConfirmation={isForCaregiver}
+        patientConfirmationRequired={draft.patientConfirmationRequired ?? false}
+        onChangePatientConfirmation={setPatientConfirmationRequired}
+      />
     </ReminderScreenLayout>
   );
 }

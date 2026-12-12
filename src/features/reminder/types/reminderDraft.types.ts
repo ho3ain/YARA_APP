@@ -93,6 +93,14 @@ export type ReminderDraft = {
   activityDetails?: ActivityDraftDetails;
 
   symptomDetails?: SymptomDraftDetails;
+
+  instructions?: string[];
+
+  notes?: string;
+
+  priority?: "normal" | "important" | "urgent";
+
+  patientConfirmationRequired?: boolean;
 };
 
 export type ReminderDraftMode = "create" | "edit";

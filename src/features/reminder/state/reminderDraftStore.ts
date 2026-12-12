@@ -39,6 +39,14 @@ type ReminderDraftState = {
 
   setSymptomDetails: (details: SymptomDraftDetails) => void;
 
+  setInstructions: (instructions: string[]) => void;
+
+  setNotes: (notes: string) => void;
+
+  setPriority: (priority: "normal" | "important" | "urgent") => void;
+
+  setPatientConfirmationRequired: (required: boolean) => void;
+
   resetDraft: () => void;
 
   finalizeDraft: () => ReminderDraft | null;
@@ -128,6 +136,38 @@ export const useReminderDraftStore = create<ReminderDraftState>((set, get) => ({
       draft: {
         ...state.draft,
         symptomDetails: details,
+      },
+    })),
+
+  setInstructions: (instructions) =>
+    set((state) => ({
+      draft: {
+        ...state.draft,
+        instructions,
+      },
+    })),
+
+  setNotes: (notes) =>
+    set((state) => ({
+      draft: {
+        ...state.draft,
+        notes,
+      },
+    })),
+
+  setPriority: (priority) =>
+    set((state) => ({
+      draft: {
+        ...state.draft,
+        priority,
+      },
+    })),
+
+  setPatientConfirmationRequired: (patientConfirmationRequired) =>
+    set((state) => ({
+      draft: {
+        ...state.draft,
+        patientConfirmationRequired,
       },
     })),
 

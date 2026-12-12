@@ -83,6 +83,14 @@ type MedicationWizardState = {
 
   setCondition: (config: WizardConditionConfig) => void;
 
+  setInstructions: (instructions: string[]) => void;
+
+  setNotes: (notes: string) => void;
+
+  setPriority: (priority: "normal" | "important" | "urgent") => void;
+
+  setPatientConfirmationRequired: (required: boolean) => void;
+
   goToStep: (step: MedicationWizardDraft["step"]) => void;
 
   resetWizard: () => void;
@@ -261,6 +269,26 @@ export const useMedicationWizardStore = create<MedicationWizardState>(
     setCondition: (condition) =>
       set((state) => ({
         draft: { ...state.draft, condition },
+      })),
+
+    setInstructions: (instructions) =>
+      set((state) => ({
+        draft: { ...state.draft, instructions },
+      })),
+
+    setNotes: (notes) =>
+      set((state) => ({
+        draft: { ...state.draft, notes },
+      })),
+
+    setPriority: (priority) =>
+      set((state) => ({
+        draft: { ...state.draft, priority },
+      })),
+
+    setPatientConfirmationRequired: (patientConfirmationRequired) =>
+      set((state) => ({
+        draft: { ...state.draft, patientConfirmationRequired },
       })),
 
     goToStep: (step) =>

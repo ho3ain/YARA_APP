@@ -164,6 +164,11 @@ export interface MedicationWizardDraft {
   inventory: WizardInventoryConfig;
   /** Step 6. */
   condition: WizardConditionConfig;
+  /** Step 7 review additions: instructions, custom note up to 200 chars, priority, confirmation */
+  instructions?: string[];
+  notes?: string;
+  priority?: "normal" | "important" | "urgent";
+  patientConfirmationRequired?: boolean;
 }
 
 export const WIZARD_TOTAL_STEPS = 7;
@@ -193,5 +198,9 @@ export function createInitialWizardDraft(): MedicationWizardDraft {
       lowStockThresholdIsDefault: true,
     },
     condition: { state: "PREFER_NOT_TO_SAY" },
+    instructions: [],
+    notes: "",
+    priority: "normal",
+    patientConfirmationRequired: false,
   };
 }

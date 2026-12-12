@@ -59,14 +59,14 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
         const existingIds = new Set(prev.map((r) => r.id));
         const toAdd = connections
           .map((c) => {
-            const colorId = customizationStore.getColorId(c.id, c.theme_color || null);
+            const colorId = customizationStore.getColorId(c.id, null);
             const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
             const aliasName = customizationStore.getAlias(
               c.id,
-              c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+              c.counterparty_display_name?.trim() || "همراه",
             );
             return {
-              id: c.patient_id || c.counterparty_user_id || c.id,
+              id: c.target_person_id || c.id,
               connectionId: c.id,
               isConnected: true,
               name: aliasName,
@@ -161,16 +161,7 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
     />
   </Screen>;
 }
-  return <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]}>
-    <MedicationSelectionHeader title="انتخاب دریافت کننده" onBack={() => navigation.goBack()} />
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.titleSection}><AppText variant="captionMd" weight="medium" style={styles.name}>{details?.displayName}</AppText><AppText variant="headingMd" weight="bold" style={styles.title}>{labels[flow]}</AppText></View>
-      <CareRecipientSelector recipients={visibleRecipients} selfAvatar={selfAvatar} selectedRecipientId={selectedId} onSelectRecipient={setSelectedId} onAddRecipientPress={add} />
-      {localOnlyRecipient ? <AppText variant="bodySm" color="secondary" align="right">این فرد فقط در این دستگاه ساخته شده و هنوز حساب قابل ثبت در سرور ندارد. برای ادامه حساب خودتان را انتخاب کنید.</AppText> : null}
-    </ScrollView>
-    <View style={styles.footer}><Button title="ادامه" onPress={next} disabled={!selected || localOnlyRecipient} fullWidth /><MedicationWizardProgress step={1} total={3} label="پیشرفت ثبت یادآور" /></View>
-  </Screen>;
-}
+
 function createStyles(theme: AppTheme) { return StyleSheet.create({
   scroll: { flex: 1 }, content: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.layout.footerClearance },
   titleSection: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.xl, gap: theme.spacing.xs }, name: { color: theme.colors.text.tertiary, textAlign: "right" }, title: { color: theme.colors.text.primary, textAlign: "right" },

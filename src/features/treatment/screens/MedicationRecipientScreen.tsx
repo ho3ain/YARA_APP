@@ -84,14 +84,14 @@ export function MedicationRecipientScreen() {
         const existingIds = new Set(prev.map((r) => r.id));
         const toAdd = connections
           .map((c) => {
-            const colorId = customizationStore.getColorId(c.id, c.theme_color || null);
+            const colorId = customizationStore.getColorId(c.id, null);
             const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
             const aliasName = customizationStore.getAlias(
               c.id,
-              c.custom_alias?.trim() || c.counterparty_display_name?.trim() || "همراه",
+              c.counterparty_display_name?.trim() || "همراه",
             );
             return {
-              id: c.patient_id || c.counterparty_user_id || c.id,
+              id: c.target_person_id || c.id,
               connectionId: c.id,
               isConnected: true,
               name: aliasName,

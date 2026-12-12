@@ -48,6 +48,7 @@ import {
   buildLocalMedicationReminderRecord,
   useLocalMedicationReminderStore,
 } from "../../local/localMedicationReminderStore";
+import { ReviewInstructionsAndPrioritySection } from "../../components/review/ReviewInstructionsAndPrioritySection";
 
 type NavigationProp = NativeStackNavigationProp<
   TreatmentStackParamList,
@@ -140,8 +141,26 @@ export function MedicationWizardReviewScreen() {
     };
   }, [navigation]);
 
-  const { draft, resetWizard, editingLocalReminderId } =
-    useMedicationWizardStore();
+  const {
+    draft,
+    resetWizard,
+    editingLocalReminderId,
+    setInstructions,
+    setNotes,
+    setPriority,
+    setPatientConfirmationRequired,
+  } = useMedicationWizardStore();
+
+  const handleToggleInstruction = (instruction: string) => {
+    const current = draft.instructions ?? [];
+    if (current.includes(instruction)) {
+      setInstructions(current.filter((i) => i !== instruction));
+    } else {
+      setInstructions([...current, instruction]);
+    }
+  };
+
+  const isForCaregiver = Boolean(!draft.recipient?.isSelf && draft.recipient?.patientId);
 
   const [submitting, setSubmitting] = useState(false);
   const submitInFlightRef = useRef(false);
@@ -506,6 +525,20 @@ export function MedicationWizardReviewScreen() {
             </AppText>
           </View>
         </View>
+
+        {/* Instructions, Notes, Priority & Patient Confirmation */}
+        <ReviewInstructionsAndPrioritySection
+          targetType="medication"
+          selectedInstructions={draft.instructions ?? []}
+          onToggleInstruction={handleToggleInstruction}
+          notes={draft.notes ?? ""}
+          onChangeNotes={setNotes}
+          priority={draft.priority ?? "normal"}
+          onChangePriority={setPriority}
+          showPatientConfirmation={isForCaregiver}
+          patientConfirmationRequired={draft.patientConfirmationRequired ?? false}
+          onChangePatientConfirmation={setPatientConfirmationRequired}
+        />
 
         {/* NEXT 5 REAL doses — backend preview, not FE math */}
         <View style={styles.card}>

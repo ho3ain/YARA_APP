@@ -148,11 +148,11 @@ export function ConnectionDetailScreen() {
 
   const originalName = connection.counterparty_display_name?.trim() || "بدون نام";
   const customAlias = customization?.alias?.trim();
-  const displayName = customAlias || connection.custom_alias?.trim() || originalName;
+  const displayName = customAlias || originalName;
 
   const colorId = customization?.colorId !== undefined
     ? customization.colorId
-    : (connection.theme_color || null);
+    : null;
 
   const isPushActive = localPushMuted !== null ? !localPushMuted : !connection.notification_muted;
 
@@ -271,7 +271,7 @@ export function ConnectionDetailScreen() {
 
   const handleSelectTaskCategory = (category: CareTaskCategory) => {
     setCreateTaskSheetOpen(false);
-    const patientId = connection?.patient_id || connection?.counterparty_user_id;
+    const patientId = (connection as any)?.patient_id || connection?.target_person_id;
 
     if (category === "medication") {
       navigation.navigate(Routes.Treatment.SelectMedication as any, {
@@ -359,7 +359,9 @@ export function ConnectionDetailScreen() {
         {/* Action: Create Task under identity box */}
         <Button
           title="ایجاد وظیفه"
-          icon="Plus"
+          rightIcon="PlusCircle"
+          size="lg"
+          textStyle={{ fontSize: 18, lineHeight: 26 }}
           variant="primary"
           fullWidth
           onPress={() => setCreateTaskSheetOpen(true)}
@@ -427,7 +429,7 @@ export function ConnectionDetailScreen() {
             )}
           </View>
 
-          {/* Dynamic Extension Button: Flush attached to bottom of card */}
+          {/* Dynamic Extension Button: Flush attached to bottom of card as text button */}
           {!isRevoked && connection.expires_at ? (
             <Pressable
               onPress={() => {
@@ -442,8 +444,8 @@ export function ConnectionDetailScreen() {
                 pressed && styles.flushExtendButtonPressed,
               ]}
             >
-              <AppIcon name="CalendarPlus" size={20} color={theme.colors.text.inverse} />
-              <AppText variant="labelLg" weight="bold" style={{ color: theme.colors.text.inverse }}>
+              <AppIcon name="CalendarPlus" size={18} color={theme.colors.action.primaryDark} />
+              <AppText variant="labelLg" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
                 {band.buttonText}
               </AppText>
             </Pressable>
@@ -910,16 +912,19 @@ const makeStyles = (theme: AppTheme) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: theme.spacing.sm,
-      backgroundColor: theme.colors.action.primary,
-      paddingVertical: theme.spacing[16],
+      gap: theme.spacing.xs,
+      backgroundColor: "transparent",
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+      paddingVertical: theme.spacing[12],
       paddingHorizontal: theme.spacing[16],
       borderBottomLeftRadius: theme.radius.xl,
       borderBottomRightRadius: theme.radius.xl,
-      minHeight: 52,
+      minHeight: 46,
     },
     flushExtendButtonPressed: {
-      opacity: 0.88,
+      opacity: 0.65,
+      backgroundColor: theme.colors.action.primarySoft,
     },
     operationsGroupContainer: {
       marginTop: theme.spacing[20],
