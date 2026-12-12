@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MedicationRecipientScreen } from "./MedicationRecipientScreen";
 import { Routes } from "@/src/navigation/routes";
 
@@ -18,6 +19,13 @@ jest.mock("@/src/components/ui/AppIcon", () => {
   const ReactLocal = require("react"); const { Text } = require("react-native");
   return { AppIcon: ({ name }: { name: string }) => ReactLocal.createElement(Text, { testID: `icon-${name}` }) };
 });
+
+function render(ui: React.ReactElement) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
+  });
+  return rtlRender(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -53,8 +61,8 @@ describe("medication recipient selection", () => {
   it("retains adding and selecting a returned recipient", () => {
     mockRoute.params.newRecipient = { id: "other", name: "مریم", subtitle: "فرد تحت مراقبت", avatarColor: "#7358E8", isMe: false };
     render(<MedicationRecipientScreen />);
-    expect(screen.getByLabelText("مریم").props.accessibilityState.checked).toBe(true);
-    expect(screen.queryByText("فرد تحت مراقبت")).toBeNull();
+    expect(screen.getByLabelText(/مریم/).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByText("فرد تحت مراقبت")).toBeTruthy();
     fireEvent.press(screen.getByText("ادامه"));
     expect(mockSetRecipient).toHaveBeenCalledWith({ patientId: "other", name: "مریم", isSelf: false });
   });

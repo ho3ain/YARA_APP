@@ -19,6 +19,7 @@ export function AnimatedSelectionCard({
   title,
   subtitle,
   badge,
+  trailingBadge,
   selected,
   onPress,
   leading,
@@ -30,6 +31,7 @@ export function AnimatedSelectionCard({
   title: string;
   subtitle?: string;
   badge?: string;
+  trailingBadge?: React.ReactNode;
   selected: boolean;
   onPress: () => void;
   leading?: React.ReactNode;
@@ -120,13 +122,16 @@ export function AnimatedSelectionCard({
           ) : null}
         </View>
 
-        <Animated.View
-          style={[styles.radio, radioStyle]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Animated.View style={[styles.dot, dotStyle]} />
-        </Animated.View>
+        <View style={styles.trailingGroup}>
+          {trailingBadge ? trailingBadge : null}
+          <Animated.View
+            style={[styles.radio, radioStyle]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Animated.View style={[styles.dot, dotStyle]} />
+          </Animated.View>
+        </View>
       </Animated.View>
     </AnimatedPressable>
   );
@@ -166,6 +171,11 @@ function createStyles(theme: AppTheme) {
     },
     subtitle: {
       textAlign: "right",
+    },
+    trailingGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
     },
     radio: {
       width: theme.spacing[24],

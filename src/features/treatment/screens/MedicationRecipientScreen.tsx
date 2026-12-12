@@ -42,20 +42,6 @@ type MedicationRecipientNavigationProp = NativeStackNavigationProp<
   typeof Routes.Treatment.MedicationRecipient
 >;
 
-function getInitialRecipients(
-  selfPatientName: string | null,
-  avatarColor: string,
-): CareRecipient[] {
-  return [
-    {
-      id: "me",
-      name: selfPatientName || "حساب کاربری",
-      avatarColor,
-      isMe: true,
-    },
-  ];
-}
-
 export function MedicationRecipientScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -73,65 +59,71 @@ export function MedicationRecipientScreen() {
 
   const [addMethodSheetOpen, setAddMethodSheetOpen] = useState(false);
 
-  const [recipients, setRecipients] = useState<CareRecipient[]>(() =>
-    getInitialRecipients(selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : null, theme.colors.action.primarySoft),
-  );
+  const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
+  const [addedRecipients, setAddedRecipients] = useState<CareRecipient[]>([]);
 
-  // Populate connected care recipients with custom alias and theme color
-  useEffect(() => {
-    if (connections.length > 0) {
-      setRecipients((prev) => {
-        const existingIds = new Set(prev.map((r) => r.id));
-        const toAdd = connections
-          .map((c) => {
-            const colorId = customizationStore.getColorId(c.id, null);
-            const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
-            const aliasName = customizationStore.getAlias(
-              c.id,
-              c.counterparty_display_name?.trim() || "همراه",
-            );
-            return {
-              id: c.target_person_id || c.id,
-              connectionId: c.id,
-              isConnected: true,
-              name: aliasName,
-              avatarColor: boxBg ?? theme.colors.action.primarySoft,
-              boxBgColor: boxBg,
-              isMe: false,
-            };
-          })
-          .filter((r) => !existingIds.has(r.id));
-        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
-      });
-    }
+  // Populate connected care recipients with unique connection IDs and custom alias / box color
+  const connectedRecipients: CareRecipient[] = useMemo(() => {
+    return connections.map((c) => {
+      const colorId = customizationStore.getColorId(c.id, null);
+      const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
+      const aliasName = customizationStore.getAlias(
+        c.id,
+        c.counterparty_display_name?.trim() || "همراه",
+      );
+      return {
+        id: c.id,
+        connectionId: c.id,
+        isConnected: true,
+        name: aliasName,
+        avatarColor: theme.colors.action.primarySoft,
+        boxBgColor: boxBg,
+        isMe: false,
+      };
+    });
   }, [connections, customizationStore, theme]);
+
+  const visibleRecipients = useMemo(() => {
+    const meRecipient: CareRecipient = {
+      id: "me",
+      name: selfName || "حساب کاربری",
+      avatarColor: theme.colors.action.primarySoft,
+      isMe: true,
+    };
+    const map = new Map<string, CareRecipient>();
+    map.set("me", meRecipient);
+    for (const cr of connectedRecipients) {
+      map.set(cr.id, cr);
+    }
+    for (const ar of addedRecipients) {
+      map.set(ar.id, ar);
+    }
+    return Array.from(map.values());
+  }, [selfName, theme, connectedRecipients, addedRecipients]);
 
   const [selectedRecipientId, setSelectedRecipientId] = useState(() => {
     if (patientId) {
-      if (patientId === selfPatient?.patient_id) return "me";
+      if (patientId === selfPatient?.patient_id || patientId === "me") return "me";
+      const matched = connections.find((c) => c.id === patientId || c.target_person_id === patientId);
+      if (matched) return matched.id;
       return patientId;
     }
-    // The list uses "me", whereas the active self context uses the patient UUID.
-    // Preserve a different active person (do not silently redirect their care to self).
     if (!activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id) return "me";
+    const matchedActive = connections.find((c) => c.id === activePerson.id || c.target_person_id === activePerson.id);
+    if (matchedActive) return matchedActive.id;
     return activePerson.id;
   });
 
   const [consumedRecipient, setConsumedRecipient] = useState<typeof newRecipient>(undefined);
   if (newRecipient && consumedRecipient !== newRecipient) {
     setConsumedRecipient(newRecipient);
-    setRecipients((previous) => previous.some((recipient) => recipient.id === newRecipient.id) ? previous : [...previous, newRecipient]);
+    setAddedRecipients((previous) => (previous.some((recipient) => recipient.id === newRecipient.id) ? previous : [...previous, newRecipient]));
     setSelectedRecipientId(newRecipient.id);
   }
   useEffect(() => {
     if (newRecipient) navigation.setParams({ newRecipient: undefined });
   }, [navigation, newRecipient]);
 
-  const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
-  // Hydration/profile updates must be reflected without resetting a selection.
-  const visibleRecipients = recipients.map((recipient) => recipient.isMe
-    ? { ...recipient, name: selfName || "حساب کاربری" }
-    : recipient);
   const selectedRecipient = visibleRecipients.find((recipient) => recipient.id === selectedRecipientId);
   const selfAvatar = selfPatient ? {
     display_name: selfName,

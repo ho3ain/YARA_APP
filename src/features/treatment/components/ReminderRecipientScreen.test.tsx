@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation/routes";
 import { ReminderRecipientScreen } from "./ReminderRecipientScreen";
@@ -13,6 +14,13 @@ jest.mock("@react-navigation/native", () => {
   const actual = jest.requireActual("@react-navigation/native");
   return { ...actual, useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), setParams: jest.fn() }), useRoute: () => mockRoute };
 });
+
+function render(ui: React.ReactElement) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
+  });
+  return rtlRender(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
 beforeEach(() => { mockNavigate.mockClear(); mockAccount = { selfPatient: { patient_id: "uuid", first_name: "سارا", last_name: "محمدی" }, activePerson: { id: "uuid", type: "self" } }; mockRoute = { params: { measurementDetails: { definitionId: "d", displayName: "وزن", unitCode: "kg" }, activityDetails: { displayName: "آب", customName: "آب" }, symptomDetails: { displayName: "حال", symptomId: "m" } } }; });
 it.each([["measurement", "measurementDetails"], ["activity", "activityDetails"], ["mood", "symptomDetails"]] as const)("shares recipient design, resolves self and carries %s details", (flow, key) => {
   render(<ReminderRecipientScreen flow={flow} />);

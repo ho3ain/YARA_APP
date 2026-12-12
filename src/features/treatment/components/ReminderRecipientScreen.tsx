@@ -50,54 +50,68 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
   const [addMethodSheetOpen, setAddMethodSheetOpen] = useState(false);
 
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "";
-  const [recipients, setRecipients] = useState<CareRecipient[]>(() => [{ id: "me", name: selfName || "حساب کاربری", avatarColor: theme.colors.action.primarySoft, isMe: true }]);
+  const [addedRecipients, setAddedRecipients] = useState<CareRecipient[]>([]);
 
-  // Populate connected care recipients with custom alias and theme color
-  useEffect(() => {
-    if (connections.length > 0) {
-      setRecipients((prev) => {
-        const existingIds = new Set(prev.map((r) => r.id));
-        const toAdd = connections
-          .map((c) => {
-            const colorId = customizationStore.getColorId(c.id, null);
-            const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
-            const aliasName = customizationStore.getAlias(
-              c.id,
-              c.counterparty_display_name?.trim() || "همراه",
-            );
-            return {
-              id: c.target_person_id || c.id,
-              connectionId: c.id,
-              isConnected: true,
-              name: aliasName,
-              avatarColor: boxBg ?? theme.colors.action.primarySoft,
-              boxBgColor: boxBg,
-              isMe: false,
-            };
-          })
-          .filter((r) => !existingIds.has(r.id));
-        return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
-      });
-    }
+  // Populate connected care recipients with unique connection IDs and custom alias / box color
+  const connectedRecipients: CareRecipient[] = useMemo(() => {
+    return connections.map((c) => {
+      const colorId = customizationStore.getColorId(c.id, null);
+      const boxBg = colorId ? medicationAppearanceColor(theme, colorId) : undefined;
+      const aliasName = customizationStore.getAlias(
+        c.id,
+        c.counterparty_display_name?.trim() || "همراه",
+      );
+      return {
+        id: c.id,
+        connectionId: c.id,
+        isConnected: true,
+        name: aliasName,
+        avatarColor: theme.colors.action.primarySoft,
+        boxBgColor: boxBg,
+        isMe: false,
+      };
+    });
   }, [connections, customizationStore, theme]);
+
+  const visibleRecipients = useMemo(() => {
+    const meRecipient: CareRecipient = {
+      id: "me",
+      name: selfName || "حساب کاربری",
+      avatarColor: theme.colors.action.primarySoft,
+      isMe: true,
+    };
+    const map = new Map<string, CareRecipient>();
+    map.set("me", meRecipient);
+    for (const cr of connectedRecipients) {
+      map.set(cr.id, cr);
+    }
+    for (const ar of addedRecipients) {
+      map.set(ar.id, ar);
+    }
+    return Array.from(map.values());
+  }, [selfName, theme, connectedRecipients, addedRecipients]);
 
   const [selectedId, setSelectedId] = useState(() => {
     if (patientId) {
-      if (patientId === selfPatient?.patient_id) return "me";
+      if (patientId === selfPatient?.patient_id || patientId === "me") return "me";
+      const matched = connections.find((c) => c.id === patientId || c.target_person_id === patientId);
+      if (matched) return matched.id;
       return patientId;
     }
     if (!activePerson || activePerson.type === "self" || activePerson.id === selfPatient?.patient_id) return "me";
+    const matchedActive = connections.find((c) => c.id === activePerson.id || c.target_person_id === activePerson.id);
+    if (matchedActive) return matchedActive.id;
     return activePerson.id;
   });
+
   const [lastReturnedId, setLastReturnedId] = useState<string | undefined>();
   // A route update is an input to this screen, not an external subscription.
   if (newRecipient && newRecipient.id !== lastReturnedId) {
     setLastReturnedId(newRecipient.id);
-    setRecipients(previous => previous.some(r => r.id === newRecipient.id) ? previous : [...previous, newRecipient]);
+    setAddedRecipients((previous) => (previous.some((r) => r.id === newRecipient.id) ? previous : [...previous, newRecipient]));
     setSelectedId(newRecipient.id);
   }
-  const visibleRecipients = recipients.map(r => r.isMe ? { ...r, name: selfName || "حساب کاربری" } : r);
-  const selected = visibleRecipients.find(r => r.id === selectedId);
+  const selected = visibleRecipients.find((r) => r.id === selectedId);
   const localOnlyRecipient = Boolean(selected && !selected.isMe && selected.id.startsWith("care-recipient-"));
   const selfAvatar = selfPatient ? { display_name: selfName, profile_picture_url: selfPatient.profile_picture_url ?? null, avatar_color: selfPatient.avatar_color ?? null, avatar_icon: selfPatient.avatar_icon ?? null, is_self: true } : null;
 
