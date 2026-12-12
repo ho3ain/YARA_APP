@@ -108,7 +108,7 @@ describe("CareCalendarPanel", () => {
     ]);
   });
 
-  it("renders the current Jalali month, year, and top doctor export button", async () => {
+  it("renders the current Jalali month and year in the header", async () => {
     const today = getTodayJalaliDate();
     const expectedMonthHeader = `${getJalaliMonthLabel(today.month)} ${toPersianDigits(today.year)}`;
 
@@ -116,16 +116,7 @@ describe("CareCalendarPanel", () => {
 
     await waitFor(() => {
       expect(screen.getByText(expectedMonthHeader)).toBeTruthy();
-      expect(screen.getByLabelText("دریافت گزارش خروجی")).toBeTruthy();
     });
-
-    fireEvent.press(screen.getByLabelText("دریافت گزارش خروجی"));
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "info",
-        text1: "گزارش پزشک",
-      }),
-    );
   });
 
   it("navigates between months and returns to today", async () => {
@@ -144,16 +135,16 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByLabelText("رفتن به امروز")).toBeTruthy();
   });
 
-  it("toggles between monthly and weekly view using the full-width button", async () => {
+  it("toggles between monthly and weekly view using the button with dynamic text", async () => {
     renderCalendar();
 
-    expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
+    expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("خلاصه‌سازی (تقویم هفتگی)"));
-    expect(screen.getByText("مشاهده کامل ماه (تقویم ماهانه)")).toBeTruthy();
+    fireEvent.press(screen.getByText("مشاهده هفتگی"));
+    expect(screen.getByText("مشاهده ماهیانه")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("مشاهده کامل ماه (تقویم ماهانه)"));
-    expect(screen.getByText("خلاصه‌سازی (تقویم هفتگی)")).toBeTruthy();
+    fireEvent.press(screen.getByText("مشاهده ماهیانه"));
+    expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
   });
 
   it("renders Smart Filter Chips and filters items accordingly", async () => {

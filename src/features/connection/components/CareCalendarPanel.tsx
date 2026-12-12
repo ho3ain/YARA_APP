@@ -2,17 +2,20 @@
  * CareCalendarPanel — Shared care monthly & weekly Jalali calendar with world-class UX.
  *
  * Capabilities:
- *  1. Top Export Button with primary design system color and white text on the right side.
- *  2. Semantic horizontal indicator bars (خطوط رنگی معنایی) under each day's date.
- *  3. Increased top and bottom margins on the calendar grid.
- *  4. Taller, more comfortable minimize/expand toggle button with minHeight: 48.
- *  5. Ultra-smooth delayed eased transition when toggling between weekly and monthly view.
- *  6. Generous spacing (gap) between task cards.
+ *  1. Header with 4-sided generous padding and comfortable navigation buttons.
+ *  2. Soft pastel semantic horizontal indicator bars under dates (pastel green, pastel coral, pastel sky).
+ *  3. Horizontal swipe gesture on calendar grid for intuitive month navigation.
+ *  4. Full-width minimize/expand toggle button with dynamic text («مشاهده هفتگی» / «مشاهده ماهیانه») and smooth layout transition.
+ *  5. Smart Filter Chips row (All, Medications, Tasks, My Tasks, Companion Tasks, Overdue, Completed).
+ *  6. "Next Up" Focus Hero Banner for the imminent upcoming task/medication.
+ *  7. Daily 100% Completion Celebration Banner with Level-1 celebration haptics.
+ *  8. Interactive Task/Reminder cards with 0ms Optimistic UI completion, patient confirmation, and companion reactions.
  */
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutAnimation,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -67,6 +70,15 @@ const WEEKDAYS = [
   { key: "thu", label: "پ", full: "پنج‌شنبه", isWeekend: false },
   { key: "fri", label: "ج", full: "جمعه", isWeekend: true },
 ];
+
+// Soft pastel semantic indicator bar colors (کمرنگ و آرامش‌بخش)
+const PASTEL_INDICATORS = {
+  success: "#6EE7B7", // soft pastel emerald
+  error: "#FCA5A5", // soft pastel coral
+  pending: "#93C5FD", // soft pastel sky
+  mixedSuccess: "#6EE7B7",
+  mixedPending: "#93C5FD",
+};
 
 export interface UnifiedCalendarItem {
   id: string;
@@ -189,15 +201,6 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     setSelectedDate(todayJalali);
   };
 
-  const handleExportDoctorReport = () => {
-    haptics.selection();
-    Toast.show({
-      type: "info",
-      text1: "گزارش پزشک",
-      text2: "قابلیت دریافت گزارش استاندارد و خروجی PDF پزشک در گام بعدی فعال می‌شود.",
-    });
-  };
-
   const handleToggleWeeklyMode = () => {
     haptics.selection();
     try {
@@ -231,6 +234,27 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
       setActiveFilter("all");
     }
   };
+
+  // Horizontal Swipe gesture handler for changing months
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gestureState) => {
+          return (
+            Math.abs(gestureState.dx) > 25 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+          );
+        },
+        onPanResponderRelease: (_, gestureState) => {
+          if (gestureState.dx > 40) {
+            handlePrev();
+          } else if (gestureState.dx < -40) {
+            handleNext();
+          }
+        },
+      }),
+    [visibleMonth, visibleYear],
+  );
 
   const isCurrentMonthVisible =
     visibleYear === todayJalali.year && visibleMonth === todayJalali.month;
@@ -635,27 +659,9 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 
   return (
     <View style={styles.container}>
-      {/* 1. Top Export Button in Screen Header (Outside Calendar, on Right Side in RTL) */}
-      <View style={styles.topActionsRow}>
-        <Pressable
-          onPress={handleExportDoctorReport}
-          accessibilityRole="button"
-          accessibilityLabel="دریافت گزارش خروجی"
-          style={({ pressed }) => [
-            styles.topExportButton,
-            pressed && styles.topExportButtonPressed,
-          ]}
-        >
-          <AppIcon name="FileSpreadsheet" size={16} color={theme.colors.text.inverse} />
-          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.text.inverse }}>
-            دریافت گزارش خروجی
-          </AppText>
-        </Pressable>
-      </View>
-
       {/* Calendar Card Container */}
       <View style={styles.calendarCard}>
-        {/* 2. Header with Soft Light-Blue Tint (Clean symmetric month navigation) */}
+        {/* 1. Header with Soft Light-Blue Tint & 4-Sided Padding */}
         <View style={styles.calendarHeaderContainer}>
           <View style={styles.monthHeaderRow}>
             <Pressable
@@ -724,8 +730,8 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           </View>
         </View>
 
-        {/* 3. Days Grid with Semantic Indicator Bars & Generous Top/Bottom Margins */}
-        <View style={styles.gridContainer}>
+        {/* 2. Days Grid with Horizontal Swipe Navigation & Soft Pastel Indicator Bars */}
+        <View style={styles.gridContainer} {...panResponder.panHandlers}>
           <DirectionalReveal
             key={`${visibleYear}-${visibleMonth}-${isWeeklyMode ? selectedRowIndex : "full"}`}
             direction={monthDirection}
@@ -777,7 +783,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                         {toPersianDigits(cell.day)}
                       </AppText>
 
-                      {/* Semantic Horizontal Indicator Bar(s) */}
+                      {/* Soft Pastel Semantic Indicator Bar(s) */}
                       {hasItems ? (
                         <View style={styles.indicatorBarRow}>
                           {status === "completed" ? (
@@ -787,7 +793,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                                 {
                                   backgroundColor: isSelected
                                     ? "rgba(255, 255, 255, 0.95)"
-                                    : theme.colors.status.success,
+                                    : PASTEL_INDICATORS.success,
                                 },
                               ]}
                             />
@@ -798,7 +804,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                                 {
                                   backgroundColor: isSelected
                                     ? "rgba(255, 255, 255, 0.95)"
-                                    : theme.colors.status.error,
+                                    : PASTEL_INDICATORS.error,
                                 },
                               ]}
                             />
@@ -810,7 +816,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                                   {
                                     backgroundColor: isSelected
                                       ? "rgba(255, 255, 255, 0.95)"
-                                      : theme.colors.status.success,
+                                      : PASTEL_INDICATORS.mixedSuccess,
                                   },
                                 ]}
                               />
@@ -820,7 +826,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                                   {
                                     backgroundColor: isSelected
                                       ? "rgba(255, 255, 255, 0.95)"
-                                      : theme.colors.action.primary,
+                                      : PASTEL_INDICATORS.mixedPending,
                                   },
                                 ]}
                               />
@@ -832,7 +838,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
                                 {
                                   backgroundColor: isSelected
                                     ? "rgba(255, 255, 255, 0.95)"
-                                    : theme.colors.action.primary,
+                                    : PASTEL_INDICATORS.pending,
                                 },
                               ]}
                             />
@@ -849,24 +855,24 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           </DirectionalReveal>
         </View>
 
-        {/* 4. Full-Width 100% Minimize / Expand Toggle Button with Increased Height */}
+        {/* 3. Full-Width 100% Minimize / Expand Button with Dynamic Text */}
         <Pressable
           onPress={handleToggleWeeklyMode}
           accessibilityRole="button"
-          accessibilityLabel={isWeeklyMode ? "نمایش تقویم ماهانه" : "نمایش تقویم هفتگی"}
+          accessibilityLabel={isWeeklyMode ? "مشاهده ماهیانه" : "مشاهده هفتگی"}
           style={({ pressed }) => [
             styles.minimizeToggleRow,
             pressed && styles.minimizeTogglePressed,
           ]}
         >
           <AppText variant="captionSm" weight="bold" color="secondary">
-            {isWeeklyMode ? "مشاهده کامل ماه (تقویم ماهانه)" : "خلاصه‌سازی (تقویم هفتگی)"}
+            {isWeeklyMode ? "مشاهده ماهیانه" : "مشاهده هفتگی"}
           </AppText>
           <RotatingChevron expanded={!isWeeklyMode} size={16} color={theme.colors.text.secondary} />
         </Pressable>
       </View>
 
-      {/* 5. Selected Day Section */}
+      {/* 4. Selected Day Section */}
       <View style={styles.tasksSection}>
         <View style={styles.selectedDayHeader}>
           <View style={styles.selectedDayTitleRow}>
@@ -948,27 +954,6 @@ function makeStyles(theme: AppTheme) {
     container: {
       gap: theme.spacing.lg,
     },
-    topActionsRow: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      paddingHorizontal: theme.spacing[2],
-    },
-    topExportButton: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.action.primary,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.pill,
-      ...theme.shadows.sm,
-    },
-    topExportButtonPressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
     calendarCard: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.xl,
@@ -981,16 +966,17 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: "#EEF6FF",
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
-      paddingHorizontal: theme.spacing.md,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.sm,
-      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.lg,
+      paddingBottom: theme.spacing.md,
+      gap: theme.spacing.md,
     },
     monthHeaderRow: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.xs,
     },
     monthTitleCenter: {
       flexDirection: "row-reverse",
@@ -1006,14 +992,15 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.pill,
     },
     navButton: {
-      width: 34,
-      height: 34,
+      width: 36,
+      height: 36,
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
+      ...theme.shadows.sm,
     },
     navButtonPressed: {
       backgroundColor: theme.colors.action.primarySoft,
