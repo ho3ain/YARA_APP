@@ -343,13 +343,110 @@ export type CareNetworkStackParamList = {
   [Routes.CareNetwork.Detail]: { connectionId: string };
   [Routes.CareNetwork.EditPermissions]: { connectionId: string };
   [Routes.CareNetwork.Tasks]: { patientId?: string } | undefined;
-  [Routes.CareNetwork.TaskCreate]: { patientId: string };
+  [Routes.CareNetwork.TaskCreate]: { patientId: string; taskType?: string };
   [Routes.CareNetwork.TaskDetail]: { taskId: string };
   [Routes.CareNetwork.Activity]: { connectionId: string };
   [Routes.CareNetwork.Report]: undefined;
   [Routes.CareNetwork.NotificationSettings]: undefined;
   [Routes.CareNetwork.Handovers]: undefined;
   [Routes.CareNetwork.Calendar]: undefined;
+
+  // Treatment & Reminder wizard screens for Care Tasks
+  [Routes.Treatment.SelectMedication]: { patientId?: string } | undefined;
+  [Routes.Treatment.MedicationRecipient]: {
+    medicationId?: string;
+    medicationName: string;
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+    medicationDosageForm?: string | null;
+    patientId?: string;
+    newRecipient?: CareRecipient;
+  };
+  [Routes.Treatment.AddCareRecipient]: {
+    medicationId?: string;
+    medicationName?: string;
+    medicationType?: MedicationType;
+    isCustom?: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+    medicationDosageForm?: string | null;
+    returnFlow?: "measurement" | "activity" | "mood";
+    measurementDetails?: any;
+    activityDetails?: any;
+    symptomDetails?: any;
+    patientId?: string;
+  };
+  [Routes.Treatment.SelectMedicationUnit]: {
+    medicationName: string;
+    medicationId?: string;
+    medicationType?: MedicationType;
+    isCustom: boolean;
+    patientId?: string;
+  };
+  [Routes.Treatment.MedicationCondition]: {
+    medicationId?: string;
+    medicationName?: string;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
+    patientId?: string;
+  };
+  [Routes.Treatment.MedicationConditionSearch]: undefined;
+  [Routes.Reminder.Frequency]: undefined;
+  [Routes.Reminder.Advanced]: undefined;
+  [Routes.Reminder.MedicationDetails]: undefined;
+  [Routes.Reminder.Inventory]: undefined;
+  [Routes.Reminder.MedicationReview]: undefined;
+
+  [Routes.Treatment.SelectMeasurement]: { patientId?: string } | undefined;
+  [Routes.Treatment.MeasurementConfiguration]: {
+    definitionId?: string;
+    displayName?: string;
+    valueType?: string;
+    defaultUnitCode?: string;
+    allowedUnitCodes?: string[];
+    supportsGoal?: boolean;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
+    patientId?: string;
+  };
+  [Routes.Treatment.MeasurementRecipient]: {
+    measurementDetails: any;
+    newRecipient?: CareRecipient;
+    patientId?: string;
+  };
+  [Routes.Treatment.SelectActivity]: { patientId?: string } | undefined;
+  [Routes.Treatment.ActivityRecipient]: {
+    activityDetails: any;
+    newRecipient?: CareRecipient;
+    patientId?: string;
+  };
+  [Routes.Treatment.SelectSymptom]: { patientId?: string } | undefined;
+  [Routes.Treatment.SymptomRecipient]: {
+    symptomDetails?: any;
+    newRecipient?: CareRecipient;
+    patientId?: string;
+  };
+  [Routes.Reminder.Pattern]: {
+    targetType: "medication" | "measurement" | "activity" | "mood";
+    medicationId?: string;
+    medicationName?: string;
+    isCustom?: boolean;
+    recipientId?: string;
+    recipientName?: string;
+    conditionState?: "CATALOG" | "PREFER_NOT_TO_SAY" | "OTHER";
+    conditionId?: string;
+    conditionCustom?: string;
+    measurementDetails?: any;
+    activityDetails?: any;
+    symptomDetails?: any;
+    patientId?: string;
+  };
+  [Routes.Reminder.Details]: undefined;
+  [Routes.Reminder.Review]: undefined;
 };
 
 // ============== Companion / Care Circle (spec §3, §5 pages 9/10/15/16) ==============

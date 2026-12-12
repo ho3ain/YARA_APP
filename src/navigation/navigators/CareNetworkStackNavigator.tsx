@@ -37,6 +37,30 @@ import {
   CareCalendarScreen,
 } from "@/src/features/connection/screens";
 
+import { ReminderDetailsScreen } from "@/src/features/reminder/screens/ReminderDetailsScreen";
+import { ReminderPatternScreen } from "@/src/features/reminder/screens/ReminderPatternScreen";
+import { ReminderReviewScreen } from "@/src/features/reminder/screens/ReminderReviewScreen";
+import { MedicationWizardFrequencyScreen } from "@/src/features/reminder/screens/medication/MedicationWizardFrequencyScreen";
+import { MedicationWizardAdvancedScreen } from "@/src/features/reminder/screens/medication/MedicationWizardAdvancedScreen";
+import { MedicationWizardDetailsScreen } from "@/src/features/reminder/screens/medication/MedicationWizardDetailsScreen";
+import { MedicationWizardInventoryScreen } from "@/src/features/reminder/screens/medication/MedicationWizardInventoryScreen";
+import { MedicationWizardReviewScreen } from "@/src/features/reminder/screens/medication/MedicationWizardReviewScreen";
+
+import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
+import { MedicationRecipientScreen } from "@/src/features/treatment/screens/MedicationRecipientScreen";
+import { SelectMedicationScreen } from "@/src/features/treatment/screens/SelectMedicationScreen";
+import { SelectMedicationUnitScreen } from "@/src/features/treatment/screens/SelectMedicationUnitScreen";
+import { MedicationConditionSearchScreen } from "@/src/features/treatment/screens/MedicationConditionSearchScreen";
+import { MedicationConditionScreen } from "@/src/features/treatment/screens/MedicationConditionScreen";
+
+import { SelectMeasurementScreen } from "@/src/features/treatment/screens/SelectMeasurementScreen";
+import { MeasurementConfigurationScreen } from "@/src/features/treatment/screens/MeasurementConfigurationScreen";
+import { MeasurementRecipientScreen } from "@/src/features/treatment/screens/MeasurementRecipientScreen";
+import { SelectActivityScreen } from "@/src/features/treatment/screens/SelectActivityScreen";
+import { ActivityRecipientScreen } from "@/src/features/treatment/screens/ActivityRecipientScreen";
+import { SelectSymptomScreen } from "@/src/features/treatment/screens/SelectSymptomScreen";
+import { SymptomRecipientScreen } from "@/src/features/treatment/screens/SymptomRecipientScreen";
+
 const Stack = createNativeStackNavigator<CareNetworkStackParamList>();
 
 export function CareNetworkStackNavigator() {
@@ -109,6 +133,100 @@ export function CareNetworkStackNavigator() {
       <Stack.Screen
         name={Routes.CareNetwork.EditPermissions}
         component={EditConnectionPermissionsScreen}
+      />
+
+      {/* Medication Wizard Screens */}
+      <Stack.Screen
+        name={Routes.Treatment.SelectMedication}
+        component={SelectMedicationScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MedicationRecipient}
+        component={MedicationRecipientScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.AddCareRecipient}
+        component={AddCareRecipientScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.SelectMedicationUnit}
+        component={SelectMedicationUnitScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.Frequency}
+        component={MedicationWizardFrequencyScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.Advanced}
+        component={MedicationWizardAdvancedScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.MedicationDetails}
+        component={MedicationWizardDetailsScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.Inventory}
+        component={MedicationWizardInventoryScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MedicationCondition}
+        component={MedicationConditionScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MedicationConditionSearch}
+        component={MedicationConditionSearchScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.MedicationReview}
+        component={MedicationWizardReviewScreen}
+      />
+
+      {/* Measurement Wizard Screens */}
+      <Stack.Screen
+        name={Routes.Treatment.SelectMeasurement}
+        component={SelectMeasurementScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MeasurementConfiguration}
+        component={MeasurementConfigurationScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.MeasurementRecipient}
+        component={MeasurementRecipientScreen}
+      />
+
+      {/* Activity Wizard Screens */}
+      <Stack.Screen
+        name={Routes.Treatment.SelectActivity}
+        component={SelectActivityScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.ActivityRecipient}
+        component={ActivityRecipientScreen}
+      />
+
+      {/* Symptom Wizard Screens */}
+      <Stack.Screen
+        name={Routes.Treatment.SelectSymptom}
+        component={SelectSymptomScreen}
+      />
+      <Stack.Screen
+        name={Routes.Treatment.SymptomRecipient}
+        component={SymptomRecipientScreen}
+      />
+
+      {/* General Reminder Pattern, Details, Review */}
+      <Stack.Screen
+        name={Routes.Reminder.Pattern}
+        component={ReminderPatternScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.Details}
+        component={ReminderDetailsScreen}
+      />
+      <Stack.Screen
+        name={Routes.Reminder.Review}
+        component={ReminderReviewScreen}
       />
     </Stack.Navigator>
   );
