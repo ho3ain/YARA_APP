@@ -22,6 +22,8 @@ export type CareRecipient = {
   /** Local creation draft only, not an API avatar identifier. */
   avatarPersona?: CareAvatarId;
   isMe?: boolean;
+  isLocalOnly?: boolean;
+  isConnected?: boolean;
 };
 type AvatarPerson = { display_name: string; profile_picture_url: string | null; avatar_color: string | null; avatar_icon: string | null; is_self: boolean };
 type Props = {
@@ -47,10 +49,35 @@ export function CareRecipientSelector({ recipients, selectedRecipientId, onSelec
             avatar_color: recipient.avatarColor, avatar_icon: recipient.avatarIconName ?? null, is_self: false,
           };
           const label = recipient.isMe ? `${recipient.name} (خودم)` : recipient.name;
+
+          const isConnectedCompanion = Boolean(
+            !recipient.isMe &&
+              (recipient.isConnected ||
+                recipient.connectionId ||
+                (!recipient.id.startsWith("care-recipient-") && recipient.id !== "me")),
+          );
+          const isLocal = Boolean(!recipient.isMe && !isConnectedCompanion);
+
+          const badge = isConnectedCompanion
+            ? "همراه متصل"
+            : isLocal
+              ? "روی دستگاه"
+              : undefined;
+
+          const subtitle = recipient.subtitle
+            ? recipient.subtitle
+            : isConnectedCompanion
+              ? "عضو شبکه مراقبت"
+              : isLocal
+                ? "ثبت‌شده روی این دستگاه"
+                : undefined;
+
           return (
             <AnimatedSelectionCard
               key={recipient.id}
               title={label}
+              subtitle={subtitle}
+              badge={badge}
               selected={selected}
               onPress={() => onSelectRecipient(recipient.id)}
               customBackgroundColor={recipient.boxBgColor}

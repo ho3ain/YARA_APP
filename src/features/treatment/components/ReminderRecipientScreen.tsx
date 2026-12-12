@@ -68,6 +68,7 @@ export function ReminderRecipientScreen({ flow }: { flow: Flow }) {
             return {
               id: c.patient_id || c.counterparty_user_id || c.id,
               connectionId: c.id,
+              isConnected: true,
               name: aliasName,
               avatarColor: boxBg ?? theme.colors.action.primarySoft,
               boxBgColor: boxBg,
