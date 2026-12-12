@@ -147,7 +147,7 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
   });
 
-  it("renders Smart Filter Chips and filters items accordingly", async () => {
+  it("renders Smart Filter Chips without emojis and filters items accordingly", async () => {
     renderCalendar();
 
     await waitFor(() => {

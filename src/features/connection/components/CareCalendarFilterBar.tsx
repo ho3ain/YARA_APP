@@ -1,14 +1,11 @@
 /**
  * CareCalendarFilterBar — Smart filter chips for the shared care calendar.
  *
- * Allows one-tap filtering of daily tasks:
- *  - All items (همه)
- *  - Medications / Reminders (داروها)
- *  - Care Tasks (وظایف)
- *  - My Tasks (وظایف من)
- *  - Companion Tasks (وظایف همراهان)
- *  - Overdue (گذشته از موعد)
- *  - Completed (انجام‌شده)
+ * Styled exactly matching the Doctor Search / HubFilters chip design:
+ *  - Generous internal padding and border styling
+ *  - No emojis
+ *  - Interactive count badges
+ *  - Active and inactive token states
  */
 
 import React from "react";
@@ -47,15 +44,14 @@ interface CareCalendarFilterBarProps {
 const FILTER_CONFIGS: Array<{
   id: CalendarFilterType;
   label: string;
-  emoji?: string;
 }> = [
   { id: "all", label: "همه" },
-  { id: "medications", label: "داروها", emoji: "💊" },
-  { id: "tasks", label: "وظایف", emoji: "📋" },
-  { id: "my_tasks", label: "وظایف من", emoji: "👤" },
-  { id: "companion_tasks", label: "همراهان", emoji: "👥" },
-  { id: "overdue", label: "معوق", emoji: "⚠️" },
-  { id: "completed", label: "انجام‌شده", emoji: "✅" },
+  { id: "medications", label: "داروها" },
+  { id: "tasks", label: "وظایف" },
+  { id: "my_tasks", label: "وظایف من" },
+  { id: "companion_tasks", label: "وظایف همراهان" },
+  { id: "overdue", label: "معوق" },
+  { id: "completed", label: "انجام‌شده" },
 ];
 
 export function CareCalendarFilterBar({
@@ -91,7 +87,7 @@ export function CareCalendarFilterBar({
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
                 styles.chip,
-                isSelected && styles.chipSelected,
+                isSelected ? styles.chipSelected : styles.chipUnselected,
                 pressed && styles.chipPressed,
               ]}
             >
@@ -103,7 +99,6 @@ export function CareCalendarFilterBar({
                   isSelected && { color: theme.colors.action.primaryDark },
                 ]}
               >
-                {cfg.emoji ? `${cfg.emoji} ` : ""}
                 {cfg.label}
               </AppText>
 
@@ -111,7 +106,7 @@ export function CareCalendarFilterBar({
                 <View
                   style={[
                     styles.countBadge,
-                    isSelected && styles.countBadgeSelected,
+                    isSelected ? styles.countBadgeSelected : styles.countBadgeUnselected,
                   ]}
                 >
                   <AppText
@@ -119,7 +114,9 @@ export function CareCalendarFilterBar({
                     weight="bold"
                     style={[
                       styles.countText,
-                      isSelected && { color: theme.colors.text.inverse },
+                      isSelected
+                        ? { color: theme.colors.text.inverse }
+                        : { color: theme.colors.text.secondary },
                     ]}
                   >
                     {toPersianDigits(count)}
@@ -137,24 +134,30 @@ export function CareCalendarFilterBar({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      marginVertical: theme.spacing[2],
+      marginVertical: theme.spacing.xs,
     },
     scrollContent: {
       direction: "rtl",
       flexDirection: "row",
-      gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing[2],
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
     },
     chip: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs + 2,
+      gap: theme.spacing.xs + 2,
+      paddingHorizontal: theme.spacing.md + 2,
+      paddingVertical: theme.spacing.sm,
+      minHeight: 38,
       borderRadius: theme.radius.pill,
+      borderWidth: 1.2,
+      ...theme.shadows.sm,
+    },
+    chipUnselected: {
       backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
     chipSelected: {
@@ -166,23 +169,26 @@ function makeStyles(theme: AppTheme) {
     },
     chipText: {
       color: theme.colors.text.secondary,
+      fontSize: 13,
+      lineHeight: 18,
     },
     countBadge: {
-      minWidth: 18,
-      height: 18,
-      paddingHorizontal: theme.spacing.xs,
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 6,
       borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.background.primary,
       alignItems: "center",
       justifyContent: "center",
+    },
+    countBadgeUnselected: {
+      backgroundColor: theme.colors.background.primary,
     },
     countBadgeSelected: {
       backgroundColor: theme.colors.action.primary,
     },
     countText: {
-      fontSize: 10,
-      lineHeight: 12,
-      color: theme.colors.text.secondary,
+      fontSize: 11,
+      lineHeight: 14,
     },
   });
 }
