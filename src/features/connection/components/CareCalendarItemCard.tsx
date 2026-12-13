@@ -1,24 +1,21 @@
 /**
  * CareCalendarItemCard — Interactive care task & reminder occurrence card.
  *
- * Micro-interactions & Features:
- *  1. Interactive round checkbox for instant 0ms optimistic completion.
+ * Features & Design:
+ *  1. Interactive round checkbox for instant optimistic completion.
  *  2. Clear category icon, time chip, priority badge, and status pill.
- *  3. Performer/Assignee attribution note.
- *  4. Quick one-tap Patient Confirmation button if requested by companion.
- *  5. Empathetic companion reaction bar (❤️ ممنون، 🙏 انجام شد، 👏 خدا قوت، 💊 یادم بود).
- *  6. Performer action timestamp & live activity footprint.
- *  7. Guaranteed vertical margins (marginBottom) and generous card padding.
+ *  3. Explicit performer/assignee attribution ("بر عهده شما", "بر عهده [همیار]", "بدون مسئول").
+ *  4. Quick one-tap Patient Confirmation button if requested.
+ *  5. Guaranteed vertical margins (`marginBottom: theme.spacing.md`) and generous padding.
+ *  6. Clean healthcare UI (no emoji reaction tray).
  */
 
-import React, { useState } from "react";
+import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { haptics } from "@/src/lib/haptics";
-import Toast from "react-native-toast-message";
 import type { UnifiedCalendarItem } from "./CareCalendarPanel";
 
 interface CareCalendarItemCardProps {
@@ -26,13 +23,6 @@ interface CareCalendarItemCardProps {
   onToggleComplete: (item: UnifiedCalendarItem) => void;
   onConfirmTask?: (item: UnifiedCalendarItem) => void;
 }
-
-const EMPATHY_REACTIONS = [
-  { emoji: "❤️", label: "ممنون عزیزم" },
-  { emoji: "🙏", label: "انجام دادم" },
-  { emoji: "👏", label: "خدا قوت" },
-  { emoji: "💊", label: "یادم بود" },
-];
 
 export function CareCalendarItemCard({
   item,
@@ -42,25 +32,11 @@ export function CareCalendarItemCard({
   const theme = useAppTheme();
   const styles = React.useMemo(() => makeStyles(theme), [theme]);
 
-  const [selectedReaction, setSelectedReaction] = useState<string | null>(null);
-  const [showReactionTray, setShowReactionTray] = useState(false);
-
   const isCompleted = item.statusLabel === "انجام‌شده";
-
-  const handleSelectReaction = (reaction: { emoji: string; label: string }) => {
-    haptics.selection();
-    setSelectedReaction(`${reaction.emoji} ${reaction.label}`);
-    setShowReactionTray(false);
-    Toast.show({
-      type: "success",
-      text1: "واکنش ثبت شد",
-      text2: `پیام «${reaction.emoji} ${reaction.label}» برای همراهان ثبت گردید.`,
-    });
-  };
 
   return (
     <View style={[styles.card, isCompleted && styles.cardCompleted]}>
-      {/* 1. Header: Time, Status, and Action Buttons */}
+      {/* 1. Header: Checkbox, Time, Priority, and Status */}
       <View style={styles.cardHeaderRow}>
         <View style={styles.headerLeading}>
           <Pressable
@@ -130,87 +106,35 @@ export function CareCalendarItemCard({
         </View>
       </View>
 
-      {/* 3. Footer: Assignee & Patient Confirmation / Reactions */}
+      {/* 3. Footer: Assignee Attribution & Optional Patient Confirmation */}
       <View style={styles.cardFooterRow}>
         <View style={styles.assigneeBox}>
           <AppIcon name="User" size={12} color={theme.colors.text.secondary} />
           <AppText variant="captionSm" color="secondary">
-            انجام‌دهنده:{" "}
+            مسئول انجام:{" "}
             <AppText variant="captionSm" weight="bold" color="primary">
               {item.assigneeLabel}
             </AppText>
           </AppText>
         </View>
 
-        <View style={styles.footerActions}>
-          {item.needsConfirmation && onConfirmTask ? (
-            <Pressable
-              onPress={() => onConfirmTask(item)}
-              accessibilityRole="button"
-              accessibilityLabel="تأیید انجام وظیفه توسط بیمار"
-              style={({ pressed }) => [
-                styles.confirmButton,
-                pressed && { opacity: theme.motion.pressed.opacity },
-              ]}
-            >
-              <AppIcon name="CheckCheck" size={13} color={theme.colors.status.warning} />
-              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
-                تأیید بیمار
-              </AppText>
-            </Pressable>
-          ) : null}
-
-          {/* Quick Reaction Toggle Button */}
+        {item.needsConfirmation && onConfirmTask ? (
           <Pressable
-            onPress={() => {
-              haptics.selection();
-              setShowReactionTray((prev) => !prev);
-            }}
+            onPress={() => onConfirmTask(item)}
             accessibilityRole="button"
-            accessibilityLabel="ارسال واکنش سریع"
+            accessibilityLabel="تأیید انجام برنامه توسط بیمار"
             style={({ pressed }) => [
-              styles.reactionButton,
+              styles.confirmButton,
               pressed && { opacity: theme.motion.pressed.opacity },
             ]}
           >
-            <AppIcon name="Heart" size={13} color={theme.colors.text.secondary} />
-            <AppText variant="captionSm" color="secondary">
-              واکنش
+            <AppIcon name="CheckCheck" size={13} color={theme.colors.status.warning} />
+            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
+              تأیید بیمار
             </AppText>
           </Pressable>
-        </View>
+        ) : null}
       </View>
-
-      {/* 4. Selected Reaction Pill (if sent) */}
-      {selectedReaction ? (
-        <View style={styles.selectedReactionPill}>
-          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-            واکنش شما: {selectedReaction}
-          </AppText>
-        </View>
-      ) : null}
-
-      {/* 5. Empathy Reaction Tray */}
-      {showReactionTray ? (
-        <View style={styles.reactionTray}>
-          {EMPATHY_REACTIONS.map((r) => (
-            <Pressable
-              key={r.label}
-              onPress={() => handleSelectReaction(r)}
-              accessibilityRole="button"
-              accessibilityLabel={r.label}
-              style={({ pressed }) => [
-                styles.reactionTrayChip,
-                pressed && { opacity: theme.motion.pressed.opacity },
-              ]}
-            >
-              <AppText variant="captionSm" weight="bold">
-                {r.emoji} {r.label}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -327,11 +251,6 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: theme.spacing.xs,
     },
-    footerActions: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
     confirmButton: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -340,39 +259,6 @@ function makeStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
-    },
-    reactionButton: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 3,
-      backgroundColor: theme.colors.background.primary,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
-    },
-    selectedReactionPill: {
-      backgroundColor: "#EEF6FF",
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-      alignSelf: "flex-start",
-    },
-    reactionTray: {
-      direction: "rtl",
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: theme.spacing.xs,
-      paddingTop: theme.spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
-    },
-    reactionTrayChip: {
-      backgroundColor: theme.colors.background.primary,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-      borderRadius: theme.radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
   });
 }

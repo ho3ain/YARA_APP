@@ -1,11 +1,20 @@
 /**
- * CareCalendarFilterBar — Smart filter chips for the shared care calendar.
+ * CareCalendarFilterBar — Multi-dimensional smart filter chips for the shared care calendar.
  *
- * Styled exactly matching the Doctor Search / HubFilters chip design:
- *  - Generous internal padding and border styling
- *  - No emojis
- *  - Interactive count badges
- *  - Active and inactive token states
+ * Filter dimensions:
+ *  1. Responsibility:
+ *     - All («همه»)
+ *     - Assigned to Me («بر عهده من»)
+ *     - Assigned to Others («بر عهده دیگران»)
+ *     - Unassigned («بدون مسئول»)
+ *  2. Program Type:
+ *     - Medications («داروها»)
+ *     - Care Tasks («وظایف مراقبتی»)
+ *  3. Status:
+ *     - Pending («در انتظار»)
+ *     - Completed («انجام‌شده»)
+ *     - Overdue («معوق»)
+ *     - Needs Confirmation («نیازمند تأیید»)
  */
 
 import React from "react";
@@ -18,21 +27,27 @@ import { toPersianDigits } from "@/src/utils/digits";
 
 export type CalendarFilterType =
   | "all"
-  | "medications"
-  | "tasks"
   | "my_tasks"
   | "companion_tasks"
+  | "unassigned"
+  | "medications"
+  | "tasks"
+  | "pending"
+  | "completed"
   | "overdue"
-  | "completed";
+  | "needs_confirmation";
 
 export interface FilterCountMap {
   all: number;
-  medications: number;
-  tasks: number;
   my_tasks: number;
   companion_tasks: number;
-  overdue: number;
+  unassigned: number;
+  medications: number;
+  tasks: number;
+  pending: number;
   completed: number;
+  overdue: number;
+  needs_confirmation: number;
 }
 
 interface CareCalendarFilterBarProps {
@@ -46,12 +61,15 @@ const FILTER_CONFIGS: Array<{
   label: string;
 }> = [
   { id: "all", label: "همه" },
+  { id: "my_tasks", label: "بر عهده من" },
+  { id: "companion_tasks", label: "بر عهده دیگران" },
+  { id: "unassigned", label: "بدون مسئول" },
   { id: "medications", label: "داروها" },
-  { id: "tasks", label: "وظایف" },
-  { id: "my_tasks", label: "وظایف من" },
-  { id: "companion_tasks", label: "وظایف همراهان" },
-  { id: "overdue", label: "معوق" },
+  { id: "tasks", label: "وظایف مراقبتی" },
+  { id: "pending", label: "در انتظار" },
   { id: "completed", label: "انجام‌شده" },
+  { id: "overdue", label: "معوق" },
+  { id: "needs_confirmation", label: "نیازمند تأیید" },
 ];
 
 export function CareCalendarFilterBar({
@@ -77,6 +95,18 @@ export function CareCalendarFilterBar({
         {FILTER_CONFIGS.map((cfg) => {
           const isSelected = activeFilter === cfg.id;
           const count = counts[cfg.id] ?? 0;
+
+          // Don't clutter with zero-count secondary filters (keep all, my_tasks, companion_tasks, medications, tasks always visible)
+          if (
+            count === 0 &&
+            cfg.id !== "all" &&
+            cfg.id !== "my_tasks" &&
+            cfg.id !== "companion_tasks" &&
+            cfg.id !== "medications" &&
+            cfg.id !== "tasks"
+          ) {
+            return null;
+          }
 
           return (
             <Pressable

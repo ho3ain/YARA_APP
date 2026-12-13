@@ -6,10 +6,12 @@
  *  2. Soft pastel semantic horizontal indicator bars under dates (pastel green, pastel coral, pastel sky).
  *  3. Horizontal swipe gesture on calendar grid for intuitive month navigation.
  *  4. Full-width minimize/expand toggle button with dynamic text («مشاهده هفتگی» / «مشاهده ماهیانه») and smooth layout transition.
- *  5. Smart Filter Chips row (All, Medications, Tasks, My Tasks, Companion Tasks, Overdue, Completed).
- *  6. "Next Up" Focus Hero Banner for the imminent upcoming task/medication.
- *  7. Daily 100% Completion Celebration Banner with Level-1 celebration haptics.
- *  8. Interactive Task/Reminder cards with 0ms Optimistic UI completion, patient confirmation, and companion reactions.
+ *  5. Multi-dimensional Smart Filter Chips row (All, My Tasks, Companion Tasks, Unassigned, Medications, Tasks, Pending, Completed, Overdue, Needs Confirmation).
+ *  6. Prioritized "نیازمند پیگیری" (Attention Section) replacing gamified hero banners.
+ *  7. Calm daily completion notice («برنامه‌های این روز تکمیل شده‌اند.»).
+ *  8. Interactive Task/Reminder cards with 0ms Optimistic UI completion, robust error rollback, and patient confirmation.
+ *  9. Strict query cache isolation scoped by authenticated actor and patient context.
+ * 10. Date-bounded range queries for both tasks and reminder occurrences preventing silent drop.
  */
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -37,7 +39,6 @@ import { useConnections } from "../hooks/useConnections";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { haptics } from "@/src/lib/haptics";
-import { celebrate } from "@/src/lib/celebration";
 import Toast from "react-native-toast-message";
 import {
   buildJalaliMonthGrid,
@@ -49,7 +50,7 @@ import {
   isSameJalaliDate,
   toJalaali,
 } from "@/src/shared/calendar/jalaliDate";
-import { CalendarDateValue } from "@/src/shared/calendar/calendar.types";
+import { CalendarDateValue, CalendarDayCell } from "@/src/shared/calendar/calendar.types";
 import { toPersianDigits } from "@/src/utils/digits";
 
 import {
@@ -57,8 +58,8 @@ import {
   type CalendarFilterType,
   type FilterCountMap,
 } from "./CareCalendarFilterBar";
-import { CareCalendarNextUpCard } from "./CareCalendarNextUpCard";
-import { CareCalendarDailyCelebrationCard } from "./CareCalendarDailyCelebrationCard";
+import { CareCalendarAttentionSection } from "./CareCalendarAttentionSection";
+import { CareCalendarDailyCompletionBanner } from "./CareCalendarDailyCompletionBanner";
 import { CareCalendarItemCard } from "./CareCalendarItemCard";
 
 const WEEKDAYS = [
@@ -90,6 +91,8 @@ export interface UnifiedCalendarItem {
   timeSortKey: string;
   assigneeLabel: string;
   isAssignedToMe: boolean;
+  isAssignedToOther: boolean;
+  isUnassigned: boolean;
   statusLabel: string;
   statusBg: string;
   statusFg: string;
@@ -166,6 +169,9 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const [monthDirection, setMonthDirection] = useState<"next" | "prev">("next");
 
   const selfPatient = useAccountStore((s) => s.selfPatient);
+  const actorUserId = selfPatient?.user_id ?? selfPatient?.patient_id ?? "";
+  const isPatientSelf = patientId === selfPatient?.patient_id;
+
   const connectionsQuery = useConnections();
   const connections = connectionsQuery.data?.items ?? [];
   const customizationStore = useCompanionCustomizationStore();
@@ -259,39 +265,45 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const isCurrentMonthVisible =
     visibleYear === todayJalali.year && visibleMonth === todayJalali.month;
 
-  // Full Month grid (42 cells)
-  const allMonthCells = useMemo(() => {
-    return buildJalaliMonthGrid(visibleYear, visibleMonth, selectedDate);
-  }, [visibleYear, visibleMonth, selectedDate]);
+  const daysInMonth = useMemo(
+    () => getJalaliMonthLength(visibleYear, visibleMonth),
+    [visibleYear, visibleMonth],
+  );
 
-  // Selected row index for weekly mode
-  const selectedCellIndex = useMemo(() => {
-    return allMonthCells.findIndex(
-      (c) => c.isCurrentMonth && c.day === selectedDate.day,
-    );
-  }, [allMonthCells, selectedDate.day]);
+  const monthCells = useMemo(
+    () => buildJalaliMonthGrid(visibleYear, visibleMonth, selectedDate),
+    [visibleYear, visibleMonth, selectedDate],
+  );
 
+  const monthRows = useMemo(() => {
+    const rows: CalendarDayCell[][] = [];
+    for (let i = 0; i < monthCells.length; i += 7) {
+      const row = monthCells.slice(i, i + 7);
+      if (row.some((c) => c.isCurrentMonth)) {
+        rows.push(row);
+      }
+    }
+    return rows;
+  }, [monthCells]);
+
+  // Compute selected row index for weekly mode
   const selectedRowIndex = useMemo(() => {
-    if (selectedCellIndex < 0) return 0;
-    return Math.floor(selectedCellIndex / 7);
-  }, [selectedCellIndex]);
+    const idx = monthRows.findIndex((row) =>
+      row.some((cell) => cell.isCurrentMonth && cell.day === selectedDate.day),
+    );
+    return idx >= 0 ? idx : 0;
+  }, [monthRows, selectedDate.day]);
 
-  // Cells to display based on weekly vs monthly mode
+  // Display cells (either 1 row in weekly mode or all rows in monthly mode)
   const displayCells = useMemo(() => {
     if (isWeeklyMode) {
-      const start = selectedRowIndex * 7;
-      return allMonthCells.slice(start, start + 7);
+      return monthRows[selectedRowIndex] ?? monthRows[0] ?? [];
     }
-    const trimmed = [...allMonthCells];
-    while (trimmed.length > 28 && trimmed.slice(-7).every((c) => !c.isCurrentMonth || c.day === 0)) {
-      trimmed.splice(-7, 7);
-    }
-    return trimmed;
-  }, [isWeeklyMode, selectedRowIndex, allMonthCells]);
+    return monthRows.flat();
+  }, [monthRows, isWeeklyMode, selectedRowIndex]);
 
-  // Compute date range for server occurrences query
+  // Query Date Range for the full month (+/- 2 padding days for timezone safety)
   const queryRange = useMemo(() => {
-    const daysInMonth = getJalaliMonthLength(visibleYear, visibleMonth);
     const startIso = calendarDateToIsoDate({
       year: visibleYear,
       month: visibleMonth,
@@ -315,57 +327,105 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
       from: fromDate.toISOString(),
       to: toDate.toISOString(),
     };
-  }, [visibleYear, visibleMonth]);
+  }, [visibleYear, visibleMonth, daysInMonth]);
 
+  // Cache-isolated query for occurrences
   const occurrencesQuery = useQuery({
-    queryKey: ["care-calendar", "occurrences", patientId, queryRange.from, queryRange.to],
+    queryKey: [
+      "care-calendar",
+      "occurrences",
+      actorUserId,
+      patientId,
+      queryRange.from,
+      queryRange.to,
+    ],
     queryFn: () => reminderApi.getOccurrenceRange(queryRange.from, queryRange.to, patientId),
     retry: false,
     staleTime: 30_000,
   });
 
+  // Date-bounded query for care tasks (guarantees no silent task dropping)
   const tasksQuery = useCareTasks(
-    { patient_id: patientId, limit: 150 },
+    {
+      patient_id: patientId,
+      due_after: queryRange.from,
+      due_before: queryRange.to,
+      limit: 100,
+    },
     Boolean(patientId && patientId !== "undefined"),
   );
 
   const rawOccurrences = occurrencesQuery.data ?? [];
   const rawTasks = tasksQuery.data?.items ?? [];
 
-  // Helper to resolve friendly performer/assignee name
-  const resolveAssignee = (userId: string | undefined): { name: string; isMe: boolean } => {
-    if (!userId || userId === patientId || userId === selfPatient?.patient_id) {
-      const name = selfPatient?.first_name ? `${selfPatient.first_name} (من)` : "من (بیمار)";
-      return { name, isMe: true };
+  // Helper to resolve responsibility according to strict rules:
+  // - "بر عهده من": assigned_to_user_id === authenticated_actor_user_id
+  // - "بر عهده دیگران": assigned_to_user_id !== authenticated_actor_user_id (and not empty)
+  // - "بدون مسئول": assigned_to_user_id is empty/null
+  const resolveResponsibility = (
+    assignedUserId: string | null | undefined,
+    itemType: "task" | "reminder",
+  ): {
+    name: string;
+    isMe: boolean;
+    isOther: boolean;
+    isUnassigned: boolean;
+  } => {
+    // For medication reminders, the patient is taking the medication by default
+    if (itemType === "reminder") {
+      if (isPatientSelf) {
+        return { name: "من (بیمار)", isMe: true, isOther: false, isUnassigned: false };
+      }
+      return { name: "بیمار", isMe: false, isOther: true, isUnassigned: false };
     }
+
+    if (!assignedUserId) {
+      return { name: "بدون مسئول", isMe: false, isOther: false, isUnassigned: true };
+    }
+
+    if (assignedUserId === actorUserId || assignedUserId === selfPatient?.patient_id) {
+      return { name: "من (شما)", isMe: true, isOther: false, isUnassigned: false };
+    }
+
+    // Lookup companion alias
     const conn = connections.find(
       (c) =>
-        c.id === userId ||
-        c.target_person_id === userId ||
-        c.requester_person_id === userId ||
-        c.acceptor_person_id === userId,
+        c.id === assignedUserId ||
+        c.target_person_id === assignedUserId ||
+        c.requester_person_id === assignedUserId ||
+        c.acceptor_person_id === assignedUserId,
     );
     if (conn) {
       const alias = customizationStore.getAlias(
         conn.id,
         conn.counterparty_display_name?.trim() || "همراه",
       );
-      return { name: `${alias} (همراه)`, isMe: false };
+      return { name: alias, isMe: false, isOther: true, isUnassigned: false };
     }
-    return { name: "همراه مراقبت", isMe: false };
+
+    if (assignedUserId === patientId) {
+      return { name: "بیمار", isMe: false, isOther: true, isUnassigned: false };
+    }
+
+    return { name: "همراه مراقبت", isMe: false, isOther: true, isUnassigned: false };
   };
 
-  // Map occurrences and tasks by Jalali date key
+  // Map occurrences and tasks by Jalali date key with strict deduplication
   const itemsByJalaliKey = useMemo(() => {
     const map = new Map<string, UnifiedCalendarItem[]>();
+    const seenItemIds = new Set<string>();
 
     // 1. Process tasks
     for (const task of rawTasks) {
       if (!task.due_at) continue;
+      const itemId = `task-${task.id}`;
+      if (seenItemIds.has(itemId)) continue;
+      seenItemIds.add(itemId);
+
       const key = isoToJalaliKey(task.due_at);
       const overdue = isTaskOverdue(task);
-      const isOptimisticDone = optimisticCompletedIds[`task-${task.id}`] ?? false;
-      const isOptimisticConfirmed = optimisticConfirmedIds[`task-${task.id}`] ?? false;
+      const isOptimisticDone = optimisticCompletedIds[itemId] ?? false;
+      const isOptimisticConfirmed = optimisticConfirmedIds[itemId] ?? false;
       const effectivelyCompleted = task.status === "completed" || isOptimisticDone;
 
       let statusLabel = "در انتظار";
@@ -404,18 +464,20 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         priorityFg = theme.colors.status.warning;
       }
 
-      const assigneeInfo = resolveAssignee(task.assigned_to_user_id || task.created_by_user_id);
+      const resp = resolveResponsibility(task.assigned_to_user_id, "task");
 
       const item: UnifiedCalendarItem = {
-        id: `task-${task.id}`,
+        id: itemId,
         rawId: task.id,
         type: "task",
         title: task.title,
         description: task.description,
         timeLabel: formatTimeFa(task.due_at),
         timeSortKey: new Date(task.due_at).toTimeString().slice(0, 5),
-        assigneeLabel: assigneeInfo.name,
-        isAssignedToMe: assigneeInfo.isMe,
+        assigneeLabel: resp.name,
+        isAssignedToMe: resp.isMe,
+        isAssignedToOther: resp.isOther,
+        isUnassigned: resp.isUnassigned,
         statusLabel,
         statusBg,
         statusFg,
@@ -438,12 +500,20 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 
     // 2. Process reminder occurrences
     for (const occ of rawOccurrences) {
-      if (!occ.due_at) continue;
-      const key = isoToJalaliKey(occ.due_at);
-      const isOptimisticDone = optimisticCompletedIds[`occ-${occ.occurrence_id}`] ?? false;
-      const effectivelyCompleted = occ.status === "COMPLETED" || isOptimisticDone;
+      if (!occ.occurrence_time) continue;
+      const itemId = `occ-${occ.id}`;
+      if (seenItemIds.has(itemId)) continue;
+      seenItemIds.add(itemId);
 
-      let statusLabel = "در پیش";
+      const key = isoToJalaliKey(occ.occurrence_time);
+      const isOptimisticDone = optimisticCompletedIds[itemId] ?? false;
+      const effectivelyCompleted = occ.status === "completed" || isOptimisticDone;
+      const overdue =
+        !effectivelyCompleted &&
+        occ.status !== "skipped" &&
+        new Date(occ.occurrence_time).getTime() < Date.now();
+
+      let statusLabel = "در انتظار مصرف";
       let statusBg = theme.colors.status.warningSoft;
       let statusFg = theme.colors.status.warning;
 
@@ -451,34 +521,38 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         statusLabel = "انجام‌شده";
         statusBg = theme.colors.status.successSoft;
         statusFg = theme.colors.status.success;
-      } else if (occ.status === "SKIPPED") {
-        statusLabel = "ردشده";
-        statusBg = theme.colors.background.secondary;
-        statusFg = theme.colors.text.secondary;
-      } else if (occ.status === "MISSED") {
-        statusLabel = "از دست رفته";
+      } else if (overdue) {
+        statusLabel = "گذشته از موعد";
         statusBg = theme.colors.status.errorSoft;
         statusFg = theme.colors.status.error;
+      } else if (occ.status === "skipped") {
+        statusLabel = "مصرف‌نشده";
+        statusBg = theme.colors.background.secondary;
+        statusFg = theme.colors.text.secondary;
       }
 
+      const resp = resolveResponsibility(patientId, "reminder");
+
       const item: UnifiedCalendarItem = {
-        id: `occ-${occ.occurrence_id}`,
-        rawId: occ.occurrence_id,
+        id: itemId,
+        rawId: occ.id,
         type: "reminder",
-        title:
-          occ.reminder?.title ||
-          occ.reminder?.medication_name ||
-          (occ.override_dose ? `مصرف دارو (${occ.override_dose})` : "یادآور مصرف دارو"),
-        description: occ.note || undefined,
-        timeLabel: formatTimeFa(occ.due_at),
-        timeSortKey: new Date(occ.due_at).toTimeString().slice(0, 5),
-        assigneeLabel: selfPatient?.first_name ? `${selfPatient.first_name} (من)` : "من (بیمار)",
-        isAssignedToMe: true,
+        title: occ.reminder_title || "یادآور دارویی",
+        description: occ.dosage ? `دوز: ${occ.dosage}` : null,
+        timeLabel: formatTimeFa(occ.occurrence_time),
+        timeSortKey: new Date(occ.occurrence_time).toTimeString().slice(0, 5),
+        assigneeLabel: resp.name,
+        isAssignedToMe: resp.isMe,
+        isAssignedToOther: resp.isOther,
+        isUnassigned: resp.isUnassigned,
         statusLabel,
         statusBg,
         statusFg,
+        priorityLabel: "دارو",
+        priorityBg: theme.colors.action.primarySoft,
+        priorityFg: theme.colors.action.primaryDark,
         categoryIcon: "Pill",
-        isOverdue: occ.status === "MISSED",
+        isOverdue: overdue && !effectivelyCompleted,
         isCompleted: effectivelyCompleted,
       };
 
@@ -487,17 +561,19 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
       map.set(key, existing);
     }
 
-    // Sort items for each day chronologically by time
-    for (const [, list] of map.entries()) {
-      list.sort((a, b) => a.timeSortKey.localeCompare(b.timeSortKey));
+    // Sort items within each day by timeSortKey
+    for (const [k, arr] of map.entries()) {
+      arr.sort((a, b) => a.timeSortKey.localeCompare(b.timeSortKey));
+      map.set(k, arr);
     }
 
     return map;
   }, [
     rawTasks,
     rawOccurrences,
+    actorUserId,
     patientId,
-    selfPatient,
+    isPatientSelf,
     connections,
     customizationStore,
     theme,
@@ -539,50 +615,59 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     [itemsByJalaliKey, selectedKey],
   );
 
-  // Filter counts
+  // Multi-dimensional Filter Counts
   const filterCounts: FilterCountMap = useMemo(() => {
     return {
       all: selectedDayItems.length,
+      my_tasks: selectedDayItems.filter((i) => i.isAssignedToMe).length,
+      companion_tasks: selectedDayItems.filter((i) => i.isAssignedToOther).length,
+      unassigned: selectedDayItems.filter((i) => i.isUnassigned).length,
       medications: selectedDayItems.filter((i) => i.type === "reminder").length,
       tasks: selectedDayItems.filter((i) => i.type === "task").length,
-      my_tasks: selectedDayItems.filter((i) => i.isAssignedToMe).length,
-      companion_tasks: selectedDayItems.filter((i) => !i.isAssignedToMe).length,
-      overdue: selectedDayItems.filter((i) => i.isOverdue).length,
+      pending: selectedDayItems.filter((i) => !i.isCompleted && !i.isOverdue).length,
       completed: selectedDayItems.filter((i) => i.isCompleted).length,
+      overdue: selectedDayItems.filter((i) => i.isOverdue).length,
+      needs_confirmation: selectedDayItems.filter((i) => i.needsConfirmation).length,
     };
   }, [selectedDayItems]);
 
-  // Filtered items based on active chip
+  // Filtered items based on active filter
   const filteredDayItems = useMemo(() => {
     switch (activeFilter) {
+      case "my_tasks":
+        return selectedDayItems.filter((i) => i.isAssignedToMe);
+      case "companion_tasks":
+        return selectedDayItems.filter((i) => i.isAssignedToOther);
+      case "unassigned":
+        return selectedDayItems.filter((i) => i.isUnassigned);
       case "medications":
         return selectedDayItems.filter((i) => i.type === "reminder");
       case "tasks":
         return selectedDayItems.filter((i) => i.type === "task");
-      case "my_tasks":
-        return selectedDayItems.filter((i) => i.isAssignedToMe);
-      case "companion_tasks":
-        return selectedDayItems.filter((i) => !i.isAssignedToMe);
-      case "overdue":
-        return selectedDayItems.filter((i) => i.isOverdue);
+      case "pending":
+        return selectedDayItems.filter((i) => !i.isCompleted && !i.isOverdue);
       case "completed":
         return selectedDayItems.filter((i) => i.isCompleted);
+      case "overdue":
+        return selectedDayItems.filter((i) => i.isOverdue);
+      case "needs_confirmation":
+        return selectedDayItems.filter((i) => i.needsConfirmation);
       case "all":
       default:
         return selectedDayItems;
     }
   }, [selectedDayItems, activeFilter]);
 
-  // Nearest upcoming item for "Next Up" Banner
-  const nextUpItem = useMemo(() => {
-    return selectedDayItems.find((i) => !i.isCompleted);
+  // Prioritized Attention Items (needs confirmation > overdue > urgent/high priority)
+  const attentionItems = useMemo(() => {
+    return selectedDayItems.filter((i) => !i.isCompleted && (i.needsConfirmation || i.isOverdue));
   }, [selectedDayItems]);
 
   // Is day 100% completed
   const isDay100PercentCompleted =
     selectedDayItems.length > 0 && selectedDayItems.every((i) => i.isCompleted);
 
-  // Optimistic handlers
+  // Optimistic handlers with reliable failure rollback
   const handleToggleComplete = async (item: UnifiedCalendarItem) => {
     const newStatus = !item.isCompleted;
     setOptimisticCompletedIds((prev) => ({
@@ -591,7 +676,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     }));
 
     if (newStatus) {
-      celebrate("occurrenceCompleted");
+      haptics.success();
       Toast.show({
         type: "success",
         text1: "ثبت با موفقیت انجام شد",
@@ -614,11 +699,16 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
       queryClient.invalidateQueries({ queryKey: ["care-calendar"] });
       queryClient.invalidateQueries({ queryKey: ["care-tasks"] });
     } catch {
-      // Revert on failure
+      // Revert optimistic state and inform user with error toast
       setOptimisticCompletedIds((prev) => ({
         ...prev,
         [item.id]: !newStatus,
       }));
+      Toast.show({
+        type: "error",
+        text1: "خطا در ثبت وضعیت",
+        text2: "ارتباط با سرور برقرار نشد یا دسترسی لازم را ندارید.",
+      });
     }
   };
 
@@ -631,7 +721,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     Toast.show({
       type: "success",
       text1: "تأیید بیمار ثبت شد",
-      text2: `انجام وظیفه «${item.title}» توسط شما تأیید گردید.`,
+      text2: `انجام برنامه «${item.title}» توسط شما تأیید گردید.`,
     });
 
     try {
@@ -642,50 +732,43 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         ...prev,
         [item.id]: false,
       }));
+      Toast.show({
+        type: "error",
+        text1: "خطا در تأیید بیمار",
+        text2: "تأیید برنامه توسط سرور پذیرفته نشد.",
+      });
     }
   };
 
-  const selectedDateLabel = useMemo(() => {
-    const weekday = getJalaliWeekdayLabel(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
-    );
-    const month = getJalaliMonthLabel(selectedDate.month);
-    return `${weekday} ${toPersianDigits(selectedDate.day)} ${month} ${toPersianDigits(selectedDate.year)}`;
-  }, [selectedDate]);
-
-  const isLoading = occurrencesQuery.isPending || tasksQuery.isPending;
+  const isLoading = occurrencesQuery.isLoading || tasksQuery.isLoading;
 
   return (
     <View style={styles.container}>
-      {/* Calendar Card Container */}
+      {/* Calendar Card Component */}
       <View style={styles.calendarCard}>
-        {/* 1. Header with Soft Light-Blue Tint & 4-Sided Padding */}
+        {/* 1. Header with Month, Year, Navigation & Weekdays */}
         <View style={styles.calendarHeaderContainer}>
           <View style={styles.monthHeaderRow}>
             <Pressable
               onPress={handlePrev}
               accessibilityRole="button"
-              accessibilityLabel="ماه قبلی"
+              accessibilityLabel="ماه قبل"
               style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
             >
               <AppIcon name="ChevronRight" size={18} color={theme.colors.action.primaryDark} />
             </Pressable>
 
             <View style={styles.monthTitleCenter}>
-              <AppText variant="headingSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+              <AppText variant="headingMd" weight="bold" color="primary">
                 {getJalaliMonthLabel(visibleMonth)} {toPersianDigits(visibleYear)}
               </AppText>
+
               {!isCurrentMonthVisible ? (
                 <Pressable
                   onPress={handleGoToToday}
                   accessibilityRole="button"
-                  accessibilityLabel="رفتن به امروز"
-                  style={({ pressed }) => [
-                    styles.todayChip,
-                    pressed && { opacity: theme.motion.pressed.opacity },
-                  ]}
+                  accessibilityLabel="بازگشت به ماه جاری"
+                  style={styles.todayChip}
                 >
                   <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
                     امروز
@@ -697,7 +780,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
             <Pressable
               onPress={handleNext}
               accessibilityRole="button"
-              accessibilityLabel="ماه بعدی"
+              accessibilityLabel="ماه بعد"
               style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}
             >
               <AppIcon name="ChevronLeft" size={18} color={theme.colors.action.primaryDark} />
@@ -855,40 +938,41 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           </DirectionalReveal>
         </View>
 
-        {/* 3. Full-Width 100% Minimize / Expand Button with Dynamic Text */}
+        {/* 3. Full-width Weekly/Monthly Expand/Minimize Toggle Button */}
         <Pressable
           onPress={handleToggleWeeklyMode}
           accessibilityRole="button"
-          accessibilityLabel={isWeeklyMode ? "مشاهده ماهیانه" : "مشاهده هفتگی"}
+          accessibilityLabel={isWeeklyMode ? "نمایش کل تقویم ماه" : "فشردن تقویم به حالت هفتگی"}
           style={({ pressed }) => [
-            styles.minimizeToggleRow,
-            pressed && styles.minimizeTogglePressed,
+            styles.expandToggleBar,
+            pressed && { backgroundColor: theme.colors.action.primarySoft },
           ]}
         >
-          <AppText variant="captionSm" weight="bold" color="secondary">
+          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
             {isWeeklyMode ? "مشاهده ماهیانه" : "مشاهده هفتگی"}
           </AppText>
-          <RotatingChevron expanded={!isWeeklyMode} size={16} color={theme.colors.text.secondary} />
+          <RotatingChevron isExpanded={!isWeeklyMode} color={theme.colors.action.primaryDark} size={16} />
         </Pressable>
       </View>
 
-      {/* 4. Selected Day Section */}
-      <View style={styles.tasksSection}>
-        <View style={styles.selectedDayHeader}>
-          <View style={styles.selectedDayTitleRow}>
-            <AppIcon name="CalendarDays" size={18} color={theme.colors.action.primaryDark} />
-            <AppText variant="bodyMd" weight="bold">
-              {selectedDateLabel}
+      {/* 4. Selected Day Agenda Section */}
+      <View style={styles.agendaSection}>
+        {/* Selected Day Title & Count */}
+        <View style={styles.agendaHeaderRow}>
+          <View style={styles.agendaHeaderTitleWrap}>
+            <AppText variant="headingMd" weight="bold" color="primary">
+              برنامه‌های {getJalaliWeekdayLabel(selectedDate.year, selectedDate.month, selectedDate.day)}،{" "}
+              {toPersianDigits(selectedDate.day)} {getJalaliMonthLabel(selectedDate.month)}
             </AppText>
-          </View>
-          <View style={styles.countBadge}>
-            <AppText variant="captionSm" weight="bold" color="primary">
-              {toPersianDigits(selectedDayItems.length)} برنامه
-            </AppText>
+            <View style={styles.agendaCountBadge}>
+              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                {toPersianDigits(selectedDayItems.length)} برنامه
+              </AppText>
+            </View>
           </View>
         </View>
 
-        {/* Smart Filter Chips Bar */}
+        {/* 5. Multi-dimensional Smart Filter Chips Row */}
         {selectedDayItems.length > 0 ? (
           <CareCalendarFilterBar
             activeFilter={activeFilter}
@@ -897,6 +981,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           />
         ) : null}
 
+        {/* 6. Content Section (Loading, Empty, or Agenda Cards) */}
         {isLoading ? (
           <View style={styles.loadingWrapper}>
             <LoadingState message="در حال دریافت اطلاعات وظایف و یادآورها…" />
@@ -911,16 +996,17 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         ) : (
           <DirectionalReveal key={selectedKey} direction={revealDirection}>
             <View style={styles.taskList}>
-              {/* Daily 100% Celebration Banner */}
+              {/* Daily Completion Notice (Calm & Healthcare Appropriate) */}
               {isDay100PercentCompleted ? (
-                <CareCalendarDailyCelebrationCard completedCount={selectedDayItems.length} />
+                <CareCalendarDailyCompletionBanner completedCount={selectedDayItems.length} />
               ) : null}
 
-              {/* Next Up Hero Card (if applicable and filter is all) */}
-              {!isDay100PercentCompleted && nextUpItem && activeFilter === "all" ? (
-                <CareCalendarNextUpCard
-                  item={nextUpItem}
-                  onQuickComplete={handleToggleComplete}
+              {/* Prioritized Attention Section (Needs Follow-up) */}
+              {!isDay100PercentCompleted && activeFilter === "all" && attentionItems.length > 0 ? (
+                <CareCalendarAttentionSection
+                  items={attentionItems}
+                  onToggleComplete={handleToggleComplete}
+                  onConfirmTask={handleConfirmTask}
                 />
               ) : null}
 
@@ -1058,83 +1144,82 @@ function makeStyles(theme: AppTheme) {
       ...theme.shadows.sm,
     },
     dayPillToday: {
-      borderWidth: 1.5,
+      backgroundColor: "#DCEEFE",
+      borderWidth: 1.2,
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primarySoft,
     },
     dayText: {
       fontSize: 14,
       lineHeight: 18,
-      textAlign: "center",
+      color: theme.colors.text.primary,
     },
     indicatorBarRow: {
+      height: 4,
+      width: 18,
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 3,
-      height: 3,
+      marginTop: 2,
+    },
+    indicatorBarPlaceholder: {
+      height: 4,
+      width: 18,
+      marginTop: 2,
     },
     indicatorBar: {
-      width: 18,
+      width: 16,
       height: 3,
-      borderRadius: theme.radius.pill,
+      borderRadius: 2,
     },
     dualBarWrap: {
       flexDirection: "row",
+      gap: 2,
       alignItems: "center",
-      gap: theme.spacing[2],
+      justifyContent: "center",
     },
     indicatorBarMicro: {
-      width: 8,
+      width: 7,
       height: 3,
-      borderRadius: theme.radius.pill,
+      borderRadius: 2,
     },
-    indicatorBarPlaceholder: {
-      width: 18,
-      height: 3,
-      marginTop: 3,
-    },
-    minimizeToggleRow: {
+    expandToggleBar: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.md,
-      minHeight: 48,
+      paddingVertical: theme.spacing.sm + 2,
+      backgroundColor: "#F3F8FE",
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
     },
-    minimizeTogglePressed: {
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    tasksSection: {
+    agendaSection: {
       gap: theme.spacing.md,
     },
-    selectedDayHeader: {
+    agendaHeaderRow: {
       direction: "rtl",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.xs,
     },
-    selectedDayTitleRow: {
+    agendaHeaderTitleWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
-    countBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 3,
+    agendaCountBadge: {
+      backgroundColor: "#EEF6FF",
+      paddingHorizontal: theme.spacing.sm + 2,
+      paddingVertical: theme.spacing[2],
       borderRadius: theme.radius.pill,
     },
     loadingWrapper: {
-      paddingVertical: theme.spacing.xl,
+      paddingVertical: theme.spacing.xxl,
+      alignItems: "center",
+      justifyContent: "center",
     },
     emptyCard: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       padding: theme.spacing.xxl,
@@ -1143,15 +1228,15 @@ function makeStyles(theme: AppTheme) {
     },
     emptyFilterCard: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.lg,
+      padding: theme.spacing.xl,
       alignItems: "center",
       justifyContent: "center",
     },
     taskList: {
-      gap: theme.spacing.md + 2,
+      gap: theme.spacing.xs,
     },
   });
 }

@@ -18,9 +18,9 @@ jest.mock("react-native-toast-message", () => ({
 
 const mockTasksList = jest.fn();
 const mockOccurrencesList = jest.fn();
-const mockCompleteTask = jest.fn().mockResolvedValue({});
-const mockConfirmTask = jest.fn().mockResolvedValue({});
-const mockCompleteOccurrence = jest.fn().mockResolvedValue({});
+const mockCompleteTask = jest.fn();
+const mockConfirmTask = jest.fn();
+const mockCompleteOccurrence = jest.fn();
 
 jest.mock("@/src/lib/api/endpoints/careTasks", () => ({
   careTasksApi: {
@@ -37,7 +37,18 @@ jest.mock("@/src/lib/api/endpoints", () => ({
     confirm: (id: string) => mockConfirmTask(id),
   },
   connectionApi: {
-    list: jest.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 100, total_pages: 1 }),
+    list: jest.fn().mockResolvedValue({
+      items: [
+        {
+          id: "user-companion-d",
+          counterparty_display_name: "علی رضایی",
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 100,
+      total_pages: 1,
+    }),
   },
 }));
 
@@ -49,14 +60,22 @@ jest.mock("@/src/lib/api/endpoints/reminder", () => ({
   },
 }));
 
+// Default authenticated actor is Companion C (user-companion-c)
+let currentAuthenticatedUser = {
+  user_id: "user-companion-c",
+  patient_id: "patient-self-c",
+  first_name: "مریم",
+  last_name: "همراه",
+};
+
 jest.mock("@/src/app/state/accountStore", () => ({
   useAccountStore: (selector: any) =>
     selector({
-      selfPatient: { patient_id: "patient-1", first_name: "سارا", last_name: "محمدی" },
+      selfPatient: currentAuthenticatedUser,
     }),
 }));
 
-function renderCalendar(patientId = "patient-1") {
+function renderCalendar(patientId = "patient-a-id") {
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0, staleTime: 0 },
@@ -72,18 +91,43 @@ function renderCalendar(patientId = "patient-1") {
 describe("CareCalendarPanel", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCompleteTask.mockResolvedValue({});
+    mockConfirmTask.mockResolvedValue({});
+    mockCompleteOccurrence.mockResolvedValue({});
+
+    // Patient A's tasks:
+    // 1. Task assigned to Companion C (Authenticated Actor -> "بر عهده من")
+    // 2. Task assigned to Companion D (Other Caregiver -> "بر عهده دیگران")
+    // 3. Task unassigned (No assignee -> "بدون مسئول")
     mockTasksList.mockResolvedValue({
       items: [
         {
           id: "task-1",
-          patient_id: "patient-1",
-          created_by_user_id: "patient-1",
-          assigned_to_user_id: "patient-1",
-          title: "مصرف قرص ویتامین D",
-          description: "همراه با ناهار",
+          patient_id: "patient-a-id",
+          created_by_user_id: "user-companion-c",
+          assigned_to_user_id: "user-companion-c",
+          title: "خرید داروی انسولین",
+          description: "از داروخانه دکتر اکبری",
           task_type: "medication",
           status: "pending",
           priority: "high",
+          due_at: new Date().toISOString(),
+          completed_at: null,
+          patient_confirmation_required: false,
+          patient_confirmation_status: "none",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        {
+          id: "task-2",
+          patient_id: "patient-a-id",
+          created_by_user_id: "user-companion-c",
+          assigned_to_user_id: "user-companion-d",
+          title: "همراهی بیمار در مطب قلب",
+          description: "ساعت ۱۶:۰۰",
+          task_type: "appointment",
+          status: "pending",
+          priority: "urgent",
           due_at: new Date().toISOString(),
           completed_at: null,
           patient_confirmation_required: true,
@@ -91,19 +135,38 @@ describe("CareCalendarPanel", () => {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         },
+        {
+          id: "task-3",
+          patient_id: "patient-a-id",
+          created_by_user_id: "patient-a-id",
+          assigned_to_user_id: null,
+          title: "تهیه دستگاه فشارسنج",
+          description: "بررسی مدل‌های استاندارد",
+          task_type: "general",
+          status: "pending",
+          priority: "normal",
+          due_at: new Date().toISOString(),
+          completed_at: null,
+          patient_confirmation_required: false,
+          patient_confirmation_status: "none",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
       ],
-      total: 1,
+      total: 3,
       page: 1,
       limit: 100,
     });
+
     mockOccurrencesList.mockResolvedValue([
       {
-        occurrence_id: "occ-1",
+        id: "occ-1",
         reminder_id: "rem-1",
-        patient_id: "patient-1",
-        due_at: new Date().toISOString(),
-        status: "DUE",
-        reminder: { title: "تزریق انسولین لانتوس" },
+        patient_id: "patient-a-id",
+        occurrence_time: new Date().toISOString(),
+        status: "pending",
+        reminder_title: "تزریق متفورمین",
+        dosage: "۵۰۰ میلی‌گرم",
       },
     ]);
   });
@@ -122,17 +185,17 @@ describe("CareCalendarPanel", () => {
   it("navigates between months and returns to today", async () => {
     renderCalendar();
 
-    const prevButton = screen.getByLabelText("ماه قبلی");
-    const nextButton = screen.getByLabelText("ماه بعدی");
+    const prevButton = screen.getByLabelText("ماه قبل");
+    const nextButton = screen.getByLabelText("ماه بعد");
 
     fireEvent.press(prevButton);
-    expect(screen.getByLabelText("رفتن به امروز")).toBeTruthy();
+    expect(screen.getByLabelText("بازگشت به ماه جاری")).toBeTruthy();
 
-    fireEvent.press(screen.getByLabelText("رفتن به امروز"));
-    expect(screen.queryByLabelText("رفتن به امروز")).toBeNull();
+    fireEvent.press(screen.getByLabelText("بازگشت به ماه جاری"));
+    expect(screen.queryByLabelText("بازگشت به ماه جاری")).toBeNull();
 
     fireEvent.press(nextButton);
-    expect(screen.getByLabelText("رفتن به امروز")).toBeTruthy();
+    expect(screen.getByLabelText("بازگشت به ماه جاری")).toBeTruthy();
   });
 
   it("toggles between monthly and weekly view using the button with dynamic text", async () => {
@@ -147,86 +210,112 @@ describe("CareCalendarPanel", () => {
     expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
   });
 
-  it("renders Smart Filter Chips without emojis and filters items accordingly", async () => {
+  it("Scenario C & D: Correctly evaluates responsibility for Authenticated Actor Companion C", async () => {
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getAllByText(/مصرف قرص ویتامین D/).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/تزریق انسولین لانتوس/)).toBeTruthy();
+      expect(screen.getAllByText(/خرید داروی انسولین/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/همراهی بیمار در مطب قلب/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Filter by "بر عهده من" -> Only Companion C's task should be visible
+    const myTasksFilter = screen.getByRole("button", { name: /^بر عهده من،/ });
+    fireEvent.press(myTasksFilter);
+
+    expect(screen.getByText(/خرید داروی انسولین/)).toBeTruthy();
+    expect(screen.queryByText(/همراهی بیمار در مطب قلب/)).toBeNull();
+
+    // Filter by "بر عهده دیگران" -> Companion D's task and Patient's reminder should be visible
+    const otherTasksFilter = screen.getByRole("button", { name: /^بر عهده دیگران،/ });
+    fireEvent.press(otherTasksFilter);
+
+    expect(screen.getByText(/همراهی بیمار در مطب قلب/)).toBeTruthy();
+    expect(screen.queryByText(/خرید داروی انسولین/)).toBeNull();
+
+    // Filter by "بدون مسئول" -> Unassigned task should be visible
+    const unassignedFilter = screen.getByRole("button", { name: /^بدون مسئول،/ });
+    fireEvent.press(unassignedFilter);
+
+    expect(screen.getByText(/تهیه دستگاه فشارسنج/)).toBeTruthy();
+    expect(screen.queryByText(/خرید داروی انسولین/)).toBeNull();
+  });
+
+  it("filters items by program type (Medications vs Tasks)", async () => {
+    renderCalendar();
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/خرید داروی انسولین/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/تزریق متفورمین/)).toBeTruthy();
     });
 
     // Tap on Medications filter
     const medsFilter = screen.getByRole("button", { name: /^داروها،/ });
     fireEvent.press(medsFilter);
 
-    // Only the medication occurrence should remain visible
-    expect(screen.getByText(/تزریق انسولین لانتوس/)).toBeTruthy();
-    expect(screen.queryByText(/مصرف قرص ویتامین D/)).toBeNull();
+    expect(screen.getByText(/تزریق متفورمین/)).toBeTruthy();
+    expect(screen.queryByText(/خرید داروی انسولین/)).toBeNull();
 
     // Tap on Tasks filter
-    const tasksFilter = screen.getByRole("button", { name: /^وظایف،/ });
+    const tasksFilter = screen.getByRole("button", { name: /^وظایف مراقبتی،/ });
     fireEvent.press(tasksFilter);
 
-    expect(screen.getByText(/مصرف قرص ویتامین D/)).toBeTruthy();
-    expect(screen.queryByText(/تزریق انسولین لانتوس/)).toBeNull();
+    expect(screen.getByText(/خرید داروی انسولین/)).toBeTruthy();
+    expect(screen.queryByText(/تزریق متفورمین/)).toBeNull();
   });
 
-  it("renders Next Up Focus Banner and allows quick completion", async () => {
+  it("renders Prioritized Attention Section for items needing confirmation or urgent priority", async () => {
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getByText("نزدیک‌ترین برنامه پیش‌رو")).toBeTruthy();
+      expect(screen.getByText("نیازمند پیگیری")).toBeTruthy();
     });
-
-    const quickCompleteBtn = screen.getAllByRole("button", { name: /ثبت سریع انجام/ })[0];
-    fireEvent.press(quickCompleteBtn);
-
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "success",
-        text1: "ثبت با موفقیت انجام شد",
-      }),
-    );
   });
 
-  it("allows completing a task with optimistic update and reaction sending", async () => {
+  it("reverts Optimistic UI completion and shows Error Toast if API call fails", async () => {
+    mockCompleteTask.mockRejectedValueOnce(new Error("Network timeout"));
+
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getAllByText(/مصرف قرص ویتامین D/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/خرید داروی انسولین/).length).toBeGreaterThanOrEqual(1);
     });
 
-    // Checkbox press
-    const checkbox = screen.getByRole("checkbox", { name: /تکمیل مصرف قرص ویتامین D/ });
+    const checkbox = screen.getAllByRole("checkbox", { name: /تکمیل خرید داروی انسولین/ })[0];
     fireEvent.press(checkbox);
 
     expect(mockCompleteTask).toHaveBeenCalledWith("task-1");
 
-    // Open reaction tray
-    const reactionBtn = screen.getAllByRole("button", { name: "ارسال واکنش سریع" })[0];
-    fireEvent.press(reactionBtn);
-
-    expect(screen.getByText("❤️ ممنون عزیزم")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("❤️ ممنون عزیزم"));
-    expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "success",
-        text1: "واکنش ثبت شد",
-      }),
-    );
+    await waitFor(() => {
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          text1: "خطا در ثبت وضعیت",
+        }),
+      );
+    });
   });
 
-  it("allows patient confirmation on tasks requiring it", async () => {
+  it("allows patient confirmation on tasks requiring it with error rollback on failure", async () => {
+    mockConfirmTask.mockRejectedValueOnce(new Error("Server error"));
+
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getByText("تأیید بیمار")).toBeTruthy();
+      expect(screen.getAllByText("تأیید بیمار").length).toBeGreaterThanOrEqual(1);
     });
 
-    const confirmBtn = screen.getByRole("button", { name: "تأیید انجام وظیفه توسط بیمار" });
+    const confirmBtn = screen.getAllByRole("button", { name: "تأیید انجام برنامه توسط بیمار" })[0];
     fireEvent.press(confirmBtn);
 
-    expect(mockConfirmTask).toHaveBeenCalledWith("task-1");
+    expect(mockConfirmTask).toHaveBeenCalledWith("task-2");
+
+    await waitFor(() => {
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          text1: "خطا در تأیید بیمار",
+        }),
+      );
+    });
   });
 });

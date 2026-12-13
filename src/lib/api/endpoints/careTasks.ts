@@ -64,6 +64,8 @@ export interface ListCareTasksParams {
   patient_id?: string;
   assigned_to_user_id?: string;
   status?: CareTaskStatus;
+  due_after?: string;
+  due_before?: string;
   page?: number;
   limit?: number;
 }

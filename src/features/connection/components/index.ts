@@ -14,6 +14,8 @@ export {
 } from "./ConnectionVisual";
 export { CareCalendarPanel } from "./CareCalendarPanel";
 export { CareCalendarFilterBar } from "./CareCalendarFilterBar";
+export { CareCalendarAttentionSection } from "./CareCalendarAttentionSection";
+export { CareCalendarDailyCompletionBanner } from "./CareCalendarDailyCompletionBanner";
 export { CareCalendarNextUpCard } from "./CareCalendarNextUpCard";
 export { CareCalendarDailyCelebrationCard } from "./CareCalendarDailyCelebrationCard";
 export { CareCalendarItemCard } from "./CareCalendarItemCard";
