@@ -22,7 +22,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  UIManager,
   View,
 } from "react-native";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
@@ -154,18 +153,6 @@ function isTaskOverdue(task: CareTask): boolean {
     task.status !== "cancelled" &&
     new Date(task.due_at).getTime() < Date.now()
   );
-}
-
-// Safely enable LayoutAnimation on Android without throwing runtime warnings
-if (
-  Platform.OS === "android" &&
-  typeof UIManager.setLayoutAnimationEnabledExperimental === "function"
-) {
-  try {
-    UIManager.setLayoutAnimationEnabledExperimental(true);
-  } catch {
-    // safely ignore
-  }
 }
 
 export function CareCalendarPanel({ patientId }: { patientId: string }) {
