@@ -2,16 +2,17 @@
  * CareCalendarPanel — Shared care monthly & weekly Jalali calendar with world-class UX.
  *
  * Capabilities:
- *  1. Header with 4-sided generous padding and comfortable navigation buttons.
- *  2. Soft pastel semantic horizontal indicator bars under dates (pastel green, pastel coral, pastel sky).
- *  3. Horizontal swipe gesture on calendar grid for intuitive month navigation.
- *  4. Full-width minimize/expand toggle button with dynamic text («مشاهده هفتگی» / «مشاهده ماهیانه») and smooth layout transition.
- *  5. Multi-dimensional Smart Filter Chips row (All, My Tasks, Companion Tasks, Unassigned, Medications, Tasks, Pending, Completed, Overdue, Needs Confirmation).
- *  6. Prioritized "نیازمند پیگیری" (Attention Section) replacing gamified hero banners.
- *  7. Calm daily completion notice («برنامه‌های این روز تکمیل شده‌اند.»).
- *  8. Interactive Task/Reminder cards with 0ms Optimistic UI completion, robust error rollback, and patient confirmation.
- *  9. Strict query cache isolation scoped by authenticated actor and patient context.
- * 10. Date-bounded range queries for both tasks and reminder occurrences preventing silent drop.
+ *  1. Default Weekly Calendar view with smooth full-month expand/minimize transition.
+ *  2. Header with 4-sided generous padding and comfortable navigation buttons.
+ *  3. Soft pastel semantic horizontal indicator bars under dates (pastel green, pastel coral, pastel sky).
+ *  4. Highly responsive horizontal swipe gesture on calendar grid for weekly & monthly navigation.
+ *  5. Full-width minimize/expand toggle button with dynamic text («مشاهده هفتگی» / «مشاهده ماهیانه»).
+ *  6. Multi-dimensional Smart Filter Chips row (All, My Tasks, Companion Tasks, Unassigned, Medications, Tasks, Pending, Completed, Overdue, Needs Confirmation).
+ *  7. Prioritized "نیازمند پیگیری" (Attention Section) replacing gamified hero banners.
+ *  8. Calm daily completion notice («برنامه‌های این روز تکمیل شده‌اند.»).
+ *  9. Clean, centered daily date header.
+ * 10. Interactive Task/Reminder cards with 0ms Optimistic UI completion, robust error rollback, and patient confirmation.
+ * 11. Strict query cache isolation scoped by authenticated actor and patient context.
  */
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -30,7 +31,7 @@ import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { DirectionalReveal } from "@/src/components/motion/DirectionalReveal";
 import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { reminderApi } from "@/src/lib/api/endpoints/reminder";
+import { reminderApi, type ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 import { careTasksApi, type CareTask } from "@/src/lib/api/endpoints/careTasks";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
@@ -133,6 +134,19 @@ function formatTimeFa(isoString: string | null): string {
   return toPersianDigits(`${hours}:${minutes}`);
 }
 
+function shiftJalaliDate(date: CalendarDateValue, deltaDays: number): CalendarDateValue {
+  const iso = calendarDateToIsoDate(date);
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  const j = toJalaali(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  return {
+    year: j.jy,
+    month: j.jm,
+    day: j.jd,
+    calendarType: "jalali",
+  };
+}
+
 function isTaskOverdue(task: CareTask): boolean {
   return (
     !!task.due_at &&
@@ -142,22 +156,28 @@ function isTaskOverdue(task: CareTask): boolean {
   );
 }
 
+// Safely enable LayoutAnimation on Android without throwing runtime warnings
+if (
+  Platform.OS === "android" &&
+  typeof UIManager.setLayoutAnimationEnabledExperimental === "function"
+) {
+  try {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+  } catch {
+    // safely ignore
+  }
+}
+
 export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const queryClient = useQueryClient();
 
-  useEffect(() => {
-    if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-      UIManager.setLayoutAnimationEnabledExperimental(true);
-    }
-  }, []);
-
   const todayJalali = useMemo(() => getTodayJalaliDate(), []);
   const [visibleYear, setVisibleYear] = useState(todayJalali.year);
   const [visibleMonth, setVisibleMonth] = useState(todayJalali.month);
   const [selectedDate, setSelectedDate] = useState<CalendarDateValue>(todayJalali);
-  const [isWeeklyMode, setIsWeeklyMode] = useState(false);
+  const [isWeeklyMode, setIsWeeklyMode] = useState(true); // Default to Weekly mode
   const [activeFilter, setActiveFilter] = useState<CalendarFilterType>("all");
 
   // Local optimistic completions set (id -> boolean)
@@ -180,22 +200,36 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
   const handlePrev = () => {
     haptics.selection();
     setMonthDirection("prev");
-    if (visibleMonth === 1) {
-      setVisibleYear((y) => y - 1);
-      setVisibleMonth(12);
+    if (isWeeklyMode) {
+      const newDate = shiftJalaliDate(selectedDate, -7);
+      setVisibleYear(newDate.year);
+      setVisibleMonth(newDate.month);
+      setSelectedDate(newDate);
     } else {
-      setVisibleMonth((m) => m - 1);
+      if (visibleMonth === 1) {
+        setVisibleYear((y) => y - 1);
+        setVisibleMonth(12);
+      } else {
+        setVisibleMonth((m) => m - 1);
+      }
     }
   };
 
   const handleNext = () => {
     haptics.selection();
     setMonthDirection("next");
-    if (visibleMonth === 12) {
-      setVisibleYear((y) => y + 1);
-      setVisibleMonth(1);
+    if (isWeeklyMode) {
+      const newDate = shiftJalaliDate(selectedDate, 7);
+      setVisibleYear(newDate.year);
+      setVisibleMonth(newDate.month);
+      setSelectedDate(newDate);
     } else {
-      setVisibleMonth((m) => m + 1);
+      if (visibleMonth === 12) {
+        setVisibleYear((y) => y + 1);
+        setVisibleMonth(1);
+      } else {
+        setVisibleMonth((m) => m + 1);
+      }
     }
   };
 
@@ -211,7 +245,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     haptics.selection();
     try {
       LayoutAnimation.configureNext({
-        duration: 320,
+        duration: 280,
         create: {
           type: LayoutAnimation.Types.easeInEaseOut,
           property: LayoutAnimation.Properties.opacity,
@@ -241,25 +275,25 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
     }
   };
 
-  // Horizontal Swipe gesture handler for changing months
+  // Horizontal Swipe gesture handler for changing weeks/months smoothly
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gestureState) => {
           return (
-            Math.abs(gestureState.dx) > 25 &&
-            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5
+            Math.abs(gestureState.dx) > 20 &&
+            Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.2
           );
         },
         onPanResponderRelease: (_, gestureState) => {
-          if (gestureState.dx > 40) {
+          if (gestureState.dx > 30) {
             handlePrev();
-          } else if (gestureState.dx < -40) {
+          } else if (gestureState.dx < -30) {
             handleNext();
           }
         },
       }),
-    [visibleMonth, visibleYear],
+    [visibleMonth, visibleYear, isWeeklyMode, selectedDate],
   );
 
   const isCurrentMonthVisible =
@@ -500,18 +534,22 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
 
     // 2. Process reminder occurrences
     for (const occ of rawOccurrences) {
-      if (!occ.occurrence_time) continue;
-      const itemId = `occ-${occ.id}`;
+      const occurrenceTime = occ.due_at || (occ as any).occurrence_time;
+      if (!occurrenceTime) continue;
+      const occurrenceId = occ.occurrence_id || (occ as any).id;
+      const itemId = `occ-${occurrenceId}`;
       if (seenItemIds.has(itemId)) continue;
       seenItemIds.add(itemId);
 
-      const key = isoToJalaliKey(occ.occurrence_time);
+      const key = isoToJalaliKey(occurrenceTime);
       const isOptimisticDone = optimisticCompletedIds[itemId] ?? false;
-      const effectivelyCompleted = occ.status === "completed" || isOptimisticDone;
+      const effectivelyCompleted =
+        occ.status === "COMPLETED" || (occ as any).status === "completed" || isOptimisticDone;
       const overdue =
         !effectivelyCompleted &&
-        occ.status !== "skipped" &&
-        new Date(occ.occurrence_time).getTime() < Date.now();
+        occ.status !== "SKIPPED" &&
+        (occ as any).status !== "skipped" &&
+        new Date(occurrenceTime).getTime() < Date.now();
 
       let statusLabel = "در انتظار مصرف";
       let statusBg = theme.colors.status.warningSoft;
@@ -525,22 +563,24 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         statusLabel = "گذشته از موعد";
         statusBg = theme.colors.status.errorSoft;
         statusFg = theme.colors.status.error;
-      } else if (occ.status === "skipped") {
+      } else if (occ.status === "SKIPPED" || (occ as any).status === "skipped") {
         statusLabel = "مصرف‌نشده";
         statusBg = theme.colors.background.secondary;
         statusFg = theme.colors.text.secondary;
       }
 
       const resp = resolveResponsibility(patientId, "reminder");
+      const title = occ.reminder?.title || (occ as any).reminder_title || "یادآور دارویی";
+      const dosage = occ.reminder?.dosage || (occ as any).dosage;
 
       const item: UnifiedCalendarItem = {
         id: itemId,
-        rawId: occ.id,
+        rawId: occurrenceId,
         type: "reminder",
-        title: occ.reminder_title || "یادآور دارویی",
-        description: occ.dosage ? `دوز: ${occ.dosage}` : null,
-        timeLabel: formatTimeFa(occ.occurrence_time),
-        timeSortKey: new Date(occ.occurrence_time).toTimeString().slice(0, 5),
+        title,
+        description: dosage ? `دوز: ${dosage}` : null,
+        timeLabel: formatTimeFa(occurrenceTime),
+        timeSortKey: new Date(occurrenceTime).toTimeString().slice(0, 5),
         assigneeLabel: resp.name,
         isAssignedToMe: resp.isMe,
         isAssignedToOther: resp.isOther,
@@ -816,7 +856,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
         {/* 2. Days Grid with Horizontal Swipe Navigation & Soft Pastel Indicator Bars */}
         <View style={styles.gridContainer} {...panResponder.panHandlers}>
           <DirectionalReveal
-            key={`${visibleYear}-${visibleMonth}-${isWeeklyMode ? selectedRowIndex : "full"}`}
+            key={`${visibleYear}-${visibleMonth}-${isWeeklyMode ? selectedRowIndex : "full"}-${selectedDate.day}`}
             direction={monthDirection}
           >
             <View style={styles.grid}>
@@ -951,25 +991,18 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
           <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
             {isWeeklyMode ? "مشاهده ماهیانه" : "مشاهده هفتگی"}
           </AppText>
-          <RotatingChevron isExpanded={!isWeeklyMode} color={theme.colors.action.primaryDark} size={16} />
+          <RotatingChevron expanded={!isWeeklyMode} color={theme.colors.action.primaryDark} size={16} />
         </Pressable>
       </View>
 
       {/* 4. Selected Day Agenda Section */}
       <View style={styles.agendaSection}>
-        {/* Selected Day Title & Count */}
+        {/* Selected Day Title (Clean & Centered, without long prefix or count badge) */}
         <View style={styles.agendaHeaderRow}>
-          <View style={styles.agendaHeaderTitleWrap}>
-            <AppText variant="headingMd" weight="bold" color="primary">
-              برنامه‌های {getJalaliWeekdayLabel(selectedDate.year, selectedDate.month, selectedDate.day)}،{" "}
-              {toPersianDigits(selectedDate.day)} {getJalaliMonthLabel(selectedDate.month)}
-            </AppText>
-            <View style={styles.agendaCountBadge}>
-              <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
-                {toPersianDigits(selectedDayItems.length)} برنامه
-              </AppText>
-            </View>
-          </View>
+          <AppText variant="headingSm" weight="bold" color="primary" align="center">
+            {getJalaliWeekdayLabel(selectedDate.year, selectedDate.month, selectedDate.day)}،{" "}
+            {toPersianDigits(selectedDate.day)} {getJalaliMonthLabel(selectedDate.month)}
+          </AppText>
         </View>
 
         {/* 5. Multi-dimensional Smart Filter Chips Row */}
@@ -1005,8 +1038,7 @@ export function CareCalendarPanel({ patientId }: { patientId: string }) {
               {!isDay100PercentCompleted && activeFilter === "all" && attentionItems.length > 0 ? (
                 <CareCalendarAttentionSection
                   items={attentionItems}
-                  onToggleComplete={handleToggleComplete}
-                  onConfirmTask={handleConfirmTask}
+                  onQuickComplete={handleToggleComplete}
                 />
               ) : null}
 
@@ -1196,21 +1228,9 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.md,
     },
     agendaHeaderRow: {
-      direction: "rtl",
-      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-    },
-    agendaHeaderTitleWrap: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    agendaCountBadge: {
-      backgroundColor: "#EEF6FF",
-      paddingHorizontal: theme.spacing.sm + 2,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
+      justifyContent: "center",
+      paddingVertical: theme.spacing.xs,
     },
     loadingWrapper: {
       paddingVertical: theme.spacing.xxl,

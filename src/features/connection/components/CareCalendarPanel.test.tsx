@@ -182,8 +182,24 @@ describe("CareCalendarPanel", () => {
     });
   });
 
-  it("navigates between months and returns to today", async () => {
+  it("toggles between weekly and monthly view using the button with dynamic text", async () => {
     renderCalendar();
+
+    // Default is weekly view -> button offers to expand to monthly
+    expect(screen.getByText("مشاهده ماهیانه")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("مشاهده ماهیانه"));
+    expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("مشاهده هفتگی"));
+    expect(screen.getByText("مشاهده ماهیانه")).toBeTruthy();
+  });
+
+  it("navigates between months in monthly mode and returns to today", async () => {
+    renderCalendar();
+
+    // Switch to monthly mode
+    fireEvent.press(screen.getByText("مشاهده ماهیانه"));
 
     const prevButton = screen.getByLabelText("ماه قبل");
     const nextButton = screen.getByLabelText("ماه بعد");
@@ -196,18 +212,6 @@ describe("CareCalendarPanel", () => {
 
     fireEvent.press(nextButton);
     expect(screen.getByLabelText("بازگشت به ماه جاری")).toBeTruthy();
-  });
-
-  it("toggles between monthly and weekly view using the button with dynamic text", async () => {
-    renderCalendar();
-
-    expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("مشاهده هفتگی"));
-    expect(screen.getByText("مشاهده ماهیانه")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("مشاهده ماهیانه"));
-    expect(screen.getByText("مشاهده هفتگی")).toBeTruthy();
   });
 
   it("Scenario C & D: Correctly evaluates responsibility for Authenticated Actor Companion C", async () => {
