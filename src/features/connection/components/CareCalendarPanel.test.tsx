@@ -6,6 +6,20 @@ import { lightTheme as mockTheme } from "@/src/theme/light";
 import { getTodayJalaliDate, getJalaliMonthLabel } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/utils/digits";
 import Toast from "react-native-toast-message";
+import { Routes } from "@/src/navigation";
+
+const mockNavigate = jest.fn();
+
+jest.mock("@react-navigation/native", () => ({
+  createNavigationContainerRef: () => ({ isReady: () => true, navigate: jest.fn() }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: jest.fn(),
+  }),
+  useRoute: () => ({ params: {} }),
+  useIsFocused: () => true,
+  useFocusEffect: (cb: any) => cb(),
+}));
 
 jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
@@ -72,6 +86,10 @@ jest.mock("@/src/app/state/accountStore", () => ({
   useAccountStore: (selector: any) =>
     selector({
       selfPatient: currentAuthenticatedUser,
+      accountInfo: {
+        userId: "user-companion-c",
+        role: "caregiver",
+      },
     }),
 }));
 
@@ -271,7 +289,7 @@ describe("CareCalendarPanel", () => {
     renderCalendar();
 
     await waitFor(() => {
-      expect(screen.getByText("نیازمند پیگیری")).toBeTruthy();
+      expect(screen.getAllByText("نیازمند پیگیری").length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -284,10 +302,12 @@ describe("CareCalendarPanel", () => {
       expect(screen.getAllByText(/خرید داروی انسولین/).length).toBeGreaterThanOrEqual(1);
     });
 
-    const checkbox = screen.getAllByRole("checkbox", { name: /تکمیل خرید داروی انسولین/ })[0];
-    fireEvent.press(checkbox);
+    const completeBtn = screen.getAllByRole("button", { name: /ثبت انجام خرید داروی انسولین/ })[0];
+    fireEvent.press(completeBtn);
 
-    expect(mockCompleteTask).toHaveBeenCalledWith("task-1");
+    await waitFor(() => {
+      expect(mockCompleteTask).toHaveBeenCalledWith("task-1");
+    });
 
     await waitFor(() => {
       expect(Toast.show).toHaveBeenCalledWith(
@@ -308,10 +328,12 @@ describe("CareCalendarPanel", () => {
       expect(screen.getAllByText("تأیید بیمار").length).toBeGreaterThanOrEqual(1);
     });
 
-    const confirmBtn = screen.getAllByRole("button", { name: "تأیید انجام برنامه توسط بیمار" })[0];
+    const confirmBtn = screen.getAllByRole("button", { name: /تأیید انجام .* توسط بیمار/ })[0];
     fireEvent.press(confirmBtn);
 
-    expect(mockConfirmTask).toHaveBeenCalledWith("task-2");
+    await waitFor(() => {
+      expect(mockConfirmTask).toHaveBeenCalledWith("task-2");
+    });
 
     await waitFor(() => {
       expect(Toast.show).toHaveBeenCalledWith(
@@ -320,6 +342,21 @@ describe("CareCalendarPanel", () => {
           text1: "خطا در تأیید بیمار",
         }),
       );
+    });
+  });
+
+  it("navigates to CareTaskDetailScreen when a care task card is pressed", async () => {
+    renderCalendar();
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/خرید داروی انسولین/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    const taskCard = screen.getByRole("button", { name: /^خرید داروی انسولین،/ });
+    fireEvent.press(taskCard);
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.TaskDetail, {
+      taskId: "task-1",
     });
   });
 });

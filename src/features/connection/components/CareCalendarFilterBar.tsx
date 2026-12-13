@@ -1,20 +1,11 @@
 /**
- * CareCalendarFilterBar — Multi-dimensional smart filter chips for the shared care calendar.
+ * CareCalendarFilterBar — Compact, refined multi-dimensional smart filter chips
+ * matching the doctor search filter styling in the health hubs.
  *
  * Filter dimensions:
- *  1. Responsibility:
- *     - All («همه»)
- *     - Assigned to Me («بر عهده من»)
- *     - Assigned to Others («بر عهده دیگران»)
- *     - Unassigned («بدون مسئول»)
- *  2. Program Type:
- *     - Medications («داروها»)
- *     - Care Tasks («وظایف مراقبتی»)
- *  3. Status:
- *     - Pending («در انتظار»)
- *     - Completed («انجام‌شده»)
- *     - Overdue («معوق»)
- *     - Needs Confirmation («نیازمند تأیید»)
+ *  1. Responsibility: All («همه»), Assigned to Me («بر عهده من»), Assigned to Others («بر عهده دیگران»), Unassigned («بدون مسئول»)
+ *  2. Program Type: Medications («داروها»), Care Tasks («وظایف مراقبتی»)
+ *  3. Status: Pending («در انتظار»), Completed («انجام‌شده»), Overdue («معوق»), Needs Confirmation («نیازمند تأیید»)
  */
 
 import React from "react";
@@ -116,9 +107,9 @@ export function CareCalendarFilterBar({
               accessibilityLabel={`${cfg.label}، ${count} مورد`}
               accessibilityState={{ selected: isSelected }}
               style={({ pressed }) => [
-                styles.chip,
-                isSelected ? styles.chipSelected : styles.chipUnselected,
-                pressed && styles.chipPressed,
+                styles.filterChipBox,
+                isSelected ? styles.filterChipSelected : styles.filterChipUnselected,
+                pressed && { opacity: 0.8 },
               ]}
             >
               <AppText
@@ -126,7 +117,9 @@ export function CareCalendarFilterBar({
                 weight={isSelected ? "bold" : "medium"}
                 style={[
                   styles.chipText,
-                  isSelected && { color: theme.colors.action.primaryDark },
+                  isSelected
+                    ? { color: theme.colors.action.primaryDark }
+                    : { color: theme.colors.text.secondary },
                 ]}
               >
                 {cfg.label}
@@ -164,49 +157,42 @@ export function CareCalendarFilterBar({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      marginVertical: theme.spacing.xs,
+      marginVertical: 4,
     },
     scrollContent: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.xs,
-      paddingVertical: theme.spacing.xs,
+      gap: 8,
+      paddingHorizontal: 2,
+      paddingVertical: 4,
     },
-    chip: {
-      direction: "rtl",
-      flexDirection: "row",
+    filterChipBox: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs + 2,
-      paddingHorizontal: theme.spacing.md + 2,
-      paddingVertical: theme.spacing.sm,
-      minHeight: 38,
-      borderRadius: theme.radius.pill,
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 18,
       borderWidth: 1.2,
-      ...theme.shadows.sm,
+      minHeight: 34,
     },
-    chipUnselected: {
+    filterChipUnselected: {
       backgroundColor: theme.colors.background.surface,
       borderColor: theme.colors.border.secondary,
     },
-    chipSelected: {
+    filterChipSelected: {
       backgroundColor: theme.colors.action.primarySoft,
       borderColor: theme.colors.action.primary,
     },
-    chipPressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
     chipText: {
-      color: theme.colors.text.secondary,
-      fontSize: 13,
+      fontSize: 12,
       lineHeight: 18,
     },
     countBadge: {
-      minWidth: 20,
-      height: 20,
-      paddingHorizontal: 6,
-      borderRadius: theme.radius.pill,
+      minWidth: 18,
+      height: 18,
+      paddingHorizontal: 5,
+      borderRadius: 9,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -217,7 +203,7 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.action.primary,
     },
     countText: {
-      fontSize: 11,
+      fontSize: 10,
       lineHeight: 14,
     },
   });

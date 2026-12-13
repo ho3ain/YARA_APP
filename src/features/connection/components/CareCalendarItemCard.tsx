@@ -1,18 +1,18 @@
 /**
- * CareCalendarItemCard — Interactive care task & reminder occurrence card.
+ * CareCalendarItemCard — Interactive care task & reminder occurrence card
+ * designed according to modern healthcare design specs and the provided visual layout.
  *
  * Features & Design:
- *  1. Interactive round checkbox for instant optimistic completion.
- *  2. Clear category icon, time chip, priority badge, and status pill.
- *  3. Explicit performer/assignee attribution ("بر عهده شما", "بر عهده [همیار]", "بدون مسئول").
- *  4. Quick one-tap Patient Confirmation button if requested.
- *  5. Guaranteed vertical margins (`marginBottom: theme.spacing.md`) and generous padding.
- *  6. Clean healthcare UI (no emoji reaction tray).
+ *  1. Flush top-right badge displaying Assignee Avatar and Custom Alias (no margins, attached to top-right corner).
+ *  2. Top-left status badge / notification bell («نیازمند پیگیری»، «در انتظار تأیید»، آیکون زنگوله).
+ *  3. Central row with squircle icon box, high-contrast title, and subtitle instructions.
+ *  4. Bottom row with full pill action buttons: «رد کردن / Skip» and «ثبت انجام / Dose Taken» / «تأیید بیمار».
+ *  5. Tapping on the card body navigates to the Task Details screen (`CareTaskDetailScreen`).
  */
 
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
@@ -20,120 +20,181 @@ import type { UnifiedCalendarItem } from "./CareCalendarPanel";
 
 interface CareCalendarItemCardProps {
   item: UnifiedCalendarItem;
+  onPressCard?: (item: UnifiedCalendarItem) => void;
   onToggleComplete: (item: UnifiedCalendarItem) => void;
+  onSkipItem?: (item: UnifiedCalendarItem) => void;
   onConfirmTask?: (item: UnifiedCalendarItem) => void;
 }
 
 export function CareCalendarItemCard({
   item,
+  onPressCard,
   onToggleComplete,
+  onSkipItem,
   onConfirmTask,
 }: CareCalendarItemCardProps) {
   const theme = useAppTheme();
   const styles = React.useMemo(() => makeStyles(theme), [theme]);
 
-  const isCompleted = item.statusLabel === "انجام‌شده";
+  const isCompleted = item.isCompleted || item.statusLabel === "انجام‌شده";
+
+  // Determine card background theme
+  const cardBgColor = isCompleted
+    ? "#059669" // Soothing Emerald for completed
+    : item.isOverdue
+      ? "#2563EB" // Deep Royal Blue
+      : "#2563EB"; // Signature Modern Healthcare Blue
 
   return (
-    <View style={[styles.card, isCompleted && styles.cardCompleted]}>
-      {/* 1. Header: Checkbox, Time, Priority, and Status */}
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.headerLeading}>
-          <Pressable
-            onPress={() => onToggleComplete(item)}
-            accessibilityRole="checkbox"
-            accessibilityLabel={isCompleted ? `لغو تکمیل ${item.title}` : `تکمیل ${item.title}`}
-            accessibilityState={{ checked: isCompleted }}
-            style={({ pressed }) => [
-              styles.checkboxCircle,
-              isCompleted && styles.checkboxCircleCompleted,
-              pressed && styles.checkboxPressed,
-            ]}
-          >
-            {isCompleted ? (
-              <AppIcon name="Check" size={14} color={theme.colors.text.inverse} />
-            ) : null}
-          </Pressable>
-
-          <View style={styles.timeChip}>
-            <AppIcon name="Clock" size={12} color={theme.colors.text.secondary} />
-            <AppText variant="captionSm" weight="bold" color="secondary">
-              {item.timeLabel}
-            </AppText>
-          </View>
-        </View>
-
-        <View style={styles.headerTrailing}>
-          {item.priorityLabel ? (
-            <View style={[styles.priorityChip, { backgroundColor: item.priorityBg }]}>
-              <AppText variant="captionSm" weight="bold" style={{ color: item.priorityFg }}>
-                {item.priorityLabel}
-              </AppText>
+    <View style={[styles.card, { backgroundColor: cardBgColor }]}>
+      <Pressable
+        onPress={() => onPressCard?.(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title}، ${item.timeLabel}، مسئول: ${item.assigneeLabel}`}
+        style={({ pressed }) => [
+          styles.contentPressable,
+          pressed && styles.cardPressed,
+        ]}
+      >
+        {/* 1. Top Row: Flush Assignee Badge on Right, Status / Bell on Left */}
+        <View style={styles.topHeaderRow}>
+          {/* Right Corner (RTL): Flush Assignee Box */}
+          <View style={styles.flushAssigneeBox}>
+            <View style={styles.avatarCircle}>
+              <AppIcon
+                name={item.isAssignedToMe ? "UserCheck" : "User"}
+                size={11}
+                color="#2563EB"
+              />
             </View>
-          ) : null}
-
-          <View style={[styles.statusChip, { backgroundColor: item.statusBg }]}>
-            <AppText variant="captionSm" weight="bold" style={{ color: item.statusFg }}>
-              {item.statusLabel}
-            </AppText>
-          </View>
-        </View>
-      </View>
-
-      {/* 2. Body: Category Icon, Title, and Description */}
-      <View style={styles.cardBodyRow}>
-        <View style={[styles.categoryIconWrap, isCompleted && styles.categoryIconWrapCompleted]}>
-          <AppIcon
-            name={item.categoryIcon}
-            size={18}
-            color={isCompleted ? theme.colors.status.success : theme.colors.action.primaryDark}
-          />
-        </View>
-
-        <View style={styles.titleColumn}>
-          <AppText
-            variant="bodyMd"
-            weight="bold"
-            style={[styles.taskTitle, isCompleted && styles.taskTitleCompleted]}
-          >
-            {item.title}
-          </AppText>
-          {item.description ? (
-            <AppText variant="captionSm" color="secondary" numberOfLines={2}>
-              {item.description}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-
-      {/* 3. Footer: Assignee Attribution & Optional Patient Confirmation */}
-      <View style={styles.cardFooterRow}>
-        <View style={styles.assigneeBox}>
-          <AppIcon name="User" size={12} color={theme.colors.text.secondary} />
-          <AppText variant="captionSm" color="secondary">
-            مسئول انجام:{" "}
-            <AppText variant="captionSm" weight="bold" color="primary">
+            <AppText variant="captionSm" weight="bold" style={styles.assigneeText}>
               {item.assigneeLabel}
             </AppText>
-          </AppText>
+          </View>
+
+          {/* Left Corner (RTL): Needs Follow-up / Confirmation / Urgent / Bell Icon */}
+          <View style={styles.statusFollowupWrap}>
+            {item.needsConfirmation ? (
+              <View style={styles.urgentStatusPill}>
+                <AppIcon name="CheckCheck" size={12} color="#D97706" />
+                <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
+                  نیازمند تأیید
+                </AppText>
+              </View>
+            ) : item.isOverdue ? (
+              <View style={styles.urgentStatusPill}>
+                <AppIcon name="AlertCircle" size={12} color="#DC2626" />
+                <AppText variant="captionSm" weight="bold" style={{ color: "#DC2626" }}>
+                  نیازمند پیگیری
+                </AppText>
+              </View>
+            ) : item.priorityLabel === "فوری" ? (
+              <View style={styles.urgentStatusPill}>
+                <AppIcon name="Flame" size={12} color="#DC2626" />
+                <AppText variant="captionSm" weight="bold" style={{ color: "#DC2626" }}>
+                  فوری
+                </AppText>
+              </View>
+            ) : (
+              <View style={styles.bellIconCircle}>
+                <AppIcon name="Bell" size={14} color="#2563EB" />
+              </View>
+            )}
+          </View>
         </View>
 
+        {/* 2. Middle Row: Category Icon Box + Title & Instructions */}
+        <View style={styles.middleContentRow}>
+          {/* Right: Squircle Category Icon Container */}
+          <View style={styles.squircleIconBox}>
+            <AppIcon name={item.categoryIcon} size={24} color="#FFFFFF" />
+          </View>
+
+          {/* Left: Title & Subtitle Instructions */}
+          <View style={styles.titleColumn}>
+            <AppText variant="bodyLg" weight="bold" style={styles.cardTitle}>
+              {item.title}
+            </AppText>
+            {item.description ? (
+              <AppText variant="captionMd" style={styles.cardSubtitle} numberOfLines={2}>
+                {item.description}
+              </AppText>
+            ) : (
+              <AppText variant="captionMd" style={styles.cardSubtitle}>
+                {item.timeLabel} • برنامه مراقبتی
+              </AppText>
+            )}
+          </View>
+        </View>
+      </Pressable>
+
+      {/* 3. Bottom Row: Pill Action Buttons */}
+      <View style={styles.bottomActionsRow}>
+        {/* Skip / Cancel Button */}
+        {!isCompleted && onSkipItem ? (
+          <Pressable
+            onPress={() => onSkipItem(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`رد کردن ${item.title}`}
+            style={({ pressed }) => [
+              styles.skipActionPill,
+              pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
+            ]}
+          >
+            <AppIcon name="X" size={16} color="#DC2626" />
+            <AppText variant="labelMd" weight="bold" style={{ color: "#DC2626" }}>
+              رد کردن
+            </AppText>
+          </Pressable>
+        ) : null}
+
+        {/* Patient Confirmation Button (if required) */}
         {item.needsConfirmation && onConfirmTask ? (
           <Pressable
             onPress={() => onConfirmTask(item)}
             accessibilityRole="button"
-            accessibilityLabel="تأیید انجام برنامه توسط بیمار"
+            accessibilityLabel={`تأیید انجام ${item.title} توسط بیمار`}
             style={({ pressed }) => [
-              styles.confirmButton,
-              pressed && { opacity: theme.motion.pressed.opacity },
+              styles.confirmActionPill,
+              pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <AppIcon name="CheckCheck" size={13} color={theme.colors.status.warning} />
-            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.status.warning }}>
+            <AppIcon name="CheckCheck" size={16} color="#D97706" />
+            <AppText variant="labelMd" weight="bold" style={{ color: "#D97706" }}>
               تأیید بیمار
             </AppText>
           </Pressable>
         ) : null}
+
+        {/* Primary Complete / Dose Taken Button */}
+        <Pressable
+          onPress={() => onToggleComplete(item)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isCompleted ? `لغو تکمیل ${item.title}` : `ثبت انجام ${item.title}`
+          }
+          style={({ pressed }) => [
+            styles.completeActionPill,
+            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          ]}
+        >
+          <AppIcon
+            name={isCompleted ? "CheckCheck" : "CheckCircle2"}
+            size={17}
+            color={isCompleted ? "#059669" : "#1E293B"}
+          />
+          <AppText
+            variant="labelMd"
+            weight="bold"
+            style={{ color: isCompleted ? "#059669" : "#1E293B" }}
+          >
+            {isCompleted
+              ? "انجام‌شده"
+              : item.type === "reminder"
+                ? "ثبت مصرف"
+                : "ثبت انجام"}
+          </AppText>
+        </Pressable>
       </View>
     </View>
   );
@@ -142,123 +203,140 @@ export function CareCalendarItemCard({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     card: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
-      marginBottom: theme.spacing.md,
-      ...theme.shadows.sm,
+      borderRadius: 22,
+      padding: 16,
+      overflow: "hidden",
+      marginBottom: 14,
+      shadowColor: "#1E40AF",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 10,
+      elevation: 4,
     },
-    cardCompleted: {
-      backgroundColor: "rgba(240, 253, 244, 0.6)",
-      borderColor: "rgba(16, 185, 129, 0.25)",
+    contentPressable: {
+      marginBottom: 4,
     },
-    cardHeaderRow: {
-      direction: "rtl",
-      flexDirection: "row",
+    cardPressed: {
+      opacity: 0.96,
+      transform: [{ scale: 0.995 }],
+    },
+    topHeaderRow: {
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
+      marginTop: -16,
+      marginRight: -16,
+      marginLeft: -16,
+      paddingLeft: 14,
     },
-    headerLeading: {
+    flushAssigneeBox: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 6,
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderBottomLeftRadius: 14,
     },
-    headerTrailing: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
-    checkboxCircle: {
-      width: 22,
-      height: 22,
-      borderRadius: theme.radius.full,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
+    avatarCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: "#FFFFFF",
       alignItems: "center",
       justifyContent: "center",
     },
-    checkboxCircleCompleted: {
-      backgroundColor: theme.colors.status.success,
-      borderColor: theme.colors.status.success,
+    assigneeText: {
+      color: "#FFFFFF",
+      fontSize: 12,
     },
-    checkboxPressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
-    timeChip: {
+    statusFollowupWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.background.primary,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
+      paddingTop: 8,
     },
-    statusChip: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
+    urgentStatusPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "rgba(255, 255, 255, 0.96)",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
     },
-    priorityChip: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
-    },
-    cardBodyRow: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: theme.spacing.sm,
-    },
-    categoryIconWrap: {
+    bellIconCircle: {
       width: 32,
       height: 32,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: 16,
+      backgroundColor: "rgba(255, 255, 255, 0.95)",
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 2,
     },
-    categoryIconWrapCompleted: {
-      backgroundColor: theme.colors.status.successSoft,
+    middleContentRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 14,
+      marginTop: 14,
+      marginBottom: 14,
+    },
+    squircleIconBox: {
+      width: 50,
+      height: 50,
+      borderRadius: 15,
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
+      alignItems: "center",
+      justifyContent: "center",
     },
     titleColumn: {
       flex: 1,
-      gap: theme.spacing[2],
+      gap: 4,
     },
-    taskTitle: {
+    cardTitle: {
       textAlign: "right",
-      color: theme.colors.text.primary,
+      color: "#FFFFFF",
+      fontSize: 16,
+      lineHeight: 22,
     },
-    taskTitleCompleted: {
-      color: theme.colors.text.secondary,
-      textDecorationLine: "line-through",
+    cardSubtitle: {
+      textAlign: "right",
+      color: "rgba(255, 255, 255, 0.88)",
+      fontSize: 13,
+      lineHeight: 18,
     },
-    cardFooterRow: {
-      direction: "rtl",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
-      paddingTop: theme.spacing.xs,
-    },
-    assigneeBox: {
+    bottomActionsRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 10,
     },
-    confirmButton: {
+    skipActionPill: {
+      flex: 1,
+      height: 42,
+      borderRadius: 999,
+      backgroundColor: "#FFFFFF",
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 3,
-      backgroundColor: theme.colors.status.warningSoft,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing[2],
-      borderRadius: theme.radius.pill,
+      justifyContent: "center",
+      gap: 6,
+    },
+    confirmActionPill: {
+      flex: 1.2,
+      height: 42,
+      borderRadius: 999,
+      backgroundColor: "#FEF3C7",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+    },
+    completeActionPill: {
+      flex: 1.4,
+      height: 42,
+      borderRadius: 999,
+      backgroundColor: "#FFFFFF",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
     },
   });
 }
