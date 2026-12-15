@@ -100,9 +100,21 @@ describe("ConnectionDetailScreen", () => {
     expect(screen.queryByText("مراقب")).toBeNull();
     expect(screen.queryByText(/همراه درمان شما/)).toBeNull();
     expect(screen.getByText("دسترسی فعال است")).toBeTruthy();
+    expect(screen.getByText("جزئیات")).toBeTruthy();
     expect(screen.getByText("بدون انقضا (دائمی)")).toBeTruthy();
     // No permanent access → no extend button.
     expect(screen.queryByText("تمدید دسترسی")).toBeNull();
+  });
+
+  it("status band details button navigates to EditPermissions when active", async () => {
+    mockGet.mockResolvedValue(connection());
+    renderDetail();
+
+    await waitFor(() => expect(screen.getByText("جزئیات")).toBeTruthy());
+    fireEvent.press(screen.getByText("جزئیات"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EditPermissions, {
+      connectionId: "conn-1",
+    });
   });
 
   it("permissions are NOT listed inline; the operations row opens their page", async () => {

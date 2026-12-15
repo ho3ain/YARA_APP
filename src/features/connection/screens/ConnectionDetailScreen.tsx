@@ -373,10 +373,37 @@ export function ConnectionDetailScreen() {
         {/* 2. Access status box: Date rows matching operations height & typography */}
         <Card variant="elevated" style={styles.statusCard}>
           <View style={[styles.statusBand, { backgroundColor: band.bg }]}>
-            <AppIcon name={band.icon} size={20} color={band.fg} />
-            <AppText variant="bodyMd" weight="bold" align="center" style={{ color: band.fg }}>
-              {band.text}
-            </AppText>
+            <View style={styles.statusBandRight}>
+              <AppIcon name={band.icon} size={20} color={band.fg} />
+              <AppText variant="bodyMd" weight="bold" style={{ color: band.fg }}>
+                {band.text}
+              </AppText>
+            </View>
+
+            {isActive ? (
+              <Pressable
+                onPress={() =>
+                  navigation.navigate(Routes.CareNetwork.EditPermissions, {
+                    connectionId: connection.id,
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel="مشاهده و ویرایش دسترسی‌ها"
+                style={({ pressed }) => [
+                  styles.statusDetailsButton,
+                  pressed && styles.statusDetailsButtonPressed,
+                ]}
+              >
+                <AppText
+                  variant="labelSm"
+                  weight="bold"
+                  style={styles.statusDetailsText}
+                >
+                  جزئیات
+                </AppText>
+                <AppIcon name="ChevronLeft" size={14} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
           </View>
 
           <View style={styles.statusBody}>
@@ -881,15 +908,36 @@ const makeStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.background.surface,
     },
     statusBand: {
-      direction: "rtl",
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
-      gap: theme.spacing.xs,
+      justifyContent: "space-between",
       paddingHorizontal: theme.spacing[16],
-      paddingVertical: theme.spacing[18],
+      paddingVertical: theme.spacing[14],
       minHeight: 52,
       marginBottom: theme.spacing[12],
+    },
+    statusBandRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      flex: 1,
+    },
+    statusDetailsButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: theme.spacing[10],
+      paddingVertical: 5,
+      borderRadius: theme.radius.full,
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
+    },
+    statusDetailsButtonPressed: {
+      opacity: 0.75,
+      backgroundColor: "rgba(255, 255, 255, 0.35)",
+    },
+    statusDetailsText: {
+      color: "#FFFFFF",
+      fontSize: 12,
     },
     statusBody: {
       paddingHorizontal: theme.spacing[20],
