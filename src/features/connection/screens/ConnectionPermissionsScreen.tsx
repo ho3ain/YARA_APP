@@ -41,6 +41,7 @@ import {
   DEFAULT_CONNECTION_PERMISSIONS,
   type ConnectionPermission,
 } from "../constants/connectionTypes";
+import { toPersianDigits } from "@/src/utils/digits";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -541,8 +542,10 @@ export function ConnectionPermissionsScreen() {
         onClose={() => setIsRoleSheetVisible(false)}
         title="انتخاب نسبت یا نقش"
         titleAlign="center"
+        showCloseButton={false}
         showGrabber
         scrollable
+        maxHeight="expanded"
         footer={
           <View style={styles.sheetFooterContainer}>
             <Button
@@ -607,12 +610,13 @@ export function ConnectionPermissionsScreen() {
                   </AppText>
                 </Pressable>
 
-                {/* If Custom Role selected, show text input smoothly */}
+                {/* If Custom Role selected, show text input smoothly with 40-character limit */}
                 {opt.isCustom && isSelected ? (
                   <View style={styles.customInputContainer}>
                     <TextInput
                       value={customRoleInput}
-                      onChangeText={setCustomRoleInput}
+                      onChangeText={(txt) => setCustomRoleInput(txt.slice(0, 40))}
+                      maxLength={40}
                       placeholder="عنوان نقش مورد نظر را بنویسید (مثال: پرستار شب، همسایه)"
                       placeholderTextColor={theme.colors.text.tertiary}
                       autoFocus
@@ -626,6 +630,11 @@ export function ConnectionPermissionsScreen() {
                         },
                       ]}
                     />
+                    <View style={styles.charCounterRow}>
+                      <AppText variant="captionSm" color="tertiary">
+                        {toPersianDigits(String(customRoleInput.length))} / {toPersianDigits("40")}
+                      </AppText>
+                    </View>
                   </View>
                 ) : null}
               </View>
@@ -761,6 +770,12 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingHorizontal: 14,
       fontSize: 14,
       backgroundColor: theme.colors.background.surface,
+    },
+    charCounterRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "flex-start",
+      paddingTop: 4,
+      paddingHorizontal: 4,
     },
     sheetFooterContainer: {
       paddingTop: theme.spacing.sm,
