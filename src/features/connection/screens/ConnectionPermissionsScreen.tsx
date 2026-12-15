@@ -1,32 +1,36 @@
 /**
  * ConnectionPermissionsScreen — 4-Step Care Network Invitation Flow (Step 1 & Step 2).
  *
- * Step 1: چه کسی را دعوت می‌کنید؟
- *   - Step title (no subtitle) with 3-step WizardProgressBar
- *   - Alias input with label "نام مستعار"
- *   - Optional Role/Relationship picker with standard YARA Sheet popup (no default selection)
- *   - Borderless single-line transparency notice
- *   - Plain "ادامه" button (no icons)
- *
- * Step 2: تعیین دسترسی‌ها
- *   - Step title with 3-step WizardProgressBar (step 2 active)
- *   - Categorized human-language permissions (View, Log, Manage distinctly separated)
- *   - Sensitive data badge for Symptoms & Mood
- *   - RTL right-aligned text & left-aligned checkboxes
- *   - Finite duration options only (30, 90, 180, 365 days)
- *   - Safe area padding for bottom button above Android navigation bar
- *   - Transparent revocation rights reminder
+ * Refined and polished with:
+ * 1. Centered step title with smooth animated step transitions.
+ * 2. MUI-style Outlined FloatingLabelInput for "نام مستعار" (no user avatar icon).
+ * 3. Text-only borderless relationship trigger with ChevronDown icon.
+ * 4. YARA standard Bottom Sheet popup with:
+ *    - Centered title
+ *    - Soft row backgrounds with right-aligned text & left-aligned meaningful icons
+ *    - Meaningful care icons (HeartHandshake, UserCheck, Activity, Stethoscope, etc.)
+ *    - Custom role typing option with general icon
+ *    - Bottom Confirm button that activates upon selection
+ * 5. Single-line borderless transparency notice.
+ * 6. Pinned bottom "ادامه" action button with safe area padding.
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
-import { Input } from "@/src/components/ui/Input";
+import { FloatingLabelInput } from "@/src/components/ui/FloatingLabelInput";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
@@ -56,18 +60,21 @@ function useSafeInsets() {
   }
 }
 
-export const RELATIONSHIP_OPTIONS: {
+export interface RelationshipOption {
   id: string;
   label: string;
   icon: IconName;
-}[] = [
-  { id: "spouse", label: "همسر", icon: "Heart" },
-  { id: "parent", label: "والد (مادر / پدر)", icon: "User" },
+  isCustom?: boolean;
+}
+
+export const RELATIONSHIP_OPTIONS: RelationshipOption[] = [
+  { id: "spouse", label: "همسر", icon: "HeartHandshake" },
+  { id: "parent", label: "والد (مادر / پدر)", icon: "UserCheck" },
   { id: "child", label: "فرزند", icon: "User" },
   { id: "sibling", label: "خواهر / برادر", icon: "Users" },
   { id: "nurse", label: "پرستار / مراقب", icon: "Activity" },
-  { id: "doctor", label: "پزشک / درمانگر", icon: "HeartPulse" },
-  { id: "other", label: "دوست / سایر", icon: "UserCheck" },
+  { id: "doctor", label: "پزشک / درمانگر", icon: "Stethoscope" },
+  { id: "custom", label: "سایر / نقش دلخواه", icon: "Edit3", isCustom: true },
 ];
 
 export const DURATION_OPTIONS: { days: number; label: string }[] = [
@@ -91,31 +98,113 @@ export function ConnectionPermissionsScreen() {
   // Step 1: Who are you inviting | Step 2: Permissions
   const [step, setStep] = useState<1 | 2>(1);
 
+  // Step transition animation
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const slideAnim = useRef(new Animated.Value(0)).current;
+
+  const animateTransition = (nextStep: 1 | 2) => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: nextStep === 2 ? -20 : 20,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setStep(nextStep);
+      slideAnim.setValue(nextStep === 2 ? 20 : -20);
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
+
   // Step 1 state
   const [alias, setAlias] = useState("");
-  // Optional relationship — default is null/empty as requested
-  const [relationshipId, setRelationshipId] = useState<string | null>(null);
-  const [isRolePickerVisible, setIsRolePickerVisible] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<{
+    id: string;
+    label: string;
+    icon: IconName;
+  } | null>(null);
+
+  // Bottom Sheet Modal state
+  const [isRoleSheetVisible, setIsRoleSheetVisible] = useState(false);
+  const [tempRoleChoice, setTempRoleChoice] = useState<string | null>(null);
+  const [customRoleInput, setCustomRoleInput] = useState("");
+
+  // Open Sheet & sync temporary selection
+  const handleOpenRoleSheet = () => {
+    if (selectedRole) {
+      setTempRoleChoice(selectedRole.id);
+      if (selectedRole.id === "custom") {
+        setCustomRoleInput(selectedRole.label);
+      }
+    } else {
+      setTempRoleChoice(null);
+      setCustomRoleInput("");
+    }
+    setIsRoleSheetVisible(true);
+  };
+
+  const handleConfirmRoleSheet = () => {
+    if (!tempRoleChoice) {
+      setSelectedRole(null);
+      setIsRoleSheetVisible(false);
+      return;
+    }
+
+    if (tempRoleChoice === "custom") {
+      const trimmed = customRoleInput.trim();
+      if (trimmed) {
+        setSelectedRole({
+          id: "custom",
+          label: trimmed,
+          icon: "UserCheck",
+        });
+      }
+    } else {
+      const match = RELATIONSHIP_OPTIONS.find((r) => r.id === tempRoleChoice);
+      if (match) {
+        setSelectedRole({
+          id: match.id,
+          label: match.label,
+          icon: match.icon,
+        });
+      }
+    }
+    setIsRoleSheetVisible(false);
+  };
 
   // Step 2 state
   const [permissions, setPermissions] = useState<ConnectionPermission[]>(
     DEFAULT_CONNECTION_PERMISSIONS,
   );
-  // Default to 90 days. "بدون انقضا" removed from frontend.
   const [durationDays, setDurationDays] = useState<number>(90);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedRel = RELATIONSHIP_OPTIONS.find((r) => r.id === relationshipId);
-  const effectiveDisplayName = alias.trim() || selectedRel?.label || "همراه";
+  const effectiveDisplayName = alias.trim() || selectedRole?.label || "همراه";
 
   const handleProceedToStep2 = () => {
     setError(null);
-    setStep(2);
+    animateTransition(2);
   };
 
-  const handleSelectRelationship = (id: string | null) => {
-    setRelationshipId(id);
-    setIsRolePickerVisible(false);
+  const handleBackToStep1 = () => {
+    setError(null);
+    animateTransition(1);
   };
 
   const handleCreate = async () => {
@@ -143,7 +232,7 @@ export function ConnectionPermissionsScreen() {
         qrRef: result.qr_ref,
         expiresAt: result.expires_at,
         alias: alias.trim() || undefined,
-        relationship: selectedRel?.label,
+        relationship: selectedRole?.label,
       });
     } catch (err: unknown) {
       setError(
@@ -152,167 +241,356 @@ export function ConnectionPermissionsScreen() {
     }
   };
 
-  // Safe bottom padding for Android gesture bar and iOS home bar
   const bottomPadding = Math.max(insets.bottom, 16);
 
-  // ================= STEP 1: چه کسی را دعوت می‌کنید؟ =================
-  if (step === 1) {
-    return (
-      <Screen scrollable contentPadding={0}>
-        <MedicationSelectionHeader
-          title="دعوت از دیگران"
-          onBack={() => navigation.goBack()}
-        />
+  // Check if role sheet confirm button should be enabled
+  const isSheetConfirmEnabled =
+    Boolean(tempRoleChoice) &&
+    (tempRoleChoice !== "custom" || customRoleInput.trim().length > 0);
 
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + 32 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {error ? <ErrorBanner message={error} /> : null}
+  return (
+    <Screen contentPadding={0}>
+      <MedicationSelectionHeader
+        title={step === 1 ? "دعوت از دیگران" : "دسترسی‌های همراه"}
+        onBack={() => {
+          if (step === 2) {
+            handleBackToStep1();
+          } else {
+            navigation.goBack();
+          }
+        }}
+      />
 
-          {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
-          <View style={styles.stepTitleContainer}>
-            <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
-              چه کسی را دعوت می‌کنید؟
-            </AppText>
-            <Spacer size={8} />
-            <WizardProgressBar currentStep={1} />
-          </View>
-
-          <Spacer size={24} />
-
-          {/* Alias / Nickname Input with label "نام مستعار" */}
-          <Input
-            label="نام مستعار"
-            placeholder="مثال: مادر، همسر، پرستار"
-            value={alias}
-            onChangeText={setAlias}
-            leftIcon="User"
-          />
-
-          <Spacer size={8} />
-
-          {/* Relationship / Role Picker Row (Optional) */}
-          <View style={styles.pickerFieldContainer}>
-            <AppText variant="labelLg" color="primary" style={styles.rightAlign}>
-              نسبت یا نقش
-            </AppText>
-            <Spacer size={8} />
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.pickerRow,
-                pressed && { opacity: 0.8 },
-              ]}
-              onPress={() => setIsRolePickerVisible(true)}
-              accessibilityRole="combobox"
-              accessibilityLabel="انتخاب نسبت یا نقش"
+      <Animated.View
+        style={[
+          styles.mainFlexContainer,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateX: slideAnim }],
+          },
+        ]}
+      >
+        {step === 1 ? (
+          // ================= STEP 1: چه کسی را دعوت می‌کنید؟ =================
+          <View style={styles.stepContainer}>
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
             >
-              {/* Left Side: Value or Placeholder + Chevron */}
-              <View style={styles.pickerValueSide}>
+              {error ? <ErrorBanner message={error} /> : null}
+
+              {/* Centered Step Title & 3-Step ProgressBar */}
+              <View style={styles.stepHeaderCenter}>
                 <AppText
-                  variant="bodyMd"
-                  color={selectedRel ? "primary" : "tertiary"}
-                  weight={selectedRel ? "medium" : "regular"}
+                  variant="headingMd"
+                  color="primary"
+                  align="center"
+                  style={styles.centerTitle}
                 >
-                  {selectedRel ? selectedRel.label : "انتخاب کنید (اختیاری)"}
+                  چه کسی را دعوت می‌کنید؟
                 </AppText>
-                <AppIcon
-                  name="ChevronLeft"
-                  size={18}
-                  color={selectedRel ? theme.colors.action.primary : theme.colors.text.tertiary}
-                />
+                <Spacer size={8} />
+                <WizardProgressBar currentStep={1} />
               </View>
 
-              {/* Right Side: Icon & Title */}
-              <View style={styles.pickerLabelSide}>
-                <AppIcon
-                  name={selectedRel ? selectedRel.icon : "Users"}
-                  size={18}
-                  color={selectedRel ? theme.colors.action.primary : theme.colors.text.tertiary}
-                />
-              </View>
-            </Pressable>
-          </View>
+              <Spacer size={24} />
 
-          <Spacer size={24} />
+              {/* MUI Outlined Floating Label Input for Alias (No user icon) */}
+              <FloatingLabelInput
+                label="نام مستعار"
+                placeholder="مثال: مادر، همسر، پرستار"
+                value={alias}
+                onChangeText={setAlias}
+              />
 
-          {/* Single-Line Transparency Notice (Borderless, Concise) */}
-          <View style={styles.singleLineNotice}>
-            <AppIcon name="Shield" size={16} color={theme.colors.action.primary} />
-            <AppText
-              variant="captionMd"
-              color="secondary"
-              numberOfLines={1}
-              style={styles.singleLineNoticeText}
-            >
-              نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.
-            </AppText>
-          </View>
+              <Spacer size={20} />
 
-          <Spacer size={32} />
+              {/* Relationship / Role Trigger: Clean Text + ChevronDown (No background, No box) */}
+              <View style={styles.roleTriggerSection}>
+                <AppText variant="labelMd" color="primary" style={styles.rightAlign}>
+                  نسبت یا نقش
+                </AppText>
+                <Spacer size={8} />
 
-          {/* Step 1 CTA: Title is strictly "ادامه" without icon */}
-          <Button
-            title="ادامه"
-            onPress={handleProceedToStep2}
-            fullWidth
-            size="lg"
-          />
-        </ScrollView>
-
-        {/* YARA Standard Sheet for Role / Relationship Selection */}
-        <Sheet
-          visible={isRolePickerVisible}
-          onClose={() => setIsRolePickerVisible(false)}
-          title="انتخاب نسبت یا نقش"
-          showGrabber
-          scrollable
-        >
-          <View style={styles.sheetContent}>
-            {RELATIONSHIP_OPTIONS.map((opt) => {
-              const isSelected = relationshipId === opt.id;
-              return (
                 <Pressable
-                  key={opt.id}
-                  style={[
+                  style={({ pressed }) => [
+                    styles.textOnlyTrigger,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                  onPress={handleOpenRoleSheet}
+                  accessibilityRole="button"
+                  accessibilityLabel="انتخاب نسبت یا نقش"
+                >
+                  {selectedRole ? (
+                    <View style={styles.selectedRoleDisplay}>
+                      <AppIcon
+                        name={selectedRole.icon}
+                        size={18}
+                        color={theme.colors.action.primary}
+                      />
+                      <AppText variant="bodyMd" weight="bold" color="primary">
+                        {selectedRole.label}
+                      </AppText>
+                    </View>
+                  ) : (
+                    <AppText variant="bodyMd" color="tertiary">
+                      انتخاب کنید (اختیاری)
+                    </AppText>
+                  )}
+                  <AppIcon
+                    name="ChevronDown"
+                    size={16}
+                    color={selectedRole ? theme.colors.action.primary : theme.colors.text.tertiary}
+                  />
+                </Pressable>
+              </View>
+
+              <Spacer size={24} />
+
+              {/* Single-Line Transparency Notice (Borderless, Concise) */}
+              <View style={styles.singleLineNotice}>
+                <AppIcon name="Shield" size={16} color={theme.colors.action.primary} />
+                <AppText
+                  variant="captionMd"
+                  color="secondary"
+                  numberOfLines={1}
+                  style={styles.singleLineNoticeText}
+                >
+                  نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.
+                </AppText>
+              </View>
+            </ScrollView>
+
+            {/* Pinned Bottom Button: "ادامه" (without icons) */}
+            <View style={[styles.bottomFooter, { paddingBottom: bottomPadding + 8 }]}>
+              <Button
+                title="ادامه"
+                onPress={handleProceedToStep2}
+                fullWidth
+                size="lg"
+              />
+            </View>
+          </View>
+        ) : (
+          // ================= STEP 2: چه دسترسی‌هایی می‌خواهید بدهید؟ =================
+          <View style={styles.stepContainer}>
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {error ? <ErrorBanner message={error} /> : null}
+
+              {/* Centered Step Title & 3-Step ProgressBar */}
+              <View style={styles.stepHeaderCenter}>
+                <AppText
+                  variant="headingMd"
+                  color="primary"
+                  align="center"
+                  style={styles.centerTitle}
+                >
+                  تعیین دسترسی‌ها
+                </AppText>
+                <Spacer size={8} />
+                <WizardProgressBar currentStep={2} />
+              </View>
+
+              <Spacer size={20} />
+
+              {/* Companion Summary Bar */}
+              <Card style={styles.companionSummaryCard}>
+                <View style={styles.summaryRow}>
+                  <Pressable
+                    onPress={handleBackToStep1}
+                    style={styles.editStepBtn}
+                    accessibilityLabel="تغییر مشخصات همراه"
+                  >
+                    <AppText variant="captionSm" color="primary" weight="bold">
+                      تغییر
+                    </AppText>
+                    <AppIcon name="Edit" size={14} color={theme.colors.action.primary} />
+                  </Pressable>
+
+                  <View style={styles.summaryIdentity}>
+                    <View style={styles.summaryTextCol}>
+                      <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
+                        دعوت برای: {effectiveDisplayName}
+                      </AppText>
+                      {selectedRole ? (
+                        <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
+                          نسبت: {selectedRole.label}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    <View style={styles.summaryAvatar}>
+                      <AppIcon
+                        name={selectedRole?.icon || "User"}
+                        size={20}
+                        color={theme.colors.action.primary}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </Card>
+
+              <Spacer size={16} />
+
+              {/* 4 Clarity Principles Banner */}
+              <View style={styles.clarityCard}>
+                <AppText variant="labelMd" weight="bold" color="primary" style={styles.rightAlign}>
+                  راهنمای انتخاب دسترسی‌ها
+                </AppText>
+                <Spacer size={8} />
+                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                  • <AppText variant="captionMd" weight="bold">مشاهده:</AppText> همراه فقط می‌تواند داده‌ها را ببیند.
+                </AppText>
+                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                  • <AppText variant="captionMd" weight="bold">ثبت:</AppText> همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
+                </AppText>
+                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                  • <AppText variant="captionMd" weight="bold">مدیریت:</AppText> همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
+                </AppText>
+              </View>
+
+              <Spacer size={20} />
+
+              {/* Categorized Human-Friendly Permission Checklist */}
+              <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
+                انتخاب دسترسی‌های مجاز
+              </AppText>
+              <Spacer size={4} />
+              <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                موارد مورد نظر را علامت بزنید (عنوان و توضیحات در سمت راست، گزینه‌ها در سمت چپ).
+              </AppText>
+              <Spacer size={12} />
+
+              <PermissionChecklist
+                selected={permissions}
+                onChange={setPermissions}
+                disabled={createRequest.isPending}
+              />
+
+              <Spacer size={24} />
+
+              {/* Validity Duration Selector */}
+              <View style={styles.durationSection}>
+                <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
+                  مدت اعتبار این اتصال
+                </AppText>
+                <Spacer size={4} />
+                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                  پس از پایان این مدت، دسترسی به‌طور خودکار قطع می‌شود مگر آنکه تمدید کنید.
+                </AppText>
+                <Spacer size={12} />
+
+                <View style={styles.durationRow}>
+                  {DURATION_OPTIONS.map((o) => {
+                    const isSelected = durationDays === o.days;
+                    return (
+                      <Pressable
+                        key={o.days}
+                        style={[
+                          styles.durationChip,
+                          isSelected && styles.durationChipActive,
+                        ]}
+                        onPress={() => setDurationDays(o.days)}
+                        accessibilityRole="button"
+                        accessibilityLabel={o.label}
+                        accessibilityState={{ selected: isSelected }}
+                      >
+                        <AppText
+                          variant="bodySm"
+                          weight={isSelected ? "bold" : "regular"}
+                          color={isSelected ? "inverse" : "primary"}
+                        >
+                          {o.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Spacer size={20} />
+
+              {/* Revocation Guarantee Box */}
+              <View style={styles.revocationNotice}>
+                <AppIcon name="Lock" size={16} color={theme.colors.action.primary} />
+                <AppText variant="captionMd" color="secondary" style={{ flex: 1, textAlign: "right" }}>
+                  حق لغو همیشگی: شما در هر زمان می‌توانید از بخش مدیریت شبکه مراقبت، هر یک از این دسترسی‌ها را تغییر داده یا ارتباط را فوراً لغو کنید.
+                </AppText>
+              </View>
+
+              <Spacer size={24} />
+            </ScrollView>
+
+            {/* Pinned Bottom Button: "ایجاد کد و دعوت‌نامه" */}
+            <View style={[styles.bottomFooter, { paddingBottom: bottomPadding + 8 }]}>
+              <Button
+                title={createRequest.isPending ? "در حال ایجاد دعوت‌نامه..." : "ایجاد کد و دعوت‌نامه"}
+                onPress={handleCreate}
+                loading={createRequest.isPending}
+                disabled={createRequest.isPending}
+                fullWidth
+                size="lg"
+              />
+            </View>
+          </View>
+        )}
+      </Animated.View>
+
+      {/* YARA Standard Sheet for Role / Relationship Selection */}
+      <Sheet
+        visible={isRoleSheetVisible}
+        onClose={() => setIsRoleSheetVisible(false)}
+        title="انتخاب نسبت یا نقش"
+        titleAlign="center"
+        showGrabber
+        scrollable
+        footer={
+          <View style={styles.sheetFooterContainer}>
+            <Button
+              title="تأیید نسبت"
+              onPress={handleConfirmRoleSheet}
+              disabled={!isSheetConfirmEnabled}
+              fullWidth
+              size="lg"
+            />
+          </View>
+        }
+      >
+        <View style={styles.sheetContent}>
+          {RELATIONSHIP_OPTIONS.map((opt) => {
+            const isSelected = tempRoleChoice === opt.id;
+            return (
+              <View key={opt.id}>
+                <Pressable
+                  style={({ pressed }) => [
                     styles.sheetOptionRow,
                     isSelected && styles.sheetOptionRowSelected,
+                    pressed && { opacity: 0.8 },
                   ]}
-                  onPress={() => handleSelectRelationship(opt.id)}
+                  onPress={() => setTempRoleChoice(opt.id)}
                   accessibilityRole="radio"
                   accessibilityLabel={opt.label}
                   accessibilityState={{ selected: isSelected }}
                 >
-                  {/* Left Side: Checkmark if selected */}
-                  <View style={styles.sheetCheckmarkSide}>
+                  {/* Left Side: Icon & Checkmark */}
+                  <View style={styles.sheetOptionLeft}>
                     {isSelected ? (
-                      <AppIcon
-                        name="Check"
-                        size={18}
-                        color={theme.colors.action.primary}
-                      />
+                      <View style={styles.sheetCheckmarkCircle}>
+                        <AppIcon name="Check" size={14} color="#FFFFFF" />
+                      </View>
                     ) : null}
-                  </View>
-
-                  {/* Right Side: Icon and Persian Label */}
-                  <View style={styles.sheetOptionRight}>
-                    <AppText
-                      variant="bodyMd"
-                      weight={isSelected ? "bold" : "regular"}
-                      color={isSelected ? "primary" : "secondary"}
-                    >
-                      {opt.label}
-                    </AppText>
                     <View
                       style={[
-                        styles.sheetOptionIcon,
-                        isSelected && styles.sheetOptionIconActive,
+                        styles.sheetOptionIconBox,
+                        isSelected && styles.sheetOptionIconBoxActive,
                       ]}
                     >
                       <AppIcon
                         name={opt.icon}
-                        size={16}
+                        size={18}
                         color={
                           isSelected
                             ? theme.colors.action.primaryDark
@@ -321,231 +599,88 @@ export function ConnectionPermissionsScreen() {
                       />
                     </View>
                   </View>
-                </Pressable>
-              );
-            })}
 
-            {/* Option to clear / without relationship */}
-            {relationshipId ? (
-              <Pressable
-                style={styles.sheetClearRow}
-                onPress={() => handleSelectRelationship(null)}
-                accessibilityRole="button"
-                accessibilityLabel="حذف انتخاب نسبت"
-              >
-                <AppText variant="captionMd" color="error">
-                  بدون نسبت (حذف انتخاب)
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
-        </Sheet>
-      </Screen>
-    );
-  }
-
-  // ================= STEP 2: چه دسترسی‌هایی می‌خواهید بدهید؟ =================
-  return (
-    <Screen scrollable contentPadding={0}>
-      <MedicationSelectionHeader
-        title="دسترسی‌های همراه"
-        onBack={() => setStep(1)}
-      />
-
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding + 32 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {error ? <ErrorBanner message={error} /> : null}
-
-        {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
-        <View style={styles.stepTitleContainer}>
-          <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
-            تعیین دسترسی‌ها
-          </AppText>
-          <Spacer size={8} />
-          <WizardProgressBar currentStep={2} />
-        </View>
-
-        <Spacer size={20} />
-
-        {/* Companion Summary Bar */}
-        <Card style={styles.companionSummaryCard}>
-          <View style={styles.summaryRow}>
-            <Pressable
-              onPress={() => setStep(1)}
-              style={styles.editStepBtn}
-              accessibilityLabel="تغییر مشخصات همراه"
-            >
-              <AppText variant="captionSm" color="primary" weight="bold">
-                تغییر
-              </AppText>
-              <AppIcon name="Edit" size={14} color={theme.colors.action.primary} />
-            </Pressable>
-
-            <View style={styles.summaryIdentity}>
-              <View style={styles.summaryTextCol}>
-                <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
-                  دعوت برای: {effectiveDisplayName}
-                </AppText>
-                {selectedRel ? (
-                  <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
-                    نسبت: {selectedRel.label}
+                  {/* Right Side: Title (RTL) */}
+                  <AppText
+                    variant="bodyMd"
+                    weight={isSelected ? "bold" : "regular"}
+                    color={isSelected ? "primary" : "secondary"}
+                    style={styles.sheetOptionLabel}
+                  >
+                    {opt.label}
                   </AppText>
+                </Pressable>
+
+                {/* If Custom Role selected, show text input smoothly */}
+                {opt.isCustom && isSelected ? (
+                  <View style={styles.customInputContainer}>
+                    <TextInput
+                      value={customRoleInput}
+                      onChangeText={setCustomRoleInput}
+                      placeholder="عنوان نقش مورد نظر را بنویسید (مثال: پرستار شب، همسایه)"
+                      placeholderTextColor={theme.colors.text.tertiary}
+                      autoFocus
+                      textAlign="right"
+                      style={[
+                        styles.customTextInput,
+                        {
+                          color: theme.colors.text.primary,
+                          borderColor: theme.colors.action.primary,
+                          fontFamily: theme.typography.fontFamily.persian,
+                        },
+                      ]}
+                    />
+                  </View>
                 ) : null}
               </View>
-              <View style={styles.summaryAvatar}>
-                <AppIcon
-                  name={selectedRel?.icon || "User"}
-                  size={20}
-                  color={theme.colors.action.primary}
-                />
-              </View>
-            </View>
-          </View>
-        </Card>
-
-        <Spacer size={16} />
-
-        {/* 4 Clarity Principles Banner */}
-        <View style={styles.clarityCard}>
-          <AppText variant="labelMd" weight="bold" color="primary" style={styles.rightAlign}>
-            راهنمای انتخاب دسترسی‌ها
-          </AppText>
-          <Spacer size={8} />
-          <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-            • <AppText variant="captionMd" weight="bold">مشاهده:</AppText> همراه فقط می‌تواند داده‌ها را ببیند.
-          </AppText>
-          <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-            • <AppText variant="captionMd" weight="bold">ثبت:</AppText> همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
-          </AppText>
-          <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-            • <AppText variant="captionMd" weight="bold">مدیریت:</AppText> همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
-          </AppText>
+            );
+          })}
         </View>
-
-        <Spacer size={20} />
-
-        {/* Categorized Human-Friendly Permission Checklist */}
-        <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
-          انتخاب دسترسی‌های مجاز
-        </AppText>
-        <Spacer size={4} />
-        <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-          موارد مورد نظر را علامت بزنید (عنوان و توضیحات در سمت راست، گزینه‌ها در سمت چپ).
-        </AppText>
-        <Spacer size={12} />
-
-        <PermissionChecklist
-          selected={permissions}
-          onChange={setPermissions}
-          disabled={createRequest.isPending}
-        />
-
-        <Spacer size={24} />
-
-        {/* Validity Duration Selector (Without "بدون انقضا") */}
-        <View style={styles.durationSection}>
-          <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
-            مدت اعتبار این اتصال
-          </AppText>
-          <Spacer size={4} />
-          <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-            پس از پایان این مدت، دسترسی به‌طور خودکار قطع می‌شود مگر آنکه تمدید کنید.
-          </AppText>
-          <Spacer size={12} />
-
-          <View style={styles.durationRow}>
-            {DURATION_OPTIONS.map((o) => {
-              const isSelected = durationDays === o.days;
-              return (
-                <Pressable
-                  key={o.days}
-                  style={[
-                    styles.durationChip,
-                    isSelected && styles.durationChipActive,
-                  ]}
-                  onPress={() => setDurationDays(o.days)}
-                  accessibilityRole="button"
-                  accessibilityLabel={o.label}
-                  accessibilityState={{ selected: isSelected }}
-                >
-                  <AppText
-                    variant="bodySm"
-                    weight={isSelected ? "bold" : "regular"}
-                    color={isSelected ? "inverse" : "primary"}
-                  >
-                    {o.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <Spacer size={20} />
-
-        {/* Revocation Guarantee Box */}
-        <View style={styles.revocationNotice}>
-          <AppIcon name="Lock" size={16} color={theme.colors.action.primary} />
-          <AppText variant="captionMd" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-            حق لغو همیشگی: شما در هر زمان می‌توانید از بخش مدیریت شبکه مراقبت، هر یک از این دسترسی‌ها را تغییر داده یا ارتباط را فوراً لغو کنید.
-          </AppText>
-        </View>
-
-        <Spacer size={24} />
-
-        {/* Step 2 CTA with Safe Area Bottom Inset */}
-        <Button
-          title={createRequest.isPending ? "در حال ایجاد دعوت‌نامه..." : "ایجاد کد و دعوت‌نامه"}
-          onPress={handleCreate}
-          loading={createRequest.isPending}
-          disabled={createRequest.isPending}
-          fullWidth
-          size="lg"
-        />
-      </ScrollView>
+      </Sheet>
     </Screen>
   );
 }
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
-    content: {
+    mainFlexContainer: {
+      flex: 1,
+    },
+    stepContainer: {
+      flex: 1,
+    },
+    scrollContent: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.xl,
     },
-    stepTitleContainer: {
-      alignItems: "flex-end",
+    stepHeaderCenter: {
+      alignItems: "center",
+      justifyContent: "center",
+      width: "100%",
+    },
+    centerTitle: {
+      textAlign: "center",
       width: "100%",
     },
     rightAlign: {
       textAlign: "right",
       width: "100%",
     },
-    pickerFieldContainer: {
+    roleTriggerSection: {
       width: "100%",
+      alignItems: "flex-end",
     },
-    pickerRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      height: 52,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.surface,
-    },
-    pickerValueSide: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    pickerLabelSide: {
+    textOnlyTrigger: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: 6,
+      paddingVertical: 6,
+    },
+    selectedRoleDisplay: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
     },
     singleLineNotice: {
       flexDirection: "row-reverse",
@@ -560,48 +695,74 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
       textAlign: "right",
     },
+    bottomFooter: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      backgroundColor: theme.colors.background.primary,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+    },
     sheetContent: {
-      paddingBottom: theme.spacing.lg,
-      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
     sheetOptionRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 12,
+      paddingVertical: 14,
       paddingHorizontal: theme.spacing.md,
       borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.surface,
+      backgroundColor: theme.colors.background.secondary,
     },
     sheetOptionRowSelected: {
       backgroundColor: theme.colors.action.primarySoft,
+      borderWidth: 1,
+      borderColor: theme.colors.action.primary,
     },
-    sheetCheckmarkSide: {
-      width: 24,
+    sheetOptionLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    sheetCheckmarkCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.action.primary,
       alignItems: "center",
       justifyContent: "center",
     },
-    sheetOptionRight: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 10,
-    },
-    sheetOptionIcon: {
+    sheetOptionIconBox: {
       width: 32,
       height: 32,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.secondary,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
       alignItems: "center",
       justifyContent: "center",
     },
-    sheetOptionIconActive: {
-      backgroundColor: theme.colors.action.primarySoft,
+    sheetOptionIconBoxActive: {
+      backgroundColor: "#FFFFFF",
     },
-    sheetClearRow: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: theme.spacing.md,
+    sheetOptionLabel: {
+      textAlign: "right",
+      flex: 1,
+    },
+    customInputContainer: {
       marginTop: theme.spacing.xs,
+      marginBottom: theme.spacing.sm,
+    },
+    customTextInput: {
+      height: 48,
+      borderWidth: 1.5,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: 14,
+      fontSize: 14,
+      backgroundColor: theme.colors.background.surface,
+    },
+    sheetFooterContainer: {
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.md,
     },
     companionSummaryCard: {
       padding: theme.spacing.md,

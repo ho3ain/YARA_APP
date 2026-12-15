@@ -125,6 +125,34 @@ describe("ConnectionPermissionsScreen", () => {
     });
   });
 
+  it("allows selecting custom role, typing title, and confirming", async () => {
+    renderScreen();
+
+    // Open Role Picker Sheet
+    fireEvent.press(screen.getByText("انتخاب کنید (اختیاری)"));
+
+    await waitFor(() => {
+      expect(screen.getByText("سایر / نقش دلخواه")).toBeTruthy();
+    });
+
+    fireEvent.press(screen.getByText("سایر / نقش دلخواه"));
+
+    // Custom role input appears
+    const customInput = await screen.findByPlaceholderText(
+      "عنوان نقش مورد نظر را بنویسید (مثال: پرستار شب، همسایه)",
+    );
+    fireEvent.changeText(customInput, "پرستار شب");
+
+    // Press confirm button
+    const confirmBtn = screen.getByText("تأیید نسبت");
+    fireEvent.press(confirmBtn);
+
+    // Screen now shows custom role
+    await waitFor(() => {
+      expect(screen.getByText("پرستار شب")).toBeTruthy();
+    });
+  });
+
   it("Step 2 does NOT have 'بدون انقضا' (only finite duration options: 30, 90, 180, 365 days)", async () => {
     renderScreen();
 
