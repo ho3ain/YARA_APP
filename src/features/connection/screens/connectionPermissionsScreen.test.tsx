@@ -240,6 +240,21 @@ describe("ConnectionPermissionsScreen", () => {
     });
   });
 
+  it("Step 2 disables the submit button when no permissions are selected", async () => {
+    renderScreen();
+
+    fireEvent.press(screen.getByText("ادامه"));
+    await waitFor(() => expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy());
+
+    // Deselect default permissions (VIEW_MEDICATIONS & VIEW_MEASUREMENTS)
+    fireEvent.press(screen.getByLabelText("مشاهده داروها"));
+    fireEvent.press(screen.getByLabelText("مشاهده اندازه‌گیری‌ها"));
+
+    // Button should now be disabled
+    const submitBtn = screen.getByLabelText("ایجاد کد و دعوت‌نامه");
+    expect(submitBtn.props.accessibilityState.disabled).toBe(true);
+  });
+
   it("allows navigating back from Step 2 to Step 1", async () => {
     renderScreen();
 

@@ -42,6 +42,7 @@ import {
   type ConnectionPermission,
 } from "../constants/connectionTypes";
 import { toPersianDigits } from "@/src/utils/digits";
+import { haptics } from "@/src/lib/haptics";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
@@ -595,7 +596,7 @@ export function ConnectionPermissionsScreen() {
                 title={createRequest.isPending ? "در حال ایجاد دعوت‌نامه..." : "ایجاد کد و دعوت‌نامه"}
                 onPress={handleCreate}
                 loading={createRequest.isPending}
-                disabled={createRequest.isPending}
+                disabled={createRequest.isPending || permissions.length === 0}
                 fullWidth
                 size="lg"
               />
