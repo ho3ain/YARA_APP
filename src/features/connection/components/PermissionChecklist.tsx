@@ -16,14 +16,13 @@
  * - Receive (اعلان): Bell icon
  *
  * Features:
- * - Collapsible category cards with selected count badge and smooth layout animation.
+ * - Collapsible category cards with selected count badge ("X مورد") and smooth layout animation.
  * - RTL layout: Capability icon & text info on right, Checkbox on left.
- * - Smooth spring & press selection animation with tactile haptic feedback.
+ * - Ultra-responsive, zero-lag memoized permission rows with tactile haptic feedback.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  Animated,
   LayoutAnimation,
   Pressable,
   StyleSheet,
@@ -335,58 +334,28 @@ type Props = {
 };
 
 /**
- * AnimatedPermissionRow — Smooth interactive permission row with spring animation,
- * capability icon on right, and checkbox on left.
+ * Memoized, zero-latency PermissionRow component.
+ * Renders instantly without blocking or re-computing styles across unaffected rows.
  */
-function AnimatedPermissionRow({
+const PermissionRow = React.memo(function PermissionRow({
   permission,
   isSelected,
   onToggle,
   disabled,
   readOnly,
   isFirst,
+  theme,
+  styles,
 }: {
   permission: PermissionItemConfig;
   isSelected: boolean;
-  onToggle: () => void;
+  onToggle: (id: ConnectionPermission) => void;
   disabled?: boolean;
   readOnly?: boolean;
   isFirst?: boolean;
+  theme: ReturnType<typeof useAppTheme>;
+  styles: ReturnType<typeof makeStyles>;
 }) {
-  const theme = useAppTheme();
-  const styles = makeStyles(theme);
-
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const checkAnim = useRef(new Animated.Value(isSelected ? 1 : 0.85)).current;
-
-  useEffect(() => {
-    Animated.spring(checkAnim, {
-      toValue: isSelected ? 1 : 0.85,
-      friction: 6,
-      tension: 100,
-      useNativeDriver: true,
-    }).start();
-  }, [isSelected, checkAnim]);
-
-  const handlePressIn = () => {
-    if (disabled || readOnly) return;
-    Animated.timing(scaleAnim, {
-      toValue: 0.98,
-      duration: 70,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    if (disabled || readOnly) return;
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 120,
-      useNativeDriver: true,
-    }).start();
-  };
-
   const capConfig = CAPABILITY_CONFIG[permission.capability] || CAPABILITY_CONFIG.view;
 
   // Icon styling per capability
@@ -438,60 +407,56 @@ function AnimatedPermissionRow({
   }
 
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-      <Pressable
-        style={[
-          styles.row,
-          !isFirst && styles.borderTop,
-          isSelected && styles.rowSelected,
-        ]}
-        onPress={() => {
-          haptics.selection();
-          onToggle();
-        }}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: isSelected, disabled: !!disabled }}
-        accessibilityLabel={permission.label}
-      >
-        {/* Right Side (RTL Start): Capability Icon + Title & Description */}
-        <View style={styles.itemContentRight}>
-          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
-            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
-          </View>
-          <View style={styles.textContent}>
-            <AppText
-              variant="bodyMd"
-              weight={isSelected ? "bold" : "medium"}
-              color="primary"
-              style={styles.rightAlign}
-            >
-              {permission.label}
-            </AppText>
-            <AppText variant="captionSm" color="secondary" style={styles.descText}>
-              {permission.description}
-            </AppText>
-          </View>
+    <Pressable
+      style={({ pressed }) => [
+        styles.row,
+        !isFirst && styles.borderTop,
+        isSelected && styles.rowSelected,
+        pressed && !disabled && { opacity: 0.8 },
+      ]}
+      onPress={() => {
+        haptics.selection();
+        onToggle(permission.id);
+      }}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: isSelected, disabled: !!disabled }}
+      accessibilityLabel={permission.label}
+    >
+      {/* Right Side (RTL Start): Capability Icon + Title & Description */}
+      <View style={styles.itemContentRight}>
+        <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
+          <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
         </View>
+        <View style={styles.textContent}>
+          <AppText
+            variant="bodyMd"
+            weight={isSelected ? "bold" : "medium"}
+            color="primary"
+            style={styles.rightAlign}
+          >
+            {permission.label}
+          </AppText>
+          <AppText variant="captionSm" color="secondary" style={styles.descText}>
+            {permission.description}
+          </AppText>
+        </View>
+      </View>
 
-        {/* Left Side (RTL End): Checkbox */}
-        <Animated.View
-          style={[
-            styles.checkbox,
-            isSelected && styles.checkboxSelected,
-            disabled && styles.checkboxDisabled,
-            { transform: [{ scale: checkAnim }] },
-          ]}
-        >
-          {isSelected ? (
-            <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
-          ) : null}
-        </Animated.View>
-      </Pressable>
-    </Animated.View>
+      {/* Left Side (RTL End): Checkbox */}
+      <View
+        style={[
+          styles.checkbox,
+          isSelected && styles.checkboxSelected,
+          disabled && styles.checkboxDisabled,
+        ]}
+      >
+        {isSelected ? (
+          <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
+        ) : null}
+      </View>
+    </Pressable>
   );
-}
+});
 
 export function PermissionChecklist({
   selected,
@@ -560,7 +525,7 @@ export function PermissionChecklist({
             key={group.id}
             style={[styles.groupCard, groupIdx > 0 && styles.groupSpacing]}
           >
-            {/* Collapsible Category Header — Icon & Title only on Right, Count Badge & Chevron on Left */}
+            {/* Collapsible Category Header — Icon & Title only on Right, Count Badge ("X مورد") & Chevron on Left */}
             <Pressable
               style={({ pressed }) => [
                 styles.groupHeaderPressable,
@@ -569,7 +534,7 @@ export function PermissionChecklist({
               ]}
               onPress={() => !readOnly && toggleGroupCollapse(group.id)}
               accessibilityRole={readOnly ? "none" : "button"}
-              accessibilityLabel={`${group.title}، ${toPersianDigits(selectedCountInGroup)} از ${toPersianDigits(group.permissions.length)} انتخاب شده`}
+              accessibilityLabel={`${group.title}، ${toPersianDigits(selectedCountInGroup)} مورد انتخاب شده`}
               accessibilityState={{ expanded: isExpanded }}
             >
               {/* Right Side (RTL Start): Category Icon & Title */}
@@ -613,7 +578,7 @@ export function PermissionChecklist({
                       weight={selectedCountInGroup > 0 ? "bold" : "regular"}
                       color={selectedCountInGroup > 0 ? "primary" : "secondary"}
                     >
-                      {toPersianDigits(selectedCountInGroup)} از {toPersianDigits(group.permissions.length)}
+                      {toPersianDigits(selectedCountInGroup)} مورد
                     </AppText>
                   </View>
                 ) : null}
@@ -632,14 +597,16 @@ export function PermissionChecklist({
             {isExpanded ? (
               <View style={styles.itemsList}>
                 {group.permissions.map((p, itemIdx) => (
-                  <AnimatedPermissionRow
+                  <PermissionRow
                     key={p.id}
                     permission={p}
                     isSelected={selectedSet.has(p.id)}
-                    onToggle={() => togglePermission(p.id)}
+                    onToggle={togglePermission}
                     disabled={disabled}
                     readOnly={readOnly}
                     isFirst={itemIdx === 0}
+                    theme={theme}
+                    styles={styles}
                   />
                 ))}
               </View>

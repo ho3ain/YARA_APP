@@ -432,21 +432,14 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={16} />
 
-              {/* Borderless & Backgroundless Guide / Legend with Icons */}
+              {/* Borderless & Backgroundless Indented Guide with Distinctly Colored Icons */}
               <View style={styles.guideContainer}>
                 {/* 1. View / مشاهده */}
                 <View style={styles.guideRow}>
-                  <View
-                    style={[
-                      styles.guideIconBox,
-                      { backgroundColor: theme.colors.action.primarySoft },
-                    ]}
-                  >
-                    <AppIcon name="Eye" size={16} color={theme.colors.action.primary} />
-                  </View>
+                  <AppIcon name="Eye" size={20} color={theme.colors.action.primary} />
                   <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
+                    <AppText variant="bodySm" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="bodySm" weight="bold" color="primary">
                         مشاهده:{" "}
                       </AppText>
                       همراه فقط می‌تواند داده‌ها و گزارش‌ها را ببیند.
@@ -456,22 +449,15 @@ export function ConnectionPermissionsScreen() {
 
                 {/* 2. Log / ثبت */}
                 <View style={styles.guideRow}>
-                  <View
-                    style={[
-                      styles.guideIconBox,
-                      { backgroundColor: theme.colors.status.successSoft },
-                    ]}
-                  >
-                    <AppIcon
-                      name="Plus"
-                      size={16}
-                      color={theme.colors.status.success}
-                      strokeWidth={2.5}
-                    />
-                  </View>
+                  <AppIcon
+                    name="Plus"
+                    size={20}
+                    color={theme.colors.status.success}
+                    strokeWidth={2.5}
+                  />
                   <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
+                    <AppText variant="bodySm" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="bodySm" weight="bold" color="success">
                         ثبت:{" "}
                       </AppText>
                       همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
@@ -481,21 +467,15 @@ export function ConnectionPermissionsScreen() {
 
                 {/* 3. Manage / مدیریت */}
                 <View style={styles.guideRow}>
-                  <View
-                    style={[
-                      styles.guideIconBox,
-                      { backgroundColor: theme.colors.action.primarySoft },
-                    ]}
-                  >
-                    <AppIcon
-                      name="Sliders"
-                      size={16}
-                      color={theme.colors.action.primaryDark}
-                    />
-                  </View>
+                  <AppIcon
+                    name="Sliders"
+                    size={20}
+                    color={theme.colors.action.primaryDark}
+                    strokeWidth={2.2}
+                  />
                   <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
+                    <AppText variant="bodySm" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="bodySm" weight="bold" color="primary">
                         مدیریت:{" "}
                       </AppText>
                       همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
@@ -504,16 +484,19 @@ export function ConnectionPermissionsScreen() {
                 </View>
               </View>
 
-              <Spacer size={20} />
+              <Spacer size={28} />
 
-              {/* Categorized Human-Friendly Permission Checklist */}
-              <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
+              {/* Centered Small Title with Top Margin */}
+              <AppText
+                variant="labelLg"
+                weight="bold"
+                color="primary"
+                align="center"
+                style={styles.centerTitle}
+              >
                 انتخاب دسترسی‌های مجاز
               </AppText>
-              <Spacer size={4} />
-              <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                موارد مورد نظر را علامت بزنید (عنوان و توضیحات در سمت راست، گزینه‌ها در سمت چپ).
-              </AppText>
+
               <Spacer size={12} />
 
               <PermissionChecklist
@@ -877,20 +860,15 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border.secondary,
     },
     guideContainer: {
-      gap: 10,
-      paddingVertical: 2,
+      gap: 12,
+      paddingVertical: theme.spacing.xs,
+      paddingRight: theme.spacing.md,
+      paddingLeft: theme.spacing.xs,
     },
     guideRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    guideIconBox: {
-      width: 28,
-      height: 28,
-      borderRadius: theme.radius.sm,
-      alignItems: "center",
-      justifyContent: "center",
+      gap: 12,
     },
     guideTextCol: {
       flex: 1,
