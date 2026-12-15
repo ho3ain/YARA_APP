@@ -181,9 +181,9 @@ describe("ConnectionPermissionsScreen", () => {
 
     await waitFor(() => expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy());
 
-    // Toggle a permission
-    const vitalsCheck = screen.getByLabelText("مشاهده اندازه‌گیری‌ها");
-    fireEvent.press(vitalsCheck);
+    // Toggle a permission (add LOG_MEASUREMENTS)
+    const logVitalsCheck = screen.getByLabelText("ثبت اندازه‌گیری");
+    fireEvent.press(logVitalsCheck);
 
     const submitBtn = screen.getByText("ایجاد کد و دعوت‌نامه");
     fireEvent.press(submitBtn);
@@ -194,7 +194,11 @@ describe("ConnectionPermissionsScreen", () => {
           connection_type: "caregiver",
           target_type: "patient",
           duration_days: 90,
-          requested_permissions: expect.arrayContaining(["VIEW_MEDICATIONS", "VIEW_MEASUREMENTS"]),
+          requested_permissions: expect.arrayContaining([
+            "VIEW_MEDICATIONS",
+            "VIEW_MEASUREMENTS",
+            "LOG_MEASUREMENTS",
+          ]),
         }),
       );
       expect(mockReplace).toHaveBeenCalledWith(

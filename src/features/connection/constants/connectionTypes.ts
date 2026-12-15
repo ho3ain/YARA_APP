@@ -146,7 +146,7 @@ export type RequesterIdentity = {
 // ============== Defaults ==============
 export const DEFAULT_CONNECTION_PERMISSIONS: ConnectionPermission[] = [
   "VIEW_MEDICATIONS",
-  "VIEW_REMINDERS",
+  "VIEW_MEASUREMENTS",
 ];
 
 export const CONNECTION_CODE_TTL_SECONDS = 10 * 60; // 10 minutes

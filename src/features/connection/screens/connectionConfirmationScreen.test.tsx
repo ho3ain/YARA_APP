@@ -63,7 +63,7 @@ const LOOKUP_OK = {
     id: "req-9",
     connection_type: "caregiver",
     target_type: "patient",
-    requested_permissions: ["VIEW_MEDICATIONS", "VIEW_REMINDERS"],
+    requested_permissions: ["VIEW_MEDICATIONS", "RECEIVE_REMINDERS"],
     expires_at: "2026-09-09T12:00:00Z",
     status: "pending",
   },
@@ -99,7 +99,7 @@ describe("ConnectionConfirmationScreen", () => {
     // Exactly the requested accesses — nothing more, nothing editable.
     expect(screen.getByText("دسترسی‌های درخواست‌شده")).toBeTruthy();
     expect(screen.getByText("مشاهده داروها")).toBeTruthy();
-    expect(screen.getByText("مشاهده یادآورها")).toBeTruthy();
+    expect(screen.getByText("دریافت یادآورها")).toBeTruthy();
     expect(screen.queryByText("مشاهده اندازه‌گیری‌ها")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });

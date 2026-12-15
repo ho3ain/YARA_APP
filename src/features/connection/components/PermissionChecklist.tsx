@@ -244,18 +244,6 @@ export const PERMISSION_GROUPS_CONFIG: PermissionCategoryGroup[] = [
         capability: "receive",
       },
       {
-        id: "VIEW_REMINDERS",
-        label: "مشاهده یادآورها",
-        description: "مشاهده فهرست و زمان‌بندی یادآورهای بیمار",
-        capability: "view",
-      },
-      {
-        id: "EDIT_REMINDERS",
-        label: "ویرایش یادآورها",
-        description: "امکان اصلاح ساعت و وضعیت یادآورهای فعال",
-        capability: "manage",
-      },
-      {
         id: "MANAGE_REMINDERS",
         label: "مدیریت یادآورها",
         description: "امکان افزودن و پیکربندی یادآورهای هوشمند جدید",
@@ -298,12 +286,6 @@ export const PERMISSION_GROUPS_CONFIG: PermissionCategoryGroup[] = [
         label: "مدیریت همراهان",
         description: "مشاهده سایر اعضای شبکه مراقبت و هماهنگی‌ها",
         capability: "manage",
-      },
-      {
-        id: "VIEW_PRESCRIPTIONS",
-        label: "مشاهده نسخه‌ها",
-        description: "مشاهده تصاویر و مشخصات نسخه‌های ثبت‌شده",
-        capability: "view",
       },
     ],
   },
