@@ -73,11 +73,10 @@ export const RELATIONSHIP_OPTIONS: RelationshipOption[] = [
   { id: "custom", label: "سایر / نقش دلخواه", icon: "Edit3", isCustom: true },
 ];
 
-export const DURATION_OPTIONS: { days: number; label: string }[] = [
-  { days: 30, label: "۳۰ روز" },
-  { days: 90, label: "۹۰ روز (پیش‌فرض)" },
-  { days: 180, label: "۱۸۰ روز (۶ ماه)" },
-  { days: 365, label: "یک سال" },
+export const DURATION_OPTIONS: { days: number; label: string; sublabel?: string }[] = [
+  { days: 30, label: "۳۰ روز", sublabel: "یک ماه" },
+  { days: 60, label: "۶۰ روز", sublabel: "دو ماه" },
+  { days: 90, label: "۹۰ روز", sublabel: "پیش‌فرض" },
 ];
 
 export function ConnectionPermissionsScreen() {
@@ -507,60 +506,91 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={24} />
 
-              {/* Validity Duration Selector */}
+              {/* Modern Segmented Duration Card */}
               <View style={styles.durationSection}>
-                <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
-                  مدت اعتبار این اتصال
-                </AppText>
-                <Spacer size={4} />
-                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                  پس از پایان این مدت، دسترسی به‌طور خودکار قطع می‌شود مگر آنکه تمدید کنید.
-                </AppText>
-                <Spacer size={12} />
+                <View style={styles.durationHeaderRow}>
+                  <View style={styles.durationTitleGroup}>
+                    <View style={styles.durationIconBox}>
+                      <AppIcon name="Calendar" size={18} color={theme.colors.action.primary} />
+                    </View>
+                    <View style={styles.durationTitleTextGroup}>
+                      <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
+                        مدت اعتبار این اتصال
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
+                        پس از پایان این بازه، دسترسی به‌طور خودکار قطع می‌شود.
+                      </AppText>
+                    </View>
+                  </View>
+                </View>
 
-                <View style={styles.durationRow}>
+                <Spacer size={14} />
+
+                {/* 3 Modern Equal-Width Segmented Cards */}
+                <View style={styles.durationSegmentedRow}>
                   {DURATION_OPTIONS.map((o) => {
                     const isSelected = durationDays === o.days;
                     return (
                       <Pressable
                         key={o.days}
-                        style={[
-                          styles.durationChip,
-                          isSelected && styles.durationChipActive,
+                        style={({ pressed }) => [
+                          styles.durationCard,
+                          isSelected && styles.durationCardActive,
+                          pressed && { opacity: 0.85 },
                         ]}
-                        onPress={() => setDurationDays(o.days)}
+                        onPress={() => {
+                          haptics.selection();
+                          setDurationDays(o.days);
+                        }}
                         accessibilityRole="button"
-                        accessibilityLabel={o.label}
+                        accessibilityLabel={`${o.label}${o.sublabel ? `، ${o.sublabel}` : ""}`}
                         accessibilityState={{ selected: isSelected }}
                       >
                         <AppText
-                          variant="bodySm"
-                          weight={isSelected ? "bold" : "regular"}
-                          color={isSelected ? "inverse" : "primary"}
+                          variant="bodyMd"
+                          weight="bold"
+                          color={isSelected ? "primary" : "secondary"}
+                          align="center"
                         >
                           {o.label}
                         </AppText>
+                        {o.sublabel ? (
+                          <AppText
+                            variant="captionSm"
+                            weight={isSelected ? "bold" : "regular"}
+                            color={isSelected ? "primary" : "tertiary"}
+                            align="center"
+                            style={styles.durationSublabel}
+                          >
+                            {o.sublabel}
+                          </AppText>
+                        ) : null}
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
 
-              <Spacer size={20} />
-
-              {/* Revocation Guarantee Box */}
-              <View style={styles.revocationNotice}>
-                <AppIcon name="Lock" size={16} color={theme.colors.action.primary} />
-                <AppText variant="captionMd" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                  حق لغو همیشگی: شما در هر زمان می‌توانید از بخش مدیریت شبکه مراقبت، هر یک از این دسترسی‌ها را تغییر داده یا ارتباط را فوراً لغو کنید.
-                </AppText>
-              </View>
-
               <Spacer size={24} />
             </ScrollView>
 
-            {/* Pinned Bottom Button: "ایجاد کد و دعوت‌نامه" */}
+            {/* Pinned Bottom Footer with Revocation Notice + Action Button */}
             <View style={[styles.bottomFooter, { paddingBottom: bottomPadding + 8 }]}>
+              {/* Revocation Guarantee Notice directly above the CTA button */}
+              <View style={styles.singleLineNotice}>
+                <AppIcon name="ShieldCheck" size={16} color={theme.colors.action.primary} />
+                <AppText
+                  variant="captionSm"
+                  color="secondary"
+                  numberOfLines={2}
+                  style={styles.singleLineNoticeText}
+                >
+                  حق لغو همیشگی: شما در هر زمان می‌توانید این دسترسی‌ها را تغییر داده یا ارتباط را فوراً لغو کنید.
+                </AppText>
+              </View>
+
+              <Spacer size={12} />
+
               <Button
                 title={createRequest.isPending ? "در حال ایجاد دعوت‌نامه..." : "ایجاد کد و دعوت‌نامه"}
                 onPress={handleCreate}
@@ -880,29 +910,51 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
-    durationRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: theme.spacing.sm,
-    },
-    durationChip: {
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      backgroundColor: theme.colors.background.surface,
-    },
-    durationChipActive: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    revocationNotice: {
+    durationHeaderRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
-      padding: theme.spacing.md,
-      backgroundColor: theme.colors.background.secondary,
+      justifyContent: "space-between",
+    },
+    durationTitleGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      flex: 1,
+    },
+    durationIconBox: {
+      width: 36,
+      height: 36,
       borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    durationTitleTextGroup: {
+      flex: 1,
+      alignItems: "flex-end",
+    },
+    durationSegmentedRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    durationCard: {
+      flex: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 4,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    durationCardActive: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.action.primary,
+      borderWidth: 1.5,
+    },
+    durationSublabel: {
+      marginTop: 2,
     },
   });

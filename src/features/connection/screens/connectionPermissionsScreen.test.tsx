@@ -157,7 +157,7 @@ describe("ConnectionPermissionsScreen", () => {
     });
   });
 
-  it("Step 2 does NOT have 'بدون انقضا' (only finite duration options: 30, 90, 180, 365 days)", async () => {
+  it("Step 2 renders professional finite duration options: 30, 60, and 90 days without 'بدون انقضا'", async () => {
     renderScreen();
 
     fireEvent.press(screen.getByText("ادامه"));
@@ -166,9 +166,9 @@ describe("ConnectionPermissionsScreen", () => {
       expect(screen.getByText("مدت اعتبار این اتصال")).toBeTruthy();
       expect(screen.queryByText("بدون انقضا")).toBeNull();
       expect(screen.getByText("۳۰ روز")).toBeTruthy();
-      expect(screen.getByText("۹۰ روز (پیش‌فرض)")).toBeTruthy();
-      expect(screen.getByText("۱۸۰ روز (۶ ماه)")).toBeTruthy();
-      expect(screen.getByText("یک سال")).toBeTruthy();
+      expect(screen.getByText("۶۰ روز")).toBeTruthy();
+      expect(screen.getByText("۹۰ روز")).toBeTruthy();
+      expect(screen.getByText("پیش‌فرض")).toBeTruthy();
     });
   });
 
