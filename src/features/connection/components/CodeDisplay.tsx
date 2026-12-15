@@ -1,7 +1,7 @@
 /**
  * CodeDisplay — Phase 2 v3.
  *
- * Displays a 6-digit code in 6 separate boxes (RTL-aware).
+ * Displays a 6-digit code in 6 separate, perfectly responsive boxes (RTL-aware).
  */
 
 import React from "react";
@@ -24,8 +24,10 @@ export function CodeDisplay({ code, size = "md" }: Props) {
       {digits.map((digit, idx) => (
         <View key={idx} style={styles.box}>
           <AppText
-            variant={size === "lg" ? "displayMd" : "headingLg"}
+            variant={size === "lg" ? "headingLg" : "headingMd"}
+            weight="bold"
             align="center"
+            style={styles.digitText}
           >
             {digit}
           </AppText>
@@ -41,16 +43,23 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>, size: "sm" | "md" | "
       flexDirection: "row-reverse",
       justifyContent: "center",
       alignItems: "center",
-      gap: theme.spacing[8],
+      gap: size === "lg" ? 6 : 4,
+      width: "100%",
+      maxWidth: 320,
     },
     box: {
-      minWidth: size === "lg" ? 56 : size === "md" ? 48 : 40,
-      minHeight: size === "lg" ? 72 : size === "md" ? 60 : 52,
+      flex: 1,
+      maxWidth: size === "lg" ? 46 : size === "md" ? 40 : 34,
+      height: size === "lg" ? 58 : size === "md" ? 50 : 44,
       borderWidth: 1.5,
       borderColor: theme.colors.border.primary,
       borderRadius: theme.radius.md,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: theme.colors.background.surface,
+    },
+    digitText: {
+      fontSize: size === "lg" ? 22 : size === "md" ? 18 : 16,
+      textAlign: "center",
     },
   });

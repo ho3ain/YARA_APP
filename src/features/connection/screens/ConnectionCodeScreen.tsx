@@ -251,40 +251,58 @@ export function ConnectionCodeScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
 
-        {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
+        {/* Top Step Title (Centered) & LTR 3-Step ProgressBar */}
         <View style={styles.stepTitleContainer}>
-          <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
+          <AppText
+            variant="headingMd"
+            color="primary"
+            align="center"
+            style={styles.centerTitle}
+          >
             صدور کد و دعوت‌نامه
           </AppText>
           <Spacer size={8} />
           <WizardProgressBar currentStep={3} />
         </View>
 
-        <Spacer size={20} />
+        <Spacer size={16} />
 
-        {/* Status & Intro */}
-        <View style={styles.statusSection}>
-          <View style={styles.statusBadge}>
-            <AppText variant="captionSm" color="primary" weight="bold">
-              {connectionStateLabel("pending")}
-            </AppText>
+        {/* 100% Full-Width Elevated Status Banner with White Text & Generous Height */}
+        <View style={styles.statusBannerCard}>
+          <View style={styles.statusBannerRow}>
+            <View style={styles.statusIconCircle}>
+              <AppIcon name="Clock" size={20} color="#FFFFFF" strokeWidth={2.2} />
+            </View>
+            <View style={styles.statusBannerTextCol}>
+              <AppText variant="bodyMd" weight="bold" color="inverse" style={styles.rightAlign}>
+                در انتظار اتصال و تأیید همراه
+              </AppText>
+              <AppText variant="captionSm" color="inverse" style={styles.statusSubtext}>
+                {alias ? `برای اتصال به ${alias}، ` : ""}کد ۶ رقمی یا بارکد زیر را ارسال کنید.
+              </AppText>
+            </View>
           </View>
-          <Spacer size={8} />
-          <AppText variant="headingSm" align="center" color="primary">
-            دعوت‌نامه آماده اشتراک‌گذاری است
-          </AppText>
-          <Spacer size={4} />
-          <AppText variant="bodyMd" color="secondary" align="center">
-            {alias ? `برای اتصال به ${alias}، ` : ""}این کد ۶ رقمی یا تصویر QR را در اختیار فرد مورد نظر قرار دهید.
-          </AppText>
         </View>
+
+        <Spacer size={16} />
+
+        {/* Primary Share Action at the Top */}
+        <Button
+          title="اشتراک‌گذاری کد و دعوت‌نامه"
+          onPress={handleShare}
+          variant="primary"
+          leftIcon="Share"
+          fullWidth
+          size="lg"
+          accessibilityHint="کد و راهنما از طریق پیام‌رسان‌های دستگاه ارسال می‌شود"
+        />
 
         <Spacer size={16} />
 
         {/* Live Countdown */}
         <CountdownTimer expiresAt={expiresAt} />
 
-        <Spacer size={24} />
+        <Spacer size={20} />
 
         {/* Code Card */}
         <Card style={styles.codeCard}>
@@ -308,7 +326,7 @@ export function ConnectionCodeScreen() {
           </View>
         </Card>
 
-        <Spacer size={24} />
+        <Spacer size={20} />
 
         {/* QR Code Card */}
         <Card style={styles.qrCard}>
@@ -316,14 +334,14 @@ export function ConnectionCodeScreen() {
             یا اسکن بارکد تصویری (QR)
           </AppText>
           <Spacer size={12} />
-          <QRCodeView value={qrRef} size={200} />
+          <QRCodeView value={qrRef} size={190} />
           <Spacer size={8} />
           <AppText variant="captionSm" color="tertiary" align="center">
             همراه شما می‌تواند با دوربین داخل برنامه یارا این بارکد را اسکن کند.
           </AppText>
         </Card>
 
-        <Spacer size={24} />
+        <Spacer size={20} />
 
         {/* Step-by-Step Invitee Guide Card */}
         <Card style={styles.guideCard}>
@@ -364,20 +382,10 @@ export function ConnectionCodeScreen() {
           </View>
         </Card>
 
-        <Spacer size={24} />
+        <Spacer size={20} />
 
-        {/* Action Buttons */}
+        {/* Bottom Actions */}
         <View style={styles.actions}>
-          <Button
-            title="اشتراک‌گذاری کد و دعوت‌نامه"
-            onPress={handleShare}
-            variant="primary"
-            leftIcon="Share"
-            fullWidth
-            size="lg"
-            accessibilityHint="کد و راهنما از طریق پیام‌رسان‌های دستگاه ارسال می‌شود"
-          />
-          <Spacer size={12} />
           <Button
             title="بازسازی کد"
             onPress={handleRegenerate}
@@ -406,21 +414,44 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingBottom: theme.spacing["6xl"],
     },
     stepTitleContainer: {
-      alignItems: "flex-end",
+      alignItems: "center",
+      width: "100%",
+    },
+    centerTitle: {
+      textAlign: "center",
       width: "100%",
     },
     rightAlign: {
       textAlign: "right",
       width: "100%",
     },
-    statusSection: {
-      alignItems: "center",
+    statusBannerCard: {
+      width: "100%",
+      backgroundColor: theme.colors.status.warning,
+      borderRadius: theme.radius.lg,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
     },
-    statusBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: 12,
-      paddingVertical: 4,
+    statusBannerRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    statusIconCircle: {
+      width: 38,
+      height: 38,
       borderRadius: theme.radius.full,
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    statusBannerTextCol: {
+      flex: 1,
+    },
+    statusSubtext: {
+      opacity: 0.95,
+      marginTop: 2,
+      textAlign: "right",
     },
     codeCard: {
       alignItems: "center",
