@@ -3,10 +3,10 @@
  *
  * Upgraded, comprehensive Caregiver / Connection module hub featuring:
  * 1. RTL Circular connected caregivers avatar row with custom alias support and quiet add button.
- * 2. 4-metric single horizontal row separated by subtle vertical dividers, with emoji for zero state and action text buttons.
+ * 2. 4-metric single horizontal row with transparent background, subtle vertical dividers, emoji for zero state, and bold action text buttons.
  * 3. Smart "Network Health" actionable triage section (unassigned tasks, expired companion access, confirmation awaiting patient response).
  * 4. Conditional Invitations & Requests section (only surfaces when actionable items/requests require user attention).
- * 5. Profile-style «اقدامات» quick action rows.
+ * 5. Profile-style «اقدامات» quick action rows with enhanced safe bottom padding.
  */
 
 import React, { useMemo } from "react";
@@ -71,8 +71,8 @@ function initialsOf(name: string | null | undefined): string {
 export function CareNetworkHomeScreen() {
   const navigation = useNavigation<Nav>();
   const theme = useAppTheme();
-  const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeInsets();
+  const styles = useMemo(() => makeStyles(theme, insets.bottom), [theme, insets.bottom]);
   const accountInfo = useAccountStore((s) => s.accountInfo);
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const activePerson = useAccountStore((s) => s.activePerson);
@@ -163,7 +163,7 @@ export function CareNetworkHomeScreen() {
     awaitingConfirmationTasks.length +
     nearExpiryConnections.length;
 
-  const safeBottomPadding = Math.max(insets.bottom, 24) + theme.spacing["3xl"];
+  const safeBottomPadding = Math.max(insets.bottom, 28) + theme.spacing["4xl"] + theme.spacing.lg;
 
   return (
     <Screen contentPadding={0}>
@@ -269,26 +269,17 @@ export function CareNetworkHomeScreen() {
               </ScrollView>
             </View>
 
-            <Spacer size={20} />
+            <Spacer size={16} />
 
             {/* ============================================================== */}
-            {/* SECTION 2: 4-Metric Horizontal Stats Single Row                */}
+            {/* SECTION 2: 4-Metric Horizontal Stats Single Row (Transparent)  */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
-              <SectionTitle>آمار و کارهای مهم</SectionTitle>
               <View style={styles.metricsRow}>
-                {/* Metric 1: Active Companions */}
+                {/* Metric 1: Active Companions (No Action Button) */}
                 <MetricCell
                   title="همراهان فعال"
                   value={activeConnections.length}
-                  actionLabel="مشاهده"
-                  onPress={() => {
-                    if (activeConnections[0]) {
-                      navigation.navigate(Routes.CareNetwork.Detail, {
-                        connectionId: activeConnections[0].id,
-                      });
-                    }
-                  }}
                   isFirst
                 />
 
@@ -496,7 +487,7 @@ export function CareNetworkHomeScreen() {
           </>
         )}
 
-        <Spacer size={28} />
+        <Spacer size={32} />
         <View style={styles.bottomActions}>
           {isPatient ? (
             <>
@@ -554,7 +545,7 @@ function MetricCell({
   isFirst?: boolean;
 }) {
   const theme = useAppTheme();
-  const styles = makeStyles(theme);
+  const styles = makeStyles(theme, 0);
 
   const displayValue = value === 0 ? "😊" : toPersianDigits(String(value));
 
@@ -572,9 +563,9 @@ function MetricCell({
           onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={`${title} - ${actionLabel}`}
-          hitSlop={4}
+          hitSlop={6}
         >
-          <AppText variant="captionSm" style={styles.metricActionText}>
+          <AppText variant="labelMd" style={styles.metricActionText}>
             {actionLabel}
           </AppText>
         </Pressable>
@@ -587,7 +578,7 @@ function MetricCell({
 // Styles
 // ============================================================================
 
-const makeStyles = (theme: AppTheme) =>
+const makeStyles = (theme: AppTheme, bottomInset: number) =>
   StyleSheet.create({
     content: {
       padding: theme.spacing.lg,
@@ -671,15 +662,12 @@ const makeStyles = (theme: AppTheme) =>
       width: "100%",
     },
 
-    // Metrics single row
+    // Metrics single row (Transparent)
     metricsRow: {
       flexDirection: "row-reverse",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.border.secondary,
-      paddingVertical: theme.spacing.md,
-      paddingHorizontal: theme.spacing.xs,
+      backgroundColor: "transparent",
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxs,
       alignItems: "center",
       justifyContent: "space-between",
     },
@@ -702,14 +690,16 @@ const makeStyles = (theme: AppTheme) =>
       marginBottom: 2,
     },
     metricActionBtn: {
-      marginTop: 2,
-      paddingVertical: 2,
-      paddingHorizontal: 4,
+      marginTop: theme.spacing.xs,
+      paddingVertical: 4,
+      paddingHorizontal: theme.spacing.xs,
     },
     metricActionText: {
       color: theme.colors.action.primary,
       textAlign: "center",
-      fontWeight: "600",
+      fontWeight: "700",
+      fontSize: 13,
+      lineHeight: 18,
     },
 
     // Health triage
@@ -775,5 +765,6 @@ const makeStyles = (theme: AppTheme) =>
 
     bottomActions: {
       gap: theme.spacing[12],
+      paddingBottom: Math.max(bottomInset, 20) + theme.spacing.md,
     },
   });
