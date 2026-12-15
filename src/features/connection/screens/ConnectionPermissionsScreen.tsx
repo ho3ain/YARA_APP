@@ -2,22 +2,17 @@
  * ConnectionPermissionsScreen — 4-Step Care Network Invitation Flow (Step 1 & Step 2).
  *
  * Refined and polished with:
- * 1. Centered step title with smooth animated step transitions.
- * 2. MUI-style Outlined FloatingLabelInput for "نام مستعار" (no user avatar icon).
- * 3. Text-only borderless relationship trigger with ChevronDown icon.
- * 4. YARA standard Bottom Sheet popup with:
- *    - Centered title
- *    - Soft row backgrounds with right-aligned text & left-aligned meaningful icons
- *    - Meaningful care icons (HeartHandshake, UserCheck, Activity, Stethoscope, etc.)
- *    - Custom role typing option with general icon
- *    - Bottom Confirm button that activates upon selection
- * 5. Single-line borderless transparency notice.
- * 6. Pinned bottom "ادامه" action button with safe area padding.
+ * 1. Centered step title with Left-to-Right (LTR) 3-step WizardProgressBar.
+ * 2. Standard Input for "نام مستعار" with label positioned directly above the box.
+ * 3. Horizontal single-row relationship selector with label on the right and selected value / "انتخاب کنید (اختیاری)" on the left (opposite the label, borderless, no background).
+ * 4. YARA standard Bottom Sheet popup for role selection with meaningful icons, custom role typing, and confirm action.
+ * 5. Shortened borderless transparency note placed at the bottom directly above the "ادامه" button.
+ * 6. Pinned bottom "ادامه" action button with safe area insets.
  */
 
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -30,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
-import { FloatingLabelInput } from "@/src/components/ui/FloatingLabelInput";
+import { Input } from "@/src/components/ui/Input";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
@@ -280,7 +275,7 @@ export function ConnectionPermissionsScreen() {
             >
               {error ? <ErrorBanner message={error} /> : null}
 
-              {/* Centered Step Title & 3-Step ProgressBar */}
+              {/* Centered Step Title & LTR 3-Step ProgressBar */}
               <View style={styles.stepHeaderCenter}>
                 <AppText
                   variant="headingMd"
@@ -296,23 +291,19 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={24} />
 
-              {/* MUI Outlined Floating Label Input for Alias (No user icon) */}
-              <FloatingLabelInput
+              {/* Alias input with label above the box */}
+              <Input
                 label="نام مستعار"
                 placeholder="مثال: مادر، همسر، پرستار"
                 value={alias}
                 onChangeText={setAlias}
               />
 
-              <Spacer size={20} />
+              <Spacer size={8} />
 
-              {/* Relationship / Role Trigger: Clean Text + ChevronDown (No background, No box) */}
-              <View style={styles.roleTriggerSection}>
-                <AppText variant="labelMd" color="primary" style={styles.rightAlign}>
-                  نسبت یا نقش
-                </AppText>
-                <Spacer size={8} />
-
+              {/* Relationship / Role Row: Label on right, Selection directly opposite on left */}
+              <View style={styles.roleRowContainer}>
+                {/* Left Side: Value or Placeholder + ChevronDown */}
                 <Pressable
                   style={({ pressed }) => [
                     styles.textOnlyTrigger,
@@ -322,48 +313,53 @@ export function ConnectionPermissionsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="انتخاب نسبت یا نقش"
                 >
+                  <AppIcon
+                    name="ChevronDown"
+                    size={16}
+                    color={selectedRole ? theme.colors.action.primary : theme.colors.text.tertiary}
+                  />
                   {selectedRole ? (
                     <View style={styles.selectedRoleDisplay}>
+                      <AppText variant="bodyMd" weight="bold" color="primary">
+                        {selectedRole.label}
+                      </AppText>
                       <AppIcon
                         name={selectedRole.icon}
                         size={18}
                         color={theme.colors.action.primary}
                       />
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        {selectedRole.label}
-                      </AppText>
                     </View>
                   ) : (
                     <AppText variant="bodyMd" color="tertiary">
                       انتخاب کنید (اختیاری)
                     </AppText>
                   )}
-                  <AppIcon
-                    name="ChevronDown"
-                    size={16}
-                    color={selectedRole ? theme.colors.action.primary : theme.colors.text.tertiary}
-                  />
                 </Pressable>
-              </View>
 
-              <Spacer size={24} />
-
-              {/* Single-Line Transparency Notice (Borderless, Concise) */}
-              <View style={styles.singleLineNotice}>
-                <AppIcon name="Shield" size={16} color={theme.colors.action.primary} />
-                <AppText
-                  variant="captionMd"
-                  color="secondary"
-                  numberOfLines={1}
-                  style={styles.singleLineNoticeText}
-                >
-                  نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.
+                {/* Right Side: Label */}
+                <AppText variant="labelLg" color="primary" style={styles.rightAlignText}>
+                  نسبت یا نقش
                 </AppText>
               </View>
             </ScrollView>
 
-            {/* Pinned Bottom Button: "ادامه" (without icons) */}
+            {/* Pinned Bottom Footer with Shortened Notice + "ادامه" Button */}
             <View style={[styles.bottomFooter, { paddingBottom: bottomPadding + 8 }]}>
+              {/* Shortened Borderless Notice directly above the button */}
+              <View style={styles.singleLineNotice}>
+                <AppIcon name="Shield" size={15} color={theme.colors.action.primary} />
+                <AppText
+                  variant="captionSm"
+                  color="secondary"
+                  numberOfLines={1}
+                  style={styles.singleLineNoticeText}
+                >
+                  نسبت یا نام انتخابی دسترسی ایجاد نمی‌کند؛ دسترسی‌ها در مرحله بعد تعیین می‌شود.
+                </AppText>
+              </View>
+
+              <Spacer size={12} />
+
               <Button
                 title="ادامه"
                 onPress={handleProceedToStep2}
@@ -381,7 +377,7 @@ export function ConnectionPermissionsScreen() {
             >
               {error ? <ErrorBanner message={error} /> : null}
 
-              {/* Centered Step Title & 3-Step ProgressBar */}
+              {/* Centered Step Title & LTR 3-Step ProgressBar */}
               <View style={styles.stepHeaderCenter}>
                 <AppText
                   variant="headingMd"
@@ -667,15 +663,21 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       textAlign: "right",
       width: "100%",
     },
-    roleTriggerSection: {
-      width: "100%",
-      alignItems: "flex-end",
+    rightAlignText: {
+      textAlign: "right",
+    },
+    roleRowContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: theme.spacing.sm,
+      minHeight: 44,
     },
     textOnlyTrigger: {
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      paddingVertical: 6,
+      paddingVertical: 4,
     },
     selectedRoleDisplay: {
       flexDirection: "row-reverse",
@@ -687,7 +689,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "center",
       gap: 8,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: 10,
+      paddingVertical: 8,
       backgroundColor: theme.colors.background.secondary,
       borderRadius: theme.radius.md,
     },

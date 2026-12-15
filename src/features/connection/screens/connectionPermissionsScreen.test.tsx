@@ -84,7 +84,7 @@ describe("ConnectionPermissionsScreen", () => {
     expect(screen.getByText("انتخاب کنید (اختیاری)")).toBeTruthy();
     expect(
       screen.getByText(
-        "نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.",
+        "نسبت یا نام انتخابی دسترسی ایجاد نمی‌کند؛ دسترسی‌ها در مرحله بعد تعیین می‌شود.",
       ),
     ).toBeTruthy();
     expect(screen.getByText("ادامه")).toBeTruthy();

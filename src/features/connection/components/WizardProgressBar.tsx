@@ -1,7 +1,7 @@
 /**
  * WizardProgressBar — 3-Step Wizard Progress Bar for Care Network Invitation Flow.
  *
- * Visual indicator for the 3 distinct invitation steps:
+ * Visual indicator advancing from Left to Right (LTR):
  * 1. Step 1: چه کسی را دعوت می‌کنید؟ (Who)
  * 2. Step 2: تعیین دسترسی‌ها (Permissions)
  * 3. Step 3: کد و دعوت‌نامه (Code & QR)
@@ -44,7 +44,7 @@ export function WizardProgressBar({ currentStep, totalSteps = 3 }: Props) {
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     container: {
-      flexDirection: "row-reverse",
+      flexDirection: "row", // Left-to-Right progression
       alignItems: "center",
       gap: theme.spacing.sm,
       width: "100%",
