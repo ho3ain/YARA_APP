@@ -12,6 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -44,6 +45,17 @@ export function ScanConnectionQRScreen() {
       });
     }
   }, [lookup.isSuccess, lookup.data, navigation]);
+  React.useEffect(() => {
+    if (scannedRef && lookup.isError && lookup.error) {
+      const msg = translateLookupError(lookup.error);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
+    }
+  }, [scannedRef, lookup.isError, lookup.error]);
+
   const error = scannedRef && lookup.isError && lookup.error ? translateLookupError(lookup.error) : null;
 
   return (
@@ -93,16 +105,26 @@ export function translateLookupError(err: unknown): string {
   if (err instanceof SalamatError) {
     switch (err.code) {
       case "NOT_FOUND":
-        return "این QR معتبر نیست یا منقضی شده.";
+        return "این بارکد (QR) معتبر نیست یا یافت نشد.";
+      case "CONNECTION_REQUEST_EXPIRED":
+        return "مهلت زمانی این بارکد (۱۰ دقیقه) به پایان رسیده است.";
+      case "CONNECTION_REQUEST_ALREADY_ACCEPTED":
+        return "این دعوت‌نامه قبلاً اسکن و پذیرفته شده است.";
+      case "CONNECTION_REQUEST_ALREADY_REJECTED":
+        return "این دعوت‌نامه قبلاً رد شده است.";
+      case "CONNECTION_REQUEST_REVOKED":
+        return "این دعوت‌نامه توسط ایجادکننده لغو شده است.";
+      case "CANNOT_CONNECT_TO_SELF":
+        return "شما نمی‌توانید به حساب کاربری خودتان متصل شوید.";
       case "FORBIDDEN":
-        return "شما نمی‌توانید به این درخواست متصل شوید.";
+        return "شما اجازهٔ اتصال به این درخواست را ندارید.";
       case "RATE_LIMITED":
         return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
       default:
-        return "خطا در بررسی QR.";
+        return "خطا در بررسی بارکد تصویری.";
     }
   }
-  return "خطا در بررسی QR.";
+  return "خطا در بررسی بارکد تصویری.";
 }
 
 const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>

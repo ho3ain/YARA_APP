@@ -171,4 +171,19 @@ describe("ConnectionConfirmationScreen", () => {
     resolveAccept({ id: "conn-9", status: "active" });
     await waitFor(() => expect(screen.getByText("اتصال انجام شد")).toBeTruthy());
   });
+
+  it("recovers gracefully and shows success if request is already accepted (idempotency)", async () => {
+    mockAccept.mockRejectedValue(
+      new SalamatError(
+        "CONNECTION_REQUEST_ALREADY_ACCEPTED",
+        "already accepted",
+        410,
+      ),
+    );
+    renderScreen();
+
+    fireEvent.press(screen.getByText("تأیید اتصال"));
+
+    await waitFor(() => expect(screen.getByText("اتصال انجام شد")).toBeTruthy());
+  });
 });

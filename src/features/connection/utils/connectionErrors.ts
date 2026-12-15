@@ -21,7 +21,19 @@ export function connectionErrorToMessage(err: unknown, fallback: string): string
   if (err instanceof SalamatError) {
     switch (err.code) {
       case "NOT_FOUND":
-        return "این درخواست اتصال دیگر در دسترس نیست.";
+        return "این درخواست اتصال یافت نشد یا معتبر نیست.";
+      case "CONNECTION_REQUEST_EXPIRED":
+        return "مهلت زمانی این کد (۱۰ دقیقه) به پایان رسیده است. از فرستنده درخواست کد جدید کنید.";
+      case "CONNECTION_REQUEST_ALREADY_ACCEPTED":
+        return "این دعوت‌نامه قبلاً پذیرفته و فعال شده است.";
+      case "CONNECTION_REQUEST_ALREADY_REJECTED":
+        return "این دعوت‌نامه قبلاً رد شده است.";
+      case "CONNECTION_REQUEST_REVOKED":
+        return "این دعوت‌نامه توسط ایجادکننده لغو شده است.";
+      case "CONNECTION_ALREADY_EXISTS":
+        return "شما هم‌اکنون به این کاربر متصل هستید.";
+      case "CANNOT_CONNECT_TO_SELF":
+        return "امکان اتصال به حساب کاربری خودتان وجود ندارد.";
       case "CONFLICT":
         return "این درخواست قبلاً پاسخ داده شده است.";
       case "FORBIDDEN":

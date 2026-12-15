@@ -144,9 +144,19 @@ export function translateLookupError(err: unknown): string {
   if (err instanceof SalamatError) {
     switch (err.code) {
       case "NOT_FOUND":
-        return "کد نامعتبر است. لطفاً دوباره بررسی کنید.";
+        return "کد نامعتبر است یا چنین درخواستی یافت نشد.";
+      case "CONNECTION_REQUEST_EXPIRED":
+        return "مهلت زمانی این کد (۱۰ دقیقه) به پایان رسیده است.";
+      case "CONNECTION_REQUEST_ALREADY_ACCEPTED":
+        return "این کد دعوت قبلاً استفاده و تأیید شده است.";
+      case "CONNECTION_REQUEST_ALREADY_REJECTED":
+        return "این درخواست اتصال قبلاً رد شده است.";
+      case "CONNECTION_REQUEST_REVOKED":
+        return "این دعوت‌نامه توسط ایجادکننده لغو شده است.";
+      case "CANNOT_CONNECT_TO_SELF":
+        return "شما نمی‌توانید به حساب کاربری خودتان متصل شوید.";
       case "FORBIDDEN":
-        return "شما نمی‌توانید به این درخواست متصل شوید.";
+        return "شما اجازهٔ اتصال به این درخواست را ندارید.";
       case "RATE_LIMITED":
         return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
       default:

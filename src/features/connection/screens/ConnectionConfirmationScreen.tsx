@@ -58,40 +58,71 @@ export function ConnectionConfirmationScreen() {
   const reject = useRejectConnection();
   const [error, setError] = useState<string | null>(null);
   const [acceptedId, setAcceptedId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const typeLabel =
     CONNECTION_TYPE_LABELS[connection_request.connection_type] ??
     connection_request.connection_type;
 
+  const isBusy = accept.isPending || reject.isPending || isSubmitting;
+
   const handleAccept = async () => {
+    if (isBusy) return;
     setError(null);
+    setIsSubmitting(true);
     try {
       await accept.mutateAsync(connection_request.id);
       setAcceptedId(connection_request.id);
     } catch (err) {
-      const msg = connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید.");
+      if (
+        err instanceof SalamatError &&
+        (err.code === "CONNECTION_REQUEST_ALREADY_ACCEPTED" ||
+          err.code === "CONNECTION_ALREADY_EXISTS")
+      ) {
+        // Idempotent recovery: relationship is already active
+        setAcceptedId(connection_request.id);
+        Toast.show({
+          type: "success",
+          text1: "شما با موفقیت به این کاربر متصل شدید",
+          position: "top",
+        });
+        return;
+      }
+      const msg = connectionErrorToMessage(
+        err,
+        "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید.",
+      );
       setError(msg);
       Toast.show({
         type: "error",
         text1: msg,
         position: "top",
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleReject = async () => {
+    if (isBusy) return;
     setError(null);
+    setIsSubmitting(true);
     try {
       await reject.mutateAsync(connection_request.id);
       navigation.goBack();
     } catch (err) {
-      const msg = connectionErrorToMessage(err, "خطا در رد اتصال. لطفاً دوباره تلاش کنید.");
+      const msg = connectionErrorToMessage(
+        err,
+        "خطا در رد اتصال. لطفاً دوباره تلاش کنید.",
+      );
       setError(msg);
       Toast.show({
         type: "error",
         text1: msg,
         position: "top",
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -203,23 +234,23 @@ export function ConnectionConfirmationScreen() {
 
         {/* Action Buttons */}
         <Button
-          title={accept.isPending ? "در حال اتصال..." : "تأیید اتصال"}
+          title={isBusy && accept.isPending ? "در حال اتصال..." : "تأیید اتصال"}
           onPress={handleAccept}
-          loading={accept.isPending}
-          disabled={accept.isPending || reject.isPending}
+          loading={isBusy && accept.isPending}
+          disabled={isBusy}
           fullWidth
           size="lg"
           accessibilityHint={`دسترسی‌های فهرست‌شده به ${requester_identity.display_name} اعطا می‌شود`}
         />
         <Spacer size={12} />
         <Button
-          title={reject.isPending ? "در حال رد کردن..." : "رد کردن"}
+          title={isBusy && reject.isPending ? "در حال رد کردن..." : "رد کردن"}
           onPress={handleReject}
           variant="outline"
           fullWidth
           size="lg"
-          loading={reject.isPending}
-          disabled={accept.isPending || reject.isPending}
+          loading={isBusy && reject.isPending}
+          disabled={isBusy}
         />
 
         {connection_request.status !== "pending" ? (

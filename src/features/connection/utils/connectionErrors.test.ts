@@ -7,21 +7,39 @@
  * connection screen unnoticed.
  */
 
-import { NetworkError, SalamatError, TimeoutError } from "@/src/lib/api/errors";
+import { NetworkError, SalamatError, TimeoutError, type ApiErrorCode } from "@/src/lib/api/errors";
 
 import { connectionErrorToMessage } from "./connectionErrors";
 
 const FALLBACK = "پیام جایگزین";
 
-function salamatError(code: "NOT_FOUND" | "CONFLICT" | "FORBIDDEN" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "UNAUTHORIZED" | "INTERNAL_ERROR") {
+function salamatError(code: ApiErrorCode) {
   return new SalamatError(code, "raw server text", 500);
 }
 
 describe("connectionErrorToMessage", () => {
   it("translates each contract error code to its human Persian line", () => {
     expect(connectionErrorToMessage(salamatError("NOT_FOUND"), FALLBACK)).toBe(
-      "این درخواست اتصال دیگر در دسترس نیست.",
+      "این درخواست اتصال یافت نشد یا معتبر نیست.",
     );
+    expect(
+      connectionErrorToMessage(salamatError("CONNECTION_REQUEST_EXPIRED"), FALLBACK),
+    ).toBe("مهلت زمانی این کد (۱۰ دقیقه) به پایان رسیده است. از فرستنده درخواست کد جدید کنید.");
+    expect(
+      connectionErrorToMessage(salamatError("CONNECTION_REQUEST_ALREADY_ACCEPTED"), FALLBACK),
+    ).toBe("این دعوت‌نامه قبلاً پذیرفته و فعال شده است.");
+    expect(
+      connectionErrorToMessage(salamatError("CONNECTION_REQUEST_ALREADY_REJECTED"), FALLBACK),
+    ).toBe("این دعوت‌نامه قبلاً رد شده است.");
+    expect(
+      connectionErrorToMessage(salamatError("CONNECTION_REQUEST_REVOKED"), FALLBACK),
+    ).toBe("این دعوت‌نامه توسط ایجادکننده لغو شده است.");
+    expect(
+      connectionErrorToMessage(salamatError("CONNECTION_ALREADY_EXISTS"), FALLBACK),
+    ).toBe("شما هم‌اکنون به این کاربر متصل هستید.");
+    expect(
+      connectionErrorToMessage(salamatError("CANNOT_CONNECT_TO_SELF"), FALLBACK),
+    ).toBe("امکان اتصال به حساب کاربری خودتان وجود ندارد.");
     expect(connectionErrorToMessage(salamatError("CONFLICT"), FALLBACK)).toBe(
       "این درخواست قبلاً پاسخ داده شده است.",
     );
