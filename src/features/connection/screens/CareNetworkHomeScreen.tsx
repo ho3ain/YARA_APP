@@ -708,7 +708,7 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
     dynamicHealthCard: {
       borderRadius: theme.radius.xl,
       paddingHorizontal: theme.spacing[16],
-      paddingVertical: theme.spacing[14],
+      paddingVertical: 14,
       minHeight: 52,
       justifyContent: "center",
       ...theme.shadows.xs,

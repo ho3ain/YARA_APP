@@ -8,6 +8,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -24,10 +25,19 @@ import type { CareNetworkStackParamList } from "@/src/navigation/types";
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.EditPermissions">;
 type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.EditPermissions">;
 
+function useSafeInsets() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, bottom: 0, left: 0, right: 0 };
+  }
+}
+
 export function EditConnectionPermissionsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteParams>();
   const theme = useAppTheme();
+  const insets = useSafeInsets();
   const styles = makeStyles(theme);
   const { connectionId } = route.params;
 
@@ -68,6 +78,8 @@ export function EditConnectionPermissionsScreen() {
     }
   };
 
+  const bottomPadding = Math.max(insets.bottom, 16) + 24;
+
   if (isLoading || !connection) {
     return (
       <Screen contentPadding={0}>
@@ -80,7 +92,10 @@ export function EditConnectionPermissionsScreen() {
   return (
     <Screen contentPadding={0}>
       <MedicationSelectionHeader title="دسترسی‌های همراه" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+        showsVerticalScrollIndicator={false}
+      >
         {error ? <ErrorBanner message={error} /> : null}
 
         <View style={styles.list}>
@@ -94,7 +109,7 @@ export function EditConnectionPermissionsScreen() {
         <Spacer size={24} />
 
         <Button
-          title={update.isPending ? "در حال ذخیره..." : "ذخیره"}
+          title={update.isPending ? "در حال ذخیره..." : "ذخیره تغییرات"}
           onPress={handleSave}
           loading={update.isPending}
           disabled={update.isPending}
@@ -112,10 +127,6 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       padding: theme.spacing.lg,
     },
     list: {
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      overflow: "hidden",
+      width: "100%",
     },
   });
