@@ -432,7 +432,7 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={16} />
 
-              {/* Borderless & Backgroundless Indented Guide with Distinctly Colored Icons */}
+              {/* Borderless & Backgroundless Indented Guide with Distinctly Colored Icons & Faint Borders */}
               <View style={styles.guideContainer}>
                 {/* 1. View / مشاهده */}
                 <View style={styles.guideRow}>
@@ -484,11 +484,11 @@ export function ConnectionPermissionsScreen() {
                 </View>
               </View>
 
-              <Spacer size={28} />
+              <Spacer size={24} />
 
-              {/* Centered Small Title with Top Margin */}
+              {/* Centered Heading Title with Top Margin */}
               <AppText
-                variant="labelLg"
+                variant="headingSm"
                 weight="bold"
                 color="primary"
                 align="center"
@@ -497,7 +497,7 @@ export function ConnectionPermissionsScreen() {
                 انتخاب دسترسی‌های مجاز
               </AppText>
 
-              <Spacer size={12} />
+              <Spacer size={14} />
 
               <PermissionChecklist
                 selected={permissions}
@@ -892,9 +892,14 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     guideContainer: {
       gap: 12,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.md,
+      marginVertical: theme.spacing.xs,
       paddingRight: theme.spacing.md,
       paddingLeft: theme.spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.secondary,
     },
     guideRow: {
       flexDirection: "row-reverse",
