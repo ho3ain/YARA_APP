@@ -2,9 +2,9 @@
  * The Care Network home — the «who am I connected to?» list.
  *
  * Pinned here:
- * 1. Circular connected caregivers avatar row / carousel with quick add button.
- * 2. 4-metric horizontal stats grid (Active companions, Pending invitations, Near-expiry access, Real backend active care tasks).
- * 3. Categorized Invitations & Requests section with category filters.
+ * 1. RTL Circular connected caregivers avatar row / carousel with custom alias and quiet add button.
+ * 2. 4-metric single horizontal row with emoji zero state, vertical dividers, and action text buttons.
+ * 3. Conditional Invitations & Requests section (surfaces only when actionable items exist).
  * 4. Network Health actionable triage section (unassigned tasks, expired companion access, confirmation awaiting patient response).
  * 5. Role-specific flows for both patients and caregivers.
  */
@@ -18,6 +18,7 @@ import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation";
 
 import { CareNetworkHomeScreen } from "./CareNetworkHomeScreen";
+import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 import type { Connection, ConnectionListResponse } from "../types/connection.types";
 
 const mockList = jest.fn();
@@ -127,6 +128,7 @@ function signIn(role: "patient" | "caregiver") {
 beforeEach(() => {
   jest.clearAllMocks();
   signIn("patient");
+  useCompanionCustomizationStore.getState().clearCustomizations();
   mockCareTasksList.mockResolvedValue({
     items: [],
     total: 0,
@@ -136,27 +138,23 @@ beforeEach(() => {
 });
 
 describe("CareNetworkHomeScreen", () => {
-  it("renders the connected relationships with their real access and status", async () => {
+  it("renders the connected relationships in the circular carousel and displays custom aliases when set", async () => {
+    useCompanionCustomizationStore.getState().setCustomization("conn-1", {
+      alias: "مادر جان",
+    });
+
     mockList.mockResolvedValue(
       listResponse([
-        connection(),
-        connection({
-          id: "conn-2",
-          counterparty_display_name: "مریم رضایی",
-          status: "revoked",
-          revoked_at: "2026-08-02T10:00:00Z",
-          permissions: ["VIEW_MEDICATIONS", "VIEW_REMINDERS", "VIEW_MEASUREMENTS", "EDIT_MEDICATIONS"],
-        }),
+        connection({ id: "conn-1", counterparty_display_name: "فاطمه رضایی", status: "active" }),
+        connection({ id: "conn-2", counterparty_display_name: "علی محمدی", status: "active" }),
       ]),
     );
     renderHome();
 
-    // Real counterparty names, access level, expiry and status chips.
-    await waitFor(() => expect(screen.getAllByText("علی محمدی").length).toBeGreaterThan(0));
-    expect(screen.getAllByText("مریم رضایی").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("فقط مشاهده").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("بدون انقضا").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("لغوشده").length).toBeGreaterThan(0);
+    // Custom alias displayed instead of real name for conn-1, real name for conn-2
+    await waitFor(() => expect(screen.getByText("مادر جان")).toBeTruthy());
+    expect(screen.getByText("علی محمدی")).toBeTruthy();
+    expect(screen.getByText("افزودن")).toBeTruthy();
   });
 
   it("empty state speaks to the role and offers the path forward", async () => {
@@ -176,7 +174,7 @@ describe("CareNetworkHomeScreen", () => {
 
     mockList.mockResolvedValue(listResponse([connection()]));
     fireEvent.press(screen.getByText("تلاش مجدد"));
-    await waitFor(() => expect(screen.getAllByText("علی محمدی").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
   });
 
   it("a patient can create a caregiver request, and reach the companion door", async () => {
@@ -208,33 +206,17 @@ describe("CareNetworkHomeScreen", () => {
     mockList.mockResolvedValue(listResponse([connection()]));
     renderHome();
 
-    await waitFor(() => expect(screen.getAllByText("علی محمدی").length).toBeGreaterThan(0));
-    fireEvent.press(screen.getAllByText("علی محمدی")[0]);
+    await waitFor(() => expect(screen.getByText("علی محمدی")).toBeTruthy());
+    fireEvent.press(screen.getByText("علی محمدی"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Detail, {
       connectionId: "conn-1",
     });
   });
 
-  it("renders circular caregivers avatar carousel with active badge and add button", async () => {
-    mockList.mockResolvedValue(
-      listResponse([
-        connection({ id: "c-1", counterparty_display_name: "دکتر کاظمی", status: "active" }),
-      ]),
-    );
-    renderHome();
-
-    await waitFor(() => expect(screen.getByText("افزودن")).toBeTruthy());
-    expect(screen.getAllByText("دکتر کاظمی").length).toBeGreaterThan(0);
-
-    fireEvent.press(screen.getByText("افزودن"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Permissions);
-  });
-
-  it("renders 4-metric horizontal stats grid with real data and responds to taps", async () => {
+  it("renders 4-metric single horizontal row with emoji for zero values and action text buttons", async () => {
     mockList.mockResolvedValue(
       listResponse([
         connection({ id: "c-1", status: "active" }),
-        connection({ id: "c-2", status: "pending" }),
       ]),
     );
     mockCareTasksList.mockResolvedValue({
@@ -260,28 +242,42 @@ describe("CareNetworkHomeScreen", () => {
     expect(screen.getByText("نزدیک به انقضا")).toBeTruthy();
     expect(screen.getByText("وظایف فعال")).toBeTruthy();
 
-    fireEvent.press(screen.getByText("وظایف فعال"));
+    // Check smiling emoji for zero pending/near-expiry
+    expect(screen.getAllByText("😊").length).toBeGreaterThanOrEqual(2);
+
+    // Check text buttons
+    expect(screen.getByText("وظایف")).toBeTruthy();
+    expect(screen.getByText("ارسال دعوت")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("وظایف"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks);
   });
 
-  it("filters invitations and requests by category pill", async () => {
+  it("only surfaces Invitations & Requests section when actionable requests exist", async () => {
+    // Normal steady state (all active, no pending/expiring): section is hidden
     mockList.mockResolvedValue(
       listResponse([
-        connection({ id: "c-active", counterparty_display_name: "مراقب فعال", status: "active" }),
-        connection({ id: "c-pending", counterparty_display_name: "مراقب در انتظار", status: "pending" }),
+        connection({ id: "c-active", status: "active" }),
       ]),
     );
 
     renderHome();
+    await waitFor(() => expect(screen.getByText("همراهان فعال")).toBeTruthy());
+    expect(screen.queryByText("دعوت‌ها و درخواست‌های نیازمند اقدام")).toBeNull();
 
-    await waitFor(() => expect(screen.getAllByText("مراقب فعال").length).toBeGreaterThan(0));
-    expect(screen.getAllByText("مراقب در انتظار").length).toBeGreaterThan(0);
+    // When an actionable pending request exists, section surfaces
+    mockList.mockResolvedValue(
+      listResponse([
+        connection({ id: "c-active", status: "active" }),
+        connection({ id: "c-pending", counterparty_display_name: "مراقب معوق", status: "pending" }),
+      ]),
+    );
 
-    // Switch to Pending filter
-    fireEvent.press(screen.getByText(/در انتظار \(/));
-    await waitFor(() => {
-      expect(screen.getAllByText("مراقب در انتظار").length).toBeGreaterThan(0);
-    });
+    renderHome();
+    await waitFor(() =>
+      expect(screen.getByText("دعوت‌ها و درخواست‌های نیازمند اقدام")).toBeTruthy(),
+    );
+    expect(screen.getAllByText("مراقب معوق").length).toBeGreaterThan(0);
   });
 
   it("renders network health triage warning when unassigned tasks or expiring access exist", async () => {

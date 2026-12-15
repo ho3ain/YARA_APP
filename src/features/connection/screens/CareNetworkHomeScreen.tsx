@@ -2,21 +2,21 @@
  * CareNetworkHomeScreen — شبکه مراقبت (Phase 2 v3 Hub).
  *
  * Upgraded, comprehensive Caregiver / Connection module hub featuring:
- * 1. Circular connected caregivers avatar row / carousel (transferred from Profile).
- * 2. 4-metric horizontal stats grid (Active companions, Pending invitations, Near-expiry access, Real backend active care tasks).
- * 3. Categorized Invitations & Requests section (All, Pending, Accepted/Active, Expired, Revoked, Action-Required).
- * 4. Smart "Network Health" actionable triage section (unassigned tasks, expired companion access, confirmation awaiting patient response).
+ * 1. RTL Circular connected caregivers avatar row with custom alias support and quiet add button.
+ * 2. 4-metric single horizontal row separated by subtle vertical dividers, with emoji for zero state and action text buttons.
+ * 3. Smart "Network Health" actionable triage section (unassigned tasks, expired companion access, confirmation awaiting patient response).
+ * 4. Conditional Invitations & Requests section (only surfaces when actionable items/requests require user attention).
  * 5. Profile-style «اقدامات» quick action rows.
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/src/components/layout/Screen";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -34,12 +34,9 @@ import { toPersianDigits } from "@/src/utils/digits";
 import { useConnections } from "../hooks/useConnections";
 import { useCareTasks } from "../hooks/useCareTasks";
 import { ConnectionListItem } from "../components/ConnectionListItem";
-import { getAccessTier } from "../constants/connectionTypes";
-import type { Connection } from "../types/connection.types";
+import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Home">;
-
-type RequestCategory = "all" | "pending" | "active" | "expired" | "revoked" | "action_required";
 
 function useSafeInsets() {
   try {
@@ -79,8 +76,7 @@ export function CareNetworkHomeScreen() {
   const accountInfo = useAccountStore((s) => s.accountInfo);
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const activePerson = useAccountStore((s) => s.activePerson);
-
-  const [selectedCategory, setSelectedCategory] = useState<RequestCategory>("all");
+  const customizations = useCompanionCustomizationStore((s) => s.customizations);
 
   const { data, isLoading, isError, refetch } = useConnections();
   const connections = useMemo(() => data?.items ?? [], [data]);
@@ -133,11 +129,7 @@ export function CareNetworkHomeScreen() {
     [connections],
   );
 
-  const revokedConnections = useMemo(
-    () => connections.filter((c) => c.status === "revoked"),
-    [connections],
-  );
-
+  // Action-required requests / invitations
   const actionRequiredConnections = useMemo(
     () =>
       connections.filter(
@@ -148,33 +140,6 @@ export function CareNetworkHomeScreen() {
       ),
     [connections, nearExpiryConnections, expiredConnections],
   );
-
-  // Filtered connections for Section 3
-  const filteredConnections = useMemo(() => {
-    switch (selectedCategory) {
-      case "pending":
-        return pendingConnections;
-      case "active":
-        return activeConnections;
-      case "expired":
-        return expiredConnections;
-      case "revoked":
-        return revokedConnections;
-      case "action_required":
-        return actionRequiredConnections;
-      case "all":
-      default:
-        return connections;
-    }
-  }, [
-    selectedCategory,
-    connections,
-    pendingConnections,
-    activeConnections,
-    expiredConnections,
-    revokedConnections,
-    actionRequiredConnections,
-  ]);
 
   // Health triage items
   const unassignedTasks = useMemo(
@@ -224,7 +189,7 @@ export function CareNetworkHomeScreen() {
         ) : (
           <>
             {/* ============================================================== */}
-            {/* SECTION 1: Connected Caregivers Circular Avatar Carousel       */}
+            {/* SECTION 1: Connected Caregivers Circular Avatar Carousel (RTL) */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeaderRow}>
@@ -239,7 +204,7 @@ export function CareNetworkHomeScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.avatarCarousel}
               >
-                {/* Circular "افزودن" Button */}
+                {/* Circular "افزودن" Button (RTL First, Transparent BG) */}
                 {isPatient ? (
                   <Pressable
                     style={styles.addAvatarCard}
@@ -256,23 +221,13 @@ export function CareNetworkHomeScreen() {
                   </Pressable>
                 ) : null}
 
-                {/* Circular Caregivers list */}
+                {/* Circular Caregivers list with Custom Alias support */}
                 {connections.map((conn) => {
-                  const name = conn.counterparty_display_name?.trim() || "بدون نام";
-                  const initials = initialsOf(name);
+                  const customAlias = customizations[conn.id]?.alias?.trim();
+                  const displayName = customAlias || conn.counterparty_display_name?.trim() || "بدون نام";
+                  const initials = initialsOf(displayName);
                   const isActive = conn.status === "active";
                   const isRevoked = conn.status === "revoked";
-                  const accessTier = getAccessTier(conn.permissions ?? []);
-
-                  const accessLabel = isRevoked
-                    ? "لغوشده"
-                    : accessTier === "full"
-                      ? "دسترسی کامل"
-                      : accessTier === "limited"
-                        ? "دسترسی محدود"
-                        : accessTier === "view_only"
-                          ? "فقط مشاهده"
-                          : "بدون دسترسی";
 
                   return (
                     <Pressable
@@ -284,7 +239,7 @@ export function CareNetworkHomeScreen() {
                         })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel={`همراه ${name}`}
+                      accessibilityLabel={`همراه ${displayName}`}
                     >
                       <View
                         style={[
@@ -306,21 +261,7 @@ export function CareNetworkHomeScreen() {
                         {isActive ? <View style={styles.activeDot} /> : null}
                       </View>
                       <AppText variant="labelSm" numberOfLines={1} style={styles.avatarName}>
-                        {name}
-                      </AppText>
-                      <AppText
-                        variant="captionSm"
-                        numberOfLines={1}
-                        style={[
-                          styles.avatarRole,
-                          {
-                            color: isRevoked
-                              ? theme.colors.status.error
-                              : theme.colors.text.tertiary,
-                          },
-                        ]}
-                      >
-                        {accessLabel}
+                        {displayName}
                       </AppText>
                     </Pressable>
                   );
@@ -331,26 +272,31 @@ export function CareNetworkHomeScreen() {
             <Spacer size={20} />
 
             {/* ============================================================== */}
-            {/* SECTION 2: 4-Metric Horizontal Stats Grid                      */}
+            {/* SECTION 2: 4-Metric Horizontal Stats Single Row                */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
               <SectionTitle>آمار و کارهای مهم</SectionTitle>
-              <View style={styles.metricsGrid}>
+              <View style={styles.metricsRow}>
                 {/* Metric 1: Active Companions */}
-                <MetricCard
+                <MetricCell
                   title="همراهان فعال"
                   value={activeConnections.length}
-                  icon="Users"
-                  tone="brand"
-                  onPress={() => setSelectedCategory("active")}
+                  actionLabel="مشاهده"
+                  onPress={() => {
+                    if (activeConnections[0]) {
+                      navigation.navigate(Routes.CareNetwork.Detail, {
+                        connectionId: activeConnections[0].id,
+                      });
+                    }
+                  }}
+                  isFirst
                 />
 
                 {/* Metric 2: Pending Invitations */}
-                <MetricCard
+                <MetricCell
                   title="دعوت‌های در انتظار"
                   value={pendingConnections.length}
-                  icon="Clock"
-                  tone="info"
+                  actionLabel={isPatient ? "ارسال دعوت" : "ثبت کد"}
                   onPress={() =>
                     isPatient
                       ? navigation.navigate(Routes.CareNetwork.Permissions)
@@ -359,28 +305,24 @@ export function CareNetworkHomeScreen() {
                 />
 
                 {/* Metric 3: Near Expiry Access */}
-                <MetricCard
+                <MetricCell
                   title="نزدیک به انقضا"
                   value={nearExpiryConnections.length}
-                  icon="Hourglass"
-                  tone="warning"
+                  actionLabel="تمدید"
                   onPress={() => {
                     if (nearExpiryConnections[0]) {
                       navigation.navigate(Routes.CareNetwork.Detail, {
                         connectionId: nearExpiryConnections[0].id,
                       });
-                    } else {
-                      setSelectedCategory("action_required");
                     }
                   }}
                 />
 
                 {/* Metric 4: Active Care Tasks */}
-                <MetricCard
+                <MetricCell
                   title="وظایف فعال"
                   value={careTasks.length}
-                  icon="ListChecks"
-                  tone="success"
+                  actionLabel="وظایف"
                   onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
                 />
               </View>
@@ -389,7 +331,7 @@ export function CareNetworkHomeScreen() {
             <Spacer size={20} />
 
             {/* ============================================================== */}
-            {/* SECTION 4: Network Health Actionable Attention Triage          */}
+            {/* SECTION 3: Network Health Actionable Attention Triage          */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
               <SectionTitle>وضعیت سلامت شبکه مراقبت</SectionTitle>
@@ -483,83 +425,33 @@ export function CareNetworkHomeScreen() {
               )}
             </View>
 
-            <Spacer size={20} />
-
             {/* ============================================================== */}
-            {/* SECTION 3: Invitations & Requests Categorized Section          */}
+            {/* SECTION 4: Conditional Invitations & Requests Section          */}
+            {/* Surfaced ONLY when actionable requests require user attention. */}
             {/* ============================================================== */}
-            <View style={styles.sectionBlock}>
-              <SectionTitle>دعوت‌ها و درخواست‌ها</SectionTitle>
+            {actionRequiredConnections.length > 0 ? (
+              <>
+                <Spacer size={20} />
+                <View style={styles.sectionBlock}>
+                  <SectionTitle>دعوت‌ها و درخواست‌های نیازمند اقدام</SectionTitle>
 
-              {/* Category Filter Tabs */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterPillsContainer}
-              >
-                <FilterPill
-                  label="همه"
-                  count={connections.length}
-                  selected={selectedCategory === "all"}
-                  onPress={() => setSelectedCategory("all")}
-                />
-                <FilterPill
-                  label="در انتظار"
-                  count={pendingConnections.length}
-                  selected={selectedCategory === "pending"}
-                  onPress={() => setSelectedCategory("pending")}
-                />
-                <FilterPill
-                  label="پذیرفته‌شده"
-                  count={activeConnections.length}
-                  selected={selectedCategory === "active"}
-                  onPress={() => setSelectedCategory("active")}
-                />
-                <FilterPill
-                  label="نیازمند اقدام"
-                  count={actionRequiredConnections.length}
-                  selected={selectedCategory === "action_required"}
-                  onPress={() => setSelectedCategory("action_required")}
-                />
-                <FilterPill
-                  label="منقضی‌شده"
-                  count={expiredConnections.length}
-                  selected={selectedCategory === "expired"}
-                  onPress={() => setSelectedCategory("expired")}
-                />
-                <FilterPill
-                  label="لغوشده"
-                  count={revokedConnections.length}
-                  selected={selectedCategory === "revoked"}
-                  onPress={() => setSelectedCategory("revoked")}
-                />
-              </ScrollView>
-
-              <Spacer size={12} />
-
-              <View style={styles.connectionsListContainer}>
-                {filteredConnections.length === 0 ? (
-                  <View style={styles.emptyCategoryBox}>
-                    <AppText variant="bodySm" color="tertiary" align="center">
-                      موردی در این دسته یافت نشد.
-                    </AppText>
+                  <View style={styles.connectionsListContainer}>
+                    {actionRequiredConnections.map((conn, idx) => (
+                      <ConnectionListItem
+                        key={conn.id}
+                        connection={conn}
+                        isLast={idx === actionRequiredConnections.length - 1}
+                        onPress={() =>
+                          navigation.navigate(Routes.CareNetwork.Detail, {
+                            connectionId: conn.id,
+                          })
+                        }
+                      />
+                    ))}
                   </View>
-                ) : (
-                  filteredConnections.map((conn, idx) => (
-                    <ConnectionListItem
-                      key={conn.id}
-                      connection={conn}
-                      isLast={idx === filteredConnections.length - 1}
-                      onPress={() =>
-                        navigation.navigate(Routes.CareNetwork.Detail, {
-                          connectionId: conn.id,
-                        })
-                      }
-                    />
-                  ))
-                )}
-              </View>
-            </View>
+                </View>
+              </>
+            ) : null}
 
             {/* ============================================================== */}
             {/* SECTION 5: Profile-Style Quick Action Rows                     */}
@@ -648,100 +540,46 @@ export function CareNetworkHomeScreen() {
 // Subcomponents
 // ============================================================================
 
-function MetricCard({
+function MetricCell({
   title,
   value,
-  icon,
-  tone,
+  actionLabel,
   onPress,
+  isFirst = false,
 }: {
   title: string;
   value: number;
-  icon: IconName;
-  tone: "brand" | "info" | "warning" | "success";
-  onPress: () => void;
+  actionLabel?: string;
+  onPress?: () => void;
+  isFirst?: boolean;
 }) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
 
-  const colors =
-    tone === "brand"
-      ? {
-          bg: theme.colors.action.primarySoft,
-          fg: theme.colors.action.primaryDark,
-          border: theme.colors.action.primary,
-        }
-      : tone === "info"
-        ? {
-            bg: theme.colors.status.infoSoft,
-            fg: theme.colors.status.infoText,
-            border: theme.colors.status.info,
-          }
-        : tone === "warning"
-          ? {
-              bg: theme.colors.status.warningSoft,
-              fg: theme.colors.status.warningText,
-              border: theme.colors.status.warning,
-            }
-          : {
-              bg: theme.colors.status.successSoft,
-              fg: theme.colors.status.successText,
-              border: theme.colors.status.success,
-            };
+  const displayValue = value === 0 ? "😊" : toPersianDigits(String(value));
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.metricCard, pressed && styles.metricCardPressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title} ${toPersianDigits(String(value))}`}
-    >
-      <View style={[styles.metricIconWrap, { backgroundColor: colors.bg }]}>
-        <AppIcon name={icon} size={18} color={colors.fg} />
-      </View>
+    <View style={[styles.metricCell, !isFirst && styles.metricDivider]}>
       <AppText variant="headingMd" style={styles.metricValue}>
-        {toPersianDigits(String(value))}
+        {displayValue}
       </AppText>
       <AppText variant="captionSm" color="secondary" numberOfLines={1} style={styles.metricTitle}>
         {title}
       </AppText>
-    </Pressable>
-  );
-}
-
-function FilterPill({
-  label,
-  count,
-  selected,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const theme = useAppTheme();
-  const styles = makeStyles(theme);
-
-  return (
-    <Pressable
-      style={[
-        styles.filterPill,
-        selected ? styles.filterPillSelected : styles.filterPillUnselected,
-      ]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-    >
-      <AppText
-        variant="labelSm"
-        style={{
-          color: selected ? theme.colors.action.primaryDark : theme.colors.text.secondary,
-        }}
-      >
-        {label} ({toPersianDigits(String(count))})
-      </AppText>
-    </Pressable>
+      {actionLabel && onPress ? (
+        <Pressable
+          style={styles.metricActionBtn}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${title} - ${actionLabel}`}
+          hitSlop={4}
+        >
+          <AppText variant="captionSm" style={styles.metricActionText}>
+            {actionLabel}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -764,12 +602,13 @@ const makeStyles = (theme: AppTheme) =>
       justifyContent: "space-between",
     },
 
-    // Avatar carousel
+    // Avatar carousel (RTL)
     avatarCarousel: {
       flexDirection: "row-reverse",
       gap: theme.spacing[12],
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xxs,
+      alignItems: "flex-start",
     },
     addAvatarCard: {
       alignItems: "center",
@@ -782,7 +621,7 @@ const makeStyles = (theme: AppTheme) =>
       borderWidth: 1.5,
       borderStyle: "dashed",
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primaryFaint,
+      backgroundColor: "transparent",
       alignItems: "center",
       justifyContent: "center",
       marginBottom: theme.spacing.xs,
@@ -793,7 +632,7 @@ const makeStyles = (theme: AppTheme) =>
     },
     avatarCard: {
       alignItems: "center",
-      width: 76,
+      width: 72,
     },
     avatarCircle: {
       width: 56,
@@ -831,44 +670,46 @@ const makeStyles = (theme: AppTheme) =>
       textAlign: "center",
       width: "100%",
     },
-    avatarRole: {
-      textAlign: "center",
-      width: "100%",
-    },
 
-    // Metrics grid
-    metricsGrid: {
+    // Metrics single row
+    metricsRow: {
       flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: theme.spacing.sm,
-    },
-    metricCard: {
-      flex: 1,
-      minWidth: "46%",
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.md,
-      alignItems: "flex-end",
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "space-between",
     },
-    metricCardPressed: {
-      backgroundColor: theme.colors.action.primaryFaint,
-    },
-    metricIconWrap: {
-      width: 32,
-      height: 32,
-      borderRadius: theme.radius.md,
+    metricCell: {
+      flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.xxs,
+    },
+    metricDivider: {
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: theme.colors.border.secondary,
     },
     metricValue: {
-      textAlign: "right",
+      textAlign: "center",
       marginBottom: 2,
     },
     metricTitle: {
-      textAlign: "right",
+      textAlign: "center",
+      marginBottom: 2,
+    },
+    metricActionBtn: {
+      marginTop: 2,
+      paddingVertical: 2,
+      paddingHorizontal: 4,
+    },
+    metricActionText: {
+      color: theme.colors.action.primary,
+      textAlign: "center",
+      fontWeight: "600",
     },
 
     // Health triage
@@ -923,27 +764,6 @@ const makeStyles = (theme: AppTheme) =>
       marginRight: theme.spacing.xs,
     },
 
-    // Filter pills
-    filterPillsContainer: {
-      flexDirection: "row-reverse",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.xxs,
-    },
-    filterPill: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      borderRadius: theme.radius.full,
-      borderWidth: 1,
-    },
-    filterPillSelected: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderColor: theme.colors.action.primary,
-    },
-    filterPillUnselected: {
-      backgroundColor: theme.colors.background.surface,
-      borderColor: theme.colors.border.secondary,
-    },
-
     // Connections list
     connectionsListContainer: {
       backgroundColor: theme.colors.background.surface,
@@ -951,11 +771,6 @@ const makeStyles = (theme: AppTheme) =>
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
       overflow: "hidden",
-    },
-    emptyCategoryBox: {
-      padding: theme.spacing.xl,
-      alignItems: "center",
-      justifyContent: "center",
     },
 
     bottomActions: {
