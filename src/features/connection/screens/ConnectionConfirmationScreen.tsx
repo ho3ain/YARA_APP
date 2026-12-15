@@ -1,15 +1,13 @@
 /**
- * ConnectionConfirmationScreen — Phase 2 v3 (Prompt 11).
+ * ConnectionConfirmationScreen — 4-Step Care Network Invitation Flow (Step 4: تأیید اتصال).
  *
- * Identity + access review before accepting a connection request.
- *
- * TRUTHFULNESS (Prompt 11, "Connection ≠ authorization"):
- * The accept endpoint (POST /connection-requests/{id}/accept) takes no body —
- * the acceptor cannot trim the requested accesses at accept time. The review
- * below is therefore a READ-ONLY review of exactly what will be granted;
- * the previous editable checklist was a silent lie (its state was never sent).
- * Post-connection management exists on the connection itself
- * (PATCH /connections/{id}/permissions — requester side).
+ * Identity + access review before accepting a connection request:
+ * - Standard YARA header (MedicationSelectionHeader)
+ * - Clear bilateral context: counterparty identity, avatar, relationship & role
+ * - Read-only categorized review of exact requested permissions (View / Log / Manage / Sensitive)
+ * - Relationship validity duration context
+ * - Explicit patient rights notice (revocation / modification at any time)
+ * - Two distinct actions: تأیید اتصال and رد کردن
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -20,6 +18,7 @@ import { MedicationSelectionHeader } from "@/src/features/treatment/components/M
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
@@ -69,7 +68,6 @@ export function ConnectionConfirmationScreen() {
       await accept.mutateAsync(connection_request.id);
       setAcceptedId(connection_request.id);
     } catch (err) {
-      // Classified Persian copy — never the raw server message (Phase 8 §36).
       setError(connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید."));
     }
   };
@@ -84,19 +82,22 @@ export function ConnectionConfirmationScreen() {
     }
   };
 
-  // Accepted → calm, truthful success, then the real destination: the
-  // connection list this stack is rooted at.
+  // Accepted → calm, truthful success
   if (acceptedId) {
     return (
-      <Screen scrollable>
-        <MedicationSelectionHeader title="درخواست اتصال" onBack={() => navigation.goBack()} showBack={false} />
+      <Screen scrollable contentPadding={0}>
+        <MedicationSelectionHeader
+          title="درخواست اتصال"
+          onBack={() => navigation.goBack()}
+          showBack={false}
+        />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual
             type={connection_request.connection_type}
             state="connected"
           />
           <Spacer size={20} />
-          <AppText variant="headingMd" align="center">
+          <AppText variant="headingMd" align="center" color="primary">
             اتصال انجام شد
           </AppText>
           <Spacer size={8} />
@@ -117,20 +118,30 @@ export function ConnectionConfirmationScreen() {
   }
 
   return (
-    <Screen scrollable>
-      <MedicationSelectionHeader title="درخواست اتصال" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+    <Screen scrollable contentPadding={0}>
+      <MedicationSelectionHeader
+        title="درخواست اتصال"
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
 
-        <Card>
+        {/* Identity & Counterparty Card */}
+        <Card style={styles.identityCard}>
           <ConnectionVisual
             type={connection_request.connection_type}
             size="md"
           />
           <Spacer size={12} />
-          <AppText variant="headingMd" align="center">
+          <AppText variant="headingMd" align="center" color="primary">
             {requester_identity.display_name}
           </AppText>
+          <Spacer size={8} />
+          <View style={styles.roleBadge}>
+            <AppText variant="captionSm" color="primary" weight="bold">
+              نقش: {typeLabel}
+            </AppText>
+          </View>
           <Spacer size={8} />
           <AppText variant="bodyMd" color="secondary" align="center">
             {typeLabel} می‌خواهد به اطلاعات شما دسترسی داشته باشد.
@@ -139,32 +150,45 @@ export function ConnectionConfirmationScreen() {
 
         <Spacer size={24} />
 
-        <AppText variant="headingSm">دسترسی‌های درخواست‌شده</AppText>
+        {/* Requested Permissions Review */}
+        <View style={styles.permissionsHeader}>
+          <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
+            دسترسی‌های درخواست‌شده
+          </AppText>
+          <Spacer size={4} />
+          <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+            این دسترسی‌ها توسط طرف مقابل درخواست شده است و پس از تأیید فعال خواهند شد:
+          </AppText>
+        </View>
+
         <Spacer size={12} />
 
-        <Card>
-          <PermissionChecklist
-            selected={connection_request.requested_permissions}
-            onChange={() => undefined}
-            readOnly
-          />
-        </Card>
+        <PermissionChecklist
+          selected={connection_request.requested_permissions}
+          onChange={() => undefined}
+          readOnly
+        />
 
-        <Spacer size={16} />
+        <Spacer size={20} />
 
-        <View style={styles.warning}>
-          <AppText
-            variant="captionMd"
-            color="secondary"
-            style={{ flex: 1 }}
-          >
-            با تأیید، دقیقاً این دسترسی‌ها به {requester_identity.display_name}{" "}
-            اعطا می‌شود. اتصال و دسترسی‌ها را هر زمان می‌توانید لغو کنید.
-          </AppText>
+        {/* Transparency & Revocation Rights Warning Box */}
+        <View style={styles.warningBox}>
+          <AppIcon name="Shield" size={20} color={theme.colors.status.warning} />
+          <View style={styles.warningTextContainer}>
+            <AppText variant="labelMd" weight="bold" color="primary" style={styles.rightAlign}>
+              حقوق و حاکمیت بر داده‌ها
+            </AppText>
+            <Spacer size={4} />
+            <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+              با تأیید، دقیقاً این دسترسی‌ها به {requester_identity.display_name}{" "}
+              اعطا می‌شود. شما در هر زمان می‌توانید این دسترسی‌ها را محدود کرده یا اتصال را به‌طور کامل لغو نمایید.
+            </AppText>
+          </View>
         </View>
 
         <Spacer size={24} />
 
+        {/* Action Buttons */}
         <Button
           title={accept.isPending ? "در حال اتصال..." : "تأیید اتصال"}
           onPress={handleAccept}
@@ -184,6 +208,7 @@ export function ConnectionConfirmationScreen() {
           loading={reject.isPending}
           disabled={accept.isPending || reject.isPending}
         />
+
         {connection_request.status !== "pending" ? (
           <>
             <Spacer size={16} />
@@ -211,11 +236,35 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["6xl"],
     },
-    warning: {
-      flexDirection: "row",
+    identityCard: {
+      alignItems: "center",
+      padding: theme.spacing.lg,
+    },
+    roleBadge: {
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.sm,
+    },
+    permissionsHeader: {
+      alignItems: "flex-end",
+    },
+    rightAlign: {
+      textAlign: "right",
+      width: "100%",
+    },
+    warningBox: {
+      flexDirection: "row-reverse",
       alignItems: "flex-start",
+      gap: 12,
       padding: theme.spacing.md,
       backgroundColor: theme.colors.status.warningSoft,
       borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.status.warning,
+    },
+    warningTextContainer: {
+      flex: 1,
+      alignItems: "flex-end",
     },
   });

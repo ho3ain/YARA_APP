@@ -194,6 +194,8 @@ export type TreatmentStackParamList = {
     code: string;
     qrRef: string;
     expiresAt: string;
+    alias?: string;
+    relationship?: string;
   };
   [Routes.CareNetwork.EnterCode]: undefined;
   [Routes.CareNetwork.ScanQR]: undefined;
@@ -350,6 +352,8 @@ export type CareNetworkStackParamList = {
     code: string;
     qrRef: string;
     expiresAt: string;
+    alias?: string;
+    relationship?: string;
   };
   [Routes.CareNetwork.EnterCode]: undefined;
   [Routes.CareNetwork.ScanQR]: undefined;

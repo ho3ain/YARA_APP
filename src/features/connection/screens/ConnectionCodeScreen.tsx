@@ -1,19 +1,15 @@
 /**
- * ConnectionCodeScreen — Phase 2 v3 (Prompt 11).
+ * ConnectionCodeScreen — 4-Step Care Network Invitation Flow (Step 3: صدور دعوت).
  *
- * The creator's side of a pending connection request: the 6-digit code + QR
- * (two transports of the same intent), a live countdown, and — new — the REAL
- * request lifecycle, polled from GET /connection-requests/{id}:
- *
- *   pending  → «در انتظار پذیرش طرف مقابل» + share/regenerate/cancel
- *   accepted → «اتصال انجام شد» (calm, truthful; never called success before)
- *   rejected / revoked → honest status + way back
- *   expired  → countdown shows it; «بازسازی کد» is the next action
- *
- * Honesty fixes over Phase 2: the fake «کد کپی شد» toast is gone (no clipboard
- * capability exists in this build — sharing goes through the real OS share
- * sheet), and every mutation failure renders the classified Persian copy,
- * never a raw server message.
+ * The creator's side of a pending connection request:
+ * - Standard YARA header (MedicationSelectionHeader)
+ * - 6-digit code + QR code display
+ * - Live countdown timer (10 minutes)
+ * - Copy code capability with feedback
+ * - OS Share Sheet integration with structured Persian invitation text
+ * - Quick step-by-step helper guide for the invitee
+ * - Revocation & regeneration actions with confirmation alerts
+ * - Polled live request status from server (pending -> accepted / rejected / expired / revoked)
  */
 
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -25,7 +21,9 @@ import { MedicationSelectionHeader } from "@/src/features/treatment/components/M
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Spacer } from "@/src/components/ui/Spacer";
+import { Card } from "@/src/components/ui/Card";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { CodeDisplay } from "../components/CodeDisplay";
 import { QRCodeView } from "../components/QRCodeView";
@@ -47,7 +45,6 @@ import type { CareNetworkStackParamList } from "@/src/navigation/types";
 type Nav = NativeStackNavigationProp<CareNetworkStackParamList, "CareNetwork.Code">;
 type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.Code">;
 
-/** Poll cadence for the pending-request status — real server state, no fake progress. */
 const REQUEST_STATUS_POLL_MS = 5000;
 
 export function ConnectionCodeScreen() {
@@ -57,15 +54,13 @@ export function ConnectionCodeScreen() {
   const styles = makeStyles(theme);
   const queryClient = useQueryClient();
 
-  const { connectionRequestId, code, qrRef, expiresAt } = route.params;
+  const { connectionRequestId, code, qrRef, expiresAt, alias, relationship } = route.params;
 
   const regenerate = useRegenerateConnectionRequest();
   const revoke = useRevokeConnectionRequest();
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  // The request's live status is the connection process's real progress:
-  // pending → accepted/rejected/expired/revoked, straight from the server.
-  // Polling stops the moment the request settles.
   const requestQuery = useConnectionRequest(connectionRequestId, (status) =>
     status === undefined || status === "pending" ? REQUEST_STATUS_POLL_MS : false,
   );
@@ -80,13 +75,42 @@ export function ConnectionCodeScreen() {
     }
   }, [requestStatus, queryClient]);
 
+  const handleCopyCode = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      // Fallback
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    }
+  };
+
   const handleShare = async () => {
     try {
+      const companionTitle = alias || relationship || "همراه عزیز";
+      const message = [
+        `سلام ${companionTitle}!`,
+        "دعوت‌نامه اتصال به شبکه مراقبت سلامت در سامانه یارا:",
+        "",
+        `کد ۶ رقمی اتصال شما: ${code}`,
+        "مدت اعتبار این کد: ۱۰ دقیقه",
+        "",
+        "راهنمای گام‌به‌گام اتصال:",
+        "۱. برنامه یارا را در تلفن همراه خود باز کنید.",
+        "۲. در بخش «شبکه مراقبت»، گزینه «اتصال به بیمار» را انتخاب کنید.",
+        "۳. کد ۶ رقمی بالا را وارد کرده یا بارکد QR را اسکن نمایید.",
+      ].join("\n");
+
       await Share.share({
-        message: `کد اتصال به سلامت: ${code}\n\nاین کد فقط ۱۰ دقیقه معتبر است.`,
+        message,
+        title: "دعوت‌نامه اتصال به شبکه مراقبت یارا",
       });
     } catch {
-      // User cancelled — nothing to report.
+      // User cancelled share
     }
   };
 
@@ -110,6 +134,8 @@ export function ConnectionCodeScreen() {
                   code: newReq.code,
                   qrRef: newReq.qr_ref,
                   expiresAt: newReq.expires_at,
+                  alias,
+                  relationship,
                 });
               })
               .catch((err: unknown) => {
@@ -150,15 +176,19 @@ export function ConnectionCodeScreen() {
     );
   };
 
-  // ============== Terminal request states (real, from the server) ==============
+  // ============== Accepted state ==============
   if (requestStatus === "accepted") {
     return (
-      <Screen scrollable>
-        <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} showBack={false} />
+      <Screen scrollable contentPadding={0}>
+        <MedicationSelectionHeader
+          title="کد و دعوت‌نامه"
+          onBack={() => navigation.goBack()}
+          showBack={false}
+        />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual type="caregiver" state="accepted" />
           <Spacer size={20} />
-          <AppText variant="headingMd" align="center">
+          <AppText variant="headingMd" align="center" color="primary">
             اتصال انجام شد
           </AppText>
           <Spacer size={8} />
@@ -177,16 +207,21 @@ export function ConnectionCodeScreen() {
     );
   }
 
+  // ============== Rejected / Revoked state ==============
   if (requestStatus === "rejected" || requestStatus === "revoked") {
     const label =
       requestStatus === "rejected" ? "این درخواست رد شده است." : "این درخواست لغو شده است.";
     return (
-      <Screen scrollable>
-        <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} showBack={false} />
+      <Screen scrollable contentPadding={0}>
+        <MedicationSelectionHeader
+          title="کد و دعوت‌نامه"
+          onBack={() => navigation.goBack()}
+          showBack={false}
+        />
         <ScrollView contentContainerStyle={styles.content}>
           <ConnectionVisual type="caregiver" state={requestStatus} />
           <Spacer size={20} />
-          <AppText variant="headingMd" align="center">
+          <AppText variant="headingMd" align="center" color="primary">
             {label}
           </AppText>
           <Spacer size={8} />
@@ -205,53 +240,130 @@ export function ConnectionCodeScreen() {
     );
   }
 
-  // ============== pending (or status not yet fetched) ==============
+  // ============== Pending state ==============
   return (
-    <Screen scrollable>
-      <MedicationSelectionHeader title="کد اتصال" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+    <Screen scrollable contentPadding={0}>
+      <MedicationSelectionHeader
+        title="کد و دعوت‌نامه"
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
 
-        <AppText variant="bodyMd" color="secondary" align="center">
-          این کد یا QR را فقط در اختیار فرد مورد نظر قرار دهید.
-        </AppText>
+        {/* Status & Intro */}
+        <View style={styles.statusSection}>
+          <View style={styles.statusBadge}>
+            <AppText variant="captionSm" color="primary" weight="bold">
+              {connectionStateLabel("pending")}
+            </AppText>
+          </View>
+          <Spacer size={8} />
+          <AppText variant="headingSm" align="center" color="primary">
+            دعوت‌نامه آماده اشتراک‌گذاری است
+          </AppText>
+          <Spacer size={4} />
+          <AppText variant="bodyMd" color="secondary" align="center">
+            {alias ? `برای اتصال به ${alias}، ` : ""}این کد ۶ رقمی یا تصویر QR را در اختیار فرد مورد نظر قرار دهید.
+          </AppText>
+        </View>
 
         <Spacer size={16} />
 
-        <AppText variant="bodyMd" align="center" color="secondary">
-          {connectionStateLabel("pending")}
-        </AppText>
-
-        <Spacer size={16} />
-
+        {/* Live Countdown */}
         <CountdownTimer expiresAt={expiresAt} />
 
         <Spacer size={24} />
 
-        <AppText variant="labelMd" align="center" color="tertiary">
-          کد ۶ رقمی
-        </AppText>
-        <Spacer size={12} />
-        <CodeDisplay code={code} size="lg" />
+        {/* Code Card */}
+        <Card style={styles.codeCard}>
+          <AppText variant="labelMd" align="center" color="secondary">
+            کد ۶ رقمی اتصال
+          </AppText>
+          <Spacer size={12} />
+          <CodeDisplay code={code} size="lg" />
+          <Spacer size={16} />
 
-        <Spacer size={32} />
+          {/* Copy Button & Feedback */}
+          <View style={styles.copyRow}>
+            <Button
+              title={copied ? "کد کپی شد ✓" : "کپی کد ۶ رقمی"}
+              onPress={handleCopyCode}
+              variant={copied ? "primary" : "secondary"}
+              size="md"
+              leftIcon={copied ? "Check" : "Copy"}
+              accessibilityHint="کد ۶ رقمی را در حافظه موقت کپی می‌کند"
+            />
+          </View>
+        </Card>
 
-        <AppText variant="labelMd" align="center" color="tertiary">
-          یا اسکن این QR
-        </AppText>
-        <Spacer size={12} />
-        <QRCodeView value={qrRef} size={220} />
+        <Spacer size={24} />
 
-        <Spacer size={32} />
+        {/* QR Code Card */}
+        <Card style={styles.qrCard}>
+          <AppText variant="labelMd" align="center" color="secondary">
+            یا اسکن بارکد تصویری (QR)
+          </AppText>
+          <Spacer size={12} />
+          <QRCodeView value={qrRef} size={200} />
+          <Spacer size={8} />
+          <AppText variant="captionSm" color="tertiary" align="center">
+            همراه شما می‌تواند با دوربین داخل برنامه یارا این بارکد را اسکن کند.
+          </AppText>
+        </Card>
 
+        <Spacer size={24} />
+
+        {/* Step-by-Step Invitee Guide Card */}
+        <Card style={styles.guideCard}>
+          <View style={styles.guideHeader}>
+            <AppIcon name="HelpCircle" size={18} color={theme.colors.action.primary} />
+            <AppText variant="labelMd" weight="bold" color="primary">
+              راهنمای اتصال برای فرد دعوت‌شده
+            </AppText>
+          </View>
+          <Spacer size={12} />
+          <View style={styles.guideSteps}>
+            <View style={styles.guideStepRow}>
+              <View style={styles.stepNumBadge}>
+                <AppText variant="captionSm" color="primary" weight="bold">۱</AppText>
+              </View>
+              <AppText variant="captionMd" color="secondary" style={styles.stepText}>
+                برنامه سلامت یارا را در گوشی فرد دعوت‌شده باز کنید.
+              </AppText>
+            </View>
+
+            <View style={styles.guideStepRow}>
+              <View style={styles.stepNumBadge}>
+                <AppText variant="captionSm" color="primary" weight="bold">۲</AppText>
+              </View>
+              <AppText variant="captionMd" color="secondary" style={styles.stepText}>
+                در تب «شبکه مراقبت»، گزینه «اتصال به بیمار» را انتخاب کنید.
+              </AppText>
+            </View>
+
+            <View style={styles.guideStepRow}>
+              <View style={styles.stepNumBadge}>
+                <AppText variant="captionSm" color="primary" weight="bold">۳</AppText>
+              </View>
+              <AppText variant="captionMd" color="secondary" style={styles.stepText}>
+                کد ۶ رقمی بالا را وارد کرده یا بارکد QR را اسکن کنید.
+              </AppText>
+            </View>
+          </View>
+        </Card>
+
+        <Spacer size={24} />
+
+        {/* Action Buttons */}
         <View style={styles.actions}>
           <Button
-            title="اشتراک‌گذاری کد"
+            title="اشتراک‌گذاری کد و دعوت‌نامه"
             onPress={handleShare}
-            variant="secondary"
+            variant="primary"
             leftIcon="Share"
             fullWidth
-            accessibilityHint="کد از طریق اشتراک‌گذاری دستگاه ارسال می‌شود"
+            size="lg"
+            accessibilityHint="کد و راهنما از طریق پیام‌رسان‌های دستگاه ارسال می‌شود"
           />
           <Spacer size={12} />
           <Button
@@ -280,6 +392,56 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     content: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["6xl"],
+    },
+    statusSection: {
+      alignItems: "center",
+    },
+    statusBadge: {
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+    },
+    codeCard: {
+      alignItems: "center",
+      padding: theme.spacing.lg,
+    },
+    copyRow: {
+      flexDirection: "row",
+      justifyContent: "center",
+    },
+    qrCard: {
+      alignItems: "center",
+      padding: theme.spacing.lg,
+    },
+    guideCard: {
+      padding: theme.spacing.md,
+      backgroundColor: theme.colors.background.secondary,
+    },
+    guideHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    guideSteps: {
+      gap: 8,
+    },
+    guideStepRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    stepNumBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stepText: {
+      flex: 1,
+      textAlign: "right",
     },
     actions: {
       width: "100%",

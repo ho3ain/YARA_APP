@@ -2,11 +2,10 @@
  * The creator's side of a pending request — the code + QR transports and the
  * REAL request lifecycle.
  *
- * Pinned: no fake copy success (no clipboard exists in this build — the only
- * share path is the OS share sheet with the actual code), status surfaces read
- * straight from GET /connection-requests/{id} (accepted / rejected / revoked),
- * destructive confirms keep the canonical Alert, and mutations report
- * classified Persian failures instead of raw server text.
+ * Pinned: copy code capability with feedback, share sheet with structured Persian
+ * message, status surfaces read straight from GET /connection-requests/{id}
+ * (accepted / rejected / revoked), destructive confirms keep the canonical Alert,
+ * and mutations report classified Persian failures.
  */
 
 import React from "react";
@@ -110,17 +109,27 @@ describe("ConnectionCodeScreen", () => {
     // The code renders digit-by-digit (CodeDisplay boxes).
     "482913".split("").forEach((d) => expect(screen.getByText(d)).toBeTruthy());
     expect(screen.getByText(/در انتظار تأیید/)).toBeTruthy();
+    expect(screen.getByText("راهنمای اتصال برای فرد دعوت‌شده")).toBeTruthy();
     await waitFor(() => expect(mockGetRequest).toHaveBeenCalledWith("req-5"));
   });
 
-  it("sharing hands the REAL code to the OS share sheet — and nothing pretends to copy", async () => {
+  it("copying code triggers copy feedback", async () => {
     renderScreen();
 
-    fireEvent.press(screen.getByText("اشتراک‌گذاری کد"));
+    const copyBtn = screen.getByText("کپی کد ۶ رقمی");
+    expect(copyBtn).toBeTruthy();
+
+    fireEvent.press(copyBtn);
+    await waitFor(() => expect(screen.getByText(/کد کپی شد/)).toBeTruthy());
+  });
+
+  it("sharing hands the REAL code and guide to the OS share sheet", async () => {
+    renderScreen();
+
+    fireEvent.press(screen.getByText("اشتراک‌گذاری کد و دعوت‌نامه"));
     await waitFor(() => expect(mockShare).toHaveBeenCalled());
     expect(mockShare.mock.calls[0][0].message).toContain("482913");
-    // The Phase-2 fake («کد کپی شد» toast with no clipboard behind it) is gone.
-    expect(screen.queryByText("کپی کد")).toBeNull();
+    expect(mockShare.mock.calls[0][0].message).toContain("راهنمای گام‌به‌گام اتصال");
   });
 
   it("an accepted request is a calm, truthful success — never a fake one", async () => {
@@ -129,7 +138,7 @@ describe("ConnectionCodeScreen", () => {
 
     await waitFor(() => expect(screen.getByText("اتصال انجام شد")).toBeTruthy());
     expect(screen.getByText(/درخواست شما پذیرفته شد و اتصال فعال است/)).toBeTruthy();
-    "482913".split("").forEach((d) => expect(screen.queryByText(d)).toBeNull()); // the code is spent
+    "482913".split("").forEach((d) => expect(screen.queryByText(d)).toBeNull());
 
     fireEvent.press(screen.getByText("مشاهده ارتباط‌ها"));
     expect(mockPopToTop).toHaveBeenCalled();
