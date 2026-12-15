@@ -1,17 +1,19 @@
 /**
  * ConnectionPermissionsScreen — 4-Step Care Network Invitation Flow (Step 1 & Step 2).
  *
- * Step 1: چه کسی را دعوت می‌کنید؟ (Who are you inviting?)
- *   - Companion alias / nickname (e.g. «مادر»، «همسر»)
- *   - Relationship selection for personalization/reporting
- *   - Transparent notice: relationship alone does not grant permissions
+ * Step 1: چه کسی را دعوت می‌کنید؟
+ *   - Step title (no subtitle) with 3-step WizardProgressBar
+ *   - Alias input with label "نام مستعار"
+ *   - Optional Role/Relationship picker with standard YARA Sheet popup (no default selection)
+ *   - Borderless single-line transparency notice
+ *   - Plain "ادامه" button (no icons)
  *
- * Step 2: چه دسترسی‌هایی می‌خواهید بدهید؟ (Permissions Screen)
- *   - Standard YARA header (MedicationSelectionHeader)
+ * Step 2: تعیین دسترسی‌ها
+ *   - Step title with 3-step WizardProgressBar (step 2 active)
  *   - Categorized human-language permissions (View, Log, Manage distinctly separated)
  *   - Sensitive data badge for Symptoms & Mood
  *   - RTL right-aligned text & left-aligned checkboxes
- *   - Removal of "بدون انقضا" (finite duration options only: 30, 90, 180, 365 days)
+ *   - Finite duration options only (30, 90, 180, 365 days)
  *   - Safe area padding for bottom button above Android navigation bar
  *   - Transparent revocation rights reminder
  */
@@ -28,9 +30,11 @@ import { Input } from "@/src/components/ui/Input";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
+import { Sheet } from "@/src/components/ui/Sheet";
 import { Card } from "@/src/components/ui/Card";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { PermissionChecklist } from "../components/PermissionChecklist";
+import { WizardProgressBar } from "../components/WizardProgressBar";
 import { useCreateConnectionRequest } from "../hooks/useConnections";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
@@ -56,15 +60,14 @@ export const RELATIONSHIP_OPTIONS: {
   id: string;
   label: string;
   icon: IconName;
-  suggestedAlias?: string;
 }[] = [
-  { id: "spouse", label: "همسر", icon: "Heart", suggestedAlias: "همسر" },
-  { id: "parent", label: "والد (مادر/پدر)", icon: "User", suggestedAlias: "مادر" },
-  { id: "child", label: "فرزند", icon: "User", suggestedAlias: "فرزندم" },
-  { id: "sibling", label: "خواهر / برادر", icon: "Users", suggestedAlias: "خواهرم" },
-  { id: "nurse", label: "پرستار / مراقب", icon: "Activity", suggestedAlias: "پرستار" },
-  { id: "doctor", label: "پزشک / درمانگر", icon: "HeartPulse", suggestedAlias: "پزشک" },
-  { id: "other", label: "دوست / سایر", icon: "UserCheck", suggestedAlias: "همراه" },
+  { id: "spouse", label: "همسر", icon: "Heart" },
+  { id: "parent", label: "والد (مادر / پدر)", icon: "User" },
+  { id: "child", label: "فرزند", icon: "User" },
+  { id: "sibling", label: "خواهر / برادر", icon: "Users" },
+  { id: "nurse", label: "پرستار / مراقب", icon: "Activity" },
+  { id: "doctor", label: "پزشک / درمانگر", icon: "HeartPulse" },
+  { id: "other", label: "دوست / سایر", icon: "UserCheck" },
 ];
 
 export const DURATION_OPTIONS: { days: number; label: string }[] = [
@@ -90,7 +93,9 @@ export function ConnectionPermissionsScreen() {
 
   // Step 1 state
   const [alias, setAlias] = useState("");
-  const [relationshipId, setRelationshipId] = useState<string>("spouse");
+  // Optional relationship — default is null/empty as requested
+  const [relationshipId, setRelationshipId] = useState<string | null>(null);
+  const [isRolePickerVisible, setIsRolePickerVisible] = useState(false);
 
   // Step 2 state
   const [permissions, setPermissions] = useState<ConnectionPermission[]>(
@@ -106,6 +111,11 @@ export function ConnectionPermissionsScreen() {
   const handleProceedToStep2 = () => {
     setError(null);
     setStep(2);
+  };
+
+  const handleSelectRelationship = (id: string | null) => {
+    setRelationshipId(id);
+    setIsRolePickerVisible(false);
   };
 
   const handleCreate = async () => {
@@ -160,111 +170,176 @@ export function ConnectionPermissionsScreen() {
         >
           {error ? <ErrorBanner message={error} /> : null}
 
-          {/* Intro Description */}
-          <View style={styles.introCard}>
-            <View style={styles.stepBadge}>
-              <AppText variant="captionSm" color="primary" weight="bold">
-                مرحله ۱ از ۲
-              </AppText>
-            </View>
-            <Spacer size={8} />
+          {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
+          <View style={styles.stepTitleContainer}>
             <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
               چه کسی را دعوت می‌کنید؟
             </AppText>
-            <Spacer size={4} />
-            <AppText variant="bodyMd" color="secondary" style={styles.rightAlign}>
-              برای هماهنگی دقیق‌تر و شخصی‌سازی اعلان‌ها، مشخص کنید فرد دعوت‌شده چه نسبتی با شما دارد.
-            </AppText>
+            <Spacer size={8} />
+            <WizardProgressBar currentStep={1} />
           </View>
 
-          <Spacer size={20} />
+          <Spacer size={24} />
 
-          {/* Alias / Nickname Input */}
+          {/* Alias / Nickname Input with label "نام مستعار" */}
           <Input
-            label="نام یا عنوان همراه (اختیاری)"
-            placeholder="مثال: مادر، همسرم، پرستار روز"
+            label="نام مستعار"
+            placeholder="مثال: مادر، همسر، پرستار"
             value={alias}
             onChangeText={setAlias}
-            hint="این نام فقط برای شما نمایش داده می‌شود."
             leftIcon="User"
           />
 
           <Spacer size={8} />
 
-          {/* Relationship Selection */}
-          <AppText variant="labelLg" color="primary" style={styles.rightAlign}>
-            انتخاب نسبت یا نقش
-          </AppText>
-          <Spacer size={12} />
+          {/* Relationship / Role Picker Row (Optional) */}
+          <View style={styles.pickerFieldContainer}>
+            <AppText variant="labelLg" color="primary" style={styles.rightAlign}>
+              نسبت یا نقش
+            </AppText>
+            <Spacer size={8} />
 
-          <View style={styles.chipsContainer}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.pickerRow,
+                pressed && { opacity: 0.8 },
+              ]}
+              onPress={() => setIsRolePickerVisible(true)}
+              accessibilityRole="combobox"
+              accessibilityLabel="انتخاب نسبت یا نقش"
+            >
+              {/* Left Side: Value or Placeholder + Chevron */}
+              <View style={styles.pickerValueSide}>
+                <AppText
+                  variant="bodyMd"
+                  color={selectedRel ? "primary" : "tertiary"}
+                  weight={selectedRel ? "medium" : "regular"}
+                >
+                  {selectedRel ? selectedRel.label : "انتخاب کنید (اختیاری)"}
+                </AppText>
+                <AppIcon
+                  name="ChevronLeft"
+                  size={18}
+                  color={selectedRel ? theme.colors.action.primary : theme.colors.text.tertiary}
+                />
+              </View>
+
+              {/* Right Side: Icon & Title */}
+              <View style={styles.pickerLabelSide}>
+                <AppIcon
+                  name={selectedRel ? selectedRel.icon : "Users"}
+                  size={18}
+                  color={selectedRel ? theme.colors.action.primary : theme.colors.text.tertiary}
+                />
+              </View>
+            </Pressable>
+          </View>
+
+          <Spacer size={24} />
+
+          {/* Single-Line Transparency Notice (Borderless, Concise) */}
+          <View style={styles.singleLineNotice}>
+            <AppIcon name="Shield" size={16} color={theme.colors.action.primary} />
+            <AppText
+              variant="captionMd"
+              color="secondary"
+              numberOfLines={1}
+              style={styles.singleLineNoticeText}
+            >
+              نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.
+            </AppText>
+          </View>
+
+          <Spacer size={32} />
+
+          {/* Step 1 CTA: Title is strictly "ادامه" without icon */}
+          <Button
+            title="ادامه"
+            onPress={handleProceedToStep2}
+            fullWidth
+            size="lg"
+          />
+        </ScrollView>
+
+        {/* YARA Standard Sheet for Role / Relationship Selection */}
+        <Sheet
+          visible={isRolePickerVisible}
+          onClose={() => setIsRolePickerVisible(false)}
+          title="انتخاب نسبت یا نقش"
+          showGrabber
+          scrollable
+        >
+          <View style={styles.sheetContent}>
             {RELATIONSHIP_OPTIONS.map((opt) => {
               const isSelected = relationshipId === opt.id;
               return (
                 <Pressable
                   key={opt.id}
                   style={[
-                    styles.relationshipChip,
-                    isSelected && styles.relationshipChipActive,
+                    styles.sheetOptionRow,
+                    isSelected && styles.sheetOptionRowSelected,
                   ]}
-                  onPress={() => {
-                    setRelationshipId(opt.id);
-                    if (!alias && opt.suggestedAlias) {
-                      // optional soft hint
-                    }
-                  }}
-                  accessibilityRole="button"
+                  onPress={() => handleSelectRelationship(opt.id)}
+                  accessibilityRole="radio"
                   accessibilityLabel={opt.label}
                   accessibilityState={{ selected: isSelected }}
                 >
-                  <AppIcon
-                    name={opt.icon}
-                    size={16}
-                    color={
-                      isSelected
-                        ? theme.colors.action.primaryDark
-                        : theme.colors.text.secondary
-                    }
-                  />
-                  <AppText
-                    variant="bodyMd"
-                    weight={isSelected ? "bold" : "regular"}
-                    color={isSelected ? "primary" : "secondary"}
-                  >
-                    {opt.label}
-                  </AppText>
+                  {/* Left Side: Checkmark if selected */}
+                  <View style={styles.sheetCheckmarkSide}>
+                    {isSelected ? (
+                      <AppIcon
+                        name="Check"
+                        size={18}
+                        color={theme.colors.action.primary}
+                      />
+                    ) : null}
+                  </View>
+
+                  {/* Right Side: Icon and Persian Label */}
+                  <View style={styles.sheetOptionRight}>
+                    <AppText
+                      variant="bodyMd"
+                      weight={isSelected ? "bold" : "regular"}
+                      color={isSelected ? "primary" : "secondary"}
+                    >
+                      {opt.label}
+                    </AppText>
+                    <View
+                      style={[
+                        styles.sheetOptionIcon,
+                        isSelected && styles.sheetOptionIconActive,
+                      ]}
+                    >
+                      <AppIcon
+                        name={opt.icon}
+                        size={16}
+                        color={
+                          isSelected
+                            ? theme.colors.action.primaryDark
+                            : theme.colors.text.secondary
+                        }
+                      />
+                    </View>
+                  </View>
                 </Pressable>
               );
             })}
+
+            {/* Option to clear / without relationship */}
+            {relationshipId ? (
+              <Pressable
+                style={styles.sheetClearRow}
+                onPress={() => handleSelectRelationship(null)}
+                accessibilityRole="button"
+                accessibilityLabel="حذف انتخاب نسبت"
+              >
+                <AppText variant="captionMd" color="error">
+                  بدون نسبت (حذف انتخاب)
+                </AppText>
+              </Pressable>
+            ) : null}
           </View>
-
-          <Spacer size={24} />
-
-          {/* Clarification Notice */}
-          <View style={styles.noticeBox}>
-            <View style={styles.noticeHeader}>
-              <AppIcon name="Shield" size={18} color={theme.colors.action.primary} />
-              <AppText variant="labelMd" weight="bold" color="primary">
-                شفافیت و امنیت دسترسی‌ها
-              </AppText>
-            </View>
-            <Spacer size={8} />
-            <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-              نسبت یا نام انتخابی به‌تنهایی هیچ‌گونه دسترسی به اطلاعات سلامت شما ایجاد نمی‌کند. در مرحله بعد، سطح دقیق دسترسی‌ها را با جزییات کامل مشخص خواهید کرد.
-            </AppText>
-          </View>
-
-          <Spacer size={32} />
-
-          {/* Step 1 CTA */}
-          <Button
-            title="ادامه: تعیین دسترسی‌ها"
-            onPress={handleProceedToStep2}
-            fullWidth
-            size="lg"
-            rightIcon="ArrowLeft"
-          />
-        </ScrollView>
+        </Sheet>
       </Screen>
     );
   }
@@ -282,6 +357,17 @@ export function ConnectionPermissionsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {error ? <ErrorBanner message={error} /> : null}
+
+        {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
+        <View style={styles.stepTitleContainer}>
+          <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
+            تعیین دسترسی‌ها
+          </AppText>
+          <Spacer size={8} />
+          <WizardProgressBar currentStep={2} />
+        </View>
+
+        <Spacer size={20} />
 
         {/* Companion Summary Bar */}
         <Card style={styles.companionSummaryCard}>
@@ -302,9 +388,11 @@ export function ConnectionPermissionsScreen() {
                 <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
                   دعوت برای: {effectiveDisplayName}
                 </AppText>
-                <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
-                  نسبت: {selectedRel?.label}
-                </AppText>
+                {selectedRel ? (
+                  <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
+                    نسبت: {selectedRel.label}
+                  </AppText>
+                ) : null}
               </View>
               <View style={styles.summaryAvatar}>
                 <AppIcon
@@ -427,51 +515,93 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
     },
-    introCard: {
+    stepTitleContainer: {
       alignItems: "flex-end",
-    },
-    stepBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: theme.radius.sm,
-      alignSelf: "flex-end",
+      width: "100%",
     },
     rightAlign: {
       textAlign: "right",
       width: "100%",
     },
-    chipsContainer: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: theme.spacing.sm,
+    pickerFieldContainer: {
+      width: "100%",
     },
-    relationshipChip: {
-      flexDirection: "row-reverse",
+    pickerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      height: 52,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.primary,
+      backgroundColor: theme.colors.background.surface,
+    },
+    pickerValueSide: {
+      flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
     },
-    relationshipChipActive: {
-      borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    noticeBox: {
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.md,
-      padding: theme.spacing.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    noticeHeader: {
+    pickerLabelSide: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
+    },
+    singleLineNotice: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 10,
+      backgroundColor: theme.colors.background.secondary,
+      borderRadius: theme.radius.md,
+    },
+    singleLineNoticeText: {
+      flex: 1,
+      textAlign: "right",
+    },
+    sheetContent: {
+      paddingBottom: theme.spacing.lg,
+      gap: theme.spacing.xs,
+    },
+    sheetOptionRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 12,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
+    },
+    sheetOptionRowSelected: {
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+    sheetCheckmarkSide: {
+      width: 24,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sheetOptionRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    sheetOptionIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sheetOptionIconActive: {
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+    sheetClearRow: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: theme.spacing.md,
+      marginTop: theme.spacing.xs,
     },
     companionSummaryCard: {
       padding: theme.spacing.md,

@@ -4,6 +4,7 @@ export { CountdownTimer } from "./CountdownTimer";
 export { CodeInput } from "@/src/components/ui/CodeInput";
 export { QRScannerView } from "./QRScannerView";
 export { PermissionChecklist } from "./PermissionChecklist";
+export { WizardProgressBar } from "./WizardProgressBar";
 export { ConnectionTypeBadge } from "./ConnectionTypeBadge";
 export { ConnectionListItem } from "./ConnectionListItem";
 export {

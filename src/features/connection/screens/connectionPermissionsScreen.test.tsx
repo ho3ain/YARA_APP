@@ -72,32 +72,52 @@ beforeEach(() => {
 });
 
 describe("ConnectionPermissionsScreen", () => {
-  it("renders Step 1 (چه کسی را دعوت می‌کنید؟) with alias input and relationship chips", () => {
+  it("renders Step 1 with top title, progressbar, alias input, optional role picker, and single-line notice", () => {
     renderScreen();
 
     expect(screen.getByText("دعوت از دیگران")).toBeTruthy();
     expect(screen.getByText("چه کسی را دعوت می‌کنید؟")).toBeTruthy();
-    expect(screen.getByPlaceholderText("مثال: مادر، همسرم، پرستار روز")).toBeTruthy();
-    expect(screen.getByText("همسر")).toBeTruthy();
-    expect(screen.getByText("والد (مادر/پدر)")).toBeTruthy();
-    expect(screen.getByText("پرستار / مراقب")).toBeTruthy();
-    expect(screen.getByText("شفافیت و امنیت دسترسی‌ها")).toBeTruthy();
-    expect(screen.getByText("ادامه: تعیین دسترسی‌ها")).toBeTruthy();
+    expect(screen.getByLabelText("مرحله 1 از 3")).toBeTruthy();
+    expect(screen.getByText("نام مستعار")).toBeTruthy();
+    expect(screen.getByPlaceholderText("مثال: مادر، همسر، پرستار")).toBeTruthy();
+    expect(screen.getByText("نسبت یا نقش")).toBeTruthy();
+    expect(screen.getByText("انتخاب کنید (اختیاری)")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "نسبت انتخابی دسترسی ایجاد نمی‌کند؛ سطح دسترسی‌ها در مرحله بعد تعیین می‌شود.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("ادامه")).toBeTruthy();
   });
 
-  it("can enter companion alias, select relationship, and proceed to Step 2", async () => {
+  it("can enter alias, open role picker sheet, select a relationship, and proceed to Step 2", async () => {
     renderScreen();
 
-    const input = screen.getByPlaceholderText("مثال: مادر، همسرم، پرستار روز");
+    const input = screen.getByPlaceholderText("مثال: مادر، همسر، پرستار");
     fireEvent.changeText(input, "مادر مهربان");
 
-    fireEvent.press(screen.getByText("والد (مادر/پدر)"));
+    // Open Role Picker Sheet
+    fireEvent.press(screen.getByText("انتخاب کنید (اختیاری)"));
 
-    fireEvent.press(screen.getByText("ادامه: تعیین دسترسی‌ها"));
+    // Sheet is visible with options
+    await waitFor(() => {
+      expect(screen.getByText("والد (مادر / پدر)")).toBeTruthy();
+    });
+
+    fireEvent.press(screen.getByText("والد (مادر / پدر)"));
+
+    // Now role shows selected
+    await waitFor(() => {
+      expect(screen.getByText("والد (مادر / پدر)")).toBeTruthy();
+    });
+
+    fireEvent.press(screen.getByText("ادامه"));
 
     // Now in Step 2:
     await waitFor(() => {
       expect(screen.getByText("دسترسی‌های همراه")).toBeTruthy();
+      expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy();
+      expect(screen.getByLabelText("مرحله 2 از 3")).toBeTruthy();
       expect(screen.getByText(/دعوت برای: مادر مهربان/)).toBeTruthy();
       expect(screen.getByText("اطلاعات و برنامه داروها")).toBeTruthy();
       expect(screen.getByText("علائم و وضعیت روحی")).toBeTruthy();
@@ -108,7 +128,7 @@ describe("ConnectionPermissionsScreen", () => {
   it("Step 2 does NOT have 'بدون انقضا' (only finite duration options: 30, 90, 180, 365 days)", async () => {
     renderScreen();
 
-    fireEvent.press(screen.getByText("ادامه: تعیین دسترسی‌ها"));
+    fireEvent.press(screen.getByText("ادامه"));
 
     await waitFor(() => {
       expect(screen.getByText("مدت اعتبار این اتصال")).toBeTruthy();
@@ -123,11 +143,11 @@ describe("ConnectionPermissionsScreen", () => {
   it("Step 2 allows selecting permissions and creates connection request", async () => {
     renderScreen();
 
-    const input = screen.getByPlaceholderText("مثال: مادر، همسرم، پرستار روز");
+    const input = screen.getByPlaceholderText("مثال: مادر، همسر، پرستار");
     fireEvent.changeText(input, "همسر");
-    fireEvent.press(screen.getByText("ادامه: تعیین دسترسی‌ها"));
+    fireEvent.press(screen.getByText("ادامه"));
 
-    await waitFor(() => expect(screen.getByText("دسترسی‌های همراه")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy());
 
     // Toggle a permission
     const vitalsCheck = screen.getByLabelText("مشاهده اندازه‌گیری‌ها");
@@ -158,8 +178,8 @@ describe("ConnectionPermissionsScreen", () => {
   it("allows navigating back from Step 2 to Step 1", async () => {
     renderScreen();
 
-    fireEvent.press(screen.getByText("ادامه: تعیین دسترسی‌ها"));
-    await waitFor(() => expect(screen.getByText("دسترسی‌های همراه")).toBeTruthy());
+    fireEvent.press(screen.getByText("ادامه"));
+    await waitFor(() => expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy());
 
     // Back button in header or 'تغییر' button in summary card
     fireEvent.press(screen.getByText("تغییر"));

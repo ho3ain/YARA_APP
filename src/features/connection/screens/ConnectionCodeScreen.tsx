@@ -28,6 +28,7 @@ import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { CodeDisplay } from "../components/CodeDisplay";
 import { QRCodeView } from "../components/QRCodeView";
 import { CountdownTimer } from "../components/CountdownTimer";
+import { WizardProgressBar } from "../components/WizardProgressBar";
 import {
   ConnectionVisual,
   connectionStateLabel,
@@ -250,6 +251,17 @@ export function ConnectionCodeScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {error ? <ErrorBanner message={error} /> : null}
 
+        {/* Top Step Title (without subtitle) & 3-Step ProgressBar */}
+        <View style={styles.stepTitleContainer}>
+          <AppText variant="headingMd" color="primary" style={styles.rightAlign}>
+            صدور کد و دعوت‌نامه
+          </AppText>
+          <Spacer size={8} />
+          <WizardProgressBar currentStep={3} />
+        </View>
+
+        <Spacer size={20} />
+
         {/* Status & Intro */}
         <View style={styles.statusSection}>
           <View style={styles.statusBadge}>
@@ -392,6 +404,14 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     content: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["6xl"],
+    },
+    stepTitleContainer: {
+      alignItems: "flex-end",
+      width: "100%",
+    },
+    rightAlign: {
+      textAlign: "right",
+      width: "100%",
     },
     statusSection: {
       alignItems: "center",
