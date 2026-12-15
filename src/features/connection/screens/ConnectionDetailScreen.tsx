@@ -356,7 +356,7 @@ export function ConnectionDetailScreen() {
 
         <Spacer size={12} />
 
-        {/* Action: Create Task under identity box */}
+        {/* Action: Create Task under identity box with sleek shadow */}
         <Button
           title="ایجاد وظیفه"
           rightIcon="PlusCircle"
@@ -364,6 +364,7 @@ export function ConnectionDetailScreen() {
           textStyle={{ fontSize: 18, lineHeight: 26 }}
           variant="primary"
           fullWidth
+          style={styles.createTaskButton}
           onPress={() => setCreateTaskSheetOpen(true)}
           accessibilityLabel="ایجاد وظیفه برای این همراه"
         />
@@ -899,6 +900,9 @@ const makeStyles = (theme: AppTheme) =>
       justifyContent: "center",
       backgroundColor: "transparent",
     },
+    createTaskButton: {
+      ...theme.shadows.sm,
+    },
     statusCard: {
       overflow: "hidden",
       borderRadius: theme.radius.xl,
@@ -926,14 +930,14 @@ const makeStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 3,
-      paddingHorizontal: theme.spacing[10],
-      paddingVertical: 5,
+      paddingHorizontal: theme.spacing[8],
+      paddingVertical: 4,
       borderRadius: theme.radius.full,
-      backgroundColor: "rgba(255, 255, 255, 0.22)",
+      backgroundColor: "transparent",
     },
     statusDetailsButtonPressed: {
-      opacity: 0.75,
-      backgroundColor: "rgba(255, 255, 255, 0.35)",
+      opacity: 0.65,
+      backgroundColor: "transparent",
     },
     statusDetailsText: {
       color: "#FFFFFF",
