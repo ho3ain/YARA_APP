@@ -25,10 +25,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Animated,
   LayoutAnimation,
-  Platform,
   Pressable,
   StyleSheet,
-  UIManager,
   View,
 } from "react-native";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
@@ -37,13 +35,6 @@ import { haptics } from "@/src/lib/haptics";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
 import { type ConnectionPermission } from "../constants/connectionTypes";
-
-if (
-  Platform.OS === "android" &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export type PermissionCapabilityType = "view" | "log" | "manage" | "receive";
 
