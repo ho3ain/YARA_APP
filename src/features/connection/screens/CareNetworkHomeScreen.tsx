@@ -4,7 +4,7 @@
  * Upgraded, comprehensive Caregiver / Connection module hub featuring:
  * 1. RTL Circular connected caregivers avatar row with custom alias support and quiet add button.
  * 2. 4-metric single horizontal row with transparent background, subtle vertical dividers, emoji for zero state, and bold action text buttons.
- * 3. Smart "Network Health" actionable triage section (unassigned tasks, expired companion access, confirmation awaiting patient response).
+ * 3. Dynamic "Network Health" solid color banner with white text, dynamic icon/tone/action, and transparent text button.
  * 4. Conditional Invitations & Requests section (only surfaces when actionable items/requests require user attention).
  * 5. Profile-style «اقدامات» quick action rows with enhanced safe bottom padding.
  */
@@ -16,7 +16,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/src/components/layout/Screen";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
@@ -157,11 +157,66 @@ export function CareNetworkHomeScreen() {
     [careTasks],
   );
 
-  const totalHealthAlerts =
-    unassignedTasks.length +
-    expiredConnections.length +
-    awaitingConfirmationTasks.length +
-    nearExpiryConnections.length;
+  // Dynamic Network Health Configuration
+  const healthConfig = useMemo(() => {
+    if (unassignedTasks.length > 0) {
+      return {
+        bg: theme.colors.status.warning,
+        icon: "AlertTriangle" as IconName,
+        text: `${toPersianDigits(String(unassignedTasks.length))} وظیفه بدون مسئول مشخص`,
+        actionLabel: "تخصیص وظیفه",
+        onAction: () => navigation.navigate(Routes.CareNetwork.Tasks),
+      };
+    }
+    if (awaitingConfirmationTasks.length > 0) {
+      return {
+        bg: theme.colors.status.info,
+        icon: "Clock" as IconName,
+        text: `${toPersianDigits(String(awaitingConfirmationTasks.length))} وظیفه در انتظار تأیید بیمار`,
+        actionLabel: "تأیید وظایف",
+        onAction: () => navigation.navigate(Routes.CareNetwork.Tasks),
+      };
+    }
+    if (nearExpiryConnections.length > 0) {
+      return {
+        bg: theme.colors.status.warning,
+        icon: "Hourglass" as IconName,
+        text: `${toPersianDigits(String(nearExpiryConnections.length))} دسترسی رو به پایان`,
+        actionLabel: "تمدید دسترسی",
+        onAction: () =>
+          navigation.navigate(Routes.CareNetwork.Detail, {
+            connectionId: nearExpiryConnections[0].id,
+          }),
+      };
+    }
+    if (expiredConnections.length > 0) {
+      return {
+        bg: theme.colors.status.error,
+        icon: "Ban" as IconName,
+        text: `${toPersianDigits(String(expiredConnections.length))} دسترسی منقضی شده`,
+        actionLabel: "تمدید دسترسی",
+        onAction: () =>
+          navigation.navigate(Routes.CareNetwork.Detail, {
+            connectionId: expiredConnections[0].id,
+          }),
+      };
+    }
+    // Optimal Steady State (0 issues)
+    return {
+      bg: theme.colors.status.success,
+      icon: "CheckCircle2" as IconName,
+      text: "شبکه مراقبت شما کاملاً فعال و منظم است",
+      actionLabel: null,
+      onAction: null,
+    };
+  }, [
+    unassignedTasks.length,
+    awaitingConfirmationTasks.length,
+    nearExpiryConnections,
+    expiredConnections,
+    navigation,
+    theme,
+  ]);
 
   const safeBottomPadding = Math.max(insets.bottom, 28) + theme.spacing["4xl"] + theme.spacing.lg;
 
@@ -322,98 +377,45 @@ export function CareNetworkHomeScreen() {
             <Spacer size={20} />
 
             {/* ============================================================== */}
-            {/* SECTION 3: Network Health Actionable Attention Triage          */}
+            {/* SECTION 3: Dynamic Network Health Banner                       */}
+            {/* Always visible, solid color background, white text & icon,    */}
+            {/* and transparent text button when user action is required.      */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
               <SectionTitle>وضعیت سلامت شبکه مراقبت</SectionTitle>
-              {totalHealthAlerts === 0 ? (
-                <View style={styles.healthSuccessCard}>
-                  <View style={styles.healthSuccessHeader}>
-                    <AppIcon name="CheckCircle2" size={20} color={theme.colors.status.success} />
-                    <AppText variant="labelMd" style={{ color: theme.colors.status.successText }}>
-                      شبکه مراقبت شما کاملاً فعال و منظم است
-                    </AppText>
-                  </View>
-                  <AppText variant="captionMd" style={styles.healthSuccessSubtext}>
-                    تمام وظایف تخصیص داده شده و دسترسی همراهان دارای اعتبار است.
-                  </AppText>
-                </View>
-              ) : (
-                <View style={styles.healthWarningCard}>
-                  <View style={styles.healthWarningHeader}>
-                    <AppIcon name="AlertTriangle" size={20} color={theme.colors.status.warningText} />
-                    <AppText variant="labelMd" style={{ color: theme.colors.status.warningText }}>
-                      نیازمند توجه شما ({toPersianDigits(String(totalHealthAlerts))} مورد)
+              <View style={[styles.dynamicHealthCard, { backgroundColor: healthConfig.bg }]}>
+                <View style={styles.healthContentRow}>
+                  <View style={styles.healthRightGroup}>
+                    <AppIcon name={healthConfig.icon} size={20} color="#FFFFFF" />
+                    <AppText
+                      variant="bodyMd"
+                      weight="bold"
+                      style={styles.healthText}
+                      numberOfLines={1}
+                    >
+                      {healthConfig.text}
                     </AppText>
                   </View>
 
-                  <View style={styles.healthItemsList}>
-                    {unassignedTasks.length > 0 ? (
-                      <View style={styles.healthItemRow}>
-                        <AppText variant="bodySm" style={styles.healthItemText}>
-                          {toPersianDigits(String(unassignedTasks.length))} وظیفه بدون مسئول مشخص
-                        </AppText>
-                        <Button
-                          title="تخصیص وظیفه"
-                          size="sm"
-                          variant="outline"
-                          onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
-                        />
-                      </View>
-                    ) : null}
-
-                    {awaitingConfirmationTasks.length > 0 ? (
-                      <View style={styles.healthItemRow}>
-                        <AppText variant="bodySm" style={styles.healthItemText}>
-                          {toPersianDigits(String(awaitingConfirmationTasks.length))} وظیفه در انتظار تأیید بیمار
-                        </AppText>
-                        <Button
-                          title="تأیید وظایف"
-                          size="sm"
-                          variant="outline"
-                          onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
-                        />
-                      </View>
-                    ) : null}
-
-                    {nearExpiryConnections.length > 0 ? (
-                      <View style={styles.healthItemRow}>
-                        <AppText variant="bodySm" style={styles.healthItemText}>
-                          {toPersianDigits(String(nearExpiryConnections.length))} دسترسی رو به پایان
-                        </AppText>
-                        <Button
-                          title="تمدید دسترسی"
-                          size="sm"
-                          variant="outline"
-                          onPress={() =>
-                            navigation.navigate(Routes.CareNetwork.Detail, {
-                              connectionId: nearExpiryConnections[0].id,
-                            })
-                          }
-                        />
-                      </View>
-                    ) : null}
-
-                    {expiredConnections.length > 0 ? (
-                      <View style={styles.healthItemRow}>
-                        <AppText variant="bodySm" style={styles.healthItemText}>
-                          {toPersianDigits(String(expiredConnections.length))} دسترسی منقضی شده
-                        </AppText>
-                        <Button
-                          title="تمدید دسترسی"
-                          size="sm"
-                          variant="outline"
-                          onPress={() =>
-                            navigation.navigate(Routes.CareNetwork.Detail, {
-                              connectionId: expiredConnections[0].id,
-                            })
-                          }
-                        />
-                      </View>
-                    ) : null}
-                  </View>
+                  {healthConfig.actionLabel && healthConfig.onAction ? (
+                    <Pressable
+                      onPress={healthConfig.onAction}
+                      accessibilityRole="button"
+                      accessibilityLabel={healthConfig.actionLabel}
+                      style={({ pressed }) => [
+                        styles.healthActionBtn,
+                        pressed && styles.healthActionBtnPressed,
+                      ]}
+                      hitSlop={6}
+                    >
+                      <AppText variant="labelMd" weight="bold" style={styles.healthActionText}>
+                        {healthConfig.actionLabel}
+                      </AppText>
+                      <AppIcon name="ChevronLeft" size={16} color="#FFFFFF" />
+                    </Pressable>
+                  ) : null}
                 </View>
-              )}
+              </View>
             </View>
 
             {/* ============================================================== */}
@@ -702,56 +704,46 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       lineHeight: 18,
     },
 
-    // Health triage
-    healthSuccessCard: {
-      backgroundColor: theme.colors.status.successSoft,
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.status.success,
-      padding: theme.spacing.md,
+    // Dynamic Network Health Solid Banner
+    dynamicHealthCard: {
+      borderRadius: theme.radius.xl,
+      paddingHorizontal: theme.spacing[16],
+      paddingVertical: theme.spacing[14],
+      minHeight: 52,
+      justifyContent: "center",
+      ...theme.shadows.xs,
     },
-    healthSuccessHeader: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.xxs,
-    },
-    healthSuccessSubtext: {
-      color: theme.colors.status.successText,
-      textAlign: "right",
-      marginRight: theme.spacing.lg,
-    },
-    healthWarningCard: {
-      backgroundColor: theme.colors.status.warningSoft,
-      borderRadius: theme.radius.lg,
-      borderWidth: theme.borders.thin,
-      borderColor: theme.colors.status.warning,
-      padding: theme.spacing.md,
-    },
-    healthWarningHeader: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      marginBottom: theme.spacing.sm,
-    },
-    healthItemsList: {
-      gap: theme.spacing.sm,
-    },
-    healthItemRow: {
+    healthContentRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
-      paddingVertical: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.colors.border.secondary,
+      gap: theme.spacing.sm,
     },
-    healthItemText: {
+    healthRightGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
       flex: 1,
+    },
+    healthText: {
+      color: "#FFFFFF",
+      flexShrink: 1,
       textAlign: "right",
-      marginRight: theme.spacing.xs,
+    },
+    healthActionBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 2,
+      backgroundColor: "transparent",
+      paddingVertical: 4,
+      paddingHorizontal: 6,
+    },
+    healthActionBtnPressed: {
+      opacity: 0.65,
+      backgroundColor: "transparent",
+    },
+    healthActionText: {
+      color: "#FFFFFF",
     },
 
     // Connections list

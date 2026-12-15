@@ -280,13 +280,12 @@ describe("CareNetworkHomeScreen", () => {
     expect(screen.getAllByText("مراقب معوق").length).toBeGreaterThan(0);
   });
 
-  it("renders network health triage warning when unassigned tasks or expiring access exist", async () => {
+  it("renders network health dynamic banner with action button when issues exist, and navigates", async () => {
     mockList.mockResolvedValue(
       listResponse([
         connection({
-          id: "c-expiring",
+          id: "c-1",
           status: "active",
-          expires_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
         }),
       ]),
     );
@@ -311,9 +310,67 @@ describe("CareNetworkHomeScreen", () => {
     await waitFor(() =>
       expect(screen.getByText(/وظیفه بدون مسئول مشخص/)).toBeTruthy(),
     );
-    expect(screen.getByText(/دسترسی رو به پایان/)).toBeTruthy();
+    expect(screen.getByText("تخصیص وظیفه")).toBeTruthy();
 
     fireEvent.press(screen.getByText("تخصیص وظیفه"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks);
+  });
+
+  it("renders network health dynamic banner for expiring access and navigates to detail", async () => {
+    mockList.mockResolvedValue(
+      listResponse([
+        connection({
+          id: "c-expiring",
+          status: "active",
+          expires_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+        }),
+      ]),
+    );
+    mockCareTasksList.mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 100,
+    });
+
+    renderHome();
+
+    await waitFor(() =>
+      expect(screen.getByText(/دسترسی رو به پایان/)).toBeTruthy(),
+    );
+    expect(screen.getByText("تمدید دسترسی")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("تمدید دسترسی"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Detail, {
+      connectionId: "c-expiring",
+    });
+  });
+
+  it("renders green steady-state health banner when all tasks and connections are optimal", async () => {
+    mockList.mockResolvedValue(
+      listResponse([
+        connection({ id: "c-healthy", status: "active", expires_at: null }),
+      ]),
+    );
+    mockCareTasksList.mockResolvedValue({
+      items: [
+        {
+          id: "t-assigned",
+          patient_id: "pat-1",
+          title: "مصرف دارو",
+          status: "pending",
+          assigned_to_user_id: "u-2",
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 100,
+    });
+
+    renderHome();
+
+    await waitFor(() =>
+      expect(screen.getByText("شبکه مراقبت شما کاملاً فعال و منظم است")).toBeTruthy(),
+    );
   });
 });
