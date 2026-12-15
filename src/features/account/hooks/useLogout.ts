@@ -13,6 +13,9 @@ import { refreshTokenStorage } from "@/src/lib/storage/secure";
 import { accessTokenStore } from "@/src/lib/api";
 import { clearOnboardingDraft } from "@/src/features/onboarding/services/onboardingDraft";
 import { cancelAllLocalReminderNotifications } from "@/src/app/offline/localNotifications";
+import { useCareTasksOfflineStore } from "@/src/features/connection/state/useCareTasksOfflineStore";
+import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
+import { useCareContextStore } from "@/src/features/connection/state/careContextStore";
 
 export function useLogout() {
   const setUnauthenticated = useAuthStore((s) => s.setUnauthenticated);
@@ -35,6 +38,9 @@ export function useLogout() {
     // stored under their owner id and are re-armed only after that same
     // account signs in again.
     await cancelAllLocalReminderNotifications().catch(() => undefined);
+    useCareContextStore.getState().exitToSelf();
+    useCareTasksOfflineStore.getState().clearCache();
+    useCompanionCustomizationStore.getState().clearCustomizations();
     setUnauthenticated();
     clearAccount();
     // The draft belongs to this account's onboarding only — account
