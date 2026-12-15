@@ -21,6 +21,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
@@ -206,7 +207,13 @@ export function ConnectionPermissionsScreen() {
   const handleCreate = async () => {
     setError(null);
     if (permissions.length === 0) {
-      setError("حداقل یک دسترسی باید انتخاب شود");
+      const msg = "حداقل یک دسترسی باید انتخاب شود";
+      setError(msg);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
       return;
     }
     try {
@@ -231,9 +238,16 @@ export function ConnectionPermissionsScreen() {
         relationship: selectedRole?.label,
       });
     } catch (err: unknown) {
-      setError(
-        connectionErrorToMessage(err, "خطا در ایجاد درخواست اتصال. لطفاً دوباره تلاش کنید."),
+      const msg = connectionErrorToMessage(
+        err,
+        "خطا در ایجاد درخواست اتصال. لطفاً دوباره تلاش کنید.",
       );
+      setError(msg);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
     }
   };
 

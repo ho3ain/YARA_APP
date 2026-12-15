@@ -56,12 +56,14 @@ function ThemedToast({
   const theme = useAppTheme();
   const styles = createStyles(theme);
 
-  const accent =
-    iconName === "CircleCheck"
+  const isError = iconName === "CircleAlert";
+  const isSuccess = iconName === "CircleCheck";
+
+  const backgroundColor = isError
+    ? theme.colors.status.error
+    : isSuccess
       ? theme.colors.status.success
-      : iconName === "CircleAlert"
-        ? theme.colors.status.error
-        : theme.colors.status.info;
+      : theme.colors.action.primary;
 
   return (
     <View
@@ -70,20 +72,33 @@ function ThemedToast({
       style={[
         styles.container,
         {
-          backgroundColor: theme.colors.background.surface,
-          borderColor: theme.colors.border.primary,
+          backgroundColor,
+          borderColor: "rgba(255, 255, 255, 0.15)",
         },
       ]}
     >
-      <AppIcon name={iconName} size={theme.icons.md} color={accent} />
+      <View style={styles.iconCircle}>
+        <AppIcon name={iconName} size={theme.icons.md} color="#FFFFFF" strokeWidth={2.4} />
+      </View>
       <View style={styles.textCol}>
         {text1 ? (
-          <AppText variant="labelMd" color="primary" numberOfLines={2}>
+          <AppText
+            variant="labelMd"
+            weight="bold"
+            color="inverse"
+            numberOfLines={2}
+            style={styles.textRight}
+          >
             {text1}
           </AppText>
         ) : null}
         {text2 ? (
-          <AppText variant="captionMd" color="secondary" numberOfLines={2}>
+          <AppText
+            variant="captionMd"
+            color="inverse"
+            numberOfLines={2}
+            style={[styles.textRight, { opacity: 0.9 }]}
+          >
             {text2}
           </AppText>
         ) : null}
@@ -96,7 +111,7 @@ function ThemedToast({
           accessibilityLabel={actionLabel}
           style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
         >
-          <AppText variant="labelMd" color="info">
+          <AppText variant="labelMd" weight="bold" color="inverse" style={styles.actionText}>
             {actionLabel}
           </AppText>
         </Pressable>
@@ -124,23 +139,46 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
-      width: "90%",
+      width: "92%",
       alignSelf: "center",
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: 10,
-      borderRadius: theme.radius.md,
+      paddingVertical: 12,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
-      minHeight: 44,
+      minHeight: 52,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.18,
+      shadowRadius: 8,
+      elevation: 6,
+    },
+    iconCircle: {
+      width: 34,
+      height: 34,
+      borderRadius: theme.radius.full,
+      backgroundColor: "rgba(255, 255, 255, 0.2)",
+      alignItems: "center",
+      justifyContent: "center",
     },
     textCol: {
       flex: 1,
       gap: theme.spacing.xxs,
+      alignItems: "flex-end",
+    },
+    textRight: {
+      textAlign: "right",
+      width: "100%",
     },
     action: {
       minHeight: theme.accessibility.touchTarget,
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: theme.spacing[8],
+      backgroundColor: "rgba(255, 255, 255, 0.18)",
+      borderRadius: theme.radius.md,
+    },
+    actionText: {
+      textDecorationLine: "underline",
     },
     actionPressed: {
       opacity: 0.7,

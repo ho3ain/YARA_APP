@@ -15,6 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -53,12 +54,30 @@ export function EnterConnectionCodeScreen() {
       });
     }
   }, [lookup.isSuccess, lookup.data, navigation]);
+
+  React.useEffect(() => {
+    if (enabled && lookup.isError && lookup.error) {
+      const msg = translateLookupError(lookup.error);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
+    }
+  }, [enabled, lookup.isError, lookup.error]);
+
   const displayedError = error ?? (enabled && lookup.isError && lookup.error ? translateLookupError(lookup.error) : null);
 
   const handleLookup = () => {
     setError(null);
     if (code.length !== 6) {
-      setError("کد باید ۶ رقم باشد");
+      const msg = "کد باید ۶ رقم باشد";
+      setError(msg);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
       return;
     }
     if (enabled) void lookup.refetch();

@@ -16,6 +16,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { useQueryClient } from "@tanstack/react-query";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
@@ -140,9 +141,16 @@ export function ConnectionCodeScreen() {
                 });
               })
               .catch((err: unknown) => {
-                setError(
-                  connectionErrorToMessage(err, "خطا در بازسازی کد. لطفاً دوباره تلاش کنید."),
+                const msg = connectionErrorToMessage(
+                  err,
+                  "خطا در بازسازی کد. لطفاً دوباره تلاش کنید.",
                 );
+                setError(msg);
+                Toast.show({
+                  type: "error",
+                  text1: msg,
+                  position: "top",
+                });
               });
           },
         },
@@ -167,9 +175,16 @@ export function ConnectionCodeScreen() {
                 navigation.popToTop();
               })
               .catch((err: unknown) => {
-                setError(
-                  connectionErrorToMessage(err, "خطا در لغو درخواست. لطفاً دوباره تلاش کنید."),
+                const msg = connectionErrorToMessage(
+                  err,
+                  "خطا در لغو درخواست. لطفاً دوباره تلاش کنید.",
                 );
+                setError(msg);
+                Toast.show({
+                  type: "error",
+                  text1: msg,
+                  position: "top",
+                });
               });
           },
         },

@@ -14,6 +14,7 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
@@ -68,7 +69,13 @@ export function ConnectionConfirmationScreen() {
       await accept.mutateAsync(connection_request.id);
       setAcceptedId(connection_request.id);
     } catch (err) {
-      setError(connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید."));
+      const msg = connectionErrorToMessage(err, "خطا در پذیرش اتصال. لطفاً دوباره تلاش کنید.");
+      setError(msg);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
     }
   };
 
@@ -78,7 +85,13 @@ export function ConnectionConfirmationScreen() {
       await reject.mutateAsync(connection_request.id);
       navigation.goBack();
     } catch (err) {
-      setError(connectionErrorToMessage(err, "خطا در رد اتصال. لطفاً دوباره تلاش کنید."));
+      const msg = connectionErrorToMessage(err, "خطا در رد اتصال. لطفاً دوباره تلاش کنید.");
+      setError(msg);
+      Toast.show({
+        type: "error",
+        text1: msg,
+        position: "top",
+      });
     }
   };
 
