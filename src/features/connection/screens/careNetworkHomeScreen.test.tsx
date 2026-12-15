@@ -180,9 +180,9 @@ describe("CareNetworkHomeScreen", () => {
   it("a patient can create a caregiver request, and reach the companion door", async () => {
     mockList.mockResolvedValue(listResponse([]));
     renderHome();
-    await waitFor(() => expect(screen.getByText("افزودن مراقب")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("دعوت از دیگران")).toBeTruthy());
 
-    fireEvent.press(screen.getByText("افزودن مراقب"));
+    fireEvent.press(screen.getByText("دعوت از دیگران"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Permissions);
 
     fireEvent.press(screen.getByText("از دیگران مراقبت کن"));
@@ -199,7 +199,7 @@ describe("CareNetworkHomeScreen", () => {
 
     fireEvent.press(screen.getByText("اتصال به بیمار"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.EnterCode);
-    expect(screen.queryByText("افزودن مراقب")).toBeNull();
+    expect(screen.queryByText("دعوت از دیگران")).toBeNull();
   });
 
   it("tapping a connection opens its detail", async () => {

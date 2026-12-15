@@ -507,7 +507,7 @@ export function CareNetworkHomeScreen() {
                 accessibilityHint="ورود به فضای مراقبت از دیگران"
               />
               <Button
-                title="افزودن مراقب"
+                title="دعوت از دیگران"
                 onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
                 fullWidth
                 size="lg"
