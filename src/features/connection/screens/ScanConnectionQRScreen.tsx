@@ -16,7 +16,6 @@ import Toast from "react-native-toast-message";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { QRScannerView } from "../components/QRScannerView";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
 import { isConnectivityError } from "@/src/features/auth/utils/authErrors";
@@ -63,7 +62,6 @@ export function ScanConnectionQRScreen() {
       <MedicationSelectionHeader title="اسکن QR" onBack={() => navigation.goBack()} />
       {error ? (
         <ScrollView style={styles.errorArea} contentContainerStyle={styles.errorContent}>
-          <ErrorBanner message={error} />
           <Button
             title="اسکن دوباره"
             onPress={() => {

@@ -21,7 +21,6 @@ import { Screen } from "@/src/components/layout/Screen";
 import { Button } from "@/src/components/ui/Button";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { AppText } from "@/src/components/ui/AppText";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { CodeInput } from "@/src/components/ui/CodeInput";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -88,8 +87,6 @@ export function EnterConnectionCodeScreen() {
     <Screen scrollable>
       <MedicationSelectionHeader title="ورود کد اتصال" onBack={() => navigation.goBack()} />
       <View style={styles.content}>
-        {displayedError ? <ErrorBanner message={displayedError} /> : null}
-
         <AppText variant="bodyMd" color="secondary" align="center">
           کد ۶ رقمی که دریافت کرده‌اید را وارد کنید.
         </AppText>

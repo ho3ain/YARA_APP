@@ -22,7 +22,6 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { PermissionChecklist } from "../components/PermissionChecklist";
 import {
   ConnectionVisual,
@@ -168,8 +167,6 @@ export function ConnectionConfirmationScreen() {
         onBack={() => navigation.goBack()}
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {error ? <ErrorBanner message={error} /> : null}
-
         {/* Identity & Counterparty Card */}
         <Card style={styles.identityCard}>
           <ConnectionVisual

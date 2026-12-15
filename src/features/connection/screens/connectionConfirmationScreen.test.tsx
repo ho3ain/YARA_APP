@@ -15,6 +15,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import { lightTheme } from "@/src/theme/light";
 import { Routes } from "@/src/navigation";
 import { SalamatError } from "@/src/lib/api/errors";
+import Toast from "react-native-toast-message";
 
 import { ConnectionConfirmationScreen } from "./ConnectionConfirmationScreen";
 
@@ -135,7 +136,12 @@ describe("ConnectionConfirmationScreen", () => {
     fireEvent.press(screen.getByText("تأیید اتصال"));
 
     await waitFor(() =>
-      expect(screen.getByText("این درخواست قبلاً پاسخ داده شده است.")).toBeTruthy(),
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          text1: "این درخواست قبلاً پاسخ داده شده است.",
+        }),
+      ),
     );
     // The failure never masks the review — both actions stay usable.
     expect(screen.getByText("تأیید اتصال")).toBeTruthy();

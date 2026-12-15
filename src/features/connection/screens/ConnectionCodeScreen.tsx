@@ -25,7 +25,6 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Card } from "@/src/components/ui/Card";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { CodeDisplay } from "../components/CodeDisplay";
 import { QRCodeView } from "../components/QRCodeView";
 import { CountdownTimer } from "../components/CountdownTimer";
@@ -264,8 +263,6 @@ export function ConnectionCodeScreen() {
         onBack={() => navigation.goBack()}
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {error ? <ErrorBanner message={error} /> : null}
-
         {/* Top Step Title (Centered) & LTR 3-Step ProgressBar */}
         <View style={styles.stepTitleContainer}>
           <AppText

@@ -32,7 +32,6 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { Card } from "@/src/components/ui/Card";
-import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { PermissionChecklist } from "../components/PermissionChecklist";
 import { WizardProgressBar } from "../components/WizardProgressBar";
 import { useCreateConnectionRequest } from "../hooks/useConnections";
@@ -288,8 +287,6 @@ export function ConnectionPermissionsScreen() {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              {error ? <ErrorBanner message={error} /> : null}
-
               {/* Centered Step Title & LTR 3-Step ProgressBar */}
               <View style={styles.stepHeaderCenter}>
                 <AppText
@@ -390,8 +387,6 @@ export function ConnectionPermissionsScreen() {
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {error ? <ErrorBanner message={error} /> : null}
-
               {/* Centered Step Title & LTR 3-Step ProgressBar */}
               <View style={styles.stepHeaderCenter}>
                 <AppText
