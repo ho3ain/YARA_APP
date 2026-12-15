@@ -1,5 +1,5 @@
 /**
- * PermissionChecklist — Categorized, Human-Understandable Permission Selector & Reviewer.
+ * PermissionChecklist — Categorized, Collapsible Human-Understandable Permission Selector & Reviewer.
  *
  * Provides structured categorization across 6 human-friendly groups:
  * 1. Medications (اطلاعات و برنامه داروها)
@@ -9,18 +9,41 @@
  * 5. Reminders & Alerts (یادآورها و هشدارها)
  * 6. Reports & Insights (گزارش‌ها و سوابق سلامت)
  *
- * Clear distinction between View, Log, and Manage capabilities.
- * Proper RTL layout: Right-aligned Persian text & descriptions, Left-aligned Checkboxes.
+ * Capabilities & Visual Hierarchy:
+ * - View (مشاهده): Eye icon
+ * - Log (ثبت): Plus icon
+ * - Manage (مدیریت): Sliders icon
+ * - Receive (اعلان): Bell icon
+ *
+ * Features:
+ * - Collapsible category cards with selected count badge and smooth layout animation.
+ * - RTL layout: Capability icon & text info on right, Checkbox on left.
+ * - Smooth spring & press selection animation with tactile haptic feedback.
  */
 
-import React, { useCallback, useMemo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  StyleSheet,
+  UIManager,
+  View,
+} from "react-native";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
+import { haptics } from "@/src/lib/haptics";
 import { useAppTheme } from "@/src/theme/useAppTheme";
-import {
-  type ConnectionPermission,
-} from "../constants/connectionTypes";
+import { toPersianDigits } from "@/src/utils/digits";
+import { type ConnectionPermission } from "../constants/connectionTypes";
+
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export type PermissionCapabilityType = "view" | "log" | "manage" | "receive";
 
@@ -296,14 +319,14 @@ export const PERMISSION_GROUPS_CONFIG: PermissionCategoryGroup[] = [
   },
 ];
 
-const CAPABILITY_BADGE_CONFIG: Record<
+export const CAPABILITY_CONFIG: Record<
   PermissionCapabilityType,
-  { label: string; icon: IconName }
+  { label: string; icon: IconName; colorKey: "primary" | "success" | "manage" | "warning" }
 > = {
-  view: { label: "مشاهده", icon: "Eye" },
-  log: { label: "ثبت", icon: "Plus" },
-  manage: { label: "مدیریت", icon: "Sliders" },
-  receive: { label: "اعلان", icon: "Bell" },
+  view: { label: "مشاهده", icon: "Eye", colorKey: "primary" },
+  log: { label: "ثبت", icon: "Plus", colorKey: "success" },
+  manage: { label: "مدیریت", icon: "Sliders", colorKey: "manage" },
+  receive: { label: "اعلان", icon: "Bell", colorKey: "warning" },
 };
 
 type Props = {
@@ -316,13 +339,175 @@ type Props = {
    * permissions as static grouped rows.
    */
   readOnly?: boolean;
+  /** Whether all groups should start expanded by default */
+  defaultExpandedAll?: boolean;
 };
+
+/**
+ * AnimatedPermissionRow — Smooth interactive permission row with spring animation,
+ * capability icon on right, and checkbox on left.
+ */
+function AnimatedPermissionRow({
+  permission,
+  isSelected,
+  onToggle,
+  disabled,
+  readOnly,
+  isFirst,
+}: {
+  permission: PermissionItemConfig;
+  isSelected: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+  readOnly?: boolean;
+  isFirst?: boolean;
+}) {
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const checkAnim = useRef(new Animated.Value(isSelected ? 1 : 0.85)).current;
+
+  useEffect(() => {
+    Animated.spring(checkAnim, {
+      toValue: isSelected ? 1 : 0.85,
+      friction: 6,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  }, [isSelected, checkAnim]);
+
+  const handlePressIn = () => {
+    if (disabled || readOnly) return;
+    Animated.timing(scaleAnim, {
+      toValue: 0.98,
+      duration: 70,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    if (disabled || readOnly) return;
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const capConfig = CAPABILITY_CONFIG[permission.capability] || CAPABILITY_CONFIG.view;
+
+  // Icon styling per capability
+  const iconBgColor =
+    permission.capability === "log"
+      ? theme.colors.status.successSoft
+      : permission.capability === "manage"
+      ? theme.colors.action.primarySoft
+      : permission.capability === "receive"
+      ? theme.colors.status.warningSoft
+      : theme.colors.action.primarySoft;
+
+  const iconColor =
+    permission.capability === "log"
+      ? theme.colors.status.success
+      : permission.capability === "manage"
+      ? theme.colors.action.primaryDark
+      : permission.capability === "receive"
+      ? theme.colors.status.warning
+      : theme.colors.action.primary;
+
+  if (readOnly) {
+    return (
+      <View
+        style={[styles.row, !isFirst && styles.borderTop]}
+        accessibilityRole="text"
+      >
+        {/* Left Side (RTL End): Checked Indicator */}
+        <View style={[styles.checkbox, styles.checkboxSelected]}>
+          <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
+        </View>
+
+        {/* Right Side (RTL Start): Capability Icon + Title & Description */}
+        <View style={styles.itemContentRight}>
+          <View style={styles.textContent}>
+            <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
+              {permission.label}
+            </AppText>
+            <AppText variant="captionSm" color="secondary" style={styles.descText}>
+              {permission.description}
+            </AppText>
+          </View>
+          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
+            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <Pressable
+        style={[
+          styles.row,
+          !isFirst && styles.borderTop,
+          isSelected && styles.rowSelected,
+        ]}
+        onPress={() => {
+          haptics.selection();
+          onToggle();
+        }}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isSelected, disabled: !!disabled }}
+        accessibilityLabel={permission.label}
+      >
+        {/* Left Side (RTL End): Checkbox */}
+        <Animated.View
+          style={[
+            styles.checkbox,
+            isSelected && styles.checkboxSelected,
+            disabled && styles.checkboxDisabled,
+            { transform: [{ scale: checkAnim }] },
+          ]}
+        >
+          {isSelected ? (
+            <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
+          ) : null}
+        </Animated.View>
+
+        {/* Right Side (RTL Start): Capability Icon + Title & Description */}
+        <View style={styles.itemContentRight}>
+          <View style={styles.textContent}>
+            <AppText
+              variant="bodyMd"
+              weight={isSelected ? "bold" : "medium"}
+              color="primary"
+              style={styles.rightAlign}
+            >
+              {permission.label}
+            </AppText>
+            <AppText variant="captionSm" color="secondary" style={styles.descText}>
+              {permission.description}
+            </AppText>
+          </View>
+          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
+            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export function PermissionChecklist({
   selected,
   onChange,
   disabled,
   readOnly = false,
+  defaultExpandedAll = false,
 }: Props) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
@@ -331,7 +516,25 @@ export function PermissionChecklist({
     return new Set(selected.map((p) => String(p).trim().toUpperCase()));
   }, [selected]);
 
-  const toggle = useCallback(
+  // Collapsible state per group — all groups start expanded by default for easy scanning
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    PERMISSION_GROUPS_CONFIG.forEach((g) => {
+      initial[g.id] = true;
+    });
+    return initial;
+  });
+
+  const toggleGroupCollapse = useCallback((groupId: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    haptics.selection();
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  }, []);
+
+  const togglePermission = useCallback(
     (id: ConnectionPermission) => {
       if (disabled || readOnly || !onChange) return;
       const normalizedId = id.trim().toUpperCase() as ConnectionPermission;
@@ -359,28 +562,52 @@ export function PermissionChecklist({
         const selectedCountInGroup = group.permissions.filter((p) =>
           selectedSet.has(p.id),
         ).length;
+        const isExpanded = readOnly ? true : !!expandedGroups[group.id];
 
         return (
           <View
             key={group.id}
             style={[styles.groupCard, groupIdx > 0 && styles.groupSpacing]}
           >
-            {/* Category Header */}
-            <View style={styles.groupHeader}>
-              <View style={styles.groupHeaderTitleContainer}>
-                <View style={styles.groupIconContainer}>
+            {/* Collapsible Category Header — Icon & Title only on Right, Count Badge & Chevron on Left */}
+            <Pressable
+              style={({ pressed }) => [
+                styles.groupHeaderPressable,
+                pressed && !readOnly && { opacity: 0.8 },
+                isExpanded && styles.groupHeaderExpandedBorder,
+              ]}
+              onPress={() => !readOnly && toggleGroupCollapse(group.id)}
+              accessibilityRole={readOnly ? "none" : "button"}
+              accessibilityLabel={`${group.title}، ${toPersianDigits(selectedCountInGroup)} از ${toPersianDigits(group.permissions.length)} انتخاب شده`}
+              accessibilityState={{ expanded: isExpanded }}
+            >
+              {/* Left Side (RTL End): Badge(s) + Chevron */}
+              <View style={styles.groupHeaderLeft}>
+                {!readOnly ? (
                   <AppIcon
-                    name={group.icon}
+                    name={isExpanded ? "ChevronUp" : "ChevronDown"}
                     size={18}
-                    color={theme.colors.action.primary}
+                    color={theme.colors.text.secondary}
                   />
-                </View>
-                <AppText variant="headingSm" color="primary" style={styles.groupTitleText}>
-                  {group.title}
-                </AppText>
-              </View>
+                ) : null}
 
-              <View style={styles.groupHeaderBadges}>
+                {!readOnly ? (
+                  <View
+                    style={[
+                      styles.countBadge,
+                      selectedCountInGroup > 0 && styles.countBadgeActive,
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={selectedCountInGroup > 0 ? "bold" : "regular"}
+                      color={selectedCountInGroup > 0 ? "primary" : "secondary"}
+                    >
+                      {toPersianDigits(selectedCountInGroup)} از {toPersianDigits(group.permissions.length)}
+                    </AppText>
+                  </View>
+                ) : null}
+
                 {group.isSensitive ? (
                   <View style={styles.sensitiveBadge}>
                     <AppIcon name="Shield" size={12} color={theme.colors.status.warning} />
@@ -393,154 +620,39 @@ export function PermissionChecklist({
                     </AppText>
                   </View>
                 ) : null}
-
-                {!readOnly ? (
-                  <View style={styles.countBadge}>
-                    <AppText variant="captionSm" color="secondary">
-                      {selectedCountInGroup} از {group.permissions.length}
-                    </AppText>
-                  </View>
-                ) : null}
               </View>
-            </View>
 
-            {group.description && !readOnly ? (
-              <AppText variant="captionMd" color="secondary" style={styles.groupDesc}>
-                {group.description}
-              </AppText>
-            ) : null}
+              {/* Right Side (RTL Start): Category Icon & Title */}
+              <View style={styles.groupHeaderRight}>
+                <AppText variant="headingSm" color="primary" style={styles.groupTitleText}>
+                  {group.title}
+                </AppText>
+                <View style={styles.groupIconContainer}>
+                  <AppIcon
+                    name={group.icon}
+                    size={18}
+                    color={theme.colors.action.primary}
+                  />
+                </View>
+              </View>
+            </Pressable>
 
-            {/* Permission Items */}
-            <View style={styles.itemsList}>
-              {group.permissions.map((p, itemIdx) => {
-                const isSelected = selectedSet.has(p.id);
-                const capBadge = CAPABILITY_BADGE_CONFIG[p.capability] || CAPABILITY_BADGE_CONFIG.view;
-
-                if (readOnly) {
-                  return (
-                    <View
-                      key={p.id}
-                      style={[styles.row, itemIdx > 0 && styles.borderTop]}
-                      accessibilityRole="text"
-                    >
-                      {/* Left: Checkmark indicator */}
-                      <View style={[styles.checkbox, styles.checkboxSelected]}>
-                        <AppIcon name="Check" size={15} color={theme.colors.text.inverse} />
-                      </View>
-
-                      {/* Right: Content (RTL right-aligned) */}
-                      <View style={styles.contentColumn}>
-                        <View style={styles.titleRow}>
-                          <AppText variant="bodyMd" weight="medium" color="primary">
-                            {p.label}
-                          </AppText>
-                          <View
-                            style={[
-                              styles.capabilityChip,
-                              p.capability === "log" && styles.capabilityChipLog,
-                              p.capability === "manage" && styles.capabilityChipManage,
-                              p.capability === "receive" && styles.capabilityChipReceive,
-                            ]}
-                          >
-                            <AppText
-                              variant="captionSm"
-                              color={
-                                p.capability === "log"
-                                  ? "success"
-                                  : p.capability === "manage"
-                                  ? "primary"
-                                  : p.capability === "receive"
-                                  ? "warning"
-                                  : "secondary"
-                              }
-                            >
-                              {capBadge.label}
-                            </AppText>
-                          </View>
-                        </View>
-
-                        <AppText
-                          variant="captionSm"
-                          color="secondary"
-                          style={styles.descText}
-                        >
-                          {p.description}
-                        </AppText>
-                      </View>
-                    </View>
-                  );
-                }
-
-                return (
-                  <Pressable
+            {/* Collapsible Content: Permission Items */}
+            {isExpanded ? (
+              <View style={styles.itemsList}>
+                {group.permissions.map((p, itemIdx) => (
+                  <AnimatedPermissionRow
                     key={p.id}
-                    style={[
-                      styles.row,
-                      itemIdx > 0 && styles.borderTop,
-                      isSelected && styles.rowSelected,
-                    ]}
-                    onPress={() => toggle(p.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: isSelected, disabled: !!disabled }}
-                    accessibilityLabel={p.label}
-                  >
-                    {/* Left: Checkbox */}
-                    <View
-                      style={[
-                        styles.checkbox,
-                        isSelected && styles.checkboxSelected,
-                        disabled && styles.checkboxDisabled,
-                      ]}
-                    >
-                      {isSelected ? (
-                        <AppIcon name="Check" size={15} color={theme.colors.text.inverse} />
-                      ) : null}
-                    </View>
-
-                    {/* Right: Text info (Right-aligned) */}
-                    <View style={styles.contentColumn}>
-                      <View style={styles.titleRow}>
-                        <AppText variant="bodyMd" weight="medium" color="primary">
-                          {p.label}
-                        </AppText>
-
-                        <View
-                          style={[
-                            styles.capabilityChip,
-                            p.capability === "log" && styles.capabilityChipLog,
-                            p.capability === "manage" && styles.capabilityChipManage,
-                            p.capability === "receive" && styles.capabilityChipReceive,
-                          ]}
-                        >
-                          <AppText
-                            variant="captionSm"
-                            color={
-                              p.capability === "log"
-                                ? "success"
-                                : p.capability === "manage"
-                                ? "primary"
-                                : p.capability === "receive"
-                                ? "warning"
-                                : "secondary"
-                            }
-                          >
-                            {capBadge.label}
-                          </AppText>
-                        </View>
-                      </View>
-
-                      <AppText
-                        variant="captionSm"
-                        color="secondary"
-                        style={styles.descText}
-                      >
-                        {p.description}
-                      </AppText>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    permission={p}
+                    isSelected={selectedSet.has(p.id)}
+                    onToggle={() => togglePermission(p.id)}
+                    disabled={disabled}
+                    readOnly={readOnly}
+                    isFirst={itemIdx === 0}
+                  />
+                ))}
+              </View>
+            ) : null}
           </View>
         );
       })}
@@ -561,24 +673,30 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       overflow: "hidden",
     },
     groupSpacing: {
-      marginTop: theme.spacing.lg,
+      marginTop: theme.spacing.md,
     },
-    groupHeader: {
+    groupHeaderPressable: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.md,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.xs,
+      paddingVertical: theme.spacing.md,
+      backgroundColor: theme.colors.background.surface,
     },
-    groupHeaderTitleContainer: {
+    groupHeaderExpandedBorder: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+    },
+    groupHeaderRight: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
+      flex: 1,
+      justifyContent: "flex-start",
     },
     groupIconContainer: {
-      width: 32,
-      height: 32,
+      width: 36,
+      height: 36,
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
@@ -586,8 +704,9 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     groupTitleText: {
       textAlign: "right",
+      flexShrink: 1,
     },
-    groupHeaderBadges: {
+    groupHeaderLeft: {
       flexDirection: "row",
       alignItems: "center",
       gap: theme.spacing.xs,
@@ -599,49 +718,76 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.status.warningSoft,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: theme.radius.sm,
+      borderRadius: theme.radius.full,
     },
     sensitiveBadgeText: {
       fontSize: 11,
-      fontWeight: "600",
+      fontWeight: "bold",
     },
     countBadge: {
-      backgroundColor: theme.colors.background.secondary,
+      backgroundColor: theme.colors.background.main,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: theme.radius.sm,
+      borderRadius: theme.radius.full,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.colors.border.secondary,
     },
-    groupDesc: {
-      paddingHorizontal: theme.spacing.md,
-      paddingBottom: theme.spacing.sm,
-      textAlign: "right",
+    countBadgeActive: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.action.primary,
     },
     itemsList: {
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
     },
     row: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
+      justifyContent: "space-between",
       paddingVertical: 12,
-      paddingHorizontal: 14,
-    },
-    borderTop: {
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.md,
+      gap: theme.spacing.md,
     },
     rowSelected: {
       backgroundColor: theme.colors.action.primarySoft,
     },
+    borderTop: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+    },
+    itemContentRight: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      flex: 1,
+      gap: theme.spacing.sm,
+    },
+    capabilityIconBox: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.sm,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 2,
+    },
+    textContent: {
+      flex: 1,
+    },
+    rightAlign: {
+      textAlign: "right",
+    },
+    descText: {
+      textAlign: "right",
+      lineHeight: 18,
+      marginTop: 2,
+    },
     checkbox: {
       width: 22,
       height: 22,
-      borderRadius: theme.radius.sm,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
+      borderRadius: 6,
+      borderWidth: 1.8,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.colors.background.surface,
     },
     checkboxSelected: {
       backgroundColor: theme.colors.action.primary,
@@ -649,37 +795,5 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     checkboxDisabled: {
       opacity: 0.5,
-    },
-    contentColumn: {
-      flex: 1,
-      marginStart: 12,
-      alignItems: "flex-end",
-    },
-    titleRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: 8,
-      width: "100%",
-    },
-    descText: {
-      marginTop: 2,
-      textAlign: "right",
-      width: "100%",
-    },
-    capabilityChip: {
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: theme.radius.xs,
-      backgroundColor: theme.colors.background.secondary,
-    },
-    capabilityChipLog: {
-      backgroundColor: theme.colors.status.successSoft,
-    },
-    capabilityChipManage: {
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    capabilityChipReceive: {
-      backgroundColor: theme.colors.status.warningSoft,
     },
   });

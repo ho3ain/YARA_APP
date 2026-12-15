@@ -394,7 +394,7 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={20} />
 
-              {/* Companion Summary Bar */}
+              {/* Companion Summary Bar: Avatar on Right, Name and Role next to it */}
               <Card style={styles.companionSummaryCard}>
                 <View style={styles.summaryRow}>
                   <Pressable
@@ -411,18 +411,16 @@ export function ConnectionPermissionsScreen() {
                   <View style={styles.summaryIdentity}>
                     <View style={styles.summaryTextCol}>
                       <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
-                        دعوت برای: {effectiveDisplayName}
+                        {alias.trim() || "همراه مراقبت"}
                       </AppText>
-                      {selectedRole ? (
-                        <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
-                          نسبت: {selectedRole.label}
-                        </AppText>
-                      ) : null}
+                      <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
+                        {selectedRole?.label || "بدون نقش مشخص"}
+                      </AppText>
                     </View>
                     <View style={styles.summaryAvatar}>
                       <AppIcon
                         name={selectedRole?.icon || "User"}
-                        size={20}
+                        size={22}
                         color={theme.colors.action.primary}
                       />
                     </View>
@@ -432,21 +430,76 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={16} />
 
-              {/* 4 Clarity Principles Banner */}
-              <View style={styles.clarityCard}>
-                <AppText variant="labelMd" weight="bold" color="primary" style={styles.rightAlign}>
-                  راهنمای انتخاب دسترسی‌ها
-                </AppText>
-                <Spacer size={8} />
-                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                  • <AppText variant="captionMd" weight="bold">مشاهده:</AppText> همراه فقط می‌تواند داده‌ها را ببیند.
-                </AppText>
-                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                  • <AppText variant="captionMd" weight="bold">ثبت:</AppText> همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
-                </AppText>
-                <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                  • <AppText variant="captionMd" weight="bold">مدیریت:</AppText> همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
-                </AppText>
+              {/* Borderless & Backgroundless Guide / Legend with Icons */}
+              <View style={styles.guideContainer}>
+                {/* 1. View / مشاهده */}
+                <View style={styles.guideRow}>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        مشاهده:{" "}
+                      </AppText>
+                      همراه فقط می‌تواند داده‌ها و گزارش‌ها را ببیند.
+                    </AppText>
+                  </View>
+                  <View
+                    style={[
+                      styles.guideIconBox,
+                      { backgroundColor: theme.colors.action.primarySoft },
+                    ]}
+                  >
+                    <AppIcon name="Eye" size={16} color={theme.colors.action.primary} />
+                  </View>
+                </View>
+
+                {/* 2. Log / ثبت */}
+                <View style={styles.guideRow}>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        ثبت:{" "}
+                      </AppText>
+                      همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
+                    </AppText>
+                  </View>
+                  <View
+                    style={[
+                      styles.guideIconBox,
+                      { backgroundColor: theme.colors.status.successSoft },
+                    ]}
+                  >
+                    <AppIcon
+                      name="Plus"
+                      size={16}
+                      color={theme.colors.status.success}
+                      strokeWidth={2.5}
+                    />
+                  </View>
+                </View>
+
+                {/* 3. Manage / مدیریت */}
+                <View style={styles.guideRow}>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        مدیریت:{" "}
+                      </AppText>
+                      همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
+                    </AppText>
+                  </View>
+                  <View
+                    style={[
+                      styles.guideIconBox,
+                      { backgroundColor: theme.colors.action.primarySoft },
+                    ]}
+                  >
+                    <AppIcon
+                      name="Sliders"
+                      size={16}
+                      color={theme.colors.action.primaryDark}
+                    />
+                  </View>
+                </View>
               </View>
 
               <Spacer size={20} />
@@ -783,6 +836,10 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     companionSummaryCard: {
       padding: theme.spacing.md,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
     },
     summaryRow: {
       flexDirection: "row",
@@ -793,7 +850,8 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
-      padding: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
       borderRadius: theme.radius.sm,
       backgroundColor: theme.colors.action.primarySoft,
     },
@@ -806,19 +864,33 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "flex-end",
     },
     summaryAvatar: {
-      width: 40,
-      height: 40,
+      width: 44,
+      height: 44,
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
-    },
-    clarityCard: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderRadius: theme.radius.md,
-      padding: theme.spacing.md,
       borderWidth: 1,
-      borderColor: theme.colors.action.primary,
+      borderColor: theme.colors.border.secondary,
+    },
+    guideContainer: {
+      gap: 10,
+      paddingVertical: 2,
+    },
+    guideRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    guideIconBox: {
+      width: 28,
+      height: 28,
+      borderRadius: theme.radius.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    guideTextCol: {
+      flex: 1,
     },
     durationSection: {
       backgroundColor: theme.colors.background.surface,

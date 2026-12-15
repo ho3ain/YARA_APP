@@ -106,7 +106,10 @@ describe("ConnectionPermissionsScreen", () => {
 
     fireEvent.press(screen.getByText("والد (مادر / پدر)"));
 
-    // Now role shows selected
+    // Confirm sheet selection
+    fireEvent.press(screen.getByText("تأیید نسبت"));
+
+    // Now role shows selected on Step 1
     await waitFor(() => {
       expect(screen.getByText("والد (مادر / پدر)")).toBeTruthy();
     });
@@ -118,7 +121,8 @@ describe("ConnectionPermissionsScreen", () => {
       expect(screen.getByText("دسترسی‌های همراه")).toBeTruthy();
       expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy();
       expect(screen.getByLabelText("مرحله 2 از 3")).toBeTruthy();
-      expect(screen.getByText(/دعوت برای: مادر مهربان/)).toBeTruthy();
+      expect(screen.getByText("مادر مهربان")).toBeTruthy();
+      expect(screen.getByText("والد (مادر / پدر)")).toBeTruthy();
       expect(screen.getByText("اطلاعات و برنامه داروها")).toBeTruthy();
       expect(screen.getByText("علائم و وضعیت روحی")).toBeTruthy();
       expect(screen.getByText("داده‌های حساس")).toBeTruthy();
@@ -200,6 +204,35 @@ describe("ConnectionPermissionsScreen", () => {
           code: "654321",
         }),
       );
+    });
+  });
+
+  it("Step 2 renders default identity labels when alias or role are omitted", async () => {
+    renderScreen();
+
+    // Leave alias and role empty, proceed directly
+    fireEvent.press(screen.getByText("ادامه"));
+
+    await waitFor(() => {
+      expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy();
+      expect(screen.getByText("همراه مراقبت")).toBeTruthy();
+      expect(screen.getByText("بدون نقش مشخص")).toBeTruthy();
+    });
+  });
+
+  it("Step 2 renders the 3 borderless guide items without bullet points or box title", async () => {
+    renderScreen();
+
+    fireEvent.press(screen.getByText("ادامه"));
+
+    await waitFor(() => {
+      expect(screen.getByText("تعیین دسترسی‌ها")).toBeTruthy();
+      // Box title removed
+      expect(screen.queryByText("راهنمای انتخاب دسترسی‌ها")).toBeNull();
+      // 3 items present with descriptions
+      expect(screen.getByText(/همراه فقط می‌تواند داده‌ها و گزارش‌ها را ببیند/)).toBeTruthy();
+      expect(screen.getByText(/همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند/)).toBeTruthy();
+      expect(screen.getByText(/همراه امکان تغییر برنامه درمانی و تنظیمات را دارد/)).toBeTruthy();
     });
   });
 
