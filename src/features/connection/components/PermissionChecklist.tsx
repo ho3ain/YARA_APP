@@ -414,13 +414,11 @@ function AnimatedPermissionRow({
         style={[styles.row, !isFirst && styles.borderTop]}
         accessibilityRole="text"
       >
-        {/* Left Side (RTL End): Checked Indicator */}
-        <View style={[styles.checkbox, styles.checkboxSelected]}>
-          <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
-        </View>
-
         {/* Right Side (RTL Start): Capability Icon + Title & Description */}
         <View style={styles.itemContentRight}>
+          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
+            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
+          </View>
           <View style={styles.textContent}>
             <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
               {permission.label}
@@ -429,9 +427,11 @@ function AnimatedPermissionRow({
               {permission.description}
             </AppText>
           </View>
-          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
-            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
-          </View>
+        </View>
+
+        {/* Left Side (RTL End): Checked Indicator */}
+        <View style={[styles.checkbox, styles.checkboxSelected]}>
+          <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
         </View>
       </View>
     );
@@ -455,22 +455,11 @@ function AnimatedPermissionRow({
         accessibilityState={{ checked: isSelected, disabled: !!disabled }}
         accessibilityLabel={permission.label}
       >
-        {/* Left Side (RTL End): Checkbox */}
-        <Animated.View
-          style={[
-            styles.checkbox,
-            isSelected && styles.checkboxSelected,
-            disabled && styles.checkboxDisabled,
-            { transform: [{ scale: checkAnim }] },
-          ]}
-        >
-          {isSelected ? (
-            <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
-          ) : null}
-        </Animated.View>
-
         {/* Right Side (RTL Start): Capability Icon + Title & Description */}
         <View style={styles.itemContentRight}>
+          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
+            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
+          </View>
           <View style={styles.textContent}>
             <AppText
               variant="bodyMd"
@@ -484,10 +473,21 @@ function AnimatedPermissionRow({
               {permission.description}
             </AppText>
           </View>
-          <View style={[styles.capabilityIconBox, { backgroundColor: iconBgColor }]}>
-            <AppIcon name={capConfig.icon} size={16} color={iconColor} strokeWidth={2.2} />
-          </View>
         </View>
+
+        {/* Left Side (RTL End): Checkbox */}
+        <Animated.View
+          style={[
+            styles.checkbox,
+            isSelected && styles.checkboxSelected,
+            disabled && styles.checkboxDisabled,
+            { transform: [{ scale: checkAnim }] },
+          ]}
+        >
+          {isSelected ? (
+            <AppIcon name="Check" size={14} color="#FFFFFF" strokeWidth={2.5} />
+          ) : null}
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
@@ -572,14 +572,33 @@ export function PermissionChecklist({
               accessibilityLabel={`${group.title}، ${toPersianDigits(selectedCountInGroup)} از ${toPersianDigits(group.permissions.length)} انتخاب شده`}
               accessibilityState={{ expanded: isExpanded }}
             >
+              {/* Right Side (RTL Start): Category Icon & Title */}
+              <View style={styles.groupHeaderRight}>
+                <View style={styles.groupIconContainer}>
+                  <AppIcon
+                    name={group.icon}
+                    size={18}
+                    color={theme.colors.action.primary}
+                  />
+                </View>
+                <AppText variant="headingSm" color="primary" style={styles.groupTitleText}>
+                  {group.title}
+                </AppText>
+              </View>
+
               {/* Left Side (RTL End): Badge(s) + Chevron */}
               <View style={styles.groupHeaderLeft}>
-                {!readOnly ? (
-                  <AppIcon
-                    name={isExpanded ? "ChevronUp" : "ChevronDown"}
-                    size={18}
-                    color={theme.colors.text.secondary}
-                  />
+                {group.isSensitive ? (
+                  <View style={styles.sensitiveBadge}>
+                    <AppIcon name="Shield" size={12} color={theme.colors.status.warning} />
+                    <AppText
+                      variant="captionSm"
+                      color="warning"
+                      style={styles.sensitiveBadgeText}
+                    >
+                      داده‌های حساس
+                    </AppText>
+                  </View>
                 ) : null}
 
                 {!readOnly ? (
@@ -599,32 +618,13 @@ export function PermissionChecklist({
                   </View>
                 ) : null}
 
-                {group.isSensitive ? (
-                  <View style={styles.sensitiveBadge}>
-                    <AppIcon name="Shield" size={12} color={theme.colors.status.warning} />
-                    <AppText
-                      variant="captionSm"
-                      color="warning"
-                      style={styles.sensitiveBadgeText}
-                    >
-                      داده‌های حساس
-                    </AppText>
-                  </View>
-                ) : null}
-              </View>
-
-              {/* Right Side (RTL Start): Category Icon & Title */}
-              <View style={styles.groupHeaderRight}>
-                <AppText variant="headingSm" color="primary" style={styles.groupTitleText}>
-                  {group.title}
-                </AppText>
-                <View style={styles.groupIconContainer}>
+                {!readOnly ? (
                   <AppIcon
-                    name={group.icon}
+                    name={isExpanded ? "ChevronUp" : "ChevronDown"}
                     size={18}
-                    color={theme.colors.action.primary}
+                    color={theme.colors.text.secondary}
                   />
-                </View>
+                ) : null}
               </View>
             </Pressable>
 
@@ -698,7 +698,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexShrink: 1,
     },
     groupHeaderLeft: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
     },

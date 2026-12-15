@@ -397,18 +397,15 @@ export function ConnectionPermissionsScreen() {
               {/* Companion Summary Bar: Avatar on Right, Name and Role next to it */}
               <Card style={styles.companionSummaryCard}>
                 <View style={styles.summaryRow}>
-                  <Pressable
-                    onPress={handleBackToStep1}
-                    style={styles.editStepBtn}
-                    accessibilityLabel="تغییر مشخصات همراه"
-                  >
-                    <AppText variant="captionSm" color="primary" weight="bold">
-                      تغییر
-                    </AppText>
-                    <AppIcon name="Edit" size={14} color={theme.colors.action.primary} />
-                  </Pressable>
-
+                  {/* Right Side (RTL Start): Avatar on Right, Name & Role to its left */}
                   <View style={styles.summaryIdentity}>
+                    <View style={styles.summaryAvatar}>
+                      <AppIcon
+                        name={selectedRole?.icon || "User"}
+                        size={22}
+                        color={theme.colors.action.primary}
+                      />
+                    </View>
                     <View style={styles.summaryTextCol}>
                       <AppText variant="bodyMd" weight="bold" color="primary" style={styles.rightAlign}>
                         {alias.trim() || "همراه مراقبت"}
@@ -417,14 +414,19 @@ export function ConnectionPermissionsScreen() {
                         {selectedRole?.label || "بدون نقش مشخص"}
                       </AppText>
                     </View>
-                    <View style={styles.summaryAvatar}>
-                      <AppIcon
-                        name={selectedRole?.icon || "User"}
-                        size={22}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
                   </View>
+
+                  {/* Left Side (RTL End): Change button */}
+                  <Pressable
+                    onPress={handleBackToStep1}
+                    style={styles.editStepBtn}
+                    accessibilityLabel="تغییر مشخصات همراه"
+                  >
+                    <AppIcon name="Edit" size={14} color={theme.colors.action.primary} />
+                    <AppText variant="captionSm" color="primary" weight="bold">
+                      تغییر
+                    </AppText>
+                  </Pressable>
                 </View>
               </Card>
 
@@ -434,14 +436,6 @@ export function ConnectionPermissionsScreen() {
               <View style={styles.guideContainer}>
                 {/* 1. View / مشاهده */}
                 <View style={styles.guideRow}>
-                  <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
-                        مشاهده:{" "}
-                      </AppText>
-                      همراه فقط می‌تواند داده‌ها و گزارش‌ها را ببیند.
-                    </AppText>
-                  </View>
                   <View
                     style={[
                       styles.guideIconBox,
@@ -450,18 +444,18 @@ export function ConnectionPermissionsScreen() {
                   >
                     <AppIcon name="Eye" size={16} color={theme.colors.action.primary} />
                   </View>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        مشاهده:{" "}
+                      </AppText>
+                      همراه فقط می‌تواند داده‌ها و گزارش‌ها را ببیند.
+                    </AppText>
+                  </View>
                 </View>
 
                 {/* 2. Log / ثبت */}
                 <View style={styles.guideRow}>
-                  <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
-                        ثبت:{" "}
-                      </AppText>
-                      همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
-                    </AppText>
-                  </View>
                   <View
                     style={[
                       styles.guideIconBox,
@@ -475,18 +469,18 @@ export function ConnectionPermissionsScreen() {
                       strokeWidth={2.5}
                     />
                   </View>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        ثبت:{" "}
+                      </AppText>
+                      همراه می‌تواند مصرف دارو، اندازه‌گیری یا علامت جدید ثبت کند.
+                    </AppText>
+                  </View>
                 </View>
 
                 {/* 3. Manage / مدیریت */}
                 <View style={styles.guideRow}>
-                  <View style={styles.guideTextCol}>
-                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
-                      <AppText variant="captionMd" weight="bold" color="primary">
-                        مدیریت:{" "}
-                      </AppText>
-                      همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
-                    </AppText>
-                  </View>
                   <View
                     style={[
                       styles.guideIconBox,
@@ -498,6 +492,14 @@ export function ConnectionPermissionsScreen() {
                       size={16}
                       color={theme.colors.action.primaryDark}
                     />
+                  </View>
+                  <View style={styles.guideTextCol}>
+                    <AppText variant="captionMd" color="secondary" style={styles.rightAlign}>
+                      <AppText variant="captionMd" weight="bold" color="primary">
+                        مدیریت:{" "}
+                      </AppText>
+                      همراه امکان تغییر برنامه درمانی و تنظیمات را دارد.
+                    </AppText>
                   </View>
                 </View>
               </View>
@@ -627,13 +629,8 @@ export function ConnectionPermissionsScreen() {
                   accessibilityLabel={opt.label}
                   accessibilityState={{ selected: isSelected }}
                 >
-                  {/* Left Side: Icon & Checkmark */}
-                  <View style={styles.sheetOptionLeft}>
-                    {isSelected ? (
-                      <View style={styles.sheetCheckmarkCircle}>
-                        <AppIcon name="Check" size={14} color="#FFFFFF" />
-                      </View>
-                    ) : null}
+                  {/* Right Side: Icon & Title */}
+                  <View style={styles.sheetOptionRight}>
                     <View
                       style={[
                         styles.sheetOptionIconBox,
@@ -650,17 +647,22 @@ export function ConnectionPermissionsScreen() {
                         }
                       />
                     </View>
+                    <AppText
+                      variant="bodyMd"
+                      weight={isSelected ? "bold" : "regular"}
+                      color={isSelected ? "primary" : "secondary"}
+                      style={styles.sheetOptionLabel}
+                    >
+                      {opt.label}
+                    </AppText>
                   </View>
 
-                  {/* Right Side: Title (RTL) */}
-                  <AppText
-                    variant="bodyMd"
-                    weight={isSelected ? "bold" : "regular"}
-                    color={isSelected ? "primary" : "secondary"}
-                    style={styles.sheetOptionLabel}
-                  >
-                    {opt.label}
-                  </AppText>
+                  {/* Left Side: Selection Checkmark Indicator */}
+                  {isSelected ? (
+                    <View style={styles.sheetCheckmarkCircle}>
+                      <AppIcon name="Check" size={14} color="#FFFFFF" />
+                    </View>
+                  ) : null}
                 </Pressable>
 
                 {/* If Custom Role selected, show text input smoothly with 40-character limit */}
@@ -771,7 +773,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       gap: theme.spacing.sm,
     },
     sheetOptionRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       paddingVertical: 14,
@@ -784,10 +786,11 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderWidth: 1,
       borderColor: theme.colors.action.primary,
     },
-    sheetOptionLeft: {
-      flexDirection: "row",
+    sheetOptionRight: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: 12,
+      flex: 1,
     },
     sheetCheckmarkCircle: {
       width: 20,
@@ -842,12 +845,12 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border.secondary,
     },
     summaryRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
     editStepBtn: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
       paddingHorizontal: 8,
