@@ -65,8 +65,6 @@ export function EnterConnectionCodeScreen() {
     }
   }, [enabled, lookup.isError, lookup.error]);
 
-  const displayedError = error ?? (enabled && lookup.isError && lookup.error ? translateLookupError(lookup.error) : null);
-
   const handleLookup = () => {
     setError(null);
     if (code.length !== 6) {
