@@ -405,34 +405,20 @@ export function ProfessionalProfileView({
       {/* انتخاب تب (پروفایل و خدمات | انجمن تخصصی) - زیر باکس هویتی دکتر            */}
       {/* ========================================================================= */}
       <View style={styles.tabSwitcherContainer}>
-        <View
-          style={[
-            styles.segmentedTabsBox,
-            { backgroundColor: theme.colors.background.tinted },
-          ]}
-        >
+        <View style={styles.segmentedTabsBox}>
           <Pressable
             onPress={() => onTabChange?.("profile")}
             style={[
               styles.segmentTabBtn,
-              activeTab === "profile" && [
-                styles.segmentTabBtnActive,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  ...theme.shadows.xs,
-                },
-              ],
+              activeTab === "profile"
+                ? styles.segmentTabBtnActive
+                : styles.segmentTabBtnInactive,
             ]}
           >
             <AppText
-              variant="labelSm"
+              variant="labelLg"
               weight={activeTab === "profile" ? "bold" : "medium"}
-              style={{
-                color:
-                  activeTab === "profile"
-                    ? theme.colors.action.primaryDark
-                    : theme.colors.text.secondary,
-              }}
+              color={activeTab === "profile" ? "action" : "secondary"}
             >
               پروفایل و خدمات
             </AppText>
@@ -442,24 +428,15 @@ export function ProfessionalProfileView({
             onPress={() => onTabChange?.("community")}
             style={[
               styles.segmentTabBtn,
-              activeTab === "community" && [
-                styles.segmentTabBtnActive,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  ...theme.shadows.xs,
-                },
-              ],
+              activeTab === "community"
+                ? styles.segmentTabBtnActive
+                : styles.segmentTabBtnInactive,
             ]}
           >
             <AppText
-              variant="labelSm"
+              variant="labelLg"
               weight={activeTab === "community" ? "bold" : "medium"}
-              style={{
-                color:
-                  activeTab === "community"
-                    ? theme.colors.action.primaryDark
-                    : theme.colors.text.secondary,
-              }}
+              color={activeTab === "community" ? "action" : "secondary"}
             >
               انجمن تخصصی
             </AppText>
@@ -1232,26 +1209,36 @@ const makeStyles = (theme: AppTheme) =>
       gap: 4,
     },
 
-    // Tab Switcher right under Identity Section
+    // Tab Switcher right under Identity Section (flush, transparent container, only active has background)
     tabSwitcherContainer: {
       paddingHorizontal: 20,
-      marginTop: 16,
+      marginTop: 0,
+      marginBottom: 0,
     },
     segmentedTabsBox: {
       flexDirection: "row-reverse",
-      borderRadius: theme.radius.lg,
-      padding: 4,
-      gap: 4,
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: "transparent",
+      padding: 0,
     },
     segmentTabBtn: {
       flex: 1,
       paddingVertical: 10,
+      paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.full,
     },
     segmentTabBtnActive: {
-      ...theme.shadows.xs,
+      backgroundColor: theme.colors.action.primaryFaint,
+      borderWidth: 1,
+      borderColor: theme.colors.action.primary,
+    },
+    segmentTabBtnInactive: {
+      backgroundColor: "transparent",
+      borderWidth: 1,
+      borderColor: "transparent",
     },
 
     contentDivider: {

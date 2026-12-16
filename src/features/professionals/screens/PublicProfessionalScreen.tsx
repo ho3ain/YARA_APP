@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -436,33 +437,47 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </View>
       ) : query.data ? (
         <View style={styles.screenContainer}>
-          {query.isRefetching ? <StaleIndicator /> : null}
-          {query.isError ? (
-            <ErrorState
-              message="به‌روزرسانی پروفایل انجام نشد؛ اطلاعات ممکن است قدیمی باشند."
-              onRetry={() => void query.refetch()}
-            />
-          ) : null}
-
-          <ProfessionalProfileView
-            profile={query.data}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            communityContent={communityNode}
-            onBack={() => navigation.goBack()}
-            onBrowseArea={(specialty) =>
-              navigation.push(Routes.Professionals.Directory, {
-                role: query.data.role,
-                specialty,
-              })
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContentContainer}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              <RefreshControl
+                refreshing={query.isRefetching}
+                onRefresh={() => void query.refetch()}
+                tintColor={theme.colors.action.primary}
+              />
             }
-            onConsultTeam={handleSendMessage}
-            onBookAppointment={handleBookAppointment}
-            onSendMessage={handleSendMessage}
-            onOpenCommunity={handleOpenCommunity}
-            onOpenReviews={() => setShowAllReviews(true)}
-            onSwitchToCommunityTab={() => setActiveTab("community")}
-          />
+          >
+            {query.isRefetching ? <StaleIndicator /> : null}
+            {query.isError ? (
+              <ErrorState
+                message="به‌روزرسانی پروفایل انجام نشد؛ اطلاعات ممکن است قدیمی باشند."
+                onRetry={() => void query.refetch()}
+              />
+            ) : null}
+
+            <ProfessionalProfileView
+              profile={query.data}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              communityContent={communityNode}
+              onBack={() => navigation.goBack()}
+              onBrowseArea={(specialty) =>
+                navigation.push(Routes.Professionals.Directory, {
+                  role: query.data.role,
+                  specialty,
+                })
+              }
+              onConsultTeam={handleSendMessage}
+              onBookAppointment={handleBookAppointment}
+              onSendMessage={handleSendMessage}
+              onOpenCommunity={handleOpenCommunity}
+              onOpenReviews={() => setShowAllReviews(true)}
+              onSwitchToCommunityTab={() => setActiveTab("community")}
+            />
+          </ScrollView>
 
           {/* Floating Dark Capsule Bottom Pill Bar */}
           <View
@@ -515,6 +530,12 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
     position: "relative",
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContentContainer: {
+    flexGrow: 1,
   },
   // Community Tab Views
   communityFullTabContainer: {
