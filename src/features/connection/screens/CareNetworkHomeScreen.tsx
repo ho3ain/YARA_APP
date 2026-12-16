@@ -34,7 +34,6 @@ import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useConnections, useConnectionRequests } from "../hooks/useConnections";
-import { useCareTasks } from "../hooks/useCareTasks";
 import { ConnectionListItem } from "../components/ConnectionListItem";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
 
@@ -95,12 +94,6 @@ export function CareNetworkHomeScreen() {
   const patientId = selfPatient?.patient_id || activePerson?.id;
   const isPatient = accountInfo?.role === "patient";
 
-  const { data: careTasksData } = useCareTasks(
-    { patient_id: patientId ?? "" },
-    !!patientId,
-  );
-  const careTasks = useMemo(() => careTasksData?.items ?? [], [careTasksData]);
-
   // Derived metrics
   const activeConnections = useMemo(
     () => connections.filter((c) => c.status === "active"),
@@ -156,42 +149,8 @@ export function CareNetworkHomeScreen() {
 
   const hasActionItems = actionRequiredConnections.length > 0 || pendingRequests.length > 0;
 
-  // Health triage items
-  const unassignedTasks = useMemo(
-    () => careTasks.filter((t) => !t.assigned_to_user_id),
-    [careTasks],
-  );
-
-  const awaitingConfirmationTasks = useMemo(
-    () =>
-      careTasks.filter(
-        (t) =>
-          t.patient_confirmation_required &&
-          t.patient_confirmation_status === "requested",
-      ),
-    [careTasks],
-  );
-
   // Dynamic Network Health Configuration
   const healthConfig = useMemo(() => {
-    if (unassignedTasks.length > 0) {
-      return {
-        bg: theme.colors.status.warning,
-        icon: "AlertTriangle" as IconName,
-        text: `${toPersianDigits(String(unassignedTasks.length))} وظیفه بدون مسئول مشخص`,
-        actionLabel: "تخصیص وظیفه",
-        onAction: () => navigation.navigate(Routes.CareNetwork.Tasks),
-      };
-    }
-    if (awaitingConfirmationTasks.length > 0) {
-      return {
-        bg: theme.colors.status.info,
-        icon: "Clock" as IconName,
-        text: `${toPersianDigits(String(awaitingConfirmationTasks.length))} وظیفه در انتظار تأیید بیمار`,
-        actionLabel: "تأیید وظایف",
-        onAction: () => navigation.navigate(Routes.CareNetwork.Tasks),
-      };
-    }
     if (nearExpiryConnections.length > 0) {
       return {
         bg: theme.colors.status.warning,
@@ -225,8 +184,6 @@ export function CareNetworkHomeScreen() {
       onAction: null,
     };
   }, [
-    unassignedTasks.length,
-    awaitingConfirmationTasks.length,
     nearExpiryConnections,
     expiredConnections,
     navigation,
@@ -342,7 +299,7 @@ export function CareNetworkHomeScreen() {
             <Spacer size={16} />
 
             {/* ============================================================== */}
-            {/* SECTION 2: 4-Metric Horizontal Stats Single Row (Transparent)  */}
+            {/* SECTION 2: 3-Metric Horizontal Stats Single Row (Transparent)  */}
             {/* ============================================================== */}
             <View style={styles.sectionBlock}>
               <View style={styles.metricsRow}>
@@ -377,14 +334,6 @@ export function CareNetworkHomeScreen() {
                       });
                     }
                   }}
-                />
-
-                {/* Metric 4: Active Care Tasks */}
-                <MetricCell
-                  title="وظایف فعال"
-                  value={careTasks.length}
-                  actionLabel="وظایف"
-                  onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
                 />
               </View>
             </View>
@@ -515,12 +464,6 @@ export function CareNetworkHomeScreen() {
                     icon="KeyRound"
                     title="مدیریت دعوت‌ها"
                     onPress={() => navigation.navigate(Routes.CareNetwork.ManageRequests)}
-                  />
-                  <ProfileEntryRow
-                    compact
-                    icon="ListChecks"
-                    title="وظایف مراقبتی"
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
                   />
                   <ProfileEntryRow
                     compact

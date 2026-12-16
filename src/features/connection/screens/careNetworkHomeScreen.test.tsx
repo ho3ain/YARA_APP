@@ -215,44 +215,25 @@ describe("CareNetworkHomeScreen", () => {
     });
   });
 
-  it("renders 4-metric single horizontal row with emoji for zero values and action text buttons", async () => {
+  it("renders 3-metric single horizontal row with emoji for zero values and action text buttons", async () => {
     mockList.mockResolvedValue(
       listResponse([
         connection({ id: "c-1", status: "active" }),
       ]),
     );
-    mockCareTasksList.mockResolvedValue({
-      items: [
-        {
-          id: "t-1",
-          patient_id: "pat-1",
-          title: "خرید انسولین",
-          status: "pending",
-          priority: "high",
-          assigned_to_user_id: "u-2",
-        },
-      ],
-      total: 1,
-      page: 1,
-      limit: 100,
-    });
 
     renderHome();
 
     await waitFor(() => expect(screen.getByText("همراهان فعال")).toBeTruthy());
     expect(screen.getByText("دعوت‌های در انتظار")).toBeTruthy();
     expect(screen.getByText("نزدیک به انقضا")).toBeTruthy();
-    expect(screen.getByText("وظایف فعال")).toBeTruthy();
 
     // Check smiling emoji for zero pending/near-expiry
     expect(screen.getAllByText("😊").length).toBeGreaterThanOrEqual(2);
 
     // Check text buttons
-    expect(screen.getByText("وظایف")).toBeTruthy();
     expect(screen.getByText("ارسال دعوت")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("وظایف"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks);
+    expect(screen.getByText("تمدید")).toBeTruthy();
   });
 
   it("only surfaces Invitations & Requests section when actionable requests exist", async () => {
@@ -282,42 +263,6 @@ describe("CareNetworkHomeScreen", () => {
     expect(screen.getAllByText("مراقب معوق").length).toBeGreaterThan(0);
   });
 
-  it("renders network health dynamic banner with action button when issues exist, and navigates", async () => {
-    mockList.mockResolvedValue(
-      listResponse([
-        connection({
-          id: "c-1",
-          status: "active",
-        }),
-      ]),
-    );
-    mockCareTasksList.mockResolvedValue({
-      items: [
-        {
-          id: "t-unassigned",
-          patient_id: "pat-1",
-          title: "اندازه‌گیری قند ناشتا",
-          status: "pending",
-          priority: "urgent",
-          assigned_to_user_id: "",
-        },
-      ],
-      total: 1,
-      page: 1,
-      limit: 100,
-    });
-
-    renderHome();
-
-    await waitFor(() =>
-      expect(screen.getByText(/وظیفه بدون مسئول مشخص/)).toBeTruthy(),
-    );
-    expect(screen.getByText("تخصیص وظیفه")).toBeTruthy();
-
-    fireEvent.press(screen.getByText("تخصیص وظیفه"));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Tasks);
-  });
-
   it("renders network health dynamic banner for expiring access and navigates to detail", async () => {
     mockList.mockResolvedValue(
       listResponse([
@@ -328,12 +273,6 @@ describe("CareNetworkHomeScreen", () => {
         }),
       ]),
     );
-    mockCareTasksList.mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      limit: 100,
-    });
 
     renderHome();
 
@@ -346,6 +285,7 @@ describe("CareNetworkHomeScreen", () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.Detail, {
       connectionId: "c-expiring",
     });
+  });
   });
 
   it("renders green steady-state health banner when all tasks and connections are optimal", async () => {
