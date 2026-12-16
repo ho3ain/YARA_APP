@@ -1,10 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
+import Animated, {
+  FadeIn,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function useSafeInsets() {
@@ -38,6 +45,109 @@ export interface ProfessionalProfileViewProps {
   onOpenCommunity?: (communityId?: string) => void;
   onOpenReviews?: () => void;
   onSwitchToCommunityTab?: () => void;
+}
+
+function InProfileTabSwitcher({
+  activeTab,
+  onTabChange,
+  theme,
+  styles,
+}: {
+  activeTab: "profile" | "community";
+  onTabChange?: (tab: "profile" | "community") => void;
+  theme: AppTheme;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const [containerWidth, setContainerWidth] = useState(0);
+  const tabProgress = useSharedValue(activeTab === "profile" ? 0 : 1);
+
+  useEffect(() => {
+    tabProgress.value = withSpring(activeTab === "profile" ? 0 : 1, {
+      damping: 20,
+      stiffness: 160,
+      mass: 0.7,
+    });
+  }, [activeTab, tabProgress]);
+
+  const animatedIndicatorStyle = useAnimatedStyle(() => {
+    if (containerWidth <= 0) return { opacity: 0 };
+    // Half width of container minus gap/padding
+    const tabWidth = (containerWidth - 12) / 2;
+    const translateX = interpolate(
+      tabProgress.value,
+      [0, 1],
+      [0, -(tabWidth + 12)]
+    );
+    return {
+      opacity: 1,
+      width: tabWidth,
+      transform: [{ translateX }],
+    };
+  });
+
+  return (
+    <View style={styles.tabSwitcherContainer}>
+      <View
+        style={styles.tabSwitcherWrapper}
+        onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
+      >
+        {/* Smooth Sliding Active Pill Indicator (No Border, Clean Theme Tint) */}
+        {containerWidth > 0 ? (
+          <Animated.View
+            style={[
+              styles.slidingActivePill,
+              { backgroundColor: theme.colors.action.primaryFaint },
+              animatedIndicatorStyle,
+            ]}
+          />
+        ) : null}
+
+        <View style={styles.tabButtonsRow}>
+          {/* تب ۱: پروفایل و خدمات */}
+          <Pressable
+            onPress={() => onTabChange?.("profile")}
+            style={styles.tabButtonItem}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "profile" }}
+            accessibilityLabel="تب پروفایل و خدمات"
+          >
+            <AppText
+              variant="labelLg"
+              weight={activeTab === "profile" ? "bold" : "medium"}
+              color={activeTab === "profile" ? "action" : "secondary"}
+            >
+              پروفایل و خدمات
+            </AppText>
+          </Pressable>
+
+          {/* خط عمودی جداکننده بین دو تب (بدون بوردر) */}
+          <View
+            style={[
+              styles.tabCenterDivider,
+              { backgroundColor: theme.colors.border.secondary },
+            ]}
+          />
+
+          {/* تب ۲: انجمن تخصصی */}
+          <Pressable
+            onPress={() => onTabChange?.("community")}
+            style={styles.tabButtonItem}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "community" }}
+            accessibilityLabel="تب انجمن تخصصی"
+          >
+            <AppText
+              variant="labelLg"
+              weight={activeTab === "community" ? "bold" : "medium"}
+              color={activeTab === "community" ? "action" : "secondary"}
+            >
+              انجمن تخصصی
+            </AppText>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
 }
 
 export function ProfessionalProfileView({
@@ -402,57 +512,28 @@ export function ProfessionalProfileView({
       </View>
 
       {/* ========================================================================= */}
-      {/* انتخاب تب (پروفایل و خدمات | انجمن تخصصی) - زیر باکس هویتی دکتر            */}
+      {/* انتخاب تب (پروفایل و خدمات | انجمن تخصصی) - خارج و زیر باکس هویتی پزشک    */}
       {/* ========================================================================= */}
-      <View style={styles.tabSwitcherContainer}>
-        <View style={styles.segmentedTabsBox}>
-          <Pressable
-            onPress={() => onTabChange?.("profile")}
-            style={[
-              styles.segmentTabBtn,
-              activeTab === "profile"
-                ? styles.segmentTabBtnActive
-                : styles.segmentTabBtnInactive,
-            ]}
-          >
-            <AppText
-              variant="labelLg"
-              weight={activeTab === "profile" ? "bold" : "medium"}
-              color={activeTab === "profile" ? "action" : "secondary"}
-            >
-              پروفایل و خدمات
-            </AppText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => onTabChange?.("community")}
-            style={[
-              styles.segmentTabBtn,
-              activeTab === "community"
-                ? styles.segmentTabBtnActive
-                : styles.segmentTabBtnInactive,
-            ]}
-          >
-            <AppText
-              variant="labelLg"
-              weight={activeTab === "community" ? "bold" : "medium"}
-              color={activeTab === "community" ? "action" : "secondary"}
-            >
-              انجمن تخصصی
-            </AppText>
-          </Pressable>
-        </View>
-      </View>
+      {onTabChange && (
+        <InProfileTabSwitcher
+          activeTab={activeTab}
+          onTabChange={onTabChange}
+          theme={theme}
+          styles={styles}
+        />
+      )}
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* شرط رندر تب فعال: اگر تب انجمن بود محتوای انجمن، وگرنه پروفایل              */}
+      {/* شرط رندر تب فعال: انیمیشن نرم و چشم‌نواز تعویض تب                           */}
       {/* ========================================================================= */}
       {activeTab === "community" ? (
-        communityContent ?? null
+        <Animated.View key="community-tab-view" entering={FadeIn.duration(200)}>
+          {communityContent ?? null}
+        </Animated.View>
       ) : (
-        <>
+        <Animated.View key="profile-tab-view" entering={FadeIn.duration(200)}>
           {/* ========================================================================= */}
           {/* ۳. دربارهٔ من / دربارهٔ پزشک                                               */}
           {/* ========================================================================= */}
@@ -1079,7 +1160,7 @@ export function ProfessionalProfileView({
 
           {/* Spacer for bottom bar */}
           <View style={{ height: 110 }} />
-        </>
+        </Animated.View>
       )}
     </View>
   );
@@ -1209,36 +1290,46 @@ const makeStyles = (theme: AppTheme) =>
       gap: 4,
     },
 
-    // Tab Switcher right under Identity Section (flush, transparent container, only active has background)
+    // Tab Switcher section (completely outside identity box, clean, no borders, with center divider)
     tabSwitcherContainer: {
       paddingHorizontal: 20,
-      marginTop: 0,
+      marginTop: 14,
       marginBottom: 0,
     },
-    segmentedTabsBox: {
+    tabSwitcherWrapper: {
+      position: "relative",
+      backgroundColor: "transparent",
+      padding: 3,
+      borderWidth: 0,
+    },
+    slidingActivePill: {
+      position: "absolute",
+      top: 3,
+      bottom: 3,
+      right: 3,
+      borderRadius: 14,
+      zIndex: 1,
+      borderWidth: 0,
+    },
+    tabButtonsRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
-      backgroundColor: "transparent",
-      padding: 0,
+      zIndex: 2,
     },
-    segmentTabBtn: {
+    tabButtonItem: {
       flex: 1,
       paddingVertical: 10,
-      paddingHorizontal: 12,
+      paddingHorizontal: 8,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: theme.radius.full,
-    },
-    segmentTabBtnActive: {
-      backgroundColor: theme.colors.action.primaryFaint,
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
-    },
-    segmentTabBtnInactive: {
+      borderRadius: 14,
+      borderWidth: 0,
       backgroundColor: "transparent",
-      borderWidth: 1,
-      borderColor: "transparent",
+    },
+    tabCenterDivider: {
+      width: 1,
+      height: 22,
+      marginHorizontal: 4,
     },
 
     contentDivider: {
