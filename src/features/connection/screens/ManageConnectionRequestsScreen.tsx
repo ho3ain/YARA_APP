@@ -2,17 +2,15 @@
  * ManageConnectionRequestsScreen — مدیریت دعوت‌ها (Phase 2 v3 Final).
  *
  * Requirements:
- * 1. Trash/Delete circular button always present on each card.
- * 2. Expired / Revoked cards have dimmed/faded background and text style.
- * 3. Details popup redesigned with centered title, NO close (X) button, stacked labels on top and values underneath (right-aligned), with alias & role support.
+ * 1. Dedicated YARA Delete Confirmation Modal without header, with red danger delete button and YARA typography.
+ * 2. Scrollable content inside Details Modal for long permissions lists.
+ * 3. Side-by-side key-value layout in Details Modal (Label on right, Value on left). Code validity displayed as duration (e.g. «۱۰ دقیقه»).
  * 4. Permissions section inside popup uses strictly the label «مجوزها».
- * 5. Popup bottom actions:
- *    - Expired/Revoked: [تمدید (Primary)] & [حذف (Danger)]
- *    - Pending/Active: [اشتراک‌گذاری (Primary)] & [حذف (Danger)]
- * 6. Title centered at the top of the popup.
+ * 5. Popup bottom actions: Centered circular icon-only action buttons side-by-side (Share/Regenerate + Delete).
+ * 6. Filter carousel strictly starts from the right with «همه» at the rightmost edge on initial load.
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Alert,
   Modal,
@@ -77,6 +75,7 @@ export function ManageConnectionRequestsScreen() {
 
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [detailRequest, setDetailRequest] = useState<ConnectionRequestResponse | null>(null);
+  const [deletingRequest, setDeletingRequest] = useState<ConnectionRequestResponse | null>(null);
 
   const { data: requests, isLoading, isError, isRefetching, refetch } = useConnectionRequests();
   const regenerate = useRegenerateConnectionRequest();
@@ -148,35 +147,26 @@ export function ManageConnectionRequestsScreen() {
     );
   };
 
-  const handleRevoke = (req: ConnectionRequestResponse) => {
-    Alert.alert(
-      "حذف دعوت‌نامه",
-      "آیا مطمئن هستید که می‌خواهید این دعوت‌نامه را حذف کنید؟",
-      [
-        { text: "انصراف", style: "cancel" },
-        {
-          text: "حذف",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await revoke.mutateAsync(req.id);
-              Toast.show({
-                type: "success",
-                text1: "دعوت‌نامه با موفقیت حذف شد",
-                position: "top",
-              });
-              setDetailRequest(null);
-            } catch (err) {
-              const msg = connectionErrorToMessage(
-                err,
-                "خطا در حذف دعوت‌نامه. لطفاً دوباره تلاش کنید.",
-              );
-              Toast.show({ type: "error", text1: msg, position: "top" });
-            }
-          },
-        },
-      ],
-    );
+  const executeDelete = async () => {
+    if (!deletingRequest) return;
+    try {
+      await revoke.mutateAsync(deletingRequest.id);
+      Toast.show({
+        type: "success",
+        text1: "دعوت‌نامه با موفقیت حذف شد",
+        position: "top",
+      });
+      setDeletingRequest(null);
+      if (detailRequest?.id === deletingRequest.id) {
+        setDetailRequest(null);
+      }
+    } catch (err) {
+      const msg = connectionErrorToMessage(
+        err,
+        "خطا در حذف دعوت‌نامه. لطفاً دوباره تلاش کنید.",
+      );
+      Toast.show({ type: "error", text1: msg, position: "top" });
+    }
   };
 
   const getStatusBadge = (status: ConnectionRequestResponse["status"]) => {
@@ -248,7 +238,7 @@ export function ManageConnectionRequestsScreen() {
 
         <Spacer size={16} />
 
-        {/* Doctor Directory / Health Hubs style Pill Filters Carousel (Strictly RTL starting right) */}
+        {/* Doctor Directory / Health Hubs style Pill Filters Carousel (Strictly starts right) */}
         <View style={styles.filtersWrapper}>
           <ScrollView
             horizontal
@@ -563,7 +553,7 @@ export function ManageConnectionRequestsScreen() {
                           styles.circleActionDanger,
                           pressed && { opacity: 0.75 },
                         ]}
-                        onPress={() => handleRevoke(req)}
+                        onPress={() => setDeletingRequest(req)}
                         accessibilityRole="button"
                         accessibilityLabel="حذف دعوت‌نامه"
                       >
@@ -603,191 +593,286 @@ export function ManageConnectionRequestsScreen() {
             </View>
 
             {detailRequest ? (
-              <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-                {/* Status Banner */}
-                <View
-                  style={[
-                    styles.modalStatusBox,
-                    { backgroundColor: getStatusBadge(detailRequest.status).bg },
-                  ]}
+              <>
+                <ScrollView
+                  style={styles.modalScroll}
+                  contentContainerStyle={styles.modalScrollContent}
+                  showsVerticalScrollIndicator={false}
                 >
-                  <AppIcon
-                    name={getStatusBadge(detailRequest.status).icon}
-                    size={18}
-                    color={getStatusBadge(detailRequest.status).fg}
-                  />
-                  <AppText
-                    variant="bodyMd"
-                    weight="bold"
-                    style={{ color: getStatusBadge(detailRequest.status).fg }}
+                  {/* Status Banner */}
+                  <View
+                    style={[
+                      styles.modalStatusBox,
+                      { backgroundColor: getStatusBadge(detailRequest.status).bg },
+                    ]}
                   >
-                    {getStatusBadge(detailRequest.status).label}
+                    <AppIcon
+                      name={getStatusBadge(detailRequest.status).icon}
+                      size={18}
+                      color={getStatusBadge(detailRequest.status).fg}
+                    />
+                    <AppText
+                      variant="bodyMd"
+                      weight="bold"
+                      style={{ color: getStatusBadge(detailRequest.status).fg }}
+                    >
+                      {getStatusBadge(detailRequest.status).label}
+                    </AppText>
+                  </View>
+
+                  <Spacer size={16} />
+
+                  {/* Key Metadata Rows (Side-by-side: Label on right, Value on left) */}
+                  <View style={styles.metaGroup}>
+                    {/* Alias / Target Name if exists */}
+                    {(detailRequest as any).alias || (detailRequest as any).custom_alias ? (
+                      <>
+                        <View style={styles.metaRow}>
+                          <AppText variant="captionSm" color="tertiary">
+                            نام مستعار همراه
+                          </AppText>
+                          <AppText variant="labelMd" style={styles.metaValueText}>
+                            {(detailRequest as any).alias || (detailRequest as any).custom_alias}
+                          </AppText>
+                        </View>
+                        <View style={styles.metaDivider} />
+                      </>
+                    ) : null}
+
+                    {/* Role / Type */}
+                    <View style={styles.metaRow}>
+                      <AppText variant="captionSm" color="tertiary">
+                        نقش / نوع ارتباط
+                      </AppText>
+                      <AppText variant="labelMd" style={styles.metaValueText}>
+                        همراه مراقبت
+                      </AppText>
+                    </View>
+
+                    <View style={styles.metaDivider} />
+
+                    {/* Creation Date & Time */}
+                    <View style={styles.metaRow}>
+                      <AppText variant="captionSm" color="tertiary">
+                        تاریخ و ساعت صدور
+                      </AppText>
+                      <AppText variant="labelMd" style={styles.metaValueText}>
+                        {jalaliFormat(detailRequest.created_at)}
+                      </AppText>
+                    </View>
+
+                    <View style={styles.metaDivider} />
+
+                    {/* Code Expiry Duration */}
+                    <View style={styles.metaRow}>
+                      <AppText variant="captionSm" color="tertiary">
+                        مهلت کد اتصال
+                      </AppText>
+                      <AppText variant="labelMd" style={styles.metaValueText}>
+                        ۱۰ دقیقه
+                      </AppText>
+                    </View>
+
+                    <View style={styles.metaDivider} />
+
+                    {/* Relationship Duration */}
+                    <View style={styles.metaRow}>
+                      <AppText variant="captionSm" color="tertiary">
+                        مدت اعتبار ارتباط
+                      </AppText>
+                      <AppText variant="labelMd" style={styles.metaValueText}>
+                        {detailRequest.relationship_duration_days
+                          ? `${toPersianDigits(String(detailRequest.relationship_duration_days))} روز`
+                          : "دائمی (بدون محدودیت زمانی)"}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <Spacer size={20} />
+
+                  {/* Permissions Breakdown with STRICT label: «مجوزها» */}
+                  <AppText
+                    variant="labelSm"
+                    color="tertiary"
+                    align="right"
+                    style={{ marginBottom: theme.spacing.xs }}
+                  >
+                    مجوزها
                   </AppText>
-                </View>
+
+                  <View style={styles.permsListContainer}>
+                    {(detailRequest.requested_permissions ?? []).map((p, idx) => {
+                      const found = CONNECTION_PERMISSIONS.find(
+                        (cp) => cp.id.toUpperCase() === String(p).toUpperCase(),
+                      );
+                      const label = found?.label || String(p);
+
+                      return (
+                        <View
+                          key={idx}
+                          style={[
+                            styles.permItemRow,
+                            idx < (detailRequest.requested_permissions?.length ?? 0) - 1 &&
+                              styles.permItemDivider,
+                          ]}
+                        >
+                          <AppText variant="bodySm" style={{ color: theme.colors.text.primary, flex: 1, textAlign: "right" }}>
+                            {label}
+                          </AppText>
+                          <AppIcon name="CheckCircle2" size={16} color={theme.colors.status.success} />
+                        </View>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
 
                 <Spacer size={16} />
 
-                {/* Key Metadata Stacked (Label on Top right-aligned, Value below right-aligned) */}
-                <View style={styles.metaGroup}>
-                  {/* Alias / Target Name if exists */}
-                  {(detailRequest as any).alias || (detailRequest as any).custom_alias ? (
+                {/* Bottom Actions: Centered Circular Icon-Only Action Buttons Side-by-Side */}
+                <View style={styles.modalCircularActionsRow}>
+                  {detailRequest.status === "expired" || detailRequest.status === "revoked" ? (
                     <>
-                      <View style={styles.metaStackItem}>
-                        <AppText variant="captionSm" color="tertiary" align="right">
-                          نام مستعار همراه
-                        </AppText>
-                        <AppText variant="bodyMd" weight="bold" style={styles.metaValueText}>
-                          {(detailRequest as any).alias || (detailRequest as any).custom_alias}
-                        </AppText>
-                      </View>
-                      <View style={styles.metaDivider} />
-                    </>
-                  ) : null}
-
-                  {/* Role / Type */}
-                  <View style={styles.metaStackItem}>
-                    <AppText variant="captionSm" color="tertiary" align="right">
-                      نقش / نوع ارتباط
-                    </AppText>
-                    <AppText variant="bodyMd" weight="bold" style={styles.metaValueText}>
-                      همراه مراقبت
-                    </AppText>
-                  </View>
-
-                  <View style={styles.metaDivider} />
-
-                  {/* Creation Date & Time */}
-                  <View style={styles.metaStackItem}>
-                    <AppText variant="captionSm" color="tertiary" align="right">
-                      تاریخ و ساعت صدور
-                    </AppText>
-                    <AppText variant="bodyMd" weight="bold" style={styles.metaValueText}>
-                      {jalaliFormat(detailRequest.created_at)}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.metaDivider} />
-
-                  {/* Code Expiry Date & Time */}
-                  <View style={styles.metaStackItem}>
-                    <AppText variant="captionSm" color="tertiary" align="right">
-                      مهلت انقضای کد اتصال
-                    </AppText>
-                    <AppText variant="bodyMd" weight="bold" style={styles.metaValueText}>
-                      {jalaliFormat(detailRequest.expires_at)}
-                    </AppText>
-                  </View>
-
-                  <View style={styles.metaDivider} />
-
-                  {/* Relationship Duration */}
-                  <View style={styles.metaStackItem}>
-                    <AppText variant="captionSm" color="tertiary" align="right">
-                      مدت ارتباط پس از اتصال
-                    </AppText>
-                    <AppText variant="bodyMd" weight="bold" style={styles.metaValueText}>
-                      {detailRequest.relationship_duration_days
-                        ? `${toPersianDigits(String(detailRequest.relationship_duration_days))} روز`
-                        : "دائمی (بدون محدودیت زمانی)"}
-                    </AppText>
-                  </View>
-                </View>
-
-                <Spacer size={20} />
-
-                {/* Permissions Breakdown with STRICT label: «مجوزها» */}
-                <AppText
-                  variant="labelSm"
-                  color="tertiary"
-                  align="right"
-                  style={{ marginBottom: theme.spacing.xs }}
-                >
-                  مجوزها
-                </AppText>
-
-                <View style={styles.permsListContainer}>
-                  {(detailRequest.requested_permissions ?? []).map((p, idx) => {
-                    const found = CONNECTION_PERMISSIONS.find(
-                      (cp) => cp.id.toUpperCase() === String(p).toUpperCase(),
-                    );
-                    const label = found?.label || String(p);
-
-                    return (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.permItemRow,
-                          idx < (detailRequest.requested_permissions?.length ?? 0) - 1 &&
-                            styles.permItemDivider,
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.circleModalBtn,
+                          styles.circleActionPrimary,
+                          pressed && { opacity: 0.75 },
                         ]}
+                        onPress={() => handleRegenerate(detailRequest)}
+                        accessibilityRole="button"
+                        accessibilityLabel="تمدید دعوت‌نامه"
                       >
-                        <AppText variant="bodySm" style={{ color: theme.colors.text.primary, flex: 1, textAlign: "right" }}>
-                          {label}
-                        </AppText>
-                        <AppIcon name="CheckCircle2" size={16} color={theme.colors.status.success} />
-                      </View>
-                    );
-                  })}
-                </View>
-
-                <Spacer size={24} />
-
-                {/* Bottom Actions Row inside Details Sheet */}
-                {detailRequest.status === "expired" || detailRequest.status === "revoked" ? (
-                  <View style={styles.modalButtonsRow}>
-                    <Button
-                      title="تمدید"
-                      onPress={() => handleRegenerate(detailRequest)}
-                      variant="primary"
-                      leftIcon="RefreshCw"
-                      size="md"
-                      style={{ flex: 1 }}
-                    />
-                    <Button
-                      title="حذف"
-                      onPress={() => handleRevoke(detailRequest)}
-                      variant="danger"
-                      leftIcon="Trash2"
-                      size="md"
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                ) : detailRequest.status === "pending" ? (
-                  <View style={styles.modalButtonsRow}>
-                    <Button
-                      title="اشتراک‌گذاری"
+                        <AppIcon name="RefreshCw" size={20} color={theme.colors.action.primaryDark} />
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.circleModalBtn,
+                          styles.circleActionDanger,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                        onPress={() => {
+                          const target = detailRequest;
+                          setDetailRequest(null);
+                          setDeletingRequest(target);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="حذف دعوت‌نامه"
+                      >
+                        <AppIcon name="Trash2" size={20} color={theme.colors.status.error} />
+                      </Pressable>
+                    </>
+                  ) : detailRequest.status === "pending" ? (
+                    <>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.circleModalBtn,
+                          styles.circleActionPrimary,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                        onPress={() => {
+                          setDetailRequest(null);
+                          handleOpenCode(detailRequest);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="اشتراک‌گذاری کد و بارکد"
+                      >
+                        <AppIcon name="Share2" size={20} color={theme.colors.action.primaryDark} />
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.circleModalBtn,
+                          styles.circleActionDanger,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                        onPress={() => {
+                          const target = detailRequest;
+                          setDetailRequest(null);
+                          setDeletingRequest(target);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="حذف دعوت‌نامه"
+                      >
+                        <AppIcon name="Trash2" size={20} color={theme.colors.status.error} />
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.circleModalBtn,
+                        styles.circleActionDanger,
+                        pressed && { opacity: 0.75 },
+                      ]}
                       onPress={() => {
+                        const target = detailRequest;
                         setDetailRequest(null);
-                        handleOpenCode(detailRequest);
+                        setDeletingRequest(target);
                       }}
-                      variant="primary"
-                      leftIcon="Share2"
-                      size="md"
-                      style={{ flex: 1 }}
-                    />
-                    <Button
-                      title="حذف"
-                      onPress={() => handleRevoke(detailRequest)}
-                      variant="danger"
-                      leftIcon="Trash2"
-                      size="md"
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.modalButtonsRow}>
-                    <Button
-                      title="حذف"
-                      onPress={() => handleRevoke(detailRequest)}
-                      variant="danger"
-                      leftIcon="Trash2"
-                      size="md"
-                      fullWidth
-                    />
-                  </View>
-                )}
-              </ScrollView>
+                      accessibilityRole="button"
+                      accessibilityLabel="حذف دعوت‌نامه"
+                    >
+                      <AppIcon name="Trash2" size={20} color={theme.colors.status.error} />
+                    </Pressable>
+                  )}
+                </View>
+              </>
             ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Dedicated YARA Delete Confirmation Modal (No Header, Red Delete Button, YARA Typography) */}
+      <Modal
+        visible={!!deletingRequest}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeletingRequest(null)}
+      >
+        <Pressable
+          style={styles.deleteModalBackdrop}
+          onPress={() => setDeletingRequest(null)}
+        >
+          <Pressable
+            style={styles.deleteModalCard}
+            onPress={(e) => e.stopPropagation()}
+            accessibilityViewIsModal
+          >
+            <View style={styles.deleteIconCircle}>
+              <AppIcon name="Trash2" size={26} color={theme.colors.status.error} />
+            </View>
+
+            <Spacer size={12} />
+
+            <AppText variant="headingSm" align="center" style={{ color: theme.colors.text.primary }}>
+              حذف دعوت‌نامه
+            </AppText>
+
+            <Spacer size={8} />
+
+            <AppText variant="bodyMd" color="secondary" align="center" style={styles.deleteModalDesc}>
+              آیا از حذف این دعوت‌نامه اطمینان دارید؟ با حذف آن، دیگر امکان اتصال با این کد وجود نخواهد داشت.
+            </AppText>
+
+            <Spacer size={20} />
+
+            <View style={styles.deleteModalButtonsRow}>
+              <Button
+                title="حذف"
+                onPress={() => void executeDelete()}
+                loading={revoke.isPending}
+                disabled={revoke.isPending}
+                variant="danger"
+                size="md"
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="انصراف"
+                onPress={() => setDeletingRequest(null)}
+                disabled={revoke.isPending}
+                variant="ghost"
+                size="md"
+                style={{ flex: 1 }}
+              />
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -820,6 +905,7 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
     filtersScrollContent: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      justifyContent: "flex-start",
       gap: theme.spacing.xs,
       paddingVertical: 2,
     },
@@ -970,8 +1056,11 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       borderBottomColor: theme.colors.border.secondary,
     },
     modalScroll: {
+      maxHeight: 460,
       marginTop: theme.spacing[12],
-      marginBottom: theme.spacing[16],
+    },
+    modalScrollContent: {
+      paddingBottom: theme.spacing[12],
     },
     modalStatusBox: {
       flexDirection: "row-reverse",
@@ -983,25 +1072,26 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       borderRadius: theme.radius.lg,
     },
 
-    // Stacked Metadata Group
+    // Side-by-side Metadata Group
     metaGroup: {
       backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
       borderRadius: theme.radius.lg,
-      padding: theme.spacing[12],
+      paddingHorizontal: theme.spacing[16],
+      paddingVertical: theme.spacing[8],
     },
-    metaStackItem: {
-      paddingVertical: 6,
-      alignItems: "flex-end",
+    metaRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 8,
     },
     metaValueText: {
       color: theme.colors.text.primary,
-      marginTop: 2,
-      textAlign: "right",
+      textAlign: "left",
     },
     metaDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
-      marginVertical: 4,
     },
 
     permsListContainer: {
@@ -1023,7 +1113,54 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
-    modalButtonsRow: {
+
+    // Centered Circular Action Buttons in Modal
+    modalCircularActionsRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing[16],
+      paddingVertical: theme.spacing[8],
+    },
+    circleModalBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1.2,
+      ...theme.shadows.xs,
+    },
+
+    // Dedicated Delete Confirmation Modal Styles
+    deleteModalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.6)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: theme.spacing[24],
+    },
+    deleteModalCard: {
+      width: "100%",
+      maxWidth: 380,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius["2xl"],
+      padding: theme.spacing[20],
+      alignItems: "center",
+      ...theme.shadows.lg,
+    },
+    deleteIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: theme.colors.status.errorSoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    deleteModalDesc: {
+      lineHeight: 22,
+    },
+    deleteModalButtonsRow: {
       flexDirection: "row-reverse",
       gap: theme.spacing.sm,
       width: "100%",
