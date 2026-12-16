@@ -34,6 +34,7 @@ import {
   CareNotificationSettingsScreen,
   CareHandoversScreen,
   CareCalendarScreen,
+  ManageConnectionRequestsScreen,
 } from "@/src/features/connection/screens";
 
 import { ReminderDetailsScreen } from "@/src/features/reminder/screens/ReminderDetailsScreen";
@@ -128,6 +129,10 @@ export function CareNetworkStackNavigator() {
       <Stack.Screen
         name={Routes.CareNetwork.EditPermissions}
         component={EditConnectionPermissionsScreen}
+      />
+      <Stack.Screen
+        name={Routes.CareNetwork.ManageRequests}
+        component={ManageConnectionRequestsScreen}
       />
 
       {/* Medication Wizard Screens */}

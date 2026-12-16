@@ -13,3 +13,4 @@ export { CareReportScreen } from "./CareReportScreen";
 export { CareNotificationSettingsScreen } from "./CareNotificationSettingsScreen";
 export { CareHandoversScreen } from "./CareHandoversScreen";
 export { CareCalendarScreen } from "./CareCalendarScreen";
+export { ManageConnectionRequestsScreen } from "./ManageConnectionRequestsScreen";

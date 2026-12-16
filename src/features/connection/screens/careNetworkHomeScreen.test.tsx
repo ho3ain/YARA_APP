@@ -375,4 +375,20 @@ describe("CareNetworkHomeScreen", () => {
       expect(screen.getByText("شبکه مراقبت شما کاملاً فعال و منظم است")).toBeTruthy(),
     );
   });
+
+  it("navigates to ManageRequests screen when tapping action row", async () => {
+    mockList.mockResolvedValue(
+      listResponse([
+        connection({ id: "c-healthy", status: "active", expires_at: null }),
+      ]),
+    );
+    renderHome();
+
+    await waitFor(() =>
+      expect(screen.getByText("مدیریت دعوت‌ها و کدها")).toBeTruthy(),
+    );
+
+    fireEvent.press(screen.getByText("مدیریت دعوت‌ها و کدها"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.ManageRequests);
+  });
 });

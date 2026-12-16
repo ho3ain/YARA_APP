@@ -286,6 +286,7 @@ export const Routes = {
     Confirmation: "CareNetwork.Confirmation",
     Detail: "CareNetwork.Detail",
     EditPermissions: "CareNetwork.EditPermissions",
+    ManageRequests: "CareNetwork.ManageRequests",
     // Care Circle (spec §5): shared tasks, relationship history, reports,
     // two-level notification settings — all inside the existing stack so no
     // current deep link or back behaviour changes.

@@ -512,6 +512,12 @@ export function CareNetworkHomeScreen() {
                 <ProfileGroup title="اقدامات" testID="care-network-actions">
                   <ProfileEntryRow
                     compact
+                    icon="KeyRound"
+                    title="مدیریت دعوت‌ها و کدها"
+                    onPress={() => navigation.navigate(Routes.CareNetwork.ManageRequests)}
+                  />
+                  <ProfileEntryRow
+                    compact
                     icon="ListChecks"
                     title="وظایف مراقبتی"
                     onPress={() => navigation.navigate(Routes.CareNetwork.Tasks)}
