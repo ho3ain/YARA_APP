@@ -7,9 +7,11 @@ import { easingFor } from "@/src/lib/motion/easing";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 type AnimatedSwitchProps = {
-  label: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
+  label?: string;
+  value?: boolean;
+  checked?: boolean;
+  onValueChange?: (value: boolean) => void;
+  onChange?: (value: boolean) => void;
   disabled?: boolean;
   testID?: string;
   accessibilityHint?: string;
@@ -17,20 +19,25 @@ type AnimatedSwitchProps = {
 
 /** Token-based switch with accessible state and reduced-motion support. */
 export function AnimatedSwitch({
-  label,
+  label = "",
   value,
+  checked,
   onValueChange,
+  onChange,
   disabled = false,
   testID,
   accessibilityHint,
 }: AnimatedSwitchProps) {
+  const isEnabled = Boolean(value ?? checked ?? false);
+  const handleToggle = onValueChange ?? onChange ?? (() => {});
+
   const theme = useAppTheme();
   const motion = useMotion();
-  const progress = useSharedValue(value ? 1 : 0);
+  const progress = useSharedValue(isEnabled ? 1 : 0);
   const duration = motion.duration("normal");
   useEffect(() => {
-    progress.value = withTiming(value ? 1 : 0, { duration, easing: easingFor("standard") });
-  }, [value, duration, progress]);
+    progress.value = withTiming(isEnabled ? 1 : 0, { duration, easing: easingFor("standard") });
+  }, [isEnabled, duration, progress]);
   const off = theme.colors.border.strong;
   const on = theme.colors.action.primary;
   const distance = theme.spacing[24];
@@ -47,17 +54,18 @@ export function AnimatedSwitch({
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ checked: value, disabled }}
+      accessibilityState={{ checked: isEnabled, disabled }}
       disabled={disabled}
       onPress={() => {
         if (disabled) return;
         haptics.toggle();
-        onValueChange(!value);
+        handleToggle(!isEnabled);
       }}
       style={[styles.touch, disabled && { opacity: theme.motion.pressed.opacity }]}
     >
       <Animated.View style={[styles.track, track]}>
-        <Animated.View style={[styles.thumb, thumb]} />
+        <Animated.View style={[styles.thumb, thumb]}>
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );

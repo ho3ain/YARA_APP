@@ -2,10 +2,10 @@
  * EditConnectionPermissionsScreen — مدیریت دسترسی‌های همراه (Phase 2 v3 Final).
  *
  * Professional, flat, elegant permission management screen:
- * - NO accordion categories, NO heavy category icons.
- * - Clean flat list with right-aligned title, description, and status toggle switch.
+ * - Active permissions displayed at the TOP of the list.
+ * - Flat, clean rows WITHOUT sub-descriptions.
  * - Sensitive permissions highlighted with an amber "حساس" chip.
- * - Real-time Change Impact Banner (tier level & added/removed diff).
+ * - Real-time Change Impact Summary (tier level & added/removed diff).
  * - Sensitive Permission Confirmation Dialog with clear clinical & privacy warning.
  * - Backend atomic update with versioning, consent snapshot update, audit trail, and push notification.
  */
@@ -43,7 +43,6 @@ type RouteParams = RouteProp<CareNetworkStackParamList, "CareNetwork.EditPermiss
 interface PermissionDefinition {
   id: ConnectionPermission;
   label: string;
-  description: string;
   isSensitive: boolean;
   sensitiveReason?: string;
 }
@@ -52,126 +51,106 @@ const PERMISSION_REGISTRY: PermissionDefinition[] = [
   {
     id: "VIEW_MEDICATIONS",
     label: "مشاهده داروها",
-    description: "مشاهده فهرست داروها، دوزها و دستور مصرف دارویی شما.",
     isSensitive: false,
   },
   {
     id: "EDIT_MEDICATIONS",
     label: "ویرایش و ثبت داروها",
-    description: "امکان افزودن، حذف یا تغییر داروهای ثبت‌شده در برنامه درمانی.",
     isSensitive: true,
     sensitiveReason: "این دسترسی به همراه اجازه می‌دهد داروهای شما را تغییر دهد یا حذف کند.",
   },
   {
     id: "LOG_MEDICATIONS",
     label: "ثبت مصرف دارو",
-    description: "امکان ثبت داروها به عنوان مصرف‌شده یا به تعویق افتاده از طرف شما.",
     isSensitive: false,
   },
   {
     id: "MANAGE_MEDICATION_PLAN",
     label: "مدیریت برنامه دارویی",
-    description: "دسترسی به ایجاد و ویرایش دوره‌های درمانی و زمان‌بندی دوزها.",
     isSensitive: true,
     sensitiveReason: "همراه می‌تواند دوره‌ها و پروتکل‌های درمانی شما را بازتعریف کند.",
   },
   {
     id: "VIEW_REMINDERS",
     label: "مشاهده یادآورها",
-    description: "مشاهده زمان‌بندی یادآورهای دارویی و اندازه‌گیری‌ها.",
     isSensitive: false,
   },
   {
     id: "EDIT_REMINDERS",
     label: "ویرایش و تنظیم یادآورها",
-    description: "تغییر ساعت زنگ و الگوی تکرار هشدارهای سلامت.",
     isSensitive: true,
     sensitiveReason: "تغییر ساعت یادآورها می‌تواند بر نظم مصرف و سلامت شما اثر بگذارد.",
   },
   {
     id: "VIEW_MEASUREMENTS",
     label: "مشاهده اندازه‌گیری‌ها",
-    description: "مشاهده نمودار و تاریخچه قند خون، فشار خون، وزن و علائم حیاتی.",
     isSensitive: false,
   },
   {
     id: "EDIT_MEASUREMENTS",
     label: "ثبت و ویرایش اندازه‌گیری‌ها",
-    description: "امکان ثبت مقادیر علائم حیاتی جدید یا تصحیح داده‌های گذشته.",
     isSensitive: true,
     sensitiveReason: "همراه می‌تواند مقادیر علائم حیاتی شما را ثبت یا اصلاح نماید.",
   },
   {
     id: "VIEW_ACTIVITIES",
     label: "مشاهده فعالیت‌های ورزشی",
-    description: "مشاهده تمرینات و فعالیت‌های فیزیکی ثبت‌شده.",
     isSensitive: false,
   },
   {
     id: "EDIT_ACTIVITIES",
     label: "ثبت و ویرایش فعالیت‌ها",
-    description: "امکان ثبت فعالیت‌های ورزشی و تمرینی روزانه.",
     isSensitive: false,
   },
   {
     id: "VIEW_SYMPTOMS",
     label: "مشاهده علائم و خلق‌وخو",
-    description: "مشاهده احساسات، علائم و یادداشت‌های روزانه ثبت‌شده.",
     isSensitive: false,
   },
   {
     id: "EDIT_SYMPTOMS",
     label: "ثبت و ویرایش علائم",
-    description: "امکان ثبت علائم بیماری، شدت درد یا حال‌وهوای روحی.",
     isSensitive: false,
   },
   {
     id: "VIEW_ROUTINES",
     label: "مشاهده روتین‌های روزانه",
-    description: "مشاهده برنامه‌های مراقبت شخصی، خواب و تغذیه.",
     isSensitive: false,
   },
   {
     id: "EDIT_ROUTINES",
     label: "ویرایش روتین‌های مراقبت",
-    description: "امکان ایجاد یا تغییر برنامه‌های روزمره مراقبتی.",
     isSensitive: false,
   },
   {
     id: "VIEW_PRESCRIPTIONS",
     label: "مشاهده نسخه‌های پزشکی",
-    description: "مشاهده تصویر و متن نسخه‌ها و پرونده‌های دارویی.",
     isSensitive: false,
   },
   {
     id: "VIEW_REPORTS",
     label: "مشاهده گزارش‌های سلامت",
-    description: "مشاهده گزارش‌های تحلیلی و دوره‌ای پزشک و سیستم یارا.",
     isSensitive: false,
   },
   {
     id: "VIEW_PROFILE",
     label: "مشاهده اطلاعات پرونده سلامت",
-    description: "مشاهده اطلاعات حساس پرونده سلامت (گروه خونی، آلرژی‌ها).",
     isSensitive: false,
   },
   {
     id: "EDIT_PROFILE",
     label: "ویرایش پرونده سلامت",
-    description: "امکان تغییر اطلاعات فردی، تماس اضطراری و حساسیت‌های دارویی.",
     isSensitive: true,
     sensitiveReason: "اطلاعات حساس پزشکی مانند آلرژی‌ها توسط همراه قابل تغییر خواهد بود.",
   },
   {
     id: "MANAGE_CARE_TASKS",
     label: "مدیریت وظایف مراقبتی",
-    description: "تعریف، تخصیص و علامت‌گذاری وظایف مراقبت از بیمار.",
     isSensitive: false,
   },
   {
     id: "MANAGE_CAREGIVERS",
     label: "مدیریت و دعوت همراهان",
-    description: "امکان صدور دعوت‌نامه و افزودن همراهان دیگر به شبکه مراقبت.",
     isSensitive: true,
     sensitiveReason: "همراه می‌تواند افراد دیگری را نیز به شبکه مراقبت شما متصل کند.",
   },
@@ -238,6 +217,17 @@ export function EditConnectionPermissionsScreen() {
   );
 
   const currentTier = useMemo(() => getAccessTier(permissions), [permissions]);
+
+  // Active vs Inactive separation to prioritize active items at the TOP
+  const activeRegistry = useMemo(
+    () => PERMISSION_REGISTRY.filter((p) => permissions.includes(p.id)),
+    [permissions],
+  );
+
+  const inactiveRegistry = useMemo(
+    () => PERMISSION_REGISTRY.filter((p) => !permissions.includes(p.id)),
+    [permissions],
+  );
 
   const togglePermission = (id: ConnectionPermission) => {
     setPermissions((prev) =>
@@ -323,15 +313,9 @@ export function EditConnectionPermissionsScreen() {
             </View>
 
             <AppText variant="labelMd" style={{ color: theme.colors.text.primary }}>
-              {toPersianDigits(String(permissions.length))} دسترسی انتخاب‌شده
+              {toPersianDigits(String(permissions.length))} دسترسی فعال
             </AppText>
           </View>
-
-          <Spacer size={8} />
-
-          <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
-            تغییرات به صورت اتمیک و نسخه‌بندی‌شده اعمال می‌شوند و هرگونه تغییر در دسترسی بلافاصله به همراه اطلاع داده خواهد شد.
-          </AppText>
 
           {(addedPermissions.length > 0 || removedPermissions.length > 0) ? (
             <>
@@ -359,38 +343,39 @@ export function EditConnectionPermissionsScreen() {
 
         <Spacer size={16} />
 
-        {/* Flat, Sleek Permissions List without Accordions or Heavy Icons */}
-        <View style={styles.permissionsContainer}>
-          {PERMISSION_REGISTRY.map((perm, idx) => {
-            const isChecked = permissions.includes(perm.id);
+        {/* Section 1: Active Permissions (At the TOP) */}
+        {activeRegistry.length > 0 ? (
+          <View style={styles.sectionBlock}>
+            <AppText variant="labelSm" color="tertiary" align="right" style={styles.sectionTitle}>
+              دسترسی‌های فعال ({toPersianDigits(String(activeRegistry.length))})
+            </AppText>
 
-            return (
-              <Pressable
-                key={perm.id}
-                onPress={() => togglePermission(perm.id)}
-                style={({ pressed }) => [
-                  styles.permRow,
-                  idx < PERMISSION_REGISTRY.length - 1 && styles.permDivider,
-                  pressed && styles.permRowPressed,
-                ]}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isChecked }}
-                accessibilityLabel={`${perm.label}، ${isChecked ? "فعال" : "غیرفعال"}`}
-              >
-                {/* Switch on Left (RTL Start) */}
-                <AnimatedSwitch
-                  checked={isChecked}
-                  onChange={() => togglePermission(perm.id)}
-                  disabled={update.isPending}
-                />
+            <View style={styles.permissionsContainer}>
+              {activeRegistry.map((perm, idx) => (
+                <Pressable
+                  key={perm.id}
+                  onPress={() => togglePermission(perm.id)}
+                  style={({ pressed }) => [
+                    styles.permRow,
+                    idx < activeRegistry.length - 1 && styles.permDivider,
+                    pressed && styles.permRowPressed,
+                  ]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: true }}
+                  accessibilityLabel={`${perm.label}، فعال`}
+                >
+                  <AnimatedSwitch
+                    value={true}
+                    onValueChange={() => togglePermission(perm.id)}
+                    label={perm.label}
+                    disabled={update.isPending}
+                  />
 
-                {/* Right Title + Description */}
-                <View style={styles.permTextCol}>
                   <View style={styles.permTitleRow}>
                     <AppText
                       variant="bodyMd"
-                      weight={isChecked ? "bold" : "medium"}
-                      style={{ color: isChecked ? theme.colors.text.primary : theme.colors.text.secondary }}
+                      weight="bold"
+                      style={{ color: theme.colors.text.primary }}
                     >
                       {perm.label}
                     </AppText>
@@ -404,15 +389,65 @@ export function EditConnectionPermissionsScreen() {
                       </View>
                     ) : null}
                   </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
-                  <AppText variant="captionSm" color="tertiary" style={styles.permDesc}>
-                    {perm.description}
-                  </AppText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+        {activeRegistry.length > 0 && inactiveRegistry.length > 0 ? <Spacer size={20} /> : null}
+
+        {/* Section 2: Other Available Permissions */}
+        {inactiveRegistry.length > 0 ? (
+          <View style={styles.sectionBlock}>
+            <AppText variant="labelSm" color="tertiary" align="right" style={styles.sectionTitle}>
+              سایر دسترسی‌های قابل اعطا ({toPersianDigits(String(inactiveRegistry.length))})
+            </AppText>
+
+            <View style={styles.permissionsContainer}>
+              {inactiveRegistry.map((perm, idx) => (
+                <Pressable
+                  key={perm.id}
+                  onPress={() => togglePermission(perm.id)}
+                  style={({ pressed }) => [
+                    styles.permRow,
+                    idx < inactiveRegistry.length - 1 && styles.permDivider,
+                    pressed && styles.permRowPressed,
+                  ]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: false }}
+                  accessibilityLabel={`${perm.label}، غیرفعال`}
+                >
+                  <AnimatedSwitch
+                    value={false}
+                    onValueChange={() => togglePermission(perm.id)}
+                    label={perm.label}
+                    disabled={update.isPending}
+                  />
+
+                  <View style={styles.permTitleRow}>
+                    <AppText
+                      variant="bodyMd"
+                      weight="medium"
+                      style={{ color: theme.colors.text.secondary }}
+                    >
+                      {perm.label}
+                    </AppText>
+
+                    {perm.isSensitive ? (
+                      <View style={styles.sensitiveChip}>
+                        <AppIcon name="ShieldAlert" size={11} color={theme.colors.status.warning} />
+                        <AppText variant="captionSm" style={styles.sensitiveChipText}>
+                          حساس
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <Spacer size={24} />
 
@@ -479,12 +514,6 @@ export function EditConnectionPermissionsScreen() {
 
             <Spacer size={20} />
 
-            <AppText variant="captionSm" color="tertiary" align="center">
-              این تغییر به صورت اتمیک در تاریخچه دسترسی‌ها ثبت شده و به همراه اطلاع‌رسانی می‌شود.
-            </AppText>
-
-            <Spacer size={20} />
-
             <View style={styles.modalButtonsRow}>
               <Button
                 title="تأیید و ذخیره دسترسی‌ها"
@@ -518,8 +547,11 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       paddingTop: theme.spacing[16],
       paddingBottom: Math.max(bottomInset, 20) + theme.spacing[32],
     },
-    rightAlign: {
-      textAlign: "right",
+    sectionBlock: {
+      gap: theme.spacing.xs,
+    },
+    sectionTitle: {
+      paddingHorizontal: theme.spacing.xs,
     },
 
     // Impact Summary Card
@@ -588,19 +620,12 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
-    permTextCol: {
-      flex: 1,
-      alignItems: "flex-end",
-    },
     permTitleRow: {
+      flex: 1,
       flexDirection: "row-reverse",
       alignItems: "center",
+      justifyContent: "flex-start",
       gap: 8,
-    },
-    permDesc: {
-      textAlign: "right",
-      marginTop: 3,
-      lineHeight: 18,
     },
 
     sensitiveChip: {
