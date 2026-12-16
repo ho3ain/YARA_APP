@@ -95,6 +95,12 @@ export function CareNetworkHomeScreen() {
   const patientId = selfPatient?.patient_id || activePerson?.id;
   const isPatient = accountInfo?.role === "patient";
 
+  const { data: careTasksData } = useCareTasks(
+    { patient_id: patientId ?? "" },
+    !!patientId,
+  );
+  const careTasks = useMemo(() => careTasksData?.items ?? [], [careTasksData]);
+
   // Derived metrics
   const activeConnections = useMemo(
     () => connections.filter((c) => c.status === "active"),
