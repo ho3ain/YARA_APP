@@ -69,7 +69,7 @@ it("checks the boxes the companion actually has (snake_case wire form)", async (
   expect(meds.props.accessibilityState?.checked ?? meds.props["aria-checked"]).toBeTruthy();
   const tasks = await screen.findByLabelText(/مدیریت وظایف مراقبتی/);
   expect(tasks.props.accessibilityState?.checked ?? tasks.props["aria-checked"]).toBeTruthy();
-  const reports = await screen.findByLabelText(/مشاهدهٔ گزارش‌ها/);
+  const reports = await screen.findByLabelText(/مشاهده گزارش‌های سلامت/);
   expect(reports.props.accessibilityState?.checked ?? reports.props["aria-checked"]).toBeFalsy();
 });
 
@@ -83,5 +83,5 @@ it("page title is the merged permissions page name", async () => {
       <EditConnectionPermissionsScreen />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(screen.getByText("دسترسی‌های همراه")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("مدیریت دسترسی‌ها")).toBeTruthy());
 });
