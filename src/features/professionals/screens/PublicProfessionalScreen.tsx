@@ -41,6 +41,34 @@ type Props = NativeStackScreenProps<
 
 type TabKey = "profile" | "community";
 
+function renderTweetText(text: string, actionColor: string) {
+  const parts = text.split(/(\s+)/);
+  return (
+    <AppText
+      variant="bodySm"
+      color="primary"
+      align="right"
+      style={{ lineHeight: 24, marginVertical: 4 }}
+    >
+      {parts.map((part, index) => {
+        if (part.startsWith("#")) {
+          return (
+            <AppText
+              key={index}
+              variant="bodySm"
+              weight="bold"
+              style={{ color: actionColor }}
+            >
+              {part}{" "}
+            </AppText>
+          );
+        }
+        return part;
+      })}
+    </AppText>
+  );
+}
+
 export function PublicProfessionalScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
   const insets = useSafeInsets();
@@ -48,6 +76,20 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
+
+  const [likesState, setLikesState] = useState<Record<string, { liked: boolean; count: number }>>({
+    "full-1": { liked: true, count: 91 },
+    "full-2": { liked: false, count: 142 },
+    "full-3": { liked: false, count: 178 },
+    "full-4": { liked: true, count: 95 },
+  });
+
+  const [bookmarksState, setBookmarksState] = useState<Record<string, boolean>>({
+    "full-1": false,
+    "full-2": true,
+    "full-3": false,
+    "full-4": false,
+  });
 
   const query = usePublicProfessional(route.params.profileId);
   const status = (query.error as { status?: number } | null)?.status;
@@ -59,6 +101,26 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       useRecentDoctors.getState().record(ownerId, query.data.id);
     }
   }, [ownerId, query.data?.id, query.data?.role, query.isError, revoked]);
+
+  const toggleLike = (postId: string) => {
+    setLikesState((prev) => {
+      const current = prev[postId] || { liked: false, count: 10 };
+      return {
+        ...prev,
+        [postId]: {
+          liked: !current.liked,
+          count: current.liked ? current.count - 1 : current.count + 1,
+        },
+      };
+    });
+  };
+
+  const toggleBookmark = (postId: string) => {
+    setBookmarksState((prev) => ({
+      ...prev,
+      [postId]: !prev[postId],
+    }));
+  };
 
   const handleBookAppointment = (serviceType?: string) => {
     navigationRef.navigate(Routes.Root.Consultation, {
@@ -84,58 +146,60 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     });
   };
 
+  const authorName = query.data?.display_name || "دکتر مریم صادقی";
+  const authorHandle = "dr_sadeghi";
+
   const fullCommunityFeed = [
     {
       id: "full-1",
       type: "ARTICLE",
       typeLabel: "مقاله علمی",
+      authorName,
+      authorHandle,
+      isVerified: true,
+      timeAgo: "۲ ساعت پیش",
       title: "راهنمای جامع مدیریت و کنترل پرفشاری خون در منزل",
-      summary:
-        "پرفشاری خون یکی از مهم‌ترین عوامل خطر بیماری‌های قلبی است. این راهنما اصول استاندارد اندازه‌گیری و اصلاح سبک زندگی را شرح می‌دهد.",
+      text: "پرفشاری خون یکی از مهم‌ترین عوامل خطر بیماری‌های قلبی است. اندازه‌گیری منظم روزانه، ثبت در جدول پایش و اصلاح الگوی مصرف نمک گام اول کنترل است. #سلامت_قلب #پیشگیری #template",
       specialty: "قلب و عروق",
-      readingTime: "۵ دقیقه",
-      views: 2450,
-      likes: 184,
-      clap: 48,
-      insight: 36,
-      heart: 29,
-      hasReview: true,
-      reviewerName: "دکتر مریم صادقی",
-      reviewerSpecialty: "داروسازی بالینی",
-      publishedAt: "۲ روز پیش",
+      replies: 82,
+      reposts: 45,
+      likes: 91,
+      bookmarks: 78,
+      views: "۸۷K",
     },
     {
       id: "full-2",
       type: "ARTICLE",
       typeLabel: "مقاله علمی",
+      authorName,
+      authorHandle,
+      isVerified: true,
+      timeAgo: "۱ روز پیش",
       title: "تداخلات شایع مکمل‌های کلسیم و ویتامین D با داروهای قلبی",
-      summary:
-        "بررسی بالینی تداخلات احتمالی کلسیم و ویتامین D با گلیکوزیدهای قلبی، بلوک‌کننده‌های کانال کلسیم و دیورتیک‌ها.",
+      text: "بررسی بالینی نشان می‌دهد مصرف هم‌زمان مکمل کلسیم با برخی داروهای فشار خون نیازمند فاصله حداقل ۳ ساعته است. حتماً قبل از مصرف با پزشک مشورت نمایید. #تداخل_دارویی #داروسازی",
       specialty: "داروسازی بالینی",
-      readingTime: "۴ دقیقه",
-      views: 1890,
+      replies: 34,
+      reposts: 28,
       likes: 142,
-      clap: 35,
-      insight: 42,
-      heart: 20,
-      hasReview: true,
-      reviewerName: "دکتر علی بهرامی",
-      reviewerSpecialty: "فوق تخصص قلب",
-      publishedAt: "۳ روز پیش",
+      bookmarks: 95,
+      views: "۲۴K",
     },
     {
       id: "full-3",
       type: "POLL",
       typeLabel: "نظرسنجی سلامت",
+      authorName,
+      authorHandle,
+      isVerified: true,
+      timeAgo: "۳ روز پیش",
       title: "نظرسنجی: میانگین ساعت خواب شبانه شما در طول هفته چند ساعت است؟",
-      summary:
-        "کیفیت و مدت زمان خواب شبانه نقش تعیین‌کننده‌ای در سلامت قلب، حافظه و سیستم ایمنی بدن دارد.",
+      text: "کیفیت و مدت زمان خواب شبانه نقش تعیین‌کننده‌ای در سلامت قلب، تقویت حافظه و تنظیم فشار خون دارد. میانگین خواب شما چقدر است؟ #نظرسنجی_سلامت",
       specialty: "مغز و اعصاب",
-      readingTime: "۱ دقیقه",
-      views: 1250,
-      likes: 78,
-      totalVotes: 168,
-      publishedAt: "۴ روز پیش",
+      replies: 120,
+      reposts: 64,
+      likes: 178,
+      bookmarks: 42,
+      views: "۴۵K",
       options: [
         { text: "کمتر از ۵ ساعت", percent: "۱۷٪", votes: 28 },
         { text: "بین ۵ تا ۷ ساعت", percent: "۵۰٪", votes: 84 },
@@ -147,18 +211,18 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       id: "full-4",
       type: "POST",
       typeLabel: "نکته بالینی",
-      title: "نکته مهم: لزوم مصرف کامل دوره آنتی‌بیوتیک حتی پس از بهبود علائم",
-      summary:
-        "قطع زودهنگام آنتی‌بیوتیک عامل اصلی بروز مقاومت میکروبی در جامعه است. همیشه دوره تجویزی را تا پایان ادامه دهید.",
+      authorName,
+      authorHandle,
+      isVerified: true,
+      timeAgo: "۵ روز پیش",
+      title: "لزوم مصرف کامل دوره آنتی‌بیوتیک حتی پس از بهبود علائم",
+      text: "قطع زودهنگام آنتی‌بیوتیک پس از رفع تب یا درد، عامل اصلی بروز مقاومت میکروبی در جامعه است. دوره تجویزی را دقیقاً تا پایان ادامه دهید. #نکته_بالینی #آنتی_بیوتیک",
       specialty: "داروسازی بالینی",
-      readingTime: "۲ دقیقه",
-      views: 920,
+      replies: 19,
+      reposts: 31,
       likes: 95,
-      clap: 22,
-      insight: 30,
-      heart: 16,
-      hasReview: false,
-      publishedAt: "۵ روز پیش",
+      bookmarks: 63,
+      views: "۱۹K",
     },
   ];
 
@@ -242,7 +306,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </View>
 
         <Button
-          label={isCommunityJoined ? "عضو جامعه سلامت شدید ✓" : "عضویت در جامعه سلامت"}
+          title={isCommunityJoined ? "عضو جامعه سلامت شدید ✓" : "عضویت در جامعه سلامت"}
           variant={isCommunityJoined ? "secondary" : "primary"}
           size="sm"
           onPress={() => setIsCommunityJoined(!isCommunityJoined)}
@@ -294,115 +358,231 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </ScrollView>
       </View>
 
-      {/* Feed List */}
+      {/* Feed List: Twitter-Style Cards Matching the Attached Design */}
       <View style={{ gap: 14 }}>
-        {filteredPosts.map((post) => (
-          <Pressable
-            key={post.id}
-            onPress={() => handleOpenCommunity(post.id)}
-            style={[
-              styles.fullPostCard,
-              {
-                backgroundColor: theme.colors.background.surface,
-                borderColor: theme.colors.border.secondary,
-                ...theme.shadows.xs,
-              },
-            ]}
-          >
-            {/* Post Header: Type Badge & Publication Time */}
-            <View style={styles.fullPostHeaderRow}>
-              <AppText variant="captionSm" color="secondary">
-                {post.publishedAt}
-              </AppText>
-              <View style={styles.fullPostBadgeGroup}>
-                <View
-                  style={[
-                    styles.fullPostTypeTag,
-                    {
-                      backgroundColor: theme.colors.action.primaryFaint,
-                    },
-                  ]}
-                >
-                  <AppText variant="captionSm" weight="bold" color="brand">
-                    {post.typeLabel}
-                  </AppText>
-                </View>
-              </View>
-            </View>
+        {filteredPosts.map((post) => {
+          const currentLike = likesState[post.id] || { liked: false, count: post.likes };
+          const isBookmarked = Boolean(bookmarksState[post.id]);
 
-            {/* Post Title & Summary */}
-            <AppText
-              variant="bodyMd"
-              weight="bold"
-              color="primary"
-              align="right"
-              style={styles.fullPostTitle}
+          return (
+            <Pressable
+              key={post.id}
+              onPress={() => handleOpenCommunity(post.id)}
+              style={({ pressed }) => [
+                styles.twitterCard,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  borderColor: theme.colors.border.secondary,
+                  ...theme.shadows.xs,
+                },
+                pressed && { opacity: 0.96 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`پست ${post.authorName}: ${post.title}`}
             >
-              {post.title}
-            </AppText>
-
-            <AppText
-              variant="bodySm"
-              color="secondary"
-              align="right"
-              style={{ lineHeight: 22 }}
-            >
-              {post.summary}
-            </AppText>
-
-            {/* Poll Render if Poll */}
-            {post.type === "POLL" && post.options && (
-              <View style={styles.pollOptionsContainer}>
-                {post.options.map((opt, oIdx) => (
+              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, More Options */}
+              <View style={styles.twitterHeaderRow}>
+                <View style={styles.twitterAuthorGroup}>
+                  {/* Twitter Blue Avatar */}
                   <View
-                    key={opt.text + oIdx}
                     style={[
-                      styles.pollOptionBar,
-                      {
-                        backgroundColor: theme.colors.background.tinted,
-                        borderColor: theme.colors.border.secondary,
-                      },
+                      styles.twitterAvatar,
+                      { backgroundColor: theme.colors.action.primary },
                     ]}
                   >
-                    <AppText variant="captionSm" weight="bold" color="brand">
-                      {opt.percent}
-                    </AppText>
-                    <AppText variant="captionMd" color="primary" align="right">
-                      {opt.text}
-                    </AppText>
+                    <AppIcon name="Stethoscope" size={20} color="#FFFFFF" />
                   </View>
-                ))}
-              </View>
-            )}
 
-            {/* Interactions Bar */}
-            <View style={styles.fullPostInteractionsRow}>
-              <View style={styles.interactionsLeftGroup}>
-                <View style={styles.interactionMiniPill}>
-                  <AppIcon name="Heart" size={14} color="#EF4444" />
-                  <AppText variant="captionSm" color="secondary">
-                    {toPersianDigits(post.likes)}
-                  </AppText>
+                  {/* Name Line */}
+                  <View style={styles.twitterNameColumn}>
+                    <View style={styles.twitterNameLine}>
+                      <AppText variant="bodyMd" weight="bold" color="primary">
+                        {post.authorName}
+                      </AppText>
+                      {post.isVerified ? (
+                        <AppIcon name="BadgeCheck" size={17} color="#0284C7" />
+                      ) : null}
+                      <AppText variant="captionMd" color="secondary" style={styles.handleText}>
+                        @{post.authorHandle}
+                      </AppText>
+                      <AppText variant="captionMd" color="secondary">
+                        ·
+                      </AppText>
+                      <AppText variant="captionMd" color="secondary">
+                        {post.timeAgo}
+                      </AppText>
+                    </View>
+                  </View>
                 </View>
 
-                <View style={styles.interactionMiniPill}>
+                {/* More options (Three Dots) */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => {}}
+                  style={styles.moreOptionsBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="گزینه‌های بیشتر"
+                >
                   <AppIcon
-                    name="Eye"
-                    size={14}
+                    name="MoreHorizontal"
+                    size={18}
+                    color={theme.colors.text.secondary}
+                  />
+                </Pressable>
+              </View>
+
+              {/* Tweet Body / Text with Highlighted Hashtags */}
+              {renderTweetText(post.text, theme.colors.action.primary)}
+
+              {/* Poll Render if Poll */}
+              {post.type === "POLL" && post.options && (
+                <View style={styles.pollOptionsContainer}>
+                  {post.options.map((opt, oIdx) => (
+                    <View
+                      key={opt.text + oIdx}
+                      style={[
+                        styles.pollOptionBar,
+                        {
+                          backgroundColor: theme.colors.background.tinted,
+                          borderColor: theme.colors.border.secondary,
+                        },
+                      ]}
+                    >
+                      <AppText variant="captionSm" weight="bold" color="brand">
+                        {opt.percent}
+                      </AppText>
+                      <AppText variant="captionMd" color="primary" align="right">
+                        {opt.text}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Twitter Bottom Action Row: Replies, Reposts, Likes, Bookmarks, Views, Share */}
+              <View style={styles.twitterActionsRow}>
+                {/* 1. Replies */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => handleOpenCommunity(post.id)}
+                  style={styles.twitterActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="پاسخ‌ها"
+                >
+                  <AppIcon
+                    name="MessageCircle"
+                    size={17}
+                    color={theme.colors.text.secondary}
+                  />
+                  <AppText variant="captionSm" color="secondary">
+                    {toPersianDigits(post.replies)}
+                  </AppText>
+                </Pressable>
+
+                {/* 2. Reposts */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => {}}
+                  style={styles.twitterActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="بازنشر"
+                >
+                  <AppIcon
+                    name="Repeat2"
+                    size={17}
+                    color={theme.colors.text.secondary}
+                  />
+                  <AppText variant="captionSm" color="secondary">
+                    {toPersianDigits(post.reposts)}
+                  </AppText>
+                </Pressable>
+
+                {/* 3. Likes (Red Heart) */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => toggleLike(post.id)}
+                  style={styles.twitterActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="پسندیدن"
+                >
+                  <AppIcon
+                    name="Heart"
+                    size={17}
+                    color={currentLike.liked ? "#EF4444" : theme.colors.text.secondary}
+                  />
+                  <AppText
+                    variant="captionSm"
+                    style={{
+                      color: currentLike.liked
+                        ? "#EF4444"
+                        : theme.colors.text.secondary,
+                      fontWeight: currentLike.liked ? "bold" : "normal",
+                    }}
+                  >
+                    {toPersianDigits(currentLike.count)}
+                  </AppText>
+                </Pressable>
+
+                {/* 4. Bookmarks */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => toggleBookmark(post.id)}
+                  style={styles.twitterActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="ذخیره"
+                >
+                  <AppIcon
+                    name="Bookmark"
+                    size={17}
+                    color={
+                      isBookmarked
+                        ? theme.colors.action.primary
+                        : theme.colors.text.secondary
+                    }
+                  />
+                  <AppText
+                    variant="captionSm"
+                    style={{
+                      color: isBookmarked
+                        ? theme.colors.action.primary
+                        : theme.colors.text.secondary,
+                      fontWeight: isBookmarked ? "bold" : "normal",
+                    }}
+                  >
+                    {toPersianDigits(post.bookmarks)}
+                  </AppText>
+                </Pressable>
+
+                {/* 5. Impressions / Analytics */}
+                <View style={styles.twitterActionBtn}>
+                  <AppIcon
+                    name="BarChart2"
+                    size={17}
                     color={theme.colors.text.secondary}
                   />
                   <AppText variant="captionSm" color="secondary">
                     {toPersianDigits(post.views)}
                   </AppText>
                 </View>
-              </View>
 
-              <AppText variant="captionSm" color="secondary">
-                {post.readingTime} مطالعه
-              </AppText>
-            </View>
-          </Pressable>
-        ))}
+                {/* 6. Share */}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => {}}
+                  style={styles.twitterActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="اشتراک‌گذاری"
+                >
+                  <AppIcon
+                    name="Share2"
+                    size={17}
+                    color={theme.colors.text.secondary}
+                  />
+                </Pressable>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Bottom Spacer */}
@@ -588,33 +768,64 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  fullPostCard: {
-    borderRadius: 18,
+  // Twitter-Style Post Card matching the attached design template
+  twitterCard: {
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
-  fullPostHeaderRow: {
+  twitterHeaderRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  fullPostBadgeGroup: {
+  twitterAuthorGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  twitterAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  twitterNameColumn: {
+    flex: 1,
+  },
+  twitterNameLine: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: 6,
   },
-  fullPostTypeTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  handleText: {
+    direction: "ltr",
   },
-  fullPostTitle: {
-    lineHeight: 24,
+  moreOptionsBtn: {
+    padding: 4,
+  },
+  twitterActionsRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(0, 0, 0, 0.08)",
+    marginTop: 2,
+  },
+  twitterActionBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 5,
   },
   pollOptionsContainer: {
     gap: 8,
     marginTop: 4,
+    marginBottom: 4,
   },
   pollOptionBar: {
     flexDirection: "row-reverse",
@@ -624,25 +835,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-  },
-  fullPostInteractionsRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(0, 0, 0, 0.06)",
-    marginTop: 2,
-  },
-  interactionsLeftGroup: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 14,
-  },
-  interactionMiniPill: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 4,
   },
   // Floating Dark Pill Bar
   floatingDarkPillBar: {
