@@ -157,15 +157,17 @@ describe("professional profile surface", () => {
       for (const text of [
         "پزشک نمایشی",
         "دربارهٔ من",
+        "حوزه‌های فعالیت و مهارت‌ها",
+        "سوابق و تحصیلات",
         "حوزه‌های فعالیت",
         "سوابق حرفه‌ای",
         "تحصیلات",
         "مهارت‌ها",
-        "زبان‌ها",
         "نشانی حرفه‌ای",
       ])
         expect(screen.getByText(text)).toBeTruthy();
       expect(screen.queryByText("افتخارات و عضویت‌ها")).toBeNull();
+      expect(screen.queryByText("زبان‌ها")).toBeNull();
       expect(
         screen.queryByText(/دنبال‌کننده|امتیاز کاربران|رزرو نوبت پزشک/),
       ).toBeNull();

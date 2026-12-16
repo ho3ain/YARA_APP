@@ -17,7 +17,6 @@ function useSafeInsets() {
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { professionalMediaUri } from "../api";
@@ -27,6 +26,9 @@ import { toPersianDigits } from "@/src/utils/digits";
 
 export interface ProfessionalProfileViewProps {
   profile: PublicProfessional;
+  activeTab?: "profile" | "community";
+  onTabChange?: (tab: "profile" | "community") => void;
+  communityContent?: React.ReactNode;
   onConsultTeam?: () => void;
   onBrowseArea: (specialty: string) => void;
   onBookAppointment?: (serviceType?: string) => void;
@@ -39,6 +41,9 @@ export interface ProfessionalProfileViewProps {
 
 export function ProfessionalProfileView({
   profile,
+  activeTab = "profile",
+  onTabChange,
+  communityContent,
   onConsultTeam,
   onBrowseArea,
   onBookAppointment,
@@ -88,7 +93,6 @@ export function ProfessionalProfileView({
       ];
 
   const skills = profile.skills?.length ? profile.skills : ["اکوکاردیوگرافی", "آنژیوپلاستی", "مدیریت فشار خون"];
-  const languages = profile.languages?.length ? profile.languages : ["فارسی", "انگلیسی"];
   const clinicAddress = profile.clinic_address || "تهران، خیابان ولیعصر، نرسیده به توانیر، ساختمان پزشکان، پلاک ۱۲";
 
   // ── 1. Real / Dynamic Stats ──────────────────────────────────────────────
@@ -290,7 +294,7 @@ export function ProfessionalProfileView({
       </View>
 
       {/* ========================================================================= */}
-      {/* ۲. مشخصات هویتی ۳ ردیفه                                                    */}
+      {/* ۲. مشخصات هویتی                                                           */}
       {/* ========================================================================= */}
       <View style={styles.identitySection}>
         <View style={styles.avatarAndActionsRow}>
@@ -360,7 +364,7 @@ export function ProfessionalProfileView({
           </AppText>
         </View>
 
-        {/* ۳ ردیف مشخصات */}
+        {/* مشخصات هویتی بدون لیبل تاییدشده روی کد نظام و بدون عبارت نظر مراجعین */}
         <View style={styles.threeRowIdentityContainer}>
           {/* ردیف اول: تخصص */}
           <View style={styles.identityRowItem}>
@@ -370,701 +374,735 @@ export function ProfessionalProfileView({
             </AppText>
           </View>
 
-          {/* ردیف دوم: کد نظام پزشکی */}
+          {/* ردیف دوم: کد نظام پزشکی (بدون تگ تأییدشده) */}
           <View style={styles.identityRowItem}>
             <AppIcon name="Award" size={16} color={theme.colors.text.secondary} />
             <AppText variant="bodySm" weight="medium" color="secondary" align="right">
               کد نظام پزشکی: {toPersianDigits(profile.license_number || "۷۷۸۸۹۹")}
             </AppText>
-            <View style={styles.verifiedMicroBadge}>
-              <AppText variant="captionSm" weight="bold" color="success">
-                تأییدشده
-              </AppText>
-            </View>
           </View>
 
-          {/* ردیف سوم: سابقه و نظرات */}
+          {/* ردیف سوم: ستاره، امتیاز و سابقه */}
           <View style={styles.identityRowItem}>
             <View style={styles.ratingStarsRow}>
               <AppIcon name="Star" size={15} color="#F59E0B" />
               <AppText variant="bodySm" weight="bold" color="primary">
-                ۴.۹
-              </AppText>
-              <AppText variant="captionMd" color="secondary">
-                (از ۱۲۸ نظر مراجعین)
+                {toPersianDigits("۴.۹")}
               </AppText>
             </View>
             <AppText variant="captionMd" color="secondary">
               •
             </AppText>
             <AppText variant="bodySm" weight="medium" color="secondary">
-              ۱۲ سال سابقه بالینی
+              {toPersianDigits("۱۲")} سال سابقه بالینی
             </AppText>
           </View>
         </View>
       </View>
 
-      <View style={styles.contentDivider} />
+      {/* ========================================================================= */}
+      {/* انتخاب تب (پروفایل و خدمات | انجمن تخصصی) - زیر باکس هویتی دکتر            */}
+      {/* ========================================================================= */}
+      <View style={styles.tabSwitcherContainer}>
+        <View
+          style={[
+            styles.segmentedTabsBox,
+            { backgroundColor: theme.colors.background.tinted },
+          ]}
+        >
+          <Pressable
+            onPress={() => onTabChange?.("profile")}
+            style={[
+              styles.segmentTabBtn,
+              activeTab === "profile" && [
+                styles.segmentTabBtnActive,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  ...theme.shadows.xs,
+                },
+              ],
+            ]}
+          >
+            <AppText
+              variant="labelSm"
+              weight={activeTab === "profile" ? "bold" : "medium"}
+              style={{
+                color:
+                  activeTab === "profile"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary,
+              }}
+            >
+              پروفایل و خدمات
+            </AppText>
+          </Pressable>
 
-      {/* ========================================================================= */}
-      {/* ۳. دربارهٔ من / دربارهٔ پزشک (Moved above stats boxes)                     */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            دربارهٔ من
-          </AppText>
+          <Pressable
+            onPress={() => onTabChange?.("community")}
+            style={[
+              styles.segmentTabBtn,
+              activeTab === "community" && [
+                styles.segmentTabBtnActive,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  ...theme.shadows.xs,
+                },
+              ],
+            ]}
+          >
+            <AppText
+              variant="labelSm"
+              weight={activeTab === "community" ? "bold" : "medium"}
+              style={{
+                color:
+                  activeTab === "community"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary,
+              }}
+            >
+              انجمن تخصصی
+            </AppText>
+          </Pressable>
         </View>
-        <AppText
-          variant="bodySm"
-          color="secondary"
-          align="right"
-          numberOfLines={aboutExpanded ? undefined : 3}
-          style={styles.aboutText}
-        >
-          {aboutText}
-        </AppText>
-        <Pressable
-          onPress={() => setAboutExpanded((prev) => !prev)}
-          hitSlop={8}
-          style={styles.expandTextLink}
-        >
-          <AppText variant="captionMd" weight="bold" color="accent">
-            {aboutExpanded ? "نمایش کمتر" : "ادامه مطلب..."}
-          </AppText>
-        </Pressable>
       </View>
 
       <View style={styles.contentDivider} />
 
       {/* ========================================================================= */}
-      {/* ۴. بخش ۴ عدد سوابق و شاخص‌ها (Equalized dimensions & reduced gap)          */}
+      {/* شرط رندر تب فعال: اگر تب انجمن بود محتوای انجمن، وگرنه پروفایل              */}
       {/* ========================================================================= */}
-      {statsList.length > 0 && (
-        <View style={styles.sectionWrap}>
-          <View style={styles.fourStatsRow}>
-            {statsList.map((stat) => (
-              <View
-                key={stat.id}
-                style={[
-                  styles.statCardItem,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor: theme.colors.border.secondary,
-                    ...theme.shadows.xs,
-                  },
-                ]}
-              >
+      {activeTab === "community" ? (
+        communityContent ?? null
+      ) : (
+        <>
+          {/* ========================================================================= */}
+          {/* ۳. دربارهٔ من / دربارهٔ پزشک                                               */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                دربارهٔ من
+              </AppText>
+            </View>
+            <AppText
+              variant="bodySm"
+              color="secondary"
+              align="right"
+              numberOfLines={aboutExpanded ? undefined : 3}
+              style={styles.aboutText}
+            >
+              {aboutText}
+            </AppText>
+            <Pressable
+              onPress={() => setAboutExpanded((prev) => !prev)}
+              hitSlop={8}
+              style={styles.expandTextLink}
+            >
+              <AppText variant="captionMd" weight="bold" color="accent">
+                {aboutExpanded ? "نمایش کمتر" : "ادامه مطلب..."}
+              </AppText>
+            </Pressable>
+          </View>
+
+          <View style={styles.contentDivider} />
+
+          {/* ========================================================================= */}
+          {/* ۴. بخش ۴ عدد سوابق و شاخص‌ها                                              */}
+          {/* ========================================================================= */}
+          {statsList.length > 0 && (
+            <View style={styles.sectionWrap}>
+              <View style={styles.fourStatsRow}>
+                {statsList.map((stat) => (
+                  <View
+                    key={stat.id}
+                    style={[
+                      styles.statCardItem,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: theme.colors.border.secondary,
+                        ...theme.shadows.xs,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.statIconWrap,
+                        { backgroundColor: `${stat.color}15` },
+                      ]}
+                    >
+                      <AppIcon name={stat.icon} size={18} color={stat.color} />
+                    </View>
+                    <AppText variant="labelLg" weight="bold" color="primary" align="center">
+                      {stat.value}
+                    </AppText>
+                    <AppText variant="captionSm" color="secondary" align="center" numberOfLines={1}>
+                      {stat.label}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {statsList.length > 0 && <View style={styles.contentDivider} />}
+
+          {/* ========================================================================= */}
+          {/* ۵. معرفی داروخانه / تیم تخصصی                                             */}
+          {/* ========================================================================= */}
+          {!isDoctor && (
+            <>
+              <View style={styles.sectionWrap}>
                 <View
                   style={[
-                    styles.statIconWrap,
-                    { backgroundColor: `${stat.color}15` },
+                    styles.pharmacistTeamBox,
+                    {
+                      backgroundColor: theme.colors.action.primaryFaint,
+                      borderColor: theme.colors.action.primarySoft,
+                    },
                   ]}
                 >
-                  <AppIcon name={stat.icon} size={18} color={stat.color} />
+                  <View style={styles.pharmacistTeamRow}>
+                    <View
+                      style={[
+                        styles.teamIconBox,
+                        { backgroundColor: theme.colors.action.primary },
+                      ]}
+                    >
+                      <AppIcon name="Building2" size={22} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                        داروخانه و مرکز مراقبت دارویی
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        طرف قرارداد بیمه‌های پایه و تکمیلی با امکان ارسال نسخه
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <Button
+                    title="ارتباط و مشاوره با مسئول فنی"
+                    variant="primary"
+                    size="md"
+                    leftIcon="MessagesSquare"
+                    onPress={onConsultTeam}
+                  />
                 </View>
-                <AppText variant="labelLg" weight="bold" color="primary" align="center">
-                  {stat.value}
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="center" numberOfLines={1}>
-                  {stat.label}
-                </AppText>
               </View>
-            ))}
-          </View>
-        </View>
-      )}
+              <View style={styles.contentDivider} />
+            </>
+          )}
 
-      <View style={styles.contentDivider} />
-
-      {/* Pharmacist Team Consultation Callout */}
-      {!isDoctor && onConsultTeam && (
-        <>
+          {/* ========================================================================= */}
+          {/* ۶. خدمات تخصصی ۴ گانه                                                     */}
+          {/* ========================================================================= */}
           <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                خدمات و مشاوره‌های تخصصی
+              </AppText>
+            </View>
+
             <View
               style={[
-                styles.pharmacistTeamBox,
-                {
-                  backgroundColor: theme.colors.action.primaryFaint,
-                  borderColor: theme.colors.action.primary,
-                },
-              ]}
-            >
-              <AppText variant="captionMd" color="primary" align="right">
-                انتخاب این فرد در نسخهٔ فعلی امکان‌پذیر نیست. مشاوره به نزدیک‌ترین داروساز در دسترس ارجاع می‌شود.
-              </AppText>
-              <Button
-                title="مشاوره با تیم داروسازان"
-                variant="primary"
-                onPress={onConsultTeam}
-              />
-            </View>
-          </View>
-          <View style={styles.contentDivider} />
-        </>
-      )}
-
-      {/* ========================================================================= */}
-      {/* ۵. حوزه‌های فعالیت                                                        */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            حوزه‌های فعالیت
-          </AppText>
-        </View>
-        <View style={styles.chipsRow}>
-          {specialties.map((specialty) => (
-            <Pressable
-              key={specialty}
-              onPress={() => onBrowseArea(specialty)}
-              accessibilityRole="button"
-              accessibilityLabel={`متخصصان حوزهٔ ${specialty}`}
-              style={[
-                styles.specialtyChip,
+                styles.plusGridContainer,
                 {
                   backgroundColor: theme.colors.background.surface,
                   borderColor: theme.colors.border.secondary,
                 },
               ]}
             >
-              <AppIcon name="Stethoscope" size={16} color={theme.colors.action.primary} />
-              <AppText variant="bodySm" weight="medium" color="primary">
-                {specialty}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۶. خدمات قابل دریافت (جداشده با علامت +)                                    */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            خدمات قابل دریافت
-          </AppText>
-        </View>
-
-        <View
-          style={[
-            styles.plusServicesContainer,
-            {
-              backgroundColor: theme.colors.background.surface,
-              borderColor: theme.colors.border.secondary,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.plusHorizontalDivider,
-              { backgroundColor: theme.colors.border.secondary },
-            ]}
-          />
-          <View
-            style={[
-              styles.plusVerticalDivider,
-              { backgroundColor: theme.colors.border.secondary },
-            ]}
-          />
-
-          <View style={styles.plusGridRow}>
-            {/* Quadrant 1 */}
-            <Pressable
-              onPress={servicesQuadrants[0].action}
-              style={({ pressed }) => [
-                styles.plusQuadrant,
-                pressed && { backgroundColor: theme.colors.background.tinted },
-              ]}
-            >
-              <View
-                style={[
-                  styles.quadrantIconWrap,
-                  { backgroundColor: theme.colors.action.primaryFaint },
-                ]}
-              >
-                <AppIcon
-                  name={servicesQuadrants[0].icon}
-                  size={22}
-                  color={theme.colors.action.primary}
-                />
-              </View>
-              <AppText variant="bodySm" weight="bold" align="center" color="primary">
-                {servicesQuadrants[0].title}
-              </AppText>
-            </Pressable>
-
-            {/* Quadrant 2 */}
-            <Pressable
-              onPress={servicesQuadrants[1].action}
-              style={({ pressed }) => [
-                styles.plusQuadrant,
-                pressed && { backgroundColor: theme.colors.background.tinted },
-              ]}
-            >
-              <View
-                style={[
-                  styles.quadrantIconWrap,
-                  { backgroundColor: "#E0F2FE" },
-                ]}
-              >
-                <AppIcon
-                  name={servicesQuadrants[1].icon}
-                  size={22}
-                  color="#0284C7"
-                />
-              </View>
-              <AppText variant="bodySm" weight="bold" align="center" color="primary">
-                {servicesQuadrants[1].title}
-              </AppText>
-            </Pressable>
-          </View>
-
-          <View style={styles.plusGridRow}>
-            {/* Quadrant 3 */}
-            <Pressable
-              onPress={servicesQuadrants[2].action}
-              style={({ pressed }) => [
-                styles.plusQuadrant,
-                pressed && { backgroundColor: theme.colors.background.tinted },
-              ]}
-            >
-              <View
-                style={[
-                  styles.quadrantIconWrap,
-                  { backgroundColor: "#FEF3C7" },
-                ]}
-              >
-                <AppIcon
-                  name={servicesQuadrants[2].icon}
-                  size={22}
-                  color="#D97706"
-                />
-              </View>
-              <AppText variant="bodySm" weight="bold" align="center" color="primary">
-                {servicesQuadrants[2].title}
-              </AppText>
-            </Pressable>
-
-            {/* Quadrant 4 */}
-            <Pressable
-              onPress={servicesQuadrants[3].action}
-              style={({ pressed }) => [
-                styles.plusQuadrant,
-                pressed && { backgroundColor: theme.colors.background.tinted },
-              ]}
-            >
-              <View
-                style={[
-                  styles.quadrantIconWrap,
-                  { backgroundColor: "#DCFCE7" },
-                ]}
-              >
-                <AppIcon
-                  name={servicesQuadrants[3].icon}
-                  size={22}
-                  color="#16A34A"
-                />
-              </View>
-              <AppText variant="bodySm" weight="bold" align="center" color="primary">
-                {servicesQuadrants[3].title}
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۷. سوابق حرفه‌ای                                                           */}
-      {/* ========================================================================= */}
-      {experiences.length > 0 ? (
-        <>
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionHeaderRow}>
-              <AppText variant="headingSm" weight="bold" align="right" color="primary">
-                سوابق حرفه‌ای
-              </AppText>
-            </View>
-
-            <View style={styles.credentialsStack}>
-              {experiences.map((exp, idx) => (
-                <View
-                  key={`exp-${idx}`}
-                  style={[
-                    styles.credentialCardCentered,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      borderColor: theme.colors.border.secondary,
-                      ...theme.shadows.xs,
-                    },
+              <View style={styles.plusGridRow}>
+                {/* Quadrant 1 */}
+                <Pressable
+                  onPress={servicesQuadrants[0].action}
+                  style={({ pressed }) => [
+                    styles.plusQuadrant,
+                    styles.plusQuadrantRight,
+                    pressed && { backgroundColor: theme.colors.background.tinted },
                   ]}
                 >
                   <View
                     style={[
-                      styles.credentialIconBoxLarge,
+                      styles.quadrantIconWrap,
                       { backgroundColor: theme.colors.action.primaryFaint },
                     ]}
                   >
                     <AppIcon
-                      name="Briefcase"
-                      size={26}
+                      name={servicesQuadrants[0].icon}
+                      size={22}
                       color={theme.colors.action.primary}
                     />
                   </View>
-                  <View style={styles.credentialBodyCentered}>
-                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
-                      {exp.title}
-                    </AppText>
-                    <AppText variant="captionMd" color="secondary" align="center">
-                      {exp.organization}
-                    </AppText>
-                    <View style={styles.periodPillRowCentered}>
-                      <View
-                        style={[
-                          styles.periodPill,
-                          { backgroundColor: theme.colors.background.tinted },
-                        ]}
-                      >
-                        <AppIcon name="Clock" size={13} color={theme.colors.text.secondary} />
-                        <AppText variant="captionSm" color="secondary">
-                          {exp.period}
-                        </AppText>
-                      </View>
-                    </View>
-                    {exp.description ? (
-                      <AppText
-                        variant="captionSm"
-                        color="secondary"
-                        align="center"
-                        style={{ lineHeight: 20, marginTop: 4 }}
-                      >
-                        {exp.description}
-                      </AppText>
-                    ) : null}
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
-          <View style={styles.contentDivider} />
-        </>
-      ) : null}
+                  <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                    {servicesQuadrants[0].title}
+                  </AppText>
+                </Pressable>
 
-      {/* ========================================================================= */}
-      {/* ۸. تحصیلات                                                                */}
-      {/* ========================================================================= */}
-      {education.length > 0 ? (
-        <>
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionHeaderRow}>
-              <AppText variant="headingSm" weight="bold" align="right" color="primary">
-                تحصیلات
-              </AppText>
-            </View>
-
-            <View style={styles.credentialsStack}>
-              {education.map((edu, idx) => (
-                <View
-                  key={`edu-${idx}`}
-                  style={[
-                    styles.credentialCardCentered,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      borderColor: theme.colors.border.secondary,
-                      ...theme.shadows.xs,
-                    },
+                {/* Quadrant 2 */}
+                <Pressable
+                  onPress={servicesQuadrants[1].action}
+                  style={({ pressed }) => [
+                    styles.plusQuadrant,
+                    pressed && { backgroundColor: theme.colors.background.tinted },
                   ]}
                 >
                   <View
                     style={[
-                      styles.credentialIconBoxLarge,
+                      styles.quadrantIconWrap,
                       { backgroundColor: "#E0F2FE" },
                     ]}
                   >
                     <AppIcon
-                      name="GraduationCap"
-                      size={26}
+                      name={servicesQuadrants[1].icon}
+                      size={22}
                       color="#0284C7"
                     />
                   </View>
-                  <View style={styles.credentialBodyCentered}>
-                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
-                      {edu.title}
-                    </AppText>
-                    <AppText variant="captionMd" color="secondary" align="center">
-                      {edu.organization}
-                    </AppText>
-                    <View style={styles.periodPillRowCentered}>
+                  <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                    {servicesQuadrants[1].title}
+                  </AppText>
+                </Pressable>
+              </View>
+
+              <View style={styles.plusGridRow}>
+                {/* Quadrant 3 */}
+                <Pressable
+                  onPress={servicesQuadrants[2].action}
+                  style={({ pressed }) => [
+                    styles.plusQuadrant,
+                    styles.plusQuadrantRight,
+                    pressed && { backgroundColor: theme.colors.background.tinted },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.quadrantIconWrap,
+                      { backgroundColor: "#FEF3C7" },
+                    ]}
+                  >
+                    <AppIcon
+                      name={servicesQuadrants[2].icon}
+                      size={22}
+                      color="#D97706"
+                    />
+                  </View>
+                  <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                    {servicesQuadrants[2].title}
+                  </AppText>
+                </Pressable>
+
+                {/* Quadrant 4 */}
+                <Pressable
+                  onPress={servicesQuadrants[3].action}
+                  style={({ pressed }) => [
+                    styles.plusQuadrant,
+                    pressed && { backgroundColor: theme.colors.background.tinted },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.quadrantIconWrap,
+                      { backgroundColor: "#DCFCE7" },
+                    ]}
+                  >
+                    <AppIcon
+                      name={servicesQuadrants[3].icon}
+                      size={22}
+                      color="#16A34A"
+                    />
+                  </View>
+                  <AppText variant="bodySm" weight="bold" align="center" color="primary">
+                    {servicesQuadrants[3].title}
+                  </AppText>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.contentDivider} />
+
+          {/* ========================================================================= */}
+          {/* ۷. سوابق و تحصیلات (ادغام‌شده در ۱ سکشن با ۲ زیربخش)                         */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                سوابق و تحصیلات
+              </AppText>
+            </View>
+
+            {/* زیربخش ۱: سوابق حرفه‌ای */}
+            {experiences.length > 0 ? (
+              <View style={styles.subSectionBlock}>
+                <AppText variant="labelSm" color="tertiary" align="right" style={styles.subSectionTitle}>
+                  سوابق حرفه‌ای و بالینی
+                </AppText>
+                <View style={styles.credentialsStack}>
+                  {experiences.map((exp, idx) => (
+                    <View
+                      key={`exp-${idx}`}
+                      style={[
+                        styles.credentialCardCentered,
+                        {
+                          backgroundColor: theme.colors.background.surface,
+                          borderColor: theme.colors.border.secondary,
+                          ...theme.shadows.xs,
+                        },
+                      ]}
+                    >
                       <View
                         style={[
-                          styles.periodPill,
-                          { backgroundColor: theme.colors.background.tinted },
+                          styles.credentialIconBoxLarge,
+                          { backgroundColor: theme.colors.action.primaryFaint },
                         ]}
                       >
-                        <AppIcon name="Award" size={13} color="#0284C7" />
+                        <AppIcon
+                          name="Briefcase"
+                          size={24}
+                          color={theme.colors.action.primary}
+                        />
+                      </View>
+                      <View style={styles.credentialBodyCentered}>
+                        <AppText variant="bodyMd" weight="bold" color="primary" align="center">
+                          {exp.title}
+                        </AppText>
+                        <AppText variant="captionMd" color="secondary" align="center">
+                          {exp.organization}
+                        </AppText>
+                        <View style={styles.periodPillRowCentered}>
+                          <View
+                            style={[
+                              styles.periodPill,
+                              { backgroundColor: theme.colors.background.tinted },
+                            ]}
+                          >
+                            <AppIcon name="Clock" size={13} color={theme.colors.text.secondary} />
+                            <AppText variant="captionSm" color="secondary">
+                              {exp.period}
+                            </AppText>
+                          </View>
+                        </View>
+                        {exp.description ? (
+                          <AppText
+                            variant="captionSm"
+                            color="secondary"
+                            align="center"
+                            style={{ lineHeight: 20, marginTop: 4 }}
+                          >
+                            {exp.description}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* زیربخش ۲: تحصیلات و مدارک تخصصی */}
+            {education.length > 0 ? (
+              <View style={[styles.subSectionBlock, { marginTop: theme.spacing[16] }]}>
+                <AppText variant="labelSm" color="tertiary" align="right" style={styles.subSectionTitle}>
+                  تحصیلات و مدارک تخصصی
+                </AppText>
+                <View style={styles.credentialsStack}>
+                  {education.map((edu, idx) => (
+                    <View
+                      key={`edu-${idx}`}
+                      style={[
+                        styles.credentialCardCentered,
+                        {
+                          backgroundColor: theme.colors.background.surface,
+                          borderColor: theme.colors.border.secondary,
+                          ...theme.shadows.xs,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.credentialIconBoxLarge,
+                          { backgroundColor: "#E0F2FE" },
+                        ]}
+                      >
+                        <AppIcon
+                          name="GraduationCap"
+                          size={24}
+                          color="#0284C7"
+                        />
+                      </View>
+                      <View style={styles.credentialBodyCentered}>
+                        <AppText variant="bodyMd" weight="bold" color="primary" align="center">
+                          {edu.title}
+                        </AppText>
+                        <AppText variant="captionMd" color="secondary" align="center">
+                          {edu.organization}
+                        </AppText>
+                        <View style={styles.periodPillRowCentered}>
+                          <View
+                            style={[
+                              styles.periodPill,
+                              { backgroundColor: theme.colors.background.tinted },
+                            ]}
+                          >
+                            <AppIcon name="Award" size={13} color="#0284C7" />
+                            <AppText variant="captionSm" color="secondary">
+                              {`فارغ‌التحصیلی ${edu.period}`}
+                            </AppText>
+                          </View>
+                        </View>
+                        {edu.description ? (
+                          <AppText
+                            variant="captionSm"
+                            color="secondary"
+                            align="center"
+                            style={{ lineHeight: 20, marginTop: 4 }}
+                          >
+                            {edu.description}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.contentDivider} />
+
+          {/* ========================================================================= */}
+          {/* ۸. حوزه‌های فعالیت و مهارت‌ها (ادغام‌شده در ۱ سکشن با ۲ زیربخش)             */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                حوزه‌های فعالیت و مهارت‌ها
+              </AppText>
+            </View>
+
+            {/* زیربخش ۱: حوزه‌های تخصصی فعالیت */}
+            <View style={styles.subSectionBlock}>
+              <AppText variant="labelSm" color="tertiary" align="right" style={styles.subSectionTitle}>
+                حوزه‌های تخصصی فعالیت
+              </AppText>
+              <View style={styles.chipsRow}>
+                {specialties.map((spec, idx) => (
+                  <Pressable
+                    key={idx}
+                    onPress={() => onBrowseArea?.(spec)}
+                    style={[
+                      styles.tagChip,
+                      {
+                        backgroundColor: theme.colors.action.primaryFaint,
+                        borderColor: theme.colors.action.primary,
+                      },
+                    ]}
+                  >
+                    <AppText variant="captionMd" color="action">
+                      {spec}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {/* زیربخش ۲: مهارت‌ها و رویه‌های بالینی */}
+            <View style={[styles.subSectionBlock, { marginTop: theme.spacing[16] }]}>
+              <AppText variant="labelSm" color="tertiary" align="right" style={styles.subSectionTitle}>
+                مهارت‌ها و رویه‌های درمانی
+              </AppText>
+              <View style={styles.chipsRow}>
+                {skills.map((skill, idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.tagChip,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: theme.colors.border.secondary,
+                      },
+                    ]}
+                  >
+                    <AppText variant="captionMd" color="primary">
+                      {skill}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.contentDivider} />
+
+          {/* ========================================================================= */}
+          {/* ۹. نشانی حرفه‌ای                                                         */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                نشانی حرفه‌ای
+              </AppText>
+            </View>
+            <View
+              style={[
+                styles.clinicCard,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  borderColor: theme.colors.border.secondary,
+                },
+              ]}
+            >
+              <View style={styles.clinicTopRow}>
+                <View
+                  style={[
+                    styles.clinicIconWrap,
+                    { backgroundColor: theme.colors.action.primaryFaint },
+                  ]}
+                >
+                  <AppIcon name="MapPin" size={22} color={theme.colors.action.primary} />
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <AppText variant="bodySm" weight="bold" color="primary" align="right">
+                    مطب و مرکز ارائه خدمات
+                  </AppText>
+                  <AppText variant="captionMd" color="secondary" align="right" style={{ lineHeight: 20 }}>
+                    {clinicAddress}
+                  </AppText>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.contentDivider} />
+
+          {/* ========================================================================= */}
+          {/* ۱۰. نظرات مراجعین (مشاهده همه در سمت چپ، بدون دکمه بزرگ پایین)            */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRowBetween}>
+              <Pressable
+                onPress={onOpenReviews}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="مشاهده همه نظرات مراجعین"
+              >
+                <AppText variant="captionMd" weight="bold" color="accent">
+                  مشاهده همه
+                </AppText>
+              </Pressable>
+
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                نظرات مراجعین
+              </AppText>
+            </View>
+
+            <View
+              style={[
+                styles.commentsThreadContainer,
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  borderColor: theme.colors.border.secondary,
+                },
+              ]}
+            >
+              {highRatedReviews.map((rev) => (
+                <View key={rev.id} style={styles.commentThreadItem}>
+                  <View style={styles.threadAvatarColumn}>
+                    <View
+                      style={[
+                        styles.threadAvatarCircle,
+                        { backgroundColor: theme.colors.action.primaryFaint },
+                      ]}
+                    >
+                      <AppText variant="captionSm" weight="bold" color="primary">
+                        {rev.initials}
+                      </AppText>
+                    </View>
+                    <View
+                      style={[
+                        styles.threadVerticalLine,
+                        { backgroundColor: theme.colors.border.secondary },
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.threadBodyColumn}>
+                    <View style={styles.threadTopRow}>
+                      <View style={styles.authorHandleRow}>
                         <AppText variant="captionSm" color="secondary">
-                          {`فارغ‌التحصیلی ${edu.period}`}
+                          {rev.timeAgo}
+                        </AppText>
+                        <AppText variant="captionMd" weight="bold" color="primary">
+                          {rev.handle}
                         </AppText>
                       </View>
                     </View>
-                    {edu.description ? (
-                      <AppText
-                        variant="captionSm"
-                        color="secondary"
-                        align="center"
-                        style={{ lineHeight: 20, marginTop: 4 }}
-                      >
-                        {edu.description}
-                      </AppText>
-                    ) : null}
+
+                    <AppText variant="captionMd" color="secondary" align="right" style={styles.commentMessageText}>
+                      {rev.text}
+                    </AppText>
                   </View>
                 </View>
               ))}
             </View>
           </View>
+
           <View style={styles.contentDivider} />
-        </>
-      ) : null}
 
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۹. مهارت‌ها                                                               */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            مهارت‌ها
-          </AppText>
-        </View>
-        <View style={styles.chipsRow}>
-          {skills.map((skill, idx) => (
-            <View
-              key={idx}
-              style={[
-                styles.tagChip,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                },
-              ]}
-            >
-              <AppText variant="captionMd" color="primary">
-                {skill}
+          {/* ========================================================================= */}
+          {/* ۱۱. سؤالات متداول                                                         */}
+          {/* ========================================================================= */}
+          <View style={styles.sectionWrap}>
+            <View style={styles.sectionHeaderRow}>
+              <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                سؤالات متداول پیش از ویزیت
               </AppText>
             </View>
-          ))}
-        </View>
-      </View>
 
-      <View style={styles.contentDivider} />
+            <View style={styles.faqStack}>
+              {faqs.map((faq, index) => {
+                const isOpen = activeFaqIndex === index;
+                return (
+                  <Pressable
+                    key={faq.q}
+                    onPress={() => setActiveFaqIndex(isOpen ? null : index)}
+                    style={[
+                      styles.faqCard,
+                      {
+                        backgroundColor: theme.colors.background.surface,
+                        borderColor: theme.colors.border.secondary,
+                      },
+                    ]}
+                  >
+                    <View style={styles.faqHeaderRow}>
+                      <AppText variant="bodySm" weight="medium" align="right" color="primary" style={{ flex: 1 }}>
+                        {faq.q}
+                      </AppText>
+                      <AppIcon
+                        name={isOpen ? "ChevronUp" : "ChevronDown"}
+                        size={18}
+                        color={theme.colors.action.primary}
+                      />
+                    </View>
 
-      {/* ========================================================================= */}
-      {/* ۱۰. زبان‌ها                                                               */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            زبان‌ها
-          </AppText>
-        </View>
-        <View style={styles.chipsRow}>
-          {languages.map((lang, idx) => (
-            <View
-              key={idx}
-              style={[
-                styles.tagChip,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                },
-              ]}
-            >
-              <AppText variant="captionMd" color="primary">
-                {lang}
-              </AppText>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۱۱. نشانی حرفه‌ای                                                         */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            نشانی حرفه‌ای
-          </AppText>
-        </View>
-        <View
-          style={[
-            styles.clinicCard,
-            {
-              backgroundColor: theme.colors.background.surface,
-              borderColor: theme.colors.border.secondary,
-            },
-          ]}
-        >
-          <View style={styles.clinicTopRow}>
-            <View
-              style={[
-                styles.clinicIconWrap,
-                { backgroundColor: theme.colors.action.primaryFaint },
-              ]}
-            >
-              <AppIcon name="MapPin" size={22} color={theme.colors.action.primary} />
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <AppText variant="bodySm" weight="bold" color="primary" align="right">
-                مطب و مرکز ارائه خدمات
-              </AppText>
-              <AppText variant="captionMd" color="secondary" align="right" style={{ lineHeight: 20 }}>
-                {clinicAddress}
-              </AppText>
+                    {isOpen && (
+                      <View style={[styles.faqBodyWrap, { borderTopColor: theme.colors.border.secondary }]}>
+                        <AppText variant="captionMd" color="secondary" align="right" style={{ lineHeight: 22 }}>
+                          {faq.a}
+                        </AppText>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
-        </View>
-      </View>
 
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۱۲. نظرات مراجعین                                                         */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <Pressable onPress={onOpenReviews} hitSlop={8}>
-            <AppText variant="captionMd" weight="bold" color="accent">
-              مشاهده همه (۱۲۸ نظر)
-            </AppText>
-          </Pressable>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            نظرات برتر مراجعین
-          </AppText>
-        </View>
-
-        <View
-          style={[
-            styles.commentsThreadContainer,
-            {
-              backgroundColor: theme.colors.background.surface,
-              borderColor: theme.colors.border.secondary,
-            },
-          ]}
-        >
-          {highRatedReviews.map((rev) => (
-            <View key={rev.id} style={styles.commentThreadItem}>
-              <View style={styles.threadAvatarColumn}>
-                <View
-                  style={[
-                    styles.threadAvatarCircle,
-                    { backgroundColor: theme.colors.action.primaryFaint },
-                  ]}
-                >
-                  <AppText variant="captionSm" weight="bold" color="primary">
-                    {rev.initials}
-                  </AppText>
-                </View>
-                <View
-                  style={[
-                    styles.threadVerticalLine,
-                    { backgroundColor: theme.colors.border.secondary },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.threadBodyColumn}>
-                <View style={styles.threadTopRow}>
-                  <View style={styles.authorHandleRow}>
-                    <AppText variant="captionSm" color="secondary">
-                      {rev.timeAgo}
-                    </AppText>
-                    <AppText variant="captionMd" weight="bold" color="primary">
-                      {rev.handle}
-                    </AppText>
-                  </View>
-                </View>
-
-                <AppText variant="captionMd" color="secondary" align="right" style={styles.commentMessageText}>
-                  {rev.text}
-                </AppText>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {onOpenReviews && (
-          <Button
-            title="مشاهده همه نظرات مراجعین"
-            variant="outline"
-            fullWidth
-            onPress={onOpenReviews}
-            style={{ marginTop: 12 }}
-          />
-        )}
-      </View>
-
-      <View style={styles.contentDivider} />
-
-      {/* ========================================================================= */}
-      {/* ۱۳. سؤالات متداول                                                          */}
-      {/* ========================================================================= */}
-      <View style={styles.sectionWrap}>
-        <View style={styles.sectionHeaderRow}>
-          <AppText variant="headingSm" weight="bold" align="right" color="primary">
-            سؤالات متداول پیش از ویزیت
-          </AppText>
-        </View>
-
-        <View style={styles.faqStack}>
-          {faqs.map((faq, index) => {
-            const isOpen = activeFaqIndex === index;
-            return (
-              <Pressable
-                key={faq.q}
-                onPress={() => setActiveFaqIndex(isOpen ? null : index)}
-                style={[
-                  styles.faqCard,
-                  {
-                    backgroundColor: theme.colors.background.surface,
-                    borderColor: theme.colors.border.secondary,
-                  },
-                ]}
-              >
-                <View style={styles.faqHeaderRow}>
-                  <AppText variant="bodySm" weight="medium" align="right" color="primary" style={{ flex: 1 }}>
-                    {faq.q}
-                  </AppText>
-                  <AppIcon
-                    name={isOpen ? "ChevronUp" : "ChevronDown"}
-                    size={18}
-                    color={theme.colors.action.primary}
-                  />
-                </View>
-
-                {isOpen && (
-                  <View style={[styles.faqBodyWrap, { borderTopColor: theme.colors.border.secondary }]}>
-                    <AppText variant="captionMd" color="secondary" align="right" style={{ lineHeight: 22 }}>
-                      {faq.a}
-                    </AppText>
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Spacer for sticky bottom bar */}
-      <View style={{ height: 110 }} />
+          {/* Spacer for bottom bar */}
+          <View style={{ height: 110 }} />
+        </>
+      )}
     </View>
   );
 }
@@ -1072,12 +1110,12 @@ export function ProfessionalProfileView({
 const makeStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
-      width: "100%",
-      backgroundColor: theme.colors.background.primary,
+      flex: 1,
+      backgroundColor: theme.colors.background.surface,
     },
     bannerContainer: {
+      height: 190,
       width: "100%",
-      height: 200,
       position: "relative",
     },
     bannerImage: {
@@ -1092,10 +1130,10 @@ const makeStyles = (theme: AppTheme) =>
     },
     ambientCircle1: {
       position: "absolute",
-      width: 240,
-      height: 240,
-      borderRadius: 120,
-      backgroundColor: "rgba(255, 255, 255, 0.08)",
+      width: 220,
+      height: 220,
+      borderRadius: 110,
+      backgroundColor: "rgba(255, 255, 255, 0.12)",
       top: -60,
       right: -40,
     },
@@ -1187,17 +1225,34 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       gap: 8,
     },
-    verifiedMicroBadge: {
-      backgroundColor: "#DCFCE7",
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: 6,
-    },
     ratingStarsRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
     },
+
+    // Tab Switcher right under Identity Section
+    tabSwitcherContainer: {
+      paddingHorizontal: 20,
+      marginTop: 16,
+    },
+    segmentedTabsBox: {
+      flexDirection: "row-reverse",
+      borderRadius: theme.radius.lg,
+      padding: 4,
+      gap: 4,
+    },
+    segmentTabBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: theme.radius.md,
+    },
+    segmentTabBtnActive: {
+      ...theme.shadows.xs,
+    },
+
     contentDivider: {
       height: 8,
       backgroundColor: theme.colors.background.tinted,
@@ -1212,189 +1267,143 @@ const makeStyles = (theme: AppTheme) =>
       alignItems: "center",
       justifyContent: "space-between",
     },
+    sectionHeaderRowBetween: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 4,
+    },
+    subSectionBlock: {
+      gap: 8,
+    },
+    subSectionTitle: {
+      marginBottom: 2,
+      paddingHorizontal: 2,
+    },
     pharmacistTeamBox: {
       borderRadius: 16,
       borderWidth: 1,
       padding: 16,
       gap: 12,
     },
+    pharmacistTeamRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    teamIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    aboutText: {
+      lineHeight: 22,
+    },
+    expandTextLink: {
+      alignSelf: "flex-end",
+    },
     fourStatsRow: {
       flexDirection: "row-reverse",
-      gap: 6,
-      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
     },
     statCardItem: {
       flex: 1,
-      borderRadius: 16,
+      borderRadius: 14,
       borderWidth: 1,
-      paddingVertical: 10,
+      paddingVertical: 12,
       paddingHorizontal: 4,
       alignItems: "center",
-      justifyContent: "center",
-      gap: 3,
-      minHeight: 76,
+      gap: 4,
     },
     statIconWrap: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: 2,
+    },
+    plusGridContainer: {
+      borderRadius: 16,
+      borderWidth: 1,
+      overflow: "hidden",
+    },
+    plusGridRow: {
+      flexDirection: "row-reverse",
+      alignItems: "stretch",
+    },
+    plusQuadrant: {
+      flex: 1,
+      paddingVertical: 18,
+      paddingHorizontal: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+    },
+    plusQuadrantRight: {
+      borderLeftWidth: 1,
+      borderLeftColor: theme.colors.border.secondary,
+    },
+    quadrantIconWrap: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      alignItems: "center",
+      justifyContent: "center",
     },
     credentialsStack: {
-      gap: 12,
-    },
-    credentialCard: {
-      flexDirection: "row-reverse",
-      alignItems: "flex-start",
-      gap: 14,
-      borderRadius: 18,
-      borderWidth: 1,
-      padding: 16,
+      gap: 10,
     },
     credentialCardCentered: {
-      flexDirection: "column",
-      alignItems: "center",
-      gap: 12,
-      borderRadius: 20,
-      borderWidth: 1,
-      padding: 18,
-    },
-    credentialIconBox: {
-      width: 48,
-      height: 48,
       borderRadius: 16,
+      borderWidth: 1,
+      padding: 16,
       alignItems: "center",
-      justifyContent: "center",
+      gap: 10,
     },
     credentialIconBoxLarge: {
-      width: 54,
-      height: 54,
-      borderRadius: 27,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 2,
-    },
-    credentialBody: {
-      flex: 1,
-      gap: 4,
     },
     credentialBodyCentered: {
       alignItems: "center",
-      gap: 6,
+      gap: 4,
       width: "100%",
     },
-    periodPillRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      marginTop: 2,
-    },
     periodPillRowCentered: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
+      flexDirection: "row",
       justifyContent: "center",
-      marginTop: 2,
+      marginVertical: 2,
     },
     periodPill: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 5,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 20,
     },
     chipsRow: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
       gap: 8,
     },
-    specialtyChip: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
+    tagChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
       borderRadius: 12,
       borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-    },
-    tagChip: {
-      borderRadius: 10,
-      borderWidth: 1,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-    },
-    plusServicesContainer: {
-      borderRadius: 20,
-      borderWidth: 1,
-      position: "relative",
-      overflow: "hidden",
-    },
-    plusHorizontalDivider: {
-      position: "absolute",
-      top: "50%",
-      left: 12,
-      right: 12,
-      height: 1,
-      zIndex: 2,
-    },
-    plusVerticalDivider: {
-      position: "absolute",
-      left: "50%",
-      top: 12,
-      bottom: 12,
-      width: 1,
-      zIndex: 2,
-    },
-    plusGridRow: {
-      flexDirection: "row-reverse",
-      width: "100%",
-    },
-    plusQuadrant: {
-      flex: 1,
-      paddingVertical: 20,
-      paddingHorizontal: 12,
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-    },
-    quadrantIconWrap: {
-      width: 44,
-      height: 44,
-      borderRadius: 14,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    aboutText: {
-      lineHeight: 24,
-    },
-    expandTextLink: {
-      alignSelf: "flex-end",
-      paddingVertical: 4,
-    },
-    timelineStack: {
-      gap: 12,
-    },
-    timelineItem: {
-      flexDirection: "row-reverse",
-      gap: 12,
-      alignItems: "flex-start",
-    },
-    timelineDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      marginTop: 6,
-    },
-    timelineContent: {
-      flex: 1,
-      gap: 2,
     },
     clinicCard: {
       borderRadius: 16,
       borderWidth: 1,
-      padding: 14,
-      gap: 10,
+      padding: 16,
     },
     clinicTopRow: {
       flexDirection: "row-reverse",
@@ -1404,23 +1413,23 @@ const makeStyles = (theme: AppTheme) =>
     clinicIconWrap: {
       width: 44,
       height: 44,
-      borderRadius: 14,
+      borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
     },
     commentsThreadContainer: {
-      borderRadius: 20,
+      borderRadius: 16,
       borderWidth: 1,
       padding: 16,
       gap: 16,
     },
     commentThreadItem: {
       flexDirection: "row-reverse",
+      alignItems: "flex-start",
       gap: 12,
     },
     threadAvatarColumn: {
       alignItems: "center",
-      width: 36,
     },
     threadAvatarCircle: {
       width: 36,
@@ -1432,11 +1441,12 @@ const makeStyles = (theme: AppTheme) =>
     threadVerticalLine: {
       width: 2,
       flex: 1,
-      marginTop: 6,
+      minHeight: 20,
+      marginTop: 4,
     },
     threadBodyColumn: {
       flex: 1,
-      gap: 6,
+      gap: 4,
     },
     threadTopRow: {
       flexDirection: "row-reverse",
@@ -1449,25 +1459,26 @@ const makeStyles = (theme: AppTheme) =>
       gap: 8,
     },
     commentMessageText: {
-      lineHeight: 22,
+      lineHeight: 20,
+      marginTop: 2,
     },
     faqStack: {
       gap: 10,
     },
     faqCard: {
-      borderRadius: 16,
+      borderRadius: 14,
       borderWidth: 1,
       padding: 14,
-      gap: 10,
     },
     faqHeaderRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 10,
+      gap: 8,
     },
     faqBodyWrap: {
-      paddingTop: 10,
       borderTopWidth: 1,
+      paddingTop: 10,
+      marginTop: 10,
     },
   });

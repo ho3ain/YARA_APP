@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -119,8 +118,8 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       insight: 42,
       heart: 20,
       hasReview: true,
-      reviewerName: "دکتر احسان باقری",
-      reviewerSpecialty: "قلب و عروق",
+      reviewerName: "دکتر علی بهرامی",
+      reviewerSpecialty: "فوق تخصص قلب",
       publishedAt: "۳ روز پیش",
     },
     {
@@ -177,6 +176,239 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     );
   }
 
+  const communityNode = query.data ? (
+    <View style={styles.communityFullTabContainer}>
+      {/* Community Header Banner Card */}
+      <View
+        style={[
+          styles.communityHeroCard,
+          {
+            backgroundColor: theme.colors.background.surface,
+            borderColor: theme.colors.border.secondary,
+          },
+        ]}
+      >
+        <View style={styles.communityHeroTopRow}>
+          <View
+            style={[
+              styles.communityHeroAvatarWrap,
+              { backgroundColor: theme.colors.action.primaryFaint },
+            ]}
+          >
+            <AppIcon
+              name="Users"
+              size={28}
+              color={theme.colors.action.primary}
+            />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <AppText variant="headingSm" weight="bold" color="primary" align="right">
+              جامعه سلامت {query.data.display_name}
+            </AppText>
+            <AppText variant="captionMd" color="secondary" align="right">
+              آموزش‌های سلامت‌محور، مقالات علمی بازبینی‌شده و پاسخ به سؤالات
+            </AppText>
+          </View>
+        </View>
+
+        <View style={styles.communityHeroStatsRow}>
+          <View style={styles.heroMiniStat}>
+            <AppText variant="bodyMd" weight="bold" color="primary">
+              +۱,۴۲۰
+            </AppText>
+            <AppText variant="captionSm" color="secondary">
+              عضو فعال
+            </AppText>
+          </View>
+          <View style={styles.heroMiniStatDivider} />
+          <View style={styles.heroMiniStat}>
+            <AppText variant="bodyMd" weight="bold" color="primary">
+              ۴۸
+            </AppText>
+            <AppText variant="captionSm" color="secondary">
+              مقاله و آموزش
+            </AppText>
+          </View>
+          <View style={styles.heroMiniStatDivider} />
+          <View style={styles.heroMiniStat}>
+            <AppText variant="bodyMd" weight="bold" color="primary">
+              ۱۰۰٪
+            </AppText>
+            <AppText variant="captionSm" color="secondary">
+              نظارت بالینی
+            </AppText>
+          </View>
+        </View>
+
+        <Button
+          label={isCommunityJoined ? "عضو جامعه سلامت شدید ✓" : "عضویت در جامعه سلامت"}
+          variant={isCommunityJoined ? "secondary" : "primary"}
+          size="sm"
+          onPress={() => setIsCommunityJoined(!isCommunityJoined)}
+        />
+      </View>
+
+      {/* Filter Tabs (All / Articles / Posts / Polls) */}
+      <View style={styles.communityFilterRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, flexDirection: "row-reverse" }}
+        >
+          {[
+            { key: "ALL", label: "همه مطالب" },
+            { key: "ARTICLE", label: "مقالات تخصصی" },
+            { key: "POST", label: "نکات بالینی" },
+            { key: "POLL", label: "نظرسنجی‌ها" },
+          ].map((item) => {
+            const isSelected = communityFilter === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                onPress={() => setCommunityFilter(item.key)}
+                style={[
+                  styles.filterPill,
+                  {
+                    backgroundColor: isSelected
+                      ? theme.colors.action.primary
+                      : theme.colors.background.surface,
+                    borderColor: isSelected
+                      ? theme.colors.action.primary
+                      : theme.colors.border.secondary,
+                  },
+                ]}
+              >
+                <AppText
+                  variant="captionMd"
+                  weight={isSelected ? "bold" : "medium"}
+                  style={{
+                    color: isSelected ? "#FFFFFF" : theme.colors.text.secondary,
+                  }}
+                >
+                  {item.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Feed List */}
+      <View style={{ gap: 14 }}>
+        {filteredPosts.map((post) => (
+          <Pressable
+            key={post.id}
+            onPress={() => handleOpenCommunity(post.id)}
+            style={[
+              styles.fullPostCard,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+                ...theme.shadows.xs,
+              },
+            ]}
+          >
+            {/* Post Header: Type Badge & Publication Time */}
+            <View style={styles.fullPostHeaderRow}>
+              <AppText variant="captionSm" color="secondary">
+                {post.publishedAt}
+              </AppText>
+              <View style={styles.fullPostBadgeGroup}>
+                <View
+                  style={[
+                    styles.fullPostTypeTag,
+                    {
+                      backgroundColor: theme.colors.action.primaryFaint,
+                    },
+                  ]}
+                >
+                  <AppText variant="captionSm" weight="bold" color="brand">
+                    {post.typeLabel}
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Post Title & Summary */}
+            <AppText
+              variant="bodyMd"
+              weight="bold"
+              color="primary"
+              align="right"
+              style={styles.fullPostTitle}
+            >
+              {post.title}
+            </AppText>
+
+            <AppText
+              variant="bodySm"
+              color="secondary"
+              align="right"
+              style={{ lineHeight: 22 }}
+            >
+              {post.summary}
+            </AppText>
+
+            {/* Poll Render if Poll */}
+            {post.type === "POLL" && post.options && (
+              <View style={styles.pollOptionsContainer}>
+                {post.options.map((opt, oIdx) => (
+                  <View
+                    key={opt.text + oIdx}
+                    style={[
+                      styles.pollOptionBar,
+                      {
+                        backgroundColor: theme.colors.background.tinted,
+                        borderColor: theme.colors.border.secondary,
+                      },
+                    ]}
+                  >
+                    <AppText variant="captionSm" weight="bold" color="brand">
+                      {opt.percent}
+                    </AppText>
+                    <AppText variant="captionMd" color="primary" align="right">
+                      {opt.text}
+                    </AppText>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Interactions Bar */}
+            <View style={styles.fullPostInteractionsRow}>
+              <View style={styles.interactionsLeftGroup}>
+                <View style={styles.interactionMiniPill}>
+                  <AppIcon name="Heart" size={14} color="#EF4444" />
+                  <AppText variant="captionSm" color="secondary">
+                    {toPersianDigits(post.likes)}
+                  </AppText>
+                </View>
+
+                <View style={styles.interactionMiniPill}>
+                  <AppIcon
+                    name="Eye"
+                    size={14}
+                    color={theme.colors.text.secondary}
+                  />
+                  <AppText variant="captionSm" color="secondary">
+                    {toPersianDigits(post.views)}
+                  </AppText>
+                </View>
+              </View>
+
+              <AppText variant="captionSm" color="secondary">
+                {post.readingTime} مطالعه
+              </AppText>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Bottom Spacer */}
+      <View style={{ height: 110 }} />
+    </View>
+  ) : null;
+
   return (
     <Screen
       contentPadding={0}
@@ -204,393 +436,35 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </View>
       ) : query.data ? (
         <View style={styles.screenContainer}>
-          {/* Top Segmented Tab Header Bar */}
-          <View
-            style={[
-              styles.topTabHeaderBar,
-              {
-                paddingTop: Math.max(insets.top, 10),
-                backgroundColor: theme.colors.background.surface,
-                borderBottomColor: theme.colors.border.secondary,
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => navigation.goBack()}
-              hitSlop={12}
-              style={styles.headerBackBtn}
-            >
-              <AppIcon name="ChevronLeft" size={22} color={theme.colors.text.primary} />
-            </Pressable>
+          {query.isRefetching ? <StaleIndicator /> : null}
+          {query.isError ? (
+            <ErrorState
+              message="به‌روزرسانی پروفایل انجام نشد؛ اطلاعات ممکن است قدیمی باشند."
+              onRetry={() => void query.refetch()}
+            />
+          ) : null}
 
-            {/* Segmented Controls: Profile vs Community */}
-            <View
-              style={[
-                styles.segmentedTabsContainer,
-                { backgroundColor: theme.colors.background.tinted },
-              ]}
-            >
-              <Pressable
-                onPress={() => setActiveTab("profile")}
-                style={[
-                  styles.segmentTabItem,
-                  activeTab === "profile" && [
-                    styles.segmentTabItemActive,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      ...theme.shadows.xs,
-                    },
-                  ],
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight={activeTab === "profile" ? "bold" : "medium"}
-                  color={activeTab === "profile" ? "action" : "secondary"}
-                >
-                  پروفایل و خدمات
-                </AppText>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setActiveTab("community")}
-                style={[
-                  styles.segmentTabItem,
-                  activeTab === "community" && [
-                    styles.segmentTabItemActive,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      ...theme.shadows.xs,
-                    },
-                  ],
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight={activeTab === "community" ? "bold" : "medium"}
-                  color={activeTab === "community" ? "action" : "secondary"}
-                >
-                  انجمن تخصصی
-                </AppText>
-              </Pressable>
-            </View>
-
-            <View style={{ width: 36 }} />
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <RefreshControl
-                refreshing={query.isRefetching}
-                onRefresh={() => void query.refetch()}
-                tintColor={theme.colors.action.primary}
-              />
+          <ProfessionalProfileView
+            profile={query.data}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            communityContent={communityNode}
+            onBack={() => navigation.goBack()}
+            onBrowseArea={(specialty) =>
+              navigation.push(Routes.Professionals.Directory, {
+                role: query.data.role,
+                specialty,
+              })
             }
-          >
-            {query.isRefetching ? <StaleIndicator /> : null}
-            {query.isError ? (
-              <ErrorState
-                message="به‌روزرسانی پروفایل انجام نشد؛ اطلاعات ممکن است قدیمی باشند."
-                onRetry={() => void query.refetch()}
-              />
-            ) : null}
+            onConsultTeam={handleSendMessage}
+            onBookAppointment={handleBookAppointment}
+            onSendMessage={handleSendMessage}
+            onOpenCommunity={handleOpenCommunity}
+            onOpenReviews={() => setShowAllReviews(true)}
+            onSwitchToCommunityTab={() => setActiveTab("community")}
+          />
 
-            {activeTab === "profile" ? (
-              <ProfessionalProfileView
-                profile={query.data}
-                onBack={() => navigation.goBack()}
-                onBrowseArea={(specialty) =>
-                  navigation.push(Routes.Professionals.Directory, {
-                    role: query.data.role,
-                    specialty,
-                  })
-                }
-                onConsultTeam={handleSendMessage}
-                onBookAppointment={handleBookAppointment}
-                onSendMessage={handleSendMessage}
-                onOpenCommunity={handleOpenCommunity}
-                onOpenReviews={() => setShowAllReviews(true)}
-                onSwitchToCommunityTab={() => setActiveTab("community")}
-              />
-            ) : (
-              /* ============================================================= */
-              /* تب دوم: نمایش جامع انجمن سلامت با مطالب و فیلترها             */
-              /* ============================================================= */
-              <View style={styles.communityFullTabContainer}>
-                {/* Community Header Banner Card */}
-                <View
-                  style={[
-                    styles.communityHeroCard,
-                    {
-                      backgroundColor: theme.colors.background.surface,
-                      borderColor: theme.colors.border.secondary,
-                    },
-                  ]}
-                >
-                  <View style={styles.communityHeroTopRow}>
-                    <View
-                      style={[
-                        styles.communityHeroAvatarWrap,
-                        { backgroundColor: theme.colors.action.primaryFaint },
-                      ]}
-                    >
-                      <AppIcon
-                        name="Users"
-                        size={28}
-                        color={theme.colors.action.primary}
-                      />
-                    </View>
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <AppText variant="headingSm" weight="bold" color="primary" align="right">
-                        جامعه سلامت {query.data.display_name}
-                      </AppText>
-                      <AppText variant="captionMd" color="secondary" align="right">
-                        آموزش‌های سلامت‌محور، مقالات علمی بازبینی‌شده و پاسخ به سؤالات
-                      </AppText>
-                    </View>
-                  </View>
-
-                  <View style={styles.communityHeroStatsRow}>
-                    <View style={styles.heroMiniStat}>
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        +۱,۴۲۰
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary">
-                        عضو فعال
-                      </AppText>
-                    </View>
-                    <View style={styles.heroMiniStatDivider} />
-                    <View style={styles.heroMiniStat}>
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        ۴۸
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary">
-                        مقاله و آموزش
-                      </AppText>
-                    </View>
-                    <View style={styles.heroMiniStatDivider} />
-                    <View style={styles.heroMiniStat}>
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        ۱۰۰٪
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary">
-                        نظارت بالینی
-                      </AppText>
-                    </View>
-                  </View>
-
-                  <Button
-                    title={
-                      isCommunityJoined
-                        ? "عضو این انجمن هستید"
-                        : "عضویت در انجمن تخصصی"
-                    }
-                    variant={isCommunityJoined ? "secondary" : "primary"}
-                    size="md"
-                    leftIcon={isCommunityJoined ? "Check" : "UserPlus"}
-                    onPress={() => setIsCommunityJoined((prev) => !prev)}
-                  />
-                </View>
-
-                {/* Filter Chips */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterChipsScroll}
-                >
-                  {[
-                    { id: "ALL", label: "همه مطالب" },
-                    { id: "ARTICLE", label: "مقالات بازبینی‌شده" },
-                    { id: "POST", label: "نکات بالینی" },
-                    { id: "POLL", label: "نظرسنجی‌ها" },
-                  ].map((chip) => {
-                    const isSelected = communityFilter === chip.id;
-                    return (
-                      <Pressable
-                        key={chip.id}
-                        onPress={() => setCommunityFilter(chip.id)}
-                        style={[
-                          styles.filterChipItem,
-                          {
-                            backgroundColor: isSelected
-                              ? theme.colors.action.primary
-                              : theme.colors.background.surface,
-                            borderColor: isSelected
-                              ? theme.colors.action.primary
-                              : theme.colors.border.secondary,
-                          },
-                        ]}
-                      >
-                        <AppText
-                          variant="captionMd"
-                          weight={isSelected ? "bold" : "medium"}
-                          style={{
-                            color: isSelected
-                              ? "#FFFFFF"
-                              : theme.colors.text.secondary,
-                          }}
-                        >
-                          {chip.label}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-
-                {/* Full Posts Feed */}
-                <View style={styles.communityPostsStack}>
-                  {filteredPosts.map((post) => (
-                    <Pressable
-                      key={post.id}
-                      onPress={() => handleOpenCommunity(post.id)}
-                      style={[
-                        styles.fullPostCard,
-                        {
-                          backgroundColor: theme.colors.background.surface,
-                          borderColor: theme.colors.border.secondary,
-                        },
-                      ]}
-                    >
-                      {/* Post Header */}
-                      <View style={styles.fullPostTopRow}>
-                        <AppText variant="captionSm" color="secondary">
-                          {post.publishedAt}
-                        </AppText>
-
-                        <View style={styles.fullPostBadgeWrap}>
-                          {post.hasReview && (
-                            <View style={styles.fullScientificPill}>
-                              <AppIcon
-                                name="BadgeCheck"
-                                size={12}
-                                color="#059669"
-                              />
-                              <AppText
-                                variant="captionSm"
-                                weight="bold"
-                                color="success"
-                              >
-                                بازبینی‌شده توسط {post.reviewerName}
-                              </AppText>
-                            </View>
-                          )}
-                          <View
-                            style={[
-                              styles.fullPostTypeTag,
-                              {
-                                backgroundColor:
-                                  theme.colors.action.primaryFaint,
-                              },
-                            ]}
-                          >
-                            <AppText
-                              variant="captionSm"
-                              weight="bold"
-                              color="brand"
-                            >
-                              {post.typeLabel}
-                            </AppText>
-                          </View>
-                        </View>
-                      </View>
-
-                      {/* Post Title & Summary */}
-                      <AppText
-                        variant="bodyMd"
-                        weight="bold"
-                        color="primary"
-                        align="right"
-                        style={styles.fullPostTitle}
-                      >
-                        {post.title}
-                      </AppText>
-
-                      <AppText
-                        variant="bodySm"
-                        color="secondary"
-                        align="right"
-                        style={{ lineHeight: 22 }}
-                      >
-                        {post.summary}
-                      </AppText>
-
-                      {/* Poll Render if Poll */}
-                      {post.type === "POLL" && post.options && (
-                        <View style={styles.pollOptionsContainer}>
-                          {post.options.map((opt, oIdx) => (
-                            <View
-                              key={opt.text + oIdx}
-                              style={[
-                                styles.pollOptionBar,
-                                {
-                                  backgroundColor:
-                                    theme.colors.background.tinted,
-                                  borderColor: theme.colors.border.secondary,
-                                },
-                              ]}
-                            >
-                              <AppText
-                                variant="captionSm"
-                                weight="bold"
-                                color="brand"
-                              >
-                                {opt.percent}
-                              </AppText>
-                              <AppText
-                                variant="captionMd"
-                                color="primary"
-                                align="right"
-                              >
-                                {opt.text}
-                              </AppText>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-
-                      {/* Interactions Bar */}
-                      <View style={styles.fullPostInteractionsRow}>
-                        <View style={styles.interactionsLeftGroup}>
-                          <View style={styles.interactionMiniPill}>
-                            <AppIcon
-                              name="Heart"
-                              size={14}
-                              color="#EF4444"
-                            />
-                            <AppText variant="captionSm" color="secondary">
-                              {toPersianDigits(post.likes)}
-                            </AppText>
-                          </View>
-
-                          <View style={styles.interactionMiniPill}>
-                            <AppIcon
-                              name="Eye"
-                              size={14}
-                              color={theme.colors.text.secondary}
-                            />
-                            <AppText variant="captionSm" color="secondary">
-                              {toPersianDigits(post.views)}
-                            </AppText>
-                          </View>
-                        </View>
-
-                        <AppText variant="captionSm" color="secondary">
-                          {post.readingTime} مطالعه
-                        </AppText>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-
-                {/* Bottom Spacer */}
-                <View style={{ height: 110 }} />
-              </View>
-            )}
-          </ScrollView>
-
-          {/* Floating Dark Capsule Bottom Pill Bar (Taller, lower, enhanced shadow) */}
+          {/* Floating Dark Capsule Bottom Pill Bar */}
           <View
             style={[
               styles.floatingDarkPillBar,
@@ -642,38 +516,6 @@ const styles = StyleSheet.create({
     flex: 1,
     position: "relative",
   },
-  topTabHeaderBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    zIndex: 20,
-  },
-  headerBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentedTabsContainer: {
-    flexDirection: "row-reverse",
-    borderRadius: 12,
-    padding: 3,
-    gap: 4,
-  },
-  segmentTabItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentTabItemActive: {
-    elevation: 2,
-  },
   // Community Tab Views
   communityFullTabContainer: {
     padding: 16,
@@ -693,7 +535,7 @@ const styles = StyleSheet.create({
   communityHeroAvatarWrap: {
     width: 52,
     height: 52,
-    borderRadius: 16,
+    borderRadius: 26,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -702,9 +544,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-around",
     paddingVertical: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "rgba(148, 163, 184, 0.15)",
+    backgroundColor: "rgba(0, 0, 0, 0.02)",
+    borderRadius: 14,
   },
   heroMiniStat: {
     alignItems: "center",
@@ -713,21 +554,18 @@ const styles = StyleSheet.create({
   heroMiniStatDivider: {
     width: 1,
     height: 24,
-    backgroundColor: "rgba(148, 163, 184, 0.2)",
+    backgroundColor: "rgba(0, 0, 0, 0.08)",
   },
-  filterChipsScroll: {
-    flexDirection: "row-reverse",
-    gap: 8,
-    paddingVertical: 2,
+  communityFilterRow: {
+    marginVertical: 4,
   },
-  filterChipItem: {
+  filterPill: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
-  },
-  communityPostsStack: {
-    gap: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
   fullPostCard: {
     borderRadius: 18,
@@ -735,35 +573,26 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
-  fullPostTopRow: {
+  fullPostHeaderRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  fullPostBadgeWrap: {
+  fullPostBadgeGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 6,
-  },
-  fullScientificPill: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#DCFCE7",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
   },
   fullPostTypeTag: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   fullPostTitle: {
-    lineHeight: 22,
+    lineHeight: 24,
   },
   pollOptionsContainer: {
-    gap: 6,
+    gap: 8,
     marginTop: 4,
   },
   pollOptionBar: {
@@ -771,7 +600,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
   },
@@ -779,41 +608,39 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 6,
     paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(148, 163, 184, 0.15)",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(0, 0, 0, 0.06)",
+    marginTop: 2,
   },
   interactionsLeftGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 12,
+    gap: 14,
   },
   interactionMiniPill: {
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 4,
   },
-  // Floating Dark Capsule Action Bar (Taller, lower, enhanced shadow)
+  // Floating Dark Pill Bar
   floatingDarkPillBar: {
     position: "absolute",
     left: 20,
     right: 20,
-    height: 60,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: "#1E293B",
     flexDirection: "row-reverse",
     alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#0F172A",
-    borderRadius: 30,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
+    justifyContent: "space-around",
+    paddingHorizontal: 12,
+    zIndex: 99,
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.48,
-    shadowRadius: 18,
-    elevation: 14,
-    zIndex: 30,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 10,
   },
   darkPillItem: {
     flex: 1,
@@ -825,8 +652,7 @@ const styles = StyleSheet.create({
   },
   darkPillDivider: {
     width: 1,
-    height: 26,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    marginHorizontal: 4,
+    height: 24,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
   },
 });
