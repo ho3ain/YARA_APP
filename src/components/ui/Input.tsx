@@ -86,7 +86,15 @@ export function Input({
         <AppText
           variant="labelLg"
           color={isDisabled ? "disabled" : "primary"}
-          style={labelStyle ? [{ marginBottom: theme.spacing[8] }, labelStyle] : { marginBottom: theme.spacing[8] }}
+          style={[
+            {
+              marginBottom: theme.spacing[8],
+              textAlign: "right",
+              alignSelf: "flex-end",
+              width: "100%",
+            },
+            labelStyle,
+          ]}
         >
           {label}
         </AppText>

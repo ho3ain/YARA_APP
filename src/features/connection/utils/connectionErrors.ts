@@ -34,6 +34,9 @@ export function connectionErrorToMessage(err: unknown, fallback: string): string
         return "شما هم‌اکنون به این کاربر متصل هستید.";
       case "CANNOT_CONNECT_TO_SELF":
         return "امکان اتصال به حساب کاربری خودتان وجود ندارد.";
+      case "PRO_SUBSCRIPTION_REQUIRED":
+      case "PRO_NOT_ENTITLED":
+        return "برای افزودن بیش از یک همراه درمان، نیاز به ارتقا به اشتراک پرو دارید.";
       case "CONFLICT":
         return "این درخواست قبلاً پاسخ داده شده است.";
       case "FORBIDDEN":

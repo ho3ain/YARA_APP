@@ -25,6 +25,8 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { ProfileGroup } from "@/src/features/account/components/ProfileGroup";
 import { ProfileEntryRow } from "@/src/features/account/components/ProfileEntryRow";
+import { Dialog } from "@/src/components/ui/Dialog";
+import { useProStore } from "@/src/features/pro/state/proStore";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { navigationRef, Routes } from "@/src/navigation";
@@ -81,26 +83,25 @@ export function CareNetworkHomeScreen() {
   const { data, isLoading, isError, refetch } = useConnections();
   const connections = useMemo(() => data?.items ?? [], [data]);
 
+  const [proModalOpen, setProModalOpen] = React.useState(false);
+  const isPro = useProStore((s) => s.entitlement.status === "active");
+
   const patientId = selfPatient?.patient_id || activePerson?.id;
   const isPatient = accountInfo?.role === "patient";
-
-  // Real backend Care Tasks query for active/pending tasks
-  const { data: careTasksData } = useCareTasks(
-    {
-      patient_id: patientId,
-      status: "pending",
-      limit: 100,
-    },
-    !!patientId && isPatient,
-  );
-
-  const careTasks = useMemo(() => careTasksData?.items ?? [], [careTasksData]);
 
   // Derived metrics
   const activeConnections = useMemo(
     () => connections.filter((c) => c.status === "active"),
     [connections],
   );
+
+  const handlePressAddCaregiver = () => {
+    if (activeConnections.length >= 1 && !isPro) {
+      setProModalOpen(true);
+      return;
+    }
+    navigation.navigate(Routes.CareNetwork.Permissions);
+  };
 
   const pendingConnections = useMemo(
     () => connections.filter((c) => c.status === "pending"),
@@ -263,7 +264,7 @@ export function CareNetworkHomeScreen() {
                 {isPatient ? (
                   <Pressable
                     style={styles.addAvatarCard}
-                    onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
+                    onPress={handlePressAddCaregiver}
                     accessibilityRole="button"
                     accessibilityLabel="افزودن مراقب جدید"
                   >
@@ -345,7 +346,7 @@ export function CareNetworkHomeScreen() {
                   actionLabel={isPatient ? "ارسال دعوت" : "ثبت کد"}
                   onPress={() =>
                     isPatient
-                      ? navigation.navigate(Routes.CareNetwork.Permissions)
+                      ? handlePressAddCaregiver()
                       : navigation.navigate(Routes.CareNetwork.EnterCode)
                   }
                 />
@@ -508,7 +509,7 @@ export function CareNetworkHomeScreen() {
               />
               <Button
                 title="دعوت از دیگران"
-                onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
+                onPress={handlePressAddCaregiver}
                 fullWidth
                 size="lg"
                 leftIcon="UserPlus"
@@ -525,6 +526,29 @@ export function CareNetworkHomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      <Dialog
+        visible={proModalOpen}
+        title="افزودن بیش از یک همراه (ویژه کاربران پرو)"
+        description="در نسخه رایگان می‌توانید ۱ همراه فعال داشته باشید. برای افزودن همراهان بیشتر و مدیریت همزمان شبکه مراقبت، اشتراک پرو یارا را فعال کنید."
+        primaryAction={{
+          label: "مشاهده و ارتقا به نسخه پرو",
+          onPress: () => {
+            setProModalOpen(false);
+            try {
+              (navigationRef as any).navigate(Routes.Tabs.Profile, {
+                screen: Routes.Pro.Landing,
+              });
+            } catch {
+              // Safe fallback
+            }
+          },
+        }}
+        secondaryAction={{
+          label: "انصراف",
+          onPress: () => setProModalOpen(false),
+        }}
+      />
     </Screen>
   );
 }

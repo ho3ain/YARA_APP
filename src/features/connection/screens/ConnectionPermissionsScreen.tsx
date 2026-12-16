@@ -2,12 +2,11 @@
  * ConnectionPermissionsScreen — 4-Step Care Network Invitation Flow (Step 1 & Step 2).
  *
  * Refined and polished with:
- * 1. Centered step title with Left-to-Right (LTR) 3-step WizardProgressBar.
- * 2. Standard Input for "نام مستعار" with label positioned directly above the box.
- * 3. Horizontal single-row relationship selector with label on the right and selected value / "انتخاب کنید (اختیاری)" on the left (opposite the label, borderless, no background).
- * 4. YARA standard Bottom Sheet popup for role selection with meaningful icons, custom role typing, and confirm action.
- * 5. Shortened borderless transparency note placed at the bottom directly above the "ادامه" button.
- * 6. Pinned bottom "ادامه" action button with safe area insets.
+ * 1. 60fps buttery-smooth carousel slide transition between Step 1 and Step 2 (zero reload/flicker).
+ * 2. Strictly right-aligned label for "نام مستعار" in Step 1.
+ * 3. Step 2: Validity duration box placed at the top of permissions with NO icon, NO subtitle, and centered title.
+ * 4. Smooth accordion expand/collapse animations for permissions.
+ * 5. Pinned bottom footers with safe area insets.
  */
 
 import { useNavigation } from "@react-navigation/native";
@@ -15,10 +14,12 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
 import {
   Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Toast from "react-native-toast-message";
@@ -84,7 +85,8 @@ export function ConnectionPermissionsScreen() {
   const navigation = useNavigation<Nav>();
   const theme = useAppTheme();
   const insets = useSafeInsets();
-  const styles = makeStyles(theme);
+  const { width: screenWidth } = useWindowDimensions();
+  const styles = makeStyles(theme, screenWidth);
 
   const createRequest = useCreateConnectionRequest();
   const setCompanionCustomization = useCompanionCustomizationStore(
@@ -94,38 +96,29 @@ export function ConnectionPermissionsScreen() {
   // Step 1: Who are you inviting | Step 2: Permissions
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Step transition animation
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  // Pure horizontal carousel slide translation (Zero unmount, 60fps hardware accelerated)
   const slideAnim = useRef(new Animated.Value(0)).current;
 
-  const animateTransition = (nextStep: 1 | 2) => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: nextStep === 2 ? -20 : 20,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setStep(nextStep);
-      slideAnim.setValue(nextStep === 2 ? 20 : -20);
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    });
+  const handleProceedToStep2 = () => {
+    haptics.selection();
+    setStep(2);
+    Animated.timing(slideAnim, {
+      toValue: -screenWidth,
+      duration: 280,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleBackToStep1 = () => {
+    haptics.selection();
+    setStep(1);
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 280,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+      useNativeDriver: true,
+    }).start();
   };
 
   // Step 1 state
@@ -189,25 +182,10 @@ export function ConnectionPermissionsScreen() {
     DEFAULT_CONNECTION_PERMISSIONS,
   );
   const [durationDays, setDurationDays] = useState<number>(90);
-  const [error, setError] = useState<string | null>(null);
-
-  const effectiveDisplayName = alias.trim() || selectedRole?.label || "همراه";
-
-  const handleProceedToStep2 = () => {
-    setError(null);
-    animateTransition(2);
-  };
-
-  const handleBackToStep1 = () => {
-    setError(null);
-    animateTransition(1);
-  };
 
   const handleCreate = async () => {
-    setError(null);
     if (permissions.length === 0) {
       const msg = "حداقل یک دسترسی باید انتخاب شود";
-      setError(msg);
       Toast.show({
         type: "error",
         text1: msg,
@@ -241,7 +219,6 @@ export function ConnectionPermissionsScreen() {
         err,
         "خطا در ایجاد درخواست اتصال. لطفاً دوباره تلاش کنید.",
       );
-      setError(msg);
       Toast.show({
         type: "error",
         text1: msg,
@@ -270,18 +247,17 @@ export function ConnectionPermissionsScreen() {
         }}
       />
 
-      <Animated.View
-        style={[
-          styles.mainFlexContainer,
-          {
-            opacity: fadeAnim,
-            transform: [{ translateX: slideAnim }],
-          },
-        ]}
-      >
-        {step === 1 ? (
-          // ================= STEP 1: چه کسی را دعوت می‌کنید؟ =================
-          <View style={styles.stepContainer}>
+      <View style={styles.viewport}>
+        <Animated.View
+          style={[
+            styles.carouselTrack,
+            {
+              transform: [{ translateX: slideAnim }],
+            },
+          ]}
+        >
+          {/* ================= STEP 1: چه کسی را دعوت می‌کنید؟ ================= */}
+          <View style={styles.stepPage}>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
@@ -303,12 +279,13 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={24} />
 
-              {/* Alias input with label above the box */}
+              {/* Alias input with label strictly on the right */}
               <Input
                 label="نام مستعار"
                 placeholder="مثال: مادر، همسر، پرستار"
                 value={alias}
                 onChangeText={setAlias}
+                labelStyle={styles.rightAlignLabel}
               />
 
               <Spacer size={8} />
@@ -357,18 +334,15 @@ export function ConnectionPermissionsScreen() {
 
             {/* Pinned Bottom Footer with Shortened Notice + "ادامه" Button */}
             <View style={[styles.bottomFooter, { paddingBottom: bottomPadding + 8 }]}>
-              {/* Shortened Borderless Notice directly above the button */}
-              <View style={styles.singleLineNotice}>
-                <AppIcon name="Shield" size={15} color={theme.colors.action.primary} />
-                <AppText
-                  variant="captionSm"
-                  color="secondary"
-                  numberOfLines={1}
-                  style={styles.singleLineNoticeText}
-                >
-                  نسبت یا نام انتخابی دسترسی ایجاد نمی‌کند؛ دسترسی‌ها در مرحله بعد تعیین می‌شود.
-                </AppText>
-              </View>
+              {/* Shortened 1-line transparent notice */}
+              <AppText
+                variant="captionSm"
+                color="tertiary"
+                align="center"
+                style={styles.transparencyNotice}
+              >
+                شما در مرحله بعد دقیقاً مشخص می‌کنید این فرد به چه بخش‌هایی دسترسی داشته باشد.
+              </AppText>
 
               <Spacer size={12} />
 
@@ -377,12 +351,13 @@ export function ConnectionPermissionsScreen() {
                 onPress={handleProceedToStep2}
                 fullWidth
                 size="lg"
+                accessibilityLabel="رفتن به مرحله تعیین دسترسی‌ها"
               />
             </View>
           </View>
-        ) : (
-          // ================= STEP 2: چه دسترسی‌هایی می‌خواهید بدهید؟ =================
-          <View style={styles.stepContainer}>
+
+          {/* ================= STEP 2: تعیین دسترسی‌ها ================= */}
+          <View style={styles.stepPage}>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
@@ -441,7 +416,7 @@ export function ConnectionPermissionsScreen() {
 
               <Spacer size={16} />
 
-              {/* Borderless & Backgroundless Indented Guide with Distinctly Colored Icons & Faint Borders */}
+              {/* Guide section */}
               <View style={styles.guideContainer}>
                 {/* 1. View / مشاهده */}
                 <View style={styles.guideRow}>
@@ -493,46 +468,19 @@ export function ConnectionPermissionsScreen() {
                 </View>
               </View>
 
-              <Spacer size={24} />
+              <Spacer size={20} />
 
-              {/* Centered Heading Title with Top Margin */}
-              <AppText
-                variant="headingSm"
-                weight="bold"
-                color="primary"
-                align="center"
-                style={styles.centerTitle}
-              >
-                انتخاب دسترسی‌های مجاز
-              </AppText>
-
-              <Spacer size={14} />
-
-              <PermissionChecklist
-                selected={permissions}
-                onChange={setPermissions}
-                disabled={createRequest.isPending}
-              />
-
-              <Spacer size={24} />
-
-              {/* Modern Segmented Duration Card */}
+              {/* Modern Segmented Duration Card — Placed ABOVE permissions */}
               <View style={styles.durationSection}>
-                <View style={styles.durationHeaderRow}>
-                  <View style={styles.durationTitleGroup}>
-                    <View style={styles.durationIconBox}>
-                      <AppIcon name="Calendar" size={18} color={theme.colors.action.primary} />
-                    </View>
-                    <View style={styles.durationTitleTextGroup}>
-                      <AppText variant="headingSm" color="primary" style={styles.rightAlign}>
-                        مدت اعتبار این اتصال
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary" style={styles.rightAlign}>
-                        پس از پایان این بازه، دسترسی به‌طور خودکار قطع می‌شود.
-                      </AppText>
-                    </View>
-                  </View>
-                </View>
+                <AppText
+                  variant="headingSm"
+                  weight="bold"
+                  color="primary"
+                  align="center"
+                  style={styles.centerTitle}
+                >
+                  مدت اعتبار این اتصال
+                </AppText>
 
                 <Spacer size={14} />
 
@@ -582,6 +530,27 @@ export function ConnectionPermissionsScreen() {
               </View>
 
               <Spacer size={24} />
+
+              {/* Centered Permissions Heading */}
+              <AppText
+                variant="headingSm"
+                weight="bold"
+                color="primary"
+                align="center"
+                style={styles.centerTitle}
+              >
+                انتخاب دسترسی‌های مجاز
+              </AppText>
+
+              <Spacer size={14} />
+
+              <PermissionChecklist
+                selected={permissions}
+                onChange={setPermissions}
+                disabled={createRequest.isPending}
+              />
+
+              <Spacer size={24} />
             </ScrollView>
 
             {/* Pinned Bottom Footer with Revocation Notice + Action Button */}
@@ -608,22 +577,18 @@ export function ConnectionPermissionsScreen() {
                 disabled={createRequest.isPending || permissions.length === 0}
                 fullWidth
                 size="lg"
+                accessibilityLabel="صدور نهایی کد ۶ رقمی و دعوت‌نامه"
               />
             </View>
           </View>
-        )}
-      </Animated.View>
+        </Animated.View>
+      </View>
 
-      {/* YARA Standard Sheet for Role / Relationship Selection */}
+      {/* Role Selection Sheet */}
       <Sheet
         visible={isRoleSheetVisible}
         onClose={() => setIsRoleSheetVisible(false)}
-        title="انتخاب نسبت یا نقش"
-        titleAlign="center"
-        showCloseButton={false}
-        showGrabber
-        scrollable
-        maxHeight="expanded"
+        title="نسبت یا نقش همراه را انتخاب کنید"
         footer={
           <View style={styles.sheetFooterContainer}>
             <Button
@@ -724,12 +689,20 @@ export function ConnectionPermissionsScreen() {
   );
 }
 
-const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
+const makeStyles = (theme: ReturnType<typeof useAppTheme>, screenWidth: number) =>
   StyleSheet.create({
-    mainFlexContainer: {
+    viewport: {
       flex: 1,
+      overflow: "hidden",
+      width: "100%",
     },
-    stepContainer: {
+    carouselTrack: {
+      flex: 1,
+      flexDirection: "row",
+      width: screenWidth * 2,
+    },
+    stepPage: {
+      width: screenWidth,
       flex: 1,
     },
     scrollContent: {
@@ -748,17 +721,22 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     rightAlign: {
       textAlign: "right",
-      width: "100%",
     },
     rightAlignText: {
       textAlign: "right",
+      flex: 1,
+    },
+    rightAlignLabel: {
+      textAlign: "right",
+      alignSelf: "flex-end",
+      width: "100%",
     },
     roleRowContainer: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingVertical: theme.spacing.sm,
-      minHeight: 44,
+      paddingHorizontal: 2,
     },
     textOnlyTrigger: {
       flexDirection: "row",
@@ -767,127 +745,37 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingVertical: 4,
     },
     selectedRoleDisplay: {
-      flexDirection: "row-reverse",
+      flexDirection: "row",
       alignItems: "center",
       gap: 6,
     },
-    singleLineNotice: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 8,
+    transparencyNotice: {
+      textAlign: "center",
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: 8,
-      backgroundColor: theme.colors.background.secondary,
-      borderRadius: theme.radius.md,
-    },
-    singleLineNoticeText: {
-      flex: 1,
-      textAlign: "right",
+      lineHeight: 20,
     },
     bottomFooter: {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.sm,
       backgroundColor: theme.colors.background.primary,
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,
-    },
-    sheetContent: {
-      paddingVertical: theme.spacing.xs,
-      gap: theme.spacing.sm,
-    },
-    sheetOptionRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 14,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.secondary,
-    },
-    sheetOptionRowSelected: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
-    },
-    sheetOptionRight: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 12,
-      flex: 1,
-    },
-    sheetCheckmarkCircle: {
-      width: 20,
-      height: 20,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sheetOptionIconBox: {
-      width: 32,
-      height: 32,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.surface,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sheetOptionIconBoxActive: {
-      backgroundColor: "#FFFFFF",
-    },
-    sheetOptionLabel: {
-      textAlign: "right",
-      flex: 1,
-    },
-    customInputContainer: {
-      marginTop: theme.spacing.xs,
-      marginBottom: theme.spacing.sm,
-    },
-    customTextInput: {
-      height: 48,
-      borderWidth: 1.5,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: 14,
-      fontSize: 14,
-      backgroundColor: theme.colors.background.surface,
-    },
-    charCounterRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "flex-start",
-      paddingTop: 4,
-      paddingHorizontal: 4,
-    },
-    sheetFooterContainer: {
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.md,
     },
     companionSummaryCard: {
       padding: theme.spacing.md,
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
     summaryRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
-    editStepBtn: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 5,
-      borderRadius: theme.radius.sm,
-      backgroundColor: theme.colors.action.primarySoft,
-    },
     summaryIdentity: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 12,
-    },
-    summaryTextCol: {
-      alignItems: "flex-end",
+      flex: 1,
     },
     summaryAvatar: {
       width: 44,
@@ -896,80 +784,143 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+    },
+    summaryTextCol: {
+      alignItems: "flex-end",
+    },
+    editStepBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      backgroundColor: theme.colors.action.primarySoft,
+      borderRadius: theme.radius.md,
     },
     guideContainer: {
-      gap: 12,
-      paddingVertical: theme.spacing.md,
-      marginVertical: theme.spacing.xs,
-      paddingRight: theme.spacing.md,
-      paddingLeft: theme.spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
-      borderBottomColor: theme.colors.border.secondary,
+      paddingVertical: 18,
+      paddingHorizontal: 12,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      gap: 14,
     },
     guideRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 12,
+      gap: 14,
+      paddingRight: 6,
     },
     guideTextCol: {
       flex: 1,
     },
     durationSection: {
+      padding: theme.spacing.md,
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
-    durationHeaderRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    durationTitleGroup: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-      flex: 1,
-    },
-    durationIconBox: {
-      width: 36,
-      height: 36,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.action.primarySoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    durationTitleTextGroup: {
-      flex: 1,
-      alignItems: "flex-end",
-    },
     durationSegmentedRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.sm,
+      gap: 10,
+      width: "100%",
     },
     durationCard: {
       flex: 1,
       paddingVertical: 12,
-      paddingHorizontal: 4,
+      paddingHorizontal: 6,
       borderRadius: theme.radius.md,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.secondary,
+      backgroundColor: theme.colors.background.surface,
       alignItems: "center",
       justifyContent: "center",
+      minHeight: 52,
     },
     durationCardActive: {
-      backgroundColor: theme.colors.action.primarySoft,
       borderColor: theme.colors.action.primary,
-      borderWidth: 1.5,
+      backgroundColor: theme.colors.action.primarySoft,
     },
     durationSublabel: {
       marginTop: 2,
+      fontSize: 11,
+    },
+    singleLineNotice: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingHorizontal: theme.spacing.sm,
+    },
+    singleLineNoticeText: {
+      textAlign: "right",
+      flex: 1,
+      lineHeight: 18,
+    },
+    sheetContent: {
+      paddingVertical: theme.spacing.sm,
+      gap: 8,
+    },
+    sheetOptionRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.background.secondary,
+    },
+    sheetOptionRowSelected: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
+    },
+    sheetOptionRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+    },
+    sheetOptionIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.background.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sheetOptionIconBoxActive: {
+      backgroundColor: theme.colors.action.primarySoft,
+    },
+    sheetOptionLabel: {
+      textAlign: "right",
+    },
+    sheetCheckmarkCircle: {
+      width: 22,
+      height: 22,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.action.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    customInputContainer: {
+      marginTop: 8,
+      paddingHorizontal: 4,
+    },
+    customTextInput: {
+      borderWidth: 1.5,
+      borderRadius: theme.radius.md,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      fontSize: 14,
+    },
+    charCounterRow: {
+      flexDirection: "row",
+      justifyContent: "flex-start",
+      marginTop: 4,
+      paddingHorizontal: 4,
+    },
+    sheetFooterContainer: {
+      paddingTop: theme.spacing.md,
     },
   });
