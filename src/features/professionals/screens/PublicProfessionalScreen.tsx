@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -32,7 +33,6 @@ import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Sheet } from "@/src/components/ui/Sheet";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
@@ -188,7 +188,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
-  const [activePostMenu, setActivePostMenu] = useState<any | null>(null);
+  const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
 
   const [likesState, setLikesState] = useState<Record<string, { liked: boolean; count: number }>>({
     "full-1": { liked: true, count: 91 },
@@ -265,7 +265,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 
   const handleCopyLink = (post: any) => {
     haptics.selection();
-    setActivePostMenu(null);
+    setOpenMenuPostId(null);
     Toast.show({
       type: "success",
       text1: "لینک مطلب در حافظه کپی شد",
@@ -274,7 +274,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   };
 
   const handleAskDoctorAboutPost = (post: any) => {
-    setActivePostMenu(null);
+    setOpenMenuPostId(null);
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.NewCase,
       params: {
@@ -284,7 +284,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   };
 
   const handleReportPost = () => {
-    setActivePostMenu(null);
+    setOpenMenuPostId(null);
     haptics.selection();
     Toast.show({
       type: "info",
@@ -534,24 +534,29 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           const currentLike = likesState[post.id] || { liked: false, count: post.likes };
           const isBookmarked = Boolean(bookmarksState[post.id]);
           const relativeTime = formatPersianRelativeTime(post.publishedAt);
+          const isMenuOpen = openMenuPostId === post.id;
 
           return (
             <Pressable
               key={post.id}
-              onPress={() => handleOpenCommunity(post.id)}
+              onPress={() => {
+                if (openMenuPostId) setOpenMenuPostId(null);
+                else handleOpenCommunity(post.id);
+              }}
               style={({ pressed }) => [
                 styles.twitterCard,
                 {
                   backgroundColor: theme.colors.background.surface,
                   borderColor: theme.colors.border.secondary,
                   ...theme.shadows.xs,
+                  zIndex: isMenuOpen ? 100 : 1,
                 },
-                pressed && { opacity: 0.96 },
+                pressed && { opacity: 0.98 },
               ]}
               accessibilityRole="button"
               accessibilityLabel={`پست ${post.authorName}: ${post.title}`}
             >
-              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, Three-Dots Menu */}
+              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, Dropdown Trigger */}
               <View style={styles.twitterHeaderRow}>
                 <View style={styles.twitterAuthorGroup}>
                   {/* Twitter Blue/Brand Avatar */}
@@ -586,20 +591,153 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                   </View>
                 </View>
 
-                {/* More Options (Three Dots) Triggering Action Sheet */}
-                <Pressable
-                  hitSlop={10}
-                  onPress={() => setActivePostMenu(post)}
-                  style={styles.moreOptionsBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="گزینه‌های مطلب"
-                >
-                  <AppIcon
-                    name="MoreHorizontal"
-                    size={20}
-                    color={theme.colors.text.secondary}
-                  />
-                </Pressable>
+                {/* More Options Container with Minimalist Inline Dropdown matching dropdown.webp */}
+                <View style={styles.moreOptionsContainer}>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => setOpenMenuPostId(isMenuOpen ? null : post.id)}
+                    style={({ pressed }) => [
+                      styles.moreOptionsBtn,
+                      (isMenuOpen || pressed) && {
+                        backgroundColor: theme.colors.background.tinted,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="گزینه‌های مطلب"
+                  >
+                    <AppIcon
+                      name="MoreHorizontal"
+                      size={20}
+                      color={isMenuOpen ? theme.colors.action.primary : theme.colors.text.secondary}
+                    />
+                  </Pressable>
+
+                  {/* Clean Dropdown Card (matching dropdown.webp screenshot: single-line, minimalist, RTL) */}
+                  {isMenuOpen ? (
+                    <Animated.View
+                      entering={FadeIn.duration(140)}
+                      style={[
+                        styles.dropdownMenuCard,
+                        {
+                          backgroundColor: theme.colors.background.surface,
+                          borderColor: theme.colors.border.secondary,
+                          ...theme.shadows.md,
+                        },
+                      ]}
+                    >
+                      {/* ۱. کپی پیوند مطلب */}
+                      <Pressable
+                        onPress={() => handleCopyLink(post)}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="کپی پیوند مطلب"
+                      >
+                        <AppIcon name="Link2" size={16} color={theme.colors.action.primary} />
+                        <AppText variant="bodySm" weight="medium" color="primary">
+                          کپی پیوند مطلب
+                        </AppText>
+                      </Pressable>
+
+                      {/* ۲. اشتراک‌گذاری */}
+                      <Pressable
+                        onPress={() => {
+                          setOpenMenuPostId(null);
+                          handleSharePost(post);
+                        }}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="اشتراک‌گذاری"
+                      >
+                        <AppIcon name="Share2" size={16} color={theme.colors.action.primary} />
+                        <AppText variant="bodySm" weight="medium" color="primary">
+                          اشتراک‌گذاری
+                        </AppText>
+                      </Pressable>
+
+                      {/* ۳. ذخیره در نشان‌ها */}
+                      <Pressable
+                        onPress={() => {
+                          toggleBookmark(post.id);
+                          setOpenMenuPostId(null);
+                        }}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={isBookmarked ? "حذف از نشان‌شده‌ها" : "ذخیره در نشان‌شده‌ها"}
+                      >
+                        <AppIcon
+                          name={isBookmarked ? "BookmarkCheck" : "Bookmark"}
+                          size={16}
+                          color={isBookmarked ? theme.colors.action.primary : theme.colors.text.secondary}
+                        />
+                        <AppText variant="bodySm" weight="medium" color="primary">
+                          {isBookmarked ? "حذف از نشان‌شده‌ها" : "ذخیره در نشان‌شده‌ها"}
+                        </AppText>
+                      </Pressable>
+
+                      {/* ۴. طرح سؤال تخصصی از پزشک */}
+                      <Pressable
+                        onPress={() => handleAskDoctorAboutPost(post)}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="طرح سؤال تخصصی از پزشک"
+                      >
+                        <AppIcon name="MessagesSquare" size={16} color={theme.colors.action.primary} />
+                        <AppText variant="bodySm" weight="medium" color="primary">
+                          طرح سؤال تخصصی از پزشک
+                        </AppText>
+                      </Pressable>
+
+                      {/* ۵. دریافت نوبت ویزیت */}
+                      <Pressable
+                        onPress={() => {
+                          setOpenMenuPostId(null);
+                          handleBookAppointment();
+                        }}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: theme.colors.background.tinted },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="دریافت نوبت ویزیت"
+                      >
+                        <AppIcon name="CalendarClock" size={16} color={theme.colors.action.primary} />
+                        <AppText variant="bodySm" weight="medium" color="primary">
+                          دریافت نوبت ویزیت
+                        </AppText>
+                      </Pressable>
+
+                      <View style={[styles.dropdownDivider, { backgroundColor: theme.colors.border.secondary }]} />
+
+                      {/* ۶. گزارش محتوا */}
+                      <Pressable
+                        onPress={() => handleReportPost()}
+                        style={({ pressed }) => [
+                          styles.dropdownItemRow,
+                          pressed && { backgroundColor: "#FEE2E2" },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="گزارش محتوا"
+                      >
+                        <AppIcon name="ShieldAlert" size={16} color="#EF4444" />
+                        <AppText variant="bodySm" weight="medium" color="error">
+                          گزارش محتوا
+                        </AppText>
+                      </Pressable>
+                    </Animated.View>
+                  ) : null}
+                </View>
               </View>
 
               {/* Tweet Body / Text with Highlighted Hashtags */}
@@ -707,186 +845,6 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 
       {/* Bottom Spacer */}
       <View style={{ height: 110 }} />
-
-      {/* Production-Grade Three-Dots Action Sheet for Posts */}
-      <Sheet
-        visible={Boolean(activePostMenu)}
-        onClose={() => setActivePostMenu(null)}
-        title="گزینه‌های مطلب"
-      >
-        {activePostMenu && (
-          <View style={styles.sheetActionsStack}>
-            {/* Copy Link */}
-            <Pressable
-              onPress={() => handleCopyLink(activePostMenu)}
-              style={styles.sheetActionRow}
-              accessibilityRole="button"
-              accessibilityLabel="کپی لینک مطلب"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: theme.colors.action.primaryFaint },
-                ]}
-              >
-                <AppIcon name="Link2" size={18} color={theme.colors.action.primary} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
-                  کپی پیوند مطلب
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  اشتراک‌گذاری آدرس مستقیم این پست
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Share */}
-            <Pressable
-              onPress={() => {
-                setActivePostMenu(null);
-                handleSharePost(activePostMenu);
-              }}
-              style={styles.sheetActionRow}
-              accessibilityRole="button"
-              accessibilityLabel="اشتراک‌گذاری مطلب"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: "#E0F2FE" },
-                ]}
-              >
-                <AppIcon name="Share2" size={18} color="#0284C7" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
-                  اشتراک‌گذاری در پیام‌رسان‌ها
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  ارسال متن و لینک برای دیگران
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Save / Bookmark Toggle */}
-            <Pressable
-              onPress={() => {
-                toggleBookmark(activePostMenu.id);
-                setActivePostMenu(null);
-              }}
-              style={styles.sheetActionRow}
-              accessibilityRole="button"
-              accessibilityLabel="نشان کردن مطلب"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: theme.colors.background.tinted },
-                ]}
-              >
-                <AppIcon
-                  name={bookmarksState[activePostMenu.id] ? "BookmarkCheck" : "Bookmark"}
-                  size={18}
-                  color={
-                    bookmarksState[activePostMenu.id]
-                      ? theme.colors.action.primary
-                      : theme.colors.text.secondary
-                  }
-                />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
-                  {bookmarksState[activePostMenu.id]
-                    ? "حذف از نشان‌شده‌ها"
-                    : "ذخیره در نشان‌شده‌ها"}
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  دسترسی سریع از صفحه پروفایل و نشان‌ها
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Ask Doctor About This Post */}
-            <Pressable
-              onPress={() => handleAskDoctorAboutPost(activePostMenu)}
-              style={styles.sheetActionRow}
-              accessibilityRole="button"
-              accessibilityLabel="طرح سوال از پزشک درباره این موضوع"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: "#FEF3C7" },
-                ]}
-              >
-                <AppIcon name="MessagesSquare" size={18} color="#D97706" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
-                  طرح سؤال تخصصی از پزشک
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  مشاوره آنلاین مستقیم در رابطه با این موضوع
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Book Appointment */}
-            <Pressable
-              onPress={() => {
-                setActivePostMenu(null);
-                handleBookAppointment();
-              }}
-              style={styles.sheetActionRow}
-              accessibilityRole="button"
-              accessibilityLabel="دریافت نوبت از این پزشک"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: "#DCFCE7" },
-                ]}
-              >
-                <AppIcon name="CalendarClock" size={18} color="#10B981" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
-                  دریافت نوبت ویزیت
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  رزرو اولین نوبت خالی پزشک
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Report Content */}
-            <Pressable
-              onPress={handleReportPost}
-              style={[styles.sheetActionRow, { borderBottomWidth: 0 }]}
-              accessibilityRole="button"
-              accessibilityLabel="گزارش ادعای غیرپزشکی یا نامناسب"
-            >
-              <View
-                style={[
-                  styles.sheetActionIconBox,
-                  { backgroundColor: "#FEE2E2" },
-                ]}
-              >
-                <AppIcon name="ShieldAlert" size={18} color="#EF4444" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="bodyMd" weight="bold" color="error" align="right">
-                  گزارش محتوا به نظارت بالینی
-                </AppText>
-                <AppText variant="captionSm" color="secondary" align="right">
-                  بررسی عدم انطباق علمی یا ادعای نادرست
-                </AppText>
-              </View>
-            </Pressable>
-          </View>
-        )}
-      </Sheet>
     </View>
   ) : null;
 
@@ -917,6 +875,14 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </View>
       ) : query.data ? (
         <View style={styles.screenContainer}>
+          {/* Global backdrop when dropdown is open */}
+          {openMenuPostId !== null && (
+            <Pressable
+              style={styles.dropdownGlobalBackdrop}
+              onPress={() => setOpenMenuPostId(null)}
+            />
+          )}
+
           <ScrollView
             style={styles.scrollView}
             contentContainerStyle={styles.scrollContentContainer}
@@ -1017,6 +983,10 @@ const styles = StyleSheet.create({
   scrollContentContainer: {
     flexGrow: 1,
   },
+  dropdownGlobalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 90,
+  },
   // Community Tab Views
   communityFullTabContainer: {
     padding: 16,
@@ -1074,6 +1044,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
     gap: 8,
+    position: "relative",
   },
   twitterHeaderRow: {
     flexDirection: "row-reverse",
@@ -1105,8 +1076,37 @@ const styles = StyleSheet.create({
   handleText: {
     direction: "ltr",
   },
+  moreOptionsContainer: {
+    position: "relative",
+  },
   moreOptionsBtn: {
-    padding: 4,
+    padding: 6,
+    borderRadius: 16,
+  },
+  // Inline Dropdown matching dropdown.webp screenshot (RTL, single line, no subtitles, no colored box)
+  dropdownMenuCard: {
+    position: "absolute",
+    top: 36,
+    left: 0,
+    minWidth: 195,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    zIndex: 100,
+  },
+  dropdownItemRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  dropdownDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 3,
+    marginHorizontal: 8,
   },
   twitterActionsRow: {
     flexDirection: "row-reverse",
@@ -1135,27 +1135,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-  },
-  // Sheet Actions Stack
-  sheetActionsStack: {
-    paddingVertical: 8,
-    gap: 4,
-  },
-  sheetActionRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(0, 0, 0, 0.06)",
-  },
-  sheetActionIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
   },
   // Floating Dark Pill Bar
   floatingDarkPillBar: {
