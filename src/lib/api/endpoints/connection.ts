@@ -58,10 +58,25 @@ export const connectionApi = {
       )
       .then((r) => r.data),
 
+  /** GET /connection-requests */
+  listRequests: (params?: { status?: string }) =>
+    apiClient
+      .get<ConnectionRequestResponse[]>(CONNECTION_REQUEST_PREFIX, { params })
+      .then((r) => r.data),
+
   /** GET /connection-requests/{id} */
   getRequest: (id: string) =>
     apiClient
       .get<ConnectionRequestResponse>(`${CONNECTION_REQUEST_PREFIX}/${id}`)
+      .then((r) => r.data),
+
+  /** PATCH /connection-requests/{id}/permissions */
+  updateRequestPermissions: (id: string, requested_permissions: string[]) =>
+    apiClient
+      .patch<ConnectionRequestResponse>(
+        `${CONNECTION_REQUEST_PREFIX}/${id}/permissions`,
+        { requested_permissions },
+      )
       .then((r) => r.data),
 
   /** GET /connection-requests/lookup */

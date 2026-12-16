@@ -33,7 +33,7 @@ import { navigationRef, Routes } from "@/src/navigation";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { toPersianDigits } from "@/src/utils/digits";
-import { useConnections } from "../hooks/useConnections";
+import { useConnections, useConnectionRequests } from "../hooks/useConnections";
 import { useCareTasks } from "../hooks/useCareTasks";
 import { ConnectionListItem } from "../components/ConnectionListItem";
 import { useCompanionCustomizationStore } from "../state/useCompanionCustomizationStore";
@@ -82,6 +82,12 @@ export function CareNetworkHomeScreen() {
 
   const { data, isLoading, isError, refetch } = useConnections();
   const connections = useMemo(() => data?.items ?? [], [data]);
+
+  const { data: requestsData } = useConnectionRequests();
+  const pendingRequests = useMemo(
+    () => (requestsData ?? []).filter((r) => r.status === "pending"),
+    [requestsData],
+  );
 
   const [proModalOpen, setProModalOpen] = React.useState(false);
   const isPro = useProStore((s) => s.entitlement.status === "active");
@@ -141,6 +147,8 @@ export function CareNetworkHomeScreen() {
       ),
     [connections, nearExpiryConnections, expiredConnections],
   );
+
+  const hasActionItems = actionRequiredConnections.length > 0 || pendingRequests.length > 0;
 
   // Health triage items
   const unassignedTasks = useMemo(
@@ -342,7 +350,7 @@ export function CareNetworkHomeScreen() {
                 {/* Metric 2: Pending Invitations */}
                 <MetricCell
                   title="دعوت‌های در انتظار"
-                  value={pendingConnections.length}
+                  value={pendingConnections.length + pendingRequests.length}
                   actionLabel={isPatient ? "ارسال دعوت" : "ثبت کد"}
                   onPress={() =>
                     isPatient
@@ -423,13 +431,55 @@ export function CareNetworkHomeScreen() {
             {/* SECTION 4: Conditional Invitations & Requests Section          */}
             {/* Surfaced ONLY when actionable requests require user attention. */}
             {/* ============================================================== */}
-            {actionRequiredConnections.length > 0 ? (
+            {hasActionItems ? (
               <>
                 <Spacer size={20} />
                 <View style={styles.sectionBlock}>
                   <SectionTitle>دعوت‌ها و درخواست‌های نیازمند اقدام</SectionTitle>
 
                   <View style={styles.connectionsListContainer}>
+                    {pendingRequests.map((req, idx) => (
+                      <Pressable
+                        key={req.id}
+                        style={({ pressed }) => [
+                          styles.requestRow,
+                          pressed && styles.requestRowPressed,
+                          (idx < pendingRequests.length - 1 || actionRequiredConnections.length > 0) &&
+                            styles.requestDivider,
+                        ]}
+                        onPress={() =>
+                          navigation.navigate(Routes.CareNetwork.Code, {
+                            connectionRequestId: req.id,
+                            code: req.code ?? "",
+                            qrRef: req.qr_ref ?? "",
+                            expiresAt: req.expires_at,
+                          })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel="کد اتصال همراه در انتظار"
+                      >
+                        <View style={styles.requestIconBox}>
+                          <AppIcon name="QrCode" size={22} color={theme.colors.action.primaryDark} />
+                        </View>
+                        <View style={styles.requestTextCol}>
+                          <View style={styles.requestTitleRow}>
+                            <AppText variant="headingSm" style={{ color: theme.colors.text.primary }}>
+                              کد اتصال همراه در انتظار
+                            </AppText>
+                            <View style={styles.pendingBadge}>
+                              <AppText variant="captionSm" style={styles.pendingBadgeText}>
+                                فعال
+                              </AppText>
+                            </View>
+                          </View>
+                          <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
+                            {toPersianDigits(String(req.requested_permissions.length))} دسترسی انتخاب شده • لمس برای نمایش کد و بارکد
+                          </AppText>
+                        </View>
+                        <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.tertiary} />
+                      </Pressable>
+                    ))}
+
                     {actionRequiredConnections.map((conn, idx) => (
                       <ConnectionListItem
                         key={conn.id}
@@ -777,6 +827,49 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       borderWidth: theme.borders.thin,
       borderColor: theme.colors.border.secondary,
       overflow: "hidden",
+    },
+
+    requestRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      paddingVertical: theme.spacing[12],
+      paddingHorizontal: theme.spacing[16],
+      backgroundColor: theme.colors.background.surface,
+    },
+    requestRowPressed: {
+      backgroundColor: theme.colors.action.primaryFaint,
+    },
+    requestDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+    },
+    requestIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: theme.spacing.sm,
+    },
+    requestTextCol: {
+      flex: 1,
+      alignItems: "flex-end",
+    },
+    requestTitleRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    pendingBadge: {
+      backgroundColor: theme.colors.status.successSoft,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: theme.radius.xs,
+    },
+    pendingBadgeText: {
+      color: theme.colors.status.success,
+      fontWeight: "700",
     },
 
     bottomActions: {

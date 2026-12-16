@@ -55,7 +55,11 @@ export function ConnectionCodeScreen() {
   const styles = makeStyles(theme);
   const queryClient = useQueryClient();
 
-  const { connectionRequestId, code, qrRef, expiresAt, alias, relationship } = route.params;
+  const { connectionRequestId, code: initialCode, qrRef: initialQrRef, expiresAt: initialExpiresAt, alias, relationship } = route.params;
+
+  const [displayCode, setDisplayCode] = useState(initialCode ?? "");
+  const [displayQrRef, setDisplayQrRef] = useState(initialQrRef ?? "");
+  const [displayExpiresAt, setDisplayExpiresAt] = useState(initialExpiresAt ?? "");
 
   const regenerate = useRegenerateConnectionRequest();
   const revoke = useRevokeConnectionRequest();
@@ -69,6 +73,21 @@ export function ConnectionCodeScreen() {
   const listInvalidated = useRef(false);
 
   useEffect(() => {
+    if (!displayCode && connectionRequestId) {
+      regenerate
+        .mutateAsync(connectionRequestId)
+        .then((newReq) => {
+          setDisplayCode(newReq.code);
+          setDisplayQrRef(newReq.qr_ref);
+          setDisplayExpiresAt(newReq.expires_at);
+        })
+        .catch(() => {
+          // If already settled, requestQuery handles it
+        });
+    }
+  }, [displayCode, connectionRequestId]);
+
+  useEffect(() => {
     if (requestStatus === "pending") return;
     if (!listInvalidated.current) {
       listInvalidated.current = true;
@@ -79,7 +98,7 @@ export function ConnectionCodeScreen() {
   const handleCopyCode = async () => {
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code);
+        await navigator.clipboard.writeText(displayCode);
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
@@ -97,7 +116,7 @@ export function ConnectionCodeScreen() {
         `سلام ${companionTitle}!`,
         "دعوت‌نامه اتصال به شبکه مراقبت سلامت در سامانه یارا:",
         "",
-        `کد ۶ رقمی اتصال شما: ${code}`,
+        `کد ۶ رقمی اتصال شما: ${displayCode}`,
         "مدت اعتبار این کد: ۱۰ دقیقه",
         "",
         "راهنمای گام‌به‌گام اتصال:",
@@ -312,7 +331,7 @@ export function ConnectionCodeScreen() {
         <Spacer size={16} />
 
         {/* Live Countdown */}
-        <CountdownTimer expiresAt={expiresAt} />
+        <CountdownTimer expiresAt={displayExpiresAt} />
 
         <Spacer size={20} />
 
@@ -322,7 +341,7 @@ export function ConnectionCodeScreen() {
             کد ۶ رقمی اتصال
           </AppText>
           <Spacer size={12} />
-          <CodeDisplay code={code} size="lg" />
+          <CodeDisplay code={displayCode} size="lg" />
           <Spacer size={16} />
 
           {/* Copy Button & Feedback */}
@@ -346,7 +365,7 @@ export function ConnectionCodeScreen() {
             یا اسکن بارکد تصویری (QR)
           </AppText>
           <Spacer size={12} />
-          <QRCodeView value={qrRef} size={190} />
+          <QRCodeView value={displayQrRef} size={190} />
           <Spacer size={8} />
           <AppText variant="captionSm" color="tertiary" align="center">
             همراه شما می‌تواند با دوربین داخل برنامه یارا این بارکد را اسکن کند.

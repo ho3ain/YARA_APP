@@ -107,6 +107,30 @@ export function useRejectConnection() {
   });
 }
 
+export function useConnectionRequests(params?: { status?: string }) {
+  return useQuery<ConnectionRequestResponse[]>({
+    queryKey: ["connection-request", "list", params],
+    queryFn: () => connectionApi.listRequests(params),
+  });
+}
+
+export function useUpdateRequestPermissions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      requestedPermissions,
+    }: {
+      id: string;
+      requestedPermissions: string[];
+    }) => connectionApi.updateRequestPermissions(id, requestedPermissions),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["connection-request", vars.id] });
+      qc.invalidateQueries({ queryKey: ["connection-request", "list"] });
+    },
+  });
+}
+
 // ============== Connection ==============
 export function useConnections(params?: { type?: string; status?: string }) {
   return useQuery<ConnectionListResponse>({

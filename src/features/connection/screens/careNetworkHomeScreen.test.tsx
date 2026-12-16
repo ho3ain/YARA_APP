@@ -46,6 +46,8 @@ jest.mock("@react-navigation/native", () => ({
 jest.mock("@/src/lib/api/endpoints", () => ({
   connectionApi: {
     list: (params?: { type?: string; status?: string }) => mockList(params),
+    listRequests: jest.fn().mockResolvedValue([]),
+    updateRequestPermissions: jest.fn(),
     get: jest.fn(),
     createRequest: jest.fn(),
     getRequest: jest.fn(),
