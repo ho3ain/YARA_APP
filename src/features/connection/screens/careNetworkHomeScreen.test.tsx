@@ -385,10 +385,10 @@ describe("CareNetworkHomeScreen", () => {
     renderHome();
 
     await waitFor(() =>
-      expect(screen.getByText("مدیریت دعوت‌ها و کدها")).toBeTruthy(),
+      expect(screen.getByText("مدیریت دعوت‌ها")).toBeTruthy(),
     );
 
-    fireEvent.press(screen.getByText("مدیریت دعوت‌ها و کدها"));
+    fireEvent.press(screen.getByText("مدیریت دعوت‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.CareNetwork.ManageRequests);
   });
 });

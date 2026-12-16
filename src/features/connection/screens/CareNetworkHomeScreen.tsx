@@ -513,7 +513,7 @@ export function CareNetworkHomeScreen() {
                   <ProfileEntryRow
                     compact
                     icon="KeyRound"
-                    title="مدیریت دعوت‌ها و کدها"
+                    title="مدیریت دعوت‌ها"
                     onPress={() => navigation.navigate(Routes.CareNetwork.ManageRequests)}
                   />
                   <ProfileEntryRow

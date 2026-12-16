@@ -59,10 +59,19 @@ export const connectionApi = {
       .then((r) => r.data),
 
   /** GET /connection-requests */
-  listRequests: (params?: { status?: string }) =>
-    apiClient
-      .get<ConnectionRequestResponse[]>(CONNECTION_REQUEST_PREFIX, { params })
-      .then((r) => r.data),
+  listRequests: async (params?: { status?: string }): Promise<ConnectionRequestResponse[]> => {
+    try {
+      const r = await apiClient.get<any>(CONNECTION_REQUEST_PREFIX, { params });
+      if (Array.isArray(r.data)) return r.data;
+      if (r.data && Array.isArray(r.data.items)) return r.data.items;
+      return [];
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        return [];
+      }
+      throw err;
+    }
+  },
 
   /** GET /connection-requests/{id} */
   getRequest: (id: string) =>

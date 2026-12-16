@@ -266,7 +266,7 @@ export function ManageConnectionRequestsScreen() {
   return (
     <Screen contentPadding={0}>
       <MedicationSelectionHeader
-        title="مدیریت دعوت‌ها و کدها"
+        title="مدیریت دعوت‌ها"
         onBack={() => navigation.goBack()}
       />
 
@@ -277,98 +277,182 @@ export function ManageConnectionRequestsScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {/* Top Summary & Action Card */}
-        <Card style={styles.topCard}>
-          <View style={styles.topCardRow}>
-            <View style={styles.topCardIconBox}>
-              <AppIcon name="QrCode" size={26} color={theme.colors.action.primaryDark} />
-            </View>
-            <View style={styles.topCardTextCol}>
-              <AppText variant="headingSm" style={{ color: theme.colors.text.primary }}>
-                کدهای اتصال و دعوت‌نامه‌ها
-              </AppText>
-              <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
-                {toPersianDigits(String(pendingCount))} کد فعال در انتظار اتصال همراه
-              </AppText>
-            </View>
-          </View>
-
-          <Spacer size={16} />
-
-          <Button
-            title="صدور کد و دعوت‌نامه جدید"
-            onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
-            variant="primary"
-            leftIcon="Plus"
-            fullWidth
-            size="md"
-          />
-        </Card>
+        {/* Top Direct Action Button */}
+        <Button
+          title="صدور دعوت‌نامه جدید"
+          onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
+          variant="primary"
+          leftIcon="Plus"
+          fullWidth
+          size="lg"
+        />
 
         <Spacer size={16} />
 
-        {/* Tab Filters */}
-        <View style={styles.tabBar}>
+        {/* Doctor Directory / Health Hubs style Pill Filters Carousel */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filtersScrollContent}
+        >
+          {/* 1. All */}
           <Pressable
-            style={[styles.tabItem, activeTab === "all" && styles.tabItemActive]}
+            accessibilityRole="button"
+            accessibilityLabel="فیلتر همه دعوت‌نامه‌ها"
             onPress={() => setActiveTab("all")}
+            style={({ pressed }) => [
+              styles.filterPill,
+              activeTab === "all" ? styles.filterPillActive : styles.filterPillInactive,
+              pressed && { opacity: 0.8 },
+            ]}
           >
+            <AppIcon
+              name="LayoutGrid"
+              size={14}
+              color={
+                activeTab === "all"
+                  ? theme.colors.action.primaryDark
+                  : theme.colors.text.secondary
+              }
+            />
             <AppText
               variant="labelSm"
               style={[
-                styles.tabText,
-                activeTab === "all" && { color: theme.colors.action.primaryDark, fontWeight: "700" },
+                styles.filterPillText,
+                activeTab === "all" && styles.filterPillTextActive,
               ]}
             >
-              همه ({toPersianDigits(String(allItems.length))})
+              همه
             </AppText>
+            <View
+              style={[
+                styles.pillBadge,
+                activeTab === "all" ? styles.pillBadgeActive : styles.pillBadgeInactive,
+              ]}
+            >
+              <AppText
+                variant="captionSm"
+                style={[
+                  styles.pillBadgeText,
+                  activeTab === "all" && styles.pillBadgeTextActive,
+                ]}
+              >
+                {toPersianDigits(String(allItems.length))}
+              </AppText>
+            </View>
           </Pressable>
 
+          {/* 2. Pending */}
           <Pressable
-            style={[styles.tabItem, activeTab === "pending" && styles.tabItemActive]}
+            accessibilityRole="button"
+            accessibilityLabel="فیلتر دعوت‌های در انتظار"
             onPress={() => setActiveTab("pending")}
+            style={({ pressed }) => [
+              styles.filterPill,
+              activeTab === "pending" ? styles.filterPillActive : styles.filterPillInactive,
+              pressed && { opacity: 0.8 },
+            ]}
           >
+            <AppIcon
+              name="Clock"
+              size={14}
+              color={
+                activeTab === "pending"
+                  ? theme.colors.action.primaryDark
+                  : theme.colors.text.secondary
+              }
+            />
             <AppText
               variant="labelSm"
               style={[
-                styles.tabText,
-                activeTab === "pending" && { color: theme.colors.action.primaryDark, fontWeight: "700" },
+                styles.filterPillText,
+                activeTab === "pending" && styles.filterPillTextActive,
               ]}
             >
-              در انتظار ({toPersianDigits(String(pendingCount))})
+              در انتظار اتصال
             </AppText>
+            {pendingCount > 0 ? (
+              <View
+                style={[
+                  styles.pillBadge,
+                  activeTab === "pending" ? styles.pillBadgeActive : styles.pillBadgeInactive,
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  style={[
+                    styles.pillBadgeText,
+                    activeTab === "pending" && styles.pillBadgeTextActive,
+                  ]}
+                >
+                  {toPersianDigits(String(pendingCount))}
+                </AppText>
+              </View>
+            ) : null}
           </Pressable>
 
+          {/* 3. Accepted */}
           <Pressable
-            style={[styles.tabItem, activeTab === "accepted" && styles.tabItemActive]}
+            accessibilityRole="button"
+            accessibilityLabel="فیلتر دعوت‌های پذیرفته‌شده"
             onPress={() => setActiveTab("accepted")}
+            style={({ pressed }) => [
+              styles.filterPill,
+              activeTab === "accepted" ? styles.filterPillActive : styles.filterPillInactive,
+              pressed && { opacity: 0.8 },
+            ]}
           >
+            <AppIcon
+              name="CheckCircle2"
+              size={14}
+              color={
+                activeTab === "accepted"
+                  ? theme.colors.action.primaryDark
+                  : theme.colors.text.secondary
+              }
+            />
             <AppText
               variant="labelSm"
               style={[
-                styles.tabText,
-                activeTab === "accepted" && { color: theme.colors.action.primaryDark, fontWeight: "700" },
+                styles.filterPillText,
+                activeTab === "accepted" && styles.filterPillTextActive,
               ]}
             >
               پذیرفته‌شده
             </AppText>
           </Pressable>
 
+          {/* 4. Expired & Revoked */}
           <Pressable
-            style={[styles.tabItem, activeTab === "expired_revoked" && styles.tabItemActive]}
+            accessibilityRole="button"
+            accessibilityLabel="فیلتر دعوت‌های منقضی و لغوشده"
             onPress={() => setActiveTab("expired_revoked")}
+            style={({ pressed }) => [
+              styles.filterPill,
+              activeTab === "expired_revoked" ? styles.filterPillActive : styles.filterPillInactive,
+              pressed && { opacity: 0.8 },
+            ]}
           >
+            <AppIcon
+              name="Hourglass"
+              size={14}
+              color={
+                activeTab === "expired_revoked"
+                  ? theme.colors.action.primaryDark
+                  : theme.colors.text.secondary
+              }
+            />
             <AppText
               variant="labelSm"
               style={[
-                styles.tabText,
-                activeTab === "expired_revoked" && { color: theme.colors.action.primaryDark, fontWeight: "700" },
+                styles.filterPillText,
+                activeTab === "expired_revoked" && styles.filterPillTextActive,
               ]}
             >
-              منقضی / لغو
+              منقضی و لغو شده
             </AppText>
           </Pressable>
-        </View>
+        </ScrollView>
 
         <Spacer size={16} />
 
@@ -563,51 +647,58 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       paddingTop: theme.spacing[16],
       paddingBottom: Math.max(bottomInset, 20) + theme.spacing[32],
     },
-    topCard: {
-      padding: theme.spacing[16],
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.xl,
-    },
-    topCardRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing[12],
-    },
-    topCardIconBox: {
-      width: 48,
-      height: 48,
-      borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.action.primarySoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    topCardTextCol: {
-      flex: 1,
-      alignItems: "flex-end",
-    },
 
-    tabBar: {
+    // Pill filters carousel (Doctor directory / Health Hubs style)
+    filtersScrollContent: {
       flexDirection: "row-reverse",
-      backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
-      borderRadius: theme.radius.lg,
-      padding: 4,
-      gap: 4,
-    },
-    tabItem: {
-      flex: 1,
-      paddingVertical: 8,
       alignItems: "center",
-      justifyContent: "center",
-      borderRadius: theme.radius.md,
+      gap: theme.spacing.xs,
+      paddingVertical: 2,
     },
-    tabItemActive: {
+    filterPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: theme.radius.full,
+      borderWidth: 1.2,
+    },
+    filterPillActive: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.action.primary,
+    },
+    filterPillInactive: {
       backgroundColor: theme.colors.background.surface,
-      ...theme.shadows.xs,
+      borderColor: theme.colors.border.secondary,
     },
-    tabText: {
+    filterPillText: {
       color: theme.colors.text.secondary,
-      textAlign: "center",
-      fontSize: 12,
+      fontWeight: "500",
+      fontSize: 13,
+    },
+    filterPillTextActive: {
+      color: theme.colors.action.primaryDark,
+      fontWeight: "700",
+    },
+    pillBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: theme.radius.full,
+    },
+    pillBadgeActive: {
+      backgroundColor: theme.colors.action.primary,
+    },
+    pillBadgeInactive: {
+      backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
+    },
+    pillBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: theme.colors.text.tertiary,
+    },
+    pillBadgeTextActive: {
+      color: "#FFFFFF",
     },
 
     list: {
