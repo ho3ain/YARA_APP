@@ -1,15 +1,16 @@
 /**
- * ManageConnectionRequestsScreen — مدیریت دعوت‌ها و کدهای اتصال (Phase 2 v3).
+ * ManageConnectionRequestsScreen — مدیریت دعوت‌ها (Phase 2 v3 Final).
  *
- * Dedicated management hub for connection invitations / requests:
- * - Status filter tabs: All / Pending / Accepted / Expired & Revoked
- * - Full metadata for each request: ID, creation date, relation duration, permissions chips
- * - Direct actions:
- *   * View 6-digit code & QR Code
- *   * Edit permissions for pending requests
- *   * Regenerate / Extend expired or revoked requests
- *   * Revoke pending codes with safety alert
- * - Modal for live permission editing of pending requests
+ * Requirements:
+ * 1. Filter pills starting strictly from right (RTL row-reverse).
+ * 2. 100% full-width flush status header banner on each invitation card.
+ * 3. Clean card body with RTL metadata and a single row of circular icon-only action buttons:
+ *    - Share / View QR & Code (Circular button, active for pending requests)
+ *    - View Details (Circular button, opens comprehensive details & permissions sheet)
+ *    - Revoke / Delete (Circular button with safety confirmation)
+ *    - Regenerate / Extend (Circular button for expired/revoked requests)
+ * 4. Permissions chips removed from the main card box and moved cleanly inside the Details Modal.
+ * 5. Soft glowing brand shadow on the top "+ صدور دعوت‌نامه جدید" button.
  */
 
 import React, { useMemo, useState } from "react";
@@ -32,17 +33,14 @@ import { MedicationSelectionHeader } from "@/src/features/treatment/components/M
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
-import { PermissionChecklist } from "../components/PermissionChecklist";
 import {
   useConnectionRequests,
   useRegenerateConnectionRequest,
   useRevokeConnectionRequest,
-  useUpdateRequestPermissions,
 } from "../hooks/useConnections";
 import {
   CONNECTION_PERMISSIONS,
@@ -79,13 +77,11 @@ export function ManageConnectionRequestsScreen() {
   const styles = useMemo(() => makeStyles(theme, insets.bottom), [theme, insets.bottom]);
 
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
-  const [editingRequest, setEditingRequest] = useState<ConnectionRequestResponse | null>(null);
-  const [selectedPermissions, setSelectedPermissions] = useState<ConnectionPermission[]>([]);
+  const [detailRequest, setDetailRequest] = useState<ConnectionRequestResponse | null>(null);
 
   const { data: requests, isLoading, isError, isRefetching, refetch } = useConnectionRequests();
   const regenerate = useRegenerateConnectionRequest();
   const revoke = useRevokeConnectionRequest();
-  const updatePermissions = useUpdateRequestPermissions();
 
   const allItems = useMemo(() => requests ?? [], [requests]);
 
@@ -133,6 +129,7 @@ export function ManageConnectionRequestsScreen() {
                 text1: "کد جدید با موفقیت ایجاد شد",
                 position: "top",
               });
+              setDetailRequest(null);
               navigation.navigate(Routes.CareNetwork.Code, {
                 connectionRequestId: newReq.id,
                 code: newReq.code,
@@ -169,6 +166,7 @@ export function ManageConnectionRequestsScreen() {
                 text1: "دعوت‌نامه با موفقیت لغو شد",
                 position: "top",
               });
+              setDetailRequest(null);
             } catch (err) {
               const msg = connectionErrorToMessage(
                 err,
@@ -182,51 +180,11 @@ export function ManageConnectionRequestsScreen() {
     );
   };
 
-  const handleStartEditPermissions = (req: ConnectionRequestResponse) => {
-    const catalog = new Set<string>(CONNECTION_PERMISSIONS.map((p) => p.id));
-    const initialPerms = (req.requested_permissions ?? [])
-      .map((p) => String(p).trim().toUpperCase())
-      .filter((p): p is ConnectionPermission => catalog.has(p));
-    setSelectedPermissions(initialPerms);
-    setEditingRequest(req);
-  };
-
-  const handleSavePermissions = async () => {
-    if (!editingRequest) return;
-    if (selectedPermissions.length === 0) {
-      Toast.show({
-        type: "error",
-        text1: "حداقل یک دسترسی باید انتخاب شود",
-        position: "top",
-      });
-      return;
-    }
-
-    try {
-      await updatePermissions.mutateAsync({
-        id: editingRequest.id,
-        requestedPermissions: selectedPermissions,
-      });
-      Toast.show({
-        type: "success",
-        text1: "دسترسی‌های دعوت‌نامه به‌روزرسانی شد",
-        position: "top",
-      });
-      setEditingRequest(null);
-    } catch (err) {
-      const msg = connectionErrorToMessage(
-        err,
-        "خطا در ذخیره دسترسی‌ها. لطفاً دوباره تلاش کنید.",
-      );
-      Toast.show({ type: "error", text1: msg, position: "top" });
-    }
-  };
-
   const getStatusBadge = (status: ConnectionRequestResponse["status"]) => {
     switch (status) {
       case "pending":
         return {
-          label: "در انتظار اتصال",
+          label: "در انتظار اتصال همراه",
           bg: theme.colors.status.successSoft,
           fg: theme.colors.status.success,
           icon: "Clock" as IconName,
@@ -277,182 +235,186 @@ export function ManageConnectionRequestsScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {/* Top Direct Action Button */}
-        <Button
-          title="صدور دعوت‌نامه جدید"
-          onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
-          variant="primary"
-          leftIcon="Plus"
-          fullWidth
-          size="lg"
-        />
+        {/* Top Direct Action Button with Soft Glow Shadow */}
+        <View style={styles.topButtonWrapper}>
+          <Button
+            title="صدور دعوت‌نامه جدید"
+            onPress={() => navigation.navigate(Routes.CareNetwork.Permissions)}
+            variant="primary"
+            leftIcon="Plus"
+            fullWidth
+            size="lg"
+          />
+        </View>
 
         <Spacer size={16} />
 
-        {/* Doctor Directory / Health Hubs style Pill Filters Carousel */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersScrollContent}
-        >
-          {/* 1. All */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="فیلتر همه دعوت‌نامه‌ها"
-            onPress={() => setActiveTab("all")}
-            style={({ pressed }) => [
-              styles.filterPill,
-              activeTab === "all" ? styles.filterPillActive : styles.filterPillInactive,
-              pressed && { opacity: 0.8 },
-            ]}
+        {/* Doctor Directory / Health Hubs style Pill Filters Carousel (Strictly RTL starting right) */}
+        <View style={styles.filtersWrapper}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtersScrollContent}
           >
-            <AppIcon
-              name="LayoutGrid"
-              size={14}
-              color={
-                activeTab === "all"
-                  ? theme.colors.action.primaryDark
-                  : theme.colors.text.secondary
-              }
-            />
-            <AppText
-              variant="labelSm"
-              style={[
-                styles.filterPillText,
-                activeTab === "all" && styles.filterPillTextActive,
+            {/* 1. All */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="فیلتر همه دعوت‌نامه‌ها"
+              onPress={() => setActiveTab("all")}
+              style={({ pressed }) => [
+                styles.filterPill,
+                activeTab === "all" ? styles.filterPillActive : styles.filterPillInactive,
+                pressed && { opacity: 0.8 },
               ]}
             >
-              همه
-            </AppText>
-            <View
-              style={[
-                styles.pillBadge,
-                activeTab === "all" ? styles.pillBadgeActive : styles.pillBadgeInactive,
-              ]}
-            >
+              <AppIcon
+                name="LayoutGrid"
+                size={14}
+                color={
+                  activeTab === "all"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary
+                }
+              />
               <AppText
-                variant="captionSm"
+                variant="labelSm"
                 style={[
-                  styles.pillBadgeText,
-                  activeTab === "all" && styles.pillBadgeTextActive,
+                  styles.filterPillText,
+                  activeTab === "all" && styles.filterPillTextActive,
                 ]}
               >
-                {toPersianDigits(String(allItems.length))}
+                همه
               </AppText>
-            </View>
-          </Pressable>
-
-          {/* 2. Pending */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="فیلتر دعوت‌های در انتظار"
-            onPress={() => setActiveTab("pending")}
-            style={({ pressed }) => [
-              styles.filterPill,
-              activeTab === "pending" ? styles.filterPillActive : styles.filterPillInactive,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <AppIcon
-              name="Clock"
-              size={14}
-              color={
-                activeTab === "pending"
-                  ? theme.colors.action.primaryDark
-                  : theme.colors.text.secondary
-              }
-            />
-            <AppText
-              variant="labelSm"
-              style={[
-                styles.filterPillText,
-                activeTab === "pending" && styles.filterPillTextActive,
-              ]}
-            >
-              در انتظار اتصال
-            </AppText>
-            {pendingCount > 0 ? (
               <View
                 style={[
                   styles.pillBadge,
-                  activeTab === "pending" ? styles.pillBadgeActive : styles.pillBadgeInactive,
+                  activeTab === "all" ? styles.pillBadgeActive : styles.pillBadgeInactive,
                 ]}
               >
                 <AppText
                   variant="captionSm"
                   style={[
                     styles.pillBadgeText,
-                    activeTab === "pending" && styles.pillBadgeTextActive,
+                    activeTab === "all" && styles.pillBadgeTextActive,
                   ]}
                 >
-                  {toPersianDigits(String(pendingCount))}
+                  {toPersianDigits(String(allItems.length))}
                 </AppText>
               </View>
-            ) : null}
-          </Pressable>
+            </Pressable>
 
-          {/* 3. Accepted */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="فیلتر دعوت‌های پذیرفته‌شده"
-            onPress={() => setActiveTab("accepted")}
-            style={({ pressed }) => [
-              styles.filterPill,
-              activeTab === "accepted" ? styles.filterPillActive : styles.filterPillInactive,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <AppIcon
-              name="CheckCircle2"
-              size={14}
-              color={
-                activeTab === "accepted"
-                  ? theme.colors.action.primaryDark
-                  : theme.colors.text.secondary
-              }
-            />
-            <AppText
-              variant="labelSm"
-              style={[
-                styles.filterPillText,
-                activeTab === "accepted" && styles.filterPillTextActive,
+            {/* 2. Pending */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="فیلتر دعوت‌های در انتظار"
+              onPress={() => setActiveTab("pending")}
+              style={({ pressed }) => [
+                styles.filterPill,
+                activeTab === "pending" ? styles.filterPillActive : styles.filterPillInactive,
+                pressed && { opacity: 0.8 },
               ]}
             >
-              پذیرفته‌شده
-            </AppText>
-          </Pressable>
+              <AppIcon
+                name="Clock"
+                size={14}
+                color={
+                  activeTab === "pending"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary
+                }
+              />
+              <AppText
+                variant="labelSm"
+                style={[
+                  styles.filterPillText,
+                  activeTab === "pending" && styles.filterPillTextActive,
+                ]}
+              >
+                در انتظار اتصال
+              </AppText>
+              {pendingCount > 0 ? (
+                <View
+                  style={[
+                    styles.pillBadge,
+                    activeTab === "pending" ? styles.pillBadgeActive : styles.pillBadgeInactive,
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    style={[
+                      styles.pillBadgeText,
+                      activeTab === "pending" && styles.pillBadgeTextActive,
+                    ]}
+                  >
+                    {toPersianDigits(String(pendingCount))}
+                  </AppText>
+                </View>
+              ) : null}
+            </Pressable>
 
-          {/* 4. Expired & Revoked */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="فیلتر دعوت‌های منقضی و لغوشده"
-            onPress={() => setActiveTab("expired_revoked")}
-            style={({ pressed }) => [
-              styles.filterPill,
-              activeTab === "expired_revoked" ? styles.filterPillActive : styles.filterPillInactive,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <AppIcon
-              name="Hourglass"
-              size={14}
-              color={
-                activeTab === "expired_revoked"
-                  ? theme.colors.action.primaryDark
-                  : theme.colors.text.secondary
-              }
-            />
-            <AppText
-              variant="labelSm"
-              style={[
-                styles.filterPillText,
-                activeTab === "expired_revoked" && styles.filterPillTextActive,
+            {/* 3. Accepted */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="فیلتر دعوت‌های پذیرفته‌شده"
+              onPress={() => setActiveTab("accepted")}
+              style={({ pressed }) => [
+                styles.filterPill,
+                activeTab === "accepted" ? styles.filterPillActive : styles.filterPillInactive,
+                pressed && { opacity: 0.8 },
               ]}
             >
-              منقضی و لغو شده
-            </AppText>
-          </Pressable>
-        </ScrollView>
+              <AppIcon
+                name="CheckCircle2"
+                size={14}
+                color={
+                  activeTab === "accepted"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary
+                }
+              />
+              <AppText
+                variant="labelSm"
+                style={[
+                  styles.filterPillText,
+                  activeTab === "accepted" && styles.filterPillTextActive,
+                ]}
+              >
+                پذیرفته‌شده
+              </AppText>
+            </Pressable>
+
+            {/* 4. Expired & Revoked */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="فیلتر دعوت‌های منقضی و لغوشده"
+              onPress={() => setActiveTab("expired_revoked")}
+              style={({ pressed }) => [
+                styles.filterPill,
+                activeTab === "expired_revoked" ? styles.filterPillActive : styles.filterPillInactive,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <AppIcon
+                name="Hourglass"
+                size={14}
+                color={
+                  activeTab === "expired_revoked"
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.secondary
+                }
+              />
+              <AppText
+                variant="labelSm"
+                style={[
+                  styles.filterPillText,
+                  activeTab === "expired_revoked" && styles.filterPillTextActive,
+                ]}
+              >
+                منقضی و لغو شده
+              </AppText>
+            </Pressable>
+          </ScrollView>
+        </View>
 
         <Spacer size={16} />
 
@@ -474,132 +436,122 @@ export function ManageConnectionRequestsScreen() {
           <View style={styles.list}>
             {filteredItems.map((req) => {
               const badge = getStatusBadge(req.status);
-              const permsList = (req.requested_permissions ?? []).map((p) => {
-                const found = CONNECTION_PERMISSIONS.find(
-                  (cp) => cp.id.toUpperCase() === String(p).toUpperCase(),
-                );
-                return found?.label || String(p);
-              });
+              const isPending = req.status === "pending";
+              const isExpiredOrRevoked = req.status === "expired" || req.status === "revoked";
 
               return (
-                <Card key={req.id} style={styles.requestCard}>
-                  {/* Card Header */}
-                  <View style={styles.cardHeaderRow}>
-                    <View style={styles.cardHeaderRight}>
-                      <View style={styles.roleIconCircle}>
-                        <AppIcon name="HeartHandshake" size={20} color={theme.colors.action.primaryDark} />
-                      </View>
-                      <View>
-                        <AppText variant="headingSm" style={{ color: theme.colors.text.primary }}>
-                          دعوت‌نامه همراه مراقبت
-                        </AppText>
-                        <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
-                          {jalaliFormat(req.created_at)}
-                        </AppText>
-                      </View>
-                    </View>
-
-                    <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
-                      <AppIcon name={badge.icon} size={12} color={badge.fg} />
+                <View key={req.id} style={styles.requestCard}>
+                  {/* 100% Full-Width Flush Status Header Banner */}
+                  <View style={[styles.statusHeaderBanner, { backgroundColor: badge.bg }]}>
+                    <View style={styles.bannerStatusGroup}>
+                      <AppIcon name={badge.icon} size={14} color={badge.fg} />
                       <AppText variant="captionSm" style={{ color: badge.fg, fontWeight: "700" }}>
                         {badge.label}
                       </AppText>
                     </View>
+                    <AppText variant="captionSm" style={{ color: badge.fg, fontWeight: "500" }}>
+                      {isPending ? "اعتبار کد: ۱۰ دقیقه" : ""}
+                    </AppText>
                   </View>
 
-                  <Spacer size={12} />
+                  {/* Card Body — RTL Metadata on Right, Circular Icon-Only Actions on Left */}
+                  <View style={styles.cardBody}>
+                    <View style={styles.cardInfoCol}>
+                      <AppText variant="headingSm" style={{ color: theme.colors.text.primary }}>
+                        دعوت‌نامه همراه مراقبت
+                      </AppText>
+                      <AppText variant="captionSm" color="tertiary" style={{ marginTop: 3 }}>
+                        صدور: {jalaliFormat(req.created_at)}
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                        {toPersianDigits(String(req.requested_permissions?.length ?? 0))} دسترسی مجاز تعیین شده
+                      </AppText>
+                    </View>
 
-                  {/* Permissions Chips */}
-                  <View style={styles.permissionsContainer}>
-                    <AppText variant="captionSm" color="secondary" style={styles.permsTitle}>
-                      دسترسی‌های درخواست‌شده ({toPersianDigits(String(permsList.length))} مورد):
-                    </AppText>
-                    <View style={styles.chipsRow}>
-                      {permsList.slice(0, 4).map((label, idx) => (
-                        <View key={idx} style={styles.permChip}>
-                          <AppText variant="captionSm" color="secondary">
-                            {label}
-                          </AppText>
-                        </View>
-                      ))}
-                      {permsList.length > 4 ? (
-                        <View style={[styles.permChip, styles.permChipMore]}>
-                          <AppText variant="captionSm" style={{ color: theme.colors.action.primaryDark }}>
-                            +{toPersianDigits(String(permsList.length - 4))} مورد دیگر
-                          </AppText>
-                        </View>
+                    {/* Circular Action Buttons Row */}
+                    <View style={styles.circularActionsRow}>
+                      {/* 1. Share / View Code & QR (Pending only) */}
+                      {isPending ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.circleActionBtn,
+                            styles.circleActionPrimary,
+                            pressed && { opacity: 0.75 },
+                          ]}
+                          onPress={() => handleOpenCode(req)}
+                          accessibilityRole="button"
+                          accessibilityLabel="اشتراک‌گذاری و نمایش کد ۶ رقمی"
+                        >
+                          <AppIcon name="QrCode" size={18} color={theme.colors.action.primaryDark} />
+                        </Pressable>
+                      ) : null}
+
+                      {/* 2. Regenerate / Extend (Expired / Revoked only) */}
+                      {isExpiredOrRevoked ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.circleActionBtn,
+                            styles.circleActionPrimary,
+                            pressed && { opacity: 0.75 },
+                          ]}
+                          onPress={() => handleRegenerate(req)}
+                          accessibilityRole="button"
+                          accessibilityLabel="تولید مجدد کد و تمدید"
+                        >
+                          <AppIcon name="RefreshCw" size={18} color={theme.colors.action.primaryDark} />
+                        </Pressable>
+                      ) : null}
+
+                      {/* 3. View Details (Always available) */}
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.circleActionBtn,
+                          styles.circleActionNeutral,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                        onPress={() => setDetailRequest(req)}
+                        accessibilityRole="button"
+                        accessibilityLabel="مشاهده جزئیات دعوت‌نامه"
+                      >
+                        <AppIcon name="Eye" size={18} color={theme.colors.text.primary} />
+                      </Pressable>
+
+                      {/* 4. Delete / Revoke (Pending only) */}
+                      {isPending ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.circleActionBtn,
+                            styles.circleActionDanger,
+                            pressed && { opacity: 0.75 },
+                          ]}
+                          onPress={() => handleRevoke(req)}
+                          accessibilityRole="button"
+                          accessibilityLabel="لغو و حذف دعوت‌نامه"
+                        >
+                          <AppIcon name="Trash2" size={18} color={theme.colors.status.error} />
+                        </Pressable>
                       ) : null}
                     </View>
                   </View>
-
-                  <Spacer size={16} />
-
-                  {/* Actions Footer */}
-                  {req.status === "pending" ? (
-                    <View style={styles.cardActionsCol}>
-                      <Button
-                        title="نمایش کد ۶ رقمی و بارکد QR"
-                        onPress={() => handleOpenCode(req)}
-                        variant="primary"
-                        leftIcon="QrCode"
-                        fullWidth
-                        size="md"
-                      />
-                      <View style={styles.dualActionsRow}>
-                        <Button
-                          title="ویرایش دسترسی‌ها"
-                          onPress={() => handleStartEditPermissions(req)}
-                          variant="secondary"
-                          leftIcon="SlidersHorizontal"
-                          size="sm"
-                          style={{ flex: 1 }}
-                        />
-                        <Button
-                          title="لغو کد"
-                          onPress={() => handleRevoke(req)}
-                          variant="ghost"
-                          leftIcon="Ban"
-                          size="sm"
-                          style={{ flex: 1 }}
-                        />
-                      </View>
-                    </View>
-                  ) : req.status === "expired" || req.status === "revoked" ? (
-                    <Button
-                      title="تولید مجدد کد و تمدید"
-                      onPress={() => handleRegenerate(req)}
-                      variant="outline"
-                      leftIcon="RefreshCw"
-                      fullWidth
-                      size="md"
-                    />
-                  ) : (
-                    <View style={styles.acceptedNotice}>
-                      <AppIcon name="ShieldCheck" size={16} color={theme.colors.status.success} />
-                      <AppText variant="captionSm" style={{ color: theme.colors.status.success, fontWeight: "600" }}>
-                        این ارتباط فعال است و در لیست همراهان قرار دارد.
-                      </AppText>
-                    </View>
-                  )}
-                </Card>
+                </View>
               );
             })}
           </View>
         )}
       </ScrollView>
 
-      {/* Edit Permissions Modal */}
+      {/* Comprehensive Details Modal / Sheet */}
       <Modal
-        visible={!!editingRequest}
+        visible={!!detailRequest}
         transparent
         animationType="slide"
-        onRequestClose={() => setEditingRequest(null)}
+        onRequestClose={() => setDetailRequest(null)}
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Pressable
-                onPress={() => setEditingRequest(null)}
+                onPress={() => setDetailRequest(null)}
                 style={styles.modalCloseBtn}
                 accessibilityRole="button"
                 accessibilityLabel="بستن"
@@ -607,32 +559,146 @@ export function ManageConnectionRequestsScreen() {
                 <AppIcon name="X" size={20} color={theme.colors.text.secondary} />
               </Pressable>
               <AppText variant="headingSm" style={{ color: theme.colors.text.primary }}>
-                ویرایش دسترسی‌های دعوت‌نامه
+                جزئیات دعوت‌نامه همراه
               </AppText>
             </View>
 
-            <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              <AppText variant="captionSm" color="secondary" style={{ textAlign: "right", marginBottom: 12 }}>
-                دسترسی‌هایی که همراه پس از پذیرش این کد خواهد داشت را تعیین کنید:
-              </AppText>
+            {detailRequest ? (
+              <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+                {/* Status Callout */}
+                <View
+                  style={[
+                    styles.modalStatusBox,
+                    { backgroundColor: getStatusBadge(detailRequest.status).bg },
+                  ]}
+                >
+                  <AppIcon
+                    name={getStatusBadge(detailRequest.status).icon}
+                    size={18}
+                    color={getStatusBadge(detailRequest.status).fg}
+                  />
+                  <AppText
+                    variant="bodyMd"
+                    weight="bold"
+                    style={{ color: getStatusBadge(detailRequest.status).fg }}
+                  >
+                    {getStatusBadge(detailRequest.status).label}
+                  </AppText>
+                </View>
 
-              <PermissionChecklist
-                selected={selectedPermissions}
-                onChange={setSelectedPermissions}
-                disabled={updatePermissions.isPending}
-              />
-            </ScrollView>
+                <Spacer size={16} />
 
-            <View style={styles.modalFooter}>
-              <Button
-                title={updatePermissions.isPending ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}
-                onPress={handleSavePermissions}
-                loading={updatePermissions.isPending}
-                disabled={updatePermissions.isPending}
-                fullWidth
-                size="lg"
-              />
-            </View>
+                {/* Key Metadata Rows */}
+                <View style={styles.metaGroup}>
+                  <View style={styles.metaRow}>
+                    <AppText variant="captionSm" color="tertiary">
+                      نوع اتصال
+                    </AppText>
+                    <AppText variant="labelMd" style={{ color: theme.colors.text.primary }}>
+                      همراه مراقبت
+                    </AppText>
+                  </View>
+
+                  <View style={styles.metaDivider} />
+
+                  <View style={styles.metaRow}>
+                    <AppText variant="captionSm" color="tertiary">
+                      تاریخ و ساعت صدور
+                    </AppText>
+                    <AppText variant="labelMd" style={{ color: theme.colors.text.primary }}>
+                      {jalaliFormat(detailRequest.created_at)}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.metaDivider} />
+
+                  <View style={styles.metaRow}>
+                    <AppText variant="captionSm" color="tertiary">
+                      مهلت انقضای کد اتصال
+                    </AppText>
+                    <AppText variant="labelMd" style={{ color: theme.colors.text.primary }}>
+                      {jalaliFormat(detailRequest.expires_at)}
+                    </AppText>
+                  </View>
+
+                  <View style={styles.metaDivider} />
+
+                  <View style={styles.metaRow}>
+                    <AppText variant="captionSm" color="tertiary">
+                      مدت ارتباط پس از اتصال
+                    </AppText>
+                    <AppText variant="labelMd" style={{ color: theme.colors.text.primary }}>
+                      {detailRequest.relationship_duration_days
+                        ? `${toPersianDigits(String(detailRequest.relationship_duration_days))} روز`
+                        : "دائمی (بدون محدودیت زمانی)"}
+                    </AppText>
+                  </View>
+                </View>
+
+                <Spacer size={20} />
+
+                {/* Permissions Breakdown */}
+                <AppText
+                  variant="labelSm"
+                  color="tertiary"
+                  align="right"
+                  style={{ marginBottom: theme.spacing.xs }}
+                >
+                  دسترسی‌های اعطاشده به همراه ({toPersianDigits(String(detailRequest.requested_permissions?.length ?? 0))} مورد):
+                </AppText>
+
+                <View style={styles.permsListContainer}>
+                  {(detailRequest.requested_permissions ?? []).map((p, idx) => {
+                    const found = CONNECTION_PERMISSIONS.find(
+                      (cp) => cp.id.toUpperCase() === String(p).toUpperCase(),
+                    );
+                    const label = found?.label || String(p);
+
+                    return (
+                      <View
+                        key={idx}
+                        style={[
+                          styles.permItemRow,
+                          idx < (detailRequest.requested_permissions?.length ?? 0) - 1 &&
+                            styles.permItemDivider,
+                        ]}
+                      >
+                        <AppText variant="bodySm" style={{ color: theme.colors.text.primary, flex: 1, textAlign: "right" }}>
+                          {label}
+                        </AppText>
+                        <AppIcon name="CheckCircle2" size={16} color={theme.colors.status.success} />
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <Spacer size={24} />
+
+                {/* Action Buttons inside Details Sheet */}
+                {detailRequest.status === "pending" ? (
+                  <Button
+                    title="نمایش کد ۶ رقمی و بارکد تصویری"
+                    onPress={() => {
+                      setDetailRequest(null);
+                      handleOpenCode(detailRequest);
+                    }}
+                    variant="primary"
+                    leftIcon="QrCode"
+                    fullWidth
+                    size="lg"
+                  />
+                ) : detailRequest.status === "expired" || detailRequest.status === "revoked" ? (
+                  <Button
+                    title="تولید مجدد کد و تمدید"
+                    onPress={() => handleRegenerate(detailRequest)}
+                    variant="primary"
+                    leftIcon="RefreshCw"
+                    fullWidth
+                    size="lg"
+                  />
+                ) : null}
+              </ScrollView>
+            ) : null}
           </View>
         </View>
       </Modal>
@@ -648,7 +714,20 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       paddingBottom: Math.max(bottomInset, 20) + theme.spacing[32],
     },
 
-    // Pill filters carousel (Doctor directory / Health Hubs style)
+    // Top action button with soft glow shadow
+    topButtonWrapper: {
+      borderRadius: theme.radius.lg,
+      shadowColor: theme.colors.action.primary,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.18,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+
+    // Pill filters carousel (Strictly RTL starting right)
+    filtersWrapper: {
+      width: "100%",
+    },
     filtersScrollContent: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -704,79 +783,74 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
     list: {
       gap: theme.spacing[12],
     },
+
+    // Refined Invitation Card Box
     requestCard: {
-      padding: theme.spacing[16],
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: theme.radius.xl,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
+      ...theme.shadows.xs,
     },
-    cardHeaderRow: {
+
+    // 100% Full-Width Flush Status Header Banner
+    statusHeaderBanner: {
+      width: "100%",
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
+      paddingHorizontal: theme.spacing[16],
+      paddingVertical: 8,
+      minHeight: 36,
     },
-    cardHeaderRight: {
+    bannerStatusGroup: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing[12],
-      flex: 1,
+      gap: 6,
     },
-    roleIconCircle: {
+
+    // Card Body
+    cardBody: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: theme.spacing[16],
+      gap: theme.spacing.sm,
+    },
+    cardInfoCol: {
+      flex: 1,
+      alignItems: "flex-end",
+    },
+
+    // Circular Action Buttons Row
+    circularActionsRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    circleActionBtn: {
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
+      borderWidth: StyleSheet.hairlineWidth,
     },
-    statusBadge: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: theme.radius.xs,
+    circleActionPrimary: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.action.primary,
     },
-
-    permissionsContainer: {
-      alignItems: "flex-end",
-    },
-    permsTitle: {
-      marginBottom: 6,
-    },
-    chipsRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 6,
-    },
-    permChip: {
+    circleActionNeutral: {
       backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: theme.radius.xs,
+      borderColor: theme.colors.border.secondary,
     },
-    permChipMore: {
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-
-    cardActionsCol: {
-      gap: theme.spacing.xs,
-    },
-    dualActionsRow: {
-      flexDirection: "row-reverse",
-      gap: theme.spacing.xs,
+    circleActionDanger: {
+      backgroundColor: theme.colors.status.errorSoft,
+      borderColor: theme.colors.status.error,
     },
 
-    acceptedNotice: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
-      backgroundColor: theme.colors.status.successSoft,
-      padding: 10,
-      borderRadius: theme.radius.md,
-      justifyContent: "center",
-    },
-
-    // Modal
+    // Modal Sheet
     modalBackdrop: {
       flex: 1,
       backgroundColor: "rgba(0,0,0,0.5)",
@@ -806,7 +880,49 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
       marginTop: theme.spacing[12],
       marginBottom: theme.spacing[16],
     },
-    modalFooter: {
-      paddingTop: theme.spacing[8],
+    modalStatusBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: theme.radius.lg,
+    },
+
+    metaGroup: {
+      backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing[12],
+    },
+    metaRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 6,
+    },
+    metaDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+    },
+
+    permsListContainer: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: theme.borders.thin,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
+    },
+    permItemRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      gap: 8,
+    },
+    permItemDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
     },
   });
