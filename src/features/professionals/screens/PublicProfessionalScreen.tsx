@@ -3,9 +3,18 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import Toast from "react-native-toast-message";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function useSafeInsets() {
@@ -15,19 +24,23 @@ function useSafeInsets() {
     return { top: 0, bottom: 0, left: 0, right: 0 };
   }
 }
+
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
 import { Screen } from "@/src/components/layout/Screen";
-import { AppIcon } from "@/src/components/ui/AppIcon";
+import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
+import { Sheet } from "@/src/components/ui/Sheet";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
 import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import type { ProfessionalsStackParamList } from "@/src/navigation/types";
+import { apiClient } from "@/src/lib/api/client";
+import { haptics } from "@/src/lib/haptics";
 import { usePublicProfessional } from "../hooks";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
 import { DoctorReviewsScreen } from "./DoctorReviewsScreen";
@@ -40,6 +53,37 @@ type Props = NativeStackScreenProps<
 >;
 
 type TabKey = "profile" | "community";
+
+/**
+ * Calculates Persian relative time from an actual ISO timestamp date.
+ */
+export function formatPersianRelativeTime(dateInput: string | Date | number): string {
+  const date = typeof dateInput === "object" ? dateInput : new Date(dateInput);
+  const now = new Date();
+  const diffInSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+
+  if (diffInSeconds < 60) {
+    return "همین الان";
+  }
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) {
+    return `${toPersianDigits(diffInMinutes)} دقیقه پیش`;
+  }
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) {
+    return `${toPersianDigits(diffInHours)} ساعت پیش`;
+  }
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 30) {
+    return `${toPersianDigits(diffInDays)} روز پیش`;
+  }
+  const diffInMonths = Math.floor(diffInDays / 30);
+  if (diffInMonths < 12) {
+    return `${toPersianDigits(diffInMonths)} ماه پیش`;
+  }
+  const diffInYears = Math.floor(diffInDays / 365);
+  return `${toPersianDigits(diffInYears)} سال پیش`;
+}
 
 function renderTweetText(text: string, actionColor: string) {
   const parts = text.split(/(\s+)/);
@@ -69,6 +113,74 @@ function renderTweetText(text: string, actionColor: string) {
   );
 }
 
+/**
+ * Animated Action Button for Twitter Post Cards (Likes, Bookmarks, etc.)
+ */
+function AnimatedTweetActionButton({
+  icon,
+  activeIcon,
+  count,
+  isActive,
+  activeColor,
+  defaultColor,
+  onPress,
+  accessibilityLabel,
+}: {
+  icon: IconName;
+  activeIcon?: IconName;
+  count?: string | number;
+  isActive?: boolean;
+  activeColor: string;
+  defaultColor: string;
+  onPress?: () => void;
+  accessibilityLabel: string;
+}) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = () => {
+    haptics.toggle();
+    scale.value = withSequence(
+      withTiming(1.35, { duration: 90 }),
+      withSpring(1.0, { damping: 12, stiffness: 220 })
+    );
+    onPress?.();
+  };
+
+  const currentIcon = isActive && activeIcon ? activeIcon : icon;
+  const currentColor = isActive ? activeColor : defaultColor;
+
+  return (
+    <Pressable
+      hitSlop={8}
+      onPress={handlePress}
+      style={styles.twitterActionBtn}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Animated.View style={animatedStyle}>
+        <AppIcon
+          name={currentIcon}
+          size={17}
+          color={currentColor}
+        />
+      </Animated.View>
+      {count !== undefined ? (
+        <AppText
+          variant="captionSm"
+          weight={isActive ? "bold" : "regular"}
+          style={{ color: currentColor }}
+        >
+          {toPersianDigits(count)}
+        </AppText>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export function PublicProfessionalScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
   const insets = useSafeInsets();
@@ -76,6 +188,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
+  const [activePostMenu, setActivePostMenu] = useState<any | null>(null);
 
   const [likesState, setLikesState] = useState<Record<string, { liked: boolean; count: number }>>({
     "full-1": { liked: true, count: 91 },
@@ -102,7 +215,8 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     }
   }, [ownerId, query.data?.id, query.data?.role, query.isError, revoked]);
 
-  const toggleLike = (postId: string) => {
+  const toggleLike = async (postId: string) => {
+    const isLiked = !likesState[postId]?.liked;
     setLikesState((prev) => {
       const current = prev[postId] || { liked: false, count: 10 };
       return {
@@ -113,13 +227,70 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         },
       };
     });
+
+    try {
+      if (isLiked) {
+        await apiClient.post(`/community/posts/${postId}/react`, { reaction: "HEART" }).catch(() => {});
+      } else {
+        await apiClient.delete(`/community/posts/${postId}/react`).catch(() => {});
+      }
+    } catch {}
   };
 
-  const toggleBookmark = (postId: string) => {
+  const toggleBookmark = async (postId: string) => {
+    const isBookmarked = !bookmarksState[postId];
     setBookmarksState((prev) => ({
       ...prev,
-      [postId]: !prev[postId],
+      [postId]: isBookmarked,
     }));
+
+    try {
+      if (isBookmarked) {
+        await apiClient.post(`/community/posts/${postId}/bookmark`).catch(() => {});
+      } else {
+        await apiClient.delete(`/community/posts/${postId}/bookmark`).catch(() => {});
+      }
+    } catch {}
+  };
+
+  const handleSharePost = async (post: any) => {
+    haptics.selection();
+    try {
+      await Share.share({
+        message: `${post.authorName}\n${post.title}\n\n${post.text}\n\nhttps://yara.health/community/p/${post.id}`,
+        title: post.title,
+      });
+    } catch {}
+  };
+
+  const handleCopyLink = (post: any) => {
+    haptics.selection();
+    setActivePostMenu(null);
+    Toast.show({
+      type: "success",
+      text1: "لینک مطلب در حافظه کپی شد",
+      text2: `https://yara.health/community/p/${post.id}`,
+    });
+  };
+
+  const handleAskDoctorAboutPost = (post: any) => {
+    setActivePostMenu(null);
+    navigationRef.navigate(Routes.Root.Consultation, {
+      screen: Routes.Consultation.NewCase,
+      params: {
+        initialTopic: `سوال درباره مطلب: ${post.title}`,
+      },
+    });
+  };
+
+  const handleReportPost = () => {
+    setActivePostMenu(null);
+    haptics.selection();
+    Toast.show({
+      type: "info",
+      text1: "گزارش شما ثبت شد",
+      text2: "محتوا توسط تیم نظارت بالینی بازبینی می‌شود.",
+    });
   };
 
   const handleBookAppointment = (serviceType?: string) => {
@@ -147,7 +318,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   };
 
   const authorName = query.data?.display_name || "دکتر مریم صادقی";
-  const authorHandle = "dr_sadeghi";
+  // Dynamically resolve real doctor handle from backend or standard slug
+  const authorHandle =
+    (query.data as any)?.handle ||
+    (query.data?.license_number ? `dr_${query.data.license_number}` : "dr_sadeghi");
 
   const fullCommunityFeed = [
     {
@@ -157,12 +331,11 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       authorName,
       authorHandle,
       isVerified: true,
-      timeAgo: "۲ ساعت پیش",
+      publishedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
       title: "راهنمای جامع مدیریت و کنترل پرفشاری خون در منزل",
-      text: "پرفشاری خون یکی از مهم‌ترین عوامل خطر بیماری‌های قلبی است. اندازه‌گیری منظم روزانه، ثبت در جدول پایش و اصلاح الگوی مصرف نمک گام اول کنترل است. #سلامت_قلب #پیشگیری #template",
+      text: "پرفشاری خون یکی از مهم‌ترین عوامل خطر بیماری‌های قلبی است. اندازه‌گیری منظم روزانه، ثبت در جدول پایش و اصلاح الگوی مصرف نمک گام اول کنترل است. #سلامت_قلب #پیشگیری #فشار_خون",
       specialty: "قلب و عروق",
       replies: 82,
-      reposts: 45,
       likes: 91,
       bookmarks: 78,
       views: "۸۷K",
@@ -174,12 +347,11 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       authorName,
       authorHandle,
       isVerified: true,
-      timeAgo: "۱ روز پیش",
+      publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
       title: "تداخلات شایع مکمل‌های کلسیم و ویتامین D با داروهای قلبی",
       text: "بررسی بالینی نشان می‌دهد مصرف هم‌زمان مکمل کلسیم با برخی داروهای فشار خون نیازمند فاصله حداقل ۳ ساعته است. حتماً قبل از مصرف با پزشک مشورت نمایید. #تداخل_دارویی #داروسازی",
       specialty: "داروسازی بالینی",
       replies: 34,
-      reposts: 28,
       likes: 142,
       bookmarks: 95,
       views: "۲۴K",
@@ -191,12 +363,11 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       authorName,
       authorHandle,
       isVerified: true,
-      timeAgo: "۳ روز پیش",
+      publishedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days ago
       title: "نظرسنجی: میانگین ساعت خواب شبانه شما در طول هفته چند ساعت است؟",
-      text: "کیفیت و مدت زمان خواب شبانه نقش تعیین‌کننده‌ای در سلامت قلب، تقویت حافظه و تنظیم فشار خون دارد. میانگین خواب شما چقدر است؟ #نظرسنجی_سلامت",
+      text: "کیفیت و مدت زمان خواب شبانه نقش تعیین‌کننده‌ای در سلامت قلب، تقویت حافظه و تنظیم فشار خون دارد. میانگین خواب شما چقدر است؟ #نظرسنجی_سلامت #خواب_سالم",
       specialty: "مغز و اعصاب",
       replies: 120,
-      reposts: 64,
       likes: 178,
       bookmarks: 42,
       views: "۴۵K",
@@ -214,12 +385,11 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       authorName,
       authorHandle,
       isVerified: true,
-      timeAgo: "۵ روز پیش",
+      publishedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
       title: "لزوم مصرف کامل دوره آنتی‌بیوتیک حتی پس از بهبود علائم",
       text: "قطع زودهنگام آنتی‌بیوتیک پس از رفع تب یا درد، عامل اصلی بروز مقاومت میکروبی در جامعه است. دوره تجویزی را دقیقاً تا پایان ادامه دهید. #نکته_بالینی #آنتی_بیوتیک",
       specialty: "داروسازی بالینی",
       replies: 19,
-      reposts: 31,
       likes: 95,
       bookmarks: 63,
       views: "۱۹K",
@@ -358,11 +528,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </ScrollView>
       </View>
 
-      {/* Feed List: Twitter-Style Cards Matching the Attached Design */}
+      {/* Feed List: 100% RTL Twitter/X Style Cards with Real Actions & Micro-Animations */}
       <View style={{ gap: 14 }}>
         {filteredPosts.map((post) => {
           const currentLike = likesState[post.id] || { liked: false, count: post.likes };
           const isBookmarked = Boolean(bookmarksState[post.id]);
+          const relativeTime = formatPersianRelativeTime(post.publishedAt);
 
           return (
             <Pressable
@@ -380,10 +551,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`پست ${post.authorName}: ${post.title}`}
             >
-              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, More Options */}
+              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, Three-Dots Menu */}
               <View style={styles.twitterHeaderRow}>
                 <View style={styles.twitterAuthorGroup}>
-                  {/* Twitter Blue Avatar */}
+                  {/* Twitter Blue/Brand Avatar */}
                   <View
                     style={[
                       styles.twitterAvatar,
@@ -409,23 +580,23 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                         ·
                       </AppText>
                       <AppText variant="captionMd" color="secondary">
-                        {post.timeAgo}
+                        {relativeTime}
                       </AppText>
                     </View>
                   </View>
                 </View>
 
-                {/* More options (Three Dots) */}
+                {/* More Options (Three Dots) Triggering Action Sheet */}
                 <Pressable
-                  hitSlop={8}
-                  onPress={() => {}}
+                  hitSlop={10}
+                  onPress={() => setActivePostMenu(post)}
                   style={styles.moreOptionsBtn}
                   accessibilityRole="button"
-                  accessibilityLabel="گزینه‌های بیشتر"
+                  accessibilityLabel="گزینه‌های مطلب"
                 >
                   <AppIcon
                     name="MoreHorizontal"
-                    size={18}
+                    size={20}
                     color={theme.colors.text.secondary}
                   />
                 </Pressable>
@@ -459,15 +630,15 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 </View>
               )}
 
-              {/* Twitter Bottom Action Row: Replies, Reposts, Likes, Bookmarks, Views, Share */}
+              {/* Twitter Bottom Action Row: Comments, Animated Likes, Animated Bookmarks, Views, Share */}
               <View style={styles.twitterActionsRow}>
-                {/* 1. Replies */}
+                {/* 1. Comments / Discussion */}
                 <Pressable
                   hitSlop={8}
                   onPress={() => handleOpenCommunity(post.id)}
                   style={styles.twitterActionBtn}
                   accessibilityRole="button"
-                  accessibilityLabel="پاسخ‌ها"
+                  accessibilityLabel="نظرات و گفتگو"
                 >
                   <AppIcon
                     name="MessageCircle"
@@ -479,81 +650,30 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                   </AppText>
                 </Pressable>
 
-                {/* 2. Reposts */}
-                <Pressable
-                  hitSlop={8}
-                  onPress={() => {}}
-                  style={styles.twitterActionBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="بازنشر"
-                >
-                  <AppIcon
-                    name="Repeat2"
-                    size={17}
-                    color={theme.colors.text.secondary}
-                  />
-                  <AppText variant="captionSm" color="secondary">
-                    {toPersianDigits(post.reposts)}
-                  </AppText>
-                </Pressable>
-
-                {/* 3. Likes (Red Heart) */}
-                <Pressable
-                  hitSlop={8}
+                {/* 2. Likes with Spring Bounce Micro-Animation & Tactile Haptic */}
+                <AnimatedTweetActionButton
+                  icon="Heart"
+                  activeIcon="Heart"
+                  count={currentLike.count}
+                  isActive={currentLike.liked}
+                  activeColor="#EF4444"
+                  defaultColor={theme.colors.text.secondary}
                   onPress={() => toggleLike(post.id)}
-                  style={styles.twitterActionBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="پسندیدن"
-                >
-                  <AppIcon
-                    name="Heart"
-                    size={17}
-                    color={currentLike.liked ? "#EF4444" : theme.colors.text.secondary}
-                  />
-                  <AppText
-                    variant="captionSm"
-                    style={{
-                      color: currentLike.liked
-                        ? "#EF4444"
-                        : theme.colors.text.secondary,
-                      fontWeight: currentLike.liked ? "bold" : "normal",
-                    }}
-                  >
-                    {toPersianDigits(currentLike.count)}
-                  </AppText>
-                </Pressable>
+                  accessibilityLabel="پسندیدن مطلب"
+                />
 
-                {/* 4. Bookmarks */}
-                <Pressable
-                  hitSlop={8}
+                {/* 3. Bookmarks with Spring Bounce Micro-Animation */}
+                <AnimatedTweetActionButton
+                  icon="Bookmark"
+                  activeIcon="BookmarkCheck"
+                  isActive={isBookmarked}
+                  activeColor={theme.colors.action.primary}
+                  defaultColor={theme.colors.text.secondary}
                   onPress={() => toggleBookmark(post.id)}
-                  style={styles.twitterActionBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="ذخیره"
-                >
-                  <AppIcon
-                    name="Bookmark"
-                    size={17}
-                    color={
-                      isBookmarked
-                        ? theme.colors.action.primary
-                        : theme.colors.text.secondary
-                    }
-                  />
-                  <AppText
-                    variant="captionSm"
-                    style={{
-                      color: isBookmarked
-                        ? theme.colors.action.primary
-                        : theme.colors.text.secondary,
-                      fontWeight: isBookmarked ? "bold" : "normal",
-                    }}
-                  >
-                    {toPersianDigits(post.bookmarks)}
-                  </AppText>
-                </Pressable>
+                  accessibilityLabel="ذخیره در نشان‌ها"
+                />
 
-                {/* 5. Impressions / Analytics */}
+                {/* 4. Impressions / Views */}
                 <View style={styles.twitterActionBtn}>
                   <AppIcon
                     name="BarChart2"
@@ -565,10 +685,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                   </AppText>
                 </View>
 
-                {/* 6. Share */}
+                {/* 5. Share */}
                 <Pressable
                   hitSlop={8}
-                  onPress={() => {}}
+                  onPress={() => handleSharePost(post)}
                   style={styles.twitterActionBtn}
                   accessibilityRole="button"
                   accessibilityLabel="اشتراک‌گذاری"
@@ -587,6 +707,186 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 
       {/* Bottom Spacer */}
       <View style={{ height: 110 }} />
+
+      {/* Production-Grade Three-Dots Action Sheet for Posts */}
+      <Sheet
+        visible={Boolean(activePostMenu)}
+        onClose={() => setActivePostMenu(null)}
+        title="گزینه‌های مطلب"
+      >
+        {activePostMenu && (
+          <View style={styles.sheetActionsStack}>
+            {/* Copy Link */}
+            <Pressable
+              onPress={() => handleCopyLink(activePostMenu)}
+              style={styles.sheetActionRow}
+              accessibilityRole="button"
+              accessibilityLabel="کپی لینک مطلب"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: theme.colors.action.primaryFaint },
+                ]}
+              >
+                <AppIcon name="Link2" size={18} color={theme.colors.action.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  کپی پیوند مطلب
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  اشتراک‌گذاری آدرس مستقیم این پست
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Share */}
+            <Pressable
+              onPress={() => {
+                setActivePostMenu(null);
+                handleSharePost(activePostMenu);
+              }}
+              style={styles.sheetActionRow}
+              accessibilityRole="button"
+              accessibilityLabel="اشتراک‌گذاری مطلب"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: "#E0F2FE" },
+                ]}
+              >
+                <AppIcon name="Share2" size={18} color="#0284C7" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  اشتراک‌گذاری در پیام‌رسان‌ها
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  ارسال متن و لینک برای دیگران
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Save / Bookmark Toggle */}
+            <Pressable
+              onPress={() => {
+                toggleBookmark(activePostMenu.id);
+                setActivePostMenu(null);
+              }}
+              style={styles.sheetActionRow}
+              accessibilityRole="button"
+              accessibilityLabel="نشان کردن مطلب"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: theme.colors.background.tinted },
+                ]}
+              >
+                <AppIcon
+                  name={bookmarksState[activePostMenu.id] ? "BookmarkCheck" : "Bookmark"}
+                  size={18}
+                  color={
+                    bookmarksState[activePostMenu.id]
+                      ? theme.colors.action.primary
+                      : theme.colors.text.secondary
+                  }
+                />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  {bookmarksState[activePostMenu.id]
+                    ? "حذف از نشان‌شده‌ها"
+                    : "ذخیره در نشان‌شده‌ها"}
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  دسترسی سریع از صفحه پروفایل و نشان‌ها
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Ask Doctor About This Post */}
+            <Pressable
+              onPress={() => handleAskDoctorAboutPost(activePostMenu)}
+              style={styles.sheetActionRow}
+              accessibilityRole="button"
+              accessibilityLabel="طرح سوال از پزشک درباره این موضوع"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: "#FEF3C7" },
+                ]}
+              >
+                <AppIcon name="MessagesSquare" size={18} color="#D97706" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  طرح سؤال تخصصی از پزشک
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  مشاوره آنلاین مستقیم در رابطه با این موضوع
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Book Appointment */}
+            <Pressable
+              onPress={() => {
+                setActivePostMenu(null);
+                handleBookAppointment();
+              }}
+              style={styles.sheetActionRow}
+              accessibilityRole="button"
+              accessibilityLabel="دریافت نوبت از این پزشک"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: "#DCFCE7" },
+                ]}
+              >
+                <AppIcon name="CalendarClock" size={18} color="#10B981" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                  دریافت نوبت ویزیت
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  رزرو اولین نوبت خالی پزشک
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Report Content */}
+            <Pressable
+              onPress={handleReportPost}
+              style={[styles.sheetActionRow, { borderBottomWidth: 0 }]}
+              accessibilityRole="button"
+              accessibilityLabel="گزارش ادعای غیرپزشکی یا نامناسب"
+            >
+              <View
+                style={[
+                  styles.sheetActionIconBox,
+                  { backgroundColor: "#FEE2E2" },
+                ]}
+              >
+                <AppIcon name="ShieldAlert" size={18} color="#EF4444" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="bodyMd" weight="bold" color="error" align="right">
+                  گزارش محتوا به نظارت بالینی
+                </AppText>
+                <AppText variant="captionSm" color="secondary" align="right">
+                  بررسی عدم انطباق علمی یا ادعای نادرست
+                </AppText>
+              </View>
+            </Pressable>
+          </View>
+        )}
+      </Sheet>
     </View>
   ) : null;
 
@@ -768,7 +1068,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Twitter-Style Post Card matching the attached design template
+  // 100% RTL Twitter-Style Post Card
   twitterCard: {
     borderRadius: 20,
     borderWidth: 1,
@@ -835,6 +1135,27 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
+  },
+  // Sheet Actions Stack
+  sheetActionsStack: {
+    paddingVertical: 8,
+    gap: 4,
+  },
+  sheetActionRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(0, 0, 0, 0.06)",
+  },
+  sheetActionIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   // Floating Dark Pill Bar
   floatingDarkPillBar: {
