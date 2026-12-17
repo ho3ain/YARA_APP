@@ -14,6 +14,8 @@ export type SettingsDetailRoute = (typeof SETTINGS_DETAIL_ROUTES)[number];
 
 export const TAB_ROOT_AND_SETTINGS_ROUTES = new Set<string>([
   Routes.Today.Home,
+  Routes.Community.Feed,
+  Routes.Community.Discovery,
   Routes.Treatment.Home,
   Routes.Support.Home,
   Routes.Account.Home,

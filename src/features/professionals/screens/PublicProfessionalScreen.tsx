@@ -18,6 +18,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Toast from "react-native-toast-message";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { v4 as uuidv4 } from "uuid";
 
 function useSafeInsets() {
   try {
@@ -33,7 +34,6 @@ import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
@@ -41,6 +41,7 @@ import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import type { ProfessionalsStackParamList } from "@/src/navigation/types";
 import { apiClient } from "@/src/lib/api/client";
+import { contentApi } from "@/src/lib/api/endpoints/content";
 import { haptics } from "@/src/lib/haptics";
 import { usePublicProfessional } from "../hooks";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
@@ -177,7 +178,7 @@ function CelebrationParticle({ emoji, index }: { emoji: string; index: number })
 }
 
 /**
- * Instagram-Style Enlarged Heart Like Button with Spring Pop & Tactile Haptic
+ * Fast & Snappy Instagram-Style Heart Like Button with Spring Pop & Full Solid Red Fill
  */
 function InstagramLikeButton({
   liked,
@@ -199,17 +200,16 @@ function InstagramLikeButton({
   const handlePress = () => {
     haptics.toggle();
     if (!liked) {
-      // Instagram spring bounce pop
+      // Snappy fast Instagram spring bounce pop (halved duration)
       heartScale.value = withSequence(
-        withSpring(1.48, { damping: 4, stiffness: 350 }),
-        withSpring(0.9, { damping: 6, stiffness: 250 }),
-        withSpring(1.0, { damping: 10, stiffness: 200 })
+        withSpring(1.34, { damping: 10, stiffness: 600, mass: 0.35 }),
+        withSpring(1.0, { damping: 12, stiffness: 500, mass: 0.35 })
       );
     } else {
-      // Subtle shrink bounce
+      // Fast shrink bounce
       heartScale.value = withSequence(
-        withSpring(0.84, { damping: 6, stiffness: 300 }),
-        withSpring(1.0, { damping: 10, stiffness: 200 })
+        withSpring(0.88, { damping: 12, stiffness: 600, mass: 0.35 }),
+        withSpring(1.0, { damping: 12, stiffness: 500, mass: 0.35 })
       );
     }
     onPress();
@@ -245,7 +245,7 @@ function InstagramLikeButton({
 }
 
 /**
- * Animated Action Button for Twitter Post Cards (Bookmarks, Repost, etc.)
+ * Animated Action Button for Twitter Post Cards (Bookmarks, etc.)
  */
 function AnimatedTweetActionButton({
   icon,
@@ -275,8 +275,8 @@ function AnimatedTweetActionButton({
   const handlePress = () => {
     haptics.toggle();
     scale.value = withSequence(
-      withTiming(1.3, { duration: 90 }),
-      withSpring(1.0, { damping: 12, stiffness: 220 })
+      withTiming(1.25, { duration: 70 }),
+      withSpring(1.0, { damping: 12, stiffness: 300 })
     );
     onPress?.();
   };
@@ -295,8 +295,9 @@ function AnimatedTweetActionButton({
       <Animated.View style={animatedStyle}>
         <AppIcon
           name={currentIcon}
-          size={18}
+          size={19}
           color={currentColor}
+          fill={isActive ? currentColor : "none"}
         />
       </Animated.View>
       {count !== undefined ? (
@@ -356,7 +357,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const handleToggleCommunityMembership = () => {
     if (!isCommunityJoined) {
       // 1. Join Community with Celebration Animation + Toast + Haptics
-      haptics.notification("success");
+      haptics.success();
       setShowCelebration(true);
       setIsCommunityJoined(true);
       setTimeout(() => setShowCelebration(false), 1400);
@@ -367,10 +368,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       });
     } else {
       // 2. Leave Community with Confirmation Dialog
-      haptics.notification("warning");
+      haptics.toggle();
       Alert.alert(
         "لغو عضویت در جامعه سلامت",
-        `آیا از لغو عضویت در جامعه سلامت ${authorName} اطمینان دارید؟`,
+        `آیا از لغو عضویت در جامعه سلامت ${authorName} اطمینان دارید؟ دریافت آموزش‌ها و مطالب جدید برای شما متوقف خواهد شد.`,
         [
           { text: "انصراف", style: "cancel" },
           {
@@ -423,18 +424,46 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     try {
       if (isBookmarked) {
         await apiClient.post(`/community/posts/${postId}/bookmark`).catch(() => {});
+        await contentApi.save(postId, uuidv4()).catch(() => {});
+        Toast.show({
+          type: "success",
+          text1: "مطلب ذخیره شد",
+          text2: "این مطلب در بخش «مطالب ذخیره‌شده» پروفایل شما در دسترس است.",
+        });
       } else {
         await apiClient.delete(`/community/posts/${postId}/bookmark`).catch(() => {});
+        await contentApi.unsave(postId, uuidv4()).catch(() => {});
+        Toast.show({
+          type: "info",
+          text1: "از ذخیره‌شده‌ها حذف شد",
+        });
       }
     } catch {}
   };
 
   const handleSharePost = async (post: any) => {
     haptics.selection();
+    const doctorName = query.data?.display_name || post.authorName || "متخصص سلامت یارا";
+    const specialty = query.data?.specialty || post.specialty || "پزشک و متخصص سلامت";
+    const title = post.title ? `📌 ${post.title}\n\n` : "";
+    const bodyText = post.text || post.body || "";
+    const shareUrl = `https://yara.health/community/p/${post.id}`;
+
+    const marketingMessage = [
+      `👨‍⚕️ ${doctorName} | ${specialty}`,
+      `──────────────────────`,
+      `${title}${bodyText}`,
+      `──────────────────────`,
+      `💡 برای مطالعه کامل مطالب علمی، پرسش مستقیم از پزشک و نوبت‌دهی آنلاین:`,
+      `🔗 ${shareUrl}`,
+      ``,
+      `🌿 یارا | همراه هوشمند سلامت و درمان شما`,
+    ].join("\n");
+
     try {
       await Share.share({
-        message: `${post.authorName}\n${post.title}\n\n${post.text}\n\nhttps://yara.health/community/p/${post.id}`,
-        title: post.title,
+        message: marketingMessage,
+        title: post.title || doctorName,
       });
     } catch {}
   };
@@ -581,7 +610,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           },
         ]}
       >
-        {/* 3 Metric Stats Row (Styled strictly to YARA Design System) */}
+        {/* 3 Metric Stats Row (Styled strictly to YARA Design System typography with Bold Large Numbers) */}
         <View
           style={[
             styles.communityHeroStatsRow,
@@ -592,10 +621,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           ]}
         >
           <View style={styles.heroMiniStat}>
-            <AppText variant="headingSm" weight="bold" color="primary">
+            <AppText variant="metricLg" weight="bold" color="primary" numeric="tabular">
               +{toPersianDigits("1420")}
             </AppText>
-            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+            <AppText variant="labelSm" color="secondary" weight="medium" style={{ marginTop: 4 }}>
               اعضای جامعه
             </AppText>
           </View>
@@ -608,10 +637,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           />
 
           <View style={styles.heroMiniStat}>
-            <AppText variant="headingSm" weight="bold" color="primary">
+            <AppText variant="metricLg" weight="bold" color="primary" numeric="tabular">
               {toPersianDigits("48")}
             </AppText>
-            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+            <AppText variant="labelSm" color="secondary" weight="medium" style={{ marginTop: 4 }}>
               مطلب منتشرشده
             </AppText>
           </View>
@@ -624,10 +653,10 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           />
 
           <View style={styles.heroMiniStat}>
-            <AppText variant="headingSm" weight="bold" color="primary">
+            <AppText variant="metricLg" weight="bold" color="primary" numeric="tabular">
               ۱۰۰٪
             </AppText>
-            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+            <AppText variant="labelSm" color="secondary" weight="medium" style={{ marginTop: 4 }}>
               نظارت بالینی
             </AppText>
           </View>
@@ -978,16 +1007,16 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 </View>
               )}
 
-              {/* ── Twitter Bottom Action Row: Right-aligned Enlarged Instagram Like, Repost, Bookmark, Share ── */}
+              {/* ── Twitter Bottom Action Row: Right: 1. Like, 2. Bookmark | Left: Share ── */}
               <View
                 style={[
                   styles.twitterActionsRow,
                   { borderTopColor: theme.colors.border.secondary },
                 ]}
               >
-                {/* Right Group: Like, Repost, Bookmark */}
+                {/* Right Group: Like, Bookmark */}
                 <View style={styles.twitterActionsRightGroup}>
-                  {/* 1. Enlarged Instagram-Style Like Button with Reanimated Spring Bounce */}
+                  {/* 1. Fast Instagram-Style Like Button with Solid Red Fill */}
                   <InstagramLikeButton
                     liked={currentLike.liked}
                     count={currentLike.count}
@@ -995,22 +1024,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                     theme={theme}
                   />
 
-                  {/* 2. Repost / Retweet */}
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => handleSharePost(post)}
-                    style={styles.twitterActionBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="بازنشر مطلب"
-                  >
-                    <AppIcon
-                      name="Repeat2"
-                      size={18}
-                      color={theme.colors.text.secondary}
-                    />
-                  </Pressable>
-
-                  {/* 3. Bookmarks with Spring Bounce Micro-Animation */}
+                  {/* 2. Bookmarks with Spring Bounce Micro-Animation */}
                   <AnimatedTweetActionButton
                     icon="Bookmark"
                     activeIcon="BookmarkCheck"
@@ -1022,7 +1036,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                   />
                 </View>
 
-                {/* Left Group: Direct Share */}
+                {/* Left Group: Direct Marketing Share */}
                 <Pressable
                   hitSlop={8}
                   onPress={() => handleSharePost(post)}
@@ -1032,7 +1046,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 >
                   <AppIcon
                     name="Share2"
-                    size={18}
+                    size={19}
                     color={theme.colors.text.secondary}
                   />
                 </Pressable>
@@ -1201,9 +1215,9 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 8,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
   },
   heroMiniStat: {
@@ -1213,7 +1227,7 @@ const styles = StyleSheet.create({
   },
   heroMiniStatDivider: {
     width: 1,
-    height: 28,
+    height: 32,
   },
   membershipBtnContainer: {
     position: "relative",
@@ -1336,7 +1350,7 @@ const styles = StyleSheet.create({
   twitterActionsRightGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 16,
+    gap: 18,
   },
   instagramLikeBtn: {
     flexDirection: "row-reverse",

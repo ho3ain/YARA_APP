@@ -26,6 +26,9 @@ import {
   type EmojiReactionType,
   communityApi,
 } from "@/src/lib/api/endpoints/community";
+import { contentApi } from "@/src/lib/api/endpoints/content";
+import { v4 as uuidv4 } from "uuid";
+import Toast from "react-native-toast-message";
 import { toPersianDigits } from "@/src/utils/digits";
 
 export interface PostCardItem {
@@ -140,14 +143,13 @@ export function CommunityPostCard({
 
     if (willLike) {
       likeScale.value = withSequence(
-        withSpring(1.48, { damping: 4, stiffness: 350 }),
-        withSpring(0.9, { damping: 6, stiffness: 250 }),
-        withSpring(1.0, { damping: 10, stiffness: 200 })
+        withSpring(1.34, { damping: 10, stiffness: 600, mass: 0.35 }),
+        withSpring(1.0, { damping: 12, stiffness: 500, mass: 0.35 })
       );
     } else {
       likeScale.value = withSequence(
-        withSpring(0.84, { damping: 6, stiffness: 300 }),
-        withSpring(1.0, { damping: 10, stiffness: 200 })
+        withSpring(0.88, { damping: 12, stiffness: 600, mass: 0.35 }),
+        withSpring(1.0, { damping: 12, stiffness: 500, mass: 0.35 })
       );
     }
 
@@ -170,12 +172,12 @@ export function CommunityPostCard({
   };
 
   const handleToggleBookmark = async () => {
-    haptics.selection();
+    haptics.toggle();
     const willBookmark = !post.is_bookmarked_by_me;
 
     bookmarkScale.value = withSequence(
-      withSpring(1.3, { damping: 5, stiffness: 300 }),
-      withSpring(1, { damping: 8, stiffness: 200 })
+      withSpring(1.25, { damping: 12, stiffness: 300 }),
+      withSpring(1.0, { damping: 12, stiffness: 300 })
     );
 
     const updated = { ...post, is_bookmarked_by_me: willBookmark };
@@ -184,8 +186,19 @@ export function CommunityPostCard({
     try {
       if (willBookmark) {
         await communityApi.bookmarkPost(post.post_id);
+        await contentApi.save(post.post_id, uuidv4()).catch(() => {});
+        Toast.show({
+          type: "success",
+          text1: "مطلب ذخیره شد",
+          text2: "این مطلب در بخش «مطالب ذخیره‌شده» پروفایل شما قرار گرفت.",
+        });
       } else {
         await communityApi.unbookmarkPost(post.post_id);
+        await contentApi.unsave(post.post_id, uuidv4()).catch(() => {});
+        Toast.show({
+          type: "info",
+          text1: "از ذخیره‌شده‌ها حذف شد",
+        });
       }
     } catch {
       // optimistic update retained
@@ -194,10 +207,27 @@ export function CommunityPostCard({
 
   const handleShare = async () => {
     haptics.selection();
+    const doctorName = post.author_name || "متخصص سلامت یارا";
+    const specialty = post.author_specialty || post.author_role_badge || "پزشک و متخصص سلامت";
+    const title = post.title ? `📌 ${post.title}\n\n` : "";
+    const bodyText = post.body || "";
+    const shareUrl = `https://yara.health/community/p/${post.post_id}`;
+
+    const marketingMessage = [
+      `👨‍⚕️ ${doctorName} | ${specialty}`,
+      `──────────────────────`,
+      `${title}${bodyText}`,
+      `──────────────────────`,
+      `💡 برای مطالعه کامل مطالب علمی، پرسش مستقیم از پزشک و نوبت‌دهی آنلاین:`,
+      `🔗 ${shareUrl}`,
+      ``,
+      `🌿 یارا | همراه هوشمند سلامت و درمان شما`,
+    ].join("\n");
+
     try {
       await Share.share({
-        title: post.title || post.author_name,
-        message: `${post.title ? `${post.title}\n\n` : ""}${post.body}\n\nپزشک: ${post.author_name} در جامعه سلامت یارا`,
+        title: post.title || doctorName,
+        message: marketingMessage,
       });
       await communityApi.sharePost(post.post_id);
     } catch {
@@ -461,7 +491,7 @@ export function CommunityPostCard({
               {/* Item: Report */}
               <Pressable
                 onPress={() => {
-                  haptics.notification("warning");
+                  haptics.toggle();
                   setIsMenuOpen(false);
                   Alert.alert(
                     "گزارش تخلف محتوا",
@@ -634,9 +664,9 @@ export function CommunityPostCard({
         </View>
       ) : null}
 
-      {/* ── Twitter Action Bar: Right-aligned Enlarged Instagram Like, Repost, Bookmark, Share ── */}
+      {/* ── Twitter Action Bar: Right: 1. Like, 2. Bookmark | Left: Share ── */}
       <View style={styles.twitterActionBar}>
-        {/* Right Group: Like, Repost, Bookmark */}
+        {/* Right Group: Like, Bookmark */}
         <View style={styles.twitterActionsRightGroup}>
           {/* Like Action with Instagram-Style Spring Bounce */}
           <Pressable hitSlop={10} onPress={handleToggleLike} style={styles.instagramLikeBtn}>
@@ -659,24 +689,12 @@ export function CommunityPostCard({
             </AppText>
           </Pressable>
 
-          {/* Repost Action */}
-          <Pressable
-            hitSlop={8}
-            onPress={() => {
-              haptics.selection();
-              handleShare();
-            }}
-            style={styles.twitterActionBtn}
-          >
-            <AppIcon name="Repeat2" size={18} color={theme.colors.text.secondary} />
-          </Pressable>
-
           {/* Bookmark Action */}
           <Pressable hitSlop={8} onPress={handleToggleBookmark} style={styles.twitterActionBtn}>
             <Animated.View style={bookmarkAnimatedStyle}>
               <AppIcon
                 name="Bookmark"
-                size={18}
+                size={19}
                 color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.secondary}
                 fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
               />
@@ -684,9 +702,9 @@ export function CommunityPostCard({
           </Pressable>
         </View>
 
-        {/* Left Group: Direct Share Action */}
+        {/* Left Group: Direct Marketing Share Action */}
         <Pressable hitSlop={8} onPress={handleShare} style={styles.twitterActionBtn}>
-          <AppIcon name="Share2" size={18} color={theme.colors.text.secondary} />
+          <AppIcon name="Share2" size={19} color={theme.colors.text.secondary} />
         </Pressable>
       </View>
     </View>
