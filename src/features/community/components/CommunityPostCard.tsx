@@ -26,12 +26,14 @@ import {
   type EmojiReactionType,
   communityApi,
 } from "@/src/lib/api/endpoints/community";
+import { toPersianDigits } from "@/src/utils/digits";
 
 export interface PostCardItem {
   post_id: string;
   author_user_id?: string;
   author_name: string;
   author_handle?: string;
+  author_avatar_url?: string | null;
   author_role_badge?: string;
   author_specialty?: string;
   author_is_verified?: boolean;
@@ -81,13 +83,15 @@ export function formatPersianRelativeTime(dateStr?: string): string {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffMins < 2) return "هم‌اکنون";
-    if (diffMins < 60) return `${diffMins} دقیقه پیش`;
-    if (diffHours < 24) return `${diffHours} ساعت پیش`;
-    if (diffDays < 30) return `${diffDays} روز پیش`;
-    return new Date(dateStr).toLocaleDateString("fa-IR", {
-      month: "short",
-      day: "numeric",
-    });
+    if (diffMins < 60) return `${toPersianDigits(diffMins)} دقیقه پیش`;
+    if (diffHours < 24) return `${toPersianDigits(diffHours)} ساعت پیش`;
+    if (diffDays < 7) return `${toPersianDigits(diffDays)} روز پیش`;
+    const diffWeeks = Math.floor(diffDays / 7);
+    if (diffDays < 30) return `${toPersianDigits(diffWeeks)} هفته پیش`;
+    const diffMonths = Math.floor(diffDays / 30);
+    if (diffMonths < 12) return `${toPersianDigits(diffMonths)} ماه پیش`;
+    const diffYears = Math.floor(diffDays / 365);
+    return `${toPersianDigits(diffYears)} سال پیش`;
   } catch {
     return "اخیراً";
   }
@@ -118,7 +122,7 @@ export function CommunityPostCard({
 
   const [pollData, setPollData] = useState(post.poll_data);
 
-  // Micro-animations for Like & Bookmark
+  // Micro-animations for Instagram-style Like & Bookmark
   const likeScale = useSharedValue(1);
   const bookmarkScale = useSharedValue(1);
 
@@ -131,13 +135,21 @@ export function CommunityPostCard({
   }));
 
   const handleToggleLike = async () => {
-    haptics.selection();
+    haptics.toggle();
     const willLike = !post.is_liked_by_me;
 
-    likeScale.value = withSequence(
-      withSpring(1.35, { damping: 4, stiffness: 300 }),
-      withSpring(1, { damping: 8, stiffness: 200 })
-    );
+    if (willLike) {
+      likeScale.value = withSequence(
+        withSpring(1.48, { damping: 4, stiffness: 350 }),
+        withSpring(0.9, { damping: 6, stiffness: 250 }),
+        withSpring(1.0, { damping: 10, stiffness: 200 })
+      );
+    } else {
+      likeScale.value = withSequence(
+        withSpring(0.84, { damping: 6, stiffness: 300 }),
+        withSpring(1.0, { damping: 10, stiffness: 200 })
+      );
+    }
 
     const updated = {
       ...post,
@@ -231,7 +243,7 @@ export function CommunityPostCard({
         { zIndex: isMenuOpen ? 100 : 1 },
       ]}
     >
-      {/* ── Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, Dropdown Trigger ── */}
+      {/* ── Header: Profile Avatar, Name, Clean Subline (@handle · timestamp), Dropdown Trigger ── */}
       <View style={styles.twitterHeaderRow}>
         <View style={styles.twitterAuthorGroup}>
           <Pressable
@@ -248,37 +260,36 @@ export function CommunityPostCard({
             <View
               style={[
                 styles.twitterAvatar,
-                { backgroundColor: theme.colors.action.primary },
+                { backgroundColor: theme.colors.action.primaryFaint },
               ]}
             >
-              <AppIcon name="Stethoscope" size={20} color="#FFFFFF" />
+              {post.author_avatar_url ? (
+                <Image
+                  source={{ uri: post.author_avatar_url }}
+                  style={styles.avatarImg}
+                  resizeMode="cover"
+                />
+              ) : (
+                <AppIcon name="User" size={22} color={theme.colors.action.primary} />
+              )}
             </View>
           </Pressable>
 
           <View style={styles.twitterNameColumn}>
-            <View style={styles.twitterNameLine}>
-              <AppText variant="bodyMd" weight="bold" color="primary">
-                {post.author_name}
-              </AppText>
-              {post.author_is_verified !== false ? (
-                <AppIcon name="BadgeCheck" size={17} color="#0284C7" />
-              ) : null}
-              <AppText variant="captionMd" color="secondary" style={styles.handleText}>
+            <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+              {post.author_name}
+            </AppText>
+            <View style={styles.twitterSublineRow}>
+              <AppText variant="captionSm" color="secondary" style={styles.handleText}>
                 @{handle}
               </AppText>
-              <AppText variant="captionMd" color="secondary">
+              <AppText variant="captionSm" color="tertiary">
                 ·
               </AppText>
-              <AppText variant="captionMd" color="secondary">
+              <AppText variant="captionSm" color="secondary">
                 {relativeTime}
               </AppText>
             </View>
-
-            {post.author_specialty || post.community_name ? (
-              <AppText variant="captionSm" color="tertiary" style={{ marginTop: 1 }}>
-                {post.author_specialty || post.community_name}
-              </AppText>
-            ) : null}
           </View>
         </View>
 
@@ -559,7 +570,7 @@ export function CommunityPostCard({
                       </AppText>
                     </View>
                     <AppText variant="captionMd" color="secondary" weight="bold">
-                      {pct}٪
+                      {toPersianDigits(pct)}٪
                     </AppText>
                   </View>
                 </View>
@@ -582,7 +593,7 @@ export function CommunityPostCard({
             );
           })}
           <AppText variant="captionSm" color="tertiary" style={{ marginTop: 4 }}>
-            {totalVotes} رأی ثبت‌شده
+            {toPersianDigits(totalVotes)} رأی ثبت‌شده
           </AppText>
         </View>
       ) : null}
@@ -623,84 +634,59 @@ export function CommunityPostCard({
         </View>
       ) : null}
 
-      {/* ── Twitter Action Bar: Comments, Repost, Heart, Bookmark, Views, Share ── */}
+      {/* ── Twitter Action Bar: Right-aligned Enlarged Instagram Like, Repost, Bookmark, Share ── */}
       <View style={styles.twitterActionBar}>
-        {/* Comment Action */}
-        <Pressable
-          hitSlop={8}
-          onPress={() => {
-            haptics.selection();
-            navigation.navigate(Routes.Community.PostDetail, {
-              postId: post.post_id,
-            });
-          }}
-          style={styles.twitterActionBtn}
-        >
-          <AppIcon name="MessageCircle" size={18} color={theme.colors.text.secondary} />
-          <AppText variant="captionMd" color="secondary" weight="medium">
-            {post.comments_count || 0}
-          </AppText>
-        </Pressable>
+        {/* Right Group: Like, Repost, Bookmark */}
+        <View style={styles.twitterActionsRightGroup}>
+          {/* Like Action with Instagram-Style Spring Bounce */}
+          <Pressable hitSlop={10} onPress={handleToggleLike} style={styles.instagramLikeBtn}>
+            <Animated.View style={likeAnimatedStyle}>
+              <AppIcon
+                name="Heart"
+                size={22}
+                color={post.is_liked_by_me ? "#EF4444" : theme.colors.text.secondary}
+                fill={post.is_liked_by_me ? "#EF4444" : "none"}
+              />
+            </Animated.View>
+            <AppText
+              variant="labelMd"
+              weight={post.is_liked_by_me ? "bold" : "medium"}
+              style={{
+                color: post.is_liked_by_me ? "#EF4444" : theme.colors.text.secondary,
+              }}
+            >
+              {toPersianDigits(post.likes_count || 0)}
+            </AppText>
+          </Pressable>
 
-        {/* Repost Action */}
-        <Pressable
-          hitSlop={8}
-          onPress={() => {
-            haptics.selection();
-            handleShare();
-          }}
-          style={styles.twitterActionBtn}
-        >
-          <AppIcon name="Repeat2" size={18} color={theme.colors.text.secondary} />
-          <AppText variant="captionMd" color="secondary" weight="medium">
-            {post.shares_count || 0}
-          </AppText>
-        </Pressable>
-
-        {/* Like Action with Heart Animation */}
-        <Pressable hitSlop={8} onPress={handleToggleLike} style={styles.twitterActionBtn}>
-          <Animated.View style={likeAnimatedStyle}>
-            <AppIcon
-              name="Heart"
-              size={18}
-              color={post.is_liked_by_me ? "#EF4444" : theme.colors.text.secondary}
-              fill={post.is_liked_by_me ? "#EF4444" : "none"}
-            />
-          </Animated.View>
-          <AppText
-            variant="captionMd"
-            weight="medium"
-            style={{
-              color: post.is_liked_by_me ? "#EF4444" : theme.colors.text.secondary,
+          {/* Repost Action */}
+          <Pressable
+            hitSlop={8}
+            onPress={() => {
+              haptics.selection();
+              handleShare();
             }}
+            style={styles.twitterActionBtn}
           >
-            {post.likes_count || 0}
-          </AppText>
-        </Pressable>
+            <AppIcon name="Repeat2" size={18} color={theme.colors.text.secondary} />
+          </Pressable>
 
-        {/* Bookmark Action */}
-        <Pressable hitSlop={8} onPress={handleToggleBookmark} style={styles.twitterActionBtn}>
-          <Animated.View style={bookmarkAnimatedStyle}>
-            <AppIcon
-              name="Bookmark"
-              size={18}
-              color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.secondary}
-              fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
-            />
-          </Animated.View>
-        </Pressable>
-
-        {/* Views Count */}
-        <View style={styles.twitterActionBtn}>
-          <AppIcon name="BarChart2" size={17} color={theme.colors.text.tertiary} />
-          <AppText variant="captionMd" color="tertiary">
-            {post.views_count ? `${post.views_count}` : "۱.۲k"}
-          </AppText>
+          {/* Bookmark Action */}
+          <Pressable hitSlop={8} onPress={handleToggleBookmark} style={styles.twitterActionBtn}>
+            <Animated.View style={bookmarkAnimatedStyle}>
+              <AppIcon
+                name="Bookmark"
+                size={18}
+                color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.secondary}
+                fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
+              />
+            </Animated.View>
+          </Pressable>
         </View>
 
-        {/* Share Action */}
+        {/* Left Group: Direct Share Action */}
         <Pressable hitSlop={8} onPress={handleShare} style={styles.twitterActionBtn}>
-          <AppIcon name="Share2" size={17} color={theme.colors.text.secondary} />
+          <AppIcon name="Share2" size={18} color={theme.colors.text.secondary} />
         </Pressable>
       </View>
     </View>
@@ -721,13 +707,13 @@ function makeStyles(theme: AppTheme) {
     twitterHeaderRow: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
-      alignItems: "flex-start",
+      alignItems: "center",
       position: "relative",
     },
     twitterAuthorGroup: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 10,
+      gap: 12,
       flex: 1,
     },
     avatarTouch: {
@@ -739,16 +725,22 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.pill,
       justifyContent: "center",
       alignItems: "center",
+      overflow: "hidden",
+    },
+    avatarImg: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
     },
     twitterNameColumn: {
       flex: 1,
       alignItems: "flex-end",
+      gap: 2,
     },
-    twitterNameLine: {
+    twitterSublineRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 5,
-      flexWrap: "wrap",
     },
     handleText: {
       writingDirection: "ltr",
@@ -894,6 +886,16 @@ function makeStyles(theme: AppTheme) {
       paddingTop: theme.spacing.sm,
       borderTopWidth: 1,
       borderColor: theme.colors.border.secondary,
+    },
+    twitterActionsRightGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 16,
+    },
+    instagramLikeBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
     },
     twitterActionBtn: {
       flexDirection: "row-reverse",

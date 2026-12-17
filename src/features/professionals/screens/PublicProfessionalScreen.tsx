@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -43,6 +44,7 @@ import { apiClient } from "@/src/lib/api/client";
 import { haptics } from "@/src/lib/haptics";
 import { usePublicProfessional } from "../hooks";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
+import { ProfessionalAvatar } from "../components/ProfessionalAvatar";
 import { DoctorReviewsScreen } from "./DoctorReviewsScreen";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -55,34 +57,43 @@ type Props = NativeStackScreenProps<
 type TabKey = "profile" | "community";
 
 /**
- * Calculates Persian relative time from an actual ISO timestamp date.
+ * Calculates accurate Persian relative time from an actual ISO timestamp date.
  */
 export function formatPersianRelativeTime(dateInput: string | Date | number): string {
-  const date = typeof dateInput === "object" ? dateInput : new Date(dateInput);
-  const now = new Date();
-  const diffInSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+  if (!dateInput) return "اخیراً";
+  try {
+    const date = typeof dateInput === "object" ? dateInput : new Date(dateInput);
+    const now = new Date();
+    const diffInSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
 
-  if (diffInSeconds < 60) {
-    return "همین الان";
+    if (diffInSeconds < 60) {
+      return "هم‌اکنون";
+    }
+    const diffInMinutes = Math.floor(diffInSeconds / 60);
+    if (diffInMinutes < 60) {
+      return `${toPersianDigits(diffInMinutes)} دقیقه پیش`;
+    }
+    const diffInHours = Math.floor(diffInMinutes / 60);
+    if (diffInHours < 24) {
+      return `${toPersianDigits(diffInHours)} ساعت پیش`;
+    }
+    const diffInDays = Math.floor(diffInHours / 24);
+    if (diffInDays < 7) {
+      return `${toPersianDigits(diffInDays)} روز پیش`;
+    }
+    const diffInWeeks = Math.floor(diffInDays / 7);
+    if (diffInDays < 30) {
+      return `${toPersianDigits(diffInWeeks)} هفته پیش`;
+    }
+    const diffInMonths = Math.floor(diffInDays / 30);
+    if (diffInMonths < 12) {
+      return `${toPersianDigits(diffInMonths)} ماه پیش`;
+    }
+    const diffInYears = Math.floor(diffInDays / 365);
+    return `${toPersianDigits(diffInYears)} سال پیش`;
+  } catch {
+    return "اخیراً";
   }
-  const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) {
-    return `${toPersianDigits(diffInMinutes)} دقیقه پیش`;
-  }
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) {
-    return `${toPersianDigits(diffInHours)} ساعت پیش`;
-  }
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 30) {
-    return `${toPersianDigits(diffInDays)} روز پیش`;
-  }
-  const diffInMonths = Math.floor(diffInDays / 30);
-  if (diffInMonths < 12) {
-    return `${toPersianDigits(diffInMonths)} ماه پیش`;
-  }
-  const diffInYears = Math.floor(diffInDays / 365);
-  return `${toPersianDigits(diffInYears)} سال پیش`;
 }
 
 function renderTweetText(text: string, actionColor: string) {
@@ -114,7 +125,127 @@ function renderTweetText(text: string, actionColor: string) {
 }
 
 /**
- * Animated Action Button for Twitter Post Cards (Likes, Bookmarks, etc.)
+ * Animated Celebration Confetti / Sparkle burst for joining community
+ */
+function CelebrationParticles({ active }: { active: boolean }) {
+  if (!active) return null;
+  return (
+    <Animated.View
+      entering={FadeIn.duration(150)}
+      style={styles.celebrationOverlay}
+      pointerEvents="none"
+    >
+      {["🎉", "✨", "⭐", "🎊", "✨", "💫"].map((emoji, i) => (
+        <CelebrationParticle key={i} emoji={emoji} index={i} />
+      ))}
+    </Animated.View>
+  );
+}
+
+function CelebrationParticle({ emoji, index }: { emoji: string; index: number }) {
+  const angle = (index * 60 * Math.PI) / 180;
+  const distance = 46;
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const scale = useSharedValue(0.3);
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    tx.value = withSpring(Math.cos(angle) * distance, { damping: 9, stiffness: 140 });
+    ty.value = withSpring(Math.sin(angle) * distance - 8, { damping: 9, stiffness: 140 });
+    scale.value = withSequence(
+      withSpring(1.4, { damping: 7, stiffness: 200 }),
+      withTiming(0, { duration: 350 })
+    );
+    opacity.value = withTiming(0, { duration: 950 });
+  }, [angle]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: tx.value },
+      { translateY: ty.value },
+      { scale: scale.value },
+    ],
+    opacity: opacity.value,
+  }));
+
+  return (
+    <Animated.View style={[styles.celebrationParticleItem, animatedStyle]}>
+      <AppText variant="bodyMd">{emoji}</AppText>
+    </Animated.View>
+  );
+}
+
+/**
+ * Instagram-Style Enlarged Heart Like Button with Spring Pop & Tactile Haptic
+ */
+function InstagramLikeButton({
+  liked,
+  count,
+  onPress,
+  theme,
+}: {
+  liked: boolean;
+  count: number;
+  onPress: () => void;
+  theme: any;
+}) {
+  const heartScale = useSharedValue(1);
+
+  const heartAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }));
+
+  const handlePress = () => {
+    haptics.toggle();
+    if (!liked) {
+      // Instagram spring bounce pop
+      heartScale.value = withSequence(
+        withSpring(1.48, { damping: 4, stiffness: 350 }),
+        withSpring(0.9, { damping: 6, stiffness: 250 }),
+        withSpring(1.0, { damping: 10, stiffness: 200 })
+      );
+    } else {
+      // Subtle shrink bounce
+      heartScale.value = withSequence(
+        withSpring(0.84, { damping: 6, stiffness: 300 }),
+        withSpring(1.0, { damping: 10, stiffness: 200 })
+      );
+    }
+    onPress();
+  };
+
+  return (
+    <Pressable
+      hitSlop={10}
+      onPress={handlePress}
+      style={styles.instagramLikeBtn}
+      accessibilityRole="button"
+      accessibilityLabel={liked ? "پسندیده شد، برای لغو لمس کنید" : "پسندیدن مطلب"}
+    >
+      <Animated.View style={heartAnimatedStyle}>
+        <AppIcon
+          name="Heart"
+          size={22}
+          color={liked ? "#EF4444" : theme.colors.text.secondary}
+          fill={liked ? "#EF4444" : "none"}
+        />
+      </Animated.View>
+      <AppText
+        variant="labelMd"
+        weight={liked ? "bold" : "medium"}
+        style={{
+          color: liked ? "#EF4444" : theme.colors.text.secondary,
+        }}
+      >
+        {toPersianDigits(count)}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/**
+ * Animated Action Button for Twitter Post Cards (Bookmarks, Repost, etc.)
  */
 function AnimatedTweetActionButton({
   icon,
@@ -144,7 +275,7 @@ function AnimatedTweetActionButton({
   const handlePress = () => {
     haptics.toggle();
     scale.value = withSequence(
-      withTiming(1.35, { duration: 90 }),
+      withTiming(1.3, { duration: 90 }),
       withSpring(1.0, { damping: 12, stiffness: 220 })
     );
     onPress?.();
@@ -164,13 +295,13 @@ function AnimatedTweetActionButton({
       <Animated.View style={animatedStyle}>
         <AppIcon
           name={currentIcon}
-          size={17}
+          size={18}
           color={currentColor}
         />
       </Animated.View>
       {count !== undefined ? (
         <AppText
-          variant="captionSm"
+          variant="labelMd"
           weight={isActive ? "bold" : "regular"}
           style={{ color: currentColor }}
         >
@@ -187,6 +318,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
   const [isCommunityJoined, setIsCommunityJoined] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
 
@@ -214,6 +346,50 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       useRecentDoctors.getState().record(ownerId, query.data.id);
     }
   }, [ownerId, query.data?.id, query.data?.role, query.isError, revoked]);
+
+  const authorName = query.data?.display_name || "دکتر مریم صادقی";
+  const authorHandle =
+    (query.data as any)?.handle ||
+    (query.data?.license_number ? `dr_${query.data.license_number}` : "dr_sadeghi");
+
+  // Toggle community membership with celebration and leave confirmation dialog
+  const handleToggleCommunityMembership = () => {
+    if (!isCommunityJoined) {
+      // 1. Join Community with Celebration Animation + Toast + Haptics
+      haptics.notification("success");
+      setShowCelebration(true);
+      setIsCommunityJoined(true);
+      setTimeout(() => setShowCelebration(false), 1400);
+      Toast.show({
+        type: "success",
+        text1: "عضویت با موفقیت انجام شد",
+        text2: `به جامعه سلامت ${authorName} خوش آمدید 🎉`,
+      });
+    } else {
+      // 2. Leave Community with Confirmation Dialog
+      haptics.notification("warning");
+      Alert.alert(
+        "لغو عضویت در جامعه سلامت",
+        `آیا از لغو عضویت در جامعه سلامت ${authorName} اطمینان دارید؟`,
+        [
+          { text: "انصراف", style: "cancel" },
+          {
+            text: "تأیید لغو عضویت",
+            style: "destructive",
+            onPress: () => {
+              setIsCommunityJoined(false);
+              haptics.selection();
+              Toast.show({
+                type: "info",
+                text1: "عضویت شما لغو شد",
+                text2: `شما از جامعه سلامت ${authorName} خارج شدید.`,
+              });
+            },
+          },
+        ]
+      );
+    }
+  };
 
   const toggleLike = async (postId: string) => {
     const isLiked = !likesState[postId]?.liked;
@@ -317,12 +493,6 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
     });
   };
 
-  const authorName = query.data?.display_name || "دکتر مریم صادقی";
-  // Dynamically resolve real doctor handle from backend or standard slug
-  const authorHandle =
-    (query.data as any)?.handle ||
-    (query.data?.license_number ? `dr_${query.data.license_number}` : "dr_sadeghi");
-
   const fullCommunityFeed = [
     {
       id: "full-1",
@@ -330,15 +500,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       typeLabel: "مقاله علمی",
       authorName,
       authorHandle,
-      isVerified: true,
       publishedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
       title: "راهنمای جامع مدیریت و کنترل پرفشاری خون در منزل",
       text: "پرفشاری خون یکی از مهم‌ترین عوامل خطر بیماری‌های قلبی است. اندازه‌گیری منظم روزانه، ثبت در جدول پایش و اصلاح الگوی مصرف نمک گام اول کنترل است. #سلامت_قلب #پیشگیری #فشار_خون",
       specialty: "قلب و عروق",
-      replies: 82,
       likes: 91,
       bookmarks: 78,
-      views: "۸۷K",
     },
     {
       id: "full-2",
@@ -346,15 +513,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       typeLabel: "مقاله علمی",
       authorName,
       authorHandle,
-      isVerified: true,
       publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
       title: "تداخلات شایع مکمل‌های کلسیم و ویتامین D با داروهای قلبی",
       text: "بررسی بالینی نشان می‌دهد مصرف هم‌زمان مکمل کلسیم با برخی داروهای فشار خون نیازمند فاصله حداقل ۳ ساعته است. حتماً قبل از مصرف با پزشک مشورت نمایید. #تداخل_دارویی #داروسازی",
       specialty: "داروسازی بالینی",
-      replies: 34,
       likes: 142,
       bookmarks: 95,
-      views: "۲۴K",
     },
     {
       id: "full-3",
@@ -362,15 +526,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       typeLabel: "نظرسنجی سلامت",
       authorName,
       authorHandle,
-      isVerified: true,
       publishedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days ago
       title: "نظرسنجی: میانگین ساعت خواب شبانه شما در طول هفته چند ساعت است؟",
       text: "کیفیت و مدت زمان خواب شبانه نقش تعیین‌کننده‌ای در سلامت قلب، تقویت حافظه و تنظیم فشار خون دارد. میانگین خواب شما چقدر است؟ #نظرسنجی_سلامت #خواب_سالم",
       specialty: "مغز و اعصاب",
-      replies: 120,
       likes: 178,
       bookmarks: 42,
-      views: "۴۵K",
       options: [
         { text: "کمتر از ۵ ساعت", percent: "۱۷٪", votes: 28 },
         { text: "بین ۵ تا ۷ ساعت", percent: "۵۰٪", votes: 84 },
@@ -384,15 +545,12 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       typeLabel: "نکته بالینی",
       authorName,
       authorHandle,
-      isVerified: true,
       publishedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
       title: "لزوم مصرف کامل دوره آنتی‌بیوتیک حتی پس از بهبود علائم",
       text: "قطع زودهنگام آنتی‌بیوتیک پس از رفع تب یا درد، عامل اصلی بروز مقاومت میکروبی در جامعه است. دوره تجویزی را دقیقاً تا پایان ادامه دهید. #نکته_بالینی #آنتی_بیوتیک",
       specialty: "داروسازی بالینی",
-      replies: 19,
       likes: 95,
       bookmarks: 63,
-      views: "۱۹K",
     },
   ];
 
@@ -413,7 +571,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 
   const communityNode = query.data ? (
     <View style={styles.communityFullTabContainer}>
-      {/* Community Header Banner Card */}
+      {/* ── 1. Redesigned Clean Community Header Card (Icon/Title/Subtitle Removed) ── */}
       <View
         style={[
           styles.communityHeroCard,
@@ -423,64 +581,103 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           },
         ]}
       >
-        <View style={styles.communityHeroTopRow}>
+        {/* 3 Metric Stats Row (Styled strictly to YARA Design System) */}
+        <View
+          style={[
+            styles.communityHeroStatsRow,
+            {
+              backgroundColor: theme.colors.background.tinted,
+              borderColor: theme.colors.border.secondary,
+            },
+          ]}
+        >
+          <View style={styles.heroMiniStat}>
+            <AppText variant="headingSm" weight="bold" color="primary">
+              +{toPersianDigits("1420")}
+            </AppText>
+            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+              اعضای جامعه
+            </AppText>
+          </View>
+
           <View
             style={[
-              styles.communityHeroAvatarWrap,
-              { backgroundColor: theme.colors.action.primaryFaint },
+              styles.heroMiniStatDivider,
+              { backgroundColor: theme.colors.border.secondary },
             ]}
-          >
-            <AppIcon
-              name="Users"
-              size={28}
-              color={theme.colors.action.primary}
-            />
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <AppText variant="headingSm" weight="bold" color="primary" align="right">
-              جامعه سلامت {query.data.display_name}
-            </AppText>
-            <AppText variant="captionMd" color="secondary" align="right">
-              آموزش‌های سلامت‌محور، مقالات علمی بازبینی‌شده و پاسخ به سؤالات
-            </AppText>
-          </View>
-        </View>
+          />
 
-        <View style={styles.communityHeroStatsRow}>
           <View style={styles.heroMiniStat}>
-            <AppText variant="bodyMd" weight="bold" color="primary">
-              +۱,۴۲۰
+            <AppText variant="headingSm" weight="bold" color="primary">
+              {toPersianDigits("48")}
             </AppText>
-            <AppText variant="captionSm" color="secondary">
-              عضو فعال
+            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+              مطلب منتشرشده
             </AppText>
           </View>
-          <View style={styles.heroMiniStatDivider} />
+
+          <View
+            style={[
+              styles.heroMiniStatDivider,
+              { backgroundColor: theme.colors.border.secondary },
+            ]}
+          />
+
           <View style={styles.heroMiniStat}>
-            <AppText variant="bodyMd" weight="bold" color="primary">
-              ۴۸
-            </AppText>
-            <AppText variant="captionSm" color="secondary">
-              مقاله و آموزش
-            </AppText>
-          </View>
-          <View style={styles.heroMiniStatDivider} />
-          <View style={styles.heroMiniStat}>
-            <AppText variant="bodyMd" weight="bold" color="primary">
+            <AppText variant="headingSm" weight="bold" color="primary">
               ۱۰۰٪
             </AppText>
-            <AppText variant="captionSm" color="secondary">
+            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
               نظارت بالینی
             </AppText>
           </View>
         </View>
 
-        <Button
-          title={isCommunityJoined ? "عضو جامعه سلامت شدید ✓" : "عضویت در جامعه سلامت"}
-          variant={isCommunityJoined ? "secondary" : "primary"}
-          size="sm"
-          onPress={() => setIsCommunityJoined(!isCommunityJoined)}
-        />
+        {/* Distinctive Membership Button with Celebration Animation & Leave Confirmation */}
+        <View style={styles.membershipBtnContainer}>
+          {showCelebration ? <CelebrationParticles active={showCelebration} /> : null}
+          <Pressable
+            onPress={handleToggleCommunityMembership}
+            style={({ pressed }) => [
+              styles.membershipBtn,
+              isCommunityJoined
+                ? [
+                    styles.membershipBtnJoined,
+                    {
+                      backgroundColor: theme.colors.action.primaryFaint,
+                      borderColor: theme.colors.action.primary,
+                    },
+                  ]
+                : [
+                    styles.membershipBtnNotJoined,
+                    {
+                      backgroundColor: theme.colors.action.primary,
+                      borderColor: theme.colors.action.primary,
+                    },
+                  ],
+              pressed && { opacity: 0.9 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isCommunityJoined ? "عضو جامعه سلامت شدید، لمس برای لغو" : "عضویت در جامعه سلامت"
+            }
+          >
+            <AppIcon
+              name={isCommunityJoined ? "UserCheck" : "Sparkles"}
+              size={18}
+              color={isCommunityJoined ? theme.colors.action.primary : "#FFFFFF"}
+            />
+            <AppText
+              variant="labelMd"
+              weight="bold"
+              style={{
+                color: isCommunityJoined ? theme.colors.action.primary : "#FFFFFF",
+              }}
+            >
+              {isCommunityJoined ? "عضو جامعه سلامت هستید ✓" : "عضویت در جامعه سلامت"}
+            </AppText>
+          </Pressable>
+        </View>
       </View>
 
       {/* Filter Tabs (All / Articles / Posts / Polls) */}
@@ -528,7 +725,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         </ScrollView>
       </View>
 
-      {/* Feed List: 100% RTL Twitter/X Style Cards with Real Actions & Micro-Animations */}
+      {/* ── Feed List: 100% RTL Twitter/X Style Cards with Real Actions & Micro-Animations ── */}
       <View style={{ gap: 14 }}>
         {filteredPosts.map((post) => {
           const currentLike = likesState[post.id] || { liked: false, count: post.likes };
@@ -556,35 +753,25 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`پست ${post.authorName}: ${post.title}`}
             >
-              {/* Header: Avatar, Name, Verified Badge, Handle, Dot, Timestamp, Dropdown Trigger */}
+              {/* ── Header: Profile Avatar, Name, Clean Subline (@handle · timestamp), Dropdown Trigger ── */}
               <View style={styles.twitterHeaderRow}>
                 <View style={styles.twitterAuthorGroup}>
-                  {/* Twitter Blue/Brand Avatar */}
-                  <View
-                    style={[
-                      styles.twitterAvatar,
-                      { backgroundColor: theme.colors.action.primary },
-                    ]}
-                  >
-                    <AppIcon name="Stethoscope" size={20} color="#FFFFFF" />
-                  </View>
+                  {/* Real Doctor Avatar Image */}
+                  <ProfessionalAvatar profile={query.data} size={42} />
 
-                  {/* Name Line */}
+                  {/* Clean Structured Name Column */}
                   <View style={styles.twitterNameColumn}>
-                    <View style={styles.twitterNameLine}>
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        {post.authorName}
-                      </AppText>
-                      {post.isVerified ? (
-                        <AppIcon name="BadgeCheck" size={17} color="#0284C7" />
-                      ) : null}
-                      <AppText variant="captionMd" color="secondary" style={styles.handleText}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                      {post.authorName}
+                    </AppText>
+                    <View style={styles.twitterSublineRow}>
+                      <AppText variant="captionSm" color="secondary" style={styles.handleText}>
                         @{post.authorHandle}
                       </AppText>
-                      <AppText variant="captionMd" color="secondary">
+                      <AppText variant="captionSm" color="tertiary">
                         ·
                       </AppText>
-                      <AppText variant="captionMd" color="secondary">
+                      <AppText variant="captionSm" color="secondary">
                         {relativeTime}
                       </AppText>
                     </View>
@@ -718,20 +905,30 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                         </AppText>
                       </Pressable>
 
-                      <View style={[styles.dropdownDivider, { backgroundColor: theme.colors.border.secondary }]} />
+                      {/* خط جداکننده */}
+                      <View
+                        style={[
+                          styles.dropdownDivider,
+                          { backgroundColor: theme.colors.border.secondary },
+                        ]}
+                      />
 
                       {/* ۶. گزارش محتوا */}
                       <Pressable
                         onPress={() => handleReportPost()}
                         style={({ pressed }) => [
                           styles.dropdownItemRow,
-                          pressed && { backgroundColor: "#FEE2E2" },
+                          pressed && { backgroundColor: theme.colors.background.tinted },
                         ]}
                         accessibilityRole="button"
                         accessibilityLabel="گزارش محتوا"
                       >
-                        <AppIcon name="ShieldAlert" size={16} color="#EF4444" />
-                        <AppText variant="bodySm" weight="medium" color="error">
+                        <AppIcon name="Flag" size={16} color={theme.colors.status.error} />
+                        <AppText
+                          variant="bodySm"
+                          weight="medium"
+                          style={{ color: theme.colors.status.error }}
+                        >
                           گزارش محتوا
                         </AppText>
                       </Pressable>
@@ -740,11 +937,24 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 </View>
               </View>
 
-              {/* Tweet Body / Text with Highlighted Hashtags */}
+              {/* Title Header */}
+              {post.title ? (
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  color="primary"
+                  align="right"
+                  style={{ marginTop: 2, lineHeight: 22 }}
+                >
+                  {post.title}
+                </AppText>
+              ) : null}
+
+              {/* Body Text */}
               {renderTweetText(post.text, theme.colors.action.primary)}
 
-              {/* Poll Render if Poll */}
-              {post.type === "POLL" && post.options && (
+              {/* Poll Rendering (if present) */}
+              {post.options && (
                 <View style={styles.pollOptionsContainer}>
                   {post.options.map((opt, oIdx) => (
                     <View
@@ -768,62 +978,51 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 </View>
               )}
 
-              {/* Twitter Bottom Action Row: Comments, Animated Likes, Animated Bookmarks, Views, Share */}
-              <View style={styles.twitterActionsRow}>
-                {/* 1. Comments / Discussion */}
-                <Pressable
-                  hitSlop={8}
-                  onPress={() => handleOpenCommunity(post.id)}
-                  style={styles.twitterActionBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="نظرات و گفتگو"
-                >
-                  <AppIcon
-                    name="MessageCircle"
-                    size={17}
-                    color={theme.colors.text.secondary}
+              {/* ── Twitter Bottom Action Row: Right-aligned Enlarged Instagram Like, Repost, Bookmark, Share ── */}
+              <View
+                style={[
+                  styles.twitterActionsRow,
+                  { borderTopColor: theme.colors.border.secondary },
+                ]}
+              >
+                {/* Right Group: Like, Repost, Bookmark */}
+                <View style={styles.twitterActionsRightGroup}>
+                  {/* 1. Enlarged Instagram-Style Like Button with Reanimated Spring Bounce */}
+                  <InstagramLikeButton
+                    liked={currentLike.liked}
+                    count={currentLike.count}
+                    onPress={() => toggleLike(post.id)}
+                    theme={theme}
                   />
-                  <AppText variant="captionSm" color="secondary">
-                    {toPersianDigits(post.replies)}
-                  </AppText>
-                </Pressable>
 
-                {/* 2. Likes with Spring Bounce Micro-Animation & Tactile Haptic */}
-                <AnimatedTweetActionButton
-                  icon="Heart"
-                  activeIcon="Heart"
-                  count={currentLike.count}
-                  isActive={currentLike.liked}
-                  activeColor="#EF4444"
-                  defaultColor={theme.colors.text.secondary}
-                  onPress={() => toggleLike(post.id)}
-                  accessibilityLabel="پسندیدن مطلب"
-                />
+                  {/* 2. Repost / Retweet */}
+                  <Pressable
+                    hitSlop={8}
+                    onPress={() => handleSharePost(post)}
+                    style={styles.twitterActionBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="بازنشر مطلب"
+                  >
+                    <AppIcon
+                      name="Repeat2"
+                      size={18}
+                      color={theme.colors.text.secondary}
+                    />
+                  </Pressable>
 
-                {/* 3. Bookmarks with Spring Bounce Micro-Animation */}
-                <AnimatedTweetActionButton
-                  icon="Bookmark"
-                  activeIcon="BookmarkCheck"
-                  isActive={isBookmarked}
-                  activeColor={theme.colors.action.primary}
-                  defaultColor={theme.colors.text.secondary}
-                  onPress={() => toggleBookmark(post.id)}
-                  accessibilityLabel="ذخیره در نشان‌ها"
-                />
-
-                {/* 4. Impressions / Views */}
-                <View style={styles.twitterActionBtn}>
-                  <AppIcon
-                    name="BarChart2"
-                    size={17}
-                    color={theme.colors.text.secondary}
+                  {/* 3. Bookmarks with Spring Bounce Micro-Animation */}
+                  <AnimatedTweetActionButton
+                    icon="Bookmark"
+                    activeIcon="BookmarkCheck"
+                    isActive={isBookmarked}
+                    activeColor={theme.colors.action.primary}
+                    defaultColor={theme.colors.text.secondary}
+                    onPress={() => toggleBookmark(post.id)}
+                    accessibilityLabel="ذخیره در نشان‌ها"
                   />
-                  <AppText variant="captionSm" color="secondary">
-                    {toPersianDigits(post.views)}
-                  </AppText>
                 </View>
 
-                {/* 5. Share */}
+                {/* Left Group: Direct Share */}
                 <Pressable
                   hitSlop={8}
                   onPress={() => handleSharePost(post)}
@@ -833,7 +1032,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 >
                   <AppIcon
                     name="Share2"
-                    size={17}
+                    size={18}
                     color={theme.colors.text.secondary}
                   />
                 </Pressable>
@@ -870,24 +1069,23 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
                 : undefined
             }
             onRetry={() => void query.refetch()}
-            retryLabel="تلاش مجدد"
           />
         </View>
       ) : query.data ? (
         <View style={styles.screenContainer}>
-          {/* Global backdrop when dropdown is open */}
-          {openMenuPostId !== null && (
+          {/* Global full-screen transparent backdrop to dismiss dropdown on outside taps */}
+          {openMenuPostId ? (
             <Pressable
               style={styles.dropdownGlobalBackdrop}
               onPress={() => setOpenMenuPostId(null)}
+              accessibilityRole="button"
+              accessibilityLabel="بستن منوی گزینه‌ها"
             />
-          )}
+          ) : null}
 
           <ScrollView
             style={styles.scrollView}
             contentContainerStyle={styles.scrollContentContainer}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
             refreshControl={
               <RefreshControl
                 refreshing={query.isRefetching}
@@ -896,7 +1094,8 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               />
             }
           >
-            {query.isRefetching ? <StaleIndicator /> : null}
+            <StaleIndicator isStale={query.isStale} onRefresh={() => void query.refetch()} />
+
             {query.isError ? (
               <ErrorState
                 message="به‌روزرسانی پروفایل انجام نشد؛ اطلاعات ممکن است قدیمی باشند."
@@ -996,36 +1195,60 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    gap: 14,
-  },
-  communityHeroTopRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
     gap: 12,
-  },
-  communityHeroAvatarWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
   },
   communityHeroStatsRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingVertical: 10,
-    backgroundColor: "rgba(0, 0, 0, 0.02)",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
     borderRadius: 14,
+    borderWidth: 1,
   },
   heroMiniStat: {
     alignItems: "center",
-    gap: 2,
+    justifyContent: "center",
+    flex: 1,
   },
   heroMiniStatDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: "rgba(0, 0, 0, 0.08)",
+    height: 28,
+  },
+  membershipBtnContainer: {
+    position: "relative",
+    marginTop: 2,
+  },
+  membershipBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  membershipBtnNotJoined: {
+    shadowColor: "#0D9488",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  membershipBtnJoined: {},
+  celebrationOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 99,
+  },
+  celebrationParticleItem: {
+    position: "absolute",
   },
   communityFilterRow: {
     marginVertical: 4,
@@ -1054,27 +1277,21 @@ const styles = StyleSheet.create({
   twitterAuthorGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     flex: 1,
-  },
-  twitterAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
   },
   twitterNameColumn: {
     flex: 1,
+    alignItems: "flex-end",
+    gap: 2,
   },
-  twitterNameLine: {
+  twitterSublineRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
+    gap: 5,
   },
   handleText: {
-    direction: "ltr",
+    writingDirection: "ltr",
   },
   moreOptionsContainer: {
     position: "relative",
@@ -1114,13 +1331,23 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(0, 0, 0, 0.08)",
-    marginTop: 2,
+    marginTop: 4,
+  },
+  twitterActionsRightGroup: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 16,
+  },
+  instagramLikeBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
   },
   twitterActionBtn: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
+    padding: 2,
   },
   pollOptionsContainer: {
     gap: 8,
@@ -1139,33 +1366,33 @@ const styles = StyleSheet.create({
   // Floating Dark Pill Bar
   floatingDarkPillBar: {
     position: "absolute",
-    left: 20,
-    right: 20,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: "#1E293B",
+    alignSelf: "center",
     flexDirection: "row-reverse",
     alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 12,
-    zIndex: 99,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 8 },
+    backgroundColor: "#0F172A",
+    borderRadius: 32,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 10,
+    shadowRadius: 14,
+    elevation: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    zIndex: 99,
   },
   darkPillItem: {
-    flex: 1,
     flexDirection: "row-reverse",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    height: "100%",
+    gap: 7,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
   },
   darkPillDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    height: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
   },
 });
