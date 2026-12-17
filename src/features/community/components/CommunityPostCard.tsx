@@ -239,7 +239,7 @@ export function CommunityPostCard({
     if (!pollData || pollData.my_voted_option_id) return;
     haptics.selection();
     const total = (pollData.total_votes || 0) + 1;
-    const newOptions = pollData.options.map((opt) =>
+    const newOptions = pollData.options.map((opt: PollOption) =>
       opt.id === optionId ? { ...opt, votes_count: opt.votes_count + 1 } : opt
     );
     const updatedPoll = {
@@ -260,7 +260,7 @@ export function CommunityPostCard({
   const isPoll = post.post_type === "POLL" || Boolean(post.poll_data);
   const totalVotes =
     pollData?.total_votes ||
-    pollData?.options.reduce((sum, o) => sum + o.votes_count, 0) ||
+    pollData?.options.reduce((sum: number, o: PollOption) => sum + o.votes_count, 0) ||
     0;
   const hasVoted = Boolean(pollData?.my_voted_option_id);
   const relativeTime = formatPersianRelativeTime(post.published_at);
@@ -331,7 +331,7 @@ export function CommunityPostCard({
               haptics.selection();
               setIsMenuOpen(!isMenuOpen);
             }}
-            style={({ pressed }) => [
+            style={({ pressed }: { pressed: boolean }) => [
               styles.moreOptionsBtn,
               (isMenuOpen || pressed) && {
                 backgroundColor: theme.colors.background.tinted,
@@ -367,7 +367,7 @@ export function CommunityPostCard({
                   setIsMenuOpen(false);
                   Alert.alert("کپی لینک", "لینک این مطلب با موفقیت کپی شد.");
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -384,7 +384,7 @@ export function CommunityPostCard({
                   setIsMenuOpen(false);
                   handleShare();
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -401,7 +401,7 @@ export function CommunityPostCard({
                   setIsMenuOpen(false);
                   handleToggleBookmark();
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -445,7 +445,7 @@ export function CommunityPostCard({
                     Alert.alert("پرسش از پزشک", "در حال انتقال به صفحه گفتگو با پزشک...");
                   }
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -469,7 +469,7 @@ export function CommunityPostCard({
                     Alert.alert("رزرو نوبت", "در حال انتقال به تقویم نوبت‌دهی پزشک...");
                   }
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -509,7 +509,7 @@ export function CommunityPostCard({
                     ]
                   );
                 }}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.dropdownMenuItem,
                   pressed && { backgroundColor: theme.colors.background.tinted },
                 ]}
@@ -556,7 +556,7 @@ export function CommunityPostCard({
                 haptics.selection();
                 setExpanded(!expanded);
               }}
-              style={({ pressed }) => [
+              style={({ pressed }: { pressed: boolean }) => [
                 styles.moreToggle,
                 { opacity: pressed ? theme.motion.pressed.opacity : 1 },
               ]}
@@ -575,7 +575,7 @@ export function CommunityPostCard({
           <AppText variant="bodyMd" weight="bold" color="primary" style={{ marginBottom: 10 }}>
             📊 {pollData.question}
           </AppText>
-          {pollData.options.map((opt) => {
+          {pollData.options.map((opt: PollOption) => {
             const isMyVote = pollData.my_voted_option_id === opt.id;
             const pct =
               totalVotes > 0 ? Math.round((opt.votes_count / totalVotes) * 100) : 0;
@@ -610,7 +610,7 @@ export function CommunityPostCard({
             return (
               <Pressable
                 key={opt.id}
-                style={({ pressed }) => [
+                style={({ pressed }: { pressed: boolean }) => [
                   styles.pollOptionBox,
                   { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                 ]}
@@ -651,7 +651,7 @@ export function CommunityPostCard({
                   slug: t.replace(/^#/, ""),
                 });
               }}
-              style={({ pressed }) => [
+              style={({ pressed }: { pressed: boolean }) => [
                 styles.topicChip,
                 pressed && { opacity: 0.8 },
               ]}

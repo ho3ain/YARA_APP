@@ -286,7 +286,6 @@ describe("CareNetworkHomeScreen", () => {
       connectionId: "c-expiring",
     });
   });
-  });
 
   it("renders green steady-state health banner when all tasks and connections are optimal", async () => {
     mockList.mockResolvedValue(

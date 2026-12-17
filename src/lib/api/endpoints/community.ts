@@ -4,19 +4,51 @@ export type CommunityAccessMode = 'PUBLIC' | 'APPROVAL_REQUIRED' | 'INVITE_ONLY'
 export type CommunityStatus = 'DRAFT' | 'PENDING_REVIEW' | 'ACTIVE' | 'PAUSED' | 'SUSPENDED' | 'ARCHIVED';
 export type MembershipRole = 'OWNER' | 'MODERATOR' | 'MEMBER';
 export type MembershipStatus = 'INVITED' | 'PENDING_APPROVAL' | 'ACTIVE' | 'LEFT' | 'REMOVED' | 'BANNED' | 'EXPIRED';
+
 export type PostType =
   | 'ARTICLE'
-  | 'POST'
-  | 'IMAGE'
-  | 'POLL'
-  | 'ANNOUNCEMENT'
   | 'EDUCATIONAL_POST'
   | 'COMMUNITY_QA'
-  | 'MEMBER_DISCUSSION';
+  | 'MEMBER_DISCUSSION'
+  | 'PERSONAL_EXPERIENCE'
+  | 'OFFICIAL_ANNOUNCEMENT'
+  | 'POLL'
+  | 'PROFESSIONAL_RESPONSE'
+  | 'POST'
+  | 'IMAGE'
+  | 'ANNOUNCEMENT';
+
 export type PostStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'HIDDEN' | 'REMOVED' | 'ARCHIVED';
 export type CommentStatus = 'PUBLISHED' | 'HIDDEN' | 'REMOVED';
 export type EmojiReactionType = 'CLAP' | 'INSIGHT' | 'HEART';
-export type ScientificReviewStatus = 'NOT_REVIEWED' | 'IN_PROGRESS' | 'COMPLETED' | 'REVISED_PENDING_REVIEW';
+export type ScientificReviewStatus = 'NOT_REVIEWED' | 'IN_PROGRESS' | 'COMPLETED' | 'REVISED_PENDING_REVIEW' | 'REJECTED';
+export type ScientificReviewDecision = 'APPROVED' | 'REJECTED' | 'REVISION_REQUESTED';
+
+export type EvidenceType =
+  | 'SYSTEMATIC_REVIEW'
+  | 'META_ANALYSIS'
+  | 'RCT'
+  | 'COHORT_STUDY'
+  | 'CASE_CONTROL'
+  | 'CASE_SERIES'
+  | 'EXPERT_OPINION'
+  | 'CLINICAL_GUIDELINE'
+  | 'TEXTBOOK'
+  | 'GENERAL_REFERENCE'
+  | 'OBSERVATIONAL_STUDY'
+  | 'REVIEW_ARTICLE'
+  | 'OFFICIAL_HEALTH_ORG'
+  | 'OTHER';
+
+export type ReferenceValidationStatus =
+  | 'UNVERIFIED'
+  | 'FORMAT_VALID'
+  | 'RESOLVED'
+  | 'METADATA_MISMATCH'
+  | 'RETRACTED'
+  | 'UNAVAILABLE'
+  | 'MANUAL_REVIEW_REQUIRED';
+
 export type ReportTargetType = 'POST' | 'COMMENT' | 'COMMUNITY' | 'MEMBER';
 export type ViolationCategory =
   | 'HARASSMENT'
@@ -29,6 +61,7 @@ export type ViolationCategory =
   | 'INAPPROPRIATE'
   | 'RULES_VIOLATION'
   | 'OTHER';
+
 export type ModerationActionType =
   | 'WARNING'
   | 'HIDE_CONTENT'
@@ -41,6 +74,8 @@ export type ModerationActionType =
   | 'RESTORE_CONTENT'
   | 'RESTORE_MEMBER'
   | 'RESTORE_COMMUNITY';
+
+export type AppealStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REJECTED';
 
 export interface CommunityRule {
   id: string;
@@ -64,14 +99,36 @@ export interface PollData {
 }
 
 export interface ScientificReviewInfo {
+  review_id?: string;
   reviewer_user_id?: string;
   reviewer_name?: string;
   reviewer_specialty?: string;
+  reviewer_credentials?: string;
   reviewed_at?: string;
-  revision?: number;
+  revision_number?: number;
+  decision?: ScientificReviewDecision;
   status?: ScientificReviewStatus;
-  scope?: string;
+  review_scope?: string;
+  review_notes?: string;
   is_public_attributed?: boolean;
+  conflict_of_interest_declared?: boolean;
+}
+
+export interface ScientificReferenceItem {
+  id: string;
+  citationIndex: number;
+  title: string;
+  authors?: string[];
+  journal?: string;
+  year?: number;
+  doi?: string;
+  pmid?: string;
+  url?: string;
+  evidenceType: EvidenceType;
+  validationStatus: ReferenceValidationStatus;
+  isRetracted?: boolean;
+  isValid: boolean;
+  validationWarnings?: string[];
 }
 
 export interface Community {
@@ -100,23 +157,6 @@ export interface Community {
     status: MembershipStatus;
   } | null;
   is_following_provider?: boolean;
-}
-
-export interface CommunityMembership {
-  membership_id: string;
-  community_id: string;
-  user_id: string;
-  role: MembershipRole;
-  status: MembershipStatus;
-  join_source: string;
-  invitation_id?: string | null;
-  activated_at: string;
-  exit_at?: string | null;
-  created_at: string;
-  updated_at: string;
-  first_name?: string;
-  last_name?: string;
-  title?: string;
 }
 
 export interface CommunityPost {
@@ -149,8 +189,11 @@ export interface CommunityPost {
   poll_data?: PollData | null;
   scientific_review?: ScientificReviewInfo | null;
   blocks_data?: any[] | null;
-  references_data?: any[] | null;
+  references_data?: ScientificReferenceItem[] | null;
   media_keys: string[];
+  is_sponsored?: boolean;
+  sponsor_name?: string | null;
+  conflict_of_interest_declaration?: string | null;
   created_at: string;
   published_at: string;
   updated_at: string;
@@ -161,6 +204,7 @@ export interface CommunityPost {
   last_name?: string;
   title_prefix?: string;
   author_avatar_url?: string | null;
+  author_is_verified?: boolean;
   is_following_author?: boolean;
 }
 
@@ -182,51 +226,6 @@ export interface CommunityComment {
   author_role?: string;
 }
 
-export interface ProviderFollow {
-  follow_id: string;
-  provider_user_id: string;
-  follower_user_id: string;
-  created_at: string;
-  first_name?: string;
-  last_name?: string;
-  title?: string;
-  specialty?: string;
-  community_id?: string;
-  community_name?: string;
-  community_slug?: string;
-}
-
-export interface CommunityNotificationPreferences {
-  announcements_enabled: boolean;
-  educational_enabled: boolean;
-  comments_enabled: boolean;
-  mentions_enabled: boolean;
-}
-
-export interface CommunityReport {
-  report_id: string;
-  reporter_user_id: string;
-  community_id: string;
-  target_type: ReportTargetType;
-  target_id: string;
-  violation_category: ViolationCategory;
-  description?: string | null;
-  status: string;
-  created_at: string;
-}
-
-export interface ModerationAction {
-  action_id: string;
-  community_id: string;
-  actor_user_id: string;
-  target_type: ReportTargetType;
-  target_id: string;
-  action_type: ModerationActionType;
-  reason: string;
-  report_id?: string | null;
-  created_at: string;
-}
-
 export const communityApi = {
   // ── Discovery & Feed ───────────────────────────────────────────────
   discoverCommunities: (params?: { category?: string; search?: string; limit?: number; offset?: number }) =>
@@ -235,276 +234,149 @@ export const communityApi = {
   getHomeFeed: (params?: { tab?: 'for_you' | 'following' | 'knowledge_hub'; limit?: number; offset?: number }) =>
     apiClient.get<{ items: CommunityPost[]; total: number }>('/community/feed/home', { params }),
 
+  getForYouFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<{ items: CommunityPost[]; next_cursor: string | null; has_more: boolean }>('/community/feed/for-you', { params }),
+
+  getFollowingFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<{ items: CommunityPost[]; next_cursor: string | null; has_more: boolean }>('/community/feed/following', { params }),
+
+  getLatestFeed: (params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<{ items: CommunityPost[]; next_cursor: string | null; has_more: boolean }>('/community/feed/latest', { params }),
+
   getKnowledgeHub: (params?: { specialty?: string; topic?: string; limit?: number; offset?: number }) =>
     apiClient.get<{ items: CommunityPost[]; total: number }>('/community/feed/knowledge-hub', { params }),
 
-  getMyOwnedCommunity: () =>
-    apiClient.get<Community | null>('/community/my/owned'),
+  getCommunity: (slugOrId: string) =>
+    apiClient.get<Community>(`/community/${slugOrId}`),
 
-  getCommunity: (idOrSlug: string) =>
-    apiClient.get<Community>(`/community/${idOrSlug}`),
+  createCommunity: (data: { name: string; category: string; description?: string; access_mode?: CommunityAccessMode }) =>
+    apiClient.post<Community>('/community', data),
 
-  createCommunity: (data: {
-    name: string;
-    slug?: string;
-    description?: string;
-    category?: string;
-    language?: string;
-    timezone?: string;
-    access_mode?: CommunityAccessMode;
-    rules?: CommunityRule[];
-    avatar_key?: string;
-    cover_key?: string;
-  }) => apiClient.post<Community>('/community', data),
-
-  updateCommunity: (
-    communityId: string,
-    data: {
-      name?: string;
-      description?: string;
-      category?: string;
-      access_mode?: CommunityAccessMode;
-      rules?: CommunityRule[];
-      avatar_key?: string;
-      cover_key?: string;
-    },
-  ) => apiClient.patch<Community>(`/community/${communityId}`, data),
+  updateCommunity: (communityId: string, data: Partial<Community>) =>
+    apiClient.patch<Community>(`/community/${communityId}`, data),
 
   pauseCommunity: (communityId: string) =>
-    apiClient.post<Community>(`/community/${communityId}/pause`),
+    apiClient.post(`/community/${communityId}/pause`),
 
   resumeCommunity: (communityId: string) =>
-    apiClient.post<Community>(`/community/${communityId}/resume`),
+    apiClient.post(`/community/${communityId}/resume`),
 
   archiveCommunity: (communityId: string) =>
-    apiClient.delete<Community>(`/community/${communityId}`),
+    apiClient.delete(`/community/${communityId}`),
 
-  // ── Memberships ────────────────────────────────────────────────────
+  // ── Onboarding & Feed Preferences ──────────────────────────────────
+  getOnboardingData: () =>
+    apiClient.get('/community/feed/onboarding'),
+
+  completeOnboarding: (data: { selected_hashtag_ids: string[]; followed_publisher_ids: string[] }) =>
+    apiClient.post('/community/feed/onboarding/complete', data),
+
+  skipOnboarding: () =>
+    apiClient.post('/community/feed/onboarding/skip'),
+
+  getFeedPreferences: () =>
+    apiClient.get('/community/feed/preferences'),
+
+  updateFeedPreferences: (data: { personalization_enabled?: boolean; preferred_content_types?: string[] }) =>
+    apiClient.patch('/community/feed/preferences', data),
+
+  resetFeedPreferences: () =>
+    apiClient.post('/community/feed/preferences/reset'),
+
+  // ── Hashtags & Publishers ──────────────────────────────────────────
+  listHashtags: (params?: { featured_only?: boolean; search?: string; limit?: number }) =>
+    apiClient.get('/community/hashtags', { params }),
+
+  getHashtagDetail: (slug: string) =>
+    apiClient.get(`/community/hashtags/${slug}`),
+
+  getHashtagFeed: (slug: string, params?: { limit?: number; cursor?: string }) =>
+    apiClient.get(`/community/hashtags/${slug}/feed`, { params }),
+
+  followHashtag: (hashtagId: string) =>
+    apiClient.post(`/community/hashtags/${hashtagId}/follow`),
+
+  unfollowHashtag: (hashtagId: string) =>
+    apiClient.delete(`/community/hashtags/${hashtagId}/follow`),
+
+  followPublisher: (publisherId: string) =>
+    apiClient.post(`/community/publishers/${publisherId}/follow`),
+
+  unfollowPublisher: (publisherId: string) =>
+    apiClient.delete(`/community/publishers/${publisherId}/follow`),
+
+  // ── Memberships & Follows ──────────────────────────────────────────
   getMyMemberships: () =>
-    apiClient.get<Array<{
-      membership_id: string;
-      role: MembershipRole;
-      membership_status: MembershipStatus;
-      activated_at: string;
-      community_id: string;
-      name: string;
-      slug: string;
-      description?: string;
-      category: string;
-      community_status: string;
-      avatar_key?: string;
-      cover_key?: string;
-      member_count: number;
-      post_count: number;
-      provider_first_name?: string;
-      provider_last_name?: string;
-      provider_title?: string;
-    }>>('/community/my/memberships'),
+    apiClient.get<any[]>('/community/my/memberships'),
 
   joinCommunity: (communityId: string, data?: { invite_code?: string }) =>
-    apiClient.post<CommunityMembership>(`/community/${communityId}/join`, data ?? {}),
+    apiClient.post(`/community/${communityId}/join`, data),
 
   leaveCommunity: (communityId: string) =>
-    apiClient.post<CommunityMembership>(`/community/${communityId}/leave`),
+    apiClient.post(`/community/${communityId}/leave`),
 
-  listMembers: (
-    communityId: string,
-    params?: { role?: string; limit?: number; offset?: number },
-  ) => apiClient.get<CommunityMembership[]>(`/community/${communityId}/members`, { params }),
-
-  reviewMembershipRequest: (
-    communityId: string,
-    membershipId: string,
-    data: { decision: 'APPROVE' | 'REJECT' },
-  ) => apiClient.post<CommunityMembership>(`/community/${communityId}/members/${membershipId}/review`, data),
-
-  createInvitation: (
-    communityId: string,
-    data?: { expires_in_days?: number },
-  ) => apiClient.post<{ invitation_code: string; expires_at: string }>(`/community/${communityId}/invitations`, data ?? {}),
-
-  // ── Provider Follow ────────────────────────────────────────────────
   followProvider: (providerUserId: string) =>
-    apiClient.post<{ success: boolean; follow_id: string }>(`/community/follow/${providerUserId}`),
+    apiClient.post(`/community/providers/${providerUserId}/follow`),
 
   unfollowProvider: (providerUserId: string) =>
-    apiClient.delete<{ success: boolean }>(`/community/follow/${providerUserId}`),
+    apiClient.delete(`/community/providers/${providerUserId}/follow`),
 
-  getMyFollows: () =>
-    apiClient.get<ProviderFollow[]>('/community/my/follows'),
-
-  // ── Posts & Publishing ─────────────────────────────────────────────
-  listCommunityPosts: (
-    communityId: string,
-    params?: { post_type?: string; limit?: number; offset?: number },
-  ) => apiClient.get<{ items: CommunityPost[]; total: number }>(`/community/${communityId}/posts`, { params }),
-
-  createPost: (
-    communityId: string,
-    data: {
-      post_type?: PostType;
-      title?: string;
-      summary?: string;
-      body: string;
-      featured_image_url?: string;
-      specialty?: string;
-      topics?: string[];
-      poll_data?: PollData;
-      media_keys?: string[];
-      status?: PostStatus;
-    },
-  ) => apiClient.post<CommunityPost>(`/community/${communityId}/posts`, data),
+  // ── Posts & Interactions ───────────────────────────────────────────
+  createPost: (communityId: string, data: {
+    title?: string;
+    summary?: string;
+    body: string;
+    post_type?: PostType;
+    specialty?: string;
+    topics?: string[];
+    featured_image_url?: string;
+    poll_data?: any;
+    references?: any[];
+    is_sponsored?: boolean;
+    sponsor_name?: string;
+    conflict_of_interest_declaration?: string;
+  }) => apiClient.post<CommunityPost>(`/community/${communityId}/posts`, data),
 
   getPost: (postId: string) =>
     apiClient.get<CommunityPost>(`/community/posts/${postId}`),
 
-  updatePost: (
-    postId: string,
-    data: {
-      title?: string;
-      summary?: string;
-      body?: string;
-      featured_image_url?: string;
-      specialty?: string;
-      topics?: string[];
-      media_keys?: string[];
-    },
-  ) => apiClient.patch<CommunityPost>(`/community/posts/${postId}`, data),
+  updatePost: (postId: string, data: any) =>
+    apiClient.patch<CommunityPost>(`/community/posts/${postId}`, data),
 
-  pinPost: (postId: string, data: { pinned: boolean }) =>
-    apiClient.post<CommunityPost>(`/community/posts/${postId}/pin`, data),
+  deletePost: (postId: string) =>
+    apiClient.delete(`/community/posts/${postId}`),
 
-  lockComments: (postId: string, data: { locked: boolean }) =>
-    apiClient.post<any>(`/community/posts/${postId}/lock-comments`, data),
+  sharePost: (postId: string) =>
+    apiClient.post(`/community/posts/${postId}/share`),
 
-  createComment: (postId: string, data: { body: string; parent_comment_id?: string }) =>
-    apiClient.post<any>(`/community/posts/${postId}/comments`, data),
-
-  listComments: (postId: string, params?: { limit?: number; offset?: number }) =>
-    apiClient.get<{ items: any[]; total: number }>(`/community/posts/${postId}/comments`, { params }),
-
-  executeModerationAction: (
-    communityId: string,
-    data: {
-      target_type: ReportTargetType;
-      target_id: string;
-      action_type: ModerationActionType;
-      reason: string;
-      duration_days?: number;
-    },
-  ) => apiClient.post<any>(`/community/${communityId}/moderation/actions`, data),
-
-  submitAppeal: (actionId: string, data: { statement: string }) =>
-    apiClient.post<any>(`/community/moderation/actions/${actionId}/appeal`, data),
-
-  // ── Interactions (Like, Reactions, Bookmark, Poll Vote, Share) ──────
   likePost: (postId: string) =>
     apiClient.post<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
 
   unlikePost: (postId: string) =>
     apiClient.delete<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
 
-  reactPost: (postId: string, data: { reaction: EmojiReactionType }) =>
-    apiClient.post<{ success: boolean; reaction: EmojiReactionType }>(`/community/posts/${postId}/react`, data),
-
-  removeReaction: (postId: string) =>
-    apiClient.delete<{ success: boolean }>(`/community/posts/${postId}/react`),
+  reactPost: (postId: string, reaction: EmojiReactionType) =>
+    apiClient.post<{ success: boolean; reaction: EmojiReactionType; count: number }>(`/community/posts/${postId}/react`, { reaction }),
 
   bookmarkPost: (postId: string) =>
-    apiClient.post<{ success: boolean; has_bookmarked: boolean }>(`/community/posts/${postId}/bookmark`),
-
-  unbookmarkPost: (postId: string) =>
-    apiClient.delete<{ success: boolean; has_bookmarked: boolean }>(`/community/posts/${postId}/bookmark`),
+    apiClient.post<{ success: boolean; bookmarks_count: number }>(`/community/posts/${postId}/bookmark`),
 
   votePoll: (postId: string, data: { option_id: string }) =>
     apiClient.post<{ success: boolean; poll_data: PollData }>(`/community/posts/${postId}/poll/vote`, data),
 
-  sharePost: (postId: string) =>
-    apiClient.post<{ success: boolean; shares_count: number }>(`/community/posts/${postId}/share`),
+  // ── Reports & User Controls ────────────────────────────────────────
+  submitReport: (communityId: string, data: {
+    target_type: ReportTargetType;
+    target_id: string;
+    violation_category: ViolationCategory;
+    description?: string;
+  }) => apiClient.post('/community/reports', { community_id: communityId, ...data }),
 
-  // ── Reports & Moderation ───────────────────────────────────────────
-  submitReport: (
-    communityId: string,
-    data: {
-      target_type: ReportTargetType;
-      target_id: string;
-      violation_category: ViolationCategory;
-      description?: string;
-    },
-  ) => apiClient.post<CommunityReport>(`/community/${communityId}/reports`, data),
+  hideAuthor: (authorUserId: string, reason?: string) =>
+    apiClient.post('/community/user/hide-author', { author_user_id: authorUserId, reason }),
 
-  // ── Notification Preferences ───────────────────────────────────────
-  getNotificationPreferences: (communityId: string) =>
-    apiClient.get<CommunityNotificationPreferences>(`/community/${communityId}/notifications/preferences`),
-
-  updateNotificationPreferences: (
-    communityId: string,
-    data: Partial<CommunityNotificationPreferences>,
-  ) => apiClient.patch<CommunityNotificationPreferences>(`/community/${communityId}/notifications/preferences`, data),
-
-  // ── Community Feed V1 (For You, Following, Latest, Hashtags, Onboarding) ───
-  getForYouFeed: (params?: { limit?: number; cursor?: string }) =>
-    apiClient.get<any>('/community/feed/for-you', { params }),
-
-  getFollowingFeed: (params?: { limit?: number; cursor?: string }) =>
-    apiClient.get<any>('/community/feed/following', { params }),
-
-  getLatestFeed: (params?: { limit?: number; cursor?: string }) =>
-    apiClient.get<any>('/community/feed/latest', { params }),
-
-  getOnboardingData: () =>
-    apiClient.get<any>('/community/feed/onboarding'),
-
-  completeOnboarding: (data: {
-    selected_hashtag_ids?: string[];
-    followed_publisher_ids?: string[];
-    preferred_content_types?: string[];
-  }) => apiClient.post<any>('/community/feed/onboarding/complete', data),
-
-  skipOnboarding: () =>
-    apiClient.post<any>('/community/feed/onboarding/skip'),
-
-  getFeedPreferences: () =>
-    apiClient.get<any>('/community/feed/preferences'),
-
-  updateFeedPreferences: (data: {
-    personalization_enabled?: boolean;
-    preferred_content_types?: string[];
-  }) => apiClient.patch<any>('/community/feed/preferences', data),
-
-  resetFeedPreferences: () =>
-    apiClient.post<any>('/community/feed/preferences/reset'),
-
-  listHashtags: (params?: { search?: string; featured_only?: boolean; limit?: number }) =>
-    apiClient.get<any[]>('/community/hashtags', { params }),
-
-  getHashtagDetail: (slug: string) =>
-    apiClient.get<any>(`/community/hashtags/${slug}`),
-
-  getHashtagFeed: (slug: string, params?: { limit?: number }) =>
-    apiClient.get<any>(`/community/hashtags/${slug}/feed`, { params }),
-
-  followHashtag: (hashtagId: string) =>
-    apiClient.post<{ followed: boolean }>(`/community/hashtags/${hashtagId}/follow`),
-
-  unfollowHashtag: (hashtagId: string) =>
-    apiClient.delete<{ unfollowed: boolean }>(`/community/hashtags/${hashtagId}/follow`),
-
-  followPublisher: (publisherUserId: string) =>
-    apiClient.post<{ followed: boolean }>(`/community/publishers/${publisherUserId}/follow`),
-
-  unfollowPublisher: (publisherUserId: string) =>
-    apiClient.delete<{ unfollowed: boolean }>(`/community/publishers/${publisherUserId}/follow`),
-
-  requestPublisherPermission: (notes?: string) =>
-    apiClient.post<any>('/community/publishers/request', { notes }),
-
-  getMyPublisherStatus: () =>
-    apiClient.get<any>('/community/publishers/status'),
-
-  hideContent: (postId: string, reason?: string) =>
-    apiClient.post<{ recorded: boolean }>(`/community/content/${postId}/hide`, { reason }),
-
-  notInterested: (postId: string, reason?: string) =>
-    apiClient.post<{ recorded: boolean }>(`/community/content/${postId}/not-interested`, { reason }),
+  markNotInterested: (postId: string, reason?: string) =>
+    apiClient.post('/community/user/not-interested', { post_id: postId, reason }),
 };
+
+export default communityApi;
