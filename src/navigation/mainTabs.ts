@@ -48,6 +48,11 @@ export const MAIN_TABS: readonly MainTabConfig[] = [
     icon: "CalendarDays",
   },
   {
+    route: Routes.Tabs.Explore,
+    label: "اکسپلور",
+    icon: "Compass",
+  },
+  {
     route: Routes.Tabs.Support,
     label: "خدمات",
     icon: "LayoutGrid",

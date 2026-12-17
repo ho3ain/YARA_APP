@@ -62,10 +62,11 @@ export const Routes = {
     Main: "Root.Main",
   },
 
-  // Visual order for a Persian reader is right → left: Today, Support,
+  // Visual order for a Persian reader is right → left: Today, Explore, Support,
   // Treatment, Profile (see `mainTabs.ts` for the single source of truth).
   Tabs: {
     Today: "Tabs.Today",
+    Explore: "Tabs.Explore",
     Support: "Tabs.Support",
     Treatment: "Tabs.Treatment",
     Profile: "Tabs.Profile",

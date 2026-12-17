@@ -27,14 +27,17 @@ const Stack = createNativeStackNavigator<CommunityStackParamList>();
 export function CommunityStackNavigator() {
   const nativeStackScreenOptions = useNativeStackScreenOptions();
   return (
-    <Stack.Navigator screenOptions={nativeStackScreenOptions}>
-      <Stack.Screen
-        name={Routes.Community.Discovery}
-        component={CommunityDiscoveryScreen}
-      />
+    <Stack.Navigator
+      initialRouteName={Routes.Community.Feed}
+      screenOptions={nativeStackScreenOptions}
+    >
       <Stack.Screen
         name={Routes.Community.Feed}
         component={CommunityFeedScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Discovery}
+        component={CommunityDiscoveryScreen}
       />
       <Stack.Screen
         name={Routes.Community.Detail}

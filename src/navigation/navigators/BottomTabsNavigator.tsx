@@ -10,6 +10,7 @@ import type { MainTabParamList } from "../types";
 import { MAIN_TABS, type MainTabRoute } from "../mainTabs";
 
 import { AccountStackNavigator } from "./AccountStackNavigator";
+import { CommunityStackNavigator } from "./CommunityStackNavigator";
 import { SupportStackNavigator } from "./SupportStackNavigator";
 import { TodayStackNavigator } from "./TodayStackNavigator";
 import { TreatmentStackNavigator } from "./TreatmentStackNavigator";
@@ -28,6 +29,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
  */
 const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
   [Routes.Tabs.Today]: TodayStackNavigator,
+  [Routes.Tabs.Explore]: CommunityStackNavigator,
   [Routes.Tabs.Support]: SupportStackNavigator,
   [Routes.Tabs.Treatment]: TreatmentStackNavigator,
   [Routes.Tabs.Profile]: AccountStackNavigator,
@@ -35,6 +37,8 @@ const TAB_COMPONENTS: Record<MainTabRoute, ComponentType> = {
 
 const TAB_ROOT_AND_SETTINGS_ROUTES = new Set<string>([
   Routes.Today.Home,
+  Routes.Community.Feed,
+  Routes.Community.Discovery,
   Routes.Treatment.Home,
   Routes.Support.Home,
   Routes.Account.Home,

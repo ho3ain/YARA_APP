@@ -18,9 +18,10 @@ import {
 } from "./mainTabs";
 
 describe("MAIN_TABS", () => {
-  it("is exactly Today, Support, Treatment, Profile", () => {
+  it("is exactly Today, Explore, Support, Treatment, Profile", () => {
     expect(MAIN_TABS.map((tab) => tab.route)).toEqual([
       Routes.Tabs.Today,
+      Routes.Tabs.Explore,
       Routes.Tabs.Support,
       Routes.Tabs.Treatment,
       Routes.Tabs.Profile,
@@ -37,6 +38,7 @@ describe("MAIN_TABS", () => {
   it("labels every tab in Persian, without an emoji or a latin word", () => {
     expect(MAIN_TABS.map((tab) => tab.label)).toEqual([
       "امروز",
+      "اکسپلور",
       "خدمات",
       "درمان",
       "پروفایل",
@@ -50,7 +52,7 @@ describe("MAIN_TABS", () => {
     const icons = MAIN_TABS.map((tab) => tab.icon);
     expect(new Set(icons).size).toBe(MAIN_TABS.length);
     // lucide (AppIcon) — one outline family, no filled/outline pair.
-    expect(icons).toEqual(["CalendarDays", "LayoutGrid", "Stethoscope", "UserRound"]);
+    expect(icons).toEqual(["CalendarDays", "Compass", "LayoutGrid", "Stethoscope", "UserRound"]);
   });
 
   it("keeps every destination's Persian label on the bar itself", () => {

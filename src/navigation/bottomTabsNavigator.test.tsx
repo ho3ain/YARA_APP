@@ -57,6 +57,9 @@ function mockStackBody(name: string) {
 jest.mock("./navigators/TodayStackNavigator", () =>
   mockStackBody("TodayStackNavigator"),
 );
+jest.mock("./navigators/CommunityStackNavigator", () =>
+  mockStackBody("CommunityStackNavigator"),
+);
 jest.mock("./navigators/SupportStackNavigator", () =>
   mockStackBody("SupportStackNavigator"),
 );

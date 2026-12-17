@@ -557,6 +557,7 @@ export type ProfessionalsStackParamList = {
 
 export type MainTabParamList = {
   [Routes.Tabs.Today]: NavigatorScreenParams<TodayStackParamList>;
+  [Routes.Tabs.Explore]: NavigatorScreenParams<CommunityStackParamList>;
   [Routes.Tabs.Support]: NavigatorScreenParams<SupportStackParamList>;
   [Routes.Tabs.Treatment]: NavigatorScreenParams<TreatmentStackParamList>;
   /**
