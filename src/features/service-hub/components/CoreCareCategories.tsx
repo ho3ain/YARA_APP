@@ -12,10 +12,12 @@ import { Routes } from "@/src/navigation/routes";
 
 export type CareCategoryItem = {
   id: string;
+  topicCode: string;
   title: string;
   description: string;
   icon: IconName;
   accentColor: string;
+  permittedChannels: string[];
   onPress: () => void;
 };
 
@@ -27,10 +29,12 @@ export function CoreCareCategories() {
     () => [
       {
         id: "doctor",
+        topicCode: "H01",
         title: "خدمات پزشک",
         description: "ویزیت آنلاین و نوبت حضوری",
         icon: "Stethoscope",
         accentColor: "#0D9488",
+        permittedChannels: ["CHANNEL-VIDEO", "CHANNEL-IN_PERSON", "CHANNEL-TEXT"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.HealthHubs, {
             screen: Routes.HealthHubs.Doctor,
@@ -38,34 +42,40 @@ export function CoreCareCategories() {
       },
       {
         id: "lab",
+        topicCode: "H25",
         title: "آزمایشگاه و تشخیص",
         description: "تحلیل جواب و نمونه‌گیری منزل",
         icon: "FlaskConical",
         accentColor: "#2563EB",
+        permittedChannels: ["CHANNEL-IN_PERSON", "CHANNEL-TEXT"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "lab_review" },
+            params: { topicId: "lab_review", topicCode: "H25" },
           }),
       },
       {
         id: "nursing",
-        title: "پرستاری در منزل",
-        description: "تزریقات، سرم و پانسمان",
+        topicCode: "H21",
+        title: "پرستاری در منزل (H21)",
+        description: "تزریقات، سرم، پانسمان و مراقبت",
         icon: "Activity",
         accentColor: "#E11D48",
+        permittedChannels: ["CHANNEL-IN_PERSON"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "home_nursing" },
+            params: { topicId: "home_nursing", topicCode: "H21" },
           }),
       },
       {
         id: "pharmacy",
-        title: "مشاوره داروسازی",
+        topicCode: "H24",
+        title: "مشاوره داروسازی (H24)",
         description: "تداخلات و راهنمایی داروها",
         icon: "Pill",
         accentColor: "#059669",
+        permittedChannels: ["CHANNEL-TEXT", "CHANNEL-VOICE"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.HealthHubs, {
             screen: Routes.HealthHubs.Pharmacy,
@@ -73,22 +83,26 @@ export function CoreCareCategories() {
       },
       {
         id: "documents",
-        title: "مدارک و نظر دوم",
-        description: "بررسی پرونده و MRI",
+        topicCode: "H25",
+        title: "مدارک و نظر دوم (H25)",
+        description: "بررسی پرونده، پاتولوژی و MRI",
         icon: "FileText",
         accentColor: "#7C3AED",
+        permittedChannels: ["CHANNEL-TEXT", "CHANNEL-VIDEO"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "prescription_review" },
+            params: { topicId: "prescription_review", topicCode: "H25" },
           }),
       },
       {
         id: "monitoring",
-        title: "پایش علائم حیاتی",
-        description: "کنترل فشار، قند و وزن",
+        topicCode: "H11",
+        title: "پایش قند و غدد (H11)",
+        description: "کنترل دیابت، تیروئید و متابولیسم",
         icon: "HeartPulse",
         accentColor: "#EA580C",
+        permittedChannels: ["CHANNEL-DEVICE_SYNC", "CHANNEL-TEXT"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Treatment, {
             screen: Routes.Treatment.Home,
@@ -96,38 +110,44 @@ export function CoreCareCategories() {
       },
       {
         id: "rehab",
-        title: "توان‌بخشی و فیزیوتراپی",
+        topicCode: "H19",
+        title: "توان‌بخشی و فیزیوتراپی (H19)",
         description: "کاردرمانی و بازتوانی حرکتی",
         icon: "Accessibility",
         accentColor: "#0284C7",
+        permittedChannels: ["CHANNEL-IN_PERSON", "CHANNEL-VIDEO"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "rehabilitation" },
+            params: { topicId: "rehabilitation", topicCode: "H19" },
           }),
       },
       {
         id: "mental",
-        title: "سلامت روان",
-        description: "مشاوره فردی و اضطراب",
+        topicCode: "H07",
+        title: "سلامت روان (H07)",
+        description: "مشاوره فردی، اضطراب و خلق",
         icon: "Brain",
         accentColor: "#D97706",
+        permittedChannels: ["CHANNEL-VIDEO", "CHANNEL-VOICE", "CHANNEL-TEXT"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "mental_health" },
+            params: { topicId: "mental_health", topicCode: "H07" },
           }),
       },
       {
         id: "prevention",
+        topicCode: "H29",
         title: "پیشگیری و چکاپ",
         description: "غربالگری دوره‌ای سلامت",
         icon: "ShieldCheck",
         accentColor: "#10B981",
+        permittedChannels: ["CHANNEL-TEXT", "CHANNEL-IN_PERSON"],
         onPress: () =>
           navigationRef.navigate(Routes.Root.Consultation, {
             screen: Routes.Consultation.IntakeWizard,
-            params: { topicId: "smart_intake" },
+            params: { topicId: "smart_intake", topicCode: "H29" },
           }),
       },
     ],

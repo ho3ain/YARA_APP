@@ -114,6 +114,85 @@ export interface ScientificReviewInfo {
   conflict_of_interest_declared?: boolean;
 }
 
+export type TopicStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+export type TopicSafetyLevel = 'GENERAL' | 'SENSITIVE' | 'RESTRICTED';
+export type UserTopicPreferenceType = 'FOLLOW' | 'INTERESTED' | 'NOT_INTERESTED' | 'MUTED';
+
+export interface TopicItem {
+  topic_id: string;
+  parent_id?: string | null;
+  name: string;
+  slug: string;
+  description?: string;
+  short_description?: string;
+  icon?: string;
+  image?: string;
+  cover_image?: string;
+  status: TopicStatus;
+  is_featured: boolean;
+  show_in_onboarding: boolean;
+  show_in_explore: boolean;
+  display_order: number;
+  safety_level: TopicSafetyLevel;
+  subtopics_count: number;
+  posts_count: number;
+  followers_count: number;
+  children?: TopicItem[];
+}
+
+export interface UserInterestsSummary {
+  user_id: string;
+  onboarding_completed: boolean;
+  onboarding_skipped: boolean;
+  followed_topics: TopicItem[];
+  interested_topics: TopicItem[];
+  not_interested_topics: TopicItem[];
+  muted_topics: TopicItem[];
+  total_explicit_interests: number;
+  updated_at: string;
+}
+
+export interface DiscoveryFeedResponse {
+  items: Array<{
+    post_id: string;
+    title: string;
+    post_type: PostType;
+    author_user_id: string;
+    author_name?: string;
+    author_is_verified?: boolean;
+    primary_topic?: TopicItem;
+    topics: TopicItem[];
+    hashtags: string[];
+    published_at: string;
+    score: number;
+    explanation: {
+      reason_code: string;
+      description: string;
+    };
+    is_sponsored: boolean;
+    scientific_review_approved: boolean;
+  }>;
+  total: number;
+  recommended_topics: TopicItem[];
+  next_cursor?: string;
+}
+
+export interface SponsoredCreative {
+  campaign_id: string;
+  creative_id: string;
+  campaign_name: string;
+  sponsor_name: string;
+  sponsor_logo_url?: string;
+  creative_title: string;
+  creative_body: string;
+  media_url?: string;
+  media_type: 'IMAGE' | 'VIDEO' | 'CAROUSEL' | 'BANNER';
+  cta_label: string;
+  cta_destination_url: string;
+  disclosure_label: string;
+  matched_topics: string[];
+}
+
 export interface ScientificReferenceItem {
   id: string;
   citationIndex: number;
@@ -377,6 +456,80 @@ export const communityApi = {
 
   markNotInterested: (postId: string, reason?: string) =>
     apiClient.post('/community/user/not-interested', { post_id: postId, reason }),
+
+  // ── Topic Taxonomy Endpoints ───────────────────────────────────────
+  getTopics: (params?: { parent_id?: string; featured_only?: boolean; show_in_onboarding?: boolean; search?: string }) =>
+    apiClient.get<TopicItem[]>('/community/topics', { params }),
+
+  getTopicTree: () =>
+    apiClient.get<TopicItem[]>('/community/topics/tree'),
+
+  getTopicDetail: (topicId: string) =>
+    apiClient.get<TopicItem>(`/community/topics/${topicId}`),
+
+  getTopicFeed: (topicId: string, params?: { limit?: number; cursor?: string }) =>
+    apiClient.get<DiscoveryFeedResponse>(`/community/topics/${topicId}/feed`, { params }),
+
+  searchTopics: (query: string) =>
+    apiClient.get<TopicItem[]>('/community/topics/search', { params: { q: query } }),
+
+  followTopic: (topicId: string) =>
+    apiClient.post(`/community/topics/${topicId}/follow`),
+
+  unfollowTopic: (topicId: string) =>
+    apiClient.delete(`/community/topics/${topicId}/follow`),
+
+  muteTopic: (topicId: string) =>
+    apiClient.post(`/community/topics/${topicId}/mute`),
+
+  unmuteTopic: (topicId: string) =>
+    apiClient.delete(`/community/topics/${topicId}/mute`),
+
+  // ── User Interests Endpoints ───────────────────────────────────────
+  getMyInterests: () =>
+    apiClient.get<UserInterestsSummary>('/community/me/interests'),
+
+  resetMyInterests: () =>
+    apiClient.post<{ success: boolean; cleared_count: number }>('/community/me/interests/reset'),
+
+  // ── Discovery & Adaptive Onboarding Endpoints ──────────────────────
+  getDiscoveryOnboardingData: () =>
+    apiClient.get<{ main_topics: TopicItem[]; tree: TopicItem[]; recommended_count: number }>('/community/discovery/onboarding'),
+
+  getDiscoveryOnboardingStatus: () =>
+    apiClient.get<{ completed: boolean; skipped: boolean }>('/community/discovery/onboarding/status'),
+
+  completeDiscoveryOnboarding: (data: { selected_topic_ids: string[]; selected_subtopic_ids?: string[]; skipped?: boolean }) =>
+    apiClient.post<UserInterestsSummary>('/community/discovery/onboarding', data),
+
+  skipDiscoveryOnboarding: () =>
+    apiClient.post<{ success: boolean }>('/community/discovery/onboarding/skip'),
+
+  getDiscoveryFeed: (params?: { limit?: number; cursor?: string; topic_id?: string }) =>
+    apiClient.get<DiscoveryFeedResponse>('/community/discovery/feed', { params }),
+
+  getRecommendedTopics: () =>
+    apiClient.get<TopicItem[]>('/community/discovery/recommended-topics'),
+
+  recordDiscoveryEvent: (event: {
+    event_type: string;
+    target_type: 'TOPIC' | 'POST' | 'FEED' | 'SEARCH';
+    target_id?: string;
+    metadata?: Record<string, any>;
+  }) => apiClient.post('/community/discovery/events', event),
+
+  getDiscoveryExplanation: (contentId: string) =>
+    apiClient.get<{ content_id: string; reason_code: string; description: string }>(`/community/discovery/explanation/${contentId}`),
+
+  // ── Sponsored Content & Telemetry ──────────────────────────────────
+  getSponsoredCreative: (params?: { topic_id?: string; placement?: string }) =>
+    apiClient.get<{ sponsored: SponsoredCreative | null }>('/community/discovery/sponsored', { params }),
+
+  recordSponsoredImpression: (campaignId: string, metadata?: Record<string, any>) =>
+    apiClient.post<{ success: boolean }>(`/community/discovery/sponsored/${campaignId}/impression`, { metadata }),
+
+  recordSponsoredClick: (campaignId: string, metadata?: Record<string, any>) =>
+    apiClient.post<{ success: boolean; redirect_url?: string }>(`/community/discovery/sponsored/${campaignId}/click`, { metadata }),
 };
 
 export default communityApi;

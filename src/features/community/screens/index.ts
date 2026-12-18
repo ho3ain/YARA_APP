@@ -8,3 +8,4 @@ export * from './CommunityModerationScreen';
 export * from './CommunityNotificationsScreen';
 export * from './FeedPreferencesScreen';
 export * from './HashtagDetailScreen';
+export * from './TopicDetailScreen';

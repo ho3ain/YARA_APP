@@ -98,6 +98,7 @@ export const Routes = {
     Notifications: "Community.Notifications",
     Preferences: "Community.Preferences",
     HashtagDetail: "Community.HashtagDetail",
+    TopicDetail: "Community.TopicDetail",
   },
 
   Auth: {

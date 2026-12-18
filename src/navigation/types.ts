@@ -88,6 +88,7 @@ export type CommunityStackParamList = {
   [Routes.Community.Notifications]: { communityId: string };
   [Routes.Community.Preferences]: undefined;
   [Routes.Community.HashtagDetail]: { slug: string };
+  [Routes.Community.TopicDetail]: { topicId: string };
 };
 
 export type ProgressStackParamList = {

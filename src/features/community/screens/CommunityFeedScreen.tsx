@@ -27,6 +27,10 @@ import {
   CommunityPostCard,
   type PostCardItem,
 } from "../components/CommunityPostCard";
+import {
+  SponsoredPostCard,
+} from "../components/SponsoredPostCard";
+import type { SponsoredCreative } from "@/src/lib/api/endpoints/community";
 
 export type ExploreSubTab = "global" | "following";
 
@@ -197,9 +201,12 @@ export function CommunityFeedScreen() {
   // Dropdown management
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
 
+  // Sponsored creative state
+  const [sponsoredAd, setSponsoredAd] = useState<SponsoredCreative | null>(null);
+
   // Onboarding sheet
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardingData, setOnboardingData] = useState<any>(null);
+  const [_onboardingData, setOnboardingData] = useState<any>(null);
 
   const checkOnboardingAndTags = async () => {
     try {
@@ -240,8 +247,23 @@ export function CommunityFeedScreen() {
       let res;
       if (activeTab === "global") {
         res = await communityApi.getForYouFeed();
+        // Load targeted sponsored ad creative for explore feed
+        try {
+          const adRes = await communityApi.getSponsoredCreative({
+            placement: "explore_feed",
+            topic_id: selectedTag || undefined,
+          });
+          if (adRes?.data?.sponsored) {
+            setSponsoredAd(adRes.data.sponsored);
+          } else {
+            setSponsoredAd(null);
+          }
+        } catch {
+          // non-blocking
+        }
       } else {
         res = await communityApi.getFollowingFeed();
+        setSponsoredAd(null);
       }
 
       if (res?.data?.items && res.data.items.length > 0) {
@@ -681,16 +703,24 @@ export function CommunityFeedScreen() {
                 />
               )
             }
-            renderItem={({ item }) => (
-              <CommunityPostCard
-                post={item}
-                onPostUpdated={handleUpdatePost}
-                onHidePost={handleHidePost}
-                isMenuOpen={openMenuPostId === item.post_id}
-                onToggleMenu={(isOpen) =>
-                  setOpenMenuPostId(isOpen ? item.post_id : null)
-                }
-              />
+            renderItem={({ item, index }) => (
+              <View>
+                <CommunityPostCard
+                  post={item}
+                  onPostUpdated={handleUpdatePost}
+                  onHidePost={handleHidePost}
+                  isMenuOpen={openMenuPostId === item.post_id}
+                  onToggleMenu={(isOpen) =>
+                    setOpenMenuPostId(isOpen ? item.post_id : null)
+                  }
+                />
+                {index === 1 && sponsoredAd ? (
+                  <SponsoredPostCard
+                    creative={sponsoredAd}
+                    onDismiss={() => setSponsoredAd(null)}
+                  />
+                ) : null}
+              </View>
             )}
           />
         )}
@@ -719,8 +749,10 @@ export function CommunityFeedScreen() {
 
       <FeedOnboardingSheet
         visible={showOnboarding}
-        onboardingData={onboardingData}
-        onComplete={() => setShowOnboarding(false)}
+        onComplete={() => {
+          setShowOnboarding(false);
+          loadFeed();
+        }}
         onSkip={() => setShowOnboarding(false)}
       />
     </Screen>

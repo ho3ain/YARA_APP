@@ -488,6 +488,27 @@ export function CommunityPostCard({
                 ]}
               />
 
+              {/* Item: Why am I seeing this */}
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  setIsMenuOpen(false);
+                  Alert.alert(
+                    "دلیل پیشنهاد این مطلب",
+                    "این محتوا بر اساس علایق موضوعی انتخاب‌شده شما در بخش کاوش سلامت و کیفیت علمی بالای مقاله به شما پیشنهاد شده است."
+                  );
+                }}
+                style={({ pressed }: { pressed: boolean }) => [
+                  styles.dropdownMenuItem,
+                  pressed && { backgroundColor: theme.colors.background.tinted },
+                ]}
+              >
+                <AppIcon name="HelpCircle" size={17} color={theme.colors.text.primary} />
+                <AppText variant="bodySm" weight="medium" color="primary">
+                  چرا این مطلب را می‌بینم؟
+                </AppText>
+              </Pressable>
+
               {/* Item: Report */}
               <Pressable
                 onPress={() => {
