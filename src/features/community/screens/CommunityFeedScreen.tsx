@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
-  Modal,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -14,8 +13,8 @@ import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Screen } from "@/src/components/layout/Screen";
-import { WaveHeader } from "@/src/components/ui/WaveHeader";
-import { YaraLogo } from "@/src/components/brand/YaraLogo";
+import { WaveHeader } from "@/src/components/layout/WaveHeader";
+import { YaraLogo } from "@/src/components/ui/YaraLogo";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -23,24 +22,29 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
 import { haptics } from "@/src/lib/haptics";
-import { communityApi } from "@/src/lib/api/endpoints/community";
-import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
+import {
+  communityApi,
+  type SponsoredCreative,
+} from "@/src/lib/api/endpoints/community";
 import {
   CommunityPostCard,
   type PostCardItem,
 } from "../components/CommunityPostCard";
 import { SponsoredPostCard } from "../components/SponsoredPostCard";
-import type { SponsoredCreative } from "@/src/lib/api/endpoints/community";
-import { normalizePersianText } from "@/src/utils/persianNormalizer";
+import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
+import { TaxonomyExplorerModal } from "../components/TaxonomyExplorerModal";
+import { CommunitySearchModal } from "../components/CommunitySearchModal";
+import { getProfessionals, professionalMediaUri } from "@/src/features/professionals/api";
 
-export type ExploreSubTab = "for_you" | "following" | "latest";
+export type ExploreSubTab = "for_you" | "explore";
 
-interface SuggestedDoctor {
+export interface SuggestedDoctor {
   id: string;
   name: string;
   specialty: string;
   handle: string;
   avatarIcon: string;
+  avatarUrl?: string | null;
   followersCount: number;
   bio: string;
   isFollowing: boolean;
@@ -48,7 +52,7 @@ interface SuggestedDoctor {
 
 const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
   {
-    id: "doc-1",
+    id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e00",
     name: "دکتر سارا احمدی",
     specialty: "متخصص قلب و عروق",
     handle: "dr_sara_ahmadi",
@@ -58,7 +62,7 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     isFollowing: false,
   },
   {
-    id: "doc-2",
+    id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e01",
     name: "دکتر محمد کریمی",
     specialty: "متخصص غدد و متابولیسم",
     handle: "dr_karimi_endo",
@@ -68,7 +72,7 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     isFollowing: false,
   },
   {
-    id: "doc-3",
+    id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e02",
     name: "دکتر نیلوفر شایان",
     specialty: "متخصص تغذیه و رژیم‌درمانی",
     handle: "dr_shayan_diet",
@@ -78,7 +82,7 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     isFollowing: false,
   },
   {
-    id: "doc-4",
+    id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e03",
     name: "دکتر رضا تهرانی",
     specialty: "متخصص روانپزشکی و اعصاب",
     handle: "dr_tehrani_psych",
@@ -92,7 +96,7 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
 const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
   {
     post_id: "exp-post-1",
-    author_user_id: "doc-1",
+    author_user_id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e00",
     author_name: "دکتر سارا احمدی",
     author_handle: "dr_sara_ahmadi",
     author_role_badge: "فوق تخصص قلب و عروق",
@@ -113,7 +117,7 @@ const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
   },
   {
     post_id: "exp-post-2",
-    author_user_id: "doc-2",
+    author_user_id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e01",
     author_name: "دکتر محمد کریمی",
     author_handle: "dr_karimi_endo",
     author_role_badge: "متخصص غدد و متابولیسم",
@@ -144,7 +148,7 @@ const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
   },
   {
     post_id: "exp-post-3",
-    author_user_id: "doc-3",
+    author_user_id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e02",
     author_name: "دکتر نیلوفر شایان",
     author_handle: "dr_shayan_diet",
     author_role_badge: "متخصص تغذیه بالینی",
@@ -165,7 +169,7 @@ const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
   },
   {
     post_id: "exp-post-4",
-    author_user_id: "doc-4",
+    author_user_id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e03",
     author_name: "دکتر رضا تهرانی",
     author_handle: "dr_tehrani_psych",
     author_role_badge: "متخصص اعصاب و روان",
@@ -191,19 +195,21 @@ export function CommunityFeedScreen() {
   const styles = makeStyles(theme);
   const band = theme.colors.header.secondary;
 
-  // 3 main explore sub-tabs: 1. For You, 2. Following, 3. Latest
+  // 2 main unified sub-tabs: 1. For You, 2. Explore
   const [activeTab, setActiveTab] = useState<ExploreSubTab>("for_you");
   const [posts, setPosts] = useState<PostCardItem[]>([]);
-  const [trendingTags, setTrendingTags] = useState<any[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isSearchSubmitted, setIsSearchSubmitted] = useState(false);
-  const [isTopicModalVisible, setIsTopicModalVisible] = useState(false);
+  const [selectedTagName, setSelectedTagName] = useState<string | null>(null);
+
+  // Modals
+  const [isSearchModalVisible, setIsSearchModalVisible] = useState(false);
+  const [isTaxonomyModalVisible, setIsTaxonomyModalVisible] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Suggested doctors list
+  // Suggested doctors list (real doctors with valid UUIDs)
   const [suggestedDoctors, setSuggestedDoctors] = useState<SuggestedDoctor[]>(
     INITIAL_SUGGESTED_DOCTORS
   );
@@ -218,38 +224,38 @@ export function CommunityFeedScreen() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [_onboardingData, setOnboardingData] = useState<any>(null);
 
-  const checkOnboardingAndTags = async () => {
+  // Load real doctors from professional directory
+  const loadRealDoctors = useCallback(async () => {
     try {
-      const [onbRes, tagsRes] = await Promise.all([
-        communityApi.getOnboardingData(),
-        communityApi.listHashtags({ featured_only: false, limit: 16 }),
-      ]);
-      setOnboardingData(onbRes.data);
-      if (tagsRes.data && tagsRes.data.length > 0) {
-        setTrendingTags(tagsRes.data);
-      } else {
-        setTrendingTags([
-          { hashtag_id: "t1", display_name: "قلب_و_عروق", slug: "cardiology" },
-          { hashtag_id: "t2", display_name: "دیابت_و_غدد", slug: "diabetes" },
-          { hashtag_id: "t3", display_name: "تغذیه_سالم", slug: "nutrition" },
-          { hashtag_id: "t4", display_name: "سلامت_روان", slug: "mental-health" },
-          { hashtag_id: "t5", display_name: "دارودرمانی", slug: "pharmacology" },
-          { hashtag_id: "t6", display_name: "ورزش_درمانی", slug: "fitness" },
-          { hashtag_id: "t7", display_name: "پوست_و_زیبایی", slug: "dermatology" },
-          { hashtag_id: "t8", display_name: "سلامت_کودکان", slug: "pediatrics" },
-        ]);
+      const res = await getProfessionals({ role: "doctor" }, 1);
+      if (res?.items && res.items.length > 0) {
+        const mapped: SuggestedDoctor[] = res.items.slice(0, 8).map((p) => ({
+          id: p.id,
+          name: p.display_name,
+          specialty: p.specialties?.[0] || p.headline || "پزشک و متخصص سلامت",
+          handle: p.license_number ? `dr_${p.license_number}` : "yara_doctor",
+          avatarIcon: "Stethoscope",
+          avatarUrl: professionalMediaUri(p.avatar_url) || null,
+          followersCount: 1420,
+          bio: p.about || p.headline || "",
+          isFollowing: false,
+        }));
+        setSuggestedDoctors(mapped);
       }
+    } catch {
+      // Retain fallback with valid UUIDs
+    }
+  }, []);
+
+  const checkOnboarding = async () => {
+    try {
+      const onbRes = await communityApi.getOnboardingData();
+      setOnboardingData(onbRes.data);
       if (onbRes.data && !onbRes.data.has_completed_onboarding) {
         setShowOnboarding(true);
       }
     } catch {
-      setTrendingTags([
-        { hashtag_id: "t1", display_name: "قلب_و_عروق", slug: "cardiology" },
-        { hashtag_id: "t2", display_name: "دیابت_و_غدد", slug: "diabetes" },
-        { hashtag_id: "t3", display_name: "تغذیه_سالم", slug: "nutrition" },
-        { hashtag_id: "t4", display_name: "سلامت_روان", slug: "mental-health" },
-        { hashtag_id: "t5", display_name: "دارودرمانی", slug: "pharmacology" },
-      ]);
+      //
     }
   };
 
@@ -272,9 +278,6 @@ export function CommunityFeedScreen() {
         } catch {
           // non-blocking
         }
-      } else if (activeTab === "following") {
-        res = await communityApi.getFollowingFeed();
-        setSponsoredAd(null);
       } else {
         res = await communityApi.getLatestFeed();
         setSponsoredAd(null);
@@ -294,8 +297,9 @@ export function CommunityFeedScreen() {
   }, [activeTab, selectedTag]);
 
   useEffect(() => {
-    checkOnboardingAndTags();
-  }, []);
+    checkOnboarding();
+    loadRealDoctors();
+  }, [loadRealDoctors]);
 
   useEffect(() => {
     setLoading(true);
@@ -306,6 +310,7 @@ export function CommunityFeedScreen() {
   const handleRefresh = () => {
     setRefreshing(true);
     loadFeed();
+    loadRealDoctors();
   };
 
   const handleUpdatePost = (updated: PostCardItem) => {
@@ -365,7 +370,7 @@ export function CommunityFeedScreen() {
     }
   };
 
-  // Filter posts by search query and selected hashtag
+  // Filter posts by selected taxonomy tag
   const filteredPosts = useMemo(() => {
     let result = posts;
 
@@ -379,19 +384,35 @@ export function CommunityFeedScreen() {
       );
     }
 
-    if (searchQuery.trim()) {
-      const q = normalizePersianText(searchQuery.trim());
-      result = result.filter(
-        (p) =>
-          normalizePersianText(p.author_name).includes(q) ||
-          normalizePersianText(p.author_specialty || "").includes(q) ||
-          normalizePersianText(p.title || "").includes(q) ||
-          normalizePersianText(p.body).includes(q)
-      );
+    return result;
+  }, [posts, selectedTag]);
+
+  // Instagram-style intelligent feed ordering for "برای شما":
+  // 1. Unseen recent posts from followed authors (< 7 days)
+  // 2. Suggested doctors carousel
+  // 3. Algorithmic recommended posts
+  const { followingRecentPosts, recommendedFeedPosts } = useMemo(() => {
+    if (activeTab !== "for_you") {
+      return { followingRecentPosts: [], recommendedFeedPosts: filteredPosts };
     }
 
-    return result;
-  }, [posts, selectedTag, searchQuery]);
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const following: PostCardItem[] = [];
+    const recommended: PostCardItem[] = [];
+
+    for (const post of filteredPosts) {
+      const postTime = new Date(post.published_at).getTime();
+      const isRecent = !isNaN(postTime) && postTime >= sevenDaysAgo;
+      // If user follows this doctor / author and post is recent
+      if ((post as any).is_following_author && isRecent) {
+        following.push(post);
+      } else {
+        recommended.push(post);
+      }
+    }
+
+    return { followingRecentPosts: following, recommendedFeedPosts: recommended };
+  }, [filteredPosts, activeTab]);
 
   return (
     <Screen
@@ -409,320 +430,234 @@ export function CommunityFeedScreen() {
       ) : null}
 
       {/* ── Canonical WaveHeader (100% Identical Tone & Styling to TodayHeader) ── */}
-      {!isSearchSubmitted ? (
-        <WaveHeader
-          tone="secondary"
-          variant="flat"
-          corners="none"
-          titleNode={
-            <View style={styles.headerTitleContainer}>
-              <YaraLogo
-                variant="symbol-primary"
-                width={36}
-                height={30}
-                accessibilityLabel="لوگوی یارا"
-              />
-              <AppText variant="labelMd" weight="bold" style={styles.headerTitleText}>
-                جامعه سلامت یارا
-              </AppText>
-            </View>
-          }
-          titleLabel="جامعه سلامت یارا"
-          testID="community-feed-header"
-          right={
-            <View style={styles.headerRightGroup}>
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  navigation.navigate(Routes.Community.MyCommunities);
-                }}
-                style={styles.headerIconButton}
-                hitSlop={theme.accessibility.hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel="پروفایل و نشان‌شده‌های من"
-              >
-                <View style={styles.headerProfileBox}>
-                  <AppIcon name="User" size={20} color={band.foreground} />
-                </View>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  navigation.navigate(Routes.Community.Discovery);
-                }}
-                style={styles.headerIconButton}
-                hitSlop={theme.accessibility.hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel="کاوش جوامع سلامت"
-              >
-                <AppIcon name="Compass" size={22} color={band.foreground} />
-              </Pressable>
-            </View>
-          }
-          left={
-            <View style={styles.headerLeftGroup}>
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  navigation.navigate(Routes.Community.Notifications, {
-                    communityId: "global",
-                  });
-                }}
-                style={styles.headerIconButton}
-                hitSlop={theme.accessibility.hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel="اعلان‌ها"
-              >
-                <AppIcon name="Bell" size={22} color={band.foreground} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  navigation.navigate(Routes.Community.Preferences);
-                }}
-                style={styles.headerIconButton}
-                hitSlop={theme.accessibility.hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel="تنظیمات فید"
-              >
-                <AppIcon name="SlidersHorizontal" size={21} color={band.foreground} />
-              </Pressable>
-            </View>
-          }
-        />
-      ) : (
-        <WaveHeader
-          tone="secondary"
-          variant="flat"
-          corners="none"
-          titleNode={
-            <View style={styles.headerTitleContainer}>
-              <AppText variant="headingSm" weight="bold" style={styles.headerTitleText}>
-                {`نتایج: "${searchQuery}"`}
-              </AppText>
-            </View>
-          }
-          titleLabel={`نتایج جستجو برای ${searchQuery}`}
-          right={
+      <WaveHeader
+        tone="secondary"
+        variant="flat"
+        corners="none"
+        titleNode={
+          <View style={styles.headerTitleContainer}>
+            <YaraLogo
+              variant="symbol-primary"
+              width={36}
+              height={30}
+              accessibilityLabel="لوگوی یارا"
+            />
+            <AppText variant="labelMd" weight="bold" style={styles.headerTitleText}>
+              جامعه سلامت یارا
+            </AppText>
+          </View>
+        }
+        titleLabel="جامعه سلامت یارا"
+        testID="community-feed-header"
+        right={
+          <View style={styles.headerRightGroup}>
             <Pressable
               onPress={() => {
-                setIsSearchSubmitted(false);
-                setSearchQuery("");
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="بازگشت به فید اصلی"
-            >
-              <AppIcon name="ChevronRight" size={24} color={band.foreground} />
-            </Pressable>
-          }
-          left={
-            <Pressable
-              onPress={() => {
-                setSearchQuery("");
-                setIsSearchSubmitted(false);
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="پاک‌سازی جستجو"
-            >
-              <AppIcon name="X" size={20} color={band.foreground} />
-            </Pressable>
-          }
-        />
-      )}
-
-      {/* ── Top Search Bar & Topic Picker Row ── */}
-      <View style={styles.searchBarContainer}>
-        <View style={styles.searchInputWrapper}>
-          <AppIcon
-            name="Search"
-            size={18}
-            color={theme.colors.text.tertiary}
-            style={styles.searchIcon}
-          />
-          <TextInput
-            placeholder="جستجوی بیماری‌ها، علائم، داروها و متخصصان..."
-            placeholderTextColor={theme.colors.text.tertiary}
-            value={searchQuery}
-            onChangeText={(t) => {
-              setSearchQuery(t);
-              if (t.trim().length === 0) {
-                setIsSearchSubmitted(false);
-              }
-            }}
-            onSubmitEditing={() => {
-              if (searchQuery.trim().length > 0) {
                 haptics.selection();
-                setIsSearchSubmitted(true);
-              }
-            }}
-            style={[styles.searchInput, { color: theme.colors.text.primary }]}
-            textAlign="right"
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 ? (
+                navigation.navigate(Routes.Community.MyCommunities);
+              }}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="پروفایل و نشان‌شده‌های من"
+            >
+              <View style={styles.headerProfileBox}>
+                <AppIcon name="User" size={20} color={band.foreground} />
+              </View>
+            </Pressable>
+
             <Pressable
               onPress={() => {
-                setSearchQuery("");
-                setIsSearchSubmitted(false);
+                haptics.selection();
+                navigation.navigate(Routes.Community.Discovery);
               }}
-              hitSlop={8}
-              style={styles.clearSearchBtn}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="کاوش جوامع سلامت"
             >
-              <AppIcon name="X" size={16} color={theme.colors.text.tertiary} />
+              <AppIcon name="Compass" size={22} color={band.foreground} />
             </Pressable>
-          ) : null}
-        </View>
+          </View>
+        }
+        left={
+          <View style={styles.headerLeftGroup}>
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                navigation.navigate(Routes.Community.Notifications, {
+                  communityId: "global",
+                });
+              }}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="اعلان‌ها"
+            >
+              <AppIcon name="Bell" size={22} color={band.foreground} />
+            </Pressable>
 
-        {/* Filter Popup Trigger Button */}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                navigation.navigate(Routes.Community.Preferences);
+              }}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="تنظیمات فید"
+            >
+              <AppIcon name="SlidersHorizontal" size={21} color={band.foreground} />
+            </Pressable>
+          </View>
+        }
+      />
+
+      {/* ── Top Bar: Circular Search Button & Spotify Taxonomy Explorer Trigger ── */}
+      <View style={styles.searchBarContainer}>
+        {/* Circular Search Icon Button */}
         <Pressable
           onPress={() => {
             haptics.selection();
-            setIsTopicModalVisible(true);
+            setIsSearchModalVisible(true);
           }}
           style={({ pressed }) => [
-            styles.topicFilterBtn,
-            selectedTag ? styles.activeTopicFilterBtn : null,
+            styles.circularSearchBtn,
             { opacity: pressed ? theme.motion.pressed.opacity : 1 },
           ]}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="جستجو در جامعه سلامت"
+        >
+          <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
+        </Pressable>
+
+        {/* Topics & Taxonomy Explorer Trigger */}
+        <Pressable
+          onPress={() => {
+            haptics.selection();
+            setIsTaxonomyModalVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.taxonomyBarBtn,
+            selectedTag ? styles.activeTaxonomyBarBtn : null,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="موضوعات و دسته‌بندی‌های سلامت"
         >
           <AppIcon
             name="LayoutGrid"
-            size={17}
+            size={18}
             color={selectedTag ? "#FFFFFF" : theme.colors.action.primary}
           />
           <AppText
-            variant="captionMd"
+            variant="labelMd"
             weight="bold"
+            numberOfLines={1}
             style={{
               color: selectedTag ? "#FFFFFF" : theme.colors.action.primary,
+              maxWidth: 220,
             }}
           >
-            {selectedTag ? `#${selectedTag}` : "موضوعات"}
+            {selectedTagName ? selectedTagName : "موضوعات و دسته‌بندی‌ها"}
           </AppText>
         </Pressable>
+
+        {/* Active Tag Clear Button */}
+        {selectedTag ? (
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setSelectedTag(null);
+              setSelectedTagName(null);
+            }}
+            hitSlop={8}
+            style={styles.clearActiveFilterBtn}
+            accessibilityRole="button"
+            accessibilityLabel="پاک‌سازی فیلتر موضوعی"
+          >
+            <AppIcon name="X" size={16} color={theme.colors.text.secondary} />
+          </Pressable>
+        ) : null}
       </View>
 
-      {/* ── 3 Main Explore Sub-Tabs (100% RTL) ── */}
-      {!isSearchSubmitted ? (
-        <View style={styles.tabBar}>
-          {/* Tab 1: برای شما */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.tabButton,
-              activeTab === "for_you" && styles.activeTabButton,
-              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-            ]}
-            onPress={() => {
-              haptics.selection();
-              setActiveTab("for_you");
-            }}
-          >
-            <View style={styles.tabContentRow}>
-              <AppIcon
-                name="Sparkles"
-                size={17}
-                color={
+      {/* ── 2 Main Unified Sub-Tabs (100% RTL) ── */}
+      <View style={styles.tabBar}>
+        {/* Tab 1: برای شما */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tabButton,
+            activeTab === "for_you" && styles.activeTabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setActiveTab("for_you");
+          }}
+        >
+          <View style={styles.tabContentRow}>
+            <AppIcon
+              name="Sparkles"
+              size={17}
+              color={
+                activeTab === "for_you"
+                  ? theme.colors.action.primary
+                  : theme.colors.text.secondary
+              }
+            />
+            <AppText
+              variant="labelMd"
+              weight={activeTab === "for_you" ? "bold" : "medium"}
+              style={{
+                color:
                   activeTab === "for_you"
                     ? theme.colors.action.primary
-                    : theme.colors.text.secondary
-                }
-              />
-              <AppText
-                variant="labelMd"
-                weight={activeTab === "for_you" ? "bold" : "medium"}
-                style={{
-                  color:
-                    activeTab === "for_you"
-                      ? theme.colors.action.primary
-                      : theme.colors.text.secondary,
-                }}
-              >
-                برای شما
-              </AppText>
-            </View>
-          </Pressable>
+                    : theme.colors.text.secondary,
+              }}
+            >
+              برای شما
+            </AppText>
+          </View>
+        </Pressable>
 
-          {/* Tab 2: دنبال‌شده‌ها */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.tabButton,
-              activeTab === "following" && styles.activeTabButton,
-              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-            ]}
-            onPress={() => {
-              haptics.selection();
-              setActiveTab("following");
-            }}
-          >
-            <View style={styles.tabContentRow}>
-              <AppIcon
-                name="Users"
-                size={17}
-                color={
-                  activeTab === "following"
+        {/* Tab 2: کاوش */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.tabButton,
+            activeTab === "explore" && styles.activeTabButton,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
+          onPress={() => {
+            haptics.selection();
+            setActiveTab("explore");
+          }}
+        >
+          <View style={styles.tabContentRow}>
+            <AppIcon
+              name="Compass"
+              size={17}
+              color={
+                activeTab === "explore"
+                  ? theme.colors.action.primary
+                  : theme.colors.text.secondary
+              }
+            />
+            <AppText
+              variant="labelMd"
+              weight={activeTab === "explore" ? "bold" : "medium"}
+              style={{
+                color:
+                  activeTab === "explore"
                     ? theme.colors.action.primary
-                    : theme.colors.text.secondary
-                }
-              />
-              <AppText
-                variant="labelMd"
-                weight={activeTab === "following" ? "bold" : "medium"}
-                style={{
-                  color:
-                    activeTab === "following"
-                      ? theme.colors.action.primary
-                      : theme.colors.text.secondary,
-                }}
-              >
-                دنبال‌شده‌ها
-              </AppText>
-            </View>
-          </Pressable>
-
-          {/* Tab 3: جدیدترین‌ها */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.tabButton,
-              activeTab === "latest" && styles.activeTabButton,
-              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-            ]}
-            onPress={() => {
-              haptics.selection();
-              setActiveTab("latest");
-            }}
-          >
-            <View style={styles.tabContentRow}>
-              <AppIcon
-                name="Clock"
-                size={17}
-                color={
-                  activeTab === "latest"
-                    ? theme.colors.action.primary
-                    : theme.colors.text.secondary
-                }
-              />
-              <AppText
-                variant="labelMd"
-                weight={activeTab === "latest" ? "bold" : "medium"}
-                style={{
-                  color:
-                    activeTab === "latest"
-                      ? theme.colors.action.primary
-                      : theme.colors.text.secondary,
-                }}
-              >
-                جدیدترین‌ها
-              </AppText>
-            </View>
-          </Pressable>
-        </View>
-      ) : null}
+                    : theme.colors.text.secondary,
+              }}
+            >
+              کاوش
+            </AppText>
+          </View>
+        </Pressable>
+      </View>
 
       {/* ── Main Feed Content ── */}
       <View style={{ flex: 1, paddingHorizontal: theme.spacing.md }}>
@@ -732,7 +667,7 @@ export function CommunityFeedScreen() {
           <ErrorState message={error} onRetry={loadFeed} />
         ) : (
           <FlatList
-            data={filteredPosts}
+            data={recommendedFeedPosts}
             keyExtractor={(item) => item.post_id}
             refreshControl={
               <RefreshControl
@@ -744,88 +679,123 @@ export function CommunityFeedScreen() {
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContainer}
             ListHeaderComponent={
-              !isSearchSubmitted && activeTab === "for_you" ? (
-                <View style={styles.suggestedCarouselSection}>
-                  <View style={styles.suggestedCarouselHeader}>
-                    <AppText variant="headingSm" weight="bold" color="primary">
-                      برای شما
-                    </AppText>
-                    <Pressable
-                      onPress={() => navigation.navigate(Routes.Community.Discovery)}
-                      hitSlop={8}
-                    >
-                      <AppText variant="captionMd" color="primary" weight="bold">
-                        مشاهده همه
-                      </AppText>
-                    </Pressable>
-                  </View>
+              activeTab === "for_you" ? (
+                <View>
+                  {/* 1. Unseen Recent Following Posts (if any) */}
+                  {followingRecentPosts.length > 0 ? (
+                    <View style={styles.followingRecentSection}>
+                      <View style={styles.sectionBadgeHeader}>
+                        <AppIcon name="Users" size={16} color={theme.colors.action.primary} />
+                        <AppText variant="labelMd" weight="bold" color="primary">
+                          پست‌های جدید پزشکان دنبال‌شده
+                        </AppText>
+                      </View>
+                      {followingRecentPosts.map((fPost) => (
+                        <CommunityPostCard
+                          key={fPost.post_id}
+                          post={fPost}
+                          onPostUpdated={handleUpdatePost}
+                          onHidePost={handleHidePost}
+                          isMenuOpen={openMenuPostId === fPost.post_id}
+                          onToggleMenu={(isOpen) =>
+                            setOpenMenuPostId(isOpen ? fPost.post_id : null)
+                          }
+                        />
+                      ))}
+                    </View>
+                  ) : null}
 
-                  {/* 100% Full Width Carousel with Horizontal Bleed */}
-                  <View style={styles.fullWidthCarouselContainer}>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.suggestedScrollContent}
-                    >
-                      {suggestedDoctors.map((doc) => (
-                        <Pressable
-                          key={doc.id}
-                          onPress={() => navigateToDoctorProfile(doc.id)}
-                          style={styles.instagramDoctorCard}
-                        >
-                          <View style={styles.docAvatarCircle}>
-                            <AppIcon
-                              name="Stethoscope"
-                              size={20}
-                              color={theme.colors.action.primary}
-                            />
-                          </View>
-                          <View style={styles.docNameBadgeRow}>
-                            <AppText
-                              variant="bodySm"
-                              weight="bold"
-                              color="primary"
-                              numberOfLines={1}
-                            >
-                              {doc.name}
-                            </AppText>
-                            <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
-                          </View>
-                          <AppText
-                            variant="captionSm"
-                            color="secondary"
-                            numberOfLines={1}
-                            style={{ textAlign: "center" }}
-                          >
-                            {doc.specialty}
-                          </AppText>
+                  {/* 2. Suggested Doctors Carousel (Real Verified Doctors) */}
+                  <View style={styles.suggestedCarouselSection}>
+                    <View style={styles.suggestedCarouselHeader}>
+                      <AppText variant="headingSm" weight="bold" color="primary">
+                        برای شما
+                      </AppText>
+                      <Pressable
+                        onPress={() => navigation.navigate(Routes.Community.Discovery)}
+                        hitSlop={8}
+                      >
+                        <AppText variant="captionMd" color="primary" weight="bold">
+                          مشاهده همه
+                        </AppText>
+                      </Pressable>
+                    </View>
+
+                    {/* 100% Full Width Carousel with Horizontal Bleed */}
+                    <View style={styles.fullWidthCarouselContainer}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.suggestedScrollContent}
+                      >
+                        {suggestedDoctors.map((doc) => (
                           <Pressable
-                            onPress={(e) => {
-                              e.stopPropagation();
-                              handleToggleFollowDoctor(doc);
-                            }}
-                            style={[
-                              styles.instaFollowBtn,
-                              doc.isFollowing
-                                ? styles.instaFollowingBtn
-                                : styles.instaNotFollowingBtn,
-                            ]}
+                            key={doc.id}
+                            onPress={() => navigateToDoctorProfile(doc.id)}
+                            style={styles.instagramDoctorCard}
                           >
+                            <View style={styles.docAvatarCircle}>
+                              {doc.avatarUrl ? (
+                                <Image
+                                  source={{ uri: doc.avatarUrl }}
+                                  style={styles.doctorImg}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <AppIcon
+                                  name="Stethoscope"
+                                  size={22}
+                                  color={theme.colors.action.primary}
+                                />
+                              )}
+                            </View>
+                            <View style={styles.docNameBadgeRow}>
+                              <AppText
+                                variant="bodySm"
+                                weight="bold"
+                                color="primary"
+                                numberOfLines={1}
+                              >
+                                {doc.name}
+                              </AppText>
+                              <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
+                            </View>
                             <AppText
                               variant="captionSm"
-                              weight="bold"
-                              style={{
-                                color: doc.isFollowing
-                                  ? theme.colors.text.secondary
-                                  : "#FFFFFF",
-                              }}
+                              color="secondary"
+                              numberOfLines={1}
+                              style={{ textAlign: "center" }}
                             >
-                              {doc.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
+                              {doc.specialty}
                             </AppText>
+                            <Pressable
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                handleToggleFollowDoctor(doc);
+                              }}
+                              style={[
+                                styles.instaFollowBtn,
+                                doc.isFollowing
+                                  ? styles.instaFollowingBtn
+                                  : styles.instaNotFollowingBtn,
+                              ]}
+                            >
+                              <AppText
+                                variant="captionSm"
+                                weight="bold"
+                                style={{
+                                  color: doc.isFollowing
+                                    ? theme.colors.text.secondary
+                                    : "#FFFFFF",
+                                }}
+                              >
+                                {doc.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
+                              </AppText>
+                            </Pressable>
                           </Pressable>
-                        </Pressable>
-                      ))}
-                    </ScrollView>
+                        ))}
+                      </ScrollView>
+                    </View>
                   </View>
                 </View>
               ) : null
@@ -833,7 +803,7 @@ export function CommunityFeedScreen() {
             ListEmptyComponent={
               <EmptyState
                 title="مطلبی یافت نشد"
-                message="می‌توانید عبارت جستجو را تغییر دهید یا فیلتر موضوعی را حذف نمایید."
+                message="می‌توانید فیلتر موضوعی را حذف کرده یا از بخش کاوش موضوع دیگری را انتخاب کنید."
               />
             }
             renderItem={({ item, index }) => {
@@ -865,89 +835,26 @@ export function CommunityFeedScreen() {
         )}
       </View>
 
-      {/* ── Topic / Hashtag Selection Modal Bottom Sheet ── */}
-      <Modal
-        visible={isTopicModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsTopicModalVisible(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setIsTopicModalVisible(false)}
-        >
-          <Pressable style={styles.modalSheetCard} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeaderRow}>
-              <AppText variant="headingSm" weight="bold" color="primary">
-                🏷️ انتخاب حوزه و برچسب سلامت
-              </AppText>
-              <Pressable
-                onPress={() => setIsTopicModalVisible(false)}
-                hitSlop={8}
-                style={styles.modalCloseBtn}
-              >
-                <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
-              </Pressable>
-            </View>
+      {/* ── Spotify-like Master Health Taxonomy Explorer Modal ── */}
+      <TaxonomyExplorerModal
+        visible={isTaxonomyModalVisible}
+        selectedTag={selectedTag}
+        onClose={() => setIsTaxonomyModalVisible(false)}
+        onSelectTopic={(slug, name) => {
+          setSelectedTag(slug || null);
+          setSelectedTagName(name || null);
+        }}
+      />
 
-            <ScrollView
-              contentContainerStyle={styles.modalTopicsGrid}
-              showsVerticalScrollIndicator={false}
-            >
-              <Pressable
-                onPress={() => {
-                  haptics.selection();
-                  setSelectedTag(null);
-                  setIsTopicModalVisible(false);
-                }}
-                style={[
-                  styles.modalTopicPill,
-                  selectedTag === null ? styles.modalTopicPillActive : null,
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight={selectedTag === null ? "bold" : "medium"}
-                  style={{
-                    color: selectedTag === null ? "#FFFFFF" : theme.colors.text.primary,
-                  }}
-                >
-                  همه موضوعات سلامت
-                </AppText>
-              </Pressable>
-
-              {trendingTags.map((tag) => {
-                const tagText = tag.display_name.replace(/^#/, "");
-                const isSelected = selectedTag === tagText;
-                return (
-                  <Pressable
-                    key={tag.hashtag_id}
-                    onPress={() => {
-                      haptics.selection();
-                      setSelectedTag(isSelected ? null : tagText);
-                      setIsTopicModalVisible(false);
-                    }}
-                    style={[
-                      styles.modalTopicPill,
-                      isSelected ? styles.modalTopicPillActive : null,
-                    ]}
-                  >
-                    <AppText
-                      variant="bodySm"
-                      weight={isSelected ? "bold" : "medium"}
-                      style={{
-                        color: isSelected ? "#FFFFFF" : theme.colors.text.primary,
-                      }}
-                    >
-                      #{tagText}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* ── Medication-Search-Style Community Search Modal ── */}
+      <CommunitySearchModal
+        visible={isSearchModalVisible}
+        onClose={() => setIsSearchModalVisible(false)}
+        onSelectTopic={(slug, name) => {
+          setSelectedTag(slug || null);
+          setSelectedTagName(name || null);
+        }}
+      />
 
       <FeedOnboardingSheet
         visible={showOnboarding}
@@ -1009,47 +916,44 @@ function makeStyles(theme: AppTheme) {
     searchBarContainer: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: 10,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
       backgroundColor: theme.colors.background.surface,
     },
-    searchInputWrapper: {
-      flex: 1,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      backgroundColor: theme.colors.background.tinted,
-      borderRadius: theme.radius.md,
+    circularSearchBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: theme.colors.action.primaryFaint,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      paddingHorizontal: theme.spacing.sm,
-      height: 40,
+      alignItems: "center",
+      justifyContent: "center",
     },
-    searchIcon: {
-      marginLeft: theme.spacing.xs,
-    },
-    searchInput: {
+    taxonomyBarBtn: {
       flex: 1,
-      fontSize: 13.5,
-      paddingVertical: 0,
-    },
-    clearSearchBtn: {
-      padding: 4,
-    },
-    topicFilterBtn: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 5,
-      height: 40,
-      paddingHorizontal: 12,
+      gap: 8,
+      height: 42,
+      paddingHorizontal: 14,
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.action.primaryFaint,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
-    activeTopicFilterBtn: {
+    activeTaxonomyBarBtn: {
       backgroundColor: theme.colors.action.primary,
       borderColor: theme.colors.action.primary,
+    },
+    clearActiveFilterBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.colors.background.secondary,
+      alignItems: "center",
+      justifyContent: "center",
     },
     tabBar: {
       flexDirection: "row-reverse",
@@ -1059,7 +963,7 @@ function makeStyles(theme: AppTheme) {
     },
     tabButton: {
       flex: 1,
-      paddingVertical: 10,
+      paddingVertical: 11,
       alignItems: "center",
       justifyContent: "center",
       borderBottomWidth: 2.5,
@@ -1071,14 +975,24 @@ function makeStyles(theme: AppTheme) {
     tabContentRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 5,
+      gap: 6,
     },
     listContainer: {
       paddingTop: theme.spacing.sm,
       paddingBottom: 40,
     },
-    suggestedCarouselSection: {
+    followingRecentSection: {
+      marginBottom: theme.spacing.md,
+    },
+    sectionBadgeHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
       marginBottom: theme.spacing.sm,
+      paddingHorizontal: 4,
+    },
+    suggestedCarouselSection: {
+      marginBottom: theme.spacing.md,
       paddingTop: theme.spacing.xs,
     },
     suggestedCarouselHeader: {
@@ -1098,84 +1012,52 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: 4,
     },
     instagramDoctorCard: {
-      width: 138,
+      width: 140,
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.md,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: 10,
+      padding: 12,
       alignItems: "center",
-      gap: 4,
+      gap: 6,
+      ...theme.shadows.xs,
     },
     docAvatarCircle: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
       backgroundColor: theme.colors.action.primaryFaint,
-      justifyContent: "center",
+      borderWidth: 1.5,
+      borderColor: theme.colors.border.secondary,
       alignItems: "center",
-      marginBottom: 2,
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    doctorImg: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
     },
     docNameBadgeRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 3,
+      gap: 4,
     },
     instaFollowBtn: {
-      marginTop: 4,
-      paddingVertical: 5,
-      paddingHorizontal: 12,
-      borderRadius: theme.radius.pill,
       width: "100%",
+      paddingVertical: 6,
+      borderRadius: theme.radius.sm,
       alignItems: "center",
       justifyContent: "center",
+      marginTop: 2,
     },
     instaNotFollowingBtn: {
       backgroundColor: theme.colors.action.primary,
     },
     instaFollowingBtn: {
-      backgroundColor: theme.colors.background.tinted,
+      backgroundColor: theme.colors.background.secondary,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-    },
-    modalBackdrop: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.45)",
-      justifyContent: "flex-end",
-    },
-    modalSheetCard: {
-      backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: theme.radius.xl,
-      borderTopRightRadius: theme.radius.xl,
-      padding: theme.spacing.lg,
-      maxHeight: "75%",
-    },
-    modalHeaderRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: theme.spacing.md,
-    },
-    modalCloseBtn: {
-      padding: 4,
-    },
-    modalTopicsGrid: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 8,
-      paddingBottom: 24,
-    },
-    modalTopicPill: {
-      backgroundColor: theme.colors.background.tinted,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    modalTopicPillActive: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
     },
   });
 }
