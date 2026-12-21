@@ -371,7 +371,7 @@ export function CommunityPostCard({
             style={({ pressed }) => [
               styles.moreButton,
               (isMenuOpen || pressed) && {
-                backgroundColor: theme.colors.background.tinted,
+                backgroundColor: theme.colors.action.primaryFaint,
               },
             ]}
             accessibilityRole="button"
@@ -405,7 +405,7 @@ export function CommunityPostCard({
                 }}
                 style={({ pressed }) => [
                   styles.dropdownItem,
-                  pressed && { backgroundColor: theme.colors.background.tinted },
+                  pressed && { backgroundColor: theme.colors.action.primaryFaint },
                 ]}
               >
                 <AppIcon name="Link2" size={16} color={theme.colors.text.primary} />
@@ -421,7 +421,7 @@ export function CommunityPostCard({
                 }}
                 style={({ pressed }) => [
                   styles.dropdownItem,
-                  pressed && { backgroundColor: theme.colors.background.tinted },
+                  pressed && { backgroundColor: theme.colors.action.primaryFaint },
                 ]}
               >
                 <AppIcon name="Share2" size={16} color={theme.colors.text.primary} />
@@ -437,7 +437,7 @@ export function CommunityPostCard({
                 }}
                 style={({ pressed }) => [
                   styles.dropdownItem,
-                  pressed && { backgroundColor: theme.colors.background.tinted },
+                  pressed && { backgroundColor: theme.colors.action.primaryFaint },
                 ]}
               >
                 <AppIcon
@@ -473,7 +473,7 @@ export function CommunityPostCard({
                 }}
                 style={({ pressed }) => [
                   styles.dropdownItem,
-                  pressed && { backgroundColor: theme.colors.background.tinted },
+                  pressed && { backgroundColor: theme.colors.action.primaryFaint },
                 ]}
               >
                 <AppIcon name="MessageSquarePlus" size={16} color={theme.colors.text.primary} />
@@ -504,7 +504,7 @@ export function CommunityPostCard({
                 }}
                 style={({ pressed }) => [
                   styles.dropdownItem,
-                  pressed && { backgroundColor: theme.colors.background.tinted },
+                  pressed && { backgroundColor: theme.colors.action.primaryFaint },
                 ]}
               >
                 <AppIcon name="Flag" size={16} color={theme.colors.status.error} />
