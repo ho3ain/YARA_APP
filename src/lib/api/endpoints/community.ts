@@ -305,6 +305,77 @@ export interface CommunityComment {
   author_role?: string;
 }
 
+export type PollOption = PollOptionItem;
+
+export interface CommunityMembership {
+  membership_id: string;
+  community_id: string;
+  user_id: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+  joined_at: string;
+  first_name?: string;
+  last_name?: string;
+  title?: string;
+  user?: {
+    first_name?: string;
+    last_name?: string;
+    avatar_url?: string;
+  };
+}
+
+export interface CommunityNotificationPreferences {
+  community_id?: string;
+  posts_enabled?: boolean;
+  comments_enabled?: boolean;
+  announcements_enabled?: boolean;
+  educational_enabled?: boolean;
+  digest_frequency?: 'NONE' | 'DAILY' | 'WEEKLY';
+}
+
+export interface CommunityReport {
+  report_id: string;
+  community_id: string;
+  reporter_user_id: string;
+  target_type: ReportTargetType;
+  target_id: string;
+  category?: ViolationCategory;
+  violation_category?: ViolationCategory;
+  details?: string;
+  description?: string;
+  status: 'SUBMITTED' | 'UNDER_REVIEW' | 'RESOLVED' | 'DISMISSED';
+  created_at: string;
+}
+
+export interface ModerationAction {
+  action_id: string;
+  community_id: string;
+  actor_user_id: string;
+  target_type: ReportTargetType;
+  target_id: string;
+  action_type: ModerationActionType;
+  reason: string;
+  created_at: string;
+}
+
+export interface ProviderFollow {
+  follow_id: string;
+  provider_user_id: string;
+  follower_user_id: string;
+  created_at: string;
+  community_id?: string;
+  title?: string;
+  first_name?: string;
+  last_name?: string;
+  specialty?: string;
+  provider?: {
+    first_name?: string;
+    last_name?: string;
+    title_prefix?: string;
+    specialty?: string;
+  };
+}
+
 export const communityApi = {
   // ── Discovery & Feed ───────────────────────────────────────────────
   discoverCommunities: (params?: { category?: string; search?: string; limit?: number; offset?: number }) =>
@@ -395,10 +466,13 @@ export const communityApi = {
     apiClient.post(`/community/${communityId}/leave`),
 
   followProvider: (providerUserId: string) =>
-    apiClient.post(`/community/providers/${providerUserId}/follow`),
+    apiClient.post(`/community/follow/${providerUserId}`),
 
   unfollowProvider: (providerUserId: string) =>
-    apiClient.delete(`/community/providers/${providerUserId}/follow`),
+    apiClient.delete(`/community/follow/${providerUserId}`),
+
+  getMyFollows: () =>
+    apiClient.get<{ items: ProviderFollow[] }>('/community/my/follows'),
 
   // ── Posts & Interactions ───────────────────────────────────────────
   createPost: (communityId: string, data: {
@@ -434,22 +508,101 @@ export const communityApi = {
   unlikePost: (postId: string) =>
     apiClient.delete<{ success: boolean; likes_count: number }>(`/community/posts/${postId}/like`),
 
-  reactPost: (postId: string, reaction: EmojiReactionType) =>
-    apiClient.post<{ success: boolean; reaction: EmojiReactionType; count: number }>(`/community/posts/${postId}/react`, { reaction }),
+  reactPost: (postId: string, reactionOrData: EmojiReactionType | { reaction: EmojiReactionType }) => {
+    const reaction = typeof reactionOrData === 'object' ? reactionOrData.reaction : reactionOrData;
+    return apiClient.post<{ success: boolean; reaction: EmojiReactionType; count: number }>(`/community/posts/${postId}/react`, { reaction });
+  },
+
+  removeReaction: (postId: string) =>
+    apiClient.delete<{ success: boolean }>(`/community/posts/${postId}/react`),
 
   bookmarkPost: (postId: string) =>
     apiClient.post<{ success: boolean; bookmarks_count: number }>(`/community/posts/${postId}/bookmark`),
 
-  votePoll: (postId: string, data: { option_id: string }) =>
-    apiClient.post<{ success: boolean; poll_data: PollData }>(`/community/posts/${postId}/poll/vote`, data),
+  unbookmarkPost: (postId: string) =>
+    apiClient.delete<{ success: boolean; bookmarks_count: number }>(`/community/posts/${postId}/bookmark`),
+
+  listCommunityPosts: (communityId: string, params?: { limit?: number; offset?: number; post_type?: string; [key: string]: any }) =>
+    apiClient.get<{ items: CommunityPost[]; total: number }>(`/community/${communityId}/posts`, { params }),
+
+  listMembers: (communityId: string, params?: { limit?: number; offset?: number; role?: string; [key: string]: any }) =>
+    apiClient.get<{ items: CommunityMembership[]; total: number }>(`/community/${communityId}/members`, { params }),
+
+  reviewMembershipRequest: (communityId: string, memberUserId: string, decisionOrData: 'APPROVE' | 'REJECT' | { decision: string }) => {
+    const decision = typeof decisionOrData === 'object' ? decisionOrData.decision : decisionOrData;
+    return apiClient.post(`/community/${communityId}/members/${memberUserId}/review`, { decision });
+  },
+
+  createInvitation: (communityId: string, data: { invitee_user_id?: string; expires_in_days?: number; [key: string]: any }) =>
+    apiClient.post(`/community/${communityId}/invitations`, data),
+
+  getMyFollows: () =>
+    apiClient.get<{ items: ProviderFollow[] }>('/community/my/follows'),
+
+  createComment: (postId: string, data: { body: string; parent_comment_id?: string }) =>
+    apiClient.post<CommunityComment>(`/community/posts/${postId}/comments`, data),
+
+  listComments: (postId: string, params?: { limit?: number; offset?: number }) =>
+    apiClient.get<{ items: CommunityComment[]; total: number }>(`/community/posts/${postId}/comments`, { params }),
+
+  pinPost: (postId: string, isPinnedOrData: boolean | { pinned: boolean }) => {
+    const payload = typeof isPinnedOrData === 'object' ? isPinnedOrData : { is_pinned: isPinnedOrData };
+    return apiClient.post(`/community/posts/${postId}/pin`, payload);
+  },
+
+  lockComments: (postId: string, areLockedOrData: boolean | { locked: boolean }) => {
+    const payload = typeof areLockedOrData === 'object' ? areLockedOrData : { are_comments_locked: areLockedOrData };
+    return apiClient.post(`/community/posts/${postId}/lock-comments`, payload);
+  },
 
   // ── Reports & User Controls ────────────────────────────────────────
   submitReport: (communityId: string, data: {
     target_type: ReportTargetType;
     target_id: string;
-    violation_category: ViolationCategory;
+    violation_category?: ViolationCategory;
+    category?: ViolationCategory;
     description?: string;
-  }) => apiClient.post('/community/reports', { community_id: communityId, ...data }),
+    details?: string;
+  }) => apiClient.post(`/community/${communityId}/reports`, data),
+
+  executeModerationAction: (communityId: string, data: { target_type: ReportTargetType; target_id: string; action_type: ModerationActionType; reason: string }) =>
+    apiClient.post(`/community/${communityId}/moderation/actions`, data),
+
+  submitAppeal: (actionId: string, data: { reason: string }) =>
+    apiClient.post(`/community/moderation/actions/${actionId}/appeal`, data),
+
+  hideAuthor: (authorUserId: string, reason?: string) =>
+    apiClient.post('/community/user/hide-author', { author_user_id: authorUserId, reason }),
+
+  markNotInterested: (postId: string, reason?: string) =>
+    apiClient.post('/community/user/not-interested', { post_id: postId, reason }),
+
+  getNotificationPreferences: (communityId?: string) =>
+    apiClient.get<CommunityNotificationPreferences>(communityId ? `/community/${communityId}/notifications/preferences` : '/community/notifications/preferences'),
+
+  updateNotificationPreferences: (
+    dataOrCommunityId: Partial<CommunityNotificationPreferences> | string,
+    maybeData?: Partial<CommunityNotificationPreferences>
+  ) => {
+    const url = typeof dataOrCommunityId === 'string' ? `/community/${dataOrCommunityId}/notifications/preferences` : '/community/notifications/preferences';
+    const data = typeof dataOrCommunityId === 'string' ? maybeData : dataOrCommunityId;
+    return apiClient.patch<CommunityNotificationPreferences>(url, data);
+  },
+
+  requestPublisherPermission: (notes: string | { notes: string }) =>
+    apiClient.post('/community/publishers/request', typeof notes === 'string' ? { notes } : notes),
+
+  getMyPublisherStatus: () =>
+    apiClient.get('/community/publishers/status'),
+
+  hideContent: (contentId: string, reason?: string) =>
+    apiClient.post(`/community/content/${contentId}/hide`, { reason }),
+
+  notInterested: (contentId: string, reason?: string) =>
+    apiClient.post(`/community/content/${contentId}/not-interested`, { reason }),
+
+  votePoll: (postId: string, data: { option_id: string }) =>
+    apiClient.post<{ success: boolean; poll_data: PollData }>(`/community/posts/${postId}/poll/vote`, data),
 
   hideAuthor: (authorUserId: string, reason?: string) =>
     apiClient.post('/community/user/hide-author', { author_user_id: authorUserId, reason }),

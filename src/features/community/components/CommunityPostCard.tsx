@@ -24,6 +24,7 @@ import { Routes } from "@/src/navigation/routes";
 import { haptics } from "@/src/lib/haptics";
 import {
   type EmojiReactionType,
+  type PollOption,
   communityApi,
 } from "@/src/lib/api/endpoints/community";
 import { contentApi } from "@/src/lib/api/endpoints/content";
@@ -696,7 +697,6 @@ export function CommunityPostCard({
                 name="Heart"
                 size={22}
                 color={post.is_liked_by_me ? "#EF4444" : theme.colors.text.secondary}
-                fill={post.is_liked_by_me ? "#EF4444" : "none"}
               />
             </Animated.View>
             <AppText
@@ -717,7 +717,6 @@ export function CommunityPostCard({
                 name="Bookmark"
                 size={19}
                 color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.secondary}
-                fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
               />
             </Animated.View>
           </Pressable>

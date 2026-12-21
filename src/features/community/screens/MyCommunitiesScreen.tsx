@@ -48,8 +48,8 @@ export function MyCommunitiesScreen() {
         communityApi.getMyMemberships(),
         communityApi.getMyFollows(),
       ]);
-      setJoined(membershipsRes.data || []);
-      setFollows(followsRes.data || []);
+      setJoined((membershipsRes.data as any)?.items || membershipsRes.data || []);
+      setFollows((followsRes.data as any)?.items || followsRes.data || []);
     } catch {
       setError("خطا در بارگذاری اطلاعات");
     } finally {

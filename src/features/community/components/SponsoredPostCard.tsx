@@ -213,10 +213,10 @@ export const SponsoredPostCard: React.FC<SponsoredPostCardProps> = ({
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     cardContainer: {
-      backgroundColor: theme.colors.surface.card,
-      borderRadius: theme.radii.lg,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       padding: theme.spacing.lg,
       marginBottom: theme.spacing.lg,
       // Subtle elevated shadow
@@ -241,7 +241,7 @@ const createStyles = (theme: AppTheme) =>
       width: 38,
       height: 38,
       borderRadius: 19,
-      backgroundColor: theme.colors.surface.subtle,
+      backgroundColor: theme.colors.background.tinted,
       marginLeft: theme.spacing.sm,
     },
     sponsorLogoPlaceholder: {
@@ -267,12 +267,12 @@ const createStyles = (theme: AppTheme) =>
       marginTop: 2,
     },
     sponsoredBadge: {
-      backgroundColor: theme.colors.surface.subtle,
+      backgroundColor: theme.colors.background.tinted,
       paddingHorizontal: 6,
       paddingVertical: 2,
       borderRadius: 4,
       borderWidth: 0.5,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
     },
     sponsoredBadgeText: {
       color: theme.colors.text.tertiary,
@@ -297,10 +297,10 @@ const createStyles = (theme: AppTheme) =>
     mediaContainer: {
       width: "100%",
       height: 180,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radius.md,
       overflow: "hidden",
       marginBottom: theme.spacing.md,
-      backgroundColor: theme.colors.surface.subtle,
+      backgroundColor: theme.colors.background.tinted,
     },
     mediaImage: {
       width: "100%",
@@ -316,7 +316,7 @@ const createStyles = (theme: AppTheme) =>
       backgroundColor: theme.colors.action.primaryFaint,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: theme.radii.full,
+      borderRadius: theme.radius.full,
     },
     ctaFooter: {
       marginTop: theme.spacing.sm,
@@ -328,6 +328,6 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
       paddingVertical: 12,
       paddingHorizontal: theme.spacing.lg,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radius.md,
     },
   });

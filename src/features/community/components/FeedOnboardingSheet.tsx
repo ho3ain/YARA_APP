@@ -323,7 +323,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "flex-end",
     },
     sheetContainer: {
-      backgroundColor: theme.colors.surface.primary,
+      backgroundColor: theme.colors.background.surface,
       borderTopLeftRadius: theme.radius.xl,
       borderTopRightRadius: theme.radius.xl,
       paddingHorizontal: theme.spacing.lg,

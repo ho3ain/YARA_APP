@@ -267,7 +267,7 @@ export function CommunityFeedScreen() {
       }
 
       if (res?.data?.items && res.data.items.length > 0) {
-        setPosts(res.data.items);
+        setPosts(res.data.items as any);
       } else {
         // High quality fallback feed for rich initial experience
         if (activeTab === "global") {
@@ -385,9 +385,8 @@ export function CommunityFeedScreen() {
       {/* Global Transparent Backdrop for Dismissing Open Dropdowns */}
       {openMenuPostId ? (
         <Pressable
-          style={StyleSheet.absoluteFillObject}
+          style={[StyleSheet.absoluteFill, { zIndex: 90 }]}
           onPress={() => setOpenMenuPostId(null)}
-          zIndex={90}
         />
       ) : null}
 
