@@ -14,7 +14,8 @@ import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Screen } from "@/src/components/layout/Screen";
-import { Header } from "@/src/components/layout/Header";
+import { WaveHeader } from "@/src/components/ui/WaveHeader";
+import { YaraLogo } from "@/src/components/brand/YaraLogo";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -188,6 +189,7 @@ export function CommunityFeedScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
   const styles = makeStyles(theme);
+  const band = theme.colors.header.secondary;
 
   // 3 main explore sub-tabs: 1. For You, 2. Following, 3. Latest
   const [activeTab, setActiveTab] = useState<ExploreSubTab>("for_you");
@@ -396,55 +398,133 @@ export function CommunityFeedScreen() {
         />
       ) : null}
 
-      {/* ── Top Unified Yara Header with Profile Access & Preferences ── */}
-      <Header
-        title={isSearchSubmitted ? `نتایج: "${searchQuery}"` : "جامعه سلامت یارا"}
-        showBack={isSearchSubmitted}
-        onBackPress={() => {
-          setIsSearchSubmitted(false);
-          setSearchQuery("");
-        }}
-        leading={
-          <Pressable
-            onPress={() => {
-              haptics.selection();
-              navigation.navigate(Routes.Community.MyCommunities);
-            }}
-            style={({ pressed }) => [
-              styles.headerProfileBtn,
-              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="پروفایل و نشان‌شده‌های من"
-          >
-            <View style={styles.headerProfileAvatar}>
-              <AppIcon name="User" size={18} color={theme.colors.action.primary} />
+      {/* ── Canonical WaveHeader (100% Identical Tone & Styling to TodayHeader) ── */}
+      {!isSearchSubmitted ? (
+        <WaveHeader
+          tone="secondary"
+          variant="flat"
+          corners="none"
+          titleNode={
+            <View style={styles.headerTitleContainer}>
+              <YaraLogo
+                variant="symbol-primary"
+                width={36}
+                height={30}
+                accessibilityLabel="لوگوی یارا"
+              />
+              <AppText variant="labelMd" weight="bold" style={styles.headerTitleText}>
+                جامعه سلامت یارا
+              </AppText>
             </View>
-          </Pressable>
-        }
-        trailing={
-          <View style={styles.headerTrailingRow}>
+          }
+          titleLabel="جامعه سلامت یارا"
+          testID="community-feed-header"
+          right={
+            <View style={styles.headerRightGroup}>
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  navigation.navigate(Routes.Community.MyCommunities);
+                }}
+                style={styles.headerIconButton}
+                hitSlop={theme.accessibility.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="پروفایل و نشان‌شده‌های من"
+              >
+                <View style={styles.headerProfileBox}>
+                  <AppIcon name="User" size={20} color={band.foreground} />
+                </View>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  navigation.navigate(Routes.Community.Discovery);
+                }}
+                style={styles.headerIconButton}
+                hitSlop={theme.accessibility.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="کاوش جوامع سلامت"
+              >
+                <AppIcon name="Compass" size={22} color={band.foreground} />
+              </Pressable>
+            </View>
+          }
+          left={
+            <View style={styles.headerLeftGroup}>
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  navigation.navigate(Routes.Community.Notifications, {
+                    communityId: "global",
+                  });
+                }}
+                style={styles.headerIconButton}
+                hitSlop={theme.accessibility.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="اعلان‌ها"
+              >
+                <AppIcon name="Bell" size={22} color={band.foreground} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  navigation.navigate(Routes.Community.Preferences);
+                }}
+                style={styles.headerIconButton}
+                hitSlop={theme.accessibility.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="تنظیمات فید"
+              >
+                <AppIcon name="SlidersHorizontal" size={21} color={band.foreground} />
+              </Pressable>
+            </View>
+          }
+        />
+      ) : (
+        <WaveHeader
+          tone="secondary"
+          variant="flat"
+          corners="none"
+          titleNode={
+            <View style={styles.headerTitleContainer}>
+              <AppText variant="headingSm" weight="bold" style={styles.headerTitleText}>
+                {`نتایج: "${searchQuery}"`}
+              </AppText>
+            </View>
+          }
+          titleLabel={`نتایج جستجو برای ${searchQuery}`}
+          right={
             <Pressable
               onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Community.Preferences);
+                setIsSearchSubmitted(false);
+                setSearchQuery("");
               }}
-              style={({ pressed }) => [
-                styles.headerActionBtn,
-                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-              ]}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
               accessibilityRole="button"
-              accessibilityLabel="تنظیمات فید"
+              accessibilityLabel="بازگشت به فید اصلی"
             >
-              <AppIcon
-                name="SlidersHorizontal"
-                size={18}
-                color={theme.colors.text.primary}
-              />
+              <AppIcon name="ChevronRight" size={24} color={band.foreground} />
             </Pressable>
-          </View>
-        }
-      />
+          }
+          left={
+            <Pressable
+              onPress={() => {
+                setSearchQuery("");
+                setIsSearchSubmitted(false);
+              }}
+              style={styles.headerIconButton}
+              hitSlop={theme.accessibility.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="پاک‌سازی جستجو"
+            >
+              <AppIcon name="X" size={20} color={band.foreground} />
+            </Pressable>
+          }
+        />
+      )}
 
       {/* ── Top Search Bar & Topic Picker Row ── */}
       <View style={styles.searchBarContainer}>
@@ -871,35 +951,49 @@ export function CommunityFeedScreen() {
 }
 
 function makeStyles(theme: AppTheme) {
+  const band = theme.colors.header.secondary;
+
   return StyleSheet.create({
-    headerProfileBtn: {
-      padding: 4,
-      borderRadius: theme.radius.pill,
-    },
-    headerProfileAvatar: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: theme.colors.action.primaryFaint,
-      justifyContent: "center",
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    headerTrailingRow: {
+    headerTitleContainer: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
     },
-    headerActionBtn: {
-      width: 34,
-      height: 34,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.background.tinted,
-      justifyContent: "center",
+    headerTitleText: {
+      color: band.foreground,
+      fontSize: 16,
+    },
+    headerRightGroup: {
+      flexDirection: "row",
+      direction: "rtl",
       alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    headerLeftGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    headerIconButton: {
+      width: 38,
+      height: 38,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    headerProfileBox: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.isDark
+        ? "rgba(255, 255, 255, 0.12)"
+        : "rgba(255, 255, 255, 0.85)",
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderColor: theme.isDark
+        ? "rgba(255, 255, 255, 0.15)"
+        : "rgba(23, 74, 70, 0.12)",
+      alignItems: "center",
+      justifyContent: "center",
+      ...theme.shadows.xs,
     },
     searchBarContainer: {
       flexDirection: "row-reverse",
