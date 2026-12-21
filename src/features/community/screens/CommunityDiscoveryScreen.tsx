@@ -418,7 +418,7 @@ export function CommunityDiscoveryScreen() {
   };
 
   return (
-    <Screen scrollable={false}>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       {/* ── Top Header ── */}
       <Header
         title="کاوش جوامع سلامت"

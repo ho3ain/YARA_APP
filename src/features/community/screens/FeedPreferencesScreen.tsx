@@ -108,7 +108,7 @@ export function FeedPreferencesScreen() {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title="تنظیمات فید و علایق" showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
@@ -116,7 +116,7 @@ export function FeedPreferencesScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title="تنظیمات فید و علایق"
         showBack

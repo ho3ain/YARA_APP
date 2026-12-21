@@ -138,7 +138,7 @@ export function TopicDetailScreen() {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title="موضوع سلامت" showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
@@ -146,7 +146,7 @@ export function TopicDetailScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title={topic?.name || "موضوع سلامت"}
         showBack

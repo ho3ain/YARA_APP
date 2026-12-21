@@ -67,7 +67,7 @@ export function HashtagDetailScreen() {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title={`هشتگ #${slug}`} showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
@@ -75,7 +75,7 @@ export function HashtagDetailScreen() {
   }
 
   return (
-    <Screen scrollable={false}>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title={hashtag?.display_name || `#${slug}`}
         showBack

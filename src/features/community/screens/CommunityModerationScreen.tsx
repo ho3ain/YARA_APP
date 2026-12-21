@@ -200,7 +200,7 @@ export function CommunityModerationScreen() {
   );
 
   return (
-    <Screen scrollable={false}>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title="مدیریت و نظارت جامعه"
         showBack

@@ -13,6 +13,8 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { Screen } from "@/src/components/layout/Screen";
+import { Header } from "@/src/components/layout/Header";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
@@ -206,14 +208,22 @@ export function PostDetailScreen() {
   };
 
   if (loading) {
-    return <LoadingState message="در حال دریافت متن کامل مطلب…" />;
+    return (
+      <Screen contentPadding={0} edges={["top"]}>
+        <Header title="مطلب سلامت" showBack onBackPress={() => navigation.goBack()} />
+        <LoadingState message="در حال دریافت متن کامل مطلب…" />
+      </Screen>
+    );
   }
 
   if (error || !post) {
     return (
-      <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
-        <ErrorState message={error || "مطلب موردنظر یافت نشد."} onRetry={loadPost} />
-      </View>
+      <Screen contentPadding={0} edges={["top"]}>
+        <Header title="مطلب سلامت" showBack onBackPress={() => navigation.goBack()} />
+        <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
+          <ErrorState message={error || "مطلب موردنظر یافت نشد."} onRetry={loadPost} />
+        </View>
+      </Screen>
     );
   }
 
@@ -222,26 +232,33 @@ export function PostDetailScreen() {
   const authorName = `${post.title_prefix || "دکتر"} ${post.first_name || ""} ${post.last_name || ""}`.trim();
 
   return (
-    <View style={styles.container}>
+    <Screen contentPadding={0} edges={["top", "bottom"]} scrollable={false}>
       {/* Top Header Bar */}
-      <View style={[styles.topHeader, { backgroundColor: theme.colors.background.surface }]}>
-        <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.headerBackBtn}>
-          <AppIcon name="ChevronLeft" size={24} color={theme.colors.text.primary} />
-        </Pressable>
-
-        <AppText variant="labelLg" weight="bold" color="primary">
-          {isArticle ? "مقاله تخصصی" : "پست سلامت"}
-        </AppText>
-
-        <View style={styles.headerRightActions}>
-          <Pressable onPress={() => setReportModalVisible(true)} hitSlop={10}>
-            <AppIcon name="AlertTriangle" size={20} color={theme.colors.text.secondary} />
-          </Pressable>
-          <Pressable onPress={() => communityApi.sharePost(post.post_id)} hitSlop={10}>
-            <AppIcon name="Share2" size={20} color={theme.colors.text.primary} />
-          </Pressable>
-        </View>
-      </View>
+      <Header
+        title={isArticle ? "مقاله تخصصی" : "پست سلامت"}
+        showBack
+        onBackPress={() => navigation.goBack()}
+        trailing={
+          <View style={styles.headerRightActions}>
+            <Pressable
+              onPress={() => setReportModalVisible(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="گزارش تخلف محتوا"
+            >
+              <AppIcon name="AlertTriangle" size={20} color={theme.colors.text.secondary} />
+            </Pressable>
+            <Pressable
+              onPress={() => communityApi.sharePost(post.post_id)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="اشتراک‌گذاری"
+            >
+              <AppIcon name="Share2" size={20} color={theme.colors.text.primary} />
+            </Pressable>
+          </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Author Info Card */}
@@ -594,7 +611,7 @@ export function PostDetailScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </Screen>
   );
 }
 

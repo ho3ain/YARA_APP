@@ -150,7 +150,7 @@ export function MyCommunitiesScreen() {
   );
 
   return (
-    <Screen scrollable={false}>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title="جامعه‌های من"
         showBack

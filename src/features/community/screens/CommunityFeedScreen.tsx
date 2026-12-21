@@ -394,7 +394,12 @@ export function CommunityFeedScreen() {
   }, [posts, selectedTag, searchQuery]);
 
   return (
-    <Screen scrollable={false}>
+    <Screen
+      contentPadding={0}
+      edges={["top"]}
+      topInsetColor={theme.colors.header.secondary.from}
+      scrollable={false}
+    >
       {/* Global Transparent Backdrop for Dismissing Open Dropdowns */}
       {openMenuPostId ? (
         <Pressable

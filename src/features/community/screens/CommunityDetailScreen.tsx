@@ -105,7 +105,7 @@ export function CommunityDetailScreen() {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title="جامعه سلامت" showBack onBackPress={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
@@ -114,7 +114,7 @@ export function CommunityDetailScreen() {
 
   if (!community) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title="جامعه سلامت" showBack onBackPress={() => navigation.goBack()} />
         <EmptyState title="جامعه یافت نشد" message="این صفحه در دسترس نیست یا حذف شده است." />
       </Screen>
@@ -126,7 +126,7 @@ export function CommunityDetailScreen() {
   const isStaff = community.my_membership?.role === "OWNER" || community.my_membership?.role === "MODERATOR";
 
   return (
-    <Screen scrollable={false}>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title={community.name}
         showBack

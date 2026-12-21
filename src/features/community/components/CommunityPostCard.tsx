@@ -545,7 +545,7 @@ export function CommunityPostCard({
 
         {post.title ? (
           <AppText
-            variant="bodyLg"
+            variant="labelLg"
             weight="bold"
             color="primary"
             style={styles.postTitle}
@@ -563,16 +563,17 @@ export function CommunityPostCard({
             >
               {post.body}
             </AppText>
-            {post.body.length > 140 ? (
+            {post.body.length > 160 ? (
               <Pressable
                 onPress={() => {
                   haptics.selection();
                   setExpanded(!expanded);
                 }}
+                hitSlop={6}
                 style={styles.expandToggle}
               >
-                <AppText variant="captionMd" color="primary" weight="bold">
-                  {expanded ? "نمایش کمتر" : "نمایش بیشتر..."}
+                <AppText variant="captionMd" weight="bold" style={styles.expandToggleText}>
+                  {expanded ? "نمایش کمتر" : "مشاهده بیشتر..."}
                 </AppText>
               </Pressable>
             ) : null}
@@ -647,7 +648,7 @@ export function CommunityPostCard({
           </View>
         ) : null}
 
-        {/* ── Topic Badges ── */}
+        {/* ── Topic Badges (Clean blue text hashtags, no background pill) ── */}
         {post.topics && post.topics.length > 0 ? (
           <View style={styles.topicsRow}>
             {post.topics.map((t, idx) => (
@@ -659,12 +660,13 @@ export function CommunityPostCard({
                     slug: t.replace(/^#/, ""),
                   });
                 }}
+                hitSlop={6}
                 style={({ pressed }) => [
                   styles.topicPill,
-                  pressed && { opacity: 0.8 },
+                  pressed && { opacity: 0.7 },
                 ]}
               >
-                <AppText variant="captionSm" weight="medium" style={styles.topicLabel}>
+                <AppText variant="bodySm" weight="medium" style={styles.topicLabel}>
                   #{t.replace(/^#/, "")}
                 </AppText>
               </Pressable>
@@ -718,25 +720,30 @@ export function CommunityPostCard({
 }
 
 function makeStyles(theme: AppTheme) {
+  const subtleHeaderBg = theme.isDark ? theme.colors.background.elevated : "#FAF9F6";
+  const subtleBorderColor = theme.isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(23, 74, 70, 0.07)";
+  const subtleDividerColor = theme.isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(23, 74, 70, 0.05)";
+
   return StyleSheet.create({
     cardContainer: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      marginBottom: theme.spacing.sm,
+      borderColor: subtleBorderColor,
+      marginBottom: theme.spacing.md,
       marginHorizontal: 0,
       overflow: "hidden",
+      ...theme.shadows.xs,
     },
     cardHeader: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
-      backgroundColor: theme.colors.background.tinted,
+      backgroundColor: subtleHeaderBg,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      paddingVertical: 10,
       borderBottomWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderColor: subtleDividerColor,
       position: "relative",
     },
     authorRow: {
@@ -843,25 +850,29 @@ function makeStyles(theme: AppTheme) {
     },
     postTitle: {
       textAlign: "right",
-      lineHeight: 24,
-      marginBottom: theme.spacing.xs,
+      lineHeight: 28,
+      marginBottom: 6,
     },
     bodyWrapper: {
       marginTop: 2,
     },
     bodyText: {
       textAlign: "right",
-      lineHeight: 22,
+      lineHeight: 26,
       color: theme.colors.text.primary,
+      fontSize: 14,
     },
     expandToggle: {
-      marginTop: 4,
+      marginTop: 6,
       alignSelf: "flex-end",
     },
+    expandToggleText: {
+      color: "#0284C7",
+    },
     pollBox: {
-      marginTop: theme.spacing.sm,
-      padding: theme.spacing.sm,
-      backgroundColor: theme.colors.background.tinted,
+      marginTop: theme.spacing.md,
+      padding: theme.spacing.md,
+      backgroundColor: theme.isDark ? "rgba(255, 255, 255, 0.03)" : "#FAFAF7",
       borderRadius: theme.radius.md,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
@@ -906,7 +917,7 @@ function makeStyles(theme: AppTheme) {
       zIndex: 2,
     },
     imageFrame: {
-      marginTop: theme.spacing.sm,
+      marginTop: theme.spacing.md,
       borderRadius: theme.radius.md,
       overflow: "hidden",
       borderWidth: 1,
@@ -914,34 +925,32 @@ function makeStyles(theme: AppTheme) {
     },
     postImg: {
       width: "100%",
-      height: 190,
+      height: 195,
     },
     topicsRow: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: 6,
+      gap: 8,
       marginTop: theme.spacing.sm,
     },
     topicPill: {
-      backgroundColor: theme.colors.background.tinted,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      paddingVertical: 2,
+      paddingHorizontal: 2,
     },
     topicLabel: {
-      color: theme.colors.action.primary,
+      color: "#0284C7",
+      fontSize: 13.5,
+      fontWeight: "600",
     },
     cardFooter: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
-      backgroundColor: theme.colors.background.tinted,
+      backgroundColor: subtleHeaderBg,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: 8,
+      paddingVertical: 10,
       borderTopWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderColor: subtleDividerColor,
     },
     actionGroupRight: {
       flexDirection: "row-reverse",

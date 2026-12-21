@@ -164,15 +164,15 @@ export const SponsoredPostCard: React.FC<SponsoredPostCardProps> = ({
           </View>
         ) : null}
 
-        {/* Matched Topics Chips */}
+        {/* Matched Topics Chips (Clean blue text hashtags, no background pill) */}
         {creative.matched_topics && creative.matched_topics.length > 0 ? (
           <View style={styles.topicsRow}>
             {creative.matched_topics.map((topic, idx) => (
               <View key={idx} style={styles.topicChip}>
                 <AppText
-                  variant="captionSm"
+                  variant="bodySm"
                   weight="medium"
-                  style={{ color: theme.colors.action.primary }}
+                  style={{ color: "#0284C7" }}
                 >
                   #{topic}
                 </AppText>
@@ -313,10 +313,8 @@ const createStyles = (theme: AppTheme) =>
       marginBottom: theme.spacing.sm,
     },
     topicChip: {
-      backgroundColor: theme.colors.action.primaryFaint,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: theme.radius.full,
+      paddingHorizontal: 2,
+      paddingVertical: 2,
     },
     ctaFooter: {
       marginTop: theme.spacing.sm,

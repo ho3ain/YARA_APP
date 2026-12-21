@@ -67,7 +67,7 @@ export function CommunityNotificationsScreen() {
 
   if (loading) {
     return (
-      <Screen>
+      <Screen contentPadding={0} edges={["top"]}>
         <Header title="تنظیمات اعلان جامعه" showBack onBackPress={() => navigation.goBack()} />
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <Spinner size="large" />
@@ -77,7 +77,7 @@ export function CommunityNotificationsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
       <Header
         title="تنظیمات دریافت اعلان‌ها"
         showBack
