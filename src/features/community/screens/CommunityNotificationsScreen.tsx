@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Switch, View } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
 import { Screen } from "@/src/components/layout/Screen";
-import { Header } from "@/src/components/layout/Header";
-import { Card } from "@/src/components/ui/Card";
+import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
+import {
+  SettingsGroup,
+  SettingsSwitchRow,
+} from "@/src/components/ui/SettingsControls";
 import { AppText } from "@/src/components/ui/AppText";
-import { Spinner } from "@/src/components/ui/Spinner";
+import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import type { AppTheme } from "@/src/theme/types";
 import { haptics } from "@/src/lib/haptics";
 import {
   communityApi,
@@ -18,6 +22,7 @@ export function CommunityNotificationsScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const theme = useAppTheme();
+  const styles = makeStyles(theme);
   const { communityId } = (route.params as { communityId: string }) || {};
 
   const [prefs, setPrefs] = useState<CommunityNotificationPreferences>({
@@ -43,7 +48,7 @@ export function CommunityNotificationsScreen() {
         mentions_enabled: true,
       });
     } catch {
-      Alert.alert("خطا", "خطا در بارگذاری تنظیمات اعلان");
+      // Non-blocking fallback
     } finally {
       setLoading(false);
     }
@@ -58,121 +63,69 @@ export function CommunityNotificationsScreen() {
     const updated = { ...prefs, [key]: val };
     setPrefs(updated);
     try {
-      await communityApi.updateNotificationPreferences(communityId, { [key]: val });
+      await communityApi.updateNotificationPreferences(communityId || "global", { [key]: val });
     } catch {
-      Alert.alert("خطا", "خطا در ذخیره تنظیمات");
+      Alert.alert("خطا", "خطا در ذخیره تنظیمات اعلان");
       setPrefs(prefs);
     }
   };
 
   if (loading) {
     return (
-      <Screen contentPadding={0} edges={["top"]}>
-        <Header title="تنظیمات اعلان جامعه" showBack onBackPress={() => navigation.goBack()} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Spinner size="large" />
-        </View>
+      <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
+        <SettingsHeader title="تنظیمات اعلان جامعه" onBack={() => navigation.goBack()} />
+        <LoadingState />
       </Screen>
     );
   }
 
   return (
-    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
-      <Header
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
+      <SettingsHeader
         title="تنظیمات دریافت اعلان‌ها"
-        showBack
-        onBackPress={() => navigation.goBack()}
+        onBack={() => navigation.goBack()}
       />
 
-      <View style={{ paddingHorizontal: theme.spacing.lg }}>
-        <Card variant="default" padding="lg">
-          <AppText variant="headingSm" color="primary" style={{ marginBottom: theme.spacing.xs }}>
-            تنظیمات اعلان‌های جامعه
-          </AppText>
-          <AppText variant="bodySm" color="secondary" style={{ lineHeight: 22, marginBottom: theme.spacing.md }}>
-            می‌توانید مشخص کنید چه نوع رویدادهایی از این جامعه برای شما اعلان پیامکی/پوش ارسال شود.
-          </AppText>
-
-          {/* Announcement toggle */}
-          <View
-            style={{
-              flexDirection: "row-reverse",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingVertical: theme.spacing.md,
-              borderBottomWidth: 1,
-              borderColor: theme.colors.border.secondary,
-            }}
-          >
-            <View style={{ flex: 1, marginEnd: theme.spacing.md }}>
-              <AppText variant="labelLg" color="primary">
-                📢 اطلاعیه‌های مهم پزشک
-              </AppText>
-              <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[2] }}>
-                اخبار، رویدادها و تغییرات برنامه کاری
-              </AppText>
-            </View>
-            <Switch
-              value={prefs.announcements_enabled}
-              onValueChange={(val) => handleToggle("announcements_enabled", val)}
-              trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primarySoft }}
-              thumbColor={prefs.announcements_enabled ? theme.colors.action.primary : theme.colors.background.surface}
-            />
-          </View>
-
-          {/* Educational toggle */}
-          <View
-            style={{
-              flexDirection: "row-reverse",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingVertical: theme.spacing.md,
-              borderBottomWidth: 1,
-              borderColor: theme.colors.border.secondary,
-            }}
-          >
-            <View style={{ flex: 1, marginEnd: theme.spacing.md }}>
-              <AppText variant="labelLg" color="primary">
-                📚 مطالب آموزشی و سلامت
-              </AppText>
-              <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[2] }}>
-                راهنماها و مقالات تاییدشده توسط متخصص
-              </AppText>
-            </View>
-            <Switch
-              value={prefs.educational_enabled}
-              onValueChange={(val) => handleToggle("educational_enabled", val)}
-              trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primarySoft }}
-              thumbColor={prefs.educational_enabled ? theme.colors.action.primary : theme.colors.background.surface}
-            />
-          </View>
-
-          {/* Comments toggle */}
-          <View
-            style={{
-              flexDirection: "row-reverse",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingVertical: theme.spacing.md,
-            }}
-          >
-            <View style={{ flex: 1, marginEnd: theme.spacing.md }}>
-              <AppText variant="labelLg" color="primary">
-                💬 پاسخ‌ها به دیدگاه من
-              </AppText>
-              <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[2] }}>
-                هنگامی که کاربری به نظر یا پرسش شما پاسخ می‌دهد
-              </AppText>
-            </View>
-            <Switch
-              value={prefs.comments_enabled}
-              onValueChange={(val) => handleToggle("comments_enabled", val)}
-              trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primarySoft }}
-              thumbColor={prefs.comments_enabled ? theme.colors.action.primary : theme.colors.background.surface}
-            />
-          </View>
-        </Card>
-      </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SettingsGroup
+          title="انواع اعلان‌های جامعه سلامت"
+          footer={
+            <AppText variant="captionMd" color="tertiary" align="right">
+              می‌توانید مشخص کنید چه نوع پیام‌ها و هشدارهایی از جامعه سلامت برای شما ارسال شود.
+            </AppText>
+          }
+        >
+          <SettingsSwitchRow
+            label="📢 اطلاعیه‌ها و رویدادهای پزشکان"
+            hint="اخبار، توصیه‌های مهم و تغییرات کاری"
+            value={prefs.announcements_enabled}
+            onValueChange={(val) => handleToggle("announcements_enabled", val)}
+          />
+          <SettingsSwitchRow
+            label="📚 مقالات و مطالب آموزشی جدید"
+            hint="راهنماها و پست‌های بالینی تاییدشده"
+            value={prefs.educational_enabled}
+            onValueChange={(val) => handleToggle("educational_enabled", val)}
+          />
+          <SettingsSwitchRow
+            label="💬 پاسخ‌ها و دیدگاه‌ها به مطالب من"
+            hint="هنگامی که کاربری به نظر یا پرسش شما پاسخ می‌دهد"
+            value={prefs.comments_enabled}
+            onValueChange={(val) => handleToggle("comments_enabled", val)}
+            last
+          />
+        </SettingsGroup>
+      </ScrollView>
     </Screen>
   );
+}
+
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    content: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
+    },
+  });
 }

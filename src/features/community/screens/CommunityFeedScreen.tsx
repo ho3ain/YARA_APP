@@ -14,7 +14,6 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Screen } from "@/src/components/layout/Screen";
 import { WaveHeader } from "@/src/components/ui/WaveHeader";
-import { YaraLogo } from "@/src/components/brand/YaraLogo";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -429,87 +428,49 @@ export function CommunityFeedScreen() {
         />
       ) : null}
 
-      {/* ── Canonical WaveHeader (100% Identical Tone & Styling to TodayHeader) ── */}
+      {/* ── Canonical WaveHeader ── */}
       <WaveHeader
         tone="secondary"
         variant="flat"
         corners="none"
         titleNode={
           <View style={styles.headerTitleContainer}>
-            <YaraLogo
-              variant="symbol-primary"
-              width={36}
-              height={30}
-              accessibilityLabel="لوگوی یارا"
-            />
-            <AppText variant="labelMd" weight="bold" style={styles.headerTitleText}>
-              جامعه سلامت یارا
+            <AppText variant="headingSm" weight="bold" style={styles.headerTitleText}>
+              جامعه سلامت
             </AppText>
           </View>
         }
-        titleLabel="جامعه سلامت یارا"
+        titleLabel="جامعه سلامت"
         testID="community-feed-header"
         right={
-          <View style={styles.headerRightGroup}>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Community.MyCommunities);
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="پروفایل و نشان‌شده‌های من"
-            >
-              <View style={styles.headerProfileBox}>
-                <AppIcon name="User" size={20} color={band.foreground} />
-              </View>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Community.Discovery);
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="کاوش جوامع سلامت"
-            >
-              <AppIcon name="Compass" size={22} color={band.foreground} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              navigation.navigate(Routes.Community.MyCommunities);
+            }}
+            style={styles.headerIconButton}
+            hitSlop={theme.accessibility.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="پروفایل و نشان‌شده‌های من"
+          >
+            <View style={styles.headerProfileBox}>
+              <AppIcon name="User" size={20} color={band.foreground} />
+            </View>
+          </Pressable>
         }
         left={
-          <View style={styles.headerLeftGroup}>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Community.Notifications, {
-                  communityId: "global",
-                });
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="اعلان‌ها"
-            >
-              <AppIcon name="Bell" size={22} color={band.foreground} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Community.Preferences);
-              }}
-              style={styles.headerIconButton}
-              hitSlop={theme.accessibility.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="تنظیمات فید"
-            >
-              <AppIcon name="SlidersHorizontal" size={21} color={band.foreground} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              navigation.navigate(Routes.Community.Preferences);
+            }}
+            style={styles.headerIconButton}
+            hitSlop={theme.accessibility.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="تنظیمات جامعه سلامت"
+          >
+            <AppIcon name="SlidersHorizontal" size={21} color={band.foreground} />
+          </Pressable>
         }
       />
 
@@ -873,24 +834,13 @@ function makeStyles(theme: AppTheme) {
 
   return StyleSheet.create({
     headerTitleContainer: {
-      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      justifyContent: "center",
     },
     headerTitleText: {
       color: band.foreground,
-      fontSize: 16,
-    },
-    headerRightGroup: {
-      flexDirection: "row",
-      direction: "rtl",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
-    headerLeftGroup: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
+      fontSize: 18,
+      textAlign: "center",
     },
     headerIconButton: {
       width: 38,

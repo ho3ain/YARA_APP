@@ -4,30 +4,38 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/ui/Card";
 import { Spacer } from "@/src/components/ui/Spacer";
 import { Screen } from "@/src/components/layout/Screen";
-import { Header } from "@/src/components/layout/Header";
+import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitchRow,
+  SettingsSurface,
+} from "@/src/components/ui/SettingsControls";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { haptics } from "@/src/lib/haptics";
 import { communityApi } from "@/src/lib/api/endpoints/community";
+import { Routes } from "@/src/navigation/routes";
 
 export function FeedPreferencesScreen() {
   const theme = useAppTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const styles = makeStyles(theme);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [personalizationEnabled, setPersonalizationEnabled] = useState(true);
+  const [notifyDoctors, setNotifyDoctors] = useState(true);
+  const [notifyReplies, setNotifyReplies] = useState(true);
   const [followedTags, setFollowedTags] = useState<any[]>([]);
   const [allTags, setAllTags] = useState<any[]>([]);
 
@@ -70,13 +78,13 @@ export function FeedPreferencesScreen() {
       setSaving(true);
       await communityApi.updateFeedPreferences({
         personalization_enabled: personalizationEnabled,
-        ...( { followed_hashtag_ids: followedTags.map((t) => t.hashtag_id) } as any),
+        ...({ followed_hashtag_ids: followedTags.map((t) => t.hashtag_id) } as any),
       });
-      Alert.alert("ذخیره شد", "تنظیمات فید با موفقیت به‌روزرسانی شد.", [
+      Alert.alert("ذخیره شد", "تنظیمات جامعه سلامت با موفقیت به‌روزرسانی شد.", [
         { text: "تأیید", onPress: () => navigation.goBack() },
       ]);
     } catch {
-      Alert.alert("خطا", "ذخیره تنظیمات فید انجام نشد.");
+      Alert.alert("خطا", "ذخیره تنظیمات انجام نشد.");
     } finally {
       setSaving(false);
     }
@@ -85,7 +93,7 @@ export function FeedPreferencesScreen() {
   const handleResetPersonalization = () => {
     Alert.alert(
       "بازنشانی تاریخچه علایق",
-      "آیا مطمئن هستید که می‌خواهید وزن‌ها و تاریخچه شخصی‌سازی فید خود را پاک کنید؟",
+      "آیا مطمئن هستید که می‌خواهید وزن‌ها و سوابق مطالعه و بازدیدهای فید خود را پاک کنید؟",
       [
         { text: "انصراف", style: "cancel" },
         {
@@ -95,7 +103,7 @@ export function FeedPreferencesScreen() {
             try {
               haptics.selection();
               await (communityApi as any).resetFeedPersonalization?.();
-              Alert.alert("انجام شد", "تاریخچه علایق بازنشانی شد.");
+              Alert.alert("انجام شد", "تاریخچه علایق با موفقیت بازنشانی شد.");
               loadData();
             } catch {
               Alert.alert("خطا", "بازنشانی انجام نشد.");
@@ -108,95 +116,136 @@ export function FeedPreferencesScreen() {
 
   if (loading) {
     return (
-      <Screen contentPadding={0} edges={["top"]}>
-        <Header title="تنظیمات فید و علایق" showBack onBackPress={() => navigation.goBack()} />
+      <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
+        <SettingsHeader title="تنظیمات جامعه سلامت" onBack={() => navigation.goBack()} />
         <LoadingState />
       </Screen>
     );
   }
 
   return (
-    <Screen contentPadding={0} edges={["top"]} scrollable={false}>
-      <Header
-        title="تنظیمات فید و علایق"
-        showBack
-        onBackPress={() => navigation.goBack()}
+    <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
+      <SettingsHeader
+        title="تنظیمات جامعه سلامت"
+        onBack={() => navigation.goBack()}
       />
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Personalization Toggle */}
-        <Card variant="default" padding="lg">
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1, paddingEnd: theme.spacing.md }}>
-              <AppText variant="labelLg" color="primary">شخصی‌سازی هوشمند فید</AppText>
-              <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[2] }}>
-                نمایش محتواهای متناسب با علایق و سوابق مطالعه سلامت شما
-              </AppText>
-            </View>
-            <Switch
-              value={personalizationEnabled}
-              onValueChange={(val) => {
-                haptics.toggle();
-                setPersonalizationEnabled(val);
-              }}
-              trackColor={{ false: theme.colors.border.primary, true: theme.colors.action.primarySoft }}
-              thumbColor={personalizationEnabled ? theme.colors.action.primary : theme.colors.background.surface}
-            />
-          </View>
-        </Card>
 
-        <Spacer size={12} />
-
-        {/* Followed Topics */}
-        <Card variant="default" padding="lg">
-          <AppText variant="labelLg" color="primary">موضوعات و هشتگ‌های سلامت</AppText>
-          <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[4], marginBottom: theme.spacing.md }}>
-            برای دنبال کردن یا لغو دنبال کردن موضوعات روی آن‌ها ضربه بزنید:
-          </AppText>
-
-          <View style={styles.tagsGrid}>
-            {allTags.map((tag) => {
-              const isFollowed = followedTags.some((t) => t.hashtag_id === tag.hashtag_id);
-              return (
-                <Pressable
-                  key={tag.hashtag_id}
-                  style={({ pressed }) => [
-                    styles.tagChip,
-                    isFollowed && styles.tagChipFollowed,
-                    { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                  ]}
-                  onPress={() => handleToggleTag(tag)}
-                >
-                  <AppText
-                    variant="bodySm"
-                    color={isFollowed ? "primary" : "secondary"}
-                    weight={isFollowed ? "bold" : "regular"}
-                  >
-                    {isFollowed ? "✓ " : "# "}{tag.display_name}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Card>
-
-        <Spacer size={12} />
-
-        {/* Reset Actions */}
-        <Card variant="default" padding="lg">
-          <AppText variant="labelLg" color="primary">حریم خصوصی و بازنشانی</AppText>
-          <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing[4], marginBottom: theme.spacing.md }}>
-            اگر می‌خواهید فید شما بدون سابقه لایک‌ها و بازدیدهای قبلی دوباره از ابتدا مرتب شود:
-          </AppText>
-
-          <Button
-            title="بازنشانی تاریخچه علایق"
-            variant="outline"
-            onPress={handleResetPersonalization}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ۱. بخش اعلان‌های جامعه سلامت */}
+        <SettingsGroup
+          title="اعلان‌ها و رویدادها"
+          footer={
+            <AppText variant="captionMd" color="tertiary" align="right">
+              تنظیم دریافت هشدار برای فعالیت پزشکان و بازخوردهای مطالب سلامت شما.
+            </AppText>
+          }
+        >
+          <SettingsRow
+            icon="Bell"
+            label="صندوق اعلان‌های جامعه سلامت"
+            hint="مشاهده تاریخچه پیام‌ها، پاسخ‌ها و نظرات"
+            onPress={() => {
+              haptics.selection();
+              navigation.navigate(Routes.Community.Notifications, {
+                communityId: "global",
+              });
+            }}
           />
-        </Card>
+          <SettingsSwitchRow
+            label="اعلان پست‌های جدید پزشکان دنبال‌شده"
+            value={notifyDoctors}
+            onValueChange={(val) => {
+              haptics.toggle();
+              setNotifyDoctors(val);
+            }}
+          />
+          <SettingsSwitchRow
+            label="اعلان پاسخ‌ها و بازخوردهای جامعه"
+            value={notifyReplies}
+            onValueChange={(val) => {
+              haptics.toggle();
+              setNotifyReplies(val);
+            }}
+            last
+          />
+        </SettingsGroup>
 
-        <Spacer size={20} />
+        {/* ۲. بخش فید و الگوریتم هوشمند */}
+        <SettingsGroup
+          title="فید و شخصی‌سازی هوشمند"
+          footer={
+            <AppText variant="captionMd" color="tertiary" align="right">
+              شخصی‌سازی الگوریتمی با تحلیل سبک خواندن و موضوعات مورد علاقه شما در یارا عمل می‌کند.
+            </AppText>
+          }
+        >
+          <SettingsSwitchRow
+            label="شخصی‌سازی هوشمند فید"
+            hint="نمایش محتواهای متناسب با علایق و سوابق سلامت شما"
+            value={personalizationEnabled}
+            onValueChange={(val) => {
+              haptics.toggle();
+              setPersonalizationEnabled(val);
+            }}
+          />
+          <SettingsRow
+            label="بازنشانی تاریخچه علایق"
+            hint="پاک‌سازی سوابق بازدیدها و شخصی‌سازی الگوریتمی"
+            destructive
+            onPress={handleResetPersonalization}
+            last
+          />
+        </SettingsGroup>
 
+        {/* ۳. بخش موضوعات و هشتگ‌های سلامت */}
+        <SettingsGroup
+          title="موضوعات و هشتگ‌های دنبال‌شده"
+          footer={
+            <AppText variant="captionMd" color="tertiary" align="right">
+              برای دنبال کردن یا حذف هر موضوع، روی آن ضربه بزنید.
+            </AppText>
+          }
+        >
+          <SettingsSurface style={styles.tagsContainer}>
+            <View style={styles.tagsGrid}>
+              {allTags.map((tag) => {
+                const isFollowed = followedTags.some(
+                  (t) => t.hashtag_id === tag.hashtag_id
+                );
+                return (
+                  <Pressable
+                    key={tag.hashtag_id}
+                    style={({ pressed }) => [
+                      styles.tagChip,
+                      isFollowed && styles.tagChipFollowed,
+                      { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                    ]}
+                    onPress={() => handleToggleTag(tag)}
+                  >
+                    <AppText
+                      variant="bodySm"
+                      style={{
+                        color: isFollowed
+                          ? theme.colors.action.primary
+                          : theme.colors.text.secondary,
+                        fontWeight: isFollowed ? "bold" : "normal",
+                      }}
+                    >
+                      {isFollowed ? "✓ " : "# "}{tag.display_name.replace(/^#/, "")}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </SettingsSurface>
+        </SettingsGroup>
+
+        <Spacer size={16} />
+
+        {/* دکمه ذخیره تغییرات */}
         <Button
           title={saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
           variant="primary"
@@ -211,27 +260,25 @@ export function FeedPreferencesScreen() {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    container: {
+    content: {
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-      paddingBottom: 40,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing[48],
     },
-    switchRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "center",
+    tagsContainer: {
+      padding: theme.spacing.md,
     },
     tagsGrid: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       flexWrap: "wrap",
       gap: theme.spacing.xs,
     },
     tagChip: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
       borderRadius: theme.radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.border.primary,
+      borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.secondary,
     },
     tagChipFollowed: {
