@@ -145,9 +145,20 @@ export function CommunityPostCard({
   const navigateToAuthorProfile = () => {
     haptics.selection();
     if (post.author_user_id) {
-      navigation.navigate(Routes.Professionals.Profile, {
-        profileId: post.author_user_id,
-      });
+      try {
+        navigation.navigate(Routes.Root.Professionals, {
+          screen: Routes.Professionals.Profile,
+          params: { profileId: post.author_user_id },
+        });
+      } catch {
+        try {
+          navigation.navigate(Routes.Professionals.Profile, {
+            profileId: post.author_user_id,
+          });
+        } catch {
+          navigation.navigate(Routes.Community.Discovery);
+        }
+      }
     } else {
       navigation.navigate(Routes.Community.Detail, {
         communityId: "global",

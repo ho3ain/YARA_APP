@@ -283,20 +283,7 @@ export function CommunityFeedScreen() {
       if (res?.data?.items && res.data.items.length > 0) {
         setPosts(res.data.items as any);
       } else {
-        if (activeTab === "for_you" || activeTab === "latest") {
-          setPosts(DEFAULT_EXPLORE_POSTS);
-        } else {
-          const followedDocs = suggestedDoctors.filter((d) => d.isFollowing);
-          if (followedDocs.length > 0) {
-            const followedIds = new Set(followedDocs.map((d) => d.id));
-            const filtered = DEFAULT_EXPLORE_POSTS.filter((p) =>
-              followedIds.has(p.author_user_id || "")
-            );
-            setPosts(filtered.length > 0 ? filtered : [DEFAULT_EXPLORE_POSTS[0]]);
-          } else {
-            setPosts([]);
-          }
-        }
+        setPosts(DEFAULT_EXPLORE_POSTS);
       }
     } catch {
       setPosts(DEFAULT_EXPLORE_POSTS);
@@ -304,7 +291,7 @@ export function CommunityFeedScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeTab, selectedTag, suggestedDoctors]);
+  }, [activeTab, selectedTag]);
 
   useEffect(() => {
     checkOnboardingAndTags();
@@ -329,6 +316,24 @@ export function CommunityFeedScreen() {
 
   const handleHidePost = (postId: string) => {
     setPosts((prev) => prev.filter((p) => p.post_id !== postId));
+  };
+
+  const navigateToDoctorProfile = (doctorId: string) => {
+    haptics.selection();
+    try {
+      navigation.navigate(Routes.Root.Professionals, {
+        screen: Routes.Professionals.Profile,
+        params: { profileId: doctorId },
+      });
+    } catch {
+      try {
+        navigation.navigate(Routes.Professionals.Profile, {
+          profileId: doctorId,
+        });
+      } catch {
+        navigation.navigate(Routes.Community.Discovery);
+      }
+    }
   };
 
   const handleToggleFollowDoctor = async (doctor: SuggestedDoctor) => {
@@ -738,7 +743,7 @@ export function CommunityFeedScreen() {
                 <View style={styles.suggestedCarouselSection}>
                   <View style={styles.suggestedCarouselHeader}>
                     <AppText variant="headingSm" weight="bold" color="primary">
-                      👨‍⚕️ پزشکان و متخصصان برتر
+                      برای شما
                     </AppText>
                     <Pressable
                       onPress={() => navigation.navigate(Routes.Community.Discovery)}
@@ -750,72 +755,73 @@ export function CommunityFeedScreen() {
                     </Pressable>
                   </View>
 
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.suggestedScrollContent}
-                  >
-                    {suggestedDoctors.map((doc) => (
-                      <Pressable
-                        key={doc.id}
-                        onPress={() => {
-                          haptics.selection();
-                          navigation.navigate(Routes.Professionals.Profile, {
-                            profileId: doc.id,
-                          });
-                        }}
-                        style={styles.instagramDoctorCard}
-                      >
-                        <View style={styles.docAvatarCircle}>
-                          <AppIcon
-                            name="Stethoscope"
-                            size={20}
-                            color={theme.colors.action.primary}
-                          />
-                        </View>
-                        <View style={styles.docNameBadgeRow}>
-                          <AppText
-                            variant="bodySm"
-                            weight="bold"
-                            color="primary"
-                            numberOfLines={1}
-                          >
-                            {doc.name}
-                          </AppText>
-                          <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
-                        </View>
-                        <AppText
-                          variant="captionSm"
-                          color="secondary"
-                          numberOfLines={1}
-                          style={{ textAlign: "center" }}
-                        >
-                          {doc.specialty}
-                        </AppText>
+                  {/* 100% Full Width Carousel with Horizontal Bleed */}
+                  <View style={styles.fullWidthCarouselContainer}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.suggestedScrollContent}
+                    >
+                      {suggestedDoctors.map((doc) => (
                         <Pressable
-                          onPress={() => handleToggleFollowDoctor(doc)}
-                          style={[
-                            styles.instaFollowBtn,
-                            doc.isFollowing
-                              ? styles.instaFollowingBtn
-                              : styles.instaNotFollowingBtn,
-                          ]}
+                          key={doc.id}
+                          onPress={() => navigateToDoctorProfile(doc.id)}
+                          style={styles.instagramDoctorCard}
                         >
+                          <View style={styles.docAvatarCircle}>
+                            <AppIcon
+                              name="Stethoscope"
+                              size={20}
+                              color={theme.colors.action.primary}
+                            />
+                          </View>
+                          <View style={styles.docNameBadgeRow}>
+                            <AppText
+                              variant="bodySm"
+                              weight="bold"
+                              color="primary"
+                              numberOfLines={1}
+                            >
+                              {doc.name}
+                            </AppText>
+                            <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
+                          </View>
                           <AppText
                             variant="captionSm"
-                            weight="bold"
-                            style={{
-                              color: doc.isFollowing
-                                ? theme.colors.text.secondary
-                                : "#FFFFFF",
-                            }}
+                            color="secondary"
+                            numberOfLines={1}
+                            style={{ textAlign: "center" }}
                           >
-                            {doc.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
+                            {doc.specialty}
                           </AppText>
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              handleToggleFollowDoctor(doc);
+                            }}
+                            style={[
+                              styles.instaFollowBtn,
+                              doc.isFollowing
+                                ? styles.instaFollowingBtn
+                                : styles.instaNotFollowingBtn,
+                            ]}
+                          >
+                            <AppText
+                              variant="captionSm"
+                              weight="bold"
+                              style={{
+                                color: doc.isFollowing
+                                  ? theme.colors.text.secondary
+                                  : "#FFFFFF",
+                              }}
+                            >
+                              {doc.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
+                            </AppText>
+                          </Pressable>
                         </Pressable>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
+                      ))}
+                    </ScrollView>
+                  </View>
                 </View>
               ) : null
             }
@@ -1068,17 +1074,22 @@ function makeStyles(theme: AppTheme) {
     },
     suggestedCarouselSection: {
       marginBottom: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
+      paddingTop: theme.spacing.xs,
     },
     suggestedCarouselHeader: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: 8,
+      paddingHorizontal: 2,
+    },
+    fullWidthCarouselContainer: {
+      marginHorizontal: -theme.spacing.md,
     },
     suggestedScrollContent: {
       flexDirection: "row-reverse",
       gap: 10,
+      paddingHorizontal: theme.spacing.md,
       paddingVertical: 4,
     },
     instagramDoctorCard: {
