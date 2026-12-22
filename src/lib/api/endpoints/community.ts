@@ -376,6 +376,77 @@ export interface ProviderFollow {
   };
 }
 
+export interface UniversalSearchFacets {
+  total: number;
+  posts: number;
+  doctors: number;
+  communities: number;
+  topics: number;
+  hashtags: number;
+}
+
+export interface UniversalSearchResponse {
+  query: string;
+  normalized_query: string;
+  facets: UniversalSearchFacets;
+  posts: Array<{
+    post_id: string;
+    title: string;
+    summary: string;
+    body: string;
+    author_user_id: string;
+    author_name: string;
+    author_specialty?: string;
+    author_is_verified?: boolean;
+    author_avatar_url?: string | null;
+    published_at: string;
+    topics: string[];
+    likes_count: number;
+    comments_count: number;
+    scientific_review_attributed: boolean;
+    is_current_version_peer_reviewed: boolean;
+    post_type: string;
+  }>;
+  doctors: Array<{
+    id: string;
+    display_name: string;
+    headline?: string;
+    specialties: string[];
+    license_number?: string;
+    avatar_url?: string | null;
+    rating?: number;
+    about?: string;
+    followers_count: number;
+    consultation_available: boolean;
+  }>;
+  communities: Array<{
+    community_id: string;
+    name: string;
+    slug: string;
+    description: string;
+    category_name: string;
+    avatar_url?: string | null;
+    member_count: number;
+    post_count: number;
+  }>;
+  topics: Array<{
+    topic_id: string;
+    code: string;
+    slug: string;
+    name_fa: string;
+    name_en?: string;
+    domain_code?: string;
+    post_count: number;
+  }>;
+  hashtags: Array<{
+    hashtag_id: string;
+    slug: string;
+    display_name: string;
+    posts_count: number;
+  }>;
+  suggested_queries?: string[];
+}
+
 export const communityApi = {
   // ── Discovery & Feed ───────────────────────────────────────────────
   discoverCommunities: (params?: { category?: string; search?: string; limit?: number; offset?: number }) =>
@@ -625,6 +696,24 @@ export const communityApi = {
 
   getTopicFeed: (topicId: string, params?: { limit?: number; cursor?: string }) =>
     apiClient.get<DiscoveryFeedResponse>(`/community/topics/${topicId}/feed`, { params }),
+
+  // ── Universal Health Search Endpoints ──────────────────────────────
+  searchUniversal: (params: {
+    q: string;
+    type?: 'all' | 'posts' | 'doctors' | 'communities' | 'topics';
+    domain?: string;
+    limit?: number;
+    offset?: number;
+  }) => apiClient.get<UniversalSearchResponse>('/community/search', { params }),
+
+  getPopularSearches: () =>
+    apiClient.get<{
+      trending: Array<{ query: string; domain_code: string; tag: string }>;
+      popular_tags: string[];
+    }>('/community/search/popular'),
+
+  getSearchSuggestions: (query: string) =>
+    apiClient.get<string[]>('/community/search/suggestions', { params: { q: query } }),
 
   searchTopics: (query: string) =>
     apiClient.get<TopicItem[]>('/community/topics/search', { params: { q: query } }),
