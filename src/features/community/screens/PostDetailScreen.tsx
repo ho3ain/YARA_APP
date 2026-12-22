@@ -155,11 +155,15 @@ export function PostDetailScreen() {
 
   const handleVotePoll = async (optionId: string) => {
     if (!post || !post.poll_data) return;
+    haptics.selection();
+    const prevOptionId = post.poll_data.my_voted_option_id;
+    if (prevOptionId === optionId) return;
+
     const updatedOptions = post.poll_data.options.map((opt) => {
       if (opt.id === optionId) {
         return { ...opt, votes_count: opt.votes_count + 1 };
       }
-      if (opt.id === post.poll_data?.my_voted_option_id) {
+      if (opt.id === prevOptionId) {
         return { ...opt, votes_count: Math.max(0, opt.votes_count - 1) };
       }
       return opt;
@@ -179,6 +183,25 @@ export function PostDetailScreen() {
     } catch {
       // Rollback
     }
+  };
+
+  const handleResetPollVote = async () => {
+    if (!post || !post.poll_data || !post.poll_data.my_voted_option_id) return;
+    haptics.selection();
+    const prevOptionId = post.poll_data.my_voted_option_id;
+    const updatedOptions = post.poll_data.options.map((opt) =>
+      opt.id === prevOptionId ? { ...opt, votes_count: Math.max(0, opt.votes_count - 1) } : opt
+    );
+    const totalVotes = updatedOptions.reduce((acc, curr) => acc + curr.votes_count, 0);
+    setPost({
+      ...post,
+      poll_data: {
+        ...post.poll_data,
+        options: updatedOptions,
+        total_votes: totalVotes,
+        my_voted_option_id: null as any,
+      },
+    });
   };
 
   const handleSubmitReport = async () => {
@@ -359,58 +382,124 @@ export function PostDetailScreen() {
               },
             ]}
           >
-            <AppText variant="bodyMd" weight="bold" align="right" color="primary" style={{ marginBottom: 12 }}>
+            <View style={styles.pollHeaderBadge}>
+              <AppIcon name="BarChart2" size={15} color={theme.colors.action.primary} />
+              <AppText variant="captionSm" weight="bold" color="action">
+                نظرسنجی سلامت جامعه
+              </AppText>
+            </View>
+
+            <AppText variant="bodyMd" weight="bold" align="right" color="primary" style={{ marginBottom: 4 }}>
               {post.poll_data.question}
             </AppText>
-            {post.poll_data.options.map((opt) => {
-              const total = post.poll_data?.total_votes || 1;
-              const percent = Math.round((opt.votes_count / (total || 1)) * 100);
-              const isSelected = post.poll_data?.my_voted_option_id === opt.id;
-              return (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => handleVotePoll(opt.id)}
-                  style={[
-                    styles.pollOptionBox,
-                    {
-                      borderColor: isSelected
-                        ? theme.colors.action.primary
-                        : theme.colors.border.secondary,
-                      backgroundColor: isSelected
-                        ? theme.colors.action.primarySoft
-                        : theme.colors.background.surface,
-                    },
-                  ]}
-                >
-                  <View
+
+            <View style={{ gap: 10, marginTop: 8 }}>
+              {post.poll_data.options.map((opt) => {
+                const total = post.poll_data?.total_votes || 1;
+                const percent = Math.round((opt.votes_count / (total || 1)) * 100);
+                const isSelected = post.poll_data?.my_voted_option_id === opt.id;
+                const hasVoted = Boolean(post.poll_data?.my_voted_option_id);
+
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => handleVotePoll(opt.id)}
                     style={[
-                      styles.pollFillBar,
+                      styles.pollOptionBox,
                       {
-                        width: `${percent}%`,
+                        borderColor: isSelected
+                          ? theme.colors.action.primary
+                          : theme.colors.border.secondary,
                         backgroundColor: isSelected
-                          ? theme.colors.action.primarySoft
-                          : theme.colors.background.tinted,
+                          ? theme.isDark ? "rgba(13, 148, 136, 0.08)" : "#F0FDFA"
+                          : theme.colors.background.surface,
                       },
                     ]}
-                  />
-                  <View style={styles.pollRowContent}>
-                    <AppText
-                      variant="bodySm"
-                      weight={isSelected ? "bold" : "regular"}
-                      color={isSelected ? "primary" : "secondary"}
-                    >
-                      {opt.text}
-                    </AppText>
-                    <AppText variant="labelSm" weight="bold" color="tertiary">
-                      {`${toPersianDigits(percent)}٪`}
-                    </AppText>
-                  </View>
+                  >
+                    {/* Background Progress Fill Bar */}
+                    {hasVoted ? (
+                      <View
+                        style={[
+                          styles.pollFillBar,
+                          {
+                            width: `${percent}%`,
+                            backgroundColor: isSelected
+                              ? "rgba(13, 148, 136, 0.20)"
+                              : "rgba(13, 148, 136, 0.08)",
+                          },
+                        ]}
+                      />
+                    ) : null}
+
+                    {/* Content Row: Text on the RIGHT, Percentage & Selected Badge on the LEFT */}
+                    <View style={styles.pollRowContent}>
+                      {/* RIGHT: Option Text */}
+                      <View style={{ flex: 1, alignItems: "flex-end", marginLeft: 12 }}>
+                        <AppText
+                          variant="bodySm"
+                          weight={isSelected ? "bold" : "medium"}
+                          color={isSelected ? "primary" : "secondary"}
+                        >
+                          {opt.text}
+                        </AppText>
+                      </View>
+
+                      {/* LEFT: Selected Badge + Percentage */}
+                      <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
+                        {isSelected && (
+                          <View style={styles.myChoiceBadge}>
+                            <AppIcon name="Check" size={11} color="#FFFFFF" strokeWidth={3} />
+                            <AppText variant="captionSm" weight="bold" style={{ color: "#FFFFFF", fontSize: 11 }}>
+                              انتخاب شما
+                            </AppText>
+                          </View>
+                        )}
+
+                        {hasVoted && (
+                          <AppText
+                            variant="labelMd"
+                            weight="bold"
+                            style={{
+                              color: isSelected
+                                ? theme.colors.action.primary
+                                : theme.colors.text.secondary,
+                            }}
+                          >
+                            {toPersianDigits(percent)}٪
+                          </AppText>
+                        )}
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Poll Footer Row: Total Votes on Right, Re-Vote on Left */}
+            <View style={styles.pollFooterRow}>
+              <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+                <AppIcon name="Users" size={14} color={theme.colors.text.tertiary} />
+                <AppText variant="captionSm" color="tertiary">
+                  {`مجموع آرا: ${toPersianDigits(post.poll_data.total_votes || 0)} نفر`}
+                </AppText>
+              </View>
+
+              {Boolean(post.poll_data.my_voted_option_id) && (
+                <Pressable
+                  onPress={handleResetPollVote}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.revoteButton,
+                    { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                  ]}
+                >
+                  <AppIcon name="RotateCcw" size={13} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" weight="bold" color="action">
+                    پاسخ مجدد / تغییر رأی
+                  </AppText>
                 </Pressable>
-              );
-            })}
-            <AppText variant="captionSm" color="tertiary" align="right" style={{ marginTop: 6 }}>
-              {`مجموع آرا: ${toPersianDigits(post.poll_data.total_votes || 0)} نفر`}
-            </AppText>
+              )}
+            </View>
           </View>
         )}
 
@@ -707,27 +796,66 @@ const makeStyles = (theme: AppTheme) =>
       padding: 16,
       gap: 10,
     },
+    pollHeaderBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 5,
+      alignSelf: "flex-end",
+      backgroundColor: theme.colors.action.primaryFaint,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginBottom: 4,
+    },
     pollOptionBox: {
       borderRadius: 12,
-      borderWidth: 1,
+      borderWidth: 1.2,
       paddingVertical: 12,
       paddingHorizontal: 14,
       position: "relative",
       overflow: "hidden",
       justifyContent: "center",
+      minHeight: 48,
     },
     pollFillBar: {
       position: "absolute",
       top: 0,
       bottom: 0,
       right: 0,
-      borderRadius: 12,
+      borderRadius: 10,
     },
     pollRowContent: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       zIndex: 2,
+    },
+    myChoiceBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: theme.colors.action.primary,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+    },
+    pollFooterRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 10,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+    },
+    revoteButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 5,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 6,
+      backgroundColor: theme.colors.action.primaryFaint,
     },
     scientificReviewCard: {
       borderRadius: 18,

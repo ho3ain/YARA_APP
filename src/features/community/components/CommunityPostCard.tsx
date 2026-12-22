@@ -267,16 +267,31 @@ export function CommunityPostCard({
   };
 
   const handleVotePoll = async (optionId: string) => {
-    if (!pollData || pollData.my_voted_option_id) return;
+    if (!pollData) return;
     haptics.selection();
-    const total = (pollData.total_votes || 0) + 1;
-    const newOptions = pollData.options.map((opt: PollOption) =>
-      opt.id === optionId ? { ...opt, votes_count: opt.votes_count + 1 } : opt
-    );
+
+    const prevOptionId = pollData.my_voted_option_id;
+    if (prevOptionId === optionId) return; // Same option clicked
+
+    let newTotal = pollData.total_votes || 0;
+    if (!prevOptionId) {
+      newTotal += 1;
+    }
+
+    const newOptions = pollData.options.map((opt: PollOption) => {
+      if (opt.id === optionId) {
+        return { ...opt, votes_count: opt.votes_count + 1 };
+      }
+      if (prevOptionId && opt.id === prevOptionId) {
+        return { ...opt, votes_count: Math.max(0, opt.votes_count - 1) };
+      }
+      return opt;
+    });
+
     const updatedPoll = {
       ...pollData,
       my_voted_option_id: optionId,
-      total_votes: total,
+      total_votes: newTotal,
       options: newOptions,
     };
     setPollData(updatedPoll);
@@ -286,6 +301,24 @@ export function CommunityPostCard({
     } catch {
       //
     }
+  };
+
+  const handleResetPollVote = async () => {
+    if (!pollData || !pollData.my_voted_option_id) return;
+    haptics.selection();
+
+    const prevOptionId = pollData.my_voted_option_id;
+    const newOptions = pollData.options.map((opt: PollOption) =>
+      opt.id === prevOptionId ? { ...opt, votes_count: Math.max(0, opt.votes_count - 1) } : opt
+    );
+
+    const updatedPoll = {
+      ...pollData,
+      my_voted_option_id: null as any,
+      total_votes: Math.max(0, (pollData.total_votes || 1) - 1),
+      options: newOptions,
+    };
+    setPollData(updatedPoll);
   };
 
   const isPoll = post.post_type === "POLL" || Boolean(post.poll_data);
@@ -478,8 +511,13 @@ export function CommunityPostCard({
         {isPoll && pollData ? (
           <View style={styles.pollContainer}>
             <View style={styles.pollQuestionRow}>
-              <AppIcon name="BarChart2" size={17} color={theme.colors.action.primary} />
-              <AppText variant="bodyMd" weight="bold" color="primary">
+              <View style={styles.pollQuestionBadge}>
+                <AppIcon name="BarChart2" size={15} color={theme.colors.action.primary} />
+                <AppText variant="captionSm" weight="bold" color="action">
+                  نظرسنجی سلامت
+                </AppText>
+              </View>
+              <AppText variant="bodyMd" weight="bold" color="primary" style={styles.pollQuestionText}>
                 {pollData.question}
               </AppText>
             </View>
@@ -493,15 +531,14 @@ export function CommunityPostCard({
                 return (
                   <Pressable
                     key={opt.id}
-                    disabled={hasVoted}
                     onPress={() => handleVotePoll(opt.id)}
                     style={({ pressed }) => [
                       styles.pollOptionBox,
                       isSelected && styles.pollOptionBoxSelected,
-                      { opacity: pressed && !hasVoted ? theme.motion.pressed.opacity : 1 },
+                      { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                     ]}
                   >
-                    {/* Animated Fill Bar from Right to Left (100% RTL) */}
+                    {/* Background Progress Fill Bar */}
                     {hasVoted ? (
                       <View
                         style={[
@@ -509,34 +546,17 @@ export function CommunityPostCard({
                           {
                             width: `${pct}%`,
                             backgroundColor: isSelected
-                              ? "rgba(13, 148, 136, 0.22)"
+                              ? "rgba(13, 148, 136, 0.20)"
                               : "rgba(13, 148, 136, 0.08)",
                           },
                         ]}
                       />
                     ) : null}
 
-                    {/* Content Row: Text + Percentage + Radio Check */}
+                    {/* Content Row: Text on the RIGHT, Percentage & Selected Badge on the LEFT */}
                     <View style={styles.pollOptionContentRow}>
-                      {/* Left: Percentage (when voted) */}
-                      {hasVoted ? (
-                        <AppText
-                          variant="labelMd"
-                          weight="bold"
-                          style={{
-                            color: isSelected
-                              ? theme.colors.action.primary
-                              : theme.colors.text.secondary,
-                          }}
-                        >
-                          {toPersianDigits(pct)}٪
-                        </AppText>
-                      ) : (
-                        <View style={{ width: 10 }} />
-                      )}
-
-                      {/* Right: Option Text & Radio Dot */}
-                      <View style={styles.pollOptionRightGroup}>
+                      {/* 1. RIGHT: Option Text */}
+                      <View style={styles.pollOptionTextRight}>
                         <AppText
                           variant="bodySm"
                           weight={isSelected ? "bold" : "medium"}
@@ -549,21 +569,32 @@ export function CommunityPostCard({
                         >
                           {opt.text}
                         </AppText>
-                        <View
-                          style={[
-                            styles.pollRadioCircle,
-                            isSelected && styles.pollRadioCircleSelected,
-                          ]}
-                        >
-                          {isSelected ? (
-                            <AppIcon
-                              name="Check"
-                              size={12}
-                              color="#FFFFFF"
-                              strokeWidth={3}
-                            />
-                          ) : null}
-                        </View>
+                      </View>
+
+                      {/* 2. LEFT: Selected Indicator + Percentage */}
+                      <View style={styles.pollOptionLeftGroup}>
+                        {isSelected && (
+                          <View style={styles.myChoiceBadge}>
+                            <AppIcon name="Check" size={11} color="#FFFFFF" strokeWidth={3} />
+                            <AppText variant="captionSm" weight="bold" style={styles.myChoiceBadgeText}>
+                              انتخاب شما
+                            </AppText>
+                          </View>
+                        )}
+
+                        {hasVoted && (
+                          <AppText
+                            variant="labelMd"
+                            weight="bold"
+                            style={{
+                              color: isSelected
+                                ? theme.colors.action.primary
+                                : theme.colors.text.secondary,
+                            }}
+                          >
+                            {toPersianDigits(pct)}٪
+                          </AppText>
+                        )}
                       </View>
                     </View>
                   </Pressable>
@@ -571,11 +602,30 @@ export function CommunityPostCard({
               })}
             </View>
 
+            {/* Poll Footer Row: Total Votes on Right, Re-Vote Button on Left */}
             <View style={styles.pollFooterRow}>
-              <AppText variant="captionSm" color="tertiary">
-                {toPersianDigits(totalVotes)} رأی ثبت‌شده •{" "}
-                {hasVoted ? "رأی شما ثبت گردید" : "برای ثبت نظر ضربه بزنید"}
-              </AppText>
+              <View style={styles.pollFooterRight}>
+                <AppIcon name="Users" size={14} color={theme.colors.text.tertiary} />
+                <AppText variant="captionSm" color="tertiary">
+                  {toPersianDigits(totalVotes)} رأی ثبت‌شده
+                </AppText>
+              </View>
+
+              {hasVoted && (
+                <Pressable
+                  onPress={handleResetPollVote}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.revoteButton,
+                    { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                  ]}
+                >
+                  <AppIcon name="RotateCcw" size={13} color={theme.colors.action.primary} />
+                  <AppText variant="captionSm" weight="bold" color="action">
+                    پاسخ مجدد / تغییر رأی
+                  </AppText>
+                </Pressable>
+              )}
             </View>
           </View>
         ) : null}
@@ -813,74 +863,108 @@ function makeStyles(theme: AppTheme) {
     },
     pollContainer: {
       marginTop: theme.spacing.md,
-      padding: 12,
+      padding: 14,
       backgroundColor: theme.isDark ? "rgba(255, 255, 255, 0.03)" : "#F8FAFC",
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      direction: "rtl",
     },
     pollQuestionRow: {
+      marginBottom: 12,
+      gap: 6,
+    },
+    pollQuestionBadge: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
-      marginBottom: 10,
+      gap: 5,
+      alignSelf: "flex-end",
+      backgroundColor: theme.colors.action.primaryFaint,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    pollQuestionText: {
+      textAlign: "right",
+      lineHeight: 24,
+      marginTop: 2,
     },
     pollOptionsList: {
-      gap: 8,
+      gap: 10,
     },
     pollOptionBox: {
-      height: 44,
+      minHeight: 48,
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
+      borderRadius: 12,
       borderWidth: 1.2,
       borderColor: theme.colors.border.secondary,
       overflow: "hidden",
       position: "relative",
       justifyContent: "center",
+      paddingVertical: 8,
     },
     pollOptionBoxSelected: {
       borderColor: theme.colors.action.primary,
+      backgroundColor: theme.isDark ? "rgba(13, 148, 136, 0.08)" : "#F0FDFA",
     },
     pollFillBar: {
       position: "absolute",
       right: 0,
       top: 0,
       bottom: 0,
+      borderRadius: 10,
     },
     pollOptionContentRow: {
       flexDirection: "row-reverse",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       zIndex: 2,
     },
-    pollOptionRightGroup: {
+    pollOptionTextRight: {
+      flex: 1,
+      alignItems: "flex-end",
+      marginLeft: 12,
+    },
+    pollOptionLeftGroup: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
-      flex: 1,
     },
-    pollRadioCircle: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      borderWidth: 1.5,
-      borderColor: theme.colors.border.primary,
+    myChoiceBadge: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
-    },
-    pollRadioCircleSelected: {
+      gap: 4,
       backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+    },
+    myChoiceBadgeText: {
+      color: "#FFFFFF",
+      fontSize: 11,
     },
     pollFooterRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      marginTop: 8,
-      paddingTop: 6,
-      borderTopWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      justifyContent: "space-between",
+      marginTop: 12,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+    },
+    pollFooterRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    revoteButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 5,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 6,
+      backgroundColor: theme.colors.action.primaryFaint,
     },
     imageFrame: {
       marginTop: theme.spacing.md,
