@@ -5,7 +5,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -35,47 +34,37 @@ export interface DomainThemeConfig {
 }
 
 export const DOMAIN_THEME_MAP: Record<string, DomainThemeConfig> = {
-  H01: { icon: "Stethoscope", color: "#0D9488", bgLight: "#CCFBF1", bgDark: "#134E4A", groupKey: "DAILY_HEALTH" },
-  H02: { icon: "Baby", color: "#D97706", bgLight: "#FEF3C7", bgDark: "#78350F", groupKey: "FAMILY_STAGES" },
-  H03: { icon: "HeartHandshake", color: "#E11D48", bgLight: "#FFE4E6", bgDark: "#881337", groupKey: "FAMILY_STAGES" },
-  H04: { icon: "User", color: "#2563EB", bgLight: "#DBEAFE", bgDark: "#1E3A8A", groupKey: "FAMILY_STAGES" },
-  H05: { icon: "HeartPulse", color: "#DC2626", bgLight: "#FEE2E2", bgDark: "#7F1D1D", groupKey: "CLINICAL_SPECIALTIES" },
-  H06: { icon: "Brain", color: "#7C3AED", bgLight: "#EDE9FE", bgDark: "#4C1D95", groupKey: "CLINICAL_SPECIALTIES" },
-  H07: { icon: "Smile", color: "#9333EA", bgLight: "#F3E8FF", bgDark: "#581C87", groupKey: "MIND_AND_BODY" },
-  H08: { icon: "Sparkles", color: "#DB2777", bgLight: "#FCE7F3", bgDark: "#831843", groupKey: "CLINICAL_SPECIALTIES" },
-  H09: { icon: "Activity", color: "#EA580C", bgLight: "#FFEDD5", bgDark: "#7C2D12", groupKey: "CLINICAL_SPECIALTIES" },
-  H10: { icon: "Utensils", color: "#CA8A04", bgLight: "#FEF08A", bgDark: "#713F12", groupKey: "CLINICAL_SPECIALTIES" },
-  H11: { icon: "Gauge", color: "#059669", bgLight: "#D1FAE5", bgDark: "#064E3B", groupKey: "CLINICAL_SPECIALTIES" },
-  H12: { icon: "Wind", color: "#0284C7", bgLight: "#E0F2FE", bgDark: "#0C4A6E", groupKey: "CLINICAL_SPECIALTIES" },
-  H13: { icon: "Droplet", color: "#0891B2", bgLight: "#CFFAFE", bgDark: "#164E63", groupKey: "CLINICAL_SPECIALTIES" },
-  H14: { icon: "ShieldAlert", color: "#BE123C", bgLight: "#FFE4E6", bgDark: "#4C0519", groupKey: "CLINICAL_SPECIALTIES" },
+  H01: { icon: "Stethoscope", color: "#0D9488", bgLight: "#E6FFFA", bgDark: "#134E4A", groupKey: "DAILY_HEALTH" },
+  H02: { icon: "Baby", color: "#D97706", bgLight: "#FFFBEB", bgDark: "#78350F", groupKey: "FAMILY_STAGES" },
+  H03: { icon: "HeartHandshake", color: "#E11D48", bgLight: "#FFF1F2", bgDark: "#881337", groupKey: "FAMILY_STAGES" },
+  H04: { icon: "User", color: "#2563EB", bgLight: "#EFF6FF", bgDark: "#1E3A8A", groupKey: "FAMILY_STAGES" },
+  H05: { icon: "HeartPulse", color: "#DC2626", bgLight: "#FEF2F2", bgDark: "#7F1D1D", groupKey: "CLINICAL_SPECIALTIES" },
+  H06: { icon: "Brain", color: "#7C3AED", bgLight: "#F5F3FF", bgDark: "#4C1D95", groupKey: "CLINICAL_SPECIALTIES" },
+  H07: { icon: "Smile", color: "#9333EA", bgLight: "#FAF5FF", bgDark: "#581C87", groupKey: "MIND_AND_BODY" },
+  H08: { icon: "Sparkles", color: "#DB2777", bgLight: "#FDF2F8", bgDark: "#831843", groupKey: "CLINICAL_SPECIALTIES" },
+  H09: { icon: "Activity", color: "#EA580C", bgLight: "#FFF7ED", bgDark: "#7C2D12", groupKey: "CLINICAL_SPECIALTIES" },
+  H10: { icon: "Utensils", color: "#CA8A04", bgLight: "#FEFCE8", bgDark: "#713F12", groupKey: "CLINICAL_SPECIALTIES" },
+  H11: { icon: "Gauge", color: "#059669", bgLight: "#ECFDF5", bgDark: "#064E3B", groupKey: "CLINICAL_SPECIALTIES" },
+  H12: { icon: "Wind", color: "#0284C7", bgLight: "#F0F9FF", bgDark: "#0C4A6E", groupKey: "CLINICAL_SPECIALTIES" },
+  H13: { icon: "Droplet", color: "#0891B2", bgLight: "#ECFEFF", bgDark: "#164E63", groupKey: "CLINICAL_SPECIALTIES" },
+  H14: { icon: "ShieldAlert", color: "#BE123C", bgLight: "#FFF1F2", bgDark: "#4C0519", groupKey: "CLINICAL_SPECIALTIES" },
   H15: { icon: "Shield", color: "#4F46E5", bgLight: "#EEF2FF", bgDark: "#312E81", groupKey: "CLINICAL_SPECIALTIES" },
-  H16: { icon: "Eye", color: "#4338CA", bgLight: "#E0E7FF", bgDark: "#1E1B4B", groupKey: "CLINICAL_SPECIALTIES" },
-  H17: { icon: "Smile", color: "#0D9488", bgLight: "#CCFBF1", bgDark: "#115E59", groupKey: "CLINICAL_SPECIALTIES" },
-  H18: { icon: "Apple", color: "#16A34A", bgLight: "#DCFCE7", bgDark: "#14532D", groupKey: "DAILY_HEALTH" },
-  H19: { icon: "Flame", color: "#D97706", bgLight: "#FEF3C7", bgDark: "#78350F", groupKey: "MIND_AND_BODY" },
+  H16: { icon: "Eye", color: "#4338CA", bgLight: "#EEF2FF", bgDark: "#1E1B4B", groupKey: "CLINICAL_SPECIALTIES" },
+  H17: { icon: "Smile", color: "#0D9488", bgLight: "#F0FDFA", bgDark: "#115E59", groupKey: "CLINICAL_SPECIALTIES" },
+  H18: { icon: "Apple", color: "#16A34A", bgLight: "#F0FDF4", bgDark: "#14532D", groupKey: "DAILY_HEALTH" },
+  H19: { icon: "Flame", color: "#D97706", bgLight: "#FFFBEB", bgDark: "#78350F", groupKey: "MIND_AND_BODY" },
   H20: { icon: "ShieldPlus", color: "#6366F1", bgLight: "#EEF2FF", bgDark: "#312E81", groupKey: "MIND_AND_BODY" },
-  H21: { icon: "Users", color: "#475569", bgLight: "#F1F5F9", bgDark: "#0F172A", groupKey: "FAMILY_STAGES" },
-  H22: { icon: "Lock", color: "#E11D48", bgLight: "#FFE4E6", bgDark: "#881337", groupKey: "FAMILY_STAGES" },
-  H23: { icon: "Ambulance", color: "#DC2626", bgLight: "#FEE2E2", bgDark: "#7F1D1D", groupKey: "SERVICES_AND_TECH" },
-  H24: { icon: "Pill", color: "#0284C7", bgLight: "#E0F2FE", bgDark: "#0C4A6E", groupKey: "SERVICES_AND_TECH" },
-  H25: { icon: "FlaskConical", color: "#7C3AED", bgLight: "#EDE9FE", bgDark: "#4C1D95", groupKey: "SERVICES_AND_TECH" },
-  H26: { icon: "Dna", color: "#9333EA", bgLight: "#F3E8FF", bgDark: "#581C87", groupKey: "SERVICES_AND_TECH" },
-  H27: { icon: "Dumbbell", color: "#16A34A", bgLight: "#DCFCE7", bgDark: "#14532D", groupKey: "DAILY_HEALTH" },
-  H28: { icon: "Building", color: "#475569", bgLight: "#F1F5F9", bgDark: "#0F172A", groupKey: "MIND_AND_BODY" },
-  H29: { icon: "Cpu", color: "#0D9488", bgLight: "#CCFBF1", bgDark: "#134E4A", groupKey: "SERVICES_AND_TECH" },
-  H30: { icon: "Sparkles", color: "#DB2777", bgLight: "#FCE7F3", bgDark: "#831843", groupKey: "SERVICES_AND_TECH" },
+  H21: { icon: "Users", color: "#475569", bgLight: "#F8FAFC", bgDark: "#0F172A", groupKey: "FAMILY_STAGES" },
+  H22: { icon: "Lock", color: "#E11D48", bgLight: "#FFF1F2", bgDark: "#881337", groupKey: "FAMILY_STAGES" },
+  H23: { icon: "Ambulance", color: "#DC2626", bgLight: "#FEF2F2", bgDark: "#7F1D1D", groupKey: "SERVICES_AND_TECH" },
+  H24: { icon: "Pill", color: "#0284C7", bgLight: "#F0F9FF", bgDark: "#0C4A6E", groupKey: "SERVICES_AND_TECH" },
+  H25: { icon: "FlaskConical", color: "#7C3AED", bgLight: "#F5F3FF", bgDark: "#4C1D95", groupKey: "SERVICES_AND_TECH" },
+  H26: { icon: "Dna", color: "#9333EA", bgLight: "#FAF5FF", bgDark: "#581C87", groupKey: "SERVICES_AND_TECH" },
+  H27: { icon: "Dumbbell", color: "#16A34A", bgLight: "#F0FDF4", bgDark: "#14532D", groupKey: "DAILY_HEALTH" },
+  H28: { icon: "Building", color: "#475569", bgLight: "#F8FAFC", bgDark: "#0F172A", groupKey: "MIND_AND_BODY" },
+  H29: { icon: "Cpu", color: "#0D9488", bgLight: "#F0FDFA", bgDark: "#134E4A", groupKey: "SERVICES_AND_TECH" },
+  H30: { icon: "Sparkles", color: "#DB2777", bgLight: "#FDF2F8", bgDark: "#831843", groupKey: "SERVICES_AND_TECH" },
 };
-
-// ── 5 UI Group Category Filter Keys ──────────────────────────────────
-export const UI_GROUP_FILTERS = [
-  { key: "ALL", label: "همه موضوعات" },
-  { key: "DAILY_HEALTH", label: "سلامت روزمره" },
-  { key: "FAMILY_STAGES", label: "خانواده و سنین رشد" },
-  { key: "CLINICAL_SPECIALTIES", label: "تخصص‌های بالینی" },
-  { key: "MIND_AND_BODY", label: "جسم و روان" },
-  { key: "SERVICES_AND_TECH", label: "فناوری و خدمات" },
-];
 
 export function TaxonomyExplorerScreen() {
   const theme = useAppTheme();
@@ -86,10 +75,7 @@ export function TaxonomyExplorerScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [topicsTree, setTopicsTree] = useState<TopicItem[]>([]);
-  const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedDomainCode, setExpandedDomainCode] = useState<string | null>(null);
-  const [expandedSubtopicId, setExpandedSubtopicId] = useState<string | null>(null);
+  const [selectedCategoryDomain, setSelectedCategoryDomain] = useState<TopicItem | null>(null);
 
   // Fetch live taxonomy from Backend API
   const fetchTaxonomy = useCallback(async (isRefresh = false) => {
@@ -108,7 +94,7 @@ export function TaxonomyExplorerScreen() {
         setTopicsTree(flatItems);
       }
     } catch (err: any) {
-      setError(err?.message || "خطا در برقراری ارتباط با سامانه تاکسونومی سلامت.");
+      setError(err?.message || "خطا در بارگذاری فهرست دسته‌بندی‌ها.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -127,174 +113,225 @@ export function TaxonomyExplorerScreen() {
     });
   };
 
-  // Filter topics by Search Query & Selected UI Group
-  const filteredTree = useMemo(() => {
-    let list = topicsTree;
+  // Pinterest Masonry 2-Column Split
+  const { leftColumn, rightColumn } = useMemo(() => {
+    const left: TopicItem[] = [];
+    const right: TopicItem[] = [];
 
-    // Filter by UI Group Key
-    if (selectedGroup !== "ALL") {
-      list = list.filter((item) => {
-        const themeConfig = item.code ? DOMAIN_THEME_MAP[item.code] : null;
-        const group = item.ui_group_key || themeConfig?.groupKey;
-        return group === selectedGroup;
-      });
-    }
+    topicsTree.forEach((item, index) => {
+      if (index % 2 === 0) {
+        left.push(item);
+      } else {
+        right.push(item);
+      }
+    });
 
-    // Filter by Search Query
-    if (!searchQuery.trim()) {
-      return list;
-    }
+    return { leftColumn: left, rightColumn: right };
+  }, [topicsTree]);
 
-    const q = searchQuery.trim().toLowerCase();
+  // If a Category is selected, render the Dedicated Subcategory Screen
+  if (selectedCategoryDomain) {
+    const themeConfig = selectedCategoryDomain.code
+      ? DOMAIN_THEME_MAP[selectedCategoryDomain.code] || DOMAIN_THEME_MAP.H01
+      : DOMAIN_THEME_MAP.H01;
 
-    return list
-      .map((domain) => {
-        const domainMatches =
-          domain.name.toLowerCase().includes(q) ||
-          (domain.name_en && domain.name_en.toLowerCase().includes(q)) ||
-          (domain.english_name && domain.english_name.toLowerCase().includes(q)) ||
-          (domain.aliases && domain.aliases.some((a) => a.toLowerCase().includes(q)));
+    const subtopics = selectedCategoryDomain.children || [];
 
-        // Search recursively inside children
-        const matchingChildren = (domain.children || []).filter((child) => {
-          const childMatch =
-            child.name.toLowerCase().includes(q) ||
-            (child.aliases && child.aliases.some((a) => a.toLowerCase().includes(q)));
+    return (
+      <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
+        {/* Dedicated Subcategory Header */}
+        <SettingsHeader
+          title={selectedCategoryDomain.name}
+          subtitle="زیردسته‌ها و موضوعات تخصصی"
+          onBack={() => setSelectedCategoryDomain(null)}
+        />
 
-          const subChildMatch = (child.children || []).some((sub) =>
-            sub.name.toLowerCase().includes(q)
-          );
+        <ScrollView
+          contentContainerStyle={styles.subDetailScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Category Hero Banner */}
+          <View
+            style={[
+              styles.subDetailHeroCard,
+              {
+                backgroundColor: theme.isDark ? themeConfig.bgDark : themeConfig.bgLight,
+                borderColor: themeConfig.color + "33",
+              },
+            ]}
+          >
+            <View style={[styles.subDetailHeroIcon, { backgroundColor: themeConfig.color }]}>
+              <AppIcon name={themeConfig.icon} size={28} color="#FFFFFF" />
+            </View>
 
-          return childMatch || subChildMatch;
-        });
+            <View style={styles.subDetailHeroTextWrap}>
+              <AppText variant="headingSm" weight="bold" color="primary">
+                {selectedCategoryDomain.name}
+              </AppText>
+              {selectedCategoryDomain.name_en ? (
+                <AppText variant="captionMd" color="tertiary" style={{ marginTop: 2 }}>
+                  {selectedCategoryDomain.name_en}
+                </AppText>
+              ) : null}
+              {selectedCategoryDomain.description ? (
+                <AppText variant="bodySm" color="secondary" style={styles.subDetailHeroDesc}>
+                  {selectedCategoryDomain.description}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
 
-        if (domainMatches || matchingChildren.length > 0) {
-          return {
-            ...domain,
-            children: domainMatches ? domain.children : matchingChildren,
-          };
-        }
-        return null;
-      })
-      .filter(Boolean) as TopicItem[];
-  }, [topicsTree, selectedGroup, searchQuery]);
+          {/* Quick Action: View All Feed for this Domain */}
+          <Pressable
+            onPress={() =>
+              handleSelectTopic(
+                selectedCategoryDomain.slug || selectedCategoryDomain.code || selectedCategoryDomain.topic_id,
+                selectedCategoryDomain.name
+              )
+            }
+            style={({ pressed }) => [
+              styles.viewAllDomainFeedBtn,
+              {
+                borderColor: themeConfig.color,
+                opacity: pressed ? theme.motion.pressed.opacity : 1,
+              },
+            ]}
+          >
+            <AppIcon name="Compass" size={18} color={themeConfig.color} />
+            <AppText variant="labelMd" weight="bold" style={{ color: themeConfig.color }}>
+              مشاهده مطالب و گفتگوهای این دسته‌بندی
+            </AppText>
+            <AppIcon name="ChevronLeft" size={16} color={themeConfig.color} />
+          </Pressable>
 
+          {/* Subcategories List */}
+          <View style={styles.subcategoriesBlock}>
+            <View style={styles.subcategoriesHeader}>
+              <AppIcon name="Layers" size={18} color={theme.colors.action.primary} />
+              <AppText variant="labelLg" weight="bold" color="primary">
+                زیردسته‌ها و موضوعات مرتبط
+              </AppText>
+            </View>
+
+            {subtopics.length === 0 ? (
+              <View style={styles.emptySubtopicsCard}>
+                <AppIcon name="Inbox" size={24} color={theme.colors.text.tertiary} />
+                <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "center" }}>
+                  زیردسته‌ای برای این بخش ثبت نشده است. برای مشاهده مطالب روی دکمه مشاهده مطالب بالا کلیک کنید.
+                </AppText>
+              </View>
+            ) : (
+              <View style={styles.subtopicsGrid}>
+                {subtopics.map((sub) => {
+                  const hasNested = sub.children && sub.children.length > 0;
+                  return (
+                    <View key={sub.topic_id} style={styles.subtopicItemCard}>
+                      <Pressable
+                        onPress={() => handleSelectTopic(sub.slug || sub.topic_id, sub.name)}
+                        style={({ pressed }) => [
+                          styles.subtopicItemHeader,
+                          { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                        ]}
+                      >
+                        <View style={styles.subtopicTitleRow}>
+                          <View style={[styles.subtopicBullet, { backgroundColor: themeConfig.color }]} />
+                          <AppText variant="bodyMd" weight="bold" color="primary">
+                            {sub.name}
+                          </AppText>
+                        </View>
+                        <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
+                      </Pressable>
+
+                      {hasNested && (
+                        <View style={styles.nestedChipsWrap}>
+                          {sub.children?.map((nested) => (
+                            <Pressable
+                              key={nested.topic_id}
+                              onPress={() =>
+                                handleSelectTopic(nested.slug || nested.topic_id, nested.name)
+                              }
+                              style={({ pressed }) => [
+                                styles.nestedChip,
+                                { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+                              ]}
+                            >
+                              <AppIcon name="Tag" size={12} color={themeConfig.color} />
+                              <AppText variant="captionSm" weight="medium" color="primary">
+                                {nested.name}
+                              </AppText>
+                            </Pressable>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  // Main Categories Screen (Pinterest-style Masonry Grid)
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
-      {/* ── Standard Header ── */}
+      {/* ── Standard Header: Title changed to "دسته‌بندی‌ها" ── */}
       <SettingsHeader
-        title="موضوعات و حوزه‌های تخصصی سلامت"
-        subtitle="حوزه‌های اصلی بالینی و مفاهیم تخصصی مراقبت سلامت"
+        title="دسته‌بندی‌ها"
+        subtitle="حوزه‌ها و تخصص‌های بالینی سلامت"
         onBack={() => navigation.goBack()}
       />
 
-      {/* ── Search Input Box ── */}
-      <View style={styles.searchBoxContainer}>
-        <View style={styles.searchInputRow}>
-          <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
-          <TextInput
-            value={searchQuery}
-            onChangeText={(text) => {
-              setSearchQuery(text);
-              if (text.trim().length > 1 && !expandedDomainCode && filteredTree.length > 0) {
-                setExpandedDomainCode(filteredTree[0].code || null);
-              }
-            }}
-            placeholder="جستجوی حوزه بیماری، اندام، تخصص یا علامت..."
-            placeholderTextColor={theme.colors.text.tertiary}
-            style={styles.searchInput}
-            textAlign="right"
-          />
-          {searchQuery ? (
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                setSearchQuery("");
-              }}
-              hitSlop={8}
-            >
-              <AppIcon name="X" size={16} color={theme.colors.text.tertiary} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-
-      {/* ── 5 UI Group Filter Pills ── */}
-      <View style={styles.filterPillsContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterPillsScroll}
+      {/* ── Modern Search Trigger Button (Replaces inline search box) ── */}
+      <View style={styles.searchButtonContainer}>
+        <Pressable
+          onPress={() => {
+            haptics.selection();
+            navigation.navigate(Routes.Community.Search);
+          }}
+          style={({ pressed }) => [
+            styles.searchButtonTrigger,
+            { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+          ]}
         >
-          {UI_GROUP_FILTERS.map((f) => {
-            const isSelected = selectedGroup === f.key;
-            return (
-              <Pressable
-                key={f.key}
-                onPress={() => {
-                  haptics.selection();
-                  setSelectedGroup(f.key);
-                }}
-                style={({ pressed }) => [
-                  styles.filterPill,
-                  isSelected && styles.filterPillSelected,
-                  { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                ]}
-              >
-                <AppText
-                  variant="labelSm"
-                  weight={isSelected ? "bold" : "medium"}
-                  style={[
-                    styles.filterPillText,
-                    isSelected && styles.filterPillTextSelected,
-                  ]}
-                >
-                  {f.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <View style={styles.searchButtonLeft}>
+            <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
+            <AppText variant="bodySm" color="secondary" style={styles.searchButtonPlaceholder}>
+              جستجو در بیماری‌ها، داروها و متخصصان...
+            </AppText>
+          </View>
+          <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
+        </Pressable>
       </View>
 
-      {/* ── Content View Area ── */}
+      {/* ── Loading / Error State ── */}
       {loading ? (
-        <View style={styles.loadingContainer}>
+        <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={theme.colors.action.primary} />
-          <AppText variant="bodyMd" color="secondary" style={styles.loadingText}>
-            در حال بارگذاری موضوعات سلامت...
+          <AppText variant="bodySm" color="secondary" style={{ marginTop: 12 }}>
+            در حال بارگذاری دسته‌بندی‌ها...
           </AppText>
         </View>
       ) : error ? (
-        <View style={styles.errorContainer}>
-          <AppIcon name="AlertCircle" size={42} color={theme.colors.feedback.error} />
-          <AppText variant="bodyMd" weight="bold" color="primary" style={styles.errorTitle}>
-            عدم برقراری ارتباط با سرور
-          </AppText>
-          <AppText variant="captionMd" color="secondary" style={styles.errorSubtitle}>
+        <View style={styles.centerContainer}>
+          <AppIcon name="AlertCircle" size={36} color={theme.colors.status.error} />
+          <AppText variant="bodyMd" weight="bold" color="primary" style={{ marginTop: 12 }}>
             {error}
           </AppText>
           <Button
-            label="تلاش مجدد"
-            variant="outline"
+            title="تلاش مجدد"
+            variant="primary"
             size="sm"
             onPress={() => fetchTaxonomy()}
-            style={{ marginTop: theme.spacing.md }}
+            style={{ marginTop: 16 }}
           />
         </View>
-      ) : filteredTree.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <AppIcon name="Search" size={48} color={theme.colors.text.tertiary} />
-          <AppText variant="bodyMd" weight="bold" color="primary" style={{ marginTop: theme.spacing.md }}>
-            موضوعی با این عبارت یافت نشد
-          </AppText>
-          <AppText variant="captionMd" color="secondary" style={{ marginTop: theme.spacing.xs, textAlign: "center" }}>
-            عبارت دیگری جستجو کنید یا فیلتر دسته‌بندی را تغییر دهید.
-          </AppText>
-        </View>
       ) : (
+        /* ── Pinterest-style Staggered Masonry 2-Column Grid ── */
         <ScrollView
-          contentContainerStyle={styles.scrollGridContent}
+          contentContainerStyle={styles.masonryScrollContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -304,176 +341,36 @@ export function TaxonomyExplorerScreen() {
             />
           }
         >
-          <View style={styles.resultsHeaderRow}>
-            <AppText variant="captionSm" weight="bold" color="secondary">
-              نمایش {toPersianDigits(filteredTree.length)} حوزه تخصصی
-            </AppText>
-          </View>
+          <View style={styles.masonryRow}>
+            {/* Right Column (RTL Primary) */}
+            <View style={styles.masonryCol}>
+              {leftColumn.map((item, idx) => (
+                <PinterestCategoryCard
+                  key={item.topic_id || idx}
+                  item={item}
+                  isStaggered={idx % 2 === 1}
+                  onPress={() => {
+                    haptics.selection();
+                    setSelectedCategoryDomain(item);
+                  }}
+                />
+              ))}
+            </View>
 
-          <View style={styles.domainsList}>
-            {filteredTree.map((domain) => {
-              const code = domain.code || "H01";
-              const themeConfig = DOMAIN_THEME_MAP[code] || DOMAIN_THEME_MAP.H01;
-              const isExpanded = expandedDomainCode === code;
-              const bg = theme.isDark ? themeConfig.bgDark : themeConfig.bgLight;
-              const totalSubtopics = (domain.children || []).length;
-
-              return (
-                <View key={domain.topic_id || code} style={styles.domainCardWrapper}>
-                  <Pressable
-                    onPress={() => {
-                      haptics.selection();
-                      setExpandedDomainCode(isExpanded ? null : code);
-                    }}
-                    style={({ pressed }) => [
-                      styles.domainCard,
-                      { backgroundColor: bg, borderColor: themeConfig.color + "35" },
-                      { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                    ]}
-                  >
-                    {/* Header Row: Subtopics Count & Chevron */}
-                    <View style={styles.domainCardTopRow}>
-                      <View style={styles.subCountBadge}>
-                        <AppText variant="captionSm" color="secondary" weight="bold">
-                          {toPersianDigits(totalSubtopics)} زیرشاخه بالینی
-                        </AppText>
-                      </View>
-
-                      <AppIcon
-                        name={isExpanded ? "ChevronUp" : "ChevronDown"}
-                        size={20}
-                        color={themeConfig.color}
-                      />
-                    </View>
-
-                    {/* Icon & Title */}
-                    <View style={styles.domainTitleRow}>
-                      <View style={[styles.domainIconCircle, { backgroundColor: themeConfig.color + "20" }]}>
-                        <AppIcon name={themeConfig.icon} size={24} color={themeConfig.color} />
-                      </View>
-                      <View style={styles.domainTitleTextWrap}>
-                        <AppText variant="bodyMd" weight="bold" color="primary" numberOfLines={1}>
-                          {domain.name}
-                        </AppText>
-                        {(domain.name_en || domain.english_name) ? (
-                          <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
-                            {domain.name_en || domain.english_name}
-                          </AppText>
-                        ) : null}
-                      </View>
-                    </View>
-
-                    {domain.description ? (
-                      <AppText variant="captionSm" color="secondary" numberOfLines={2} style={styles.domainDesc}>
-                        {domain.description}
-                      </AppText>
-                    ) : null}
-                  </Pressable>
-
-                  {/* ── Expandable Hierarchical Subtopics (L1 / L2 / L3) ── */}
-                  {isExpanded && (
-                    <View style={styles.subtopicsContainer}>
-                      {/* View Complete Feed for this Domain */}
-                      <Pressable
-                        onPress={() => handleSelectTopic(domain.slug || code, domain.name)}
-                        style={({ pressed }) => [
-                          styles.viewDomainFeedBtn,
-                          { borderColor: themeConfig.color },
-                          { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                        ]}
-                      >
-                        <AppIcon name="Compass" size={16} color={themeConfig.color} />
-                        <AppText
-                          variant="captionMd"
-                          weight="bold"
-                          style={{ color: themeConfig.color, marginHorizontal: theme.spacing.xs }}
-                        >
-                          مشاهده فید و مقالات حوزه {domain.name}
-                        </AppText>
-                        <AppIcon name="ChevronLeft" size={14} color={themeConfig.color} />
-                      </Pressable>
-
-                      {totalSubtopics === 0 ? (
-                        <AppText variant="captionMd" color="tertiary" style={styles.noSubtopicsText}>
-                          مفاهیم این حوزه در دسته‌بندی مستقیم در دسترس هستند.
-                        </AppText>
-                      ) : (
-                        <View style={styles.subtopicsTreeWrap}>
-                          {domain.children?.map((l1) => {
-                            const isL1Expanded = expandedSubtopicId === l1.topic_id;
-                            const hasL2Children = (l1.children || []).length > 0;
-
-                            return (
-                              <View key={l1.topic_id} style={styles.l1NodeWrap}>
-                                <Pressable
-                                  onPress={() => {
-                                    if (hasL2Children) {
-                                      haptics.selection();
-                                      setExpandedSubtopicId(isL1Expanded ? null : l1.topic_id);
-                                    } else {
-                                      handleSelectTopic(l1.slug || l1.topic_id, l1.name);
-                                    }
-                                  }}
-                                  style={({ pressed }) => [
-                                    styles.l1Row,
-                                    { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                                  ]}
-                                >
-                                  <View style={styles.l1TitleLeft}>
-                                    <View style={[styles.l1Bullet, { backgroundColor: themeConfig.color }]} />
-                                    <AppText variant="bodySm" weight="bold" color="primary">
-                                      {l1.name}
-                                    </AppText>
-                                    {hasL2Children && (
-                                      <AppText variant="captionSm" color="tertiary" style={{ marginHorizontal: 4 }}>
-                                        ({toPersianDigits(l1.children?.length || 0)})
-                                      </AppText>
-                                    )}
-                                  </View>
-
-                                  <View style={styles.l1ActionsRight}>
-                                    {hasL2Children ? (
-                                      <AppIcon
-                                        name={isL1Expanded ? "ChevronUp" : "ChevronDown"}
-                                        size={16}
-                                        color={theme.colors.text.tertiary}
-                                      />
-                                    ) : (
-                                      <AppIcon name="ChevronLeft" size={14} color={theme.colors.text.tertiary} />
-                                    )}
-                                  </View>
-                                </Pressable>
-
-                                {/* L2 & L3 Nested Children */}
-                                {isL1Expanded && hasL2Children && (
-                                  <View style={styles.l2Container}>
-                                    {l1.children?.map((l2) => (
-                                      <Pressable
-                                        key={l2.topic_id}
-                                        onPress={() => handleSelectTopic(l2.slug || l2.topic_id, l2.name)}
-                                        style={({ pressed }) => [
-                                          styles.l2Chip,
-                                          { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                                        ]}
-                                      >
-                                        <AppIcon name="Tag" size={12} color={theme.colors.action.primary} />
-                                        <AppText variant="captionMd" color="primary" style={styles.l2ChipText}>
-                                          {l2.name}
-                                        </AppText>
-                                      </Pressable>
-                                    ))}
-                                  </View>
-                                )}
-                              </View>
-                            );
-                          })}
-                        </View>
-                      )}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
+            {/* Left Column (RTL Secondary) */}
+            <View style={styles.masonryCol}>
+              {rightColumn.map((item, idx) => (
+                <PinterestCategoryCard
+                  key={item.topic_id || idx}
+                  item={item}
+                  isStaggered={idx % 2 === 0}
+                  onPress={() => {
+                    haptics.selection();
+                    setSelectedCategoryDomain(item);
+                  }}
+                />
+              ))}
+            </View>
           </View>
         </ScrollView>
       )}
@@ -481,223 +378,226 @@ export function TaxonomyExplorerScreen() {
   );
 }
 
-const makeStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    searchBoxContainer: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.sm,
+// ── Minimalist Pinterest Category Card (ONLY Icon + Title) ──────────────
+function PinterestCategoryCard({
+  item,
+  isStaggered,
+  onPress,
+}: {
+  item: TopicItem;
+  isStaggered: boolean;
+  onPress: () => void;
+}) {
+  const theme = useAppTheme();
+  const styles = makeStyles(theme);
+
+  const themeConfig = item.code
+    ? DOMAIN_THEME_MAP[item.code] || DOMAIN_THEME_MAP.H01
+    : DOMAIN_THEME_MAP.H01;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.pinterestCard,
+        {
+          backgroundColor: theme.isDark ? themeConfig.bgDark : themeConfig.bgLight,
+          borderColor: themeConfig.color + "25",
+          minHeight: isStaggered ? 135 : 115,
+          opacity: pressed ? theme.motion.pressed.opacity : 1,
+        },
+      ]}
+    >
+      {/* Icon Circle */}
+      <View style={[styles.pinterestIconCircle, { backgroundColor: themeConfig.color }]}>
+        <AppIcon name={themeConfig.icon} size={24} color="#FFFFFF" />
+      </View>
+
+      {/* Title Only */}
+      <AppText
+        variant="bodyMd"
+        weight="bold"
+        color="primary"
+        style={styles.pinterestCardTitle}
+        numberOfLines={2}
+      >
+        {item.name}
+      </AppText>
+    </Pressable>
+  );
+}
+
+// ── Stylesheet ─────────────────────────────────────────────────────────
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
+    searchButtonContainer: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.subtle,
     },
-    searchInputRow: {
+    searchButtonTrigger: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      backgroundColor: theme.colors.background.subtle,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      gap: theme.spacing.xs,
-    },
-    searchInput: {
-      flex: 1,
-      fontSize: 14,
-      color: theme.colors.text.primary,
-      paddingVertical: theme.spacing.xs,
-      textAlign: "right",
-    },
-    filterPillsContainer: {
-      backgroundColor: theme.colors.background.surface,
-      paddingVertical: theme.spacing.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-    },
-    filterPillsScroll: {
-      paddingHorizontal: theme.spacing.lg,
-      gap: theme.spacing.xs,
-      flexDirection: "row-reverse",
-    },
-    filterPill: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.subtle,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    filterPillSelected: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    filterPillText: {
-      color: theme.colors.text.secondary,
-    },
-    filterPillTextSelected: {
-      color: "#FFFFFF",
-    },
-    loadingContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: theme.spacing.xl,
-    },
-    loadingText: {
-      marginTop: theme.spacing.md,
-      textAlign: "center",
-    },
-    errorContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: theme.spacing.xl,
-    },
-    errorTitle: {
-      marginTop: theme.spacing.md,
-      textAlign: "center",
-    },
-    errorSubtitle: {
-      marginTop: theme.spacing.xs,
-      textAlign: "center",
-      paddingHorizontal: theme.spacing.lg,
-    },
-    emptyContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      padding: theme.spacing.xl,
-    },
-    scrollGridContent: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
-    },
-    resultsHeaderRow: {
-      flexDirection: "row-reverse",
       justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: theme.spacing.sm,
-    },
-    domainsList: {
-      gap: theme.spacing.md,
-    },
-    domainCardWrapper: {
-      borderRadius: theme.radius.lg,
-      overflow: "hidden",
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
+      borderColor: theme.colors.border.subtle,
     },
-    domainCard: {
-      padding: theme.spacing.md,
-      borderWidth: 1,
-      borderRadius: theme.radius.lg,
-    },
-    domainCardTopRow: {
+    searchButtonLeft: {
       flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    searchButtonPlaceholder: {
+      fontSize: 13,
+    },
+    centerContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    masonryScrollContent: {
+      padding: 14,
+      paddingBottom: 40,
+    },
+    masonryRow: {
+      flexDirection: "row-reverse",
+      gap: 12,
+    },
+    masonryCol: {
+      flex: 1,
+      gap: 12,
+    },
+    pinterestCard: {
+      borderRadius: 20,
+      padding: 16,
       justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: theme.spacing.xs,
+      alignItems: "flex-end",
+      borderWidth: 1,
     },
-    subCountBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: theme.radius.full,
-      backgroundColor: "rgba(0,0,0,0.06)",
-    },
-    domainTitleRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-      marginTop: theme.spacing.xs,
-    },
-    domainIconCircle: {
+    pinterestIconCircle: {
       width: 44,
       height: 44,
       borderRadius: 22,
-      justifyContent: "center",
       alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
     },
-    domainTitleTextWrap: {
+    pinterestCardTitle: {
+      textAlign: "right",
+      lineHeight: 22,
+      width: "100%",
+    },
+    subDetailScroll: {
+      padding: 16,
+      paddingBottom: 40,
+      gap: 16,
+    },
+    subDetailHeroCard: {
+      borderRadius: 20,
+      padding: 18,
+      borderWidth: 1,
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: 14,
+    },
+    subDetailHeroIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    subDetailHeroTextWrap: {
       flex: 1,
       alignItems: "flex-end",
     },
-    domainDesc: {
-      marginTop: theme.spacing.xs,
+    subDetailHeroDesc: {
+      marginTop: 8,
       textAlign: "right",
-      lineHeight: 18,
+      lineHeight: 20,
     },
-    subtopicsContainer: {
-      backgroundColor: theme.colors.background.surface,
-      padding: theme.spacing.md,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
-    },
-    viewDomainFeedBtn: {
+    viewAllDomainFeedBtn: {
       flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderWidth: 1.5,
+    },
+    subcategoriesBlock: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 18,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      gap: 14,
+    },
+    subcategoriesHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    emptySubtopicsCard: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radius.md,
+      padding: 24,
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 12,
+    },
+    subtopicsGrid: {
+      gap: 10,
+    },
+    subtopicItemCard: {
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 14,
+      padding: 12,
       borderWidth: 1,
-      backgroundColor: theme.colors.background.subtle,
-      marginBottom: theme.spacing.md,
+      borderColor: theme.colors.border.subtle,
     },
-    noSubtopicsText: {
-      textAlign: "center",
-      paddingVertical: theme.spacing.sm,
-    },
-    subtopicsTreeWrap: {
-      gap: theme.spacing.xs,
-    },
-    l1NodeWrap: {
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.subtle,
-      overflow: "hidden",
-      marginBottom: theme.spacing.xs,
-    },
-    l1Row: {
+    subtopicItemHeader: {
       flexDirection: "row-reverse",
+      alignItems: "center",
       justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
     },
-    l1TitleLeft: {
+    subtopicTitleRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 8,
       flex: 1,
     },
-    l1Bullet: {
+    subtopicBullet: {
       width: 8,
       height: 8,
       borderRadius: 4,
     },
-    l1ActionsRight: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-    },
-    l2Container: {
+    nestedChipsWrap: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.md,
-      paddingBottom: theme.spacing.sm,
-      paddingTop: 2,
+      gap: 6,
+      marginTop: 10,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.subtle,
     },
-    l2Chip: {
+    nestedChip: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
       backgroundColor: theme.colors.background.surface,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      gap: 4,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      borderRadius: theme.radius.full,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 4,
-    },
-    l2ChipText: {
-      fontSize: 12,
+      borderColor: theme.colors.border.subtle,
     },
   });
+}

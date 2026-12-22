@@ -320,7 +320,7 @@ export function CommunitySearchScreen() {
           <Pressable
             onPress={() => {
               haptics.selection();
-              navigation.navigate(Routes.Community.TaxonomyExplorer);
+              navigation.navigate(Routes.Community.Taxonomy);
             }}
             style={({ pressed }) => [
               styles.taxonomyExplorerBanner,

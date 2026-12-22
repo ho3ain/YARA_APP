@@ -189,7 +189,7 @@ export function FeedPreferencesScreen() {
               <Pressable
                 onPress={() => {
                   haptics.selection();
-                  navigation.navigate(Routes.Community.TaxonomyExplorer);
+                  navigation.navigate(Routes.Community.Taxonomy);
                 }}
                 style={styles.exploreAllBtn}
               >
@@ -245,7 +245,7 @@ export function FeedPreferencesScreen() {
               icon="Compass"
               onPress={() => {
                 haptics.selection();
-                navigation.navigate(Routes.Community.TaxonomyExplorer);
+                navigation.navigate(Routes.Community.Taxonomy);
               }}
               style={{ marginTop: theme.spacing.sm }}
             />
