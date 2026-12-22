@@ -221,20 +221,20 @@ export function FeedPreferencesScreen() {
         >
           <SettingsSelectRow
             label="ترتیب نمایش مطالب"
-            description="مطالب فید بر اساس این قاعده رتبه‌بندی و چیده می‌شوند."
+            hint="مطالب فید بر اساس این قاعده رتبه‌بندی و چیده می‌شوند."
             value={feedSortMode}
-            choices={SORT_CHOICES}
-            onValueChange={setFeedSortMode}
+            options={SORT_CHOICES}
+            onChange={setFeedSortMode}
           />
           <SettingsSwitchRow
             label="شخصی‌سازی هوشمند فید بر اساس پرونده و علایق"
-            description="موتور کشف یارا مطالب را بر اساس حوزه‌های سلامت دنبال‌شده، نشانه‌ها و سوابق شما اولویت‌بندی می‌کند."
+            hint="موتور کشف یارا مطالب را بر اساس حوزه‌های سلامت دنبال‌شده، نشانه‌ها و سوابق شما اولویت‌بندی می‌کند."
             value={personalizationEnabled}
             onValueChange={setPersonalizationEnabled}
           />
           <SettingsSwitchRow
             label="اولویت‌دهی به مقالات داوری‌شده بالینی (Peer-Reviewed)"
-            description="مطالبی که توسط پزشکان متخصص و هیئت علمی یارا تأیید شده‌اند با نشان علمی و در جایگاه بالاتر نمایش داده می‌شوند."
+            hint="مطالبی که توسط پزشکان متخصص و هیئت علمی یارا تأیید شده‌اند با نشان علمی و در جایگاه بالاتر نمایش داده می‌شوند."
             value={peerReviewPriority}
             onValueChange={setPeerReviewPriority}
           />
@@ -247,13 +247,13 @@ export function FeedPreferencesScreen() {
         >
           <SettingsSwitchRow
             label="نمایش نظرسنجی‌ها و تجربیات بیماران"
-            description="پرسش‌وپاسخ‌ها، تجربیات سبک زندگی و نظرسنجی‌های جامعه کاربران علاوه بر مقالات رسمی نمایش داده شوند."
+            hint="پرسش‌وپاسخ‌ها، تجربیات سبک زندگی و نظرسنجی‌های جامعه کاربران علاوه بر مقالات رسمی نمایش داده شوند."
             value={showPollsAndQuestions}
             onValueChange={setShowPollsAndQuestions}
           />
           <SettingsSwitchRow
             label="فیلتر محافظ محتوای حساس بالینی"
-            description="تصاویر یا توصیف‌های جراحی و علائم بالینی حساس پیش از مشاهده مستلزم تأیید شما باشند."
+            hint="تصاویر یا توصیف‌های جراحی و علائم بالینی حساس پیش از مشاهده مستلزم تأیید شما باشند."
             value={sensitiveContentWarning}
             onValueChange={setSensitiveContentWarning}
           />
@@ -378,19 +378,19 @@ export function FeedPreferencesScreen() {
         >
           <SettingsSwitchRow
             label="اعلان مقالات جدید پزشکان دنبال‌شده"
-            description="هنگام انتشار یادداشت علمی، پاسخ تخصصی یا مقاله جدید توسط پزشکان منتخب شما."
+            hint="هنگام انتشار یادداشت علمی، پاسخ تخصصی یا مقاله جدید توسط پزشکان منتخب شما."
             value={notifyDoctors}
             onValueChange={setNotifyDoctors}
           />
           <SettingsSwitchRow
             label="اعلان بازخوردها و پاسخ به دیدگاه‌های من"
-            description="در صورت دریافت پاسخ به پرسش‌ها، دیدگاه‌ها یا گفتگوهای شما در جامعه سلامت."
+            hint="در صورت دریافت پاسخ به پرسش‌ها، دیدگاه‌ها یا گفتگوهای شما در جامعه سلامت."
             value={notifyReplies}
             onValueChange={setNotifyReplies}
           />
           <SettingsSwitchRow
             label="گزیده هفتگی مطالب برتر سلامت"
-            description="ارسال خلاصه مهم‌ترین نکات و مقالات داوری‌شده هفته متناسب با پرونده سلامت شما."
+            hint="ارسال خلاصه مهم‌ترین نکات و مقالات داوری‌شده هفته متناسب با پرونده سلامت شما."
             value={notifyWeeklyDigest}
             onValueChange={setNotifyWeeklyDigest}
           />
