@@ -70,6 +70,34 @@ export function CommunitySearchScreen() {
     "کبد چرب گرید ۲",
     "دیابت نوع ۲",
   ]);
+  const [popularSearches, setPopularSearches] = useState<Array<{ term: string; tag: string }>>([
+    { term: "کنترل فشار خون و رژیم DASH", tag: "قلب_و_عروق" },
+    { term: "پایش دیابت و مصرف متفورمین", tag: "دیابت" },
+    { term: "درمان کبد چرب گرید ۲ و ۳", tag: "کبد_چرب" },
+    { term: "میگرن و تکنیک‌های کاهش سردرد", tag: "مغز_و_اعصاب" },
+    { term: "کاهش اضطراب و بهداشت خواب", tag: "سلامت_روان" },
+    { term: "دیسک کمر و تمرینات فیزیوتراپی", tag: "استخوان_و_مفاصل" },
+    { term: "علائم کم‌کاری و پرکاری تیروئید", tag: "غدد_و_متابولیسم" },
+  ]);
+
+  // Load Admin-Curated Popular Search Presets from Backend API
+  useEffect(() => {
+    communityApi
+      .getPopularSearches()
+      .then((res) => {
+        if (res?.data?.trending && Array.isArray(res.data.trending) && res.data.trending.length > 0) {
+          setPopularSearches(
+            res.data.trending.map((t) => ({
+              term: t.query,
+              tag: t.tag || t.domain_code,
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // Fallback to initial presets
+      });
+  }, []);
 
   // Execute Universal Search
   const executeSearch = useCallback(
@@ -185,17 +213,17 @@ export function CommunitySearchScreen() {
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
-      {/* ── Standard Header ── */}
+      {/* ── Standard Header: Title changed to "جستجو" ── */}
       <SettingsHeader
-        title="جستجوی جامع سلامت یارا"
-        subtitle="کشف مقالات بالینی، پزشکان متخصص، جوامع و حوزه‌های پزشکی"
+        title="جستجو"
+        subtitle="یافتن مقالات، علائم، داروها، پزشکان و خدمات سلامت"
         onBack={() => navigation.goBack()}
       />
 
       {/* ── Modern Search Input Box ── */}
       <View style={styles.searchBarBox}>
         <View style={styles.searchInputRow}>
-          <AppIcon name="Search" size={20} color={theme.colors.action.primary} />
+          <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
           <TextInput
             autoFocus
             value={query}
@@ -282,32 +310,30 @@ export function CommunitySearchScreen() {
             </View>
           )}
 
-          {/* Popular Clinical Searches */}
+          {/* Admin-Curated Popular Topics List (Cohesive vertical list design) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionHeaderTitle}>
                 <AppIcon name="TrendingUp" size={16} color={theme.colors.action.primary} />
                 <AppText variant="labelMd" weight="bold" color="primary">
-                  موضوعات پرطرفدار پزشکی
+                  موضوعات پرطرفدار
                 </AppText>
               </View>
             </View>
 
-            <View style={styles.popularGrid}>
-              {POPULAR_SEARCH_PRESETS.map((item, idx) => (
+            <View style={styles.recentListWrap}>
+              {popularSearches.map((item, idx) => (
                 <Pressable
                   key={idx}
                   onPress={() => handleSelectSearchTerm(item.term)}
                   style={({ pressed }) => [
-                    styles.popularCard,
+                    styles.recentListRow,
                     { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                   ]}
                 >
-                  <View style={styles.popularCardLeft}>
-                    <View style={styles.popularIconWrap}>
-                      <AppIcon name="Compass" size={16} color={theme.colors.action.primary} />
-                    </View>
-                    <AppText variant="bodySm" weight="medium" color="primary" numberOfLines={1}>
+                  <View style={styles.recentListMain}>
+                    <AppIcon name="TrendingUp" size={16} color={theme.colors.action.primary} />
+                    <AppText variant="bodySm" color="primary" style={styles.recentListText}>
                       {item.term}
                     </AppText>
                   </View>
@@ -317,32 +343,17 @@ export function CommunitySearchScreen() {
             </View>
           </View>
 
-          {/* Quick Taxonomy Explorer Banner */}
-          <Pressable
+          {/* Categories Navigation Button (Standard Yara Button) */}
+          <Button
+            title="دسته‌بندی‌های محتوا"
+            variant="outline"
+            size="lg"
             onPress={() => {
               haptics.selection();
               navigation.navigate(Routes.Community.Taxonomy);
             }}
-            style={({ pressed }) => [
-              styles.taxonomyExplorerBanner,
-              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-            ]}
-          >
-            <View style={styles.taxonomyBannerLeft}>
-              <View style={styles.taxonomyBannerIcon}>
-                <AppIcon name="Stethoscope" size={22} color="#FFFFFF" />
-              </View>
-              <View>
-                <AppText variant="labelMd" weight="bold" color="primary">
-                  کاوش در حوزه‌های تخصصی سلامت
-                </AppText>
-                <AppText variant="captionSm" color="secondary">
-                  مشاهده ساختار درختی و زیرشاخه‌های بالینی
-                </AppText>
-              </View>
-            </View>
-            <AppIcon name="ChevronLeft" size={18} color={theme.colors.action.primary} />
-          </Pressable>
+            style={styles.categoriesNavButton}
+          />
         </ScrollView>
       )}
 
@@ -937,7 +948,7 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     searchBarBox: {
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingVertical: 6,
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.subtle,
@@ -948,13 +959,14 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.sunken,
       borderRadius: 12,
       paddingHorizontal: 12,
-      paddingVertical: 8,
+      paddingVertical: 5,
     },
     textInput: {
       flex: 1,
       marginRight: 8,
       marginLeft: 8,
       fontSize: 14,
+      paddingVertical: 4,
       color: theme.colors.text.primary,
     },
     suggestionsDropdown: {
@@ -988,9 +1000,9 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 9,
+      paddingVertical: 10,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.subtle,
+      borderBottomColor: theme.isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.05)",
     },
     recentListMain: {
       flexDirection: "row-reverse",
@@ -1017,55 +1029,9 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 6,
     },
-    popularGrid: {
-      gap: 8,
-    },
-    popularCard: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 12,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
-    },
-    popularCardLeft: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 10,
-      flex: 1,
-    },
-    popularIconWrap: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.colors.background.sunken,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    taxonomyExplorerBanner: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 16,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: theme.colors.action.primary,
-    },
-    taxonomyBannerLeft: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 12,
-    },
-    taxonomyBannerIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: theme.colors.action.primary,
-      alignItems: "center",
-      justifyContent: "center",
+    categoriesNavButton: {
+      marginTop: 8,
+      marginBottom: 24,
     },
     resultsContainer: {
       flex: 1,
