@@ -9,3 +9,6 @@ export * from './CommunityNotificationsScreen';
 export * from './FeedPreferencesScreen';
 export * from './HashtagDetailScreen';
 export * from './TopicDetailScreen';
+export * from './SuggestedDoctorsScreen';
+export * from './CommunitySearchScreen';
+export * from './TaxonomyExplorerScreen';

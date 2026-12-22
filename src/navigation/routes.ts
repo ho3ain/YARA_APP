@@ -99,6 +99,9 @@ export const Routes = {
     Preferences: "Community.Preferences",
     HashtagDetail: "Community.HashtagDetail",
     TopicDetail: "Community.TopicDetail",
+    SuggestedDoctors: "Community.SuggestedDoctors",
+    Search: "Community.Search",
+    Taxonomy: "Community.Taxonomy",
   },
 
   Auth: {

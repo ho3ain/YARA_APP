@@ -79,7 +79,7 @@ export type ContentStackParamList = {
 
 export type CommunityStackParamList = {
   [Routes.Community.Discovery]: undefined;
-  [Routes.Community.Feed]: undefined;
+  [Routes.Community.Feed]: { selectedTag?: string | null; selectedTagName?: string | null } | undefined;
   [Routes.Community.Detail]: { communityId: string };
   [Routes.Community.PostDetail]: { postId: string };
   [Routes.Community.CreatePost]: { communityId: string };
@@ -89,6 +89,9 @@ export type CommunityStackParamList = {
   [Routes.Community.Preferences]: undefined;
   [Routes.Community.HashtagDetail]: { slug: string };
   [Routes.Community.TopicDetail]: { topicId: string };
+  [Routes.Community.SuggestedDoctors]: undefined;
+  [Routes.Community.Search]: undefined;
+  [Routes.Community.Taxonomy]: undefined;
 };
 
 export type ProgressStackParamList = {

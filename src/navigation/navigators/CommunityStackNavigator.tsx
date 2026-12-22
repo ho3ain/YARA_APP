@@ -16,6 +16,9 @@ import { CommunityNotificationsScreen } from "@/src/features/community/screens/C
 import { FeedPreferencesScreen } from "@/src/features/community/screens/FeedPreferencesScreen";
 import { HashtagDetailScreen } from "@/src/features/community/screens/HashtagDetailScreen";
 import { TopicDetailScreen } from "@/src/features/community/screens/TopicDetailScreen";
+import { SuggestedDoctorsScreen } from "@/src/features/community/screens/SuggestedDoctorsScreen";
+import { CommunitySearchScreen } from "@/src/features/community/screens/CommunitySearchScreen";
+import { TaxonomyExplorerScreen } from "@/src/features/community/screens/TaxonomyExplorerScreen";
 
 /**
  * Phase 6 Care Community Foundation Stack, mounted as `Root.Community`.
@@ -75,6 +78,18 @@ export function CommunityStackNavigator() {
       <Stack.Screen
         name={Routes.Community.TopicDetail}
         component={TopicDetailScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.SuggestedDoctors}
+        component={SuggestedDoctorsScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Search}
+        component={CommunitySearchScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.Taxonomy}
+        component={TaxonomyExplorerScreen}
       />
     </Stack.Navigator>
   );

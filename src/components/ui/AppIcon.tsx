@@ -10,6 +10,7 @@ type AppIconProps = {
   name: IconName;
   size?: number;
   color?: ColorValue;
+  fill?: ColorValue;
   strokeWidth?: number;
   style?: StyleProp<TextStyle>;
 
@@ -34,6 +35,7 @@ export function AppIcon({
   name,
   size,
   color,
+  fill,
   strokeWidth,
   style,
   onPress,
@@ -46,6 +48,7 @@ export function AppIcon({
   const Icon = (Icons as any)[name] as React.ComponentType<{
     size?: number;
     color?: ColorValue;
+    fill?: ColorValue;
     strokeWidth?: number;
     style?: StyleProp<TextStyle>;
   }>;
@@ -58,6 +61,7 @@ export function AppIcon({
     <Icon
       size={size ?? theme.icons.md}
       color={color ?? theme.colors.text.primary}
+      fill={fill ?? "none"}
       strokeWidth={strokeWidth ?? 2}
       style={style}
     />

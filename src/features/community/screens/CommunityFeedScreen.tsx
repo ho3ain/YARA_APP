@@ -8,7 +8,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -31,8 +31,6 @@ import {
 } from "../components/CommunityPostCard";
 import { SponsoredPostCard } from "../components/SponsoredPostCard";
 import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
-import { TaxonomyExplorerModal } from "../components/TaxonomyExplorerModal";
-import { CommunitySearchModal } from "../components/CommunitySearchModal";
 import { getProfessionals, professionalMediaUri } from "@/src/features/professionals/api";
 
 export type ExploreSubTab = "for_you" | "explore";
@@ -191,6 +189,7 @@ const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
 export function CommunityFeedScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const styles = makeStyles(theme);
   const band = theme.colors.header.secondary;
 
@@ -199,10 +198,6 @@ export function CommunityFeedScreen() {
   const [posts, setPosts] = useState<PostCardItem[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedTagName, setSelectedTagName] = useState<string | null>(null);
-
-  // Modals
-  const [isSearchModalVisible, setIsSearchModalVisible] = useState(false);
-  const [isTaxonomyModalVisible, setIsTaxonomyModalVisible] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -222,6 +217,14 @@ export function CommunityFeedScreen() {
   // Onboarding sheet
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [_onboardingData, setOnboardingData] = useState<any>(null);
+
+  // Listen to incoming navigation route parameters for selected topic
+  useEffect(() => {
+    if (route.params?.selectedTag !== undefined) {
+      setSelectedTag(route.params.selectedTag || null);
+      setSelectedTagName(route.params.selectedTagName || null);
+    }
+  }, [route.params?.selectedTag, route.params?.selectedTagName]);
 
   // Load real doctors from professional directory
   const loadRealDoctors = useCallback(async () => {
@@ -402,7 +405,6 @@ export function CommunityFeedScreen() {
     for (const post of filteredPosts) {
       const postTime = new Date(post.published_at).getTime();
       const isRecent = !isNaN(postTime) && postTime >= sevenDaysAgo;
-      // If user follows this doctor / author and post is recent
       if ((post as any).is_following_author && isRecent) {
         following.push(post);
       } else {
@@ -428,7 +430,7 @@ export function CommunityFeedScreen() {
         />
       ) : null}
 
-      {/* ── Canonical WaveHeader ── */}
+      {/* ── Canonical WaveHeader with Centered Title ── */}
       <WaveHeader
         tone="secondary"
         variant="flat"
@@ -467,30 +469,30 @@ export function CommunityFeedScreen() {
         }
       />
 
-      {/* ── Top Bar: Circular Search Button & Spotify Taxonomy Explorer Trigger ── */}
+      {/* ── Top Bar: Prominent Circular Search Button & Taxonomy Explorer Trigger ── */}
       <View style={styles.searchBarContainer}>
-        {/* Circular Search Icon Button */}
+        {/* Prominent Circular Search Button (Navigates to dedicated Search screen) */}
         <Pressable
           onPress={() => {
             haptics.selection();
-            setIsSearchModalVisible(true);
+            navigation.navigate(Routes.Community.Search);
           }}
           style={({ pressed }) => [
-            styles.circularSearchBtn,
+            styles.prominentSearchBtn,
             { opacity: pressed ? theme.motion.pressed.opacity : 1 },
           ]}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="جستجو در جامعه سلامت"
         >
-          <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
+          <AppIcon name="Search" size={22} color={theme.colors.action.primary} />
         </Pressable>
 
-        {/* Topics & Taxonomy Explorer Trigger */}
+        {/* Topics & Taxonomy Explorer Trigger (Navigates to dedicated Taxonomy screen) */}
         <Pressable
           onPress={() => {
             haptics.selection();
-            setIsTaxonomyModalVisible(true);
+            navigation.navigate(Routes.Community.Taxonomy);
           }}
           style={({ pressed }) => [
             styles.taxonomyBarBtn,
@@ -500,22 +502,29 @@ export function CommunityFeedScreen() {
           accessibilityRole="button"
           accessibilityLabel="موضوعات و دسته‌بندی‌های سلامت"
         >
+          <View style={styles.taxonomyBtnContent}>
+            <AppIcon
+              name="LayoutGrid"
+              size={19}
+              color={selectedTag ? "#FFFFFF" : theme.colors.action.primary}
+            />
+            <AppText
+              variant="labelMd"
+              weight="bold"
+              numberOfLines={1}
+              style={{
+                color: selectedTag ? "#FFFFFF" : theme.colors.action.primary,
+                maxWidth: 190,
+              }}
+            >
+              {selectedTagName ? selectedTagName : "موضوعات و دسته‌بندی‌ها"}
+            </AppText>
+          </View>
           <AppIcon
-            name="LayoutGrid"
-            size={18}
+            name="ChevronLeft"
+            size={17}
             color={selectedTag ? "#FFFFFF" : theme.colors.action.primary}
           />
-          <AppText
-            variant="labelMd"
-            weight="bold"
-            numberOfLines={1}
-            style={{
-              color: selectedTag ? "#FFFFFF" : theme.colors.action.primary,
-              maxWidth: 220,
-            }}
-          >
-            {selectedTagName ? selectedTagName : "موضوعات و دسته‌بندی‌ها"}
-          </AppText>
         </Pressable>
 
         {/* Active Tag Clear Button */}
@@ -666,7 +675,10 @@ export function CommunityFeedScreen() {
                         برای شما
                       </AppText>
                       <Pressable
-                        onPress={() => navigation.navigate(Routes.Community.Discovery)}
+                        onPress={() => {
+                          haptics.selection();
+                          navigation.navigate(Routes.Community.SuggestedDoctors);
+                        }}
                         hitSlop={8}
                       >
                         <AppText variant="captionMd" color="primary" weight="bold">
@@ -789,27 +801,6 @@ export function CommunityFeedScreen() {
         )}
       </View>
 
-      {/* ── Spotify-like Master Health Taxonomy Explorer Modal ── */}
-      <TaxonomyExplorerModal
-        visible={isTaxonomyModalVisible}
-        selectedTag={selectedTag}
-        onClose={() => setIsTaxonomyModalVisible(false)}
-        onSelectTopic={(slug, name) => {
-          setSelectedTag(slug || null);
-          setSelectedTagName(name || null);
-        }}
-      />
-
-      {/* ── Medication-Search-Style Community Search Modal ── */}
-      <CommunitySearchModal
-        visible={isSearchModalVisible}
-        onClose={() => setIsSearchModalVisible(false)}
-        onSelectTopic={(slug, name) => {
-          setSelectedTag(slug || null);
-          setSelectedTagName(name || null);
-        }}
-      />
-
       <FeedOnboardingSheet
         visible={showOnboarding}
         onComplete={() => {
@@ -826,15 +817,6 @@ function makeStyles(theme: AppTheme) {
   const band = theme.colors.header.secondary;
 
   return StyleSheet.create({
-    headerTitleContainer: {
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    headerTitleText: {
-      color: band.foreground,
-      fontSize: 18,
-      textAlign: "center",
-    },
     headerIconButton: {
       width: 38,
       height: 38,
@@ -861,39 +843,46 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 10,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      paddingVertical: 10,
       backgroundColor: theme.colors.background.surface,
     },
-    circularSearchBtn: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
+    prominentSearchBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: theme.colors.action.primaryFaint,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
+      ...theme.shadows.xs,
     },
     taxonomyBarBtn: {
       flex: 1,
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
-      height: 42,
-      paddingHorizontal: 14,
-      borderRadius: theme.radius.md,
+      justifyContent: "space-between",
+      height: 48,
+      paddingHorizontal: 16,
+      borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.action.primaryFaint,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: theme.colors.border.secondary,
+      ...theme.shadows.xs,
+    },
+    taxonomyBtnContent: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
     },
     activeTaxonomyBarBtn: {
       backgroundColor: theme.colors.action.primary,
       borderColor: theme.colors.action.primary,
     },
     clearActiveFilterBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
       backgroundColor: theme.colors.background.secondary,
       alignItems: "center",
       justifyContent: "center",
