@@ -192,7 +192,7 @@ export function SearchResultsFeedScreen() {
                 <AppText
                   variant="captionMd"
                   weight={active ? "bold" : "medium"}
-                  style={{ color: active ? "#FFFFFF" : theme.colors.text.secondary }}
+                  style={{ color: active ? theme.colors.text.inverse : theme.colors.text.secondary }}
                 >
                   {item.label}
                 </AppText>
@@ -215,7 +215,7 @@ export function SearchResultsFeedScreen() {
       ) : (
         <FlatList
           data={filteredPosts}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.post_id}
           contentContainerStyle={styles.feedScrollContent}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -259,16 +259,16 @@ function makeStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border.subtle,
     },
     filtersScrollContent: {
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      gap: 8,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
     filterPill: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 20,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs + 2,
+      borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.background.sunken,
       borderWidth: 1,
       borderColor: theme.colors.border.subtle,
@@ -279,20 +279,20 @@ function makeStyles(theme: AppTheme) {
     },
     infoSummaryRow: {
       flexDirection: "row-reverse",
-      paddingHorizontal: 16,
-      paddingVertical: 8,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
       backgroundColor: theme.colors.background.sunken,
     },
     feedScrollContent: {
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 40,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing["4xl"],
     },
     postCardWrapper: {
-      marginBottom: 14,
+      marginBottom: theme.spacing.md + 2,
     },
     emptyWrap: {
-      marginTop: 40,
+      marginTop: theme.spacing["4xl"],
     },
   });
 }

@@ -292,7 +292,7 @@ export function FollowedItemsScreen() {
                 <AppText
                   variant="captionMd"
                   weight={active ? "bold" : "medium"}
-                  style={{ color: active ? "#FFFFFF" : theme.colors.text.secondary }}
+                  style={{ color: active ? theme.colors.text.inverse : theme.colors.text.secondary }}
                 >
                   {item.label} ({toPersianDigits(item.count)})
                 </AppText>
@@ -419,16 +419,16 @@ function makeStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border.subtle,
     },
     tabsScrollContent: {
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      gap: 8,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
     tabPill: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 20,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs + 2,
+      borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.background.sunken,
       borderWidth: 1,
       borderColor: theme.colors.border.subtle,
@@ -438,17 +438,17 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.action.primary,
     },
     listContent: {
-      padding: 16,
-      paddingBottom: 40,
-      gap: 10,
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing["4xl"],
+      gap: theme.spacing.sm + 2,
     },
     itemCard: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 14,
-      padding: 12,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
       borderWidth: 1,
       borderColor: theme.isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.05)",
     },
@@ -467,30 +467,30 @@ function makeStyles(theme: AppTheme) {
     },
     itemInfo: {
       flex: 1,
-      marginRight: 10,
-      gap: 2,
+      marginRight: theme.spacing.sm + 2,
+      gap: theme.spacing.xxs,
     },
     titleRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 6,
+      gap: theme.spacing.xs + 2,
     },
     badgeWrap: {
-      paddingHorizontal: 6,
+      paddingHorizontal: theme.spacing.xs + 2,
       paddingVertical: 1,
-      borderRadius: 6,
+      borderRadius: theme.radius.xs + 2,
       backgroundColor: theme.colors.background.sunken,
     },
     actionCol: {
-      marginLeft: 4,
+      marginLeft: theme.spacing.xs,
     },
     emptyContainer: {
       alignItems: "center",
       justifyContent: "center",
-      padding: 24,
-      borderRadius: 16,
+      padding: theme.spacing.xxl,
+      borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.background.surface,
-      marginTop: 20,
+      marginTop: theme.spacing.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.subtle,
     },
@@ -501,11 +501,11 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.sunken,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 12,
+      marginBottom: theme.spacing.md,
     },
     emptyTitle: {
       textAlign: "center",
-      marginBottom: 6,
+      marginBottom: theme.spacing.xs + 2,
     },
     emptySubtitle: {
       textAlign: "center",
@@ -513,7 +513,7 @@ function makeStyles(theme: AppTheme) {
     },
     emptyCtaWrap: {
       width: "100%",
-      marginTop: 8,
+      marginTop: theme.spacing.sm,
     },
   });
 }
