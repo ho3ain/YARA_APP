@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Dimensions,
   Modal,
@@ -14,6 +14,10 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { haptics } from "@/src/lib/haptics";
 import { toPersianDigits } from "@/src/utils/digits";
+import {
+  communityApi,
+  type TopicItem,
+} from "@/src/lib/api/endpoints/community";
 
 export interface TaxonomyDomain {
   code: string;
@@ -59,179 +63,179 @@ export const MASTER_HEALTH_TAXONOMY_30: TaxonomyDomain[] = [
     slug: "womens-health-obstetrics-gynecology",
     icon: "HeartHandshake",
     bgLight: "#FCE7F3",
-    bgDark: "rgba(190, 24, 93, 0.3)",
-    textLight: "#9D174D",
+    bgDark: "rgba(157, 23, 77, 0.3)",
+    textLight: "#831843",
     textDark: "#FBCFE8",
-    accent: "#E11D48",
-    subtopics: ["مراقبت‌های بارداری", "سلامت باروری", "یائسگی", "غربالگری زنان"],
+    accent: "#BE185D",
+    subtopics: ["مراقبت‌های بارداری", "زایمان و پس از زایمان", "بیماری‌های زنان", "سندرم تخمدان پلی‌کیستیک"],
   },
   {
     code: "H04",
-    name: "سلامت مردان و اورولوژی",
-    slug: "mens-health",
+    name: "سلامت مردان",
+    slug: "mens-health-urology",
     icon: "User",
-    bgLight: "#E0F2FE",
-    bgDark: "rgba(3, 105, 161, 0.3)",
-    textLight: "#075985",
-    textDark: "#BAE6FD",
-    accent: "#0284C7",
-    subtopics: ["سلامت پروستات", "اورولوژی عمومی", "چکاپ دوره‌ای مردان"],
+    bgLight: "#DBEAFE",
+    bgDark: "rgba(30, 58, 138, 0.3)",
+    textLight: "#1E40AF",
+    textDark: "#BFDBFE",
+    accent: "#2563EB",
+    subtopics: ["سلامت پروستات", "باروری و سلامت جنسی مردان", "چکاپ‌های دوره‌ای آقایان"],
   },
   {
     code: "H05",
-    name: "قلب، عروق و فشار خون",
+    name: "قلب و عروق",
     slug: "cardiology-cardiovascular-health",
     icon: "HeartPulse",
-    bgLight: "#FFE4E6",
-    bgDark: "rgba(225, 29, 72, 0.3)",
-    textLight: "#9F1239",
-    textDark: "#FECDD3",
-    accent: "#E11D48",
-    subtopics: ["فشار خون بالا", "آنژیوپلاستی و عروق کرونر", "آریتمی قلبی", "نارسایی قلب"],
+    bgLight: "#FEE2E2",
+    bgDark: "rgba(153, 27, 27, 0.3)",
+    textLight: "#991B1B",
+    textDark: "#FECACA",
+    accent: "#DC2626",
+    subtopics: ["فشار خون بالا", "بیماری‌های عروق کرونر", "آریتمی و تپش قلب", "نارسایی قلبی"],
   },
   {
     code: "H06",
-    name: "مغز، اعصاب و ستون فقرات",
-    slug: "neurology-neuroscience",
+    name: "مغز، اعصاب و شناخت",
+    slug: "neurology-neuroscience-cognition",
     icon: "Brain",
     bgLight: "#EDE9FE",
-    bgDark: "rgba(109, 40, 217, 0.3)",
+    bgDark: "rgba(91, 33, 182, 0.3)",
     textLight: "#5B21B6",
     textDark: "#DDD6FE",
     accent: "#7C3AED",
-    subtopics: ["میگرن و سردرد", "سکته مغزی", "ام‌اس و نورولوژی", "ستون فقرات و دیسک"],
+    subtopics: ["سردرد و میگرن", "سکته مغزی", "صرع و تشنج", "ام‌اس و بیماری‌های خودایمنی اعصاب"],
   },
   {
     code: "H07",
-    name: "سلامت روان، رفتار و ذهن",
-    slug: "mental-health-psychiatry",
+    name: "سلامت روان و رفتار",
+    slug: "mental-behavioral-health",
     icon: "Smile",
-    bgLight: "#E0E7FF",
-    bgDark: "rgba(67, 56, 202, 0.3)",
-    textLight: "#3730A3",
-    textDark: "#C7D2FE",
-    accent: "#4F46E5",
-    subtopics: ["مدیریت اضطراب و استرس", "افسردگی", "روان‌درمانی", "بهداشت خواب"],
+    bgLight: "#F3E8FF",
+    bgDark: "rgba(107, 33, 168, 0.3)",
+    textLight: "#581C87",
+    textDark: "#E9D5FF",
+    accent: "#9333EA",
+    subtopics: ["اضطراب و استرس", "افسردگی و اختلالات خلقی", "روان‌درمانی و مشاوره", "وسواس و فوبیا"],
   },
   {
     code: "H08",
-    name: "پوست، مو، زیبایی و ناخن",
-    slug: "dermatology-skin-hair-nails",
+    name: "پوست، مو و ناخن",
+    slug: "dermatology-hair-nails",
     icon: "Sparkles",
-    bgLight: "#FAE8FF",
-    bgDark: "rgba(162, 28, 175, 0.3)",
-    textLight: "#86198F",
-    textDark: "#F5D0FE",
-    accent: "#C026D3",
-    subtopics: ["آکنه و لک", "ریزش مو", "مراقبت روزانه پوست", "لیزر و جوان‌سازی"],
+    bgLight: "#FCE7F3",
+    bgDark: "rgba(157, 23, 77, 0.3)",
+    textLight: "#831843",
+    textDark: "#FBCFE8",
+    accent: "#DB2777",
+    subtopics: ["آکنه و جوش", "ریزش مو و مراقبت مو", "اگزما و پسوریازیس", "عفونت‌های پوستی"],
   },
   {
     code: "H09",
     name: "استخوان، مفاصل و عضلات",
-    slug: "orthopedics-musculoskeletal",
+    slug: "orthopedics-musculoskeletal-joints",
     icon: "Activity",
-    bgLight: "#F1F5F9",
-    bgDark: "rgba(71, 85, 105, 0.3)",
-    textLight: "#334155",
-    textDark: "#E2E8F0",
-    accent: "#475569",
-    subtopics: ["آرتروز و دیسک", "دردهای اسکلتی", "آسیب‌های ورزشی", "پوکی استخوان"],
+    bgLight: "#FFEDD5",
+    bgDark: "rgba(154, 52, 18, 0.3)",
+    textLight: "#9A3412",
+    textDark: "#FED7AA",
+    accent: "#EA580C",
+    subtopics: ["کمردرد و دیسک کمر", "آرتروز و درد مفاصل", "آسیب‌های ورزشی و تاندون", "پوکی استخوان"],
   },
   {
     code: "H10",
     name: "گوارش، کبد و تغذیه گوارشی",
-    slug: "gastroenterology-hepatology",
+    slug: "gastroenterology-hepatology-digestive-health",
     icon: "Utensils",
-    bgLight: "#FFEDD5",
-    bgDark: "rgba(194, 65, 12, 0.3)",
-    textLight: "#9A3412",
-    textDark: "#FED7AA",
-    accent: "#EA580C",
-    subtopics: ["کبد چرب", "ریفلاکس و معده", "سندرم روده تحریک‌پذیر", "کولون و روده"],
+    bgLight: "#FEF08A",
+    bgDark: "rgba(133, 77, 14, 0.3)",
+    textLight: "#854D0E",
+    textDark: "#FEF08A",
+    accent: "#CA8A04",
+    subtopics: ["کبد چرب", "ریفلاکس و معده‌درد", "سندرم روده تحریک‌پذیر", "بیماری‌های التهابی روده"],
   },
   {
     code: "H11",
     name: "غدد، دیابت و متابولیسم",
     slug: "endocrinology-diabetes-metabolism",
     icon: "Gauge",
-    bgLight: "#DCFCE7",
-    bgDark: "rgba(21, 128, 61, 0.3)",
-    textLight: "#166534",
-    textDark: "#BBF7D0",
-    accent: "#16A34A",
-    subtopics: ["دیابت نوع ۱ و ۲", "تیروئید و متابولیسم", "سندرم متابولیک", "چربی خون"],
+    bgLight: "#D1FAE5",
+    bgDark: "rgba(6, 78, 59, 0.3)",
+    textLight: "#065F46",
+    textDark: "#A7F3D0",
+    accent: "#059669",
+    subtopics: ["دیابت نوع ۱ و ۲", "کم‌کاری و پرکاری تیروئید", "سندرم متابولیک", "اختلالات هورمونی"],
   },
   {
     code: "H12",
-    name: "ریه، تنفس و آلرژی",
-    slug: "pulmonology-respiratory-sleep",
+    name: "ریه، تنفس و خواب",
+    slug: "pulmonology-respiratory-sleep-health",
     icon: "Wind",
-    bgLight: "#CFFAFE",
-    bgDark: "rgba(14, 116, 144, 0.3)",
-    textLight: "#155E75",
-    textDark: "#A5F3FC",
-    accent: "#0891B2",
-    subtopics: ["آسم و آلرژی تنفسی", "عفونت‌های ریه", "سرفه‌های مزمن", "آپنه خواب"],
+    bgLight: "#E0F2FE",
+    bgDark: "rgba(3, 105, 161, 0.3)",
+    textLight: "#075985",
+    textDark: "#BAE6FD",
+    accent: "#0284C7",
+    subtopics: ["آسم و آلرژی تنفسی", "اختلالات خواب و آپنه", "عفونت‌های ریوی و برونشیت", "کووید و بیماری‌های تنفسی"],
   },
   {
     code: "H13",
     name: "کلیه و مجاری ادراری",
-    slug: "nephrology-urology-renal",
+    slug: "nephrology-urinary-health",
     icon: "Droplet",
-    bgLight: "#DBEAFE",
-    bgDark: "rgba(29, 78, 216, 0.3)",
-    textLight: "#1E40AF",
-    textDark: "#BFDBFE",
-    accent: "#2563EB",
-    subtopics: ["سنگ کلیه", "عفونت ادراری", "نارسایی کلیه", "دیالیز و پیوند"],
+    bgLight: "#CFFAFE",
+    bgDark: "rgba(21, 94, 117, 0.3)",
+    textLight: "#155E75",
+    textDark: "#A5F3FC",
+    accent: "#0891B2",
+    subtopics: ["سنگ کلیه", "عفونت‌های ادراری", "نارسایی مزمن کلیه", "دیالیز و پیوند کلیه"],
   },
   {
     code: "H14",
-    name: "خون، انکولوژی و سرطان",
+    name: "خون، سرطان و انکولوژی",
     slug: "hematology-oncology-immunology",
     icon: "ShieldAlert",
     bgLight: "#FFE4E6",
     bgDark: "rgba(159, 18, 57, 0.3)",
-    textLight: "#881337",
+    textLight: "#9F1239",
     textDark: "#FECDD3",
     accent: "#BE123C",
-    subtopics: ["کم‌خونی و پلاکت", "شیمی‌درمانی و انکولوژی", "غربالگری تومور", "ایمونولوژی"],
+    subtopics: ["کم‌خونی و فقر آهن", "غربالگری و تشخیص سرطان", "شیمی‌درمانی و پرتودرمانی", "اختلالات انعقادی"],
   },
   {
     code: "H15",
-    name: "بیماری‌های عفونی و واکسن",
-    slug: "infectious-diseases-vaccination",
+    name: "بیماری‌های عفونی و واکسیناسیون",
+    slug: "infectious-diseases-vaccinology",
     icon: "Shield",
-    bgLight: "#FEF9C3",
-    bgDark: "rgba(161, 98, 7, 0.3)",
-    textLight: "#854D0E",
-    textDark: "#FEF08A",
-    accent: "#CA8A04",
-    subtopics: ["آنفلوآنزا و سرماخوردگی", "عفونت‌های ویروسی و باکتریایی", "واکسیناسیون"],
+    bgLight: "#EEF2FF",
+    bgDark: "rgba(49, 46, 129, 0.3)",
+    textLight: "#3730A3",
+    textDark: "#C7D2FE",
+    accent: "#4F46E5",
+    subtopics: ["آنفولانزا و سرماخوردگی", "عفونت‌های ویروسی و باکتریایی", "برنامه واکسیناسیون", "هپاتیت و ایدز"],
   },
   {
     code: "H16",
     name: "چشم، گوش، حلق و بینی",
-    slug: "ent-ophthalmology",
+    slug: "ophthalmology-otorhinolaryngology-ent",
     icon: "Eye",
-    bgLight: "#ECFCCB",
-    bgDark: "rgba(77, 124, 15, 0.3)",
-    textLight: "#3F6212",
-    textDark: "#D9F99D",
-    accent: "#65A30D",
-    subtopics: ["عیوب انکساری و چشم", "سینوزیت و آلرژی بینی", "وزوز و شنوایی"],
+    bgLight: "#E0E7FF",
+    bgDark: "rgba(49, 46, 129, 0.3)",
+    textLight: "#3730A3",
+    textDark: "#C7D2FE",
+    accent: "#4338CA",
+    subtopics: ["عیوب انکساری و جراحی چشم", "سینوزیت و آلرژی", "کاهش شنوایی و وزوز گوش", "گلو درد و لوزه‌ها"],
   },
   {
     code: "H17",
     name: "دهان، دندان و فک",
-    slug: "dentistry-oral-maxillofacial",
+    slug: "dentistry-oral-maxillofacial-health",
     icon: "Smile",
     bgLight: "#CCFBF1",
-    bgDark: "rgba(15, 118, 110, 0.3)",
+    bgDark: "rgba(17, 94, 89, 0.3)",
     textLight: "#115E59",
     textDark: "#99F6E4",
     accent: "#0D9488",
-    subtopics: ["پوسیدگی دندان", "ارتودنسی و ایمپلنت", "لثه و جرم‌گیری"],
+    subtopics: ["پوسیدگی دندان و عصب‌کشی", "ایمپلنت و جراحی فک", "ارتودنسی", "بیماری‌های لثه"],
   },
   {
     code: "H18",
@@ -239,35 +243,35 @@ export const MASTER_HEALTH_TAXONOMY_30: TaxonomyDomain[] = [
     slug: "nutrition-dietetics-weight-management",
     icon: "Apple",
     bgLight: "#DCFCE7",
-    bgDark: "rgba(22, 101, 52, 0.3)",
-    textLight: "#14532D",
+    bgDark: "rgba(20, 83, 45, 0.3)",
+    textLight: "#166534",
     textDark: "#BBF7D0",
-    accent: "#15803D",
-    subtopics: ["رژیم‌های تخصصی بالینی", "کاهش و افزایش وزن", "مکمل‌های غذایی"],
+    accent: "#16A34A",
+    subtopics: ["رژیم‌های کاهش و افزایش وزن", "تغذیه در بیماری‌های مزمن", "مکمل‌ها و ویتامین‌ها", "تغذیه ورزشکاران"],
   },
   {
     code: "H19",
     name: "توان‌بخشی و فیزیوتراپی",
-    slug: "rehabilitation-physical-therapy",
+    slug: "physical-rehabilitation-functional-restoration",
     icon: "Flame",
-    bgLight: "#FFEDD5",
-    bgDark: "rgba(154, 52, 18, 0.3)",
-    textLight: "#7C2D12",
-    textDark: "#FED7AA",
-    accent: "#C2410C",
-    subtopics: ["فیزیوتراپی مفاصل", "کاردرمانی", "توانبخشی پس از جراحی"],
+    bgLight: "#FEF3C7",
+    bgDark: "rgba(120, 53, 15, 0.3)",
+    textLight: "#92400E",
+    textDark: "#FDE68A",
+    accent: "#D97706",
+    subtopics: ["فیزیوتراپی بعد جراحی", "کاردرمانی و گفتاردرمانی", "توانبخشی سکته مغزی", "تمرین‌درمانی"],
   },
   {
     code: "H20",
     name: "درد و مراقبت‌های تسکینی",
-    slug: "pain-management-supportive-care",
+    slug: "pain-management-supportive-palliative-care",
     icon: "ShieldPlus",
-    bgLight: "#E0E7FF",
-    bgDark: "rgba(55, 48, 163, 0.3)",
-    textLight: "#312E81",
+    bgLight: "#EEF2FF",
+    bgDark: "rgba(49, 46, 129, 0.3)",
+    textLight: "#3730A3",
     textDark: "#C7D2FE",
-    accent: "#4338CA",
-    subtopics: ["مدیریت دردهای مزمن", "کلینیک درد", "مراقبت‌های حمایتی"],
+    accent: "#6366F1",
+    subtopics: ["مدیریت دردهای مزمن", "طب تسکینی و انکولوژی", "بلوک‌های عصبی و تزریقات درد"],
   },
   {
     code: "H21",
@@ -279,7 +283,7 @@ export const MASTER_HEALTH_TAXONOMY_30: TaxonomyDomain[] = [
     textLight: "#581C87",
     textDark: "#E9D5FF",
     accent: "#7E22CE",
-    subtopics: ["آلزایمر و حافظه", "پیشگیری از سقوط", "مراقبت‌های سالمندی"],
+    subtopics: ["آلزایمر و حافظه", "پیشگیری از سقوط", "مراقبت‌های سالمندی", "تداخلات دارویی سالمندان"],
   },
   {
     code: "H22",
@@ -408,17 +412,53 @@ export function TaxonomyExplorerModal({
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedDomainCode, setExpandedDomainCode] = useState<string | null>(null);
+  const [domains, setDomains] = useState<TaxonomyDomain[]>(MASTER_HEALTH_TAXONOMY_30);
+
+  // Dynamically synchronize with backend API topic tree on mount / open
+  useEffect(() => {
+    if (visible) {
+      communityApi
+        .getTopicTree()
+        .then((res) => {
+          const list = Array.isArray(res.data) ? res.data : [];
+          if (list.length > 0) {
+            const dynamicDomains: TaxonomyDomain[] = list.map((item, idx) => {
+              const code = item.code || `H${String(idx + 1).padStart(2, "0")}`;
+              const fallback = MASTER_HEALTH_TAXONOMY_30.find((d) => d.code === code) || MASTER_HEALTH_TAXONOMY_30[0];
+              const subtopics = (item.children || []).map((c) => c.name);
+
+              return {
+                code,
+                name: item.name,
+                slug: item.slug || fallback.slug,
+                icon: (fallback.icon || "Stethoscope") as IconName,
+                bgLight: fallback.bgLight,
+                bgDark: fallback.bgDark,
+                textLight: fallback.textLight,
+                textDark: fallback.textDark,
+                accent: fallback.accent,
+                subtopics: subtopics.length > 0 ? subtopics : fallback.subtopics,
+              };
+            });
+            setDomains(dynamicDomains);
+          }
+        })
+        .catch(() => {
+          // Graceful fallback to cached master 30 domains
+        });
+    }
+  }, [visible]);
 
   const filteredDomains = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return MASTER_HEALTH_TAXONOMY_30;
-    return MASTER_HEALTH_TAXONOMY_30.filter(
+    if (!q) return domains;
+    return domains.filter(
       (d) =>
         d.name.toLowerCase().includes(q) ||
         d.code.toLowerCase().includes(q) ||
         d.subtopics.some((s) => s.toLowerCase().includes(q))
     );
-  }, [searchQuery]);
+  }, [domains, searchQuery]);
 
   const handleSelectDomain = (domain: TaxonomyDomain) => {
     haptics.selection();
@@ -587,19 +627,14 @@ export function TaxonomyExplorerModal({
               );
             })}
           </View>
-
-          <View style={{ height: 40 }} />
         </ScrollView>
       </View>
     </Modal>
   );
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const CARD_WIDTH = (SCREEN_WIDTH - 44) / 2;
-
-function makeStyles(theme: AppTheme) {
-  return StyleSheet.create({
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
     modalRoot: {
       flex: 1,
       backgroundColor: theme.colors.background.primary,
@@ -609,24 +644,21 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.sm,
-      backgroundColor: theme.colors.background.surface,
-      borderBottomWidth: 1,
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
     closeBtn: {
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: theme.colors.background.secondary,
-      alignItems: "center",
+      backgroundColor: theme.colors.background.subtle,
       justifyContent: "center",
+      alignItems: "center",
     },
     titleColumn: {
-      flex: 1,
       alignItems: "center",
-      gap: 2,
+      flex: 1,
     },
     searchWrapper: {
       paddingHorizontal: theme.spacing.lg,
@@ -635,40 +667,38 @@ function makeStyles(theme: AppTheme) {
     },
     activeFilterRow: {
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.xs,
-      alignItems: "flex-end",
+      paddingBottom: theme.spacing.xs,
+      flexDirection: "row-reverse",
     },
     clearFilterChip: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 6,
-      backgroundColor: theme.colors.action.primaryFaint,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: theme.radius.pill,
+      gap: theme.spacing.xs,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.full,
     },
     scrollGridContainer: {
-      paddingHorizontal: theme.spacing.md,
+      paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.xxl,
     },
     gridRow: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: 12,
       justifyContent: "space-between",
+      gap: theme.spacing.sm,
     },
     cardWrapper: {
-      width: CARD_WIDTH,
-      marginBottom: 6,
+      width: (Dimensions.get("window").width - 48) / 2,
+      marginBottom: theme.spacing.xs,
     },
     spotifyCard: {
-      width: "100%",
-      height: 140,
       borderRadius: theme.radius.lg,
       padding: theme.spacing.md,
+      minHeight: 120,
       justifyContent: "space-between",
-      overflow: "hidden",
-      ...theme.shadows.xs,
     },
     cardTopRow: {
       flexDirection: "row-reverse",
@@ -676,53 +706,45 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
     },
     iconCircle: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      alignItems: "center",
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       justifyContent: "center",
+      alignItems: "center",
     },
     codeBadge: {
       paddingHorizontal: 6,
       paddingVertical: 2,
-      borderRadius: 6,
+      borderRadius: 4,
     },
     domainTitle: {
+      marginVertical: theme.spacing.xs,
       textAlign: "right",
-      fontSize: 14,
-      lineHeight: 20,
-      marginVertical: 4,
+      lineHeight: 18,
     },
     cardFooterRow: {
       flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "space-between",
     },
     subtopicsDrawer: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.md,
+      padding: theme.spacing.xs,
+      marginTop: 4,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: 8,
-      marginTop: 4,
-      gap: 4,
     },
     allSubtopicsBtn: {
       paddingVertical: 6,
       paddingHorizontal: 8,
-      backgroundColor: theme.colors.action.primaryFaint,
-      borderRadius: theme.radius.sm,
-      alignItems: "center",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
       marginBottom: 4,
     },
     subtopicPill: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 6,
       paddingVertical: 6,
       paddingHorizontal: 8,
-      borderBottomWidth: 0.5,
-      borderBottomColor: theme.colors.border.secondary,
+      gap: 6,
     },
   });
-}
