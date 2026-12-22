@@ -373,96 +373,111 @@ export function CommunityPostCard({
           </View>
         </View>
 
-        {/* 3-dots more options menu */}
-        <View style={styles.moreOptionsWrapper}>
-          <Pressable
-            hitSlop={8}
-            onPress={() => setIsMenuOpen(!isMenuOpen)}
-            style={({ pressed }) => [
-              styles.moreButton,
-              { opacity: pressed ? 0.6 : 1 },
-            ]}
-          >
-            <AppIcon name="MoreVertical" size={18} color={theme.colors.text.secondary} />
-          </Pressable>
+        {/* Header Right Actions: Peer Review Icon + 3-dots more options menu */}
+        <View style={styles.headerRightActions}>
+          {isPeerReviewed && (
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                haptics.notification();
+                Toast.show({
+                  type: "info",
+                  text1: "داوری‌شده توسط هیئت علمی سلامت",
+                  text2: "این محتوا توسط پزشکان متخصص و هیئت علمی یارا بازبینی و از نظر شواهد بالینی تأیید شده است.",
+                  visibilityTime: 4000,
+                });
+              }}
+              style={({ pressed }) => [
+                styles.peerReviewIconButton,
+                { opacity: pressed ? 0.6 : 1 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="تأییدیه داوری هیئت علمی سلامت"
+            >
+              <AppIcon name="ShieldCheck" size={18} color="#059669" />
+            </Pressable>
+          )}
 
-          {isMenuOpen ? (
-            <View
-              style={[
-                styles.dropdownMenu,
-                {
-                  backgroundColor: theme.colors.background.surface,
-                  borderColor: theme.colors.border.secondary,
-                  ...theme.shadows.md,
-                },
+          <View style={styles.moreOptionsWrapper}>
+            <Pressable
+              hitSlop={8}
+              onPress={() => setIsMenuOpen(!isMenuOpen)}
+              style={({ pressed }) => [
+                styles.moreButton,
+                { opacity: pressed ? 0.6 : 1 },
               ]}
             >
-              <Pressable
-                style={styles.dropdownItem}
-                onPress={() => {
-                  setIsMenuOpen(false);
-                  handleToggleBookmark();
-                }}
-              >
-                <AppIcon
-                  name={post.is_bookmarked_by_me ? "BookmarkCheck" : "Bookmark"}
-                  size={16}
-                  color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.primary}
-                  fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
-                />
-                <AppText variant="bodySm" color="primary">
-                  {post.is_bookmarked_by_me ? "حذف از نشان‌شده‌ها" : "نشان کردن مطلب"}
-                </AppText>
-              </Pressable>
+              <AppIcon name="MoreVertical" size={18} color={theme.colors.text.secondary} />
+            </Pressable>
 
-              <Pressable
-                style={styles.dropdownItem}
-                onPress={() => {
-                  setIsMenuOpen(false);
-                  handleShare();
-                }}
-              >
-                <AppIcon name="Share2" size={16} color={theme.colors.text.primary} />
-                <AppText variant="bodySm" color="primary">
-                  اشتراک‌گذاری مطلب
-                </AppText>
-              </Pressable>
-
+            {isMenuOpen ? (
               <View
-                style={[styles.menuDivider, { backgroundColor: theme.colors.border.secondary }]}
-              />
-
-              <Pressable
-                style={styles.dropdownItem}
-                onPress={() => {
-                  setIsMenuOpen(false);
-                  Alert.alert("مخفی‌سازی", "این پست از فید شما حذف شد.", [
-                    { text: "تأیید", onPress: () => onHidePost?.(post.post_id) },
-                  ]);
-                }}
+                style={[
+                  styles.dropdownMenu,
+                  {
+                    backgroundColor: theme.colors.background.surface,
+                    borderColor: theme.colors.border.secondary,
+                    ...theme.shadows.md,
+                  },
+                ]}
               >
-                <AppIcon name="EyeOff" size={16} color={theme.colors.status.warning} />
-                <AppText variant="bodySm" style={{ color: theme.colors.status.warning }}>
-                  مخفی کردن این پست
-                </AppText>
-              </Pressable>
-            </View>
-          ) : null}
+                <Pressable
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setIsMenuOpen(false);
+                    handleToggleBookmark();
+                  }}
+                >
+                  <AppIcon
+                    name={post.is_bookmarked_by_me ? "BookmarkCheck" : "Bookmark"}
+                    size={16}
+                    color={post.is_bookmarked_by_me ? theme.colors.action.primary : theme.colors.text.primary}
+                    fill={post.is_bookmarked_by_me ? theme.colors.action.primary : "none"}
+                  />
+                  <AppText variant="bodySm" color="primary">
+                    {post.is_bookmarked_by_me ? "حذف از نشان‌شده‌ها" : "نشان کردن مطلب"}
+                  </AppText>
+                </Pressable>
+
+                <Pressable
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setIsMenuOpen(false);
+                    handleShare();
+                  }}
+                >
+                  <AppIcon name="Share2" size={16} color={theme.colors.text.primary} />
+                  <AppText variant="bodySm" color="primary">
+                    اشتراک‌گذاری مطلب
+                  </AppText>
+                </Pressable>
+
+                <View
+                  style={[styles.menuDivider, { backgroundColor: theme.colors.border.secondary }]}
+                />
+
+                <Pressable
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    setIsMenuOpen(false);
+                    Alert.alert("مخفی‌سازی", "این پست از فید شما حذف شد.", [
+                      { text: "تأیید", onPress: () => onHidePost?.(post.post_id) },
+                    ]);
+                  }}
+                >
+                  <AppIcon name="EyeOff" size={16} color={theme.colors.status.warning} />
+                  <AppText variant="bodySm" style={{ color: theme.colors.status.warning }}>
+                    مخفی کردن این پست
+                  </AppText>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
         </View>
       </View>
 
       {/* ── Card Body Content ── */}
       <View style={styles.cardBody}>
-        {/* Peer Review Badge */}
-        {isPeerReviewed ? (
-          <View style={styles.peerReviewBadge}>
-            <AppIcon name="ShieldCheck" size={14} color="#059669" />
-            <AppText variant="captionSm" weight="bold" style={{ color: "#059669" }}>
-              داوری‌شده توسط هیئت علمی سلامت
-            </AppText>
-          </View>
-        ) : null}
-
         {/* Sensitive Warning */}
         {post.is_sensitive ? (
           <View style={styles.sensitiveWarningBadge}>
@@ -779,6 +794,19 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 4,
       flexWrap: "wrap",
+    },
+    headerRightActions: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    peerReviewIconButton: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: theme.isDark ? "rgba(5, 150, 105, 0.15)" : "#ECFDF5",
+      justifyContent: "center",
+      alignItems: "center",
     },
     moreOptionsWrapper: {
       position: "relative",

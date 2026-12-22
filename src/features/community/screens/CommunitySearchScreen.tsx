@@ -28,6 +28,7 @@ import {
 import { professionalMediaUri } from "@/src/features/professionals/api";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useDoctorFollowStore } from "../state/doctorFollowStore";
+import Toast from "react-native-toast-message";
 
 export type SearchTab =
   | "all"
@@ -511,18 +512,28 @@ export function CommunitySearchScreen() {
                           { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                         ]}
                       >
-                        {item.is_current_version_peer_reviewed && (
-                          <View style={styles.peerReviewBadge}>
-                            <AppIcon name="ShieldCheck" size={13} color="#059669" />
-                            <AppText variant="captionSm" weight="bold" style={{ color: "#059669" }}>
-                              داوری‌شده توسط هیئت علمی یارا
-                            </AppText>
-                          </View>
-                        )}
-
-                        <AppText variant="bodyMd" weight="bold" color="primary" style={styles.postTitle}>
-                          {item.title}
-                        </AppText>
+                        <View style={styles.searchCardTopRow}>
+                          <AppText variant="bodyMd" weight="bold" color="primary" style={styles.postTitle}>
+                            {item.title}
+                          </AppText>
+                          {item.is_current_version_peer_reviewed && (
+                            <Pressable
+                              hitSlop={8}
+                              onPress={() => {
+                                haptics.notification();
+                                Toast.show({
+                                  type: "info",
+                                  text1: "داوری‌شده توسط هیئت علمی سلامت",
+                                  text2: "این محتوا توسط پزشکان متخصص و هیئت علمی یارا بازبینی و از نظر شواهد بالینی تأیید شده است.",
+                                  visibilityTime: 4000,
+                                });
+                              }}
+                              style={styles.peerReviewSearchIcon}
+                            >
+                              <AppIcon name="ShieldCheck" size={17} color="#059669" />
+                            </Pressable>
+                          )}
+                        </View>
 
                         <AppText variant="captionMd" color="secondary" numberOfLines={2} style={styles.postSummary}>
                           {item.snippet || item.body}
@@ -1204,6 +1215,20 @@ function makeStyles(theme: AppTheme) {
       borderWidth: 1,
       borderColor: theme.colors.border.subtle,
       gap: 6,
+    },
+    searchCardTopRow: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    peerReviewSearchIcon: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: "#ECFDF5",
+      alignItems: "center",
+      justifyContent: "center",
     },
     peerReviewBadge: {
       flexDirection: "row-reverse",
