@@ -28,6 +28,7 @@ import { ProfileGroup } from "../components/ProfileGroup";
 import { ProfileIdentityCard } from "../components/ProfileIdentityCard";
 import { ProfileIdentitySkeleton } from "../components/ProfileSkeleton";
 import { ProfileProCard } from "../components/ProfileProCard";
+import { FollowedItemsSheet } from "../components/FollowedItemsSheet";
 import { useProfileIdentity } from "../hooks/useProfileIdentity";
 import {
   useUpdateCaregiverAvatar,
@@ -70,6 +71,7 @@ export function ProfileHomeScreen() {
   const patientAvatarMutation = useUpdatePatientAvatar();
   const caregiverAvatarMutation = useUpdateCaregiverAvatar();
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
+  const [isFollowedItemsOpen, setIsFollowedItemsOpen] = useState(false);
   const canChangeAvatar =
     identity.editTarget === "patient" || identity.editTarget === "caregiver";
   const isCaregiver = identity.editTarget === "caregiver" || identity.role === "caregiver";
@@ -386,6 +388,12 @@ export function ProfileHomeScreen() {
             />
             <ProfileEntryRow
               compact
+              icon="Users"
+              title="موارد دنبال‌شده (پزشکان و کانون‌ها)"
+              onPress={() => setIsFollowedItemsOpen(true)}
+            />
+            <ProfileEntryRow
+              compact
               icon="Map"
               title="مسیر درمان من"
               onPress={openMyJourneys}
@@ -431,6 +439,11 @@ export function ProfileHomeScreen() {
         }
         onConfirm={handleAvatarConfirm}
         onClose={() => setIsAvatarPickerOpen(false)}
+      />
+
+      <FollowedItemsSheet
+        visible={isFollowedItemsOpen}
+        onClose={() => setIsFollowedItemsOpen(false)}
       />
     </Screen>
   );

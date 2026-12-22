@@ -19,7 +19,7 @@ import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { Routes } from "@/src/navigation/routes";
+import { navigationRef, Routes } from "@/src/navigation";
 import { haptics } from "@/src/lib/haptics";
 import {
   communityApi,
@@ -485,12 +485,12 @@ export function CommunityFeedScreen() {
           <Pressable
             onPress={() => {
               haptics.selection();
-              navigation.navigate(Routes.Community.MyCommunities);
+              navigationRef.navigate(Routes.Tabs.Profile);
             }}
             style={styles.headerIconButton}
             hitSlop={theme.accessibility.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel="پروفایل و نشان‌شده‌های من"
+            accessibilityLabel="پروفایل حساب کاربری"
           >
             <View style={styles.headerProfileBox}>
               <AppIcon name="User" size={20} color={band.foreground} />

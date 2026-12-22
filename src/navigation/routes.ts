@@ -93,7 +93,6 @@ export const Routes = {
     Detail: "Community.Detail",
     PostDetail: "Community.PostDetail",
     CreatePost: "Community.CreatePost",
-    MyCommunities: "Community.MyCommunities",
     Moderation: "Community.Moderation",
     Notifications: "Community.Notifications",
     Preferences: "Community.Preferences",

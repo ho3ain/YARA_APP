@@ -10,7 +10,6 @@ import { CommunityFeedScreen } from "@/src/features/community/screens/CommunityF
 import { CommunityDetailScreen } from "@/src/features/community/screens/CommunityDetailScreen";
 import { PostDetailScreen } from "@/src/features/community/screens/PostDetailScreen";
 import { CreatePostScreen } from "@/src/features/community/screens/CreatePostScreen";
-import { MyCommunitiesScreen } from "@/src/features/community/screens/MyCommunitiesScreen";
 import { CommunityModerationScreen } from "@/src/features/community/screens/CommunityModerationScreen";
 import { CommunityNotificationsScreen } from "@/src/features/community/screens/CommunityNotificationsScreen";
 import { FeedPreferencesScreen } from "@/src/features/community/screens/FeedPreferencesScreen";
@@ -54,10 +53,6 @@ export function CommunityStackNavigator() {
       <Stack.Screen
         name={Routes.Community.CreatePost}
         component={CreatePostScreen}
-      />
-      <Stack.Screen
-        name={Routes.Community.MyCommunities}
-        component={MyCommunitiesScreen}
       />
       <Stack.Screen
         name={Routes.Community.Moderation}

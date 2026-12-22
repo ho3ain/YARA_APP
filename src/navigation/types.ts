@@ -83,7 +83,6 @@ export type CommunityStackParamList = {
   [Routes.Community.Detail]: { communityId: string };
   [Routes.Community.PostDetail]: { postId: string };
   [Routes.Community.CreatePost]: { communityId: string };
-  [Routes.Community.MyCommunities]: undefined;
   [Routes.Community.Moderation]: { communityId: string };
   [Routes.Community.Notifications]: { communityId: string };
   [Routes.Community.Preferences]: undefined;
