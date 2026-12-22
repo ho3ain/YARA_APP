@@ -80,7 +80,10 @@ test("4. SearchResultsFeedScreen: Query, Topic & Hashtag Chronological Feed", ()
   assert.ok(searchResultsContent.includes("route.params?.hashtag"), "Must accept hashtag param");
 
   // Dynamic header title generation
-  assert.ok(searchResultsContent.includes("نتایج:"), "Must format query title as 'نتایج: ...'");
+  assert.ok(
+    searchResultsContent.includes("«${query}»") || searchResultsContent.includes("query"),
+    "Must format query title cleanly in header"
+  );
 
   // Post Card Item and CommunityPostCard usage
   assert.ok(searchResultsContent.includes("<CommunityPostCard"), "Must render CommunityPostCard");

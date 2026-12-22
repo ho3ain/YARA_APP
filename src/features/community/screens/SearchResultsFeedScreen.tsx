@@ -48,7 +48,7 @@ export function SearchResultsFeedScreen() {
 
   // Compute screen title
   const screenTitle = query
-    ? `نتایج: "${query}"`
+    ? `«${query}»`
     : topicTitle
     ? topicTitle
     : hashtagTitle
