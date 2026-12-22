@@ -120,18 +120,28 @@ export type UserTopicPreferenceType = 'FOLLOW' | 'INTERESTED' | 'NOT_INTERESTED'
 
 export interface TopicItem {
   topic_id: string;
+  code?: string;
+  level?: string;
+  ui_group_key?: string;
+  dimension_type?: string;
   parent_id?: string | null;
   name: string;
+  name_en?: string;
+  english_name?: string;
   slug: string;
   description?: string;
   short_description?: string;
   icon?: string;
   image?: string;
   cover_image?: string;
+  aliases?: string[];
   status: TopicStatus;
   is_featured: boolean;
   show_in_onboarding: boolean;
   show_in_explore: boolean;
+  is_service_linkable?: boolean;
+  is_content_taggable?: boolean;
+  is_commercial_prohibited?: boolean;
   display_order: number;
   safety_level: TopicSafetyLevel;
   subtopics_count: number;
@@ -690,6 +700,18 @@ export const communityApi = {
 
   getTopicTree: () =>
     apiClient.get<TopicItem[]>('/community/topics/tree'),
+
+  getGroupedTopics: () =>
+    apiClient.get<{
+      groups: Array<{
+        key: string;
+        title_fa: string;
+        title_en: string;
+        subtitle_fa: string;
+        domains_count: number;
+        domains: TopicItem[];
+      }>;
+    }>('/community/topics/grouped'),
 
   getTopicDetail: (topicId: string) =>
     apiClient.get<TopicItem>(`/community/topics/${topicId}`),

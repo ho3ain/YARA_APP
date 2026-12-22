@@ -20,6 +20,7 @@ import {
   communityApi,
   type PostType,
 } from "@/src/lib/api/endpoints/community";
+import { TaxonomyExplorerModal } from "@/src/features/community/components/TaxonomyExplorerModal";
 
 export function CreatePostScreen() {
   const theme = useAppTheme();
@@ -30,6 +31,9 @@ export function CreatePostScreen() {
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
+  const [selectedTopic, setSelectedTopic] = useState<{ slug: string; name: string } | null>(null);
+  const [taxonomyModalVisible, setTaxonomyModalVisible] = useState(false);
+  const [hashtagsText, setHashtagsText] = useState("");
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [submitting, setSubmitting] = useState(false);
@@ -73,12 +77,15 @@ export function CreatePostScreen() {
             }
           : undefined;
 
+      const topics = selectedTopic ? [selectedTopic.slug] : [];
+
       await communityApi.createPost("default-community", {
         post_type: postType,
         title: title.trim() || undefined,
         summary: summary.trim() || undefined,
         body: body.trim() || pollQuestion.trim(),
-        specialty: "عمومی و سلامت خانواده",
+        specialty: selectedTopic ? selectedTopic.name : "عمومی و سلامت خانواده",
+        topics: topics.length > 0 ? topics : undefined,
         poll_data: pollData,
       });
 
@@ -148,6 +155,35 @@ export function CreatePostScreen() {
           ))}
         </View>
 
+        {/* ── Official Topic Selection (Axis A) ── */}
+        <View style={styles.topicSelectorWrap}>
+          <AppText variant="labelSm" weight="bold" color="secondary" style={{ marginBottom: 6 }}>
+            حوزه تخصصی سلامت (تاکسونومی رسمی):
+          </AppText>
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setTaxonomyModalVisible(true);
+            }}
+            style={({ pressed }) => [
+              styles.topicPickerBtn,
+              { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+            ]}
+          >
+            <View style={styles.topicPickerLeft}>
+              <AppIcon name="Stethoscope" size={18} color={theme.colors.action.primary} />
+              <AppText
+                variant="bodySm"
+                weight={selectedTopic ? "bold" : "regular"}
+                color={selectedTopic ? "primary" : "tertiary"}
+              >
+                {selectedTopic ? selectedTopic.name : "انتخاب از ۳۰ حوزه سلامت و زیرشاخه‌ها..."}
+              </AppText>
+            </View>
+            <AppIcon name="ChevronDown" size={18} color={theme.colors.text.tertiary} />
+          </Pressable>
+        </View>
+
         {/* Form Fields */}
         {postType === "ARTICLE" && (
           <>
@@ -182,27 +218,29 @@ export function CreatePostScreen() {
               label="صورت سؤال نظرسنجی:"
               value={pollQuestion}
               onChangeText={setPollQuestion}
-              placeholder="پرسش خود را برای اعضای جامعه بنویسید..."
+              placeholder="سؤال بالینی یا نظرخواهی خود را بنویسید..."
             />
 
-            <AppText variant="labelSm" weight="bold" color="secondary" style={{ marginTop: theme.spacing.sm, marginBottom: theme.spacing.xs }}>
+            <AppText variant="labelSm" weight="bold" color="secondary" style={{ marginTop: theme.spacing.sm }}>
               گزینه‌های نظرسنجی:
             </AppText>
-            {pollOptions.map((opt, idx) => (
+
+            {pollOptions.map((opt, i) => (
               <Input
-                key={idx}
-                placeholder={`گزینه ${idx + 1}`}
+                key={i}
+                label={`گزینه ${i + 1}:`}
                 value={opt}
-                onChangeText={(text) => handleUpdatePollOption(idx, text)}
-                containerStyle={{ marginBottom: theme.spacing.xs }}
+                onChangeText={(text) => handleUpdatePollOption(i, text)}
+                placeholder={`عنوان گزینه ${i + 1}...`}
               />
             ))}
 
             {pollOptions.length < 5 && (
               <Button
-                title="+ افزودن گزینه دیگر"
+                label="افزودن گزینه جدید"
                 variant="outline"
                 size="sm"
+                icon="Plus"
                 onPress={handleAddPollOption}
                 style={{ marginTop: theme.spacing.xs }}
               />
@@ -210,45 +248,79 @@ export function CreatePostScreen() {
           </View>
         )}
 
-        <View style={{ marginTop: theme.spacing.lg }}>
-          <Button
-            title="انتشار عمومی در جامعه"
-            variant="primary"
-            size="lg"
-            loading={submitting}
-            onPress={handlePublish}
-            fullWidth
-          />
-        </View>
+        {/* ── Free Hashtags Field (Axis D) ── */}
+        <Input
+          label="هشتگ‌های آزاد مرتبط (اختیاری):"
+          value={hashtagsText}
+          onChangeText={setHashtagsText}
+          placeholder="مثال: #فشار_خون #پیشگیری #تغذیه"
+        />
+
+        <Button
+          label={submitting ? "در حال انتشار..." : "انتشار در جامعه پزشکی یارا"}
+          variant="solid"
+          size="lg"
+          onPress={handlePublish}
+          disabled={submitting}
+          style={{ marginTop: theme.spacing.lg }}
+        />
       </ScrollView>
+
+      {/* ── Taxonomy Explorer Modal for Topic Picker ── */}
+      <TaxonomyExplorerModal
+        visible={taxonomyModalVisible}
+        selectedTag={selectedTopic?.slug || null}
+        onClose={() => setTaxonomyModalVisible(false)}
+        onSelectTopic={(slug, name) => {
+          setSelectedTopic(slug ? { slug, name } : null);
+        }}
+      />
     </Screen>
   );
 }
 
-function makeStyles(theme: AppTheme) {
-  return StyleSheet.create({
+const makeStyles = (theme: AppTheme) =>
+  StyleSheet.create({
     scrollContent: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.md,
-      paddingBottom: 40,
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxl,
     },
     typeSelectorRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       gap: theme.spacing.xs,
       marginBottom: theme.spacing.md,
     },
     typeBtn: {
       flex: 1,
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
-      gap: theme.spacing[4],
+      gap: 6,
       paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.lg,
+      borderRadius: theme.radius.md,
       borderWidth: 1,
+    },
+    topicSelectorWrap: {
+      marginBottom: theme.spacing.md,
+    },
+    topicPickerBtn: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.md,
+    },
+    topicPickerLeft: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      flex: 1,
     },
     pollFormWrap: {
       gap: theme.spacing.xs,
     },
   });
-}
