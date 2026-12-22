@@ -22,13 +22,23 @@ import { Routes } from "@/src/navigation/routes";
 import { haptics } from "@/src/lib/haptics";
 import {
   communityApi,
+  type UnifiedEntityItem,
   type UniversalSearchResponse,
 } from "@/src/lib/api/endpoints/community";
 import { professionalMediaUri } from "@/src/features/professionals/api";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useDoctorFollowStore } from "../state/doctorFollowStore";
 
-type SearchTab = "all" | "posts" | "doctors" | "communities" | "topics";
+export type SearchTab =
+  | "all"
+  | "articles"
+  | "questions"
+  | "experiences"
+  | "doctors"
+  | "allied_health"
+  | "communities"
+  | "topics"
+  | "services";
 
 // ── Curated Popular Search Presets ────────────────────────────────────
 const POPULAR_SEARCH_PRESETS = [
@@ -56,11 +66,11 @@ export function CommunitySearchScreen() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([
     "فشار خون بالا",
-    "کبد چرب",
+    "کبد چرب گرید ۲",
     "دیابت نوع ۲",
   ]);
 
-  // Execute Universal Search with Instagram-like Fuzzy Fallback
+  // Execute Universal Search
   const executeSearch = useCallback(
     async (q: string, tab: SearchTab = activeTab) => {
       const trimmed = q.trim();
@@ -75,106 +85,15 @@ export function CommunitySearchScreen() {
       try {
         const res = await communityApi.searchUniversal({
           q: trimmed,
-          type: tab === "all" ? undefined : tab,
+          type: tab === "all" ? undefined : (tab as any),
           limit: 30,
         });
 
         if (res?.data) {
           setResults(res.data);
-        } else {
-          // Robust Fallback response
-          setResults({
-            query: trimmed,
-            normalized_query: trimmed,
-            intent: {
-              intent: "GENERAL_DISCOVERY",
-              intent_label_fa: "کاوش جامع سلامت یارا",
-              confidence: 0.85,
-            },
-            facets: {
-              total: 6,
-              posts: 3,
-              doctors: 2,
-              communities: 1,
-              topics: 1,
-              hashtags: 1,
-            },
-            posts: [
-              {
-                post_id: "sr-1",
-                title: `راهنمای جامع بالینی: مدیریت و کنترل ${trimmed}`,
-                summary: `یافته‌های علمی و گایدلاین‌های بالینی مصوب در خصوص مراقبت و پیشگیری از عوارض ${trimmed}.`,
-                body: `پایش منظم فاکتورهای خونی، اصلاح سبک زندگی، تغذیه مناسب و مصرف به‌موقع داروها کلیدهای اصلی مدیریت پایدار ${trimmed} هستند.`,
-                author_user_id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e00",
-                author_name: "دکتر سارا احمدی",
-                author_specialty: "فوق تخصص قلب و عروق",
-                author_is_verified: true,
-                author_avatar_url: null,
-                published_at: new Date().toISOString(),
-                topics: ["سلامت_قلب", "پیشگیری"],
-                likes_count: 142,
-                comments_count: 28,
-                scientific_review_attributed: true,
-                is_current_version_peer_reviewed: true,
-                post_type: "ARTICLE",
-                matched_fields: ["عنوان", "چکیده"],
-                score: 9.5,
-              },
-            ],
-            doctors: [
-              {
-                id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e00",
-                display_name: "دکتر سارا احمدی",
-                headline: "بیمارستان قلب تهران • عضو هیئت علمی",
-                specialties: ["فوق تخصص قلب و عروق", "آنژیوپلاستی"],
-                avatar_url: null,
-                rating: 4.9,
-                about: `فوق تخصص قلب و عروق با تمرکز بالینی بر درمان ${trimmed}.`,
-                followers_count: 1420,
-                consultation_available: true,
-                score: 9.0,
-              },
-            ],
-            communities: [
-              {
-                community_id: "comm-1",
-                name: `جامعه سلامت و خودپایشی ${trimmed}`,
-                slug: "health-community",
-                description: `فضای تبادل نظر، آموزش‌های تخصصی و پاسخ پزشکان پیرامون ${trimmed}.`,
-                category_name: "سلامت مزمن",
-                avatar_url: null,
-                member_count: 1840,
-                post_count: 125,
-                score: 8.5,
-              },
-            ],
-            topics: [
-              {
-                topic_id: "top-1",
-                code: "H05",
-                slug: "cardiology",
-                name_fa: `حوزه تخصصی ${trimmed}`,
-                name_en: "Cardiovascular Health",
-                domain_code: "H05",
-                post_count: 340,
-                score: 9.0,
-              },
-            ],
-            hashtags: [
-              { hashtag_id: "h-1", slug: "سلامت", display_name: `#${trimmed}`, posts_count: 512 },
-            ],
-            related_clinical_topics: [
-              {
-                concept: "پایش آزمایشگاهی",
-                relation_type: "DIAGNOSTIC_TEST",
-                label_fa: "آزمایش مرتبط: پنل جامع چکاپ",
-                domain_code: "H05",
-              },
-            ],
-          });
         }
-      } catch {
-        // Retain fallback
+      } catch (err) {
+        console.warn("[CommunitySearchScreen] Search request failed:", err);
       } finally {
         setLoading(false);
       }
@@ -182,42 +101,29 @@ export function CommunitySearchScreen() {
     [activeTab]
   );
 
-  // Debounced search trigger
+  // Debounced search trigger on query typing
   useEffect(() => {
+    if (!query.trim()) {
+      setResults(null);
+      setSuggestions([]);
+      return;
+    }
+
     const timer = setTimeout(() => {
-      if (query.trim()) {
-        executeSearch(query, activeTab);
-      } else {
-        setResults(null);
-        setLoading(false);
-      }
+      executeSearch(query, activeTab);
     }, 280);
 
     return () => clearTimeout(timer);
   }, [query, activeTab, executeSearch]);
 
-  // Fetch Suggestions as user types
-  useEffect(() => {
-    if (query.trim().length >= 2) {
-      communityApi
-        .getSearchSuggestions(query.trim())
-        .then((res) => {
-          if (res?.data && res.data.length > 0) {
-            setSuggestions(res.data);
-          }
-        })
-        .catch(() => {});
-    } else {
-      setSuggestions([]);
-    }
-  }, [query]);
-
   const handleSelectSearchTerm = (term: string) => {
     haptics.selection();
     setQuery(term);
-    setRecentSearches((prev) =>
-      Array.from(new Set([term, ...prev])).slice(0, 8)
-    );
+    setSuggestions([]);
+    if (!recentSearches.includes(term)) {
+      setRecentSearches((prev) => [term, ...prev.slice(0, 7)]);
+    }
+    executeSearch(term, activeTab);
   };
 
   const handleRemoveRecentSearch = (term: string) => {
@@ -262,17 +168,19 @@ export function CommunitySearchScreen() {
   const facets = results?.facets || {
     total: 0,
     posts: 0,
+    articles: 0,
+    questions: 0,
+    experiences: 0,
+    expert_answers: 0,
+    polls: 0,
     doctors: 0,
+    allied_health: 0,
     communities: 0,
     topics: 0,
     hashtags: 0,
+    services: 0,
+    medication_guides: 0,
   };
-
-  const hasAnyResults =
-    (results?.posts && results.posts.length > 0) ||
-    (results?.doctors && results.doctors.length > 0) ||
-    (results?.communities && results.communities.length > 0) ||
-    (results?.topics && results.topics.length > 0);
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
@@ -291,7 +199,7 @@ export function CommunitySearchScreen() {
             autoFocus
             value={query}
             onChangeText={setQuery}
-            placeholder="جستجوی بیماری، دارو، پزشک، مقاله یا تخصص..."
+            placeholder="جستجوی بیماری، علائم، دارو، پزشک یا خدمت..."
             placeholderTextColor={theme.colors.text.tertiary}
             style={styles.textInput}
             textAlign="right"
@@ -346,7 +254,7 @@ export function CommunitySearchScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Simple Vertical List of Recent Searches (No header title) ── */}
+          {/* Simple Vertical List of Recent Searches */}
           {recentSearches.length > 0 && (
             <View style={styles.recentListWrap}>
               {recentSearches.map((term, idx) => (
@@ -408,7 +316,7 @@ export function CommunitySearchScreen() {
             </View>
           </View>
 
-          {/* Quick 30 Taxonomy Explorer Banner */}
+          {/* Quick Taxonomy Explorer Banner */}
           <Pressable
             onPress={() => {
               haptics.selection();
@@ -449,9 +357,13 @@ export function CommunitySearchScreen() {
             >
               {[
                 { key: "all" as SearchTab, label: "همه نتایج", count: facets.total },
-                { key: "posts" as SearchTab, label: "مقالات و توصیه‌ها", count: facets.posts },
-                { key: "doctors" as SearchTab, label: "پزشکان متخصص", count: facets.doctors },
-                { key: "communities" as SearchTab, label: "جوامع سلامت", count: facets.communities },
+                { key: "articles" as SearchTab, label: "مقالات بالینی", count: facets.articles || facets.posts },
+                { key: "questions" as SearchTab, label: "پرسش و پاسخ", count: (facets.questions || 0) + (facets.expert_answers || 0) },
+                { key: "experiences" as SearchTab, label: "تجربیات بیماران", count: facets.experiences || 0 },
+                { key: "doctors" as SearchTab, label: "پزشکان", count: facets.doctors },
+                { key: "allied_health" as SearchTab, label: "کارشناسان سلامت", count: facets.allied_health || 0 },
+                { key: "communities" as SearchTab, label: "جوامع و کانون‌ها", count: facets.communities },
+                { key: "services" as SearchTab, label: "خدمات و داروها", count: (facets.services || 0) + (facets.medication_guides || 0) },
                 { key: "topics" as SearchTab, label: "موضوعات", count: facets.topics },
               ].map((tab) => {
                 const isActive = activeTab === tab.key;
@@ -501,27 +413,105 @@ export function CommunitySearchScreen() {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
+              {/* Medical Safety Disclaimer Alert */}
+              {(results?.safety_disclaimer || results?.intent?.clinical_safety_notice) && (
+                <View style={styles.safetyDisclaimerCard}>
+                  <AppIcon name="AlertCircle" size={18} color="#D97706" />
+                  <AppText variant="captionSm" weight="medium" style={styles.safetyDisclaimerText}>
+                    {results.safety_disclaimer || results.intent?.clinical_safety_notice}
+                  </AppText>
+                </View>
+              )}
+
+              {/* Disambiguation Bar */}
+              {results?.intent?.is_disambiguation_required && results.intent.alternative_intents && (
+                <View style={styles.disambiguationCard}>
+                  <AppText variant="captionMd" weight="bold" color="primary">
+                    عبارت چندمعنایی؛ مایل به کاوش در کدام بخش هستید؟
+                  </AppText>
+                  <View style={styles.disambiguationChipsRow}>
+                    {results.intent.alternative_intents.map((alt, idx) => (
+                      <Pressable
+                        key={idx}
+                        onPress={() => handleSelectSearchTerm(`${query} ${alt.label_fa}`)}
+                        style={styles.disambiguationChip}
+                      >
+                        <AppText variant="captionSm" weight="bold" color="action">
+                          {alt.label_fa}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* Semantic Concept Clusters */}
+              {results?.semantic_clusters && results.semantic_clusters.length > 0 && (
+                <View style={styles.semanticClustersBlock}>
+                  <View style={styles.semanticClusterHeader}>
+                    <AppIcon name="Sparkles" size={16} color={theme.colors.action.primary} />
+                    <AppText variant="labelMd" weight="bold" color="primary">
+                      ارزیابی تشخیصی و موضوعات آموزشی مرتبط
+                    </AppText>
+                  </View>
+
+                  {results.semantic_clusters.map((cluster) => (
+                    <View key={cluster.cluster_id} style={styles.semanticClusterCard}>
+                      <AppText variant="bodySm" weight="bold" color="primary">
+                        {cluster.title_fa}
+                      </AppText>
+                      <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                        {cluster.description_fa}
+                      </AppText>
+
+                      <View style={styles.differentialChipsRow}>
+                        {cluster.differential_topics.map((dt, i) => (
+                          <Pressable
+                            key={i}
+                            onPress={() => handleSelectSearchTerm(dt)}
+                            style={styles.differentialChip}
+                          >
+                            <AppText variant="captionSm" color="primary">
+                              {dt}
+                            </AppText>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Fallback Discovery Notice (When no direct exact matches) */}
+              {results?.is_fallback_discovery && (
+                <View style={styles.discoveryFallbackNotice}>
+                  <AppIcon name="Info" size={18} color={theme.colors.action.primary} />
+                  <AppText variant="bodySm" color="secondary" style={styles.discoveryFallbackText}>
+                    نتیجه مستقیمی برای این عبارت یافت نشد. محتواهای پیشنهادی و موضوعات پربازدید مرتبط را در ادامه مشاهده کنید:
+                  </AppText>
+                </View>
+              )}
+
               {/* 1. Clinical Posts & Articles */}
-              {(activeTab === "all" || activeTab === "posts") && results?.posts && results.posts.length > 0 && (
+              {(activeTab === "all" || activeTab === "articles") && results?.articles && results.articles.length > 0 && (
                 <View style={styles.facetSection}>
                   <View style={styles.facetSectionHeader}>
                     <AppText variant="labelMd" weight="bold" color="primary">
-                      مقالات و مشاوره‌های بالینی ({toPersianDigits(results.posts.length)})
+                      مقالات و پژوهش‌های بالینی ({toPersianDigits(results.articles.length)})
                     </AppText>
                   </View>
 
                   <View style={styles.cardsList}>
-                    {results.posts.map((post) => (
+                    {results.articles.map((item) => (
                       <Pressable
-                        key={post.post_id}
-                        onPress={() => handleSelectArticle(post.post_id)}
+                        key={item.id}
+                        onPress={() => handleSelectArticle(item.id)}
                         style={({ pressed }) => [
                           styles.postCard,
                           { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                         ]}
                       >
-                        {/* Peer Review Badge */}
-                        {post.is_current_version_peer_reviewed && (
+                        {item.is_current_version_peer_reviewed && (
                           <View style={styles.peerReviewBadge}>
                             <AppIcon name="ShieldCheck" size={13} color="#059669" />
                             <AppText variant="captionSm" weight="bold" style={{ color: "#059669" }}>
@@ -531,30 +521,29 @@ export function CommunitySearchScreen() {
                         )}
 
                         <AppText variant="bodyMd" weight="bold" color="primary" style={styles.postTitle}>
-                          {post.title}
+                          {item.title}
                         </AppText>
 
                         <AppText variant="captionMd" color="secondary" numberOfLines={2} style={styles.postSummary}>
-                          {post.summary || post.body}
+                          {item.snippet || item.body}
                         </AppText>
 
-                        {/* Author & Metrics Row */}
                         <View style={styles.postFooterRow}>
                           <View style={styles.authorRowLeft}>
                             <AppIcon name="UserCheck" size={14} color={theme.colors.action.primary} />
                             <AppText variant="captionSm" weight="bold" color="primary">
-                              {post.author_name}
+                              {item.author?.name}
                             </AppText>
-                            {post.author_specialty ? (
+                            {item.author?.specialty_title ? (
                               <AppText variant="captionSm" color="tertiary">
-                                • {post.author_specialty}
+                                • {item.author.specialty_title}
                               </AppText>
                             ) : null}
                           </View>
 
                           <View style={styles.metricsRowRight}>
                             <AppText variant="captionSm" color="tertiary">
-                              {toPersianDigits(post.likes_count)} پسند
+                              {toPersianDigits(item.metrics?.likes_count || 0)} پسند
                             </AppText>
                           </View>
                         </View>
@@ -564,12 +553,80 @@ export function CommunitySearchScreen() {
                 </View>
               )}
 
-              {/* 2. Verified Healthcare Professionals */}
+              {/* 2. Questions & Expert Answers */}
+              {(activeTab === "all" || activeTab === "questions") && results?.expert_answers && results.expert_answers.length > 0 && (
+                <View style={styles.facetSection}>
+                  <View style={styles.facetSectionHeader}>
+                    <AppText variant="labelMd" weight="bold" color="primary">
+                      پاسخ‌های تاییدشده پزشکان ({toPersianDigits(results.expert_answers.length)})
+                    </AppText>
+                  </View>
+
+                  <View style={styles.cardsList}>
+                    {results.expert_answers.map((item) => (
+                      <View key={item.id} style={styles.expertAnswerCard}>
+                        <View style={styles.expertBadge}>
+                          <AppIcon name="Award" size={14} color="#D97706" />
+                          <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
+                            پاسخ پزشک متخصص
+                          </AppText>
+                        </View>
+                        <AppText variant="bodySm" weight="bold" color="primary" style={{ marginTop: 4 }}>
+                          {item.title}
+                        </AppText>
+                        <AppText variant="captionMd" color="secondary" style={{ marginTop: 4 }}>
+                          {item.snippet}
+                        </AppText>
+                        <View style={styles.postFooterRow}>
+                          <AppText variant="captionSm" weight="bold" color="action">
+                            {item.author?.name} ({item.author?.specialty_title})
+                          </AppText>
+                          <AppText variant="captionSm" color="tertiary">
+                            شماره نظام: {toPersianDigits(item.author?.medical_license_number || "")}
+                          </AppText>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* 3. Patient Experiences */}
+              {(activeTab === "all" || activeTab === "experiences") && results?.experiences && results.experiences.length > 0 && (
+                <View style={styles.facetSection}>
+                  <View style={styles.facetSectionHeader}>
+                    <AppText variant="labelMd" weight="bold" color="primary">
+                      تجربیات زیسته بیماران ({toPersianDigits(results.experiences.length)})
+                    </AppText>
+                  </View>
+
+                  <View style={styles.cardsList}>
+                    {results.experiences.map((item) => (
+                      <View key={item.id} style={styles.experienceCard}>
+                        <View style={styles.expBadge}>
+                          <AppIcon name="Heart" size={13} color="#E11D48" />
+                          <AppText variant="captionSm" weight="bold" style={{ color: "#E11D48" }}>
+                            تجربه بیمار (غیرتشخیصی)
+                          </AppText>
+                        </View>
+                        <AppText variant="bodySm" weight="bold" color="primary" style={{ marginTop: 4 }}>
+                          {item.title}
+                        </AppText>
+                        <AppText variant="captionSm" color="secondary" numberOfLines={3} style={{ marginTop: 4 }}>
+                          {item.snippet || item.body}
+                        </AppText>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* 4. Doctors */}
               {(activeTab === "all" || activeTab === "doctors") && results?.doctors && results.doctors.length > 0 && (
                 <View style={styles.facetSection}>
                   <View style={styles.facetSectionHeader}>
                     <AppText variant="labelMd" weight="bold" color="primary">
-                      پزشکان و متخصصان ({toPersianDigits(results.doctors.length)})
+                      پزشکان متخصص ({toPersianDigits(results.doctors.length)})
                     </AppText>
                   </View>
 
@@ -585,12 +642,102 @@ export function CommunitySearchScreen() {
                 </View>
               )}
 
-              {/* 3. Health Communities */}
+              {/* 5. Allied Health Professionals */}
+              {(activeTab === "all" || activeTab === "allied_health") && results?.allied_health && results.allied_health.length > 0 && (
+                <View style={styles.facetSection}>
+                  <View style={styles.facetSectionHeader}>
+                    <AppText variant="labelMd" weight="bold" color="primary">
+                      کارشناسان تغذیه و فیزیوتراپی ({toPersianDigits(results.allied_health.length)})
+                    </AppText>
+                  </View>
+
+                  <View style={styles.cardsList}>
+                    {results.allied_health.map((item) => (
+                      <View key={item.id} style={styles.alliedHealthCard}>
+                        <View style={styles.alliedHeaderRow}>
+                          <AppIcon name="Activity" size={18} color={theme.colors.action.primary} />
+                          <AppText variant="bodySm" weight="bold" color="primary">
+                            {item.title}
+                          </AppText>
+                        </View>
+                        <AppText variant="captionSm" color="secondary" style={{ marginTop: 4 }}>
+                          {item.snippet}
+                        </AppText>
+                        <View style={styles.postFooterRow}>
+                          <AppText variant="captionSm" color="tertiary">
+                            شماره نظام: {toPersianDigits(item.author?.medical_license_number || "")}
+                          </AppText>
+                          <AppText variant="captionSm" color="action" weight="bold">
+                            مشاوره آنلاین فعال
+                          </AppText>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* 6. Healthcare Services & Medication Guides */}
+              {(activeTab === "all" || activeTab === "services") && (
+                <View style={styles.facetSection}>
+                  {results?.services && results.services.length > 0 && (
+                    <>
+                      <View style={styles.facetSectionHeader}>
+                        <AppText variant="labelMd" weight="bold" color="primary">
+                          خدمات بالینی و نمونه‌گیری ({toPersianDigits(results.services.length)})
+                        </AppText>
+                      </View>
+                      <View style={styles.cardsList}>
+                        {results.services.map((srv) => (
+                          <View key={srv.id} style={styles.serviceCard}>
+                            <View style={styles.serviceTopRow}>
+                              <AppIcon name="CheckCircle" size={16} color={theme.colors.action.primary} />
+                              <AppText variant="bodySm" weight="bold" color="primary">
+                                {srv.title}
+                              </AppText>
+                            </View>
+                            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                              {srv.snippet}
+                            </AppText>
+                          </View>
+                        ))}
+                      </View>
+                    </>
+                  )}
+
+                  {results?.medication_guides && results.medication_guides.length > 0 && (
+                    <>
+                      <View style={[styles.facetSectionHeader, { marginTop: 12 }]}>
+                        <AppText variant="labelMd" weight="bold" color="primary">
+                          راهنماهای دارویی و فارماکولوژی ({toPersianDigits(results.medication_guides.length)})
+                        </AppText>
+                      </View>
+                      <View style={styles.cardsList}>
+                        {results.medication_guides.map((med) => (
+                          <View key={med.id} style={styles.medicationCard}>
+                            <View style={styles.serviceTopRow}>
+                              <AppIcon name="FileText" size={16} color="#059669" />
+                              <AppText variant="bodySm" weight="bold" color="primary">
+                                {med.title}
+                              </AppText>
+                            </View>
+                            <AppText variant="captionSm" color="secondary" style={{ marginTop: 2 }}>
+                              {med.snippet}
+                            </AppText>
+                          </View>
+                        ))}
+                      </View>
+                    </>
+                  )}
+                </View>
+              )}
+
+              {/* 7. Communities */}
               {(activeTab === "all" || activeTab === "communities") && results?.communities && results.communities.length > 0 && (
                 <View style={styles.facetSection}>
                   <View style={styles.facetSectionHeader}>
                     <AppText variant="labelMd" weight="bold" color="primary">
-                      جوامع و گروه‌های تخصصی ({toPersianDigits(results.communities.length)})
+                      جوامع و کانون‌ها ({toPersianDigits(results.communities.length)})
                     </AppText>
                   </View>
 
@@ -625,7 +772,7 @@ export function CommunitySearchScreen() {
                 </View>
               )}
 
-              {/* 4. Taxonomy Topics */}
+              {/* 8. Taxonomy Topics */}
               {(activeTab === "all" || activeTab === "topics") && results?.topics && results.topics.length > 0 && (
                 <View style={styles.facetSection}>
                   <View style={styles.facetSectionHeader}>
@@ -658,6 +805,37 @@ export function CommunitySearchScreen() {
                           {toPersianDigits(topic.post_count)} مطلب بالینی
                         </AppText>
                       </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* 9. Discovery Recommendations when fallback */}
+              {results?.is_fallback_discovery && results.discovery_recommendations && results.discovery_recommendations.length > 0 && (
+                <View style={styles.facetSection}>
+                  <View style={styles.facetSectionHeader}>
+                    <AppText variant="labelMd" weight="bold" color="primary">
+                      محتوای پیشنهادی و پربازدید جامعه سلامت
+                    </AppText>
+                  </View>
+                  <View style={styles.cardsList}>
+                    {results.discovery_recommendations.map((item) => (
+                      <View key={item.id} style={styles.postCard}>
+                        <AppText variant="bodyMd" weight="bold" color="primary">
+                          {item.title}
+                        </AppText>
+                        <AppText variant="captionMd" color="secondary" numberOfLines={2} style={{ marginTop: 4 }}>
+                          {item.snippet}
+                        </AppText>
+                        <View style={styles.postFooterRow}>
+                          <AppText variant="captionSm" weight="bold" color="action">
+                            {item.author?.name}
+                          </AppText>
+                          <AppText variant="captionSm" color="tertiary">
+                            {toPersianDigits(item.metrics?.likes_count || 0)} پسند
+                          </AppText>
+                        </View>
+                      </View>
                     ))}
                   </View>
                 </View>
@@ -721,179 +899,162 @@ function DoctorSearchCard({
             </AppText>
           )}
         </View>
-
-        {/* Follow Doctor Button */}
-        <Pressable
-          onPress={() => {
-            haptics.selection();
-            toggleFollow(doctor.id);
-          }}
-          style={[styles.followBtn, following && styles.followBtnActive]}
-        >
-          <AppText
-            variant="captionSm"
-            weight="bold"
-            style={{ color: following ? theme.colors.text.secondary : "#FFFFFF" }}
-          >
-            {following ? "دنبال‌شده" : "+ دنبال‌کردن"}
-          </AppText>
-        </Pressable>
       </View>
 
-      {doctor.about ? (
-        <AppText variant="captionSm" color="tertiary" numberOfLines={2} style={styles.doctorAbout}>
-          {doctor.about}
-        </AppText>
-      ) : null}
+      <View style={styles.doctorCardBottom}>
+        <Button
+          title={following ? "دنبال می‌کنید" : "دنبال کردن"}
+          variant={following ? "secondary" : "primary"}
+          size="sm"
+          onPress={() => toggleFollow(doctor.id)}
+          style={{ flex: 1, marginLeft: 8 }}
+        />
+        <Button
+          title="مشاهده پروفایل و نوبت"
+          variant="outline"
+          size="sm"
+          onPress={onPress}
+          style={{ flex: 1.2 }}
+        />
+      </View>
     </Pressable>
   );
 }
 
-const makeStyles = (theme: AppTheme) =>
-  StyleSheet.create({
+// ── Stylesheet ─────────────────────────────────────────────────────────
+function makeStyles(theme: AppTheme) {
+  return StyleSheet.create({
     searchBarBox: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-      zIndex: 10,
+      borderBottomColor: theme.colors.border.subtle,
     },
     searchInputRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      backgroundColor: theme.colors.background.subtle,
-      borderRadius: theme.radius.md,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      gap: theme.spacing.xs,
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
     },
     textInput: {
       flex: 1,
+      marginRight: 8,
+      marginLeft: 8,
       fontSize: 14,
       color: theme.colors.text.primary,
-      paddingVertical: theme.spacing.xs,
-      textAlign: "right",
     },
     suggestionsDropdown: {
+      marginTop: 8,
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
-      marginTop: theme.spacing.xs,
+      borderRadius: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderColor: theme.colors.border.subtle,
       overflow: "hidden",
     },
     suggestionRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.subtle,
     },
     suggestionText: {
       flex: 1,
-      textAlign: "right",
-      marginHorizontal: theme.spacing.xs,
+      marginRight: 8,
     },
     homeScrollContent: {
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
-      gap: theme.spacing.lg,
+      padding: 16,
+      paddingBottom: 40,
     },
     recentListWrap: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      overflow: "hidden",
+      marginBottom: 20,
     },
     recentListRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      paddingVertical: 9,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.subtle,
     },
     recentListMain: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
       flex: 1,
     },
     recentListText: {
-      flex: 1,
-      textAlign: "right",
+      marginRight: 10,
     },
     recentListRemoveBtn: {
-      padding: 6,
+      padding: 4,
     },
     sectionBlock: {
-      gap: theme.spacing.sm,
+      marginBottom: 24,
     },
     sectionHeaderRow: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
       alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 12,
     },
     sectionHeaderTitle: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 6,
     },
     popularGrid: {
-      gap: theme.spacing.xs,
+      gap: 8,
     },
     popularCard: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
       alignItems: "center",
+      justifyContent: "space-between",
       backgroundColor: theme.colors.background.surface,
+      borderRadius: 12,
+      padding: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      borderRadius: theme.radius.md,
-      padding: theme.spacing.sm,
+      borderColor: theme.colors.border.subtle,
     },
     popularCardLeft: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.xs,
+      gap: 10,
       flex: 1,
     },
     popularIconWrap: {
       width: 28,
       height: 28,
       borderRadius: 14,
-      backgroundColor: theme.colors.action.primarySoft,
-      justifyContent: "center",
+      backgroundColor: theme.colors.background.sunken,
       alignItems: "center",
+      justifyContent: "center",
     },
     taxonomyExplorerBanner: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
       alignItems: "center",
+      justifyContent: "space-between",
       backgroundColor: theme.colors.background.surface,
+      borderRadius: 16,
+      padding: 14,
       borderWidth: 1,
       borderColor: theme.colors.action.primary,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
     },
     taxonomyBannerLeft: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.md,
-      flex: 1,
+      gap: 12,
     },
     taxonomyBannerIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 42,
+      height: 42,
+      borderRadius: 21,
       backgroundColor: theme.colors.action.primary,
-      justifyContent: "center",
       alignItems: "center",
+      justifyContent: "center",
     },
     resultsContainer: {
       flex: 1,
@@ -901,28 +1062,24 @@ const makeStyles = (theme: AppTheme) =>
     tabsHeaderWrap: {
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
+      borderBottomColor: theme.colors.border.subtle,
     },
     tabsScrollContent: {
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.xs,
-      flexDirection: "row-reverse",
-      gap: theme.spacing.xs,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 8,
     },
     tabPill: {
       flexDirection: "row-reverse",
       alignItems: "center",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+      backgroundColor: theme.colors.background.sunken,
       gap: 6,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.background.subtle,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
     tabPillActive: {
       backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
     },
     tabLabel: {
       color: theme.colors.text.secondary,
@@ -931,71 +1088,144 @@ const makeStyles = (theme: AppTheme) =>
       color: "#FFFFFF",
     },
     tabBadge: {
+      backgroundColor: theme.colors.background.surface,
       paddingHorizontal: 6,
       paddingVertical: 1,
-      borderRadius: theme.radius.full,
-      backgroundColor: "rgba(0,0,0,0.06)",
+      borderRadius: 10,
     },
     tabBadgeActive: {
       backgroundColor: "rgba(255,255,255,0.25)",
     },
     tabBadgeText: {
-      color: theme.colors.text.secondary,
-      fontSize: 11,
+      color: theme.colors.text.tertiary,
     },
     tabBadgeTextActive: {
       color: "#FFFFFF",
-      fontSize: 11,
     },
     resultsScrollContent: {
-      padding: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
-      gap: theme.spacing.lg,
+      padding: 16,
+      paddingBottom: 40,
+      gap: 16,
+    },
+    safetyDisclaimerCard: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      backgroundColor: "#FEF3C7",
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+      borderWidth: 1,
+      borderColor: "#FCD34D",
+    },
+    safetyDisclaimerText: {
+      flex: 1,
+      color: "#92400E",
+      lineHeight: 18,
+    },
+    disambiguationCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      gap: 8,
+    },
+    disambiguationChipsRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: 6,
+    },
+    disambiguationChip: {
+      backgroundColor: theme.colors.background.sunken,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.action.primary,
+    },
+    semanticClustersBlock: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      gap: 8,
+    },
+    semanticClusterHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    semanticClusterCard: {
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 8,
+      padding: 10,
+      marginTop: 4,
+    },
+    differentialChipsRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: 6,
+      marginTop: 8,
+    },
+    differentialChip: {
+      backgroundColor: theme.colors.background.surface,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    discoveryFallbackNotice: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: 10,
+      padding: 12,
+      gap: 8,
+    },
+    discoveryFallbackText: {
+      flex: 1,
+      lineHeight: 18,
     },
     facetSection: {
-      gap: theme.spacing.sm,
+      gap: 8,
     },
     facetSectionHeader: {
-      flexDirection: "row-reverse",
+      marginBottom: 4,
     },
     cardsList: {
-      gap: theme.spacing.md,
+      gap: 8,
     },
     postCard: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: 12,
+      padding: 14,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
+      borderColor: theme.colors.border.subtle,
+      gap: 6,
     },
     peerReviewBadge: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-      backgroundColor: "#D1FAE5",
-      alignSelf: "flex-end",
+      alignSelf: "flex-start",
+      backgroundColor: "#ECFDF5",
       paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: theme.radius.full,
-      marginBottom: 2,
+      borderRadius: 6,
     },
     postTitle: {
-      textAlign: "right",
       lineHeight: 22,
     },
     postSummary: {
-      textAlign: "right",
       lineHeight: 18,
     },
     postFooterRow: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
       alignItems: "center",
-      marginTop: theme.spacing.xs,
-      paddingTop: theme.spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
+      justifyContent: "space-between",
+      marginTop: 6,
     },
     authorRowLeft: {
       flexDirection: "row-reverse",
@@ -1004,27 +1234,83 @@ const makeStyles = (theme: AppTheme) =>
     },
     metricsRowRight: {
       flexDirection: "row-reverse",
+      alignItems: "center",
+    },
+    expertAnswerCard: {
+      backgroundColor: "#FFFBEB",
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: "#FDE68A",
+    },
+    expertBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    experienceCard: {
+      backgroundColor: "#FFF1F2",
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: "#FECDD3",
+    },
+    expBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    alliedHealthCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    alliedHeaderRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    serviceCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    serviceTopRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    medicationCard: {
+      backgroundColor: "#F0FDF4",
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: "#BBF7D0",
     },
     doctorCard: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: 12,
+      padding: 14,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
+      borderColor: theme.colors.border.subtle,
+      gap: 12,
     },
     doctorCardTop: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      gap: 12,
     },
     avatarCircle: {
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: theme.colors.background.subtle,
-      justifyContent: "center",
+      backgroundColor: theme.colors.background.sunken,
       alignItems: "center",
+      justifyContent: "center",
       overflow: "hidden",
     },
     avatarImg: {
@@ -1033,63 +1319,50 @@ const makeStyles = (theme: AppTheme) =>
     },
     doctorInfoWrap: {
       flex: 1,
-      alignItems: "flex-end",
+      gap: 2,
     },
     docNameRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
+      gap: 6,
     },
-    followBtn: {
-      backgroundColor: theme.colors.action.primary,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: theme.radius.full,
-    },
-    followBtnActive: {
-      backgroundColor: theme.colors.background.subtle,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    doctorAbout: {
-      textAlign: "right",
-      lineHeight: 18,
-      marginTop: 2,
+    doctorCardBottom: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
     },
     commCard: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
+      borderRadius: 12,
+      padding: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
+      borderColor: theme.colors.border.subtle,
+      gap: 10,
     },
     commIconCircle: {
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: theme.colors.action.primarySoft,
-      justifyContent: "center",
+      backgroundColor: theme.colors.background.sunken,
       alignItems: "center",
+      justifyContent: "center",
     },
     commTextWrap: {
       flex: 1,
-      alignItems: "flex-end",
     },
     topicsGrid: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: theme.spacing.sm,
+      gap: 8,
     },
     topicResultCard: {
       width: "48%",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.md,
+      borderRadius: 12,
+      padding: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: theme.spacing.sm,
+      borderColor: theme.colors.border.subtle,
     },
   });
+}

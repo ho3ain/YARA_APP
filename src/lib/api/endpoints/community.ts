@@ -389,10 +389,65 @@ export interface ProviderFollow {
 export interface UniversalSearchFacets {
   total: number;
   posts: number;
+  articles?: number;
+  questions?: number;
+  experiences?: number;
+  expert_answers?: number;
+  polls?: number;
   doctors: number;
+  allied_health?: number;
   communities: number;
   topics: number;
   hashtags: number;
+  services?: number;
+  medication_guides?: number;
+}
+
+export interface UnifiedEntityItem {
+  id: string;
+  entityType:
+    | 'article'
+    | 'post'
+    | 'question'
+    | 'expert_answer'
+    | 'patient_experience'
+    | 'poll'
+    | 'doctor'
+    | 'allied_health'
+    | 'community'
+    | 'topic'
+    | 'hashtag'
+    | 'service'
+    | 'medication_guide';
+  title: string;
+  snippet?: string;
+  body?: string;
+  author?: {
+    name: string;
+    avatar_url?: string | null;
+    role?: string;
+    is_verified_doctor?: boolean;
+    medical_license_number?: string;
+    specialty_title?: string;
+    headline?: string;
+  };
+  metrics?: {
+    views?: number;
+    likes_count?: number;
+    comments_count?: number;
+    votes_count?: number;
+    scientific_score?: number;
+    rating?: number;
+    member_count?: number;
+    post_count?: number;
+  };
+  specialties?: string[];
+  topics?: string[];
+  matched_fields?: string[];
+  scientific_review_attributed?: boolean;
+  is_current_version_peer_reviewed?: boolean;
+  published_at?: string;
+  score?: number;
 }
 
 export interface UniversalSearchResponse {
@@ -402,9 +457,23 @@ export interface UniversalSearchResponse {
     intent: string;
     intent_label_fa: string;
     confidence: number;
-    suggested_tab?: 'all' | 'posts' | 'doctors' | 'communities' | 'topics';
+    suggested_tab?:
+      | 'all'
+      | 'posts'
+      | 'articles'
+      | 'questions'
+      | 'experiences'
+      | 'doctors'
+      | 'allied_health'
+      | 'communities'
+      | 'topics'
+      | 'services';
+    is_disambiguation_required?: boolean;
+    alternative_intents?: Array<{ intent: string; label_fa: string; confidence: number }>;
+    clinical_safety_notice?: string;
   };
   facets: UniversalSearchFacets;
+  results?: UnifiedEntityItem[];
   posts: Array<{
     post_id: string;
     title: string;
@@ -425,6 +494,11 @@ export interface UniversalSearchResponse {
     matched_fields?: string[];
     score?: number;
   }>;
+  articles?: UnifiedEntityItem[];
+  questions?: UnifiedEntityItem[];
+  experiences?: UnifiedEntityItem[];
+  expert_answers?: UnifiedEntityItem[];
+  polls?: UnifiedEntityItem[];
   doctors: Array<{
     id: string;
     display_name: string;
@@ -438,6 +512,7 @@ export interface UniversalSearchResponse {
     consultation_available: boolean;
     score?: number;
   }>;
+  allied_health?: UnifiedEntityItem[];
   communities: Array<{
     community_id: string;
     name: string;
@@ -465,15 +540,29 @@ export interface UniversalSearchResponse {
     display_name: string;
     posts_count: number;
   }>;
+  services?: UnifiedEntityItem[];
+  medication_guides?: UnifiedEntityItem[];
   related_clinical_topics?: Array<{
     concept: string;
     relation_type: string;
     label_fa: string;
     domain_code?: string;
   }>;
+  semantic_clusters?: Array<{
+    cluster_id: string;
+    title_fa: string;
+    description_fa: string;
+    differential_topics: string[];
+    suggested_specialties?: string[];
+    suggested_labs?: string[];
+    semantic_similarity_score: number;
+  }>;
+  is_fallback_discovery?: boolean;
+  discovery_recommendations?: UnifiedEntityItem[];
   suggested_queries?: string[];
   did_you_mean?: string | null;
   latency_ms?: number;
+  safety_disclaimer?: string;
 }
 
 export const communityApi = {
