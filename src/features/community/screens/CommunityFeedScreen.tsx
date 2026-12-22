@@ -32,6 +32,7 @@ import {
 import { SponsoredPostCard } from "../components/SponsoredPostCard";
 import { FeedOnboardingSheet } from "../components/FeedOnboardingSheet";
 import { getProfessionals, professionalMediaUri } from "@/src/features/professionals/api";
+import { useDoctorFollowStore } from "../state/doctorFollowStore";
 
 export type ExploreSubTab = "for_you" | "explore";
 
@@ -44,7 +45,6 @@ export interface SuggestedDoctor {
   avatarUrl?: string | null;
   followersCount: number;
   bio: string;
-  isFollowing: boolean;
 }
 
 const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
@@ -56,7 +56,6 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     avatarIcon: "HeartPulse",
     followersCount: 1420,
     bio: "فوق تخصص آنژیوپلاستی و درمان فشار خون و آریتمی قلبی",
-    isFollowing: false,
   },
   {
     id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e01",
@@ -66,7 +65,6 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     avatarIcon: "Activity",
     followersCount: 2150,
     bio: "مدیریت دیابت نوع ۱ و ۲، اختلالات تیروئید و چاقی مفرط",
-    isFollowing: false,
   },
   {
     id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e02",
@@ -76,7 +74,6 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     avatarIcon: "Apple",
     followersCount: 3890,
     bio: "رژیم‌های بالینی، درمان کبد چرب و تغذیه در بیماران خاص",
-    isFollowing: false,
   },
   {
     id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e03",
@@ -86,7 +83,6 @@ const INITIAL_SUGGESTED_DOCTORS: SuggestedDoctor[] = [
     avatarIcon: "Brain",
     followersCount: 1840,
     bio: "درمان اضطراب، افسردگی، اختلال خواب و مدیریت استرس",
-    isFollowing: false,
   },
 ];
 
@@ -186,6 +182,74 @@ const DEFAULT_EXPLORE_POSTS: PostCardItem[] = [
   },
 ];
 
+function CarouselDoctorCard({
+  doc,
+  onPress,
+  styles,
+  theme,
+}: {
+  doc: SuggestedDoctor;
+  onPress: () => void;
+  styles: any;
+  theme: any;
+}) {
+  const isFollowing = useDoctorFollowStore((state) => state.isFollowing(doc.id));
+
+  return (
+    <Pressable onPress={onPress} style={styles.instagramDoctorCard}>
+      <View style={styles.docAvatarCircle}>
+        {doc.avatarUrl ? (
+          <Image
+            source={{ uri: doc.avatarUrl }}
+            style={styles.doctorImg}
+            resizeMode="cover"
+          />
+        ) : (
+          <AppIcon
+            name="Stethoscope"
+            size={22}
+            color={theme.colors.action.primary}
+          />
+        )}
+      </View>
+      <View style={styles.docNameBadgeRow}>
+        <AppText variant="bodySm" weight="bold" color="primary" numberOfLines={1}>
+          {doc.name}
+        </AppText>
+        <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
+      </View>
+      <AppText
+        variant="captionSm"
+        color="secondary"
+        numberOfLines={1}
+        style={{ textAlign: "center" }}
+      >
+        {doc.specialty}
+      </AppText>
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          useDoctorFollowStore.getState().toggleFollow({ id: doc.id, name: doc.name });
+        }}
+        style={[
+          styles.instaFollowBtn,
+          isFollowing ? styles.instaFollowingBtn : styles.instaNotFollowingBtn,
+        ]}
+      >
+        <AppText
+          variant="captionSm"
+          weight="bold"
+          style={{
+            color: isFollowing ? theme.colors.text.secondary : "#FFFFFF",
+          }}
+        >
+          {isFollowing ? "عضو جامعه ✓" : "عضویت در جامعه"}
+        </AppText>
+      </Pressable>
+    </Pressable>
+  );
+}
+
 export function CommunityFeedScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<any>();
@@ -226,6 +290,11 @@ export function CommunityFeedScreen() {
     }
   }, [route.params?.selectedTag, route.params?.selectedTagName]);
 
+  // Sync follow state from backend on mount
+  useEffect(() => {
+    useDoctorFollowStore.getState().syncFromBackend();
+  }, []);
+
   // Load real doctors from professional directory
   const loadRealDoctors = useCallback(async () => {
     try {
@@ -240,7 +309,6 @@ export function CommunityFeedScreen() {
           avatarUrl: professionalMediaUri(p.avatar_url) || null,
           followersCount: 1420,
           bio: p.about || p.headline || "",
-          isFollowing: false,
         }));
         setSuggestedDoctors(mapped);
       }
@@ -313,6 +381,7 @@ export function CommunityFeedScreen() {
     setRefreshing(true);
     loadFeed();
     loadRealDoctors();
+    useDoctorFollowStore.getState().syncFromBackend();
   };
 
   const handleUpdatePost = (updated: PostCardItem) => {
@@ -340,35 +409,6 @@ export function CommunityFeedScreen() {
       } catch {
         navigation.navigate(Routes.Community.Discovery);
       }
-    }
-  };
-
-  const handleToggleFollowDoctor = async (doctor: SuggestedDoctor) => {
-    haptics.selection();
-    const willFollow = !doctor.isFollowing;
-
-    setSuggestedDoctors((prev) =>
-      prev.map((d) =>
-        d.id === doctor.id
-          ? {
-              ...d,
-              isFollowing: willFollow,
-              followersCount: willFollow
-                ? d.followersCount + 1
-                : Math.max(0, d.followersCount - 1),
-            }
-          : d
-      )
-    );
-
-    try {
-      if (willFollow) {
-        await communityApi.followPublisher(doctor.id);
-      } else {
-        await communityApi.unfollowPublisher(doctor.id);
-      }
-    } catch {
-      // optimistic update retained
     }
   };
 
@@ -405,7 +445,11 @@ export function CommunityFeedScreen() {
     for (const post of filteredPosts) {
       const postTime = new Date(post.published_at).getTime();
       const isRecent = !isNaN(postTime) && postTime >= sevenDaysAgo;
-      if ((post as any).is_following_author && isRecent) {
+      const isAuthorFollowed =
+        (post as any).is_following_author ||
+        (post.author_user_id && useDoctorFollowStore.getState().isFollowing(post.author_user_id));
+
+      if (isAuthorFollowed && isRecent) {
         following.push(post);
       } else {
         recommended.push(post);
@@ -513,7 +557,7 @@ export function CommunityFeedScreen() {
               weight="bold"
               numberOfLines={1}
               style={{
-                color: selectedTag ? "#FFFFFF" : theme.colors.action.primary,
+                color: selectedTag ? "#FFFFFF" : theme.colors.text.primary,
                 maxWidth: 190,
               }}
             >
@@ -695,70 +739,13 @@ export function CommunityFeedScreen() {
                         contentContainerStyle={styles.suggestedScrollContent}
                       >
                         {suggestedDoctors.map((doc) => (
-                          <Pressable
+                          <CarouselDoctorCard
                             key={doc.id}
+                            doc={doc}
                             onPress={() => navigateToDoctorProfile(doc.id)}
-                            style={styles.instagramDoctorCard}
-                          >
-                            <View style={styles.docAvatarCircle}>
-                              {doc.avatarUrl ? (
-                                <Image
-                                  source={{ uri: doc.avatarUrl }}
-                                  style={styles.doctorImg}
-                                  resizeMode="cover"
-                                />
-                              ) : (
-                                <AppIcon
-                                  name="Stethoscope"
-                                  size={22}
-                                  color={theme.colors.action.primary}
-                                />
-                              )}
-                            </View>
-                            <View style={styles.docNameBadgeRow}>
-                              <AppText
-                                variant="bodySm"
-                                weight="bold"
-                                color="primary"
-                                numberOfLines={1}
-                              >
-                                {doc.name}
-                              </AppText>
-                              <AppIcon name="BadgeCheck" size={14} color="#0284C7" />
-                            </View>
-                            <AppText
-                              variant="captionSm"
-                              color="secondary"
-                              numberOfLines={1}
-                              style={{ textAlign: "center" }}
-                            >
-                              {doc.specialty}
-                            </AppText>
-                            <Pressable
-                              onPress={(e) => {
-                                e.stopPropagation();
-                                handleToggleFollowDoctor(doc);
-                              }}
-                              style={[
-                                styles.instaFollowBtn,
-                                doc.isFollowing
-                                  ? styles.instaFollowingBtn
-                                  : styles.instaNotFollowingBtn,
-                              ]}
-                            >
-                              <AppText
-                                variant="captionSm"
-                                weight="bold"
-                                style={{
-                                  color: doc.isFollowing
-                                    ? theme.colors.text.secondary
-                                    : "#FFFFFF",
-                                }}
-                              >
-                                {doc.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
-                              </AppText>
-                            </Pressable>
-                          </Pressable>
+                            styles={styles}
+                            theme={theme}
+                          />
                         ))}
                       </ScrollView>
                     </View>

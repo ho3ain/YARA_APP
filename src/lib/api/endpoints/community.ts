@@ -455,6 +455,9 @@ export const communityApi = {
   unfollowPublisher: (publisherId: string) =>
     apiClient.delete(`/community/publishers/${publisherId}/follow`),
 
+  getFollowedPublishers: () =>
+    apiClient.get<{ followed_publisher_ids: string[] }>(`/community/publishers/following`),
+
   // ── Memberships & Follows ──────────────────────────────────────────
   getMyMemberships: () =>
     apiClient.get<any[]>('/community/my/memberships'),

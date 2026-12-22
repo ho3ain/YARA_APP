@@ -33,6 +33,7 @@ import { useAuthStore } from "@/src/app/state/authStore";
 import { useRecentDoctors } from "@/src/features/health-hubs/recentDoctors";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon, IconName } from "@/src/components/ui/AppIcon";
+import { useDoctorFollowStore } from "@/src/features/community/state/doctorFollowStore";
 import { AppText } from "@/src/components/ui/AppText";
 import { LoadingState } from "@/src/components/feedback/LoadingState";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -318,10 +319,16 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const insets = useSafeInsets();
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [communityFilter, setCommunityFilter] = useState<string>("ALL");
-  const [isCommunityJoined, setIsCommunityJoined] = useState(false);
+  const isCommunityJoined = useDoctorFollowStore((state) =>
+    state.isFollowing(route.params.profileId)
+  );
   const [showCelebration, setShowCelebration] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
+
+  useEffect(() => {
+    useDoctorFollowStore.getState().syncFromBackend();
+  }, []);
 
   const [likesState, setLikesState] = useState<Record<string, { liked: boolean; count: number }>>({
     "full-1": { liked: true, count: 91 },
@@ -356,19 +363,13 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   // Toggle community membership with celebration and leave confirmation dialog
   const handleToggleCommunityMembership = () => {
     if (!isCommunityJoined) {
-      // 1. Join Community with Celebration Animation + Toast + Haptics
-      haptics.success();
       setShowCelebration(true);
-      setIsCommunityJoined(true);
       setTimeout(() => setShowCelebration(false), 1400);
-      Toast.show({
-        type: "success",
-        text1: "عضویت با موفقیت انجام شد",
-        text2: `به جامعه سلامت ${authorName} خوش آمدید 🎉`,
+      useDoctorFollowStore.getState().toggleFollow({
+        id: route.params.profileId,
+        name: authorName,
       });
     } else {
-      // 2. Leave Community with Confirmation Dialog
-      haptics.toggle();
       Alert.alert(
         "لغو عضویت در جامعه سلامت",
         `آیا از لغو عضویت در جامعه سلامت ${authorName} اطمینان دارید؟ دریافت آموزش‌ها و مطالب جدید برای شما متوقف خواهد شد.`,
@@ -378,12 +379,9 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
             text: "تأیید لغو عضویت",
             style: "destructive",
             onPress: () => {
-              setIsCommunityJoined(false);
-              haptics.selection();
-              Toast.show({
-                type: "info",
-                text1: "عضویت شما لغو شد",
-                text2: `شما از جامعه سلامت ${authorName} خارج شدید.`,
+              useDoctorFollowStore.getState().toggleFollow({
+                id: route.params.profileId,
+                name: authorName,
               });
             },
           },

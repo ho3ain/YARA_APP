@@ -20,9 +20,9 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
 import { haptics } from "@/src/lib/haptics";
-import { communityApi } from "@/src/lib/api/endpoints/community";
 import { getProfessionals, professionalMediaUri } from "@/src/features/professionals/api";
 import { toPersianDigits } from "@/src/utils/digits";
+import { useDoctorFollowStore } from "../state/doctorFollowStore";
 
 export interface SuggestedDoctorItem {
   id: string;
@@ -33,7 +33,6 @@ export interface SuggestedDoctorItem {
   avatarUrl?: string | null;
   followersCount: number;
   consultationAvailable: boolean;
-  isFollowing: boolean;
   rating?: number;
 }
 
@@ -47,7 +46,6 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 1420,
     consultationAvailable: true,
-    isFollowing: false,
     rating: 4.9,
   },
   {
@@ -59,7 +57,6 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 2150,
     consultationAvailable: true,
-    isFollowing: false,
     rating: 4.8,
   },
   {
@@ -71,7 +68,6 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 3890,
     consultationAvailable: true,
-    isFollowing: false,
     rating: 5.0,
   },
   {
@@ -83,7 +79,6 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 1840,
     consultationAvailable: true,
-    isFollowing: false,
     rating: 4.9,
   },
   {
@@ -95,7 +90,6 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 1290,
     consultationAvailable: true,
-    isFollowing: false,
     rating: 4.7,
   },
   {
@@ -107,10 +101,122 @@ const FALLBACK_DOCTORS: SuggestedDoctorItem[] = [
     avatarUrl: null,
     followersCount: 970,
     consultationAvailable: false,
-    isFollowing: false,
     rating: 4.8,
   },
 ];
+
+function SuggestedDoctorCardRow({
+  item,
+  onPress,
+  styles,
+  theme,
+}: {
+  item: SuggestedDoctorItem;
+  onPress: () => void;
+  styles: any;
+  theme: any;
+}) {
+  const isFollowing = useDoctorFollowStore((state) => state.isFollowing(item.id));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.doctorCard,
+        { opacity: pressed ? theme.motion.pressed.opacity : 1 },
+      ]}
+    >
+      {/* Header Row: Avatar, Name & Follow Button */}
+      <View style={styles.doctorHeaderRow}>
+        {/* Follow / Join Community Button */}
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation();
+            useDoctorFollowStore.getState().toggleFollow({ id: item.id, name: item.name });
+          }}
+          style={[
+            styles.followBtn,
+            isFollowing ? styles.followingBtn : styles.notFollowingBtn,
+          ]}
+        >
+          <AppText
+            variant="labelSm"
+            weight="bold"
+            style={{
+              color: isFollowing ? theme.colors.text.secondary : "#FFFFFF",
+            }}
+          >
+            {isFollowing ? "عضو جامعه ✓" : "عضویت در جامعه"}
+          </AppText>
+        </Pressable>
+
+        {/* Doctor Info */}
+        <View style={styles.doctorInfoCol}>
+          <View style={styles.nameBadgeRow}>
+            <AppText variant="bodyMd" weight="bold" color="primary">
+              {item.name}
+            </AppText>
+            <AppIcon name="BadgeCheck" size={16} color="#0284C7" />
+          </View>
+          <AppText variant="captionMd" color="primary" weight="medium">
+            {item.specialty}
+          </AppText>
+          {item.headline ? (
+            <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
+              {item.headline}
+            </AppText>
+          ) : null}
+        </View>
+
+        {/* Doctor Avatar */}
+        <View style={styles.avatarCircle}>
+          {item.avatarUrl ? (
+            <Image
+              source={{ uri: item.avatarUrl }}
+              style={styles.avatarImg}
+              resizeMode="cover"
+            />
+          ) : (
+            <AppIcon
+              name="Stethoscope"
+              size={24}
+              color={theme.colors.action.primary}
+            />
+          )}
+        </View>
+      </View>
+
+      {/* Bio text */}
+      <AppText
+        variant="bodySm"
+        color="secondary"
+        numberOfLines={2}
+        style={styles.bioText}
+      >
+        {item.bio}
+      </AppText>
+
+      {/* Footer Badges Row */}
+      <View style={styles.doctorFooterRow}>
+        <View style={styles.followersBadge}>
+          <AppIcon name="Users" size={14} color={theme.colors.text.secondary} />
+          <AppText variant="captionSm" color="secondary" weight="medium">
+            {toPersianDigits(item.followersCount)} عضو جامعه
+          </AppText>
+        </View>
+
+        {item.consultationAvailable ? (
+          <View style={styles.consultBadge}>
+            <AppIcon name="CalendarCheck" size={13} color={theme.colors.action.primary} />
+            <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
+              نوبت‌دهی آنلاین
+            </AppText>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
 
 export function SuggestedDoctorsScreen() {
   const theme = useAppTheme();
@@ -118,10 +224,13 @@ export function SuggestedDoctorsScreen() {
   const styles = makeStyles(theme);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState("all");
   const [doctors, setDoctors] = useState<SuggestedDoctorItem[]>(FALLBACK_DOCTORS);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    useDoctorFollowStore.getState().syncFromBackend();
+  }, []);
 
   const loadDoctors = useCallback(async () => {
     try {
@@ -136,7 +245,6 @@ export function SuggestedDoctorsScreen() {
           avatarUrl: professionalMediaUri(p.avatar_url) || null,
           followersCount: 1420 + idx * 310,
           consultationAvailable: true,
-          isFollowing: false,
           rating: 4.9,
         }));
         setDoctors(mapped);
@@ -158,35 +266,7 @@ export function SuggestedDoctorsScreen() {
   const handleRefresh = () => {
     setRefreshing(true);
     loadDoctors();
-  };
-
-  const handleToggleFollow = async (doctor: SuggestedDoctorItem) => {
-    haptics.selection();
-    const willFollow = !doctor.isFollowing;
-
-    setDoctors((prev) =>
-      prev.map((d) =>
-        d.id === doctor.id
-          ? {
-              ...d,
-              isFollowing: willFollow,
-              followersCount: willFollow
-                ? d.followersCount + 1
-                : Math.max(0, d.followersCount - 1),
-            }
-          : d
-      )
-    );
-
-    try {
-      if (willFollow) {
-        await communityApi.followPublisher(doctor.id);
-      } else {
-        await communityApi.unfollowPublisher(doctor.id);
-      }
-    } catch {
-      // optimistic update retained
-    }
+    useDoctorFollowStore.getState().syncFromBackend();
   };
 
   const navigateToProfile = (doctorId: string) => {
@@ -272,104 +352,12 @@ export function SuggestedDoctorsScreen() {
               />
             }
             renderItem={({ item }) => (
-              <Pressable
+              <SuggestedDoctorCardRow
+                item={item}
                 onPress={() => navigateToProfile(item.id)}
-                style={({ pressed }) => [
-                  styles.doctorCard,
-                  { opacity: pressed ? theme.motion.pressed.opacity : 1 },
-                ]}
-              >
-                {/* Header Row: Avatar, Name & Follow Button */}
-                <View style={styles.doctorHeaderRow}>
-                  {/* Follow Button */}
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      handleToggleFollow(item);
-                    }}
-                    style={[
-                      styles.followBtn,
-                      item.isFollowing ? styles.followingBtn : styles.notFollowingBtn,
-                    ]}
-                  >
-                    <AppText
-                      variant="labelSm"
-                      weight="bold"
-                      style={{
-                        color: item.isFollowing
-                          ? theme.colors.text.secondary
-                          : "#FFFFFF",
-                      }}
-                    >
-                      {item.isFollowing ? "دنبال‌شده" : "دنبال کردن"}
-                    </AppText>
-                  </Pressable>
-
-                  {/* Doctor Info */}
-                  <View style={styles.doctorInfoCol}>
-                    <View style={styles.nameBadgeRow}>
-                      <AppText variant="bodyMd" weight="bold" color="primary">
-                        {item.name}
-                      </AppText>
-                      <AppIcon name="BadgeCheck" size={16} color="#0284C7" />
-                    </View>
-                    <AppText variant="captionMd" color="primary" weight="medium">
-                      {item.specialty}
-                    </AppText>
-                    {item.headline ? (
-                      <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
-                        {item.headline}
-                      </AppText>
-                    ) : null}
-                  </View>
-
-                  {/* Doctor Avatar */}
-                  <View style={styles.avatarCircle}>
-                    {item.avatarUrl ? (
-                      <Image
-                        source={{ uri: item.avatarUrl }}
-                        style={styles.avatarImg}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <AppIcon
-                        name="Stethoscope"
-                        size={24}
-                        color={theme.colors.action.primary}
-                      />
-                    )}
-                  </View>
-                </View>
-
-                {/* Bio text */}
-                <AppText
-                  variant="bodySm"
-                  color="secondary"
-                  numberOfLines={2}
-                  style={styles.bioText}
-                >
-                  {item.bio}
-                </AppText>
-
-                {/* Footer Badges Row */}
-                <View style={styles.doctorFooterRow}>
-                  <View style={styles.followersBadge}>
-                    <AppIcon name="Users" size={14} color={theme.colors.text.secondary} />
-                    <AppText variant="captionSm" color="secondary" weight="medium">
-                      {toPersianDigits(item.followersCount)} دنبال‌کننده
-                    </AppText>
-                  </View>
-
-                  {item.consultationAvailable ? (
-                    <View style={styles.consultBadge}>
-                      <AppIcon name="CalendarCheck" size={13} color={theme.colors.action.primary} />
-                      <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primary }}>
-                        نوبت‌دهی آنلاین
-                      </AppText>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
+                styles={styles}
+                theme={theme}
+              />
             )}
           />
         )}
