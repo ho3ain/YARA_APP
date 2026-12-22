@@ -146,13 +146,15 @@ export function CommunitySearchScreen() {
   }, [query, activeTab, executeSearch]);
 
   const handleSelectSearchTerm = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
     haptics.selection();
-    setQuery(term);
-    setSuggestions([]);
-    if (!recentSearches.includes(term)) {
-      setRecentSearches((prev) => [term, ...prev.slice(0, 7)]);
+    if (!recentSearches.includes(clean)) {
+      setRecentSearches((prev) => [clean, ...prev.slice(0, 7)]);
     }
-    executeSearch(term, activeTab);
+    setQuery("");
+    setSuggestions([]);
+    navigation.navigate(Routes.Community.SearchResults, { query: clean });
   };
 
   const handleRemoveRecentSearch = (term: string) => {
@@ -162,9 +164,9 @@ export function CommunitySearchScreen() {
 
   const handleSelectTopic = (slug: string, name: string) => {
     haptics.selection();
-    navigation.navigate(Routes.Community.Feed, {
-      selectedTag: slug,
-      selectedTagName: name,
+    navigation.navigate(Routes.Community.SearchResults, {
+      topicId: slug,
+      topicTitle: name,
     });
   };
 

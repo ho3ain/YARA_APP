@@ -100,6 +100,7 @@ export const Routes = {
     TopicDetail: "Community.TopicDetail",
     SuggestedDoctors: "Community.SuggestedDoctors",
     Search: "Community.Search",
+    SearchResults: "Community.SearchResults",
     Taxonomy: "Community.Taxonomy",
   },
 

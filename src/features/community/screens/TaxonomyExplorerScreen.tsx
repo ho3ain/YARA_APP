@@ -107,9 +107,9 @@ export function TaxonomyExplorerScreen() {
 
   const handleSelectTopic = (slugOrCode: string, name: string) => {
     haptics.selection();
-    navigation.navigate(Routes.Community.Feed, {
-      selectedTag: slugOrCode,
-      selectedTagName: name,
+    navigation.navigate(Routes.Community.SearchResults, {
+      topicId: slugOrCode,
+      topicTitle: name,
     });
   };
 

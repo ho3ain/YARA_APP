@@ -90,6 +90,7 @@ export type CommunityStackParamList = {
   [Routes.Community.TopicDetail]: { topicId: string };
   [Routes.Community.SuggestedDoctors]: undefined;
   [Routes.Community.Search]: undefined;
+  [Routes.Community.SearchResults]: { query?: string; topicId?: string; topicTitle?: string; hashtag?: string; category?: string } | undefined;
   [Routes.Community.Taxonomy]: undefined;
 };
 

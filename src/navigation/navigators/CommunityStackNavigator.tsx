@@ -17,6 +17,7 @@ import { HashtagDetailScreen } from "@/src/features/community/screens/HashtagDet
 import { TopicDetailScreen } from "@/src/features/community/screens/TopicDetailScreen";
 import { SuggestedDoctorsScreen } from "@/src/features/community/screens/SuggestedDoctorsScreen";
 import { CommunitySearchScreen } from "@/src/features/community/screens/CommunitySearchScreen";
+import { SearchResultsFeedScreen } from "@/src/features/community/screens/SearchResultsFeedScreen";
 import { TaxonomyExplorerScreen } from "@/src/features/community/screens/TaxonomyExplorerScreen";
 
 /**
@@ -81,6 +82,10 @@ export function CommunityStackNavigator() {
       <Stack.Screen
         name={Routes.Community.Search}
         component={CommunitySearchScreen}
+      />
+      <Stack.Screen
+        name={Routes.Community.SearchResults}
+        component={SearchResultsFeedScreen}
       />
       <Stack.Screen
         name={Routes.Community.Taxonomy}

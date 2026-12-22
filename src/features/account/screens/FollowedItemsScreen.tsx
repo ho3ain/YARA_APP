@@ -190,19 +190,19 @@ export function FollowedItemsScreen() {
     });
   };
 
-  const navigateToTopic = (topicId: string) => {
+  const navigateToTopic = (topicId: string, title?: string) => {
     haptics.selection();
     navigationRef.navigate(Routes.Root.Community, {
-      screen: Routes.Community.TopicDetail,
-      params: { topicId },
+      screen: Routes.Community.SearchResults,
+      params: { topicId, topicTitle: title },
     });
   };
 
-  const navigateToHashtag = (slug: string) => {
+  const navigateToHashtag = (slug: string, title?: string) => {
     haptics.selection();
     navigationRef.navigate(Routes.Root.Community, {
-      screen: Routes.Community.HashtagDetail,
-      params: { slug },
+      screen: Routes.Community.SearchResults,
+      params: { hashtag: slug, hashtagTitle: title || `#${slug}` },
     });
   };
 
@@ -353,8 +353,8 @@ export function FollowedItemsScreen() {
                   onPress={() => {
                     if (item.type === "doctor") navigateToDoctor(item.id);
                     else if (item.type === "community") navigateToCommunity(item.id);
-                    else if (item.type === "topic") navigateToTopic(item.id);
-                    else if (item.type === "hashtag") navigateToHashtag(item.raw?.slug || item.id);
+                    else if (item.type === "topic") navigateToTopic(item.id, item.title);
+                    else if (item.type === "hashtag") navigateToHashtag(item.raw?.slug || item.id, item.title);
                   }}
                   style={styles.itemMainPressable}
                 >

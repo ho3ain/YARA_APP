@@ -10,4 +10,5 @@ export * from './HashtagDetailScreen';
 export * from './TopicDetailScreen';
 export * from './SuggestedDoctorsScreen';
 export * from './CommunitySearchScreen';
+export * from './SearchResultsFeedScreen';
 export * from './TaxonomyExplorerScreen';
