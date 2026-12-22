@@ -213,17 +213,16 @@ export function CommunitySearchScreen() {
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
-      {/* ── Standard Header: Title changed to "جستجو" ── */}
+      {/* ── Standard Header: Strictly title="جستجو" ── */}
       <SettingsHeader
         title="جستجو"
-        subtitle="یافتن مقالات، علائم، داروها، پزشکان و خدمات سلامت"
         onBack={() => navigation.goBack()}
       />
 
-      {/* ── Modern Search Input Box ── */}
+      {/* ── Modern Sleek Search Input Box ── */}
       <View style={styles.searchBarBox}>
         <View style={styles.searchInputRow}>
-          <AppIcon name="Search" size={19} color={theme.colors.action.primary} />
+          <AppIcon name="Search" size={18} color={theme.colors.action.primary} />
           <TextInput
             autoFocus
             value={query}
@@ -248,7 +247,7 @@ export function CommunitySearchScreen() {
               }}
               hitSlop={8}
             >
-              <AppIcon name="X" size={18} color={theme.colors.text.tertiary} />
+              <AppIcon name="X" size={16} color={theme.colors.text.tertiary} />
             </Pressable>
           )}
         </View>
@@ -285,36 +284,58 @@ export function CommunitySearchScreen() {
         >
           {/* Simple Vertical List of Recent Searches */}
           {recentSearches.length > 0 && (
-            <View style={styles.recentListWrap}>
-              {recentSearches.map((term, idx) => (
-                <View key={idx} style={styles.recentListRow}>
-                  <Pressable
-                    onPress={() => handleSelectSearchTerm(term)}
-                    style={styles.recentListMain}
-                  >
-                    <AppIcon name="History" size={17} color={theme.colors.text.tertiary} />
-                    <AppText variant="bodySm" color="primary" style={styles.recentListText}>
-                      {term}
-                    </AppText>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => handleRemoveRecentSearch(term)}
-                    hitSlop={10}
-                    style={styles.recentListRemoveBtn}
-                  >
-                    <AppIcon name="X" size={15} color={theme.colors.text.tertiary} />
-                  </Pressable>
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionHeaderTitle}>
+                  <AppIcon name="History" size={15} color={theme.colors.text.secondary} />
+                  <AppText variant="labelMd" weight="bold" color="primary">
+                    جستجوهای اخیر
+                  </AppText>
                 </View>
-              ))}
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => {
+                    haptics.selection();
+                    setRecentSearches([]);
+                  }}
+                >
+                  <AppText variant="captionSm" color="tertiary">
+                    پاک کردن همه
+                  </AppText>
+                </Pressable>
+              </View>
+
+              <View style={styles.recentListWrap}>
+                {recentSearches.map((term, idx) => (
+                  <View key={idx} style={styles.recentListRow}>
+                    <Pressable
+                      onPress={() => handleSelectSearchTerm(term)}
+                      style={styles.recentListMain}
+                    >
+                      <AppIcon name="History" size={16} color={theme.colors.text.tertiary} />
+                      <AppText variant="bodySm" color="primary" style={styles.recentListText}>
+                        {term}
+                      </AppText>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleRemoveRecentSearch(term)}
+                      hitSlop={10}
+                      style={styles.recentListRemoveBtn}
+                    >
+                      <AppIcon name="X" size={14} color={theme.colors.text.tertiary} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
             </View>
           )}
 
-          {/* Admin-Curated Popular Topics List (Cohesive vertical list design) */}
+          {/* Admin-Curated Popular Topics List (100% Cohesive vertical list design with history) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionHeaderTitle}>
-                <AppIcon name="TrendingUp" size={16} color={theme.colors.action.primary} />
+                <AppIcon name="TrendingUp" size={15} color={theme.colors.action.primary} />
                 <AppText variant="labelMd" weight="bold" color="primary">
                   موضوعات پرطرفدار
                 </AppText>
@@ -346,8 +367,10 @@ export function CommunitySearchScreen() {
           {/* Categories Navigation Button (Standard Yara Button) */}
           <Button
             title="دسته‌بندی‌های محتوا"
-            variant="outline"
-            size="lg"
+            variant="secondary"
+            size="md"
+            fullWidth
+            leftIcon="Grid"
             onPress={() => {
               haptics.selection();
               navigation.navigate(Routes.Community.Taxonomy);
