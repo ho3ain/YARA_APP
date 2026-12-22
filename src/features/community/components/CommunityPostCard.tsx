@@ -379,7 +379,7 @@ export function CommunityPostCard({
             <Pressable
               hitSlop={8}
               onPress={() => {
-                haptics.notification();
+                haptics.selection();
                 Toast.show({
                   type: "info",
                   text1: "داوری‌شده توسط هیئت علمی سلامت",

@@ -530,15 +530,15 @@ export function CommunitySearchScreen() {
                           {item.is_current_version_peer_reviewed && (
                             <Pressable
                               hitSlop={8}
-                              onPress={() => {
-                                haptics.notification();
-                                Toast.show({
-                                  type: "info",
-                                  text1: "داوری‌شده توسط هیئت علمی سلامت",
-                                  text2: "این محتوا توسط پزشکان متخصص و هیئت علمی یارا بازبینی و از نظر شواهد بالینی تأیید شده است.",
-                                  visibilityTime: 4000,
-                                });
-                              }}
+                                onPress={() => {
+                                  haptics.selection();
+                                  Toast.show({
+                                    type: "info",
+                                    text1: "داوری‌شده توسط هیئت علمی سلامت",
+                                    text2: "این محتوا توسط پزشکان متخصص و هیئت علمی یارا بازبینی و از نظر شواهد بالینی تأیید شده است.",
+                                    visibilityTime: 4000,
+                                  });
+                                }}
                               style={styles.peerReviewSearchIcon}
                             >
                               <AppIcon name="ShieldCheck" size={17} color="#059669" />
@@ -948,10 +948,10 @@ function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     searchBarBox: {
       paddingHorizontal: 16,
-      paddingVertical: 6,
+      paddingVertical: 4,
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.subtle,
+      borderBottomColor: theme.isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.04)",
     },
     searchInputRow: {
       flexDirection: "row-reverse",
@@ -959,14 +959,15 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.sunken,
       borderRadius: 12,
       paddingHorizontal: 12,
-      paddingVertical: 5,
+      paddingVertical: 4,
+      minHeight: 38,
     },
     textInput: {
       flex: 1,
       marginRight: 8,
       marginLeft: 8,
-      fontSize: 14,
-      paddingVertical: 4,
+      fontSize: 13.5,
+      paddingVertical: 2,
       color: theme.colors.text.primary,
     },
     suggestionsDropdown: {
@@ -983,7 +984,7 @@ function makeStyles(theme: AppTheme) {
       paddingHorizontal: 12,
       paddingVertical: 10,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.subtle,
+      borderBottomColor: theme.isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.035)",
     },
     suggestionText: {
       flex: 1,
@@ -1000,9 +1001,9 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: 10,
+      paddingVertical: 9,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.05)",
+      borderBottomColor: theme.isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.035)",
     },
     recentListMain: {
       flexDirection: "row-reverse",

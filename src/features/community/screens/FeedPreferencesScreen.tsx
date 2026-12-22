@@ -132,7 +132,7 @@ export function FeedPreferencesScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              haptics.warning();
+              haptics.selection();
               await communityApi.resetFeedPreferences();
               await communityApi.resetMyInterests();
               await loadData();
