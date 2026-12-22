@@ -433,14 +433,7 @@ export function CommunityFeedScreen() {
         tone="secondary"
         variant="flat"
         corners="none"
-        titleNode={
-          <View style={styles.headerTitleContainer}>
-            <AppText variant="headingSm" weight="bold" style={styles.headerTitleText}>
-              جامعه سلامت
-            </AppText>
-          </View>
-        }
-        titleLabel="جامعه سلامت"
+        title="جامعه سلامت"
         testID="community-feed-header"
         right={
           <Pressable
