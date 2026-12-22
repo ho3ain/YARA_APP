@@ -328,6 +328,7 @@ export type AccountStackParamList = {
   [Routes.Account.EditCaregiver]: undefined;
   /** The Profile hub — identity, progress, settings, Pro. */
   [Routes.Account.Home]: undefined;
+  [Routes.Account.Followed]: undefined;
   [Routes.Account.Details]: undefined;
   [Routes.Account.Settings]: undefined;
   [Routes.Settings.Hub]: undefined;

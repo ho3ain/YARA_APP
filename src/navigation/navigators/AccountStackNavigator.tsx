@@ -35,6 +35,7 @@ import {
   CreatePatientProfileScreen,
   EditCaregiverProfileScreen,
   EditPatientProfileScreen,
+  FollowedItemsScreen,
   OnboardingScreen,
   ProfileHomeScreen,
 } from "@/src/features/account/screens";
@@ -78,6 +79,10 @@ export function AccountStackNavigator() {
         component={EditCaregiverProfileScreen}
       />
       <Stack.Screen name={Routes.Account.Home} component={ProfileHomeScreen} />
+      <Stack.Screen
+        name={Routes.Account.Followed}
+        component={FollowedItemsScreen}
+      />
       <Stack.Screen
         name={Routes.Account.Details}
         component={AccountDetailsScreen}
