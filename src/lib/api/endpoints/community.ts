@@ -398,6 +398,12 @@ export interface UniversalSearchFacets {
 export interface UniversalSearchResponse {
   query: string;
   normalized_query: string;
+  intent?: {
+    intent: string;
+    intent_label_fa: string;
+    confidence: number;
+    suggested_tab?: 'all' | 'posts' | 'doctors' | 'communities' | 'topics';
+  };
   facets: UniversalSearchFacets;
   posts: Array<{
     post_id: string;
@@ -416,6 +422,8 @@ export interface UniversalSearchResponse {
     scientific_review_attributed: boolean;
     is_current_version_peer_reviewed: boolean;
     post_type: string;
+    matched_fields?: string[];
+    score?: number;
   }>;
   doctors: Array<{
     id: string;
@@ -428,6 +436,7 @@ export interface UniversalSearchResponse {
     about?: string;
     followers_count: number;
     consultation_available: boolean;
+    score?: number;
   }>;
   communities: Array<{
     community_id: string;
@@ -438,6 +447,7 @@ export interface UniversalSearchResponse {
     avatar_url?: string | null;
     member_count: number;
     post_count: number;
+    score?: number;
   }>;
   topics: Array<{
     topic_id: string;
@@ -447,6 +457,7 @@ export interface UniversalSearchResponse {
     name_en?: string;
     domain_code?: string;
     post_count: number;
+    score?: number;
   }>;
   hashtags: Array<{
     hashtag_id: string;
@@ -454,7 +465,15 @@ export interface UniversalSearchResponse {
     display_name: string;
     posts_count: number;
   }>;
+  related_clinical_topics?: Array<{
+    concept: string;
+    relation_type: string;
+    label_fa: string;
+    domain_code?: string;
+  }>;
   suggested_queries?: string[];
+  did_you_mean?: string | null;
+  latency_ms?: number;
 }
 
 export const communityApi = {

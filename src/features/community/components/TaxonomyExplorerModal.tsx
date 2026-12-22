@@ -567,15 +567,10 @@ export function TaxonomyExplorerModal({
                       },
                     ]}
                   >
-                    {/* Top Row: Icon + Code Badge */}
+                    {/* Top Row: Icon Circle */}
                     <View style={styles.cardTopRow}>
                       <View style={[styles.iconCircle, { backgroundColor: domain.accent }]}>
                         <AppIcon name={domain.icon} size={18} color="#FFFFFF" />
-                      </View>
-                      <View style={[styles.codeBadge, { backgroundColor: "rgba(0,0,0,0.06)" }]}>
-                        <AppText variant="captionSm" weight="bold" style={{ color: titleColor }}>
-                          {domain.code}
-                        </AppText>
                       </View>
                     </View>
 

@@ -69,7 +69,7 @@ export const DOMAIN_THEME_MAP: Record<string, DomainThemeConfig> = {
 
 // ── 5 UI Group Category Filter Keys ──────────────────────────────────
 export const UI_GROUP_FILTERS = [
-  { key: "ALL", label: "همه حوزه‌ها" },
+  { key: "ALL", label: "همه موضوعات" },
   { key: "DAILY_HEALTH", label: "سلامت روزمره" },
   { key: "FAMILY_STAGES", label: "خانواده و سنین رشد" },
   { key: "CLINICAL_SPECIALTIES", label: "تخصص‌های بالینی" },
@@ -103,7 +103,6 @@ export function TaxonomyExplorerScreen() {
       if (items.length > 0) {
         setTopicsTree(items);
       } else {
-        // Try fallback to list topics
         const flatRes = await communityApi.getTopics({ featured_only: false });
         const flatItems = Array.isArray(flatRes.data) ? flatRes.data : [];
         setTopicsTree(flatItems);
@@ -152,7 +151,6 @@ export function TaxonomyExplorerScreen() {
       .map((domain) => {
         const domainMatches =
           domain.name.toLowerCase().includes(q) ||
-          (domain.code && domain.code.toLowerCase().includes(q)) ||
           (domain.name_en && domain.name_en.toLowerCase().includes(q)) ||
           (domain.english_name && domain.english_name.toLowerCase().includes(q)) ||
           (domain.aliases && domain.aliases.some((a) => a.toLowerCase().includes(q)));
@@ -161,13 +159,10 @@ export function TaxonomyExplorerScreen() {
         const matchingChildren = (domain.children || []).filter((child) => {
           const childMatch =
             child.name.toLowerCase().includes(q) ||
-            (child.code && child.code.toLowerCase().includes(q)) ||
             (child.aliases && child.aliases.some((a) => a.toLowerCase().includes(q)));
 
-          const subChildMatch = (child.children || []).some(
-            (sub) =>
-              sub.name.toLowerCase().includes(q) ||
-              (sub.code && sub.code.toLowerCase().includes(q))
+          const subChildMatch = (child.children || []).some((sub) =>
+            sub.name.toLowerCase().includes(q)
           );
 
           return childMatch || subChildMatch;
@@ -189,7 +184,7 @@ export function TaxonomyExplorerScreen() {
       {/* ── Standard Header ── */}
       <SettingsHeader
         title="موضوعات و حوزه‌های تخصصی سلامت"
-        subtitle="۳۰ حوزه اصلی بالینی و بیش از ۱,۵۰۰ مفهوم تخصصی سلامت"
+        subtitle="حوزه‌های اصلی بالینی و مفاهیم تخصصی مراقبت سلامت"
         onBack={() => navigation.goBack()}
       />
 
@@ -267,7 +262,7 @@ export function TaxonomyExplorerScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.colors.action.primary} />
           <AppText variant="bodyMd" color="secondary" style={styles.loadingText}>
-            در حال بارگذاری ساختار جامع تاکسونومی سلامت...
+            در حال بارگذاری موضوعات سلامت...
           </AppText>
         </View>
       ) : error ? (
@@ -311,7 +306,7 @@ export function TaxonomyExplorerScreen() {
         >
           <View style={styles.resultsHeaderRow}>
             <AppText variant="captionSm" weight="bold" color="secondary">
-              نمایش {toPersianDigits(filteredTree.length)} حوزه اصلی سلامت
+              نمایش {toPersianDigits(filteredTree.length)} حوزه تخصصی
             </AppText>
           </View>
 
@@ -336,19 +331,12 @@ export function TaxonomyExplorerScreen() {
                       { opacity: pressed ? theme.motion.pressed.opacity : 1 },
                     ]}
                   >
-                    {/* Header Row: Code Badge, Subtopics Count, Chevron */}
+                    {/* Header Row: Subtopics Count & Chevron */}
                     <View style={styles.domainCardTopRow}>
-                      <View style={styles.domainCardBadges}>
-                        <View style={[styles.codeBadge, { backgroundColor: themeConfig.color }]}>
-                          <AppText variant="captionSm" weight="bold" style={styles.codeText}>
-                            {code}
-                          </AppText>
-                        </View>
-                        <View style={styles.subCountBadge}>
-                          <AppText variant="captionSm" color="secondary" weight="bold">
-                            {toPersianDigits(totalSubtopics)} زیرشاخه بالینی
-                          </AppText>
-                        </View>
+                      <View style={styles.subCountBadge}>
+                        <AppText variant="captionSm" color="secondary" weight="bold">
+                          {toPersianDigits(totalSubtopics)} زیرشاخه بالینی
+                        </AppText>
                       </View>
 
                       <AppIcon
@@ -514,7 +502,6 @@ const makeStyles = (theme: AppTheme) =>
     searchInput: {
       flex: 1,
       fontSize: 14,
-      fontFamily: theme.typography.fontFamilies.regular,
       color: theme.colors.text.primary,
       paddingVertical: theme.spacing.xs,
       textAlign: "right",
@@ -610,20 +597,6 @@ const makeStyles = (theme: AppTheme) =>
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: theme.spacing.xs,
-    },
-    domainCardBadges: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-    },
-    codeBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: theme.radius.full,
-    },
-    codeText: {
-      color: "#FFFFFF",
-      fontSize: 11,
     },
     subCountBadge: {
       paddingHorizontal: 8,
