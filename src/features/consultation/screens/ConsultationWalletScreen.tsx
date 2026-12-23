@@ -1,16 +1,15 @@
 /**
- * Wallet — four separated balances, no withdrawal, no transfer, no invented
- * ledger history (the backend has NO patient ledger GET endpoint).
- *
- * Top-up is shown only when the server's own `open_decisions` no longer
- * contains `psp_provider` / `callback_signature`. Until then it is a truthful
- * unavailable state, never a button that pretends to charge a card.
+ * YARA Wallet — Secure Four-Balance Ledger & Top-Up Surface.
+ * All ecosystem service payments (Bookings, Pro Subscriptions, Consultation orders)
+ * are settled directly from this wallet.
  */
 
 import React, { useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 
 import { AppText } from "@/src/components/ui/AppText";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { Input } from "@/src/components/ui/Input";
@@ -20,6 +19,8 @@ import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { apiClient } from "@/src/lib/api/client";
+import { haptics } from "@/src/lib/haptics";
 
 import { CONSULTATION_COPY } from "../copy";
 import { useConsultationWallet, useTopUpMutation } from "../hooks";
@@ -29,6 +30,26 @@ import { EntitlementsSummary } from "../components/EntitlementsSummary";
 import { OpenDecisionsNotice } from "../components/OpenDecisionsNotice";
 import { SectionHeader, UnavailableState } from "../components/primitives";
 
+const TOP_UP_PRESETS = [
+  { label: "۱۰۰,۰۰۰ تومان", rials: 1000000 },
+  { label: "۲۵۰,۰۰۰ تومان", rials: 2500000 },
+  { label: "۵۰۰,۰۰۰ تومان", rials: 5000000 },
+  { label: "۱,۰۰۰,۰۰۰ تومان", rials: 10000000 },
+];
+
+function toPersianDigits(n: number | string): string {
+  const f = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  return String(n).replace(/[0-9]/g, (w) => f[+w]);
+}
+
+function getReasonTitleFa(reason: string): string {
+  if (reason.includes("booking")) return "پرداخت نوبت ویزیت حضوری مطب";
+  if (reason.includes("pro_subscription") || reason.includes("subscription")) return "خرید اشتراک پرو یارا";
+  if (reason.includes("top_up") || reason.includes("topup")) return "شارژ نقدی کیف پول";
+  if (reason.includes("refund")) return "استرداد وجه نوبت لغوشده";
+  return reason.replace(/_/g, " ");
+}
+
 export function ConsultationWalletScreen() {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
@@ -37,10 +58,21 @@ export function ConsultationWalletScreen() {
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
 
+  // Live Transaction History Query
+  const transactionsQuery = useQuery({
+    queryKey: ["consultation-wallet-transactions"],
+    queryFn: async () => {
+      const { data } = await apiClient.get<any>("/consultation-commerce/wallet/transactions").catch(() => ({ data: { items: [], total: 0 } }));
+      return data?.items || [];
+    },
+  });
+
   const topUpAvailable = isTopUpAvailable(wallet.data);
   const parsedAmount = Number(amount);
   const amountValid = Number.isInteger(parsedAmount) && parsedAmount > 0;
   const canTopUp = topUpAvailable && amountValid && reference.trim().length > 0 && !topUp.isPending;
+
+  const transactions = transactionsQuery.data || [];
 
   return (
     <Screen contentPadding={0} edges={["top"]}>
@@ -69,6 +101,33 @@ export function ConsultationWalletScreen() {
           />
         ) : (
           <Card variant="default" padding="lg" style={styles.card}>
+            <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
+              انتخاب مبالغ پیشنهادی شارژ کیف پول:
+            </AppText>
+            <View style={styles.presetRow}>
+              {TOP_UP_PRESETS.map((p) => {
+                const isSelected = parsedAmount === p.rials;
+                return (
+                  <Pressable
+                    key={p.rials}
+                    onPress={() => {
+                      haptics.selection();
+                      setAmount(String(p.rials));
+                    }}
+                    style={[styles.presetPill, isSelected && styles.presetPillSelected]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: isSelected ? "#FFFFFF" : theme.colors.text.primary }}
+                    >
+                      {p.label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <Input
               label={CONSULTATION_COPY.walletTopUpAmount}
               value={amount}
@@ -109,11 +168,55 @@ export function ConsultationWalletScreen() {
           </Card>
         )}
 
-        <UnavailableState
-          title="تاریخچهٔ تراکنشها"
-          message={CONSULTATION_COPY.walletNoLedger}
-          icon="ClipboardList"
-        />
+        <SectionHeader title="تاریخچهٔ تراکنش‌های کیف پول" />
+        {transactions.length === 0 ? (
+          <UnavailableState
+            title="تاریخچهٔ تراکنش‌ها"
+            message="هنوز تراکنشی در حساب شما ثبت نشده است."
+            icon="ClipboardList"
+          />
+        ) : (
+          <View style={styles.transactionsList}>
+            {transactions.map((tx: any) => {
+              const isCredit = tx.direction === "credit";
+              const amountTomans = Math.floor(Number(tx.amount_minor) / 10);
+              return (
+                <View key={tx.entry_id} style={styles.txRow}>
+                  <View style={styles.txRightCol}>
+                    <View
+                      style={[
+                        styles.txIconWrap,
+                        { backgroundColor: isCredit ? "#DCFCE7" : "#FEE2E2" },
+                      ]}
+                    >
+                      <AppIcon
+                        name={isCredit ? "ArrowDownLeft" : "ArrowUpRight"}
+                        size={16}
+                        color={isCredit ? "#16A34A" : "#DC2626"}
+                      />
+                    </View>
+                    <View style={styles.txMeta}>
+                      <AppText variant="bodySm" weight="bold" color="primary">
+                        {getReasonTitleFa(tx.reason || "")}
+                      </AppText>
+                      <AppText variant="captionSm" color="tertiary">
+                        {new Date(tx.created_at).toLocaleDateString("fa-IR")}
+                      </AppText>
+                    </View>
+                  </View>
+
+                  <AppText
+                    variant="bodySm"
+                    weight="bold"
+                    style={{ color: isCredit ? "#16A34A" : "#DC2626" }}
+                  >
+                    {isCredit ? "+" : "-"} {toPersianDigits(amountTomans.toLocaleString("fa-IR"))} تومان
+                  </AppText>
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {wallet.data ? <OpenDecisionsNotice entitlements={wallet.data} /> : null}
 
@@ -144,4 +247,51 @@ const makeStyles = (theme: AppTheme) =>
     headerCaption: { marginTop: theme.spacing.xs },
     content: { padding: theme.spacing.lg, paddingBottom: theme.spacing["6xl"], gap: theme.spacing.md },
     card: { gap: theme.spacing.md },
+    presetRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+    },
+    presetPill: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.sunken,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    presetPillSelected: {
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
+    },
+    transactionsList: {
+      gap: theme.spacing.sm,
+    },
+    txRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    txRightCol: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.md,
+    },
+    txIconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    txMeta: {
+      gap: 2,
+    },
   });

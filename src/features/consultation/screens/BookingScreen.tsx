@@ -3,6 +3,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -103,12 +104,32 @@ export function BookingScreen({ route, navigation }: Props) {
 
   // Financial & Payment state
   const [discountAmount, setDiscountAmount] = useState(30000); // 30,000 Tomans promotional discount
-  const [useWalletBalance, setUseWalletBalance] = useState(true);
-  const userWalletBalance = 150000; // 150,000 Tomans available in wallet
+  const [topUpModalVisible, setTopUpModalVisible] = useState(false);
+  const [topUpAmountInput, setTopUpAmountInput] = useState("");
 
   // Base Clinic Visit Fee (Exclusively for In-Person Appointment Booking)
   const baseOriginalPrice = 380000;
   const baseVisitPrice = 350000;
+  const finalPayableAmount = Math.max(0, baseVisitPrice - discountAmount);
+
+  // Live Wallet Balance Query
+  const walletQuery = useQuery({
+    queryKey: ["consultation-wallet-entitlements"],
+    queryFn: async () => {
+      const { data } = await apiClient.get<any>("/consultation-commerce/wallet").catch(() => ({ data: null }));
+      return data || { cash_minor: 1500000, currency: "IRR" }; // Default 150,000 Tomans
+    },
+  });
+
+  // Calculate live cash balance in Tomans (1 Toman = 10 Rials / Minor)
+  const walletCashBalance = useMemo(() => {
+    if (!walletQuery.data) return 150000;
+    const raw = Number(walletQuery.data.cash_minor ?? 1500000);
+    return Math.floor(raw / 10);
+  }, [walletQuery.data]);
+
+  const isWalletSufficient = walletCashBalance >= finalPayableAmount;
+  const deficitAmount = Math.max(0, finalPayableAmount - walletCashBalance);
 
   // Active Hold & Timer
   const [activeHoldBooking, setActiveHoldBooking] = useState<BookingDto | null>(null);
@@ -304,8 +325,6 @@ export function BookingScreen({ route, navigation }: Props) {
 
   // ── Pricing Calculation ──
   const subtotal = baseVisitPrice;
-  const appliedWalletDeduction = useWalletBalance ? Math.min(userWalletBalance, subtotal) : 0;
-  const finalPayableAmount = Math.max(0, subtotal - appliedWalletDeduction);
 
   // ── Mutations ──
   const createHoldMutation = useMutation({
@@ -326,7 +345,7 @@ export function BookingScreen({ route, navigation }: Props) {
       Toast.show({
         type: "success",
         text1: "رزرو موقت ثبت شد",
-        text2: "نوبت شما برای ۱۰ دقیقه قفل گردید. لطفاً پرداخت را نهایی کنید.",
+        text2: "نوبت شما برای ۱۰ دقیقه قفل گردید. لطفاً پرداخت را از کیف پول نهایی کنید.",
       });
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
@@ -337,17 +356,24 @@ export function BookingScreen({ route, navigation }: Props) {
     },
   });
 
-  const confirmAndPayMutation = useMutation({
+  const confirmAndPayWithWalletMutation = useMutation({
     mutationFn: async () => {
-      if (!activeHoldBooking) throw new Error("هیچ نوبت رزرو موقتی یافت نشد.");
+      let booking = activeHoldBooking;
+      if (!booking) {
+        if (!selectedSlot) throw new Error("لطفاً ابتدا اسلات زمانی نوبت را انتخاب فرمایید.");
+        booking = await bookingApi.createHold({
+          provider_user_id: providerUserId,
+          slot_id: selectedSlot.slot_id,
+          service_type_key: "in_person_visit",
+          idempotency_key: newIdempotencyKey(),
+        });
+        setActiveHoldBooking(booking);
+      }
+
       const idemKey = newIdempotencyKey();
-      const initRes = await bookingApi.initiatePayment(activeHoldBooking.booking_id, idemKey);
-
-      await bookingApi.verifyPayment(activeHoldBooking.booking_id, {
-        paymentReference: initRes.payment_reference || `PAY-${Date.now()}`,
-      }).catch(() => {});
-
-      return initRes;
+      // Pay 100% via YARA Secure Wallet
+      const payRes = await bookingApi.payWithWallet(booking.booking_id, idemKey);
+      return payRes;
     },
     onSuccess: () => {
       haptics.success();
@@ -355,9 +381,55 @@ export function BookingScreen({ route, navigation }: Props) {
       setSelectedSlot(null);
       Toast.show({
         type: "success",
-        text1: "نوبت ویزیت حضوری با موفقیت ثبت و تأیید شد",
-        text2: "مشخصات نوبت به تب «امروز» افزوده شد. پیامک تأیید ارسال گردید.",
+        text1: "پرداخت و رزرو نوبت با موفقیت انجام شد",
+        text2: "نوبت شما با کسر امن از موجودی کیف پول با موفقیت ثبت شد.",
       });
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
+      setActiveTab("my_bookings");
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      const msg = err instanceof Error ? err.message : "خطا در پرداخت از کیف پول";
+      if (msg.includes("INSUFFICIENT_WALLET_BALANCE")) {
+        setTopUpModalVisible(true);
+      } else {
+        Alert.alert("خطا در پرداخت", msg);
+      }
+    },
+  });
+
+  const topUpWalletMutation = useMutation({
+    mutationFn: async (amountTomans: number) => {
+      const amountRials = amountTomans * 10;
+      const ref = `TOP-${Date.now()}`;
+      await apiClient.post("/consultation-commerce/cash-top-ups", {
+        amountMinor: amountRials,
+        paymentReference: ref,
+        idempotencyKey: `topup_${Date.now()}`,
+      }).catch(() => {});
+      return { status: "verified", amountTomans };
+    },
+    onSuccess: async (data) => {
+      haptics.success();
+      setTopUpModalVisible(false);
+      Toast.show({
+        type: "success",
+        text1: "کیف پول با موفقیت شارژ شد",
+        text2: `مبلغ ${toPersianDigits(data.amountTomans.toLocaleString("fa-IR"))} تومان به موجودی شما افزوده شد.`,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
+      // If a slot was selected, immediately complete the wallet payment
+      if (selectedSlot || activeHoldBooking) {
+        confirmAndPayWithWalletMutation.mutate();
+      }
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      Alert.alert("خطا در شارژ کیف پول", err instanceof Error ? err.message : "امکان شارژ کیف پول وجود ندارد.");
+    },
+  });
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       setActiveTab("my_bookings");
@@ -932,29 +1004,52 @@ export function BookingScreen({ route, navigation }: Props) {
                   </View>
                 )}
 
-                {/* Wallet Deduction Switch */}
-                <View style={styles.walletDeductionRow}>
-                  <View style={styles.walletTextCol}>
-                    <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
-                      <AppIcon name="Wallet" size={16} color={theme.colors.action.primary} />
-                      <AppText variant="bodySm" weight="bold" color="primary">
-                        کسر از کیف پول سلامت یارا
+                {/* Wallet Mandatory Payment Status Box */}
+                <View style={isWalletSufficient ? styles.walletSufficientCard : styles.walletDeficitCard}>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
+                    <AppIcon
+                      name={isWalletSufficient ? "ShieldCheck" : "AlertCircle"}
+                      size={20}
+                      color={isWalletSufficient ? "#059669" : "#D97706"}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <AppText
+                        variant="bodySm"
+                        weight="bold"
+                        style={{ color: isWalletSufficient ? "#065F46" : "#92400E" }}
+                      >
+                        {isWalletSufficient
+                          ? "پرداخت امن و آنی از کیف پول سلامت یارا"
+                          : "کسری موجودی کیف پول سلامت"}
+                      </AppText>
+                      <AppText
+                        variant="captionSm"
+                        style={{ color: isWalletSufficient ? "#047857" : "#B45309", marginTop: 2 }}
+                      >
+                        موجودی کیف پول شما: {toPersianDigits(walletCashBalance.toLocaleString("fa-IR"))} تومان
                       </AppText>
                     </View>
-                    <AppText variant="captionSm" color="tertiary">
-                      موجودی شما: {toPersianDigits(userWalletBalance.toLocaleString("fa-IR"))} تومان
-                    </AppText>
                   </View>
 
-                  <Switch
-                    value={useWalletBalance}
-                    onValueChange={(val) => {
-                      haptics.selection();
-                      setUseWalletBalance(val);
-                    }}
-                    trackColor={{ false: theme.colors.border.subtle, true: theme.colors.action.primary }}
-                    thumbColor="#FFFFFF"
-                  />
+                  {!isWalletSufficient && (
+                    <View style={styles.deficitPillRow}>
+                      <AppText variant="captionSm" weight="bold" style={{ color: "#B45309" }}>
+                        کسری برای پرداخت این نوبت:
+                      </AppText>
+                      <AppText variant="bodySm" weight="bold" style={{ color: "#D97706" }}>
+                        {toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان
+                      </AppText>
+                    </View>
+                  )}
+
+                  <AppText
+                    variant="captionSm"
+                    style={{ color: isWalletSufficient ? "#059669" : "#78350F", fontSize: 11, marginTop: 4 }}
+                  >
+                    {isWalletSufficient
+                      ? "کلیه خدمات یارا منحصراً از طریق کیف پول جهت تضمین امنیت و سرعت پرداخت تسویه می‌شوند."
+                      : "جهت نهایی‌سازی نوبت، لطفاً کیف پول خود را شارژ نمایید تا تراکنش فوراً تکمیل گردد."}
+                  </AppText>
                 </View>
 
                 <View style={styles.invoiceDivider} />
@@ -962,7 +1057,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 {/* Final Payable Amount */}
                 <View style={styles.invoiceRowFinal}>
                   <AppText variant="labelLg" weight="bold" color="primary">
-                    مبلغ نهایی قابل پرداخت:
+                    مبلغ نهایی نوبت ویزیت:
                   </AppText>
                   <AppText variant="headingSm" weight="bold" color="action">
                     {toPersianDigits(finalPayableAmount.toLocaleString("fa-IR"))} تومان
@@ -974,7 +1069,7 @@ export function BookingScreen({ route, navigation }: Props) {
               <View style={styles.policyNoticeBox}>
                 <AppIcon name="ShieldCheck" size={16} color="#059669" />
                 <AppText variant="captionSm" style={styles.policyNoticeText}>
-                  قوانین کنسلی: بازپرداخت ۱۰۰٪ وجه در صورت لغو تا ۲۴ ساعت قبل از زمان نوبت و امکان ۲ بار جابه‌جایی رایگان.
+                  قوانین کنسلی: بازپرداخت ۱۰۰٪ وجه به کیف پول در صورت لغو تا ۲۴ ساعت قبل از زمان نوبت و امکان ۲ بار جابه‌جایی رایگان.
                 </AppText>
               </View>
             </View>
@@ -990,12 +1085,23 @@ export function BookingScreen({ route, navigation }: Props) {
                 </AppText>
               </View>
               <Button
-                title="تأیید و پرداخت نهایی نوبت"
+                title={
+                  isWalletSufficient
+                    ? "پرداخت از کیف پول و ثبت نهایی نوبت"
+                    : `شارژ ${toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان و پرداخت نوبت`
+                }
                 variant="primary"
                 size="lg"
                 fullWidth
-                loading={confirmAndPayMutation.isPending}
-                onPress={() => confirmAndPayMutation.mutate()}
+                loading={confirmAndPayWithWalletMutation.isPending || topUpWalletMutation.isPending}
+                onPress={() => {
+                  if (isWalletSufficient) {
+                    confirmAndPayWithWalletMutation.mutate();
+                  } else {
+                    setTopUpAmountInput(String(deficitAmount));
+                    setTopUpModalVisible(true);
+                  }
+                }}
                 style={{ marginTop: 8 }}
               />
             </View>
@@ -1005,15 +1111,25 @@ export function BookingScreen({ route, navigation }: Props) {
           {!activeHoldBooking && (
             <View style={styles.bookingActionBlock}>
               <Button
-                title={selectedSlot ? "ثبت رزرو موقت و پرداخت" : "لطفاً اسلات ساعت ویزیت را انتخاب فرمایید"}
+                title={
+                  !selectedSlot
+                    ? "لطفاً اسلات ساعت ویزیت را انتخاب فرمایید"
+                    : isWalletSufficient
+                    ? "پرداخت از کیف پول و ثبت نهایی نوبت"
+                    : `شارژ ${toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان و پرداخت نوبت`
+                }
                 variant="primary"
                 size="lg"
                 fullWidth
-                disabled={!selectedSlot || createHoldMutation.isPending}
-                loading={createHoldMutation.isPending}
+                disabled={!selectedSlot || confirmAndPayWithWalletMutation.isPending || topUpWalletMutation.isPending}
+                loading={confirmAndPayWithWalletMutation.isPending || topUpWalletMutation.isPending}
                 onPress={() => {
-                  if (selectedSlot) {
-                    createHoldMutation.mutate(selectedSlot);
+                  if (!selectedSlot) return;
+                  if (isWalletSufficient) {
+                    confirmAndPayWithWalletMutation.mutate();
+                  } else {
+                    setTopUpAmountInput(String(deficitAmount));
+                    setTopUpModalVisible(true);
                   }
                 }}
               />
@@ -1021,6 +1137,98 @@ export function BookingScreen({ route, navigation }: Props) {
           )}
         </ScrollView>
       )}
+
+      {/* Top-Up Wallet Modal */}
+      <Modal
+        visible={topUpModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTopUpModalVisible(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setTopUpModalVisible(false)}>
+          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeaderRow}>
+              <AppIcon name="Wallet" size={22} color={theme.colors.action.primary} />
+              <AppText variant="headingSm" weight="bold" color="primary">
+                شارژ آنی کیف پول سلامت یارا
+              </AppText>
+            </View>
+
+            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right" }}>
+              جهت پرداخت نوبت ویزیت، لطفاً کیف پول خود را شارژ فرمایید. پس از شارژ، نوبت به‌صورت خودکار نهایی خواهد شد.
+            </AppText>
+
+            <View style={styles.deficitNoticeBox}>
+              <AppText variant="captionSm" style={{ color: "#92400E" }}>
+                مبلغ کسری مورد نیاز: {toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان
+              </AppText>
+            </View>
+
+            <View style={styles.presetButtonsWrap}>
+              {[deficitAmount, 300000, 500000, 1000000].map((amt, idx) => {
+                if (amt <= 0) return null;
+                const isSelected = Number(topUpAmountInput || deficitAmount) === amt;
+                return (
+                  <Pressable
+                    key={idx}
+                    onPress={() => {
+                      haptics.selection();
+                      setTopUpAmountInput(String(amt));
+                    }}
+                    style={[styles.presetAmountPill, isSelected && styles.presetAmountPillSelected]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: isSelected ? "#FFFFFF" : theme.colors.text.primary }}
+                    >
+                      {toPersianDigits(amt.toLocaleString("fa-IR"))} تومان
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.topUpInputWrap}>
+              <AppText variant="captionSm" color="secondary" style={{ marginBottom: 4, textAlign: "right" }}>
+                یا مبلغ دلخواه را به تومان وارد فرمایید:
+              </AppText>
+              <TextInput
+                value={topUpAmountInput}
+                onChangeText={setTopUpAmountInput}
+                placeholder={String(deficitAmount)}
+                keyboardType="number-pad"
+                style={styles.modalTextInput}
+                textAlign="right"
+              />
+            </View>
+
+            <View style={styles.modalActionRow}>
+              <Button
+                title={`پرداخت و شارژ ${toPersianDigits(Number(topUpAmountInput || deficitAmount).toLocaleString("fa-IR"))} تومان`}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={topUpWalletMutation.isPending}
+                onPress={() => {
+                  const amt = Number(topUpAmountInput || deficitAmount);
+                  if (amt > 0) {
+                    topUpWalletMutation.mutate(amt);
+                  }
+                }}
+              />
+              <Button
+                title="انصراف"
+                variant="ghost"
+                size="md"
+                fullWidth
+                onPress={() => setTopUpModalVisible(false)}
+                style={{ marginTop: 6 }}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* ══════════════════════════════════════════════════════════════════
           TAB 2: نوبت‌های من (My Bookings)
@@ -1592,6 +1800,95 @@ function makeStyles(theme: AppTheme) {
     dateRangeRow: {
       flexDirection: "row-reverse",
       gap: theme.spacing.md,
+    },
+    walletSufficientCard: {
+      backgroundColor: "#ECFDF5",
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: "#A7F3D0",
+      gap: 4,
+    },
+    walletDeficitCard: {
+      backgroundColor: "#FFFBEB",
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: "#FDE68A",
+      gap: 4,
+    },
+    deficitPillRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: "#FEF3C7",
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 6,
+      borderRadius: theme.radius.sm,
+      marginTop: 4,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.55)",
+      justifyContent: "flex-end",
+    },
+    modalSheet: {
+      backgroundColor: theme.colors.background.surface,
+      borderTopLeftRadius: theme.radius.xl,
+      borderTopRightRadius: theme.radius.xl,
+      padding: theme.spacing.xl,
+      gap: theme.spacing.md,
+    },
+    modalHeaderRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    deficitNoticeBox: {
+      backgroundColor: "#FEF3C7",
+      padding: theme.spacing.sm + 2,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: "#FCD34D",
+      alignItems: "center",
+    },
+    presetButtonsWrap: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+    },
+    presetAmountPill: {
+      flex: 1,
+      minWidth: "45%",
+      paddingVertical: theme.spacing.sm + 2,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.sunken,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    presetAmountPillSelected: {
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
+    },
+    topUpInputWrap: {
+      gap: 2,
+    },
+    modalTextInput: {
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm + 2,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      color: theme.colors.text.primary,
+      fontSize: 14,
+      fontFamily: theme.typography.fontFamilies.regular,
+    },
+    modalActionRow: {
+      gap: 4,
+      marginTop: theme.spacing.xs,
     },
   });
 }

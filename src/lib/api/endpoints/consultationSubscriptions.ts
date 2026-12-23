@@ -60,4 +60,13 @@ export const consultationSubscriptionsApi = {
         { headers: { "Idempotency-Key": idempotencyKey } },
       )
       .then((r) => r.data),
+
+  subscribeWithWallet: (planKey: string, idempotencyKey: string) =>
+    apiClient
+      .post<UserSubscription>(
+        `${PREFIX}/wallet`,
+        { planKey, idempotencyKey },
+        { headers: { "Idempotency-Key": idempotencyKey } },
+      )
+      .then((r) => r.data),
 };

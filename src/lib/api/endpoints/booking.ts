@@ -131,6 +131,26 @@ export const bookingApi = {
     return data;
   },
 
+  async payWithWallet(
+    bookingId: string,
+    idempotencyKey: string,
+  ): Promise<{
+    intent_id: string;
+    payment_reference: string;
+    status: string;
+    booking_status: string;
+    amount_minor: number;
+    currency: string;
+    wallet_balance_after: number;
+  }> {
+    const { data } = await apiClient.post<any>(
+      `/booking/${bookingId}/payment/wallet`,
+      { idempotency_key: idempotencyKey },
+      { headers: { "Idempotency-Key": idempotencyKey } },
+    );
+    return data;
+  },
+
   async verifyPayment(
     bookingId: string,
     payload: {
