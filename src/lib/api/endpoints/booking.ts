@@ -167,6 +167,26 @@ export const bookingApi = {
     return data;
   },
 
+  async validatePromotion(payload: {
+    code: string;
+    provider_user_id?: string;
+    base_amount_minor: number;
+  }): Promise<{
+    valid: boolean;
+    code: string;
+    promotion_type: string;
+    value_bps: number | null;
+    amount_minor: number | null;
+    discount_amount_minor: number;
+    final_amount_minor: number;
+  }> {
+    const { data } = await apiClient.post<any>(
+      "/booking/promotions/validate",
+      payload,
+    );
+    return data;
+  },
+
   async getPayment(bookingId: string): Promise<{
     intents: Record<string, unknown>[];
     refunds: Record<string, unknown>[];

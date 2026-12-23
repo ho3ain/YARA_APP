@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
+import { Card } from "@/src/components/ui/Card";
 import { Screen } from "@/src/components/layout/Screen";
 import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
@@ -104,13 +105,21 @@ export function BookingScreen({ route, navigation }: Props) {
 
   // Financial & Payment state
   const [discountAmount, setDiscountAmount] = useState(30000); // 30,000 Tomans promotional discount
+  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountAmount: number;
+  } | null>(null);
+
   const [topUpModalVisible, setTopUpModalVisible] = useState(false);
   const [topUpAmountInput, setTopUpAmountInput] = useState("");
 
   // Base Clinic Visit Fee (Exclusively for In-Person Appointment Booking)
   const baseOriginalPrice = 380000;
   const baseVisitPrice = 350000;
-  const finalPayableAmount = Math.max(0, baseVisitPrice - discountAmount);
+
+  const totalDiscountAmount = discountAmount + (appliedPromo?.discountAmount || 0);
+  const finalPayableAmount = Math.max(0, baseVisitPrice - totalDiscountAmount);
 
   // Live Wallet Balance Query
   const walletQuery = useQuery({
@@ -130,6 +139,32 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const isWalletSufficient = walletCashBalance >= finalPayableAmount;
   const deficitAmount = Math.max(0, finalPayableAmount - walletCashBalance);
+
+  const validatePromoMutation = useMutation({
+    mutationFn: (code: string) =>
+      bookingApi.validatePromotion({
+        code,
+        provider_user_id: providerUserId,
+        base_amount_minor: baseVisitPrice * 10,
+      }),
+    onSuccess: (res) => {
+      haptics.success();
+      const discTomans = Math.floor((res.discount_amount_minor || 0) / 10);
+      setAppliedPromo({
+        code: res.code,
+        discountAmount: discTomans,
+      });
+      Toast.show({
+        type: "success",
+        text1: "کد تخفیف اعمال شد",
+        text2: `مبلغ ${toPersianDigits(discTomans.toLocaleString("fa-IR"))} تومان تخفیف اعمال گردید.`,
+      });
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      Alert.alert("کد تخفیف نامعتبر", err instanceof Error ? err.message : "امکان اعمال کد تخفیف وجود ندارد.");
+    },
+  });
 
   // Active Hold & Timer
   const [activeHoldBooking, setActiveHoldBooking] = useState<BookingDto | null>(null);
@@ -430,16 +465,6 @@ export function BookingScreen({ route, navigation }: Props) {
       Alert.alert("خطا در شارژ کیف پول", err instanceof Error ? err.message : "امکان شارژ کیف پول وجود ندارد.");
     },
   });
-      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-      setActiveTab("my_bookings");
-    },
-    onError: (err: unknown) => {
-      haptics.error();
-      Alert.alert("خطا در پرداخت", err instanceof Error ? err.message : "عملیات پرداخت با خطا مواجه شد.");
-    },
-  });
-
   const cancelBookingMutation = useMutation({
     mutationFn: (bookingId: string) => bookingApi.cancel(bookingId, "درخواست بیمار"),
     onSuccess: () => {
@@ -603,14 +628,14 @@ export function BookingScreen({ route, navigation }: Props) {
             </View>
           </View>
 
-          {/* 2. SECTION: انتخاب تاریخ (Select a date) */}
-          <View style={styles.sectionCard}>
+          {/* 2 & 3. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (Single Shared Box - Yara UI Kit) */}
+          <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
             <View style={styles.dateSectionHeaderRow}>
               <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
                 {monthHeaderLabel}
               </AppText>
               <AppText variant="headingSm" weight="bold" color="primary">
-                انتخاب تاریخ
+                انتخاب تاریخ و ساعت ویزیت
               </AppText>
             </View>
 
@@ -661,16 +686,15 @@ export function BookingScreen({ route, navigation }: Props) {
                 );
               })}
             </ScrollView>
-          </View>
 
-          {/* 3. SECTION: انتخاب ساعت ویزیت (Select a time) */}
-          <View style={styles.sectionCard}>
+            <View style={styles.innerCardDivider} />
+
             <View style={styles.sectionHeaderBetween}>
-              <AppText variant="headingSm" weight="bold" color="primary">
-                انتخاب ساعت ویزیت
+              <AppText variant="labelLg" weight="bold" color="primary">
+                ساعت‌های در دسترس
               </AppText>
               <AppText variant="captionSm" color="tertiary">
-                منطقه زمانی: ایران (تهران)
+                منطقه زمانی: تهران
               </AppText>
             </View>
 
@@ -831,7 +855,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 })
               )}
             </View>
-          </View>
+          </Card>
 
           {/* 4. SECTION: انتخاب بیمار (Patient Selection - Actor vs Subject) */}
           <View style={styles.sectionCard}>
@@ -973,9 +997,9 @@ export function BookingScreen({ route, navigation }: Props) {
             </View>
           </View>
 
-          {/* 5. SECTION: پیش‌فاکتور شفاف و پرداخت */}
+          {/* 5. SECTION: پیش‌فاکتور شفاف و پرداخت (Yara UI Kit Card) */}
           {selectedSlot && (
-            <View style={styles.invoiceCard}>
+            <Card variant="default" padding="lg" style={styles.invoiceCard}>
               <View style={styles.invoiceHeaderRow}>
                 <AppIcon name="Receipt" size={18} color={theme.colors.action.primary} />
                 <AppText variant="labelLg" weight="bold" color="primary">
@@ -1000,6 +1024,40 @@ export function BookingScreen({ route, navigation }: Props) {
                     </AppText>
                     <AppText variant="bodySm" weight="bold" color="action">
                       - {toPersianDigits(discountAmount.toLocaleString("fa-IR"))} تومان
+                    </AppText>
+                  </View>
+                )}
+
+                {/* Promo Code Input Row */}
+                <View style={styles.promoCodeBox}>
+                  <View style={styles.promoInputRow}>
+                    <TextInput
+                      value={promoCodeInput}
+                      onChangeText={setPromoCodeInput}
+                      placeholder="کد تخفیف دارید؟ (مثلاً DR-SUMMER-10)"
+                      placeholderTextColor={theme.colors.text.tertiary}
+                      style={styles.promoTextInput}
+                      textAlign="right"
+                      autoCapitalize="characters"
+                    />
+                    <Button
+                      title="اعمال"
+                      variant="outline"
+                      size="sm"
+                      loading={validatePromoMutation.isPending}
+                      disabled={!promoCodeInput.trim() || validatePromoMutation.isPending}
+                      onPress={() => validatePromoMutation.mutate(promoCodeInput.trim())}
+                    />
+                  </View>
+                </View>
+
+                {appliedPromo && (
+                  <View style={styles.invoiceRow}>
+                    <AppText variant="bodySm" color="action">
+                      کد تخفیف اختصاصی ({appliedPromo.code})
+                    </AppText>
+                    <AppText variant="bodySm" weight="bold" color="action">
+                      - {toPersianDigits(appliedPromo.discountAmount.toLocaleString("fa-IR"))} تومان
                     </AppText>
                   </View>
                 )}
@@ -1484,6 +1542,34 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
+    },
+    unifiedDateTimeCard: {
+      gap: theme.spacing.md,
+    },
+    innerCardDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.colors.border.subtle,
+      marginVertical: theme.spacing.xs,
+    },
+    promoCodeBox: {
+      marginTop: theme.spacing.xs,
+    },
+    promoInputRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    promoTextInput: {
+      flex: 1,
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs + 4,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      color: theme.colors.text.primary,
+      fontSize: 13,
+      fontFamily: theme.typography.fontFamilies.regular,
     },
     dateStripScrollContent: {
       gap: theme.spacing.sm,
