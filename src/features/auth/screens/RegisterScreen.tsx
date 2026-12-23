@@ -3,6 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { useNetInfo } from "@react-native-community/netinfo";
 import Toast from "react-native-toast-message";
 import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
@@ -35,6 +36,7 @@ export function RegisterScreen() {
   const theme = useAppTheme();
   const navigation = useNavigation<Nav>();
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  const netInfo = useNetInfo();
 
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -82,11 +84,28 @@ export function RegisterScreen() {
           setTopError(authErrorToMessage(err) ?? "خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
         }
       } else if (isConnectivityError(err)) {
-        Toast.show({
-          type: "error",
-          text1: "خطای شبکه",
-          text2: "اتصال اینترنت خود را بررسی کنید.",
-        });
+        const timeout = err instanceof Error && err.name === "TimeoutError";
+        const isDeviceOffline = netInfo.isConnected === false || (err instanceof Error && err.message === "offline");
+
+        if (isDeviceOffline) {
+          Toast.show({
+            type: "error",
+            text1: "عدم دسترسی به اینترنت",
+            text2: "اتصال اینترنت دستگاه خود را بررسی کرده و مجدداً تلاش فرمایید.",
+          });
+        } else if (timeout) {
+          Toast.show({
+            type: "error",
+            text1: "خطای ارتباط با سرور",
+            text2: "پاسخی از سرور دریافت نشد. لطفاً چند لحظه بعد دوباره امتحان کنید.",
+          });
+        } else {
+          Toast.show({
+            type: "error",
+            text1: "عدم برقراری ارتباط با سرور",
+            text2: "سرور در حال حاضر پاسخگو نیست. لطفاً دقایقی دیگر مجدداً تلاش نمایید.",
+          });
+        }
       } else {
         setTopError("خطای غیرمنتظره. لطفاً دوباره تلاش کنید.");
       }

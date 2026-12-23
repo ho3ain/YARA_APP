@@ -266,7 +266,7 @@ describe("OTP step", () => {
     fireEvent.press(screen.getByText("تأیید و ورود"));
     await waitFor(() => {
       expect(Toast.show).toHaveBeenCalledWith(
-        expect.objectContaining({ text1: "خطای شبکه" }),
+        expect.objectContaining({ text1: "عدم دسترسی به اینترنت" }),
       );
     });
     // Still on the OTP step — retry in place.
@@ -286,7 +286,7 @@ describe("OTP step", () => {
     fireEvent.press(screen.getByText("دریافت کد تأیید"));
     await waitFor(() => {
       expect(Toast.show).toHaveBeenCalledWith(
-        expect.objectContaining({ text1: "خطای ارتباط" }),
+        expect.objectContaining({ text1: "خطای ارتباط با سرور" }),
       );
     });
   });
