@@ -32,6 +32,7 @@ import {
   bookingApi,
   type AvailabilitySlotDto,
   type BookingDto,
+  type CreateBookingHoldPayload,
 } from "@/src/lib/api/endpoints";
 import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 import { professionalMediaUri } from "@/src/features/professionals/api";
@@ -89,7 +90,15 @@ export function BookingScreen({ route, navigation }: Props) {
   // Account & Care Circle store
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const connectionsQuery = useConnections({ status: "active" });
-  const careCircleMembers = connectionsQuery.data || [];
+  const careCircleMembers = useMemo(() => {
+    if (Array.isArray(connectionsQuery.data)) {
+      return connectionsQuery.data;
+    }
+    if (connectionsQuery.data && Array.isArray((connectionsQuery.data as any).items)) {
+      return (connectionsQuery.data as any).items;
+    }
+    return [];
+  }, [connectionsQuery.data]);
 
   // Tab & Flow state
   const [activeTab, setActiveTab] = useState<BookingFlowTab>("book");
@@ -102,6 +111,8 @@ export function BookingScreen({ route, navigation }: Props) {
   const [selectedCirclePatientId, setSelectedCirclePatientId] = useState<string>("");
   const [newPatientName, setNewPatientName] = useState("");
   const [newPatientNationalId, setNewPatientNationalId] = useState("");
+  const [newPatientRelation, setNewPatientRelation] = useState<string>("child_minor");
+  const [legalGuardianConfirmed, setLegalGuardianConfirmed] = useState<boolean>(false);
 
   // Financial & Payment state
   const [discountAmount, setDiscountAmount] = useState(30000); // 30,000 Tomans promotional discount
@@ -361,15 +372,79 @@ export function BookingScreen({ route, navigation }: Props) {
   // ── Pricing Calculation ──
   const subtotal = baseVisitPrice;
 
-  // ── Mutations ──
-  const createHoldMutation = useMutation({
-    mutationFn: (slot: AvailabilitySlotDto) =>
-      bookingApi.createHold({
+  // Helper to validate and build booking hold payload respecting Actor vs Subject
+  const getBookingHoldPayload = (slotId: string): CreateBookingHoldPayload => {
+    if (selectedPatientMode === "self") {
+      return {
         provider_user_id: providerUserId,
-        slot_id: slot.slot_id,
+        slot_id: slotId,
         service_type_key: "in_person_visit",
         idempotency_key: newIdempotencyKey(),
-      }),
+        subject_mode: "self",
+        patient_user_id: selfPatient?.id,
+      };
+    }
+
+    if (selectedPatientMode === "circle") {
+      if (!selectedCirclePatientId) {
+        throw new Error("لطفاً یکی از اعضای دایره مراقبت خود را انتخاب فرمایید.");
+      }
+      const member = careCircleMembers.find(
+        (m: any) => m.id === selectedCirclePatientId || m.target_person_id === selectedCirclePatientId,
+      );
+      const recipientId = member?.target_person_id || member?.id || selectedCirclePatientId;
+      return {
+        provider_user_id: providerUserId,
+        slot_id: slotId,
+        service_type_key: "in_person_visit",
+        idempotency_key: newIdempotencyKey(),
+        subject_mode: "circle",
+        patient_user_id: recipientId,
+        care_circle_connection_id: member?.id || selectedCirclePatientId,
+      };
+    }
+
+    if (selectedPatientMode === "new") {
+      if (!newPatientName.trim() || newPatientName.trim().length < 2) {
+        throw new Error("لطفاً نام و نام خانوادگی بیمار جدید را وارد نمایید.");
+      }
+      if (!newPatientNationalId.trim() || newPatientNationalId.trim().length !== 10) {
+        throw new Error("کد ملی بیمار باید ۱۰ رقم معتبر باشد.");
+      }
+      if (!legalGuardianConfirmed) {
+        throw new Error("تأییدیه نمایندگی قانونی / ولایت قهری جهت ثبت نوبت الزامی است.");
+      }
+
+      const relationLabels: Record<string, string> = {
+        child_minor: "فرزند صغیر (زیر ۱۸ سال)",
+        ward_dependent: "شخص تحت سرپرستی / قیمومیت قانونی",
+        legal_agent: "نماینده قانونی دارای وکالت‌نامه رسمی",
+      };
+
+      return {
+        provider_user_id: providerUserId,
+        slot_id: slotId,
+        service_type_key: "in_person_visit",
+        idempotency_key: newIdempotencyKey(),
+        subject_mode: "new",
+        new_patient_details: {
+          full_name: newPatientName.trim(),
+          national_id: newPatientNationalId.trim(),
+          guardian_relationship: relationLabels[newPatientRelation] || newPatientRelation,
+          legal_representation_acknowledged: legalGuardianConfirmed,
+        },
+      };
+    }
+
+    throw new Error("حالت انتخاب بیمار نامعتبر است.");
+  };
+
+  // ── Mutations ──
+  const createHoldMutation = useMutation({
+    mutationFn: (slot: AvailabilitySlotDto) => {
+      const payload = getBookingHoldPayload(slot.slot_id);
+      return bookingApi.createHold(payload);
+    },
     onSuccess: (booking) => {
       haptics.success();
       const holdWithExpiry = {
@@ -396,12 +471,8 @@ export function BookingScreen({ route, navigation }: Props) {
       let booking = activeHoldBooking;
       if (!booking) {
         if (!selectedSlot) throw new Error("لطفاً ابتدا اسلات زمانی نوبت را انتخاب فرمایید.");
-        booking = await bookingApi.createHold({
-          provider_user_id: providerUserId,
-          slot_id: selectedSlot.slot_id,
-          service_type_key: "in_person_visit",
-          idempotency_key: newIdempotencyKey(),
-        });
+        const payload = getBookingHoldPayload(selectedSlot.slot_id);
+        booking = await bookingApi.createHold(payload);
         setActiveHoldBooking(booking);
       }
 
@@ -858,12 +929,17 @@ export function BookingScreen({ route, navigation }: Props) {
           </Card>
 
           {/* 4. SECTION: انتخاب بیمار (Patient Selection - Actor vs Subject) */}
-          <View style={styles.sectionCard}>
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
             <View style={styles.sectionHeaderBetween}>
-              <AppText variant="headingSm" weight="bold" color="primary">
-                انتخاب بیمار (دریافت‌کننده ویزیت)
+              <View style={styles.sectionTitleRow}>
+                <AppIcon name="Users" size={18} color={theme.colors.action.primary} />
+                <AppText variant="labelLg" weight="bold" color="primary">
+                  انتخاب بیمار (دریافت‌کننده ویزیت)
+                </AppText>
+              </View>
+              <AppText variant="captionSm" color="secondary">
+                مشخصات حاضر در مطب
               </AppText>
-              <AppIcon name="Users" size={18} color={theme.colors.action.primary} />
             </View>
 
             <View style={styles.patientOptionsList}>
@@ -881,74 +957,111 @@ export function BookingScreen({ route, navigation }: Props) {
                   </View>
                   <View style={styles.radioTextWrap}>
                     <AppText variant="bodySm" weight="bold" color="primary">
-                      رزرو برای خودم ({selfPatient ? `${selfPatient.first_name || ""} ${selfPatient.last_name || ""}`.trim() || "کاربر یارا" : "حساب کاربری جاری"})
+                      رزرو برای خودم
                     </AppText>
                     <AppText variant="captionSm" color="secondary">
-                      پرونده و سابقه بالینی به پروفایل شما متصل می‌شود.
+                      {selfPatient
+                        ? `${selfPatient.first_name || ""} ${selfPatient.last_name || ""}`.trim() || "کاربر یارا"
+                        : "حساب کاربری جاری"}
+                      {selfPatient?.national_id ? ` (کد ملی: ${toPersianDigits(selfPatient.national_id)})` : ""}
                     </AppText>
                   </View>
                 </View>
                 <AppIcon name="User" size={18} color={theme.colors.action.primary} />
               </Pressable>
 
-              {/* Option 2: برای افراد تحت مراقبت (Care Circle) */}
-              {careCircleMembers.length > 0 && (
-                <Pressable
-                  onPress={() => {
-                    haptics.selection();
-                    setSelectedPatientMode("circle");
-                    if (!selectedCirclePatientId && careCircleMembers[0]) {
-                      setSelectedCirclePatientId(careCircleMembers[0].id);
-                    }
-                  }}
-                  style={[styles.patientRadioRow, selectedPatientMode === "circle" && styles.patientRadioRowSelected]}
-                >
-                  <View style={styles.radioRightContent}>
-                    <View style={[styles.radioCircle, selectedPatientMode === "circle" && styles.radioCircleActive]}>
-                      {selectedPatientMode === "circle" && <View style={styles.radioCircleInner} />}
-                    </View>
-                    <View style={styles.radioTextWrap}>
-                      <AppText variant="bodySm" weight="bold" color="primary">
-                        رزرو برای افراد تحت مراقبت (عزیزان من)
-                      </AppText>
-                      <AppText variant="captionSm" color="secondary">
-                        انتخاب از بین افراد دارای رضایت‌نامه و مجوز دسترسی در یارا
-                      </AppText>
-                    </View>
-                  </View>
-                  <AppIcon name="HeartHandshake" size={18} color="#E11D48" />
-                </Pressable>
-              )}
-
-              {/* Sub-selector of Care Circle member */}
-              {selectedPatientMode === "circle" && (
-                <View style={styles.circleMembersGrid}>
-                  {careCircleMembers.map((member) => {
-                    const isMemberSelected = selectedCirclePatientId === member.id;
-                    return (
-                      <Pressable
-                        key={member.id}
-                        onPress={() => {
-                          haptics.selection();
-                          setSelectedCirclePatientId(member.id);
-                        }}
-                        style={[styles.circleMemberChip, isMemberSelected && styles.circleMemberChipSelected]}
-                      >
-                        <AppIcon name="UserCheck" size={14} color={isMemberSelected ? "#FFFFFF" : theme.colors.action.primary} />
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{ color: isMemberSelected ? "#FFFFFF" : theme.colors.text.primary }}
-                        >
-                          {member.display_name} ({member.relationship_label || "تحت مراقبت"})
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
+              {selectedPatientMode === "self" && (
+                <View style={styles.patientInfoBox}>
+                  <AppIcon name="ShieldCheck" size={16} color={theme.colors.action.primary} />
+                  <AppText style={styles.patientNoticeText}>
+                    اطلاعات بالینی، نسخه الکترونیک و سوابق مراجعه مستقیماً در پرونده سلامت شخصی شما ذخیره می‌گردد.
+                  </AppText>
                 </View>
               )}
 
-              {/* Option 3: ثبت بیمار جدید */}
+              {/* Option 2: برای افراد تحت مراقبت (Care Circle) */}
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedPatientMode("circle");
+                  if (!selectedCirclePatientId && careCircleMembers.length > 0) {
+                    const first = careCircleMembers[0];
+                    setSelectedCirclePatientId(first.id || first.target_person_id);
+                  }
+                }}
+                style={[styles.patientRadioRow, selectedPatientMode === "circle" && styles.patientRadioRowSelected]}
+              >
+                <View style={styles.radioRightContent}>
+                  <View style={[styles.radioCircle, selectedPatientMode === "circle" && styles.radioCircleActive]}>
+                    {selectedPatientMode === "circle" && <View style={styles.radioCircleInner} />}
+                  </View>
+                  <View style={styles.radioTextWrap}>
+                    <AppText variant="bodySm" weight="bold" color="primary">
+                      رزرو برای افراد تحت مراقبت (دایره سلامت)
+                    </AppText>
+                    <AppText variant="captionSm" color="secondary">
+                      انتخاب از بین اعضای دارای رضایت‌نامه و مجوز دسترسی فعال
+                    </AppText>
+                  </View>
+                </View>
+                <AppIcon name="HeartHandshake" size={18} color="#E11D48" />
+              </Pressable>
+
+              {/* Sub-selector of Care Circle members */}
+              {selectedPatientMode === "circle" && (
+                <View style={{ gap: theme.spacing.sm }}>
+                  {careCircleMembers.length > 0 ? (
+                    <>
+                      <View style={styles.circleMembersGrid}>
+                        {careCircleMembers.map((member: any) => {
+                          const memberId = member.id || member.target_person_id;
+                          const isMemberSelected = selectedCirclePatientId === memberId;
+                          const memberName =
+                            member.counterparty_display_name || member.display_name || "عضو دایره مراقبت";
+                          return (
+                            <Pressable
+                              key={memberId}
+                              onPress={() => {
+                                haptics.selection();
+                                setSelectedCirclePatientId(memberId);
+                              }}
+                              style={[styles.circleMemberChip, isMemberSelected && styles.circleMemberChipSelected]}
+                            >
+                              <AppIcon
+                                name="UserCheck"
+                                size={14}
+                                color={isMemberSelected ? "#FFFFFF" : theme.colors.action.primary}
+                              />
+                              <AppText
+                                variant="captionSm"
+                                weight="bold"
+                                style={{ color: isMemberSelected ? "#FFFFFF" : theme.colors.text.primary }}
+                              >
+                                {memberName}
+                              </AppText>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <View style={styles.patientInfoBox}>
+                        <AppIcon name="ShieldCheck" size={16} color="#16A34A" />
+                        <AppText style={styles.patientNoticeText}>
+                          نوبت با رضایت‌نامه فعال ثبت شده و پرونده بالینی به شخص تحت مراقبت متصل می‌گردد. نام شما به عنوان همراه/متقاضی درج می‌شود.
+                        </AppText>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.patientInfoBox}>
+                      <AppIcon name="Info" size={16} color={theme.colors.text.secondary} />
+                      <AppText style={styles.patientNoticeText}>
+                        هنوز عضوی با مجوز فعال در دایره سلامت شما ثبت نشده است. می‌توانید از بخش «دایره سلامت» همراهان خود را دعوت نموده یا از گزینه «ثبت بیمار جدید» استفاده فرمایید.
+                      </AppText>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {/* Option 3: ثبت بیمار جدید (Legal Guardian / ولی قهری) */}
               <Pressable
                 onPress={() => {
                   haptics.selection();
@@ -962,10 +1075,10 @@ export function BookingScreen({ route, navigation }: Props) {
                   </View>
                   <View style={styles.radioTextWrap}>
                     <AppText variant="bodySm" weight="bold" color="primary">
-                      ثبت بیمار جدید (فرزند یا عضو فاقد حساب)
+                      ثبت بیمار جدید (نمایندگی و سرپرستی قانونی)
                     </AppText>
                     <AppText variant="captionSm" color="secondary">
-                      ورود نام و کدملی جهت ثبت قانونی در نسخه الکترونیک
+                      مختص فرزندان صغیر یا افراد تحت تکفل قانونی فاقد حساب کاربری
                     </AppText>
                   </View>
                 </View>
@@ -975,6 +1088,13 @@ export function BookingScreen({ route, navigation }: Props) {
               {/* New Patient Form Fields */}
               {selectedPatientMode === "new" && (
                 <View style={styles.newPatientForm}>
+                  <View style={styles.patientInfoBox}>
+                    <AppIcon name="Info" size={16} color={theme.colors.action.primary} />
+                    <AppText style={styles.patientNoticeText}>
+                      این بخش منحصراً برای اشخاصی است که به لحاظ قانونی تحت ولایت قهری یا قیمومیت شما قرار دارند و فاقد حساب کاربری در یارا می‌باشند.
+                    </AppText>
+                  </View>
+
                   <TextInput
                     value={newPatientName}
                     onChangeText={setNewPatientName}
@@ -989,13 +1109,64 @@ export function BookingScreen({ route, navigation }: Props) {
                     placeholder="کد ملی بیمار (۱۰ رقم)"
                     placeholderTextColor={theme.colors.text.tertiary}
                     keyboardType="number-pad"
+                    maxLength={10}
                     style={styles.formInput}
                     textAlign="right"
                   />
+
+                  <AppText variant="captionSm" color="secondary" style={{ marginTop: 2, textAlign: "right" }}>
+                    سمت و نسبت قانونی:
+                  </AppText>
+                  <View style={styles.relationChipsRow}>
+                    {[
+                      { key: "child_minor", label: "فرزند صغیر (زیر ۱۸ سال)" },
+                      { key: "ward_dependent", label: "تحت سرپرستی / قیمومیت" },
+                      { key: "legal_agent", label: "نماینده با وکالت‌نامه" },
+                    ].map((rel) => {
+                      const isActive = newPatientRelation === rel.key;
+                      return (
+                        <Pressable
+                          key={rel.key}
+                          onPress={() => {
+                            haptics.selection();
+                            setNewPatientRelation(rel.key);
+                          }}
+                          style={[styles.relationChip, isActive && styles.relationChipActive]}
+                        >
+                          <AppText
+                            variant="captionSm"
+                            weight={isActive ? "bold" : "regular"}
+                            style={{
+                              color: isActive ? theme.colors.action.primary : theme.colors.text.secondary,
+                            }}
+                          >
+                            {rel.label}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  <Pressable
+                    onPress={() => {
+                      haptics.selection();
+                      setLegalGuardianConfirmed(!legalGuardianConfirmed);
+                    }}
+                    style={styles.guardianCheckboxRow}
+                  >
+                    <AppIcon
+                      name={legalGuardianConfirmed ? "CheckSquare" : "Square"}
+                      size={20}
+                      color={legalGuardianConfirmed ? theme.colors.action.primary : theme.colors.text.tertiary}
+                    />
+                    <AppText style={styles.guardianCheckboxText}>
+                      اینجانب به عنوان ولی قهری / سرپرست قانونی، سمت قانونی خود را تأیید کرده و مسئولیت صحت اطلاعات را می‌پذیرم (نسبت خانوادگی به‌تنهایی مجوز محسوب نمی‌شود).
+                    </AppText>
+                  </Pressable>
                 </View>
               )}
             </View>
-          </View>
+          </Card>
 
           {/* 5. SECTION: پیش‌فاکتور شفاف و پرداخت (Yara UI Kit Card) */}
           {selectedSlot && (
@@ -1755,6 +1926,58 @@ function makeStyles(theme: AppTheme) {
     circleMemberChipSelected: {
       backgroundColor: theme.colors.action.primary,
       borderColor: theme.colors.action.primary,
+    },
+    patientInfoBox: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+      marginTop: 4,
+    },
+    patientNoticeText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 18,
+      color: theme.colors.text.secondary,
+      textAlign: "right",
+    },
+    relationChipsRow: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
+      marginTop: 2,
+    },
+    relationChip: {
+      paddingHorizontal: theme.spacing.sm + 2,
+      paddingVertical: 6,
+      borderRadius: theme.radius.sm,
+      backgroundColor: theme.colors.background.sunken,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    relationChipActive: {
+      backgroundColor: theme.colors.action.primaryFaint,
+      borderColor: theme.colors.action.primary,
+    },
+    guardianCheckboxRow: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      marginTop: theme.spacing.xs,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+    },
+    guardianCheckboxText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 18,
+      color: theme.colors.text.primary,
+      textAlign: "right",
     },
     newPatientForm: {
       gap: theme.spacing.sm,

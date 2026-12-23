@@ -63,6 +63,15 @@ export interface CreateBookingHoldPayload {
   slot_id: string;
   service_type_key?: string;
   idempotency_key?: string;
+  subject_mode?: "self" | "circle" | "new";
+  patient_user_id?: string;
+  care_circle_connection_id?: string;
+  new_patient_details?: {
+    full_name: string;
+    national_id: string;
+    guardian_relationship: string;
+    legal_representation_acknowledged: boolean;
+  };
 }
 
 export const bookingApi = {
