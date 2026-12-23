@@ -670,7 +670,7 @@ export function BookingScreen({ route, navigation }: Props) {
           }
         >
           {/* 1. Doctor & Clinic Address Header Card */}
-          <View style={styles.doctorHeaderCard}>
+          <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
             <View style={styles.doctorHeaderRow}>
               <View style={styles.doctorAvatarBox}>
                 {doctorAvatarUrl ? (
@@ -697,7 +697,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 </View>
               </View>
             </View>
-          </View>
+          </Card>
 
           {/* 2 & 3. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (Single Shared Box - Yara UI Kit) */}
           <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
@@ -1511,7 +1511,7 @@ export function BookingScreen({ route, navigation }: Props) {
                     <View style={styles.bookingInfoRow}>
                       <AppIcon name="Calendar" size={15} color={theme.colors.action.primary} />
                       <AppText variant="captionSm" color="secondary">
-                        کد پیگیری: {bk.booking_number || bk.booking_id.slice(0, 8)}
+                        کد پیگیری: {toPersianDigits(bk.booking_number || bk.booking_id.slice(0, 8))}
                       </AppText>
                     </View>
 
@@ -1550,7 +1550,7 @@ export function BookingScreen({ route, navigation }: Props) {
       ══════════════════════════════════════════════════════════════════ */}
       {activeTab === "waitlist" && (
         <ScrollView contentContainerStyle={styles.tabScrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.sectionCard}>
+          <Card variant="default" padding="lg" style={styles.sectionCard}>
             <View style={styles.sectionTitleRow}>
               <AppIcon name="Clock" size={18} color={theme.colors.action.primary} />
               <AppText variant="labelLg" weight="bold" color="primary">
@@ -1607,7 +1607,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 style={{ marginTop: 8 }}
               />
             </View>
-          </View>
+          </Card>
         </ScrollView>
       )}
     </Screen>
