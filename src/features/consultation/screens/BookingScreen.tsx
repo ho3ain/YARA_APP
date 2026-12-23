@@ -1740,7 +1740,7 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.border.subtle,
       color: theme.colors.text.primary,
       fontSize: 13,
-      fontFamily: theme.typography.fontFamilies.regular,
+      fontFamily: theme.typography.fontFamily.persian,
     },
     dateStripScrollContent: {
       gap: theme.spacing.sm,
@@ -2193,7 +2193,7 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.border.subtle,
       color: theme.colors.text.primary,
       fontSize: 14,
-      fontFamily: theme.typography.fontFamilies.regular,
+      fontFamily: theme.typography.fontFamily.persian,
     },
     modalActionRow: {
       gap: 4,
