@@ -1301,7 +1301,7 @@ export function BookingScreen({ route, navigation }: Props) {
                   قوانین کنسلی: بازپرداخت ۱۰۰٪ وجه به کیف پول در صورت لغو تا ۲۴ ساعت قبل از زمان نوبت و امکان ۲ بار جابه‌جایی رایگان.
                 </AppText>
               </View>
-            </View>
+            </Card>
           )}
 
           {/* 6. Active Hold Countdown Bar */}
