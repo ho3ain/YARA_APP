@@ -505,6 +505,11 @@ export type ConsultationStackParamList = {
   [Routes.Consultation.Booking]:
     | {
         provider_user_id?: string;
+        doctor_name?: string;
+        doctor_specialty?: string;
+        doctor_avatar_url?: string | null;
+        service_type_key?: string;
+        location_id?: string;
       }
     | undefined;
   [Routes.Consultation.DataSharingCenter]: undefined;

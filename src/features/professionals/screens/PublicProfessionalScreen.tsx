@@ -498,11 +498,14 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 
   const handleBookAppointment = (serviceType?: string) => {
     navigationRef.navigate(Routes.Root.Consultation, {
-      screen: Routes.Consultation.CareMatching,
+      screen: Routes.Consultation.Booking,
       params: {
-        initialMode: "SPECIFIC_PROVIDER",
-        targetProfileId: query.data?.id,
-        serviceTypeKey: serviceType || "in_person_visit",
+        provider_user_id: query.data?.id,
+        doctor_name: query.data?.display_name,
+        doctor_specialty: query.data?.specialties?.[0] || query.data?.headline || "پزشک متخصص بالینی",
+        doctor_avatar_url: query.data?.avatar_url,
+        service_type_key: serviceType || "in_person_visit",
+        location_id: query.data?.locations?.[0]?.id,
       },
     });
   };
