@@ -59,6 +59,7 @@ interface PersianDayItem {
   isTomorrow: boolean;
   availableCount: number;
   hasCapacity: boolean;
+  hasDiscount?: boolean;
 }
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -115,7 +116,6 @@ export function BookingScreen({ route, navigation }: Props) {
   const [legalGuardianConfirmed, setLegalGuardianConfirmed] = useState<boolean>(false);
 
   // Financial & Payment state
-  const [discountAmount, setDiscountAmount] = useState(30000); // 30,000 Tomans promotional discount
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<{
     code: string;
@@ -129,8 +129,20 @@ export function BookingScreen({ route, navigation }: Props) {
   const baseOriginalPrice = 380000;
   const baseVisitPrice = 350000;
 
-  const totalDiscountAmount = discountAmount + (appliedPromo?.discountAmount || 0);
-  const finalPayableAmount = Math.max(0, baseVisitPrice - totalDiscountAmount);
+  // Selected slot dynamic pricing (in Tomans)
+  const selectedSlotBasePrice = useMemo(() => {
+    if (!selectedSlot) return baseVisitPrice;
+    return Math.floor((selectedSlot.base_price_minor ?? baseVisitPrice * 10) / 10);
+  }, [selectedSlot]);
+
+  const selectedSlotDiscountAmount = useMemo(() => {
+    if (!selectedSlot || !selectedSlot.has_discount) return 0;
+    return Math.floor((selectedSlot.discount_amount_minor ?? 0) / 10);
+  }, [selectedSlot]);
+
+  const promoDiscountAmount = appliedPromo?.discountAmount || 0;
+  const totalDiscountAmount = selectedSlotDiscountAmount + promoDiscountAmount;
+  const finalPayableAmount = Math.max(0, selectedSlotBasePrice - totalDiscountAmount);
 
   // Live Wallet Balance Query
   const walletQuery = useQuery({
@@ -156,7 +168,7 @@ export function BookingScreen({ route, navigation }: Props) {
       bookingApi.validatePromotion({
         code,
         provider_user_id: providerUserId,
-        base_amount_minor: baseVisitPrice * 10,
+        base_amount_minor: selectedSlotBasePrice * 10,
       }),
     onSuccess: (res) => {
       haptics.success();
@@ -228,6 +240,14 @@ export function BookingScreen({ route, navigation }: Props) {
         ];
 
         timeTemplates.forEach((t, idx) => {
+          const isMorning = parseInt(t.start.split(":")[0], 10) < 12;
+          const hasDiscount = isMorning && t.status === "AVAILABLE";
+          const discountPercent = hasDiscount ? 10 : null;
+          const discountAmountMinor = hasDiscount ? 350000 : 0;
+          const basePriceMinor = 3500000;
+          const originalPriceMinor = hasDiscount ? 3800000 : 3500000;
+          const finalPriceMinor = basePriceMinor - discountAmountMinor;
+
           mockSlots.push({
             slot_id: `slot_${dateStr}_${idx}`,
             provider_user_id: providerUserId,
@@ -241,6 +261,14 @@ export function BookingScreen({ route, navigation }: Props) {
             display_starts_at: t.start,
             display_ends_at: t.end,
             display_timezone: "Asia/Tehran",
+            base_price_minor: basePriceMinor,
+            original_price_minor: originalPriceMinor,
+            final_price_minor: finalPriceMinor,
+            discount_amount_minor: discountAmountMinor,
+            discount_percent: discountPercent,
+            discount_badge: hasDiscount ? "تخفیف ۱۰٪" : null,
+            discount_type: hasDiscount ? "PERCENTAGE" : null,
+            has_discount: hasDiscount,
           });
         });
       }
@@ -278,6 +306,7 @@ export function BookingScreen({ route, navigation }: Props) {
       // Calculate availability for this date
       const daySlots = allSlots.filter((s) => s.starts_at.startsWith(dateStr));
       const availableSlots = daySlots.filter((s) => s.status === "AVAILABLE" && s.remaining_capacity > 0);
+      const hasDiscount = daySlots.some((s) => Boolean(s.has_discount && (s.discount_amount_minor || 0) > 0));
 
       list.push({
         dateStr,
@@ -289,6 +318,7 @@ export function BookingScreen({ route, navigation }: Props) {
         isTomorrow: i === 1,
         availableCount: availableSlots.length,
         hasCapacity: availableSlots.length > 0,
+        hasDiscount,
       });
     }
 
@@ -340,6 +370,28 @@ export function BookingScreen({ route, navigation }: Props) {
 
     return { morning, afternoon, evening, total: daySlots.length };
   }, [availabilityQuery.data, selectedDateStr]);
+
+  // Dynamic discount indicators for Morning / Afternoon / Evening period tabs based on real backend slots
+  const periodDiscounts = useMemo(() => {
+    const calcPeriod = (slots: AvailabilitySlotDto[]) => {
+      const discountedSlots = slots.filter((s) => s.has_discount && (s.discount_amount_minor || 0) > 0);
+      if (discountedSlots.length === 0) {
+        return { hasDiscount: false, badge: "نوبت عادی", maxPercent: 0 };
+      }
+      const maxPercent = Math.max(...discountedSlots.map((s) => s.discount_percent || 10));
+      return {
+        hasDiscount: true,
+        badge: `تخفیف تا ${toPersianDigits(maxPercent)}٪`,
+        maxPercent,
+      };
+    };
+
+    return {
+      morning: calcPeriod(timeBucketedSlots.morning),
+      afternoon: calcPeriod(timeBucketedSlots.afternoon),
+      evening: calcPeriod(timeBucketedSlots.evening),
+    };
+  }, [timeBucketedSlots]);
 
   // Active slots for currently selected period tab (morning, afternoon, evening)
   const activePeriodSlots = useMemo(() => {
@@ -791,9 +843,22 @@ export function BookingScreen({ route, navigation }: Props) {
                 >
                   صبح
                 </AppText>
-                <View style={styles.saveBadgePill}>
-                  <AppText variant="captionSm" weight="bold" style={styles.saveBadgeText}>
-                    تخفیف تا ۱۰٪
+                <View
+                  style={[
+                    styles.saveBadgePill,
+                    !periodDiscounts.morning.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight={periodDiscounts.morning.hasDiscount ? "bold" : "regular"}
+                    style={
+                      periodDiscounts.morning.hasDiscount
+                        ? styles.saveBadgeText
+                        : { fontSize: 10, color: theme.colors.text.tertiary }
+                    }
+                  >
+                    {periodDiscounts.morning.badge}
                   </AppText>
                 </View>
               </Pressable>
@@ -818,9 +883,22 @@ export function BookingScreen({ route, navigation }: Props) {
                 >
                   ظهر و عصر
                 </AppText>
-                <View style={styles.saveBadgePill}>
-                  <AppText variant="captionSm" weight="bold" style={styles.saveBadgeText}>
-                    تخفیف تا ۱۰٪
+                <View
+                  style={[
+                    styles.saveBadgePill,
+                    !periodDiscounts.afternoon.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight={periodDiscounts.afternoon.hasDiscount ? "bold" : "regular"}
+                    style={
+                      periodDiscounts.afternoon.hasDiscount
+                        ? styles.saveBadgeText
+                        : { fontSize: 10, color: theme.colors.text.tertiary }
+                    }
+                  >
+                    {periodDiscounts.afternoon.badge}
                   </AppText>
                 </View>
               </Pressable>
@@ -845,9 +923,22 @@ export function BookingScreen({ route, navigation }: Props) {
                 >
                   عصر و شب
                 </AppText>
-                <View style={[styles.saveBadgePill, { backgroundColor: theme.colors.background.sunken }]}>
-                  <AppText variant="captionSm" color="tertiary" style={{ fontSize: 10 }}>
-                    نوبت عادی
+                <View
+                  style={[
+                    styles.saveBadgePill,
+                    !periodDiscounts.evening.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight={periodDiscounts.evening.hasDiscount ? "bold" : "regular"}
+                    style={
+                      periodDiscounts.evening.hasDiscount
+                        ? styles.saveBadgeText
+                        : { fontSize: 10, color: theme.colors.text.tertiary }
+                    }
+                  >
+                    {periodDiscounts.evening.badge}
                   </AppText>
                 </View>
               </Pressable>
@@ -868,6 +959,11 @@ export function BookingScreen({ route, navigation }: Props) {
                   const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
                   const timeLabel = toPersianDigits(slot.display_starts_at || slot.starts_at.slice(11, 16));
 
+                  const slotBaseTomans = Math.floor((slot.base_price_minor ?? baseVisitPrice * 10) / 10);
+                  const slotOriginalTomans = Math.floor((slot.original_price_minor ?? (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) / 10);
+                  const slotFinalTomans = Math.floor((slot.final_price_minor ?? (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) / 10);
+                  const isSlotDiscounted = Boolean(slot.has_discount && (slot.discount_amount_minor || 0) > 0);
+
                   return (
                     <Pressable
                       key={slot.slot_id}
@@ -884,7 +980,7 @@ export function BookingScreen({ route, navigation }: Props) {
                         isSlotSelected && styles.slotRowCardSelected,
                       ]}
                     >
-                      {/* Right Column (RTL): Time */}
+                      {/* Right Column (RTL): Time & Optional Badge */}
                       <View style={styles.slotRowTimeCol}>
                         <AppText
                           variant="bodyMd"
@@ -902,18 +998,33 @@ export function BookingScreen({ route, navigation }: Props) {
                         {isSlotSelected && (
                           <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
                         )}
+                        {isSlotDiscounted && slot.discount_badge && (
+                          <View style={styles.slotInlineBadgePill}>
+                            <AppText variant="captionSm" weight="bold" style={styles.slotInlineBadgeText}>
+                              {slot.discount_badge}
+                            </AppText>
+                          </View>
+                        )}
                       </View>
 
-                      {/* Left Column (RTL): Price with Strikethrough or Sold Out badge */}
+                      {/* Left Column (RTL): Price with Strikethrough only when discounted, or Sold Out badge */}
                       <View style={styles.slotRowPriceCol}>
                         {isAvailable ? (
                           <View style={styles.priceRowGroup}>
-                            <AppText variant="captionSm" color="tertiary" style={styles.originalPriceText}>
-                              {toPersianDigits(baseOriginalPrice.toLocaleString("fa-IR"))}
-                            </AppText>
-                            <AppText variant="bodyMd" weight="bold" color="action">
-                              {toPersianDigits(baseVisitPrice.toLocaleString("fa-IR"))} تومان
-                            </AppText>
+                            {isSlotDiscounted ? (
+                              <>
+                                <AppText variant="captionSm" color="tertiary" style={styles.originalPriceText}>
+                                  {toPersianDigits(slotOriginalTomans.toLocaleString("fa-IR"))}
+                                </AppText>
+                                <AppText variant="bodyMd" weight="bold" color="action">
+                                  {toPersianDigits(slotFinalTomans.toLocaleString("fa-IR"))} تومان
+                                </AppText>
+                              </>
+                            ) : (
+                              <AppText variant="bodyMd" weight="bold" color="primary">
+                                {toPersianDigits(slotBaseTomans.toLocaleString("fa-IR"))} تومان
+                              </AppText>
+                            )}
                           </View>
                         ) : (
                           <AppText variant="bodySm" weight="medium" style={styles.soldOutText}>
@@ -1181,20 +1292,20 @@ export function BookingScreen({ route, navigation }: Props) {
               <View style={styles.invoiceTable}>
                 <View style={styles.invoiceRow}>
                   <AppText variant="bodySm" color="secondary">
-                    هزینه ویزیت مطب تخصصی
+                    تعرفه ویزیت مطب تخصصی
                   </AppText>
                   <AppText variant="bodySm" weight="bold" color="primary">
-                    {toPersianDigits(baseVisitPrice.toLocaleString("fa-IR"))} تومان
+                    {toPersianDigits(selectedSlotBasePrice.toLocaleString("fa-IR"))} تومان
                   </AppText>
                 </View>
 
-                {discountAmount > 0 && (
+                {selectedSlotDiscountAmount > 0 && (
                   <View style={styles.invoiceRow}>
                     <AppText variant="bodySm" color="action">
-                      تخفیف رزرو آنلاین یارا
+                      {selectedSlot?.discount_badge || "تخفیف ویژه شیفت انتخاب‌شده"}
                     </AppText>
                     <AppText variant="bodySm" weight="bold" color="action">
-                      - {toPersianDigits(discountAmount.toLocaleString("fa-IR"))} تومان
+                      - {toPersianDigits(selectedSlotDiscountAmount.toLocaleString("fa-IR"))} تومان
                     </AppText>
                   </View>
                 )}
@@ -1806,6 +1917,16 @@ function makeStyles(theme: AppTheme) {
       borderRadius: 4,
     },
     saveBadgeText: {
+      color: "#16A34A",
+      fontSize: 10,
+    },
+    slotInlineBadgePill: {
+      backgroundColor: "#DCFCE7",
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    slotInlineBadgeText: {
       color: "#16A34A",
       fontSize: 10,
     },

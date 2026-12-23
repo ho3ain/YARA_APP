@@ -46,6 +46,15 @@ export interface AvailabilitySlotDto {
   display_starts_at: string;
   display_ends_at: string;
   display_timezone: string;
+  modality?: string;
+  base_price_minor?: number;
+  original_price_minor?: number;
+  final_price_minor?: number;
+  discount_amount_minor?: number;
+  discount_percent?: number | null;
+  discount_badge?: string | null;
+  discount_type?: string | null;
+  has_discount?: boolean;
 }
 
 export interface PaymentInitiateResultDto {
