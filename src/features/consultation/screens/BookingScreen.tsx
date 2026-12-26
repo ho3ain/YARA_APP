@@ -665,12 +665,63 @@ export function BookingScreen({ route, navigation }: Props) {
       haptics.success();
       const holdWithExpiry = {
         ...booking,
-        hold_expires_at: booking.hold_expires_at || new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        hold_expires_at:
+          booking.hold_expires_at ||
+          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
       };
       setActiveHoldBooking(holdWithExpiry);
-      setPreInvoiceSheetVisible(true);
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+
+      // Determine recipient details
+      let recName = "خودم";
+      let recRel = "بیمار اصلی";
+      if (selectedRecipientId === "me") {
+        recName = selfPatient?.name || "خودم";
+        recRel = "حساب اصلی";
+      } else {
+        const connectedMatch = connections.find(
+          (c: any) =>
+            c.id === selectedRecipientId ||
+            c.target_person_id === selectedRecipientId,
+        );
+        if (connectedMatch) {
+          recName =
+            connectedMatch.target_person_name ||
+            connectedMatch.alias ||
+            "همراه درمان";
+          recRel = connectedMatch.relationship || "همراه درمان";
+        } else {
+          const localMatch = localProfiles.find(
+            (lp) => lp.id === selectedRecipientId,
+          );
+          if (localMatch) {
+            recName = localMatch.name;
+            recRel = localMatch.relationship;
+          }
+        }
+      }
+
+      const activeDate = currentWeekDays.find((d) => d.dateStr === selectedDate);
+
+      navigation.navigate(Routes.Consultation.Checkout, {
+        bookingId: booking.booking_id,
+        booking: holdWithExpiry,
+        slot: selectedSlot,
+        doctorName: doctorInfo.name,
+        doctorSpecialty: doctorInfo.specialty,
+        doctorAvatarUrl: doctorInfo.avatarUrl,
+        serviceTypeKey: "in_person_visit",
+        recipientName: recName,
+        recipientRelationship: recRel,
+        locationName: "مطب مرکزی یارا - سعادت‌آباد",
+        solarDateString: activeDate
+          ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
+          : undefined,
+        timeString: selectedSlot
+          ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
+          : undefined,
+      });
     },
     onError: (err: unknown) => {
       haptics.error();
@@ -1468,11 +1519,32 @@ export function BookingScreen({ route, navigation }: Props) {
               </AppText>
             </View>
             <Button
-              title="مشاهده پیش‌فاکتور و تأیید پرداخت"
+              title="مشاهده فاکتور و پرداخت نوبت"
               variant="primary"
               size="lg"
               fullWidth
-              onPress={() => setPreInvoiceSheetVisible(true)}
+              onPress={() => {
+                const activeDate = currentWeekDays.find(
+                  (d) => d.dateStr === selectedDate,
+                );
+                navigation.navigate(Routes.Consultation.Checkout, {
+                  bookingId: activeHoldBooking.booking_id,
+                  booking: activeHoldBooking,
+                  slot: selectedSlot,
+                  doctorName: doctorInfo.name,
+                  doctorSpecialty: doctorInfo.specialty,
+                  doctorAvatarUrl: doctorInfo.avatarUrl,
+                  serviceTypeKey: "in_person_visit",
+                  recipientName: selectedAttendeeDisplayName,
+                  locationName: "مطب مرکزی یارا - سعادت‌آباد",
+                  solarDateString: activeDate
+                    ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
+                    : undefined,
+                  timeString: selectedSlot
+                    ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
+                    : undefined,
+                });
+              }}
               style={{ marginTop: 8 }}
             />
           </View>

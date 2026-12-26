@@ -169,6 +169,25 @@ export const bookingApi = {
     return data;
   },
 
+  async applyPromotion(
+    bookingId: string,
+    code: string,
+  ): Promise<BookingDto> {
+    const { data } = await apiClient.post<BookingDto>(
+      `/booking/${bookingId}/promotions/apply`,
+      { code },
+    );
+    return data;
+  },
+
+  async removePromotion(bookingId: string): Promise<BookingDto> {
+    const { data } = await apiClient.post<BookingDto>(
+      `/booking/${bookingId}/promotions/remove`,
+      {},
+    );
+    return data;
+  },
+
   async verifyPayment(
     bookingId: string,
     payload: {

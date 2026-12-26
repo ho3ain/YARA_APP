@@ -512,6 +512,22 @@ export type ConsultationStackParamList = {
         location_id?: string;
       }
     | undefined;
+  [Routes.Consultation.Checkout]: {
+    bookingId: string;
+    booking?: any;
+    slot?: any;
+    doctorName?: string;
+    doctorSpecialty?: string;
+    doctorAvatarUrl?: string | null;
+    serviceTypeKey?: string;
+    recipientName?: string;
+    recipientId?: string;
+    recipientRelationship?: string;
+    locationName?: string;
+    sessionDurationMinutes?: number;
+    solarDateString?: string;
+    timeString?: string;
+  };
   [Routes.Consultation.DataSharingCenter]: undefined;
   [Routes.Consultation.Cases]: undefined;
   [Routes.Consultation.CaseDetail]: { caseId: string };

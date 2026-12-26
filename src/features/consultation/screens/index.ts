@@ -4,6 +4,7 @@ export { IntakeWizardScreen } from "./IntakeWizardScreen";
 export { DynamicIntakeSessionScreen } from "./DynamicIntakeSessionScreen";
 export { CareMatchingScreen } from "./CareMatchingScreen";
 export { BookingScreen } from "./BookingScreen";
+export { AppointmentCheckoutScreen } from "./AppointmentCheckoutScreen";
 export { DataSharingCenterScreen } from "./DataSharingCenterScreen";
 export { ConsultationCasesScreen } from "./ConsultationCasesScreen";
 export { ConsultationCaseDetailScreen } from "./ConsultationCaseDetailScreen";
