@@ -97,6 +97,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
 function AnimatedSlotRowCard({
   slot,
   isAvailable,
+  isConflicted = false,
   isSelected,
   onPress,
   baseVisitPrice,
@@ -106,6 +107,7 @@ function AnimatedSlotRowCard({
 }: {
   slot: AvailabilitySlotDto;
   isAvailable: boolean;
+  isConflicted?: boolean;
   isSelected: boolean;
   onPress: () => void;
   baseVisitPrice: number;
@@ -133,22 +135,51 @@ function AnimatedSlotRowCard({
     }).start();
   };
 
-  const timeLabel = toPersianDigits(slot.display_starts_at || slot.starts_at.slice(11, 16));
-  const slotBaseTomans = Math.floor((slot.base_price_minor ?? baseVisitPrice * 10) / 10);
-  const slotOriginalTomans = Math.floor((slot.original_price_minor ?? (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) / 10);
-  const slotFinalTomans = Math.floor((slot.final_price_minor ?? (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) / 10);
-  const isSlotDiscounted = Boolean(slot.has_discount && (slot.discount_amount_minor || 0) > 0);
+  const timeLabel = toPersianDigits(
+    slot.display_starts_at || slot.starts_at.slice(11, 16),
+  );
+  const slotBaseTomans = Math.floor(
+    (slot.base_price_minor ?? baseVisitPrice * 10) / 10,
+  );
+  const slotOriginalTomans = Math.floor(
+    (slot.original_price_minor ??
+      (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) /
+      10,
+  );
+  const slotFinalTomans = Math.floor(
+    (slot.final_price_minor ??
+      (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) /
+      10,
+  );
+  const isSlotDiscounted = Boolean(
+    slot.has_discount && (slot.discount_amount_minor || 0) > 0,
+  );
+
+  const canPress = isAvailable && !isConflicted;
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
-        disabled={!isAvailable}
-        onPressIn={isAvailable ? handlePressIn : undefined}
-        onPressOut={isAvailable ? handlePressOut : undefined}
-        onPress={onPress}
+        disabled={!canPress && !isConflicted}
+        onPressIn={canPress ? handlePressIn : undefined}
+        onPressOut={canPress ? handlePressOut : undefined}
+        onPress={() => {
+          if (isConflicted) {
+            haptics.notificationWarning();
+            Alert.alert(
+              "تداخل زمانی نوبت",
+              `شما یا مراجعه‌کننده انتخابی در این بازه زمانی (${timeLabel}) دارای یک نوبت فعال دیگر هستید. امکان رزرو دو نوبت همزمان وجود ندارد.`,
+            );
+            return;
+          }
+          if (isAvailable) {
+            onPress();
+          }
+        }}
         style={[
           styles.slotRowCard,
           !isAvailable && styles.slotRowCardSoldOut,
+          isConflicted && styles.slotRowCardConflicted,
           isSelected && styles.slotRowCardSelected,
         ]}
       >
@@ -158,36 +189,69 @@ function AnimatedSlotRowCard({
             variant="bodyMd"
             weight="bold"
             style={{
-              color: !isAvailable
-                ? theme.colors.text.disabled
-                : isSelected
-                ? theme.colors.action.primaryDark
-                : theme.colors.text.primary,
+              color: isConflicted
+                ? theme.colors.status.warning
+                : !isAvailable
+                  ? theme.colors.text.disabled
+                  : isSelected
+                    ? theme.colors.action.primaryDark
+                    : theme.colors.text.primary,
             }}
           >
             {timeLabel}
           </AppText>
           {isSelected && (
             <View style={styles.selectedCheckBadge}>
-              <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
+              <AppIcon
+                name="CheckCircle2"
+                size={16}
+                color={theme.colors.action.primary}
+              />
             </View>
           )}
-          {isSlotDiscounted && slot.discount_badge && (
+          {isConflicted ? (
+            <View style={styles.slotConflictBadgePill}>
+              <AppIcon
+                name="AlertTriangle"
+                size={12}
+                color={theme.colors.status.warning}
+              />
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={styles.slotConflictBadgeText}
+              >
+                دارای نوبت همزمان
+              </AppText>
+            </View>
+          ) : isSlotDiscounted && slot.discount_badge ? (
             <View style={styles.slotInlineBadgePill}>
-              <AppText variant="captionSm" weight="bold" style={styles.slotInlineBadgeText}>
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={styles.slotInlineBadgeText}
+              >
                 {slot.discount_badge}
               </AppText>
             </View>
-          )}
+          ) : null}
         </View>
 
         {/* Left Column (RTL): Price with Strikethrough only when discounted, or Sold Out badge */}
         <View style={styles.slotRowPriceCol}>
-          {isAvailable ? (
+          {isConflicted ? (
+            <AppText variant="bodySm" weight="bold" style={styles.conflictedText}>
+              تداخل زمانی
+            </AppText>
+          ) : isAvailable ? (
             <View style={styles.priceRowGroup}>
               {isSlotDiscounted ? (
                 <>
-                  <AppText variant="captionSm" color="tertiary" style={styles.originalPriceText}>
+                  <AppText
+                    variant="captionSm"
+                    color="tertiary"
+                    style={styles.originalPriceText}
+                  >
                     {toPersianDigits(slotOriginalTomans.toLocaleString("fa-IR"))}
                   </AppText>
                   <AppText variant="bodyMd" weight="bold" color="action">
@@ -201,7 +265,11 @@ function AnimatedSlotRowCard({
               )}
             </View>
           ) : (
-            <AppText variant="bodySm" weight="medium" style={styles.soldOutText}>
+            <AppText
+              variant="bodySm"
+              weight="medium"
+              style={styles.soldOutText}
+            >
               تکمیل ظرفیت
             </AppText>
           )}
@@ -575,6 +643,75 @@ export function BookingScreen({ route, navigation }: Props) {
     return timeBucketedSlots.evening;
   }, [selectedPeriod, timeBucketedSlots]);
 
+  // Target patient user ID for schedule conflict detection
+  const selectedTargetPatientUserId = useMemo(() => {
+    if (selectedRecipientId === "me") {
+      return selfPatient?.patient_id || selfPatient?.id || "me";
+    }
+    const connectedMatch = connections.find(
+      (c: any) =>
+        c.id === selectedRecipientId ||
+        c.target_person_id === selectedRecipientId,
+    );
+    if (connectedMatch) {
+      return connectedMatch.target_person_id || connectedMatch.id;
+    }
+    return selectedRecipientId;
+  }, [selectedRecipientId, selfPatient, connections]);
+
+  // Compute conflicting slot IDs (Double-Booking Prevention on Client)
+  const conflictingSlotIds = useMemo(() => {
+    const set = new Set<string>();
+    const activeBookings = bookingsList.filter(
+      (b) =>
+        ["HELD", "CONFIRMED", "IN_PROGRESS", "PENDING_CONFIRMATION"].includes(
+          b.status,
+        ) &&
+        (b.status !== "HELD" ||
+          !b.hold_expires_at ||
+          new Date(b.hold_expires_at).getTime() > Date.now()),
+    );
+
+    const allSlots = availabilityQuery.data || [];
+    for (const slot of allSlots) {
+      const slotStart = new Date(slot.starts_at).getTime();
+      const slotEnd = new Date(slot.ends_at).getTime();
+
+      const hasConflict = activeBookings.some((b) => {
+        // Only consider bookings for the same patient
+        if (
+          selectedRecipientId === "me" &&
+          b.patient_user_id &&
+          b.patient_user_id !== selectedTargetPatientUserId &&
+          selectedTargetPatientUserId !== "me"
+        ) {
+          return false;
+        }
+        if (
+          selectedRecipientId !== "me" &&
+          b.patient_user_id &&
+          b.patient_user_id !== selectedTargetPatientUserId
+        ) {
+          return false;
+        }
+
+        if (b.slot_id === slot.slot_id) return true;
+        return false;
+      });
+
+      if (hasConflict) {
+        set.add(slot.slot_id);
+      }
+    }
+
+    return set;
+  }, [
+    bookingsList,
+    availabilityQuery.data,
+    selectedRecipientId,
+    selectedTargetPatientUserId,
+  ]);
+
   const handlePeriodChange = useCallback((period: TimePeriod) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
@@ -725,7 +862,20 @@ export function BookingScreen({ route, navigation }: Props) {
     },
     onError: (err: unknown) => {
       haptics.error();
-      Alert.alert("خطا در رزرو موقت", err instanceof Error ? err.message : "امکان قفل اسلات زمانی وجود ندارد.");
+      const msg =
+        err instanceof Error ? err.message : "امکان قفل اسلات زمانی وجود ندارد.";
+      if (
+        msg.includes("PATIENT_SCHEDULE_CONFLICT") ||
+        msg.includes("همپوشان") ||
+        msg.includes("همزمان")
+      ) {
+        Alert.alert(
+          "تداخل زمانی نوبت",
+          "شما یا مراجعه‌کننده انتخابی در این بازه زمانی دارای یک نوبت فعال دیگر هستید. لطفاً ساعت دیگری را انتخاب فرمایید.",
+        );
+      } else {
+        Alert.alert("خطا در رزرو موقت", msg);
+      }
     },
   });
 
@@ -1204,7 +1354,9 @@ export function BookingScreen({ route, navigation }: Props) {
               </View>
             ) : (
               activePeriodSlots.map((slot) => {
-                const isAvailable = slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
+                const isAvailable =
+                  slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
+                const isConflicted = conflictingSlotIds.has(slot.slot_id);
                 const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
 
                 return (
@@ -1212,8 +1364,11 @@ export function BookingScreen({ route, navigation }: Props) {
                     key={slot.slot_id}
                     slot={slot}
                     isAvailable={isAvailable}
+                    isConflicted={isConflicted}
                     isSelected={isSlotSelected}
-                    onPress={() => isAvailable && handleSlotSelect(slot)}
+                    onPress={() =>
+                      isAvailable && !isConflicted && handleSlotSelect(slot)
+                    }
                     baseVisitPrice={baseVisitPrice}
                     baseOriginalPrice={baseOriginalPrice}
                     theme={theme}
@@ -2289,6 +2444,29 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.sunken,
       borderColor: "transparent",
       opacity: 0.55,
+    },
+    slotRowCardConflicted: {
+      backgroundColor: theme.colors.status.warning + "12",
+      borderColor: theme.colors.status.warning + "40",
+      opacity: 0.85,
+    },
+    slotConflictBadgePill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 3,
+      backgroundColor: theme.colors.status.warning + "25",
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: theme.radius.pill,
+    },
+    slotConflictBadgeText: {
+      color: theme.colors.status.warning,
+      fontSize: 11,
+      fontWeight: "700",
+    },
+    conflictedText: {
+      color: theme.colors.status.warning,
+      fontSize: 12,
     },
     slotRowTimeCol: {
       flexDirection: "row-reverse",
