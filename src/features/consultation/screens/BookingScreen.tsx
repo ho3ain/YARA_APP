@@ -43,11 +43,9 @@ import { professionalMediaUri } from "@/src/features/professionals/api";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useConnections } from "@/src/features/connection/hooks/useConnections";
-import {
-  CareRecipient,
-  CareRecipientSelector,
-} from "@/src/features/treatment/components/CareRecipientSelector";
-import { AddCareRecipientMethodSheet } from "@/src/features/treatment/components/AddCareRecipientMethodSheet";
+import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
+import { useProStore } from "@/src/features/pro/state/proStore";
+import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
 import Toast from "react-native-toast-message";
 import { apiClient } from "@/src/lib/api/client";
 
@@ -56,8 +54,8 @@ type Props = NativeStackScreenProps<
   typeof Routes.Consultation.Booking
 >;
 
-type BookingFlowTab = "book" | "my_bookings" | "waitlist";
 type TimePeriod = "morning" | "afternoon" | "evening";
+type AttendeeCategory = "self" | "circle" | "local";
 
 interface PersianDayItem {
   dateStr: string; // YYYY-MM-DD
@@ -70,6 +68,14 @@ interface PersianDayItem {
   availableCount: number;
   hasCapacity: boolean;
   hasDiscount?: boolean;
+}
+
+interface LocalCareProfile {
+  id: string;
+  name: string;
+  relationship: string;
+  avatarIcon?: IconName;
+  colorHex?: string;
 }
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -218,10 +224,13 @@ export function BookingScreen({ route, navigation }: Props) {
   const doctorSpecialty = params.doctor_specialty || "متخصص بیماری‌های قلب و عروق";
   const doctorAvatarUrl = params.doctor_avatar_url || null;
 
-  // Account & Connections
+  // Account & Connections & Customizations
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const activePerson = useAccountStore((s) => s.activePerson);
   const connectionsQuery = useConnections({ status: "active" });
+  const customizationStore = useCompanionCustomizationStore();
+  const isPro = useProStore((s) => s.entitlement.status === "active");
+
   const connections = useMemo(() => {
     if (Array.isArray(connectionsQuery.data)) {
       return connectionsQuery.data;
@@ -234,60 +243,32 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const selfName = selfPatient ? `${selfPatient.first_name} ${selfPatient.last_name}`.trim() : "حساب کاربری من";
 
-  // Local Care Recipients (state for locally created profiles on this device)
-  const [localRecipients, setLocalRecipients] = useState<CareRecipient[]>([]);
-  const [addMethodSheetVisible, setAddMethodSheetVisible] = useState(false);
+  // Attendee Selection States (Self vs Connected Caregivers vs Local Profiles)
+  const [attendeeCategory, setAttendeeCategory] = useState<AttendeeCategory>("self");
+  const [selectedRecipientId, setSelectedRecipientId] = useState<string>("me");
+
+  // Local Profiles List (stored on device)
+  const [localProfiles, setLocalProfiles] = useState<LocalCareProfile[]>([
+    { id: "local_1", name: "امیرعلی (فرزند)", relationship: "فرزند صغیر", avatarIcon: "User" },
+  ]);
+
   const [addLocalModalVisible, setAddLocalModalVisible] = useState(false);
   const [newLocalName, setNewLocalName] = useState("");
   const [newLocalRelation, setNewLocalRelation] = useState("فرزند");
 
-  // Build full Care Recipient list matching YARA's 3 modes
-  const allCareRecipients: CareRecipient[] = useMemo(() => {
-    const list: CareRecipient[] = [];
+  // Pro Upgrade Prompt Modal for Caregivers
+  const [proModalVisible, setProModalVisible] = useState(false);
 
-    // Mode 1: Self (خود بیمار)
-    list.push({
-      id: "me",
-      name: selfName || "کاربر یارا",
-      avatarColor: theme.colors.action.primarySoft,
-      isMe: true,
-      subtitle: selfPatient?.national_id ? `کد ملی: ${toPersianDigits(selfPatient.national_id)}` : "بیمار اصلی",
-    });
+  // History & Waitlist Sheet Modal
+  const [historySheetVisible, setHistorySheetVisible] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"bookings" | "waitlist">("bookings");
 
-    // Mode 2: Connected Care Circle Members (همراهان درمانی متصل)
-    connections.forEach((c: any) => {
-      list.push({
-        id: c.id || c.target_person_id,
-        connectionId: c.id,
-        isConnected: true,
-        name: c.counterparty_display_name?.trim() || c.display_name?.trim() || "همراه درمانی",
-        avatarColor: theme.colors.action.primarySoft,
-        isMe: false,
-        subtitle: "عضو متصل شبکه مراقبت",
-      });
-    });
-
-    // Mode 3: Local Profiles on this Device (افراد ثبت‌شده محلی)
-    localRecipients.forEach((lr) => {
-      list.push(lr);
-    });
-
-    return list;
-  }, [selfName, selfPatient, connections, localRecipients, theme]);
-
-  const [selectedRecipientId, setSelectedRecipientId] = useState<string>("me");
-
-  const selectedRecipientObj = useMemo(() => {
-    return allCareRecipients.find((r) => r.id === selectedRecipientId) || allCareRecipients[0];
-  }, [allCareRecipients, selectedRecipientId]);
-
-  // Tab & Flow state
-  const [activeTab, setActiveTab] = useState<BookingFlowTab>("book");
+  // Flow State
   const [selectedDateStr, setSelectedDateStr] = useState<string>("");
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
 
-  // Pre-invoice / Payment Confirmation Sheet (Transferred to next step per requirement 7)
+  // Pre-invoice / Payment Confirmation Sheet (Step 2)
   const [preInvoiceSheetVisible, setPreInvoiceSheetVisible] = useState(false);
 
   // Financial & Payment state
@@ -328,7 +309,6 @@ export function BookingScreen({ route, navigation }: Props) {
     },
   });
 
-  // Calculate live cash balance in Tomans (1 Toman = 10 Rials / Minor)
   const walletCashBalance = useMemo(() => {
     if (!walletQuery.data) return 150000;
     const raw = Number(walletQuery.data.cash_minor ?? 1500000);
@@ -384,7 +364,7 @@ export function BookingScreen({ route, navigation }: Props) {
 
       if (res && res.length > 0) return res;
 
-      // Realistic Generated Fallback Slots for upcoming 14 days matching doctor panel schedule
+      // Realistic Generated Fallback Slots for upcoming 14 days
       const mockSlots: AvailabilitySlotDto[] = [];
       const now = new Date();
       for (let d = 0; d < 14; d++) {
@@ -461,6 +441,31 @@ export function BookingScreen({ route, navigation }: Props) {
     queryFn: () => bookingApi.listMyWaitlist().catch(() => []),
   });
 
+  const bookingsList: any[] = myBookingsQuery.data || [];
+  const waitlistsList: any[] = myWaitlistQuery.data || [];
+
+  // Active Upcoming Appointment (eye-catching hero card)
+  const activeUpcomingBooking = useMemo(() => {
+    return bookingsList.find((b) =>
+      ["CONFIRMED", "HELD", "PENDING_CONFIRMATION", "IN_PROGRESS"].includes(b.status),
+    );
+  }, [bookingsList]);
+
+  // Selected Attendee Display Name
+  const selectedAttendeeDisplayName = useMemo(() => {
+    if (selectedRecipientId === "me") return `${selfName} (خودم)`;
+    const connMatch = connections.find((c: any) => c.id === selectedRecipientId || c.target_person_id === selectedRecipientId);
+    if (connMatch) {
+      const alias = customizationStore.getAlias(connMatch.id, connMatch.counterparty_display_name || connMatch.display_name || "همراه درمانی");
+      return `${alias} (همراه درمان)`;
+    }
+    const localMatch = localProfiles.find((lp) => lp.id === selectedRecipientId);
+    if (localMatch) {
+      return `${localMatch.name} (${localMatch.relationship})`;
+    }
+    return selfName;
+  }, [selectedRecipientId, selfName, connections, customizationStore, localProfiles]);
+
   // ── 14-Day Persian Date Strip Calculation ──
   const upcomingPersianDays: PersianDayItem[] = useMemo(() => {
     const list: PersianDayItem[] = [];
@@ -517,7 +522,7 @@ export function BookingScreen({ route, navigation }: Props) {
     ? `${currentSelectedDayObj.monthName} ${toPersianDigits(currentSelectedDayObj.yearNumber)}`
     : "تقویم نوبت‌دهی";
 
-  // Group slots for the selected date into Morning, Afternoon, Evening buckets dynamically
+  // Group slots for the selected date into Morning, Afternoon, Evening buckets
   const timeBucketedSlots = useMemo(() => {
     const allSlots = availabilityQuery.data || [];
     const daySlots = allSlots.filter((s) => s.starts_at.startsWith(selectedDateStr));
@@ -542,7 +547,7 @@ export function BookingScreen({ route, navigation }: Props) {
     return { morning, afternoon, evening, total: daySlots.length };
   }, [availabilityQuery.data, selectedDateStr]);
 
-  // Dynamic discount indicators for period tabs
+  // Dynamic discount indicators
   const periodDiscounts = useMemo(() => {
     const calcPeriod = (slots: AvailabilitySlotDto[]) => {
       const discountedSlots = slots.filter((s) => s.has_discount && (s.discount_amount_minor || 0) > 0);
@@ -570,14 +575,12 @@ export function BookingScreen({ route, navigation }: Props) {
     return timeBucketedSlots.evening;
   }, [selectedPeriod, timeBucketedSlots]);
 
-  // Smooth switch period tab animation
   const handlePeriodChange = useCallback((period: TimePeriod) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
     setSelectedPeriod(period);
   }, []);
 
-  // Smooth date selection animation
   const handleDateSelect = useCallback((dateStr: string) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
@@ -585,7 +588,6 @@ export function BookingScreen({ route, navigation }: Props) {
     setSelectedSlot(null);
   }, []);
 
-  // Smooth slot selection animation
   const handleSlotSelect = useCallback((slot: AvailabilitySlotDto) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
@@ -613,7 +615,6 @@ export function BookingScreen({ route, navigation }: Props) {
     return () => clearInterval(interval);
   }, [activeHoldBooking]);
 
-  // Helper to build booking payload respecting the 3 patient modes
   const getBookingHoldPayload = (slotId: string): CreateBookingHoldPayload => {
     if (selectedRecipientId === "me") {
       return {
@@ -639,8 +640,7 @@ export function BookingScreen({ route, navigation }: Props) {
       };
     }
 
-    // Local profile
-    const localMatch = localRecipients.find((lr) => lr.id === selectedRecipientId);
+    const localMatch = localProfiles.find((lp) => lp.id === selectedRecipientId);
     return {
       provider_user_id: providerUserId,
       slot_id: slotId,
@@ -649,7 +649,7 @@ export function BookingScreen({ route, navigation }: Props) {
       subject_mode: "new",
       new_patient_details: {
         full_name: localMatch?.name || "بیمار تحت پوشش",
-        guardian_relationship: localMatch?.subtitle || "تحت تکفل",
+        guardian_relationship: localMatch?.relationship || "تحت تکفل",
         legal_representation_acknowledged: true,
       },
     };
@@ -705,7 +705,6 @@ export function BookingScreen({ route, navigation }: Props) {
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
-      setActiveTab("my_bookings");
     },
     onError: (err: unknown) => {
       haptics.error();
@@ -778,7 +777,7 @@ export function BookingScreen({ route, navigation }: Props) {
         text2: "به‌محض خالی شدن نوبت پزشک، نوتیفیکیشن اختصاصی دریافت خواهید کرد.",
       });
       queryClient.invalidateQueries({ queryKey: ["booking-my-waitlist"] });
-      setActiveTab("waitlist");
+      setHistorySheetVisible(false);
     },
   });
 
@@ -794,491 +793,713 @@ export function BookingScreen({ route, navigation }: Props) {
       return;
     }
     const newId = `local_${Date.now()}`;
-    const newRecipient: CareRecipient = {
+    const newProfile: LocalCareProfile = {
       id: newId,
       name: newLocalName.trim(),
-      subtitle: newLocalRelation.trim() || "تحت تکفل",
-      avatarColor: theme.colors.action.primarySoft,
-      isLocalOnly: true,
-      isMe: false,
+      relationship: newLocalRelation.trim() || "تحت تکفل",
+      avatarIcon: "User",
     };
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setLocalRecipients((prev) => [...prev, newRecipient]);
+    setLocalProfiles((prev) => [...prev, newProfile]);
     setSelectedRecipientId(newId);
     setNewLocalName("");
     setAddLocalModalVisible(false);
     haptics.success();
   };
 
-  const bookingsList = myBookingsQuery.data || [];
-  const waitlistsList = myWaitlistQuery.data || [];
+  const handleConnectCaregiver = () => {
+    if (connections.length >= 1 && !isPro) {
+      setProModalVisible(true);
+    } else {
+      navigation.navigate(Routes.CareNetwork.Home as any);
+    }
+  };
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom", "left", "right"]} scrollable={false}>
-      {/* ── 1. Screen Header (Requirement 1: "رزرو نوبت پزشک") ── */}
+      {/* ── Screen Header ── */}
       <SettingsHeader
         title="رزرو نوبت پزشک"
         subtitle={doctorName ? `${doctorName} • ${doctorSpecialty}` : "تقویم نوبت‌دهی کلینیک تخصصی"}
         onBack={() => navigation.goBack()}
       />
 
-      {/* ── Sub-tabs Bar: انتخاب نوبت / نوبت‌های من / لیست انتظار ── */}
-      <View style={styles.tabBar}>
-        <Pressable
-          style={[styles.tabBtn, activeTab === "book" && styles.tabBtnActive]}
-          onPress={() => {
-            haptics.selection();
-            setActiveTab("book");
-          }}
-        >
-          <AppIcon
-            name="Calendar"
-            size={16}
-            color={activeTab === "book" ? theme.colors.text.inverse : theme.colors.text.secondary}
+      <ScrollView
+        contentContainerStyle={styles.bookingScrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={availabilityQuery.isRefetching}
+            onRefresh={() => void availabilityQuery.refetch()}
+            tintColor={theme.colors.action.primary}
           />
-          <AppText
-            variant="captionMd"
-            weight={activeTab === "book" ? "bold" : "medium"}
-            style={{ color: activeTab === "book" ? theme.colors.text.inverse : theme.colors.text.secondary }}
-          >
-            انتخاب نوبت
-          </AppText>
-        </Pressable>
-
-        <Pressable
-          style={[styles.tabBtn, activeTab === "my_bookings" && styles.tabBtnActive]}
-          onPress={() => {
-            haptics.selection();
-            setActiveTab("my_bookings");
-          }}
-        >
-          <AppIcon
-            name="CalendarCheck"
-            size={16}
-            color={activeTab === "my_bookings" ? theme.colors.text.inverse : theme.colors.text.secondary}
-          />
-          <AppText
-            variant="captionMd"
-            weight={activeTab === "my_bookings" ? "bold" : "medium"}
-            style={{ color: activeTab === "my_bookings" ? theme.colors.text.inverse : theme.colors.text.secondary }}
-          >
-            نوبت‌های من ({toPersianDigits(bookingsList.length)})
-          </AppText>
-        </Pressable>
-
-        <Pressable
-          style={[styles.tabBtn, activeTab === "waitlist" && styles.tabBtnActive]}
-          onPress={() => {
-            haptics.selection();
-            setActiveTab("waitlist");
-          }}
-        >
-          <AppIcon
-            name="Clock"
-            size={16}
-            color={activeTab === "waitlist" ? theme.colors.text.inverse : theme.colors.text.secondary}
-          />
-          <AppText
-            variant="captionMd"
-            weight={activeTab === "waitlist" ? "bold" : "medium"}
-            style={{ color: activeTab === "waitlist" ? theme.colors.text.inverse : theme.colors.text.secondary }}
-          >
-            لیست انتظار ({toPersianDigits(waitlistsList.length)})
-          </AppText>
-        </Pressable>
-      </View>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB 1: انتخاب نوبت با دیزاین سیستم رسمی یارا
-      ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "book" && (
-        <ScrollView
-          contentContainerStyle={styles.bookingScrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={availabilityQuery.isRefetching}
-              onRefresh={() => void availabilityQuery.refetch()}
-              tintColor={theme.colors.action.primary}
-            />
-          }
-        >
-          {/* 1. Doctor & Clinic Address Header Card */}
-          <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
-            <View style={styles.doctorHeaderRow}>
-              <View style={styles.doctorAvatarBox}>
-                {doctorAvatarUrl ? (
-                  <Image source={{ uri: professionalMediaUri(doctorAvatarUrl) }} style={styles.doctorAvatarImg} />
-                ) : (
-                  <AppIcon name="User" size={26} color={theme.colors.action.primary} />
-                )}
-              </View>
-              <View style={styles.doctorMetaWrap}>
-                <View style={styles.docTitleRow}>
-                  <AppText variant="bodyMd" weight="bold" color="primary">
-                    {doctorName}
-                  </AppText>
-                  <AppIcon name="CheckCircle2" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary" numberOfLines={1}>
-                  {doctorSpecialty}
-                </AppText>
-                <View style={styles.clinicAddressRow}>
-                  <AppIcon name="MapPin" size={13} color={theme.colors.action.primary} />
-                  <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
-                    مطب تخصصی: تهران، خیابان ولیعصر، بالاتر از توانیر، پلاک ۱۲۴
-                  </AppText>
-                </View>
-              </View>
-            </View>
-          </Card>
-
-          {/* 2. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
-          <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
-            <View style={styles.dateSectionHeaderRow}>
-              <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
-                {monthHeaderLabel}
-              </AppText>
-              <AppText variant="headingSm" weight="bold" color="primary">
-                انتخاب تاریخ و ساعت ویزیت
-              </AppText>
-            </View>
-
-            {/* Horizontal Date Strip (Left to Right LTR per Requirement 1, compact pills per Requirement 4) */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.dateStripScrollContent}
-            >
-              {upcomingPersianDays.map((dayItem) => {
-                const isSelected = selectedDateStr === dayItem.dateStr;
-                return (
-                  <Pressable
-                    key={dayItem.dateStr}
-                    onPress={() => handleDateSelect(dayItem.dateStr)}
-                    style={[
-                      styles.dateCardPill,
-                      isSelected && styles.dateCardPillSelected,
-                      !dayItem.hasCapacity && styles.dateCardPillDisabled,
-                    ]}
-                  >
-                    <AppText
-                      variant="captionSm"
-                      weight={isSelected ? "bold" : "medium"}
-                      style={[
-                        styles.dateCardTopLabel,
-                        { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.secondary },
-                      ]}
-                    >
-                      {dayItem.isToday ? "امروز" : dayItem.dayOfWeek}
-                    </AppText>
-
-                    <AppText
-                      variant={dayItem.isToday ? "bodySm" : "labelLg"}
-                      weight="bold"
-                      style={[
-                        styles.dateCardDayNumber,
-                        { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.primary },
-                      ]}
-                    >
-                      {dayItem.isToday ? "امروز" : dayItem.dayNumber}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <View style={styles.innerCardDivider} />
-
-            <View style={styles.sectionHeaderBetween}>
-              <AppText variant="labelLg" weight="bold" color="primary">
-                ساعت‌های در دسترس
-              </AppText>
-              <AppText variant="captionSm" color="tertiary">
-                منطقه زمانی: تهران
-              </AppText>
-            </View>
-
-            {/* Segmented Period Selector with Soft Elegant Border (Requirement 3) */}
-            <View style={styles.periodSegmentContainer}>
-              {/* Tab 1: صبح (Morning) */}
-              <Pressable
-                onPress={() => handlePeriodChange("morning")}
-                style={[
-                  styles.periodTabItem,
-                  selectedPeriod === "morning" && styles.periodTabItemSelected,
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight="bold"
-                  style={{
-                    color: selectedPeriod === "morning" ? theme.colors.text.primary : theme.colors.action.primary,
-                  }}
-                >
-                  صبح
-                </AppText>
-                <View
-                  style={[
-                    styles.saveBadgePill,
-                    !periodDiscounts.morning.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                  ]}
-                >
-                  <AppText
-                    variant="captionSm"
-                    weight={periodDiscounts.morning.hasDiscount ? "bold" : "regular"}
-                    style={
-                      periodDiscounts.morning.hasDiscount
-                        ? styles.saveBadgeText
-                        : { fontSize: 10, color: theme.colors.text.tertiary }
-                    }
-                  >
-                    {periodDiscounts.morning.badge}
-                  </AppText>
-                </View>
-              </Pressable>
-
-              {/* Tab 2: عصر (Afternoon) */}
-              <Pressable
-                onPress={() => handlePeriodChange("afternoon")}
-                style={[
-                  styles.periodTabItem,
-                  selectedPeriod === "afternoon" && styles.periodTabItemSelected,
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight="bold"
-                  style={{
-                    color: selectedPeriod === "afternoon" ? theme.colors.text.primary : theme.colors.action.primary,
-                  }}
-                >
-                  ظهر و عصر
-                </AppText>
-                <View
-                  style={[
-                    styles.saveBadgePill,
-                    !periodDiscounts.afternoon.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                  ]}
-                >
-                  <AppText
-                    variant="captionSm"
-                    weight={periodDiscounts.afternoon.hasDiscount ? "bold" : "regular"}
-                    style={
-                      periodDiscounts.afternoon.hasDiscount
-                        ? styles.saveBadgeText
-                        : { fontSize: 10, color: theme.colors.text.tertiary }
-                    }
-                  >
-                    {periodDiscounts.afternoon.badge}
-                  </AppText>
-                </View>
-              </Pressable>
-
-              {/* Tab 3: شب (Evening) */}
-              <Pressable
-                onPress={() => handlePeriodChange("evening")}
-                style={[
-                  styles.periodTabItem,
-                  selectedPeriod === "evening" && styles.periodTabItemSelected,
-                ]}
-              >
-                <AppText
-                  variant="bodySm"
-                  weight="bold"
-                  style={{
-                    color: selectedPeriod === "evening" ? theme.colors.text.primary : theme.colors.text.secondary,
-                  }}
-                >
-                  عصر و شب
-                </AppText>
-                <View
-                  style={[
-                    styles.saveBadgePill,
-                    !periodDiscounts.evening.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                  ]}
-                >
-                  <AppText
-                    variant="captionSm"
-                    weight={periodDiscounts.evening.hasDiscount ? "bold" : "regular"}
-                    style={
-                      periodDiscounts.evening.hasDiscount
-                        ? styles.saveBadgeText
-                        : { fontSize: 10, color: theme.colors.text.tertiary }
-                    }
-                  >
-                    {periodDiscounts.evening.badge}
-                  </AppText>
-                </View>
-              </Pressable>
-            </View>
-
-            {/* Vertical List of Time Slot Cards with Micro-Interactions (Requirement 2 & 5) */}
-            <View style={styles.slotsListWrap}>
-              {activePeriodSlots.length === 0 ? (
-                <View style={styles.emptyPeriodBox}>
-                  <AppIcon name="CalendarX" size={20} color={theme.colors.text.tertiary} />
-                  <AppText variant="bodySm" color="secondary" style={{ marginTop: 4 }}>
-                    در این بازه زمانی نوبتی تعریف نشده است.
-                  </AppText>
-                </View>
+        }
+      >
+        {/* 1. Doctor & Clinic Address Header Card */}
+        <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
+          <View style={styles.doctorHeaderRow}>
+            <View style={styles.doctorAvatarBox}>
+              {doctorAvatarUrl ? (
+                <Image source={{ uri: professionalMediaUri(doctorAvatarUrl) }} style={styles.doctorAvatarImg} />
               ) : (
-                activePeriodSlots.map((slot) => {
-                  const isAvailable = slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
-                  const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
-
-                  return (
-                    <AnimatedSlotRowCard
-                      key={slot.slot_id}
-                      slot={slot}
-                      isAvailable={isAvailable}
-                      isSelected={isSlotSelected}
-                      onPress={() => isAvailable && handleSlotSelect(slot)}
-                      baseVisitPrice={baseVisitPrice}
-                      baseOriginalPrice={baseOriginalPrice}
-                      theme={theme}
-                      styles={styles}
-                    />
-                  );
-                })
+                <AppIcon name="User" size={26} color={theme.colors.action.primary} />
               )}
             </View>
-          </Card>
-
-          {/* 3. SECTION: انتخاب بیمار (Patient Selection - 3 YARA Modes: Self, Care Circle, Local) */}
-          <Card variant="default" padding="lg" style={styles.sectionCard}>
-            <View style={styles.sectionHeaderBetween}>
-              <View style={styles.sectionTitleRow}>
-                <AppIcon name="Users" size={18} color={theme.colors.action.primary} />
-                <AppText variant="labelLg" weight="bold" color="primary">
-                  انتخاب بیمار (دریافت‌کننده ویزیت)
+            <View style={styles.doctorMetaWrap}>
+              <View style={styles.docTitleRow}>
+                <AppText variant="bodyMd" weight="bold" color="primary">
+                  {doctorName}
                 </AppText>
+                <AppIcon name="CheckCircle2" size={15} color={theme.colors.action.primary} />
               </View>
-              <AppText variant="captionSm" color="secondary">
-                مشخصات حاضر در مطب
+              <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+                {doctorSpecialty}
               </AppText>
+              <View style={styles.clinicAddressRow}>
+                <AppIcon name="MapPin" size={13} color={theme.colors.action.primary} />
+                <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
+                  مطب تخصصی: تهران، خیابان ولیعصر، بالاتر از توانیر، پلاک ۱۲۴
+                </AppText>
+              </View>
+            </View>
+          </View>
+        </Card>
+
+        {/* 2. PROMINENT EYE-CATCHING ACTIVE APPOINTMENT HERO CARD (If active booking exists) */}
+        {activeUpcomingBooking && (
+          <Card variant="default" padding="lg" style={styles.activeAppointmentHeroCard}>
+            <View style={styles.heroTopHeaderRow}>
+              <View style={styles.heroTitleGroup}>
+                <AppIcon name="BellRing" size={18} color="#D97706" />
+                <AppText variant="labelLg" weight="bold" style={{ color: "#92400E" }}>
+                  شما یک نوبت فعال نزد این پزشک دارید
+                </AppText>
+              </View>
+              <View
+                style={[
+                  styles.heroStatusBadge,
+                  {
+                    backgroundColor:
+                      STATUS_LABELS[activeUpcomingBooking.status]?.bg || "#FEF3C7",
+                  },
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  style={{
+                    color: STATUS_LABELS[activeUpcomingBooking.status]?.color || "#D97706",
+                  }}
+                >
+                  {STATUS_LABELS[activeUpcomingBooking.status]?.label || "فعال"}
+                </AppText>
+              </View>
             </View>
 
-            <CareRecipientSelector
-              recipients={allCareRecipients}
-              selectedRecipientId={selectedRecipientId}
-              onSelectRecipient={(id) => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                haptics.selection();
-                setSelectedRecipientId(id);
-              }}
-              onAddRecipientPress={() => {
-                haptics.selection();
-                setAddMethodSheetVisible(true);
-              }}
-              selfAvatar={
-                selfPatient
-                  ? {
-                      display_name: selfName,
-                      profile_picture_url: selfPatient.profile_picture_url ?? null,
-                      avatar_color: selfPatient.avatar_color ?? null,
-                      avatar_icon: selfPatient.avatar_icon ?? null,
-                      is_self: true,
-                    }
-                  : null
-              }
-            />
-
-            <View style={styles.patientInfoBox}>
-              <AppIcon name="ShieldCheck" size={16} color={theme.colors.action.primary} />
-              <AppText style={styles.patientNoticeText}>
-                اطلاعات بالینی و نسخه الکترونیک مستقیماً در پرونده سلامت بیمار انتخاب‌شده ثبت شده و نام شما به عنوان رزروکننده درج می‌گردد.
-              </AppText>
-            </View>
-          </Card>
-
-          {/* 4. SECTION: خلاصه انتخاب نوبت (Compact Summary Card) */}
-          {selectedSlot && (
-            <Card variant="default" padding="lg" style={styles.summaryCard}>
-              <View style={styles.summaryHeaderRow}>
-                <AppIcon name="CalendarCheck" size={18} color={theme.colors.action.primary} />
-                <AppText variant="labelLg" weight="bold" color="primary">
-                  خلاصه انتخاب نوبت ویزیت
+            <View style={styles.heroDetailsGrid}>
+              <View style={styles.heroDetailRow}>
+                <AppIcon name="Calendar" size={14} color="#B45309" />
+                <AppText variant="bodySm" color="secondary">
+                  زمان نوبت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
+                  {activeUpcomingBooking.starts_at ? new Date(activeUpcomingBooking.starts_at).toLocaleDateString("fa-IR") : "تعیین‌شده"}
                 </AppText>
               </View>
 
-              <View style={styles.summaryDetailsList}>
-                <View style={styles.summaryDetailItem}>
-                  <AppIcon name="Calendar" size={15} color={theme.colors.text.tertiary} />
-                  <AppText variant="bodySm" color="secondary">
-                    تاریخ و ساعت:
-                  </AppText>
-                  <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
-                    {currentSelectedDayObj?.dayOfWeek} {currentSelectedDayObj?.dayNumber} {currentSelectedDayObj?.monthName} — ساعت {toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16))}
-                  </AppText>
-                </View>
-
-                <View style={styles.summaryDetailItem}>
-                  <AppIcon name="User" size={15} color={theme.colors.text.tertiary} />
-                  <AppText variant="bodySm" color="secondary">
-                    بیمار:
-                  </AppText>
-                  <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
-                    {selectedRecipientObj?.name || selfName} {selectedRecipientObj?.isMe ? "(خودم)" : ""}
-                  </AppText>
-                </View>
-
-                <View style={styles.summaryDetailItem}>
-                  <AppIcon name="CreditCard" size={15} color={theme.colors.text.tertiary} />
-                  <AppText variant="bodySm" color="secondary">
-                    تعرفه ویزیت:
-                  </AppText>
-                  <AppText variant="bodySm" weight="bold" color="action" style={{ marginRight: "auto" }}>
-                    {toPersianDigits(finalPayableAmount.toLocaleString("fa-IR"))} تومان
-                  </AppText>
-                </View>
-              </View>
-            </Card>
-          )}
-
-          {/* 5. Active Hold Countdown Bar */}
-          {activeHoldBooking && holdSecondsLeft > 0 && (
-            <View style={styles.holdCountdownCard}>
-              <View style={styles.holdTopRow}>
-                <AppIcon name="Timer" size={18} color="#D97706" />
-                <AppText variant="bodySm" weight="bold" style={{ color: "#92400E", flex: 1 }}>
-                  نوبت موقت قفل شد — زمان باقی‌مانده: {formatTimer(holdSecondsLeft)}
+              <View style={styles.heroDetailRow}>
+                <AppIcon name="Ticket" size={14} color="#B45309" />
+                <AppText variant="bodySm" color="secondary">
+                  شماره پیگیری:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="action" style={{ marginRight: "auto" }}>
+                  {activeUpcomingBooking.booking_number}
                 </AppText>
               </View>
-              <Button
-                title="مشاهده پیش‌فاکتور و تأیید پرداخت"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={() => setPreInvoiceSheetVisible(true)}
-                style={{ marginTop: 8 }}
-              />
             </View>
-          )}
 
-          {/* 6. Primary Action CTA Button (Proceed to Confirmation / Pre-Invoice) */}
-          {!activeHoldBooking && (
-            <View style={styles.bookingActionBlock}>
+            <View style={styles.heroActionsRow}>
               <Button
-                title={
-                  !selectedSlot
-                    ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
-                    : "ادامه و تأیید نوبت"
-                }
-                variant="primary"
-                size="lg"
-                fullWidth
-                disabled={!selectedSlot || createHoldMutation.isPending}
-                loading={createHoldMutation.isPending}
+                title="لغو نوبت و بازگشت وجه به کیف پول"
+                variant="outline"
+                size="sm"
+                loading={cancelBookingMutation.isPending}
                 onPress={() => {
-                  if (!selectedSlot) return;
-                  createHoldMutation.mutate(selectedSlot);
+                  Alert.alert(
+                    "تأیید لغو نوبت",
+                    "آیا از لغو این نوبت اطمینان دارید؟ کل وجه پرداختی بلافاصله به کیف پول سلامت یارا بازگردانده خواهد شد.",
+                    [
+                      { text: "انصراف", style: "cancel" },
+                      {
+                        text: "بله، لغو شود",
+                        style: "destructive",
+                        onPress: () => cancelBookingMutation.mutate(activeUpcomingBooking.booking_id),
+                      },
+                    ],
+                  );
                 }}
               />
             </View>
-          )}
-        </ScrollView>
-      )}
+          </Card>
+        )}
+
+        {/* 3. Sleek History & Waitlist Quick-Access Bar (If user has any records) */}
+        {(bookingsList.length > 0 || waitlistsList.length > 0) && (
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setHistorySheetVisible(true);
+            }}
+            style={styles.historyAccessBar}
+          >
+            <View style={styles.historyAccessRight}>
+              <AppIcon name="History" size={16} color={theme.colors.action.primary} />
+              <AppText variant="bodySm" weight="bold" color="primary">
+                سوابق نوبت‌ها و درخواست‌های لیست انتظار ({toPersianDigits(bookingsList.length + waitlistsList.length)})
+              </AppText>
+            </View>
+            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
+          </Pressable>
+        )}
+
+        {/* 4. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
+        <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
+          <View style={styles.dateSectionHeaderRow}>
+            <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
+              {monthHeaderLabel}
+            </AppText>
+            <AppText variant="headingSm" weight="bold" color="primary">
+              انتخاب تاریخ و ساعت ویزیت
+            </AppText>
+          </View>
+
+          {/* Horizontal Date Strip (Left to Right LTR, compact pills, "امروز" prominent badge) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.dateStripScrollContent}
+          >
+            {upcomingPersianDays.map((dayItem) => {
+              const isSelected = selectedDateStr === dayItem.dateStr;
+              return (
+                <Pressable
+                  key={dayItem.dateStr}
+                  onPress={() => handleDateSelect(dayItem.dateStr)}
+                  style={[
+                    styles.dateCardPill,
+                    isSelected && styles.dateCardPillSelected,
+                    !dayItem.hasCapacity && styles.dateCardPillDisabled,
+                  ]}
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight={isSelected ? "bold" : "medium"}
+                    style={[
+                      styles.dateCardTopLabel,
+                      { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.secondary },
+                    ]}
+                  >
+                    {dayItem.isToday ? "امروز" : dayItem.dayOfWeek}
+                  </AppText>
+
+                  <AppText
+                    variant={dayItem.isToday ? "bodySm" : "labelLg"}
+                    weight="bold"
+                    style={[
+                      styles.dateCardDayNumber,
+                      { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.primary },
+                    ]}
+                  >
+                    {dayItem.isToday ? "امروز" : dayItem.dayNumber}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.innerCardDivider} />
+
+          <View style={styles.sectionHeaderBetween}>
+            <AppText variant="labelLg" weight="bold" color="primary">
+              ساعت‌های در دسترس
+            </AppText>
+            <AppText variant="captionSm" color="tertiary">
+              منطقه زمانی: تهران
+            </AppText>
+          </View>
+
+          {/* Segmented Period Selector with Soft Elegant Border */}
+          <View style={styles.periodSegmentContainer}>
+            {/* Tab 1: صبح (Morning) */}
+            <Pressable
+              onPress={() => handlePeriodChange("morning")}
+              style={[
+                styles.periodTabItem,
+                selectedPeriod === "morning" && styles.periodTabItemSelected,
+              ]}
+            >
+              <AppText
+                variant="bodySm"
+                weight="bold"
+                style={{
+                  color: selectedPeriod === "morning" ? theme.colors.text.primary : theme.colors.action.primary,
+                }}
+              >
+                صبح
+              </AppText>
+              <View
+                style={[
+                  styles.saveBadgePill,
+                  !periodDiscounts.morning.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  weight={periodDiscounts.morning.hasDiscount ? "bold" : "regular"}
+                  style={
+                    periodDiscounts.morning.hasDiscount
+                      ? styles.saveBadgeText
+                      : { fontSize: 10, color: theme.colors.text.tertiary }
+                  }
+                >
+                  {periodDiscounts.morning.badge}
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Tab 2: عصر (Afternoon) */}
+            <Pressable
+              onPress={() => handlePeriodChange("afternoon")}
+              style={[
+                styles.periodTabItem,
+                selectedPeriod === "afternoon" && styles.periodTabItemSelected,
+              ]}
+            >
+              <AppText
+                variant="bodySm"
+                weight="bold"
+                style={{
+                  color: selectedPeriod === "afternoon" ? theme.colors.text.primary : theme.colors.action.primary,
+                }}
+              >
+                ظهر و عصر
+              </AppText>
+              <View
+                style={[
+                  styles.saveBadgePill,
+                  !periodDiscounts.afternoon.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  weight={periodDiscounts.afternoon.hasDiscount ? "bold" : "regular"}
+                  style={
+                    periodDiscounts.afternoon.hasDiscount
+                      ? styles.saveBadgeText
+                      : { fontSize: 10, color: theme.colors.text.tertiary }
+                  }
+                >
+                  {periodDiscounts.afternoon.badge}
+                </AppText>
+              </View>
+            </Pressable>
+
+            {/* Tab 3: شب (Evening) */}
+            <Pressable
+              onPress={() => handlePeriodChange("evening")}
+              style={[
+                styles.periodTabItem,
+                selectedPeriod === "evening" && styles.periodTabItemSelected,
+              ]}
+            >
+              <AppText
+                variant="bodySm"
+                weight="bold"
+                style={{
+                  color: selectedPeriod === "evening" ? theme.colors.text.primary : theme.colors.text.secondary,
+                }}
+              >
+                عصر و شب
+              </AppText>
+              <View
+                style={[
+                  styles.saveBadgePill,
+                  !periodDiscounts.evening.hasDiscount && { backgroundColor: theme.colors.background.sunken },
+                ]}
+              >
+                <AppText
+                  variant="captionSm"
+                  weight={periodDiscounts.evening.hasDiscount ? "bold" : "regular"}
+                  style={
+                    periodDiscounts.evening.hasDiscount
+                      ? styles.saveBadgeText
+                      : { fontSize: 10, color: theme.colors.text.tertiary }
+                  }
+                >
+                  {periodDiscounts.evening.badge}
+                </AppText>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Vertical List of Time Slot Cards with Micro-Interactions */}
+          <View style={styles.slotsListWrap}>
+            {activePeriodSlots.length === 0 ? (
+              <View style={styles.emptyPeriodBox}>
+                <AppIcon name="CalendarX" size={20} color={theme.colors.text.tertiary} />
+                <AppText variant="bodySm" color="secondary" style={{ marginTop: 4 }}>
+                  در این بازه زمانی نوبتی تعریف نشده است.
+                </AppText>
+              </View>
+            ) : (
+              activePeriodSlots.map((slot) => {
+                const isAvailable = slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
+                const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
+
+                return (
+                  <AnimatedSlotRowCard
+                    key={slot.slot_id}
+                    slot={slot}
+                    isAvailable={isAvailable}
+                    isSelected={isSlotSelected}
+                    onPress={() => isAvailable && handleSlotSelect(slot)}
+                    baseVisitPrice={baseVisitPrice}
+                    baseOriginalPrice={baseOriginalPrice}
+                    theme={theme}
+                    styles={styles}
+                  />
+                );
+              })
+            )}
+          </View>
+        </Card>
+
+        {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
+        <Card variant="default" padding="lg" style={styles.attendeeSectionCard}>
+          <View style={styles.sectionHeaderBetween}>
+            <View style={styles.sectionTitleRow}>
+              <AppIcon name="Users" size={18} color={theme.colors.action.primary} />
+              <AppText variant="labelLg" weight="bold" color="primary">
+                انتخاب مراجعه کننده
+              </AppText>
+            </View>
+            <AppText variant="captionSm" color="secondary">
+              مشخصات حاضر در مطب
+            </AppText>
+          </View>
+
+          <View style={styles.attendeeModesContainer}>
+            {/* Mode 1: برای خودم (For Myself) */}
+            <Pressable
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                haptics.selection();
+                setAttendeeCategory("self");
+                setSelectedRecipientId("me");
+              }}
+              style={[
+                styles.attendeeOptionCard,
+                attendeeCategory === "self" && styles.attendeeOptionCardSelected,
+              ]}
+            >
+              <View style={styles.attendeeOptionRow}>
+                <View style={styles.radioIndicatorBox}>
+                  <View style={[styles.radioCircle, attendeeCategory === "self" && styles.radioCircleActive]}>
+                    {attendeeCategory === "self" && <View style={styles.radioCircleInner} />}
+                  </View>
+                  <View style={styles.attendeeTextWrap}>
+                    <AppText variant="bodySm" weight="bold" color="primary">
+                      برای خودم
+                    </AppText>
+                    <AppText variant="captionSm" color="secondary">
+                      {selfName} {selfPatient?.national_id ? `(کد ملی: ${toPersianDigits(selfPatient.national_id)})` : ""}
+                    </AppText>
+                  </View>
+                </View>
+                <AppIcon name="User" size={20} color={theme.colors.action.primary} />
+              </View>
+            </Pressable>
+
+            {/* Mode 2: انتخاب از همراهان درمان من (Caregivers / Companions) */}
+            <Pressable
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                haptics.selection();
+                setAttendeeCategory("circle");
+                if (connections.length > 0 && selectedRecipientId === "me") {
+                  const first = connections[0];
+                  setSelectedRecipientId(first.id || first.target_person_id);
+                }
+              }}
+              style={[
+                styles.attendeeOptionCard,
+                attendeeCategory === "circle" && styles.attendeeOptionCardSelected,
+              ]}
+            >
+              <View style={styles.attendeeOptionRow}>
+                <View style={styles.radioIndicatorBox}>
+                  <View style={[styles.radioCircle, attendeeCategory === "circle" && styles.radioCircleActive]}>
+                    {attendeeCategory === "circle" && <View style={styles.radioCircleInner} />}
+                  </View>
+                  <View style={styles.attendeeTextWrap}>
+                    <AppText variant="bodySm" weight="bold" color="primary">
+                      انتخاب از همراهان درمان من
+                    </AppText>
+                    <AppText variant="captionSm" color="secondary">
+                      اعضای دارای رضایت‌نامه و متصل در شبکه مراقبت
+                    </AppText>
+                  </View>
+                </View>
+                <AppIcon name="HeartHandshake" size={20} color="#E11D48" />
+              </View>
+
+              {/* Sub-list of Connected Caregivers (Reveals smoothly) */}
+              {attendeeCategory === "circle" && (
+                <View style={styles.subListWrapper}>
+                  {connections.length > 0 ? (
+                    <View style={styles.companionsGrid}>
+                      {connections.map((c: any) => {
+                        const connId = c.id || c.target_person_id;
+                        const isConnSelected = selectedRecipientId === connId;
+                        const alias = customizationStore.getAlias(c.id, c.counterparty_display_name || c.display_name || "همراه درمانی");
+
+                        return (
+                          <Pressable
+                            key={connId}
+                            onPress={() => {
+                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              haptics.selection();
+                              setSelectedRecipientId(connId);
+                            }}
+                            style={[
+                              styles.subItemPill,
+                              isConnSelected && styles.subItemPillSelected,
+                            ]}
+                          >
+                            <AppIcon
+                              name="UserCheck"
+                              size={15}
+                              color={isConnSelected ? theme.colors.action.primaryDark : theme.colors.action.primary}
+                            />
+                            <AppText
+                              variant="captionSm"
+                              weight="bold"
+                              style={{
+                                color: isConnSelected ? theme.colors.action.primaryDark : theme.colors.text.primary,
+                              }}
+                            >
+                              {alias}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <View style={styles.emptySubBox}>
+                      <AppText variant="captionSm" color="secondary">
+                        هنوز همراه متصلی در شبکه مراقبت شما ثبت نشده است.
+                      </AppText>
+                    </View>
+                  )}
+
+                  {/* Add Companion Button */}
+                  <Pressable
+                    onPress={handleConnectCaregiver}
+                    style={styles.addCaregiverActionRow}
+                  >
+                    <AppIcon name="PlusCircle" size={16} color={theme.colors.action.primary} />
+                    <AppText variant="captionSm" weight="bold" color="action">
+                      اتصال به همراه درمان جدید (شبکه مراقبت)
+                    </AppText>
+                  </Pressable>
+                </View>
+              )}
+            </Pressable>
+
+            {/* Mode 3: افراد تحت مراقبت ذخیره‌شده روی دستگاه (Local Profiles) */}
+            <Pressable
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                haptics.selection();
+                setAttendeeCategory("local");
+                if (localProfiles.length > 0 && selectedRecipientId === "me") {
+                  setSelectedRecipientId(localProfiles[0].id);
+                }
+              }}
+              style={[
+                styles.attendeeOptionCard,
+                attendeeCategory === "local" && styles.attendeeOptionCardSelected,
+              ]}
+            >
+              <View style={styles.attendeeOptionRow}>
+                <View style={styles.radioIndicatorBox}>
+                  <View style={[styles.radioCircle, attendeeCategory === "local" && styles.radioCircleActive]}>
+                    {attendeeCategory === "local" && <View style={styles.radioCircleInner} />}
+                  </View>
+                  <View style={styles.attendeeTextWrap}>
+                    <AppText variant="bodySm" weight="bold" color="primary">
+                      افراد تحت مراقبت (ذخیره‌شده روی دستگاه)
+                    </AppText>
+                    <AppText variant="captionSm" color="secondary">
+                      پروفایل‌های تحت تکفل ثبت‌شده در ویزاردهای درمان
+                    </AppText>
+                  </View>
+                </View>
+                <AppIcon name="Users" size={20} color={theme.colors.action.primary} />
+              </View>
+
+              {/* Sub-list of Local Profiles */}
+              {attendeeCategory === "local" && (
+                <View style={styles.subListWrapper}>
+                  {localProfiles.length > 0 ? (
+                    <View style={styles.companionsGrid}>
+                      {localProfiles.map((lp) => {
+                        const isProfileSelected = selectedRecipientId === lp.id;
+                        return (
+                          <Pressable
+                            key={lp.id}
+                            onPress={() => {
+                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              haptics.selection();
+                              setSelectedRecipientId(lp.id);
+                            }}
+                            style={[
+                              styles.subItemPill,
+                              isProfileSelected && styles.subItemPillSelected,
+                            ]}
+                          >
+                            <AppIcon
+                              name={lp.avatarIcon || "User"}
+                              size={15}
+                              color={isProfileSelected ? theme.colors.action.primaryDark : theme.colors.action.primary}
+                            />
+                            <AppText
+                              variant="captionSm"
+                              weight="bold"
+                              style={{
+                                color: isProfileSelected ? theme.colors.action.primaryDark : theme.colors.text.primary,
+                              }}
+                            >
+                              {lp.name}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+
+                  {/* Add Local Profile Button */}
+                  <Pressable
+                    onPress={() => {
+                      haptics.selection();
+                      setAddLocalModalVisible(true);
+                    }}
+                    style={styles.addCaregiverActionRow}
+                  >
+                    <AppIcon name="PlusCircle" size={16} color={theme.colors.action.primary} />
+                    <AppText variant="captionSm" weight="bold" color="action">
+                      افزودن فرد جدید تحت مراقبت
+                    </AppText>
+                  </Pressable>
+                </View>
+              )}
+            </Pressable>
+          </View>
+
+          <View style={styles.patientInfoBox}>
+            <AppIcon name="ShieldCheck" size={16} color={theme.colors.action.primary} />
+            <AppText style={styles.patientNoticeText}>
+              اطلاعات بالینی و نسخه الکترونیک مستقیماً در پرونده سلامت بیمار انتخاب‌شده ثبت می‌گردد.
+            </AppText>
+          </View>
+        </Card>
+
+        {/* 6. SECTION: خلاصه انتخاب نوبت (Compact Summary Card) */}
+        {selectedSlot && (
+          <Card variant="default" padding="lg" style={styles.summaryCard}>
+            <View style={styles.summaryHeaderRow}>
+              <AppIcon name="CalendarCheck" size={18} color={theme.colors.action.primary} />
+              <AppText variant="labelLg" weight="bold" color="primary">
+                خلاصه انتخاب نوبت ویزیت
+              </AppText>
+            </View>
+
+            <View style={styles.summaryDetailsList}>
+              <View style={styles.summaryDetailItem}>
+                <AppIcon name="Calendar" size={15} color={theme.colors.text.tertiary} />
+                <AppText variant="bodySm" color="secondary">
+                  تاریخ و ساعت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
+                  {currentSelectedDayObj?.dayOfWeek} {currentSelectedDayObj?.dayNumber} {currentSelectedDayObj?.monthName} — ساعت {toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16))}
+                </AppText>
+              </View>
+
+              <View style={styles.summaryDetailItem}>
+                <AppIcon name="User" size={15} color={theme.colors.text.tertiary} />
+                <AppText variant="bodySm" color="secondary">
+                  مراجعه کننده:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
+                  {selectedAttendeeDisplayName}
+                </AppText>
+              </View>
+
+              <View style={styles.summaryDetailItem}>
+                <AppIcon name="CreditCard" size={15} color={theme.colors.text.tertiary} />
+                <AppText variant="bodySm" color="secondary">
+                  تعرفه ویزیت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="action" style={{ marginRight: "auto" }}>
+                  {toPersianDigits(finalPayableAmount.toLocaleString("fa-IR"))} تومان
+                </AppText>
+              </View>
+            </View>
+          </Card>
+        )}
+
+        {/* 7. Active Hold Countdown Bar */}
+        {activeHoldBooking && holdSecondsLeft > 0 && (
+          <View style={styles.holdCountdownCard}>
+            <View style={styles.holdTopRow}>
+              <AppIcon name="Timer" size={18} color="#D97706" />
+              <AppText variant="bodySm" weight="bold" style={{ color: "#92400E", flex: 1 }}>
+                نوبت موقت قفل شد — زمان باقی‌مانده: {formatTimer(holdSecondsLeft)}
+              </AppText>
+            </View>
+            <Button
+              title="مشاهده پیش‌فاکتور و تأیید پرداخت"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => setPreInvoiceSheetVisible(true)}
+              style={{ marginTop: 8 }}
+            />
+          </View>
+        )}
+
+        {/* 8. Primary Action CTA Button (Proceed to Confirmation / Pre-Invoice) */}
+        {!activeHoldBooking && (
+          <View style={styles.bookingActionBlock}>
+            <Button
+              title={
+                !selectedSlot
+                  ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
+                  : "ادامه و تأیید نوبت"
+              }
+              variant="primary"
+              size="lg"
+              fullWidth
+              disabled={!selectedSlot || createHoldMutation.isPending}
+              loading={createHoldMutation.isPending}
+              onPress={() => {
+                if (!selectedSlot) return;
+                createHoldMutation.mutate(selectedSlot);
+              }}
+            />
+          </View>
+        )}
+      </ScrollView>
 
       {/* ══════════════════════════════════════════════════════════════════
           MODAL 1: پیش‌فاکتور و تأیید پرداخت (Step 2 - Pre-Invoice Sheet)
@@ -1318,10 +1539,10 @@ export function BookingScreen({ route, navigation }: Props) {
 
             <View style={styles.modalSummaryRow}>
               <AppText variant="captionSm" color="secondary">
-                نام بیمار:
+                مراجعه کننده:
               </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
-                {selectedRecipientObj?.name || selfName}
+                {selectedAttendeeDisplayName}
               </AppText>
             </View>
           </View>
@@ -1466,20 +1687,121 @@ export function BookingScreen({ route, navigation }: Props) {
       </Sheet>
 
       {/* ══════════════════════════════════════════════════════════════════
-          MODAL 2: انتخاب روش افزودن فرد (AddCareRecipientMethodSheet)
+          MODAL 2: تاریخچه نوبت‌ها و لیست انتظار (History & Waitlist Sheet)
       ══════════════════════════════════════════════════════════════════ */}
-      <AddCareRecipientMethodSheet
-        visible={addMethodSheetVisible}
-        onClose={() => setAddMethodSheetVisible(false)}
-        onSelectLocal={() => {
-          setAddMethodSheetVisible(false);
-          setAddLocalModalVisible(true);
-        }}
-        onSelectConnect={() => {
-          setAddMethodSheetVisible(false);
-          navigation.navigate(Routes.CareNetwork.Home as any);
-        }}
-      />
+      <Sheet
+        visible={historySheetVisible}
+        onClose={() => setHistorySheetVisible(false)}
+        showGrabber
+      >
+        <View style={styles.sheetHeader}>
+          <AppIcon name="History" size={22} color={theme.colors.action.primary} />
+          <AppText variant="headingSm" weight="bold" color="primary">
+            سوابق نوبت‌ها و لیست انتظار
+          </AppText>
+        </View>
+
+        {/* Tab switch inside history sheet */}
+        <View style={styles.historyModalTabs}>
+          <Pressable
+            onPress={() => setHistoryTab("bookings")}
+            style={[styles.historyModalTabBtn, historyTab === "bookings" && styles.historyModalTabBtnActive]}
+          >
+            <AppText
+              variant="captionSm"
+              weight="bold"
+              style={{ color: historyTab === "bookings" ? theme.colors.text.inverse : theme.colors.text.secondary }}
+            >
+              نوبت‌های من ({toPersianDigits(bookingsList.length)})
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setHistoryTab("waitlist")}
+            style={[styles.historyModalTabBtn, historyTab === "waitlist" && styles.historyModalTabBtnActive]}
+          >
+            <AppText
+              variant="captionSm"
+              weight="bold"
+              style={{ color: historyTab === "waitlist" ? theme.colors.text.inverse : theme.colors.text.secondary }}
+            >
+              لیست انتظار ({toPersianDigits(waitlistsList.length)})
+            </AppText>
+          </Pressable>
+        </View>
+
+        <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
+          {historyTab === "bookings" ? (
+            bookingsList.length === 0 ? (
+              <EmptyState title="نوبتی یافت نشد" description="شما سابقه نوبتی ندارید." icon="Calendar" />
+            ) : (
+              bookingsList.map((bk) => {
+                const statusCfg = STATUS_LABELS[bk.status] || {
+                  label: bk.status,
+                  color: theme.colors.text.secondary,
+                  bg: theme.colors.background.sunken,
+                };
+
+                return (
+                  <Card key={bk.booking_id} variant="default" padding="md" style={styles.historyBookingCard}>
+                    <View style={styles.bookingCardHeader}>
+                      <View style={styles.bookingNumberPill}>
+                        <AppText variant="captionSm" weight="bold" color="action">
+                          {bk.booking_number}
+                        </AppText>
+                      </View>
+                      <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
+                        <AppText variant="captionSm" weight="bold" style={{ color: statusCfg.color }}>
+                          {statusCfg.label}
+                        </AppText>
+                      </View>
+                    </View>
+
+                    <View style={styles.bookingMetaGrid}>
+                      <View style={styles.bookingMetaRow}>
+                        <AppIcon name="Calendar" size={14} color={theme.colors.action.primary} />
+                        <AppText variant="bodySm" color="secondary">
+                          زمان مراجعه:
+                        </AppText>
+                        <AppText variant="bodySm" weight="bold" color="primary">
+                          {bk.starts_at ? new Date(bk.starts_at).toLocaleDateString("fa-IR") : "تعیین‌شده"}
+                        </AppText>
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })
+            )
+          ) : waitlistsList.length === 0 ? (
+            <View style={{ gap: theme.spacing.md }}>
+              <EmptyState title="درخواستی ثبت نشده" description="موردی در لیست انتظار ندارید." icon="Clock" />
+              <Button
+                title="ثبت‌نام جدید در لیست انتظار"
+                variant="outline"
+                size="md"
+                onPress={() => {
+                  joinWaitlistMutation.mutate();
+                }}
+              />
+            </View>
+          ) : (
+            waitlistsList.map((wl: any) => (
+              <Card key={wl.waitlist_id} variant="default" padding="md" style={styles.historyBookingCard}>
+                <View style={styles.bookingCardHeader}>
+                  <AppText variant="captionSm" weight="bold" color="primary">
+                    درخواست از {wl.preferred_date_from} تا {wl.preferred_date_to}
+                  </AppText>
+                  <View style={[styles.statusBadge, { backgroundColor: "#FEF3C7" }]}>
+                    <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
+                      در انتظار ظرفیت
+                    </AppText>
+                  </View>
+                </View>
+              </Card>
+            ))
+          )}
+        </ScrollView>
+      </Sheet>
 
       {/* ══════════════════════════════════════════════════════════════════
           MODAL 3: افزودن فرد محلی به دستگاه (Add Local Profile Modal)
@@ -1500,7 +1822,7 @@ export function BookingScreen({ route, navigation }: Props) {
             </View>
 
             <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right" }}>
-              مشخصات فرد تحت مراقبت را وارد کنید. این پروفایل برای رزرو نوبت و پیگیری درمان روی این دستگاه ثبت می‌گردد.
+              مشخصات فرد تحت مراقبت را وارد کنید. این پروفایل برای رزرو نوبت روی این دستگاه ذخیره می‌گردد.
             </AppText>
 
             <View style={{ gap: theme.spacing.md, marginTop: theme.spacing.lg }}>
@@ -1542,7 +1864,52 @@ export function BookingScreen({ route, navigation }: Props) {
       </Modal>
 
       {/* ══════════════════════════════════════════════════════════════════
-          MODAL 4: شارژ آنی کیف پول (Top-Up Wallet Modal)
+          MODAL 4: پیام ارتقا به یارا پرو جهت اتصال همراهان بیشتر
+      ══════════════════════════════════════════════════════════════════ */}
+      <Modal
+        visible={proModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProModalVisible(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setProModalVisible(false)}>
+          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeaderRow}>
+              <AppIcon name="Sparkles" size={22} color="#D97706" />
+              <AppText variant="headingSm" weight="bold" color="primary">
+                اتصال همراهان نامحدود با یارا پرو
+              </AppText>
+            </View>
+
+            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right", lineHeight: 22 }}>
+              در نسخه پایه امکان اتصال یک همراه درمان فعال وجود دارد. برای افزودن اعضای نامحدود به شبکه مراقبت و اتصال به اعضای خانواده، اشتراک یارا پرو را فعال فرمایید.
+            </AppText>
+
+            <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.lg }}>
+              <Button
+                title="مشاهده ویژگی‌های یارا پرو"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onPress={() => {
+                  setProModalVisible(false);
+                  navigation.navigate(Routes.CareNetwork.Home as any);
+                }}
+              />
+              <Button
+                title="متوجه شدم"
+                variant="ghost"
+                size="md"
+                fullWidth
+                onPress={() => setProModalVisible(false)}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          MODAL 5: شارژ آنی کیف پول (Top-Up Wallet Modal)
       ══════════════════════════════════════════════════════════════════ */}
       <Modal
         visible={topUpModalVisible}
@@ -1621,183 +1988,13 @@ export function BookingScreen({ route, navigation }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB 2: نوبت‌های من (My Bookings Tab)
-      ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "my_bookings" && (
-        <ScrollView contentContainerStyle={styles.tabContentContainer} showsVerticalScrollIndicator={false}>
-          {bookingsList.length === 0 ? (
-            <EmptyState
-              title="نوبت فعالی ثبت نشده است"
-              description="شما در حال حاضر نوبت ویزیت حضوری ثبت‌شده‌ای ندارید. از تب «انتخاب نوبت» می‌توانید اقدام فرمایید."
-              icon="Calendar"
-            />
-          ) : (
-            bookingsList.map((bk: any) => {
-              const statusCfg = STATUS_LABELS[bk.status] || {
-                label: bk.status,
-                color: theme.colors.text.secondary,
-                bg: theme.colors.background.sunken,
-              };
-
-              return (
-                <Card key={bk.booking_id} variant="default" padding="lg" style={styles.bookingCardItem}>
-                  <View style={styles.bookingCardHeader}>
-                    <View style={styles.bookingNumberPill}>
-                      <AppText variant="captionSm" weight="bold" color="action">
-                        {bk.booking_number}
-                      </AppText>
-                    </View>
-                    <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
-                      <AppText variant="captionSm" weight="bold" style={{ color: statusCfg.color }}>
-                        {statusCfg.label}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  <View style={styles.bookingMetaGrid}>
-                    <View style={styles.bookingMetaRow}>
-                      <AppIcon name="Stethoscope" size={14} color={theme.colors.action.primary} />
-                      <AppText variant="bodySm" color="secondary">
-                        پزشک معالج:
-                      </AppText>
-                      <AppText variant="bodySm" weight="bold" color="primary">
-                        {doctorName}
-                      </AppText>
-                    </View>
-
-                    <View style={styles.bookingMetaRow}>
-                      <AppIcon name="Calendar" size={14} color={theme.colors.action.primary} />
-                      <AppText variant="bodySm" color="secondary">
-                        زمان مراجعه:
-                      </AppText>
-                      <AppText variant="bodySm" weight="bold" color="primary">
-                        {bk.starts_at ? new Date(bk.starts_at).toLocaleDateString("fa-IR") : "تعیین‌شده"}
-                      </AppText>
-                    </View>
-                  </View>
-
-                  {["CONFIRMED", "HELD", "PENDING_CONFIRMATION"].includes(bk.status) && (
-                    <View style={styles.bookingActionsRow}>
-                      <Button
-                        title="لغو نوبت و استرداد وجه"
-                        variant="outline"
-                        size="sm"
-                        loading={cancelBookingMutation.isPending}
-                        onPress={() => {
-                          Alert.alert("تأیید لغو نوبت", "آیا از لغو این نوبت اطمینان دارید؟ کل وجه پرداختی بلافاصله به کیف پول سلامت یارا بازگردانده خواهد شد.", [
-                            { text: "انصراف", style: "cancel" },
-                            {
-                              text: "بله، لغو شود",
-                              style: "destructive",
-                              onPress: () => cancelBookingMutation.mutate(bk.booking_id),
-                            },
-                          ]);
-                        }}
-                      />
-                    </View>
-                  )}
-                </Card>
-              );
-            })
-          )}
-        </ScrollView>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════
-          TAB 3: لیست انتظار (Waitlist Tab)
-      ══════════════════════════════════════════════════════════════════ */}
-      {activeTab === "waitlist" && (
-        <ScrollView contentContainerStyle={styles.tabContentContainer} showsVerticalScrollIndicator={false}>
-          <Card variant="default" padding="lg" style={styles.waitlistCard}>
-            <View style={styles.waitlistCardHeader}>
-              <AppIcon name="Clock" size={20} color={theme.colors.action.primary} />
-              <AppText variant="headingSm" weight="bold" color="primary">
-                ثبت‌نام در لیست انتظار پزشک
-              </AppText>
-            </View>
-
-            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right" }}>
-              در صورت پر بودن ظرفیت تقویم، با ثبت در لیست انتظار، به‌محض کنسلی یا باز شدن اسلات جدید برای شما نوتیفیکیشن رزرو ارسال خواهد شد.
-            </AppText>
-
-            <View style={{ gap: theme.spacing.md, marginTop: theme.spacing.lg }}>
-              <TextInput
-                value={waitlistFrom}
-                onChangeText={setWaitlistFrom}
-                placeholder="از تاریخ (YYYY-MM-DD)"
-                placeholderTextColor={theme.colors.text.tertiary}
-                style={styles.formInput}
-                textAlign="right"
-              />
-
-              <TextInput
-                value={waitlistTo}
-                onChangeText={setWaitlistTo}
-                placeholder="تا تاریخ (YYYY-MM-DD)"
-                placeholderTextColor={theme.colors.text.tertiary}
-                style={styles.formInput}
-                textAlign="right"
-              />
-
-              <TextInput
-                value={waitlistNotes}
-                onChangeText={setWaitlistNotes}
-                placeholder="توضیحات و زمان‌های ترجیحی شما..."
-                placeholderTextColor={theme.colors.text.tertiary}
-                multiline
-                numberOfLines={3}
-                style={[styles.formInput, { height: 80, textAlignVertical: "top" }]}
-                textAlign="right"
-              />
-
-              <Button
-                title="ثبت در لیست انتظار"
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={joinWaitlistMutation.isPending}
-                onPress={() => joinWaitlistMutation.mutate()}
-              />
-            </View>
-          </Card>
-        </ScrollView>
-      )}
     </Screen>
   );
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    tabBar: {
-      flexDirection: "row-reverse",
-      backgroundColor: theme.colors.background.surface,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border.secondary,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      gap: theme.spacing.sm,
-    },
-    tabBtn: {
-      flex: 1,
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.background.sunken,
-    },
-    tabBtnActive: {
-      backgroundColor: theme.colors.action.primary,
-    },
     bookingScrollContent: {
-      padding: theme.spacing.md,
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxxl,
-    },
-    tabContentContainer: {
       padding: theme.spacing.md,
       gap: theme.spacing.md,
       paddingBottom: theme.spacing.xxxl,
@@ -1842,6 +2039,66 @@ function makeStyles(theme: AppTheme) {
       gap: 4,
       marginTop: 2,
     },
+    activeAppointmentHeroCard: {
+      backgroundColor: "#FEF3C7",
+      borderWidth: 1.5,
+      borderColor: "#F59E0B",
+      borderRadius: theme.radius.xl,
+      gap: theme.spacing.sm,
+      shadowColor: "#F59E0B",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    heroTopHeaderRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    heroTitleGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      flex: 1,
+    },
+    heroStatusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: theme.radius.pill,
+    },
+    heroDetailsGrid: {
+      backgroundColor: "rgba(255, 255, 255, 0.7)",
+      padding: theme.spacing.sm,
+      borderRadius: theme.radius.lg,
+      gap: 6,
+    },
+    heroDetailRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    heroActionsRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "flex-end",
+      marginTop: 4,
+    },
+    historyAccessBar: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.lg,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    historyAccessRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
     unifiedDateTimeCard: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.xl,
@@ -1854,12 +2111,12 @@ function makeStyles(theme: AppTheme) {
       gap: 2,
     },
     dateStripScrollContent: {
-      flexDirection: "row", // LTR horizontal carousel per Requirement 1
+      flexDirection: "row", // Left to Right LTR
       gap: theme.spacing.sm,
       paddingVertical: 2,
     },
     dateCardPill: {
-      width: 58, // Compact size per Requirement 4
+      width: 58,
       height: 68,
       borderRadius: theme.radius.lg,
       backgroundColor: theme.colors.background.surface,
@@ -1870,7 +2127,7 @@ function makeStyles(theme: AppTheme) {
       gap: 2,
     },
     dateCardPillSelected: {
-      backgroundColor: theme.colors.action.primarySoft, // Matching hours style per Requirement 5
+      backgroundColor: theme.colors.action.primarySoft,
       borderColor: theme.colors.action.primary,
       borderWidth: 1.5,
     },
@@ -1899,7 +2156,7 @@ function makeStyles(theme: AppTheme) {
     periodSegmentContainer: {
       flexDirection: "row-reverse",
       backgroundColor: theme.colors.background.sunken,
-      borderWidth: 1, // Soft elegant border per Requirement 3
+      borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       borderRadius: theme.radius.xl,
       padding: 4,
@@ -1994,12 +2251,96 @@ function makeStyles(theme: AppTheme) {
     soldOutText: {
       color: theme.colors.text.disabled,
     },
-    sectionCard: {
-      backgroundColor: theme.colors.background.surface,
+    attendeeSectionCard: {
+      backgroundColor: theme.colors.background.sunken, // Distinct soft YARA design system background
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       gap: theme.spacing.md,
+    },
+    attendeeModesContainer: {
+      gap: theme.spacing.sm,
+    },
+    attendeeOptionCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    attendeeOptionCardSelected: {
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.background.surface,
+    },
+    attendeeOptionRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    radioIndicatorBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    radioCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    radioCircleActive: {
+      borderColor: theme.colors.action.primary,
+    },
+    radioCircleInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: theme.colors.action.primary,
+    },
+    attendeeTextWrap: {
+      flex: 1,
+      gap: 2,
+    },
+    subListWrapper: {
+      marginTop: theme.spacing.xs,
+      paddingTop: theme.spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
+      gap: theme.spacing.sm,
+    },
+    companionsGrid: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
+    },
+    subItemPill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 6,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.background.sunken,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    subItemPillSelected: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderColor: theme.colors.action.primary,
+    },
+    emptySubBox: {
+      paddingVertical: theme.spacing.xs,
+    },
+    addCaregiverActionRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 4,
     },
     sectionTitleRow: {
       flexDirection: "row-reverse",
@@ -2010,7 +2351,7 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "flex-start",
       gap: 8,
-      backgroundColor: theme.colors.background.sunken,
+      backgroundColor: theme.colors.background.surface,
       padding: theme.spacing.sm,
       borderRadius: theme.radius.md,
     },
@@ -2185,12 +2526,29 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.pill,
       backgroundColor: theme.colors.action.primarySoft,
     },
-    bookingCardItem: {
+    historyModalTabs: {
+      flexDirection: "row-reverse",
+      gap: theme.spacing.sm,
+      marginVertical: theme.spacing.sm,
+    },
+    historyModalTabBtn: {
+      flex: 1,
+      paddingVertical: theme.spacing.sm,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.background.sunken,
+    },
+    historyModalTabBtnActive: {
+      backgroundColor: theme.colors.action.primary,
+    },
+    historyBookingCard: {
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.xl,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      gap: theme.spacing.md,
+      marginBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
     bookingCardHeader: {
       flexDirection: "row-reverse",
@@ -2215,22 +2573,6 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
-    },
-    bookingActionsRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "flex-end",
-      marginTop: theme.spacing.xs,
-    },
-    waitlistCard: {
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-    },
-    waitlistCardHeader: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 10,
     },
   });
 }
