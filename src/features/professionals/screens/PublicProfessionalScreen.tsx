@@ -1069,7 +1069,9 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
       statusBarStyle="light-content"
     >
       {query.isPending ? (
-        <LoadingState message="در حال دریافت اطلاعات پروفایل…" />
+        <View style={{ flex: 1, minHeight: 480, justifyContent: "center", alignItems: "center" }}>
+          <LoadingState message="در حال دریافت اطلاعات پروفایل پزشک…" />
+        </View>
       ) : revoked || (!query.data && query.isError) ? (
         <View style={{ flex: 1, padding: 20, justifyContent: "center" }}>
           <ErrorState

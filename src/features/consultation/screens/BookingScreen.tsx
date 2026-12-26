@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Animated,
   FlatList,
   Image,
   LayoutAnimation,
@@ -12,7 +13,6 @@ import {
   StyleSheet,
   Switch,
   TextInput,
-  UIManager,
   View,
 } from "react-native";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -51,10 +51,6 @@ import { AddCareRecipientMethodSheet } from "@/src/features/treatment/components
 import Toast from "react-native-toast-message";
 import { apiClient } from "@/src/lib/api/client";
 
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 type Props = NativeStackScreenProps<
   ConsultationStackParamList,
   typeof Routes.Consultation.Booking
@@ -88,6 +84,126 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
   REJECTED: { label: "رد شده", color: "#E11D48", bg: "#FFE4E6" },
   NO_SHOW: { label: "عدم مراجعه بیمار", color: "#94A3B8", bg: "#F8FAFC" },
 };
+
+/**
+ * Animated Slot Selection Row with Micro-Interaction Scale & Soft Elevation
+ */
+function AnimatedSlotRowCard({
+  slot,
+  isAvailable,
+  isSelected,
+  onPress,
+  baseVisitPrice,
+  baseOriginalPrice,
+  theme,
+  styles,
+}: {
+  slot: AvailabilitySlotDto;
+  isAvailable: boolean;
+  isSelected: boolean;
+  onPress: () => void;
+  baseVisitPrice: number;
+  baseOriginalPrice: number;
+  theme: AppTheme;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.975,
+      useNativeDriver: true,
+      speed: 30,
+      bounciness: 4,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 30,
+      bounciness: 4,
+    }).start();
+  };
+
+  const timeLabel = toPersianDigits(slot.display_starts_at || slot.starts_at.slice(11, 16));
+  const slotBaseTomans = Math.floor((slot.base_price_minor ?? baseVisitPrice * 10) / 10);
+  const slotOriginalTomans = Math.floor((slot.original_price_minor ?? (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) / 10);
+  const slotFinalTomans = Math.floor((slot.final_price_minor ?? (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) / 10);
+  const isSlotDiscounted = Boolean(slot.has_discount && (slot.discount_amount_minor || 0) > 0);
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <Pressable
+        disabled={!isAvailable}
+        onPressIn={isAvailable ? handlePressIn : undefined}
+        onPressOut={isAvailable ? handlePressOut : undefined}
+        onPress={onPress}
+        style={[
+          styles.slotRowCard,
+          !isAvailable && styles.slotRowCardSoldOut,
+          isSelected && styles.slotRowCardSelected,
+        ]}
+      >
+        {/* Right Column (RTL): Time & Optional Badge */}
+        <View style={styles.slotRowTimeCol}>
+          <AppText
+            variant="bodyMd"
+            weight="bold"
+            style={{
+              color: !isAvailable
+                ? theme.colors.text.disabled
+                : isSelected
+                ? theme.colors.action.primaryDark
+                : theme.colors.text.primary,
+            }}
+          >
+            {timeLabel}
+          </AppText>
+          {isSelected && (
+            <View style={styles.selectedCheckBadge}>
+              <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
+            </View>
+          )}
+          {isSlotDiscounted && slot.discount_badge && (
+            <View style={styles.slotInlineBadgePill}>
+              <AppText variant="captionSm" weight="bold" style={styles.slotInlineBadgeText}>
+                {slot.discount_badge}
+              </AppText>
+            </View>
+          )}
+        </View>
+
+        {/* Left Column (RTL): Price with Strikethrough only when discounted, or Sold Out badge */}
+        <View style={styles.slotRowPriceCol}>
+          {isAvailable ? (
+            <View style={styles.priceRowGroup}>
+              {isSlotDiscounted ? (
+                <>
+                  <AppText variant="captionSm" color="tertiary" style={styles.originalPriceText}>
+                    {toPersianDigits(slotOriginalTomans.toLocaleString("fa-IR"))}
+                  </AppText>
+                  <AppText variant="bodyMd" weight="bold" color="action">
+                    {toPersianDigits(slotFinalTomans.toLocaleString("fa-IR"))} تومان
+                  </AppText>
+                </>
+              ) : (
+                <AppText variant="bodyMd" weight="bold" color="primary">
+                  {toPersianDigits(slotBaseTomans.toLocaleString("fa-IR"))} تومان
+                </AppText>
+              )}
+            </View>
+          ) : (
+            <AppText variant="bodySm" weight="medium" style={styles.soldOutText}>
+              تکمیل ظرفیت
+            </AppText>
+          )}
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export function BookingScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
@@ -274,8 +390,7 @@ export function BookingScreen({ route, navigation }: Props) {
       for (let d = 0; d < 14; d++) {
         const slotDate = new Date(now.getTime() + d * 86400000);
         const dateStr = slotDate.toISOString().slice(0, 10);
-        // Friday is weekend off in Iran
-        if (slotDate.getDay() === 5) continue;
+        if (slotDate.getDay() === 5) continue; // Friday weekend off
 
         const timeTemplates = [
           // Morning Slots
@@ -460,6 +575,14 @@ export function BookingScreen({ route, navigation }: Props) {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
     setSelectedPeriod(period);
+  }, []);
+
+  // Smooth date selection animation
+  const handleDateSelect = useCallback((dateStr: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    haptics.selection();
+    setSelectedDateStr(dateStr);
+    setSelectedSlot(null);
   }, []);
 
   // Smooth slot selection animation
@@ -810,7 +933,7 @@ export function BookingScreen({ route, navigation }: Props) {
             </View>
           </Card>
 
-          {/* 2. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (Smooth Animations, No Black Border) */}
+          {/* 2. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
           <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
             <View style={styles.dateSectionHeaderRow}>
               <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
@@ -821,7 +944,7 @@ export function BookingScreen({ route, navigation }: Props) {
               </AppText>
             </View>
 
-            {/* Horizontal Rectangular Date Strip */}
+            {/* Horizontal Date Strip (Left to Right LTR per Requirement 1, compact pills per Requirement 4) */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -832,12 +955,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 return (
                   <Pressable
                     key={dayItem.dateStr}
-                    onPress={() => {
-                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                      haptics.selection();
-                      setSelectedDateStr(dayItem.dateStr);
-                      setSelectedSlot(null);
-                    }}
+                    onPress={() => handleDateSelect(dayItem.dateStr)}
                     style={[
                       styles.dateCardPill,
                       isSelected && styles.dateCardPillSelected,
@@ -849,21 +967,21 @@ export function BookingScreen({ route, navigation }: Props) {
                       weight={isSelected ? "bold" : "medium"}
                       style={[
                         styles.dateCardTopLabel,
-                        { color: isSelected ? theme.colors.text.inverse : theme.colors.text.secondary },
+                        { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.secondary },
                       ]}
                     >
                       {dayItem.isToday ? "امروز" : dayItem.dayOfWeek}
                     </AppText>
 
                     <AppText
-                      variant="headingMd"
+                      variant={dayItem.isToday ? "bodySm" : "labelLg"}
                       weight="bold"
                       style={[
                         styles.dateCardDayNumber,
-                        { color: isSelected ? theme.colors.text.inverse : theme.colors.text.primary },
+                        { color: isSelected ? theme.colors.action.primaryDark : theme.colors.text.primary },
                       ]}
                     >
-                      {dayItem.dayNumber}
+                      {dayItem.isToday ? "امروز" : dayItem.dayNumber}
                     </AppText>
                   </Pressable>
                 );
@@ -881,7 +999,7 @@ export function BookingScreen({ route, navigation }: Props) {
               </AppText>
             </View>
 
-            {/* Segmented Period Selector: صبح / عصر / شب (Animated Smooth Switch) */}
+            {/* Segmented Period Selector with Soft Elegant Border (Requirement 3) */}
             <View style={styles.periodSegmentContainer}>
               {/* Tab 1: صبح (Morning) */}
               <Pressable
@@ -995,7 +1113,7 @@ export function BookingScreen({ route, navigation }: Props) {
               </Pressable>
             </View>
 
-            {/* Vertical List of Time Slot Cards (No black border, soft animated selection) */}
+            {/* Vertical List of Time Slot Cards with Micro-Interactions (Requirement 2 & 5) */}
             <View style={styles.slotsListWrap}>
               {activePeriodSlots.length === 0 ? (
                 <View style={styles.emptyPeriodBox}>
@@ -1008,79 +1126,19 @@ export function BookingScreen({ route, navigation }: Props) {
                 activePeriodSlots.map((slot) => {
                   const isAvailable = slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
                   const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
-                  const timeLabel = toPersianDigits(slot.display_starts_at || slot.starts_at.slice(11, 16));
-
-                  const slotBaseTomans = Math.floor((slot.base_price_minor ?? baseVisitPrice * 10) / 10);
-                  const slotOriginalTomans = Math.floor((slot.original_price_minor ?? (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) / 10);
-                  const slotFinalTomans = Math.floor((slot.final_price_minor ?? (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) / 10);
-                  const isSlotDiscounted = Boolean(slot.has_discount && (slot.discount_amount_minor || 0) > 0);
 
                   return (
-                    <Pressable
+                    <AnimatedSlotRowCard
                       key={slot.slot_id}
-                      disabled={!isAvailable}
+                      slot={slot}
+                      isAvailable={isAvailable}
+                      isSelected={isSlotSelected}
                       onPress={() => isAvailable && handleSlotSelect(slot)}
-                      style={[
-                        styles.slotRowCard,
-                        !isAvailable && styles.slotRowCardSoldOut,
-                        isSlotSelected && styles.slotRowCardSelected,
-                      ]}
-                    >
-                      {/* Right Column (RTL): Time & Optional Badge */}
-                      <View style={styles.slotRowTimeCol}>
-                        <AppText
-                          variant="bodyMd"
-                          weight="bold"
-                          style={{
-                            color: !isAvailable
-                              ? theme.colors.text.disabled
-                              : isSlotSelected
-                              ? theme.colors.action.primaryDark
-                              : theme.colors.text.primary,
-                          }}
-                        >
-                          {timeLabel}
-                        </AppText>
-                        {isSlotSelected && (
-                          <View style={styles.selectedCheckBadge}>
-                            <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
-                          </View>
-                        )}
-                        {isSlotDiscounted && slot.discount_badge && (
-                          <View style={styles.slotInlineBadgePill}>
-                            <AppText variant="captionSm" weight="bold" style={styles.slotInlineBadgeText}>
-                              {slot.discount_badge}
-                            </AppText>
-                          </View>
-                        )}
-                      </View>
-
-                      {/* Left Column (RTL): Price with Strikethrough only when discounted, or Sold Out badge */}
-                      <View style={styles.slotRowPriceCol}>
-                        {isAvailable ? (
-                          <View style={styles.priceRowGroup}>
-                            {isSlotDiscounted ? (
-                              <>
-                                <AppText variant="captionSm" color="tertiary" style={styles.originalPriceText}>
-                                  {toPersianDigits(slotOriginalTomans.toLocaleString("fa-IR"))}
-                                </AppText>
-                                <AppText variant="bodyMd" weight="bold" color="action">
-                                  {toPersianDigits(slotFinalTomans.toLocaleString("fa-IR"))} تومان
-                                </AppText>
-                              </>
-                            ) : (
-                              <AppText variant="bodyMd" weight="bold" color="primary">
-                                {toPersianDigits(slotBaseTomans.toLocaleString("fa-IR"))} تومان
-                              </AppText>
-                            )}
-                          </View>
-                        ) : (
-                          <AppText variant="bodySm" weight="medium" style={styles.soldOutText}>
-                            تکمیل ظرفیت
-                          </AppText>
-                        )}
-                      </View>
-                    </Pressable>
+                      baseVisitPrice={baseVisitPrice}
+                      baseOriginalPrice={baseOriginalPrice}
+                      theme={theme}
+                      styles={styles}
+                    />
                   );
                 })
               )}
@@ -1134,7 +1192,7 @@ export function BookingScreen({ route, navigation }: Props) {
             </View>
           </Card>
 
-          {/* 4. SECTION: خلاصه انتخاب نوبت (Compact Summary Card — Relocating Invoice to Step 2) */}
+          {/* 4. SECTION: خلاصه انتخاب نوبت (Compact Summary Card) */}
           {selectedSlot && (
             <Card variant="default" padding="lg" style={styles.summaryCard}>
               <View style={styles.summaryHeaderRow}>
@@ -1796,34 +1854,37 @@ function makeStyles(theme: AppTheme) {
       gap: 2,
     },
     dateStripScrollContent: {
-      flexDirection: "row-reverse",
+      flexDirection: "row", // LTR horizontal carousel per Requirement 1
       gap: theme.spacing.sm,
       paddingVertical: 2,
     },
     dateCardPill: {
-      width: 68,
-      height: 78,
+      width: 58, // Compact size per Requirement 4
+      height: 68,
       borderRadius: theme.radius.lg,
-      backgroundColor: theme.colors.background.sunken,
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
-      gap: 4,
+      gap: 2,
     },
     dateCardPillSelected: {
-      backgroundColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.action.primarySoft, // Matching hours style per Requirement 5
       borderColor: theme.colors.action.primary,
+      borderWidth: 1.5,
     },
     dateCardPillDisabled: {
-      opacity: 0.4,
+      opacity: 0.45,
+      backgroundColor: theme.colors.background.sunken,
+      borderColor: "transparent",
     },
     dateCardTopLabel: {
-      fontSize: 12,
+      fontSize: 11,
     },
     dateCardDayNumber: {
-      fontSize: 20,
-      lineHeight: 26,
+      fontSize: 18,
+      lineHeight: 24,
     },
     innerCardDivider: {
       height: 1,
@@ -1838,7 +1899,9 @@ function makeStyles(theme: AppTheme) {
     periodSegmentContainer: {
       flexDirection: "row-reverse",
       backgroundColor: theme.colors.background.sunken,
-      borderRadius: theme.radius.lg,
+      borderWidth: 1, // Soft elegant border per Requirement 3
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.xl,
       padding: 4,
       gap: 4,
     },
@@ -1847,7 +1910,7 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: theme.spacing.sm,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: theme.radius.md,
+      borderRadius: theme.radius.lg,
       gap: 3,
     },
     periodTabItemSelected: {
@@ -1896,7 +1959,7 @@ function makeStyles(theme: AppTheme) {
     slotRowCardSoldOut: {
       backgroundColor: theme.colors.background.sunken,
       borderColor: "transparent",
-      opacity: 0.6,
+      opacity: 0.55,
     },
     slotRowTimeCol: {
       flexDirection: "row-reverse",
