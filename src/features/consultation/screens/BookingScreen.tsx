@@ -200,15 +200,6 @@ function AnimatedSlotRowCard({
           >
             {timeLabel}
           </AppText>
-          {isSelected && (
-            <View style={styles.selectedCheckBadge}>
-              <AppIcon
-                name="CheckCircle2"
-                size={16}
-                color={theme.colors.action.primary}
-              />
-            </View>
-          )}
           {isConflicted ? (
             <View style={styles.slotConflictBadgePill}>
               <AppIcon
@@ -1613,58 +1604,19 @@ export function BookingScreen({ route, navigation }: Props) {
           </View>
 
           <View style={styles.patientInfoBox}>
-            <AppIcon name="ShieldCheck" size={16} color={theme.colors.action.primary} />
+            <AppIcon
+              name="ShieldCheck"
+              size={16}
+              color={theme.colors.action.primary}
+            />
             <AppText style={styles.patientNoticeText}>
-              اطلاعات بالینی و نسخه الکترونیک مستقیماً در پرونده سلامت بیمار انتخاب‌شده ثبت می‌گردد.
+              اطلاعات بالینی و نسخه الکترونیک مستقیماً در پرونده سلامت بیمار
+              انتخاب‌شده ثبت می‌گردد.
             </AppText>
           </View>
         </Card>
 
-        {/* 6. SECTION: خلاصه انتخاب نوبت (Compact Summary Card) */}
-        {selectedSlot && (
-          <Card variant="default" padding="lg" style={styles.summaryCard}>
-            <View style={styles.summaryHeaderRow}>
-              <AppIcon name="CalendarCheck" size={18} color={theme.colors.action.primary} />
-              <AppText variant="labelLg" weight="bold" color="primary">
-                خلاصه انتخاب نوبت ویزیت
-              </AppText>
-            </View>
-
-            <View style={styles.summaryDetailsList}>
-              <View style={styles.summaryDetailItem}>
-                <AppIcon name="Calendar" size={15} color={theme.colors.text.tertiary} />
-                <AppText variant="bodySm" color="secondary">
-                  تاریخ و ساعت:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
-                  {currentSelectedDayObj?.dayOfWeek} {currentSelectedDayObj?.dayNumber} {currentSelectedDayObj?.monthName} — ساعت {toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16))}
-                </AppText>
-              </View>
-
-              <View style={styles.summaryDetailItem}>
-                <AppIcon name="User" size={15} color={theme.colors.text.tertiary} />
-                <AppText variant="bodySm" color="secondary">
-                  مراجعه کننده:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
-                  {selectedAttendeeDisplayName}
-                </AppText>
-              </View>
-
-              <View style={styles.summaryDetailItem}>
-                <AppIcon name="CreditCard" size={15} color={theme.colors.text.tertiary} />
-                <AppText variant="bodySm" color="secondary">
-                  تعرفه ویزیت:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="action" style={{ marginRight: "auto" }}>
-                  {toPersianDigits(finalPayableAmount.toLocaleString("fa-IR"))} تومان
-                </AppText>
-              </View>
-            </View>
-          </Card>
-        )}
-
-        {/* 7. Active Hold Countdown Bar */}
+        {/* Active Hold Countdown Bar */}
         {activeHoldBooking && holdSecondsLeft > 0 && (
           <View style={styles.holdCountdownCard}>
             <View style={styles.holdTopRow}>
@@ -2502,11 +2454,16 @@ function makeStyles(theme: AppTheme) {
       color: theme.colors.text.disabled,
     },
     attendeeSectionCard: {
-      backgroundColor: theme.colors.background.sunken, // Distinct soft YARA design system background
+      backgroundColor: theme.isDark ? "#111827" : "#F8FAFC",
       borderRadius: theme.radius.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderWidth: 1.5,
+      borderColor: theme.isDark ? "#1F2937" : "#E2E8F0",
       gap: theme.spacing.md,
+      shadowColor: "#0F172A",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      elevation: 2,
     },
     attendeeModesContainer: {
       gap: theme.spacing.sm,
@@ -2514,14 +2471,20 @@ function makeStyles(theme: AppTheme) {
     attendeeOptionCard: {
       backgroundColor: theme.colors.background.surface,
       borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      borderWidth: 1.5,
+      borderColor: theme.isDark ? "#374151" : "#E2E8F0",
       padding: theme.spacing.md,
       gap: theme.spacing.sm,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.03,
+      shadowRadius: 3,
+      elevation: 1,
     },
     attendeeOptionCardSelected: {
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.background.surface,
+      backgroundColor: theme.isDark ? "#064E3B20" : "#F0FDF4",
+      borderWidth: 1.5,
     },
     attendeeOptionRow: {
       flexDirection: "row-reverse",
