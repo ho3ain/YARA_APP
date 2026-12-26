@@ -349,13 +349,21 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       <View
         style={[
           styles.holdTimerBar,
-          isHoldExpired ? styles.holdTimerBarExpired : holdSecondsLeft < 60 ? styles.holdTimerBarUrgent : null,
+          isHoldExpired
+            ? styles.holdTimerBarExpired
+            : holdSecondsLeft < 60
+              ? styles.holdTimerBarUrgent
+              : null,
         ]}
       >
         <AppIcon
-          name={isHoldExpired ? "alert-circle" : "clock"}
+          name={isHoldExpired ? "AlertCircle" : "Clock"}
           size={18}
-          color={isHoldExpired ? theme.colors.status.error : theme.colors.action.primary}
+          color={
+            isHoldExpired
+              ? theme.colors.status.error
+              : theme.colors.action.primary
+          }
         />
         <AppText
           style={[
@@ -369,11 +377,18 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         </AppText>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* ── Section 1: Appointment Summary ── */}
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <AppIcon name="calendar" size={20} color={theme.colors.action.primary} />
+            <AppIcon
+              name="Calendar"
+              size={20}
+              color={theme.colors.action.primary}
+            />
             <AppText style={styles.sectionTitle}>خلاصه نوبت رزروشده</AppText>
           </View>
 
@@ -381,22 +396,37 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           <View style={styles.doctorInfoRow}>
             <View style={styles.doctorAvatar}>
               {doctorAvatarUrl ? (
-                <Image source={{ uri: doctorAvatarUrl }} style={styles.avatarImg} />
+                <Image
+                  source={{ uri: doctorAvatarUrl }}
+                  style={styles.avatarImg}
+                />
               ) : (
-                <AppText style={styles.avatarFallback}>{doctorName.charAt(3) || "پ"}</AppText>
+                <AppText style={styles.avatarFallback}>
+                  {doctorName.charAt(3) || "پ"}
+                </AppText>
               )}
             </View>
             <View style={styles.doctorMeta}>
               <View style={styles.doctorNameRow}>
                 <AppText style={styles.doctorName}>{doctorName}</AppText>
                 <View style={styles.verifiedBadge}>
-                  <AppIcon name="check" size={12} color={theme.colors.action.primary} />
-                  <AppText style={styles.verifiedText}>احراز صلاحیت نظام پزشکی</AppText>
+                  <AppIcon
+                    name="Check"
+                    size={12}
+                    color={theme.colors.action.primary}
+                  />
+                  <AppText style={styles.verifiedText}>
+                    احراز صلاحیت نظام پزشکی
+                  </AppText>
                 </View>
               </View>
-              <AppText style={styles.doctorSpecialty}>{doctorSpecialty}</AppText>
+              <AppText style={styles.doctorSpecialty}>
+                {doctorSpecialty}
+              </AppText>
               <AppText style={styles.serviceTag}>
-                {serviceTypeKey === "in_person_visit" ? "مشاوره تخصصی حضوری در مطب" : "مشاوره آنلاین تخصصی"}
+                {serviceTypeKey === "in_person_visit"
+                  ? "مشاوره تخصصی حضوری در مطب"
+                  : "مشاوره آنلاین تخصصی"}
               </AppText>
             </View>
           </View>
@@ -406,35 +436,66 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           {/* Appointment Timing & Recipient Specs */}
           <View style={styles.specGrid}>
             <View style={styles.specItem}>
-              <AppIcon name="calendar" size={16} color={theme.colors.text.secondary} />
+              <AppIcon
+                name="Calendar"
+                size={16}
+                color={theme.colors.text.secondary}
+              />
               <AppText style={styles.specLabel}>تاریخ نوبت:</AppText>
-              <AppText style={styles.specValue}>{solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵"}</AppText>
+              <AppText style={styles.specValue}>
+                {solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵"}
+              </AppText>
             </View>
 
             <View style={styles.specItem}>
-              <AppIcon name="clock" size={16} color={theme.colors.text.secondary} />
+              <AppIcon
+                name="Clock"
+                size={16}
+                color={theme.colors.text.secondary}
+              />
               <AppText style={styles.specLabel}>ساعت مراجعه:</AppText>
-              <AppText style={styles.specValue}>{timeString || "ساعت ۱۷:۳۰"}</AppText>
+              <AppText style={styles.specValue}>
+                {timeString || "ساعت ۱۷:۳۰"}
+              </AppText>
             </View>
 
             <View style={styles.specItem}>
-              <AppIcon name="map-pin" size={16} color={theme.colors.text.secondary} />
+              <AppIcon
+                name="MapPin"
+                size={16}
+                color={theme.colors.text.secondary}
+              />
               <AppText style={styles.specLabel}>محل ارائه خدمت:</AppText>
               <AppText style={styles.specValue}>{locationName}</AppText>
             </View>
 
             <View style={styles.specItem}>
-              <AppIcon name="user" size={16} color={theme.colors.text.secondary} />
+              <AppIcon
+                name="User"
+                size={16}
+                color={theme.colors.text.secondary}
+              />
               <AppText style={styles.specLabel}>دریافت‌کننده خدمت:</AppText>
-              <AppText style={[styles.specValue, { color: theme.colors.action.primary, fontWeight: "700" }]}>
+              <AppText
+                style={[
+                  styles.specValue,
+                  { color: theme.colors.action.primary, fontWeight: "700" },
+                ]}
+              >
                 {recipientName} ({recipientRelationship})
               </AppText>
             </View>
 
             <View style={styles.specItem}>
-              <AppIcon name="info" size={16} color={theme.colors.text.secondary} />
+              <AppIcon
+                name="Info"
+                size={16}
+                color={theme.colors.text.secondary}
+              />
               <AppText style={styles.specLabel}>مدت تقریبی جلسه:</AppText>
-              <AppText style={styles.specValue}>{toPersianDigits(sessionDurationMinutes)} دقیقه</AppText>
+              <AppText style={styles.specValue}>
+                {toPersianDigits(sessionDurationMinutes)} دقیقه
+              </AppText>
             </View>
           </View>
 
@@ -445,35 +506,63 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               navigation.goBack();
             }}
           >
-            <AppIcon name="edit-2" size={14} color={theme.colors.action.primary} />
-            <AppText style={styles.changeSlotText}>تغییر روز، ساعت یا مراجعه‌کننده</AppText>
+            <AppIcon
+              name="Edit2"
+              size={14}
+              color={theme.colors.action.primary}
+            />
+            <AppText style={styles.changeSlotText}>
+              تغییر روز، ساعت یا مراجعه‌کننده
+            </AppText>
           </Pressable>
         </Card>
 
         {/* ── Section 2: Invoice & Pricing Breakdown ── */}
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <AppIcon name="file-text" size={20} color={theme.colors.action.primary} />
-            <AppText style={styles.sectionTitle}>جزئیات فاکتور و قیمت رسمی</AppText>
+            <AppIcon
+              name="FileText"
+              size={20}
+              color={theme.colors.action.primary}
+            />
+            <AppText style={styles.sectionTitle}>
+              جزئیات فاکتور و قیمت رسمی
+            </AppText>
           </View>
 
           <View style={styles.invoiceRowsContainer}>
             <View style={styles.invoiceRow}>
-              <AppText style={styles.invoiceLabel}>مبلغ پایه خدمت ویزیت / مشاوره</AppText>
-              <AppText style={styles.invoiceValue}>{formatPriceTomans(basePriceTomans)} تومان</AppText>
+              <AppText style={styles.invoiceLabel}>
+                مبلغ پایه خدمت ویزیت / مشاوره
+              </AppText>
+              <AppText style={styles.invoiceValue}>
+                {formatPriceTomans(basePriceTomans)} تومان
+              </AppText>
             </View>
 
             {scheduleDiscountTomans > 0 && (
               <View style={styles.invoiceRow}>
                 <View style={styles.discountLabelWrap}>
-                  <AppText style={[styles.invoiceLabel, { color: theme.colors.status.success }]}>
+                  <AppText
+                    style={[
+                      styles.invoiceLabel,
+                      { color: theme.colors.status.success },
+                    ]}
+                  >
                     تخفیف شیفت / ساعت انتخابی پزشک
                   </AppText>
                   <View style={styles.discountPill}>
-                    <AppText style={styles.discountPillText}>تخفیف هوشمند</AppText>
+                    <AppText style={styles.discountPillText}>
+                      تخفیف هوشمند
+                    </AppText>
                   </View>
                 </View>
-                <AppText style={[styles.invoiceValue, { color: theme.colors.status.success }]}>
+                <AppText
+                  style={[
+                    styles.invoiceValue,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
                   - {formatPriceTomans(scheduleDiscountTomans)} تومان
                 </AppText>
               </View>
@@ -481,10 +570,20 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {proDiscountTomans > 0 && (
               <View style={styles.invoiceRow}>
-                <AppText style={[styles.invoiceLabel, { color: theme.colors.status.success }]}>
+                <AppText
+                  style={[
+                    styles.invoiceLabel,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
                   تخفیف عضویت سلامت پرو یارا
                 </AppText>
-                <AppText style={[styles.invoiceValue, { color: theme.colors.status.success }]}>
+                <AppText
+                  style={[
+                    styles.invoiceValue,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
                   - {formatPriceTomans(proDiscountTomans)} تومان
                 </AppText>
               </View>
@@ -493,18 +592,30 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {promoDiscountTomans > 0 && (
               <View style={styles.invoiceRow}>
                 <View style={styles.discountLabelWrap}>
-                  <AppText style={[styles.invoiceLabel, { color: theme.colors.status.success }]}>
+                  <AppText
+                    style={[
+                      styles.invoiceLabel,
+                      { color: theme.colors.status.success },
+                    ]}
+                  >
                     کد تخفیف اعمال‌شده ({appliedPromoCode})
                   </AppText>
                 </View>
-                <AppText style={[styles.invoiceValue, { color: theme.colors.status.success }]}>
+                <AppText
+                  style={[
+                    styles.invoiceValue,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
                   - {formatPriceTomans(promoDiscountTomans)} تومان
                 </AppText>
               </View>
             )}
 
             <View style={styles.invoiceRow}>
-              <AppText style={styles.invoiceLabel}>هزینه‌های جانبی و خدمات تکمیلی</AppText>
+              <AppText style={styles.invoiceLabel}>
+                هزینه‌های جانبی و خدمات تکمیلی
+              </AppText>
               <AppText style={styles.invoiceValue}>رایگان (۰ تومان)</AppText>
             </View>
 
@@ -512,11 +623,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             <View style={styles.totalInvoiceRow}>
               <View>
-                <AppText style={styles.totalLabel}>مبلغ نهایی قابل پرداخت</AppText>
-                <AppText style={styles.totalSub}>تضمین قیمت قطعی و بدون هزینه پنهان</AppText>
+                <AppText style={styles.totalLabel}>
+                  مبلغ نهایی قابل پرداخت
+                </AppText>
+                <AppText style={styles.totalSub}>
+                  تضمین قیمت قطعی و بدون هزینه پنهان
+                </AppText>
               </View>
               <View style={styles.totalAmountContainer}>
-                <AppText style={styles.totalAmountText}>{formatPriceTomans(finalPayableAmountTomans)}</AppText>
+                <AppText style={styles.totalAmountText}>
+                  {formatPriceTomans(finalPayableAmountTomans)}
+                </AppText>
                 <AppText style={styles.totalCurrencyText}>تومان</AppText>
               </View>
             </View>
@@ -526,16 +643,28 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         {/* ── Section 3: Promo Code & Special Offers ── */}
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <AppIcon name="tag" size={20} color={theme.colors.action.primary} />
-            <AppText style={styles.sectionTitle}>کد تخفیف و پیشنهادهای ویژه</AppText>
+            <AppIcon
+              name="Tag"
+              size={20}
+              color={theme.colors.action.primary}
+            />
+            <AppText style={styles.sectionTitle}>
+              کد تخفیف و پیشنهادهای ویژه
+            </AppText>
           </View>
 
           {appliedPromoCode ? (
             <View style={styles.appliedPromoCard}>
               <View style={styles.appliedPromoHeader}>
                 <View style={styles.appliedPromoTag}>
-                  <AppIcon name="check-circle" size={16} color={theme.colors.status.success} />
-                  <AppText style={styles.appliedPromoCodeText}>{appliedPromoCode}</AppText>
+                  <AppIcon
+                    name="CheckCircle"
+                    size={16}
+                    color={theme.colors.status.success}
+                  />
+                  <AppText style={styles.appliedPromoCodeText}>
+                    {appliedPromoCode}
+                  </AppText>
                 </View>
                 <AppText style={styles.appliedPromoSavedText}>
                   {formatPriceTomans(promoDiscountTomans)} تومان کسر شد
@@ -547,7 +676,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 disabled={removePromoMutation.isPending}
               >
                 <AppText style={styles.removePromoText}>
-                  {removePromoMutation.isPending ? "در حال حذف..." : "حذف کد تخفیف"}
+                  {removePromoMutation.isPending
+                    ? "در حال حذف..."
+                    : "حذف کد تخفیف"}
                 </AppText>
               </Pressable>
             </View>
@@ -582,7 +713,11 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           {promoError && (
             <View style={styles.promoErrorRow}>
-              <AppIcon name="alert-triangle" size={14} color={theme.colors.status.error} />
+              <AppIcon
+                name="AlertTriangle"
+                size={14}
+                color={theme.colors.status.error}
+              />
               <AppText style={styles.promoErrorText}>{promoError}</AppText>
             </View>
           )}
@@ -598,22 +733,32 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         >
           <View style={styles.sectionHeaderRow}>
             <View style={styles.walletIconWrap}>
-              <AppIcon name="credit-card" size={20} color={theme.colors.action.primary} />
+              <AppIcon
+                name="CreditCard"
+                size={20}
+                color={theme.colors.action.primary}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <AppText style={styles.sectionTitle}>کیف پول سلامت یارا</AppText>
-              <AppText style={styles.walletSubtitle}>روش منحصربه‌فرد و امن پرداخت نوبت</AppText>
+              <AppText style={styles.walletSubtitle}>
+                روش منحصربه‌فرد و امن پرداخت نوبت
+              </AppText>
             </View>
             <View
               style={[
                 styles.walletStatusPill,
-                isWalletSufficient ? styles.walletStatusPillOk : styles.walletStatusPillDeficit,
+                isWalletSufficient
+                  ? styles.walletStatusPillOk
+                  : styles.walletStatusPillDeficit,
               ]}
             >
               <AppText
                 style={[
                   styles.walletStatusPillText,
-                  isWalletSufficient ? { color: theme.colors.status.success } : { color: theme.colors.status.warning },
+                  isWalletSufficient
+                    ? { color: theme.colors.status.success }
+                    : { color: theme.colors.status.warning },
                 ]}
               >
                 {isWalletSufficient ? "موجودی کافی" : "کسری موجودی"}
@@ -624,7 +769,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           {/* Current Usable Balance */}
           <View style={styles.walletBalanceSummaryBox}>
             <View style={styles.walletBalanceCol}>
-              <AppText style={styles.walletBalanceLabel}>موجودی فعلی کیف پول شما</AppText>
+              <AppText style={styles.walletBalanceLabel}>
+                موجودی فعلی کیف پول شما
+              </AppText>
               <AppText style={styles.walletBalanceAmount}>
                 {formatPriceTomans(walletCashBalanceTomans)} تومان
               </AppText>
@@ -632,17 +779,36 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {isWalletSufficient ? (
               <View style={styles.walletBalanceCol}>
-                <AppText style={styles.walletBalanceLabel}>موجودی پس از کسر نوبت</AppText>
-                <AppText style={[styles.walletBalanceAmount, { color: theme.colors.status.success }]}>
-                  {formatPriceTomans(walletCashBalanceTomans - finalPayableAmountTomans)} تومان
+                <AppText style={styles.walletBalanceLabel}>
+                  موجودی پس از کسر نوبت
+                </AppText>
+                <AppText
+                  style={[
+                    styles.walletBalanceAmount,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
+                  {formatPriceTomans(
+                    walletCashBalanceTomans - finalPayableAmountTomans,
+                  )} تومان
                 </AppText>
               </View>
             ) : (
               <View style={styles.walletBalanceCol}>
-                <AppText style={[styles.walletBalanceLabel, { color: theme.colors.status.warning }]}>
+                <AppText
+                  style={[
+                    styles.walletBalanceLabel,
+                    { color: theme.colors.status.warning },
+                  ]}
+                >
                   کسری جهت نهایی‌سازی
                 </AppText>
-                <AppText style={[styles.walletBalanceAmount, { color: theme.colors.status.error }]}>
+                <AppText
+                  style={[
+                    styles.walletBalanceAmount,
+                    { color: theme.colors.status.error },
+                  ]}
+                >
                   {formatPriceTomans(deficitAmountTomans)} تومان
                 </AppText>
               </View>
@@ -653,20 +819,30 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           {!isWalletSufficient && (
             <View style={styles.topUpSection}>
               <View style={styles.topUpAlertBanner}>
-                <AppIcon name="info" size={16} color={theme.colors.status.warning} />
+                <AppIcon
+                  name="Info"
+                  size={16}
+                  color={theme.colors.status.warning}
+                />
                 <AppText style={styles.topUpAlertText}>
-                  موجودی کیف پول شما کافی نیست. لطفاً مبلغ کسری را انتخاب فرمایید تا از طریق درگاه بانکی کیف پول شارژ شده و نوبت بلافاصله ثبت گردد.
+                  موجودی کیف پول شما کافی نیست. لطفاً مبلغ کسری را انتخاب
+                  فرمایید تا از طریق درگاه بانکی کیف پول شارژ شده و نوبت بلافاصله
+                  ثبت گردد.
                 </AppText>
               </View>
 
-              <AppText style={styles.topUpSelectorTitle}>انتخاب مبلغ شارژ کیف پول:</AppText>
+              <AppText style={styles.topUpSelectorTitle}>
+                انتخاب مبلغ شارژ کیف پول:
+              </AppText>
 
               <View style={styles.topUpChipsRow}>
                 {/* Deficit Exact Chip */}
                 <Pressable
                   style={[
                     styles.topUpChip,
-                    !isCustomTopUp && selectedTopUpAmount === deficitAmountTomans && styles.topUpChipActive,
+                    !isCustomTopUp &&
+                      selectedTopUpAmount === deficitAmountTomans &&
+                      styles.topUpChipActive,
                   ]}
                   onPress={() => {
                     haptics.selection();
@@ -677,7 +853,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   <AppText
                     style={[
                       styles.topUpChipText,
-                      !isCustomTopUp && selectedTopUpAmount === deficitAmountTomans && styles.topUpChipTextActive,
+                      !isCustomTopUp &&
+                        selectedTopUpAmount === deficitAmountTomans &&
+                        styles.topUpChipTextActive,
                     ]}
                   >
                     دقیقاً مبلغ کسری ({formatPriceTomans(deficitAmountTomans)} ت)
@@ -689,7 +867,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   <Pressable
                     style={[
                       styles.topUpChip,
-                      !isCustomTopUp && selectedTopUpAmount === 500000 && styles.topUpChipActive,
+                      !isCustomTopUp &&
+                        selectedTopUpAmount === 500000 &&
+                        styles.topUpChipActive,
                     ]}
                     onPress={() => {
                       haptics.selection();
@@ -700,7 +880,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                     <AppText
                       style={[
                         styles.topUpChipText,
-                        !isCustomTopUp && selectedTopUpAmount === 500000 && styles.topUpChipTextActive,
+                        !isCustomTopUp &&
+                          selectedTopUpAmount === 500000 &&
+                          styles.topUpChipTextActive,
                       ]}
                     >
                       ۵۰۰٬۰۰۰ تومان
@@ -712,7 +894,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 <Pressable
                   style={[
                     styles.topUpChip,
-                    !isCustomTopUp && selectedTopUpAmount === 1000000 && styles.topUpChipActive,
+                    !isCustomTopUp &&
+                      selectedTopUpAmount === 1000000 &&
+                      styles.topUpChipActive,
                   ]}
                   onPress={() => {
                     haptics.selection();
@@ -723,7 +907,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   <AppText
                     style={[
                       styles.topUpChipText,
-                      !isCustomTopUp && selectedTopUpAmount === 1000000 && styles.topUpChipTextActive,
+                      !isCustomTopUp &&
+                        selectedTopUpAmount === 1000000 &&
+                        styles.topUpChipTextActive,
                     ]}
                   >
                     ۱٬۰۰۰٬۰۰۰ تومان
@@ -734,7 +920,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 <Pressable
                   style={[
                     styles.topUpChip,
-                    !isCustomTopUp && selectedTopUpAmount === 2000000 && styles.topUpChipActive,
+                    !isCustomTopUp &&
+                      selectedTopUpAmount === 2000000 &&
+                      styles.topUpChipActive,
                   ]}
                   onPress={() => {
                     haptics.selection();
@@ -745,7 +933,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   <AppText
                     style={[
                       styles.topUpChipText,
-                      !isCustomTopUp && selectedTopUpAmount === 2000000 && styles.topUpChipTextActive,
+                      !isCustomTopUp &&
+                        selectedTopUpAmount === 2000000 &&
+                        styles.topUpChipTextActive,
                     ]}
                   >
                     ۲٬۰۰۰٬۰۰۰ تومان
@@ -754,13 +944,21 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
                 {/* Custom Chip */}
                 <Pressable
-                  style={[styles.topUpChip, isCustomTopUp && styles.topUpChipActive]}
+                  style={[
+                    styles.topUpChip,
+                    isCustomTopUp && styles.topUpChipActive,
+                  ]}
                   onPress={() => {
                     haptics.selection();
                     setIsCustomTopUp(true);
                   }}
                 >
-                  <AppText style={[styles.topUpChipText, isCustomTopUp && styles.topUpChipTextActive]}>
+                  <AppText
+                    style={[
+                      styles.topUpChipText,
+                      isCustomTopUp && styles.topUpChipTextActive,
+                    ]}
+                  >
                     مبلغ دلخواه...
                   </AppText>
                 </Pressable>
@@ -782,9 +980,15 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               )}
 
               <View style={styles.topUpFootnote}>
-                <AppIcon name="shield" size={14} color={theme.colors.text.secondary} />
+                <AppIcon
+                  name="Shield"
+                  size={14}
+                  color={theme.colors.text.secondary}
+                />
                 <AppText style={styles.topUpFootnoteText}>
-                  شارژ کیف پول و پرداخت نوبت به‌صورت دو تراکنش مستقل و تغییرناپذیر ثبت می‌گردند. در صورت لغو یا عدم ثبت، مبلغ شارژشده در کیف پول محفوظ می‌ماند.
+                  شارژ کیف پول و پرداخت نوبت به‌صورت دو تراکنش مستقل و
+                  تغییرناپذیر ثبت می‌گردند. در صورت لغو یا عدم ثبت، مبلغ
+                  شارژشده در کیف پول محفوظ می‌ماند.
                 </AppText>
               </View>
             </View>
@@ -792,9 +996,14 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           {isWalletSufficient && (
             <View style={styles.walletSecurityNotice}>
-              <AppIcon name="lock" size={14} color={theme.colors.status.success} />
+              <AppIcon
+                name="Lock"
+                size={14}
+                color={theme.colors.status.success}
+              />
               <AppText style={styles.walletSecurityText}>
-                مبلغ نهایی تنها پس از تأیید قطعی نوبت توسط سرور از کیف پول کسر می‌شود.
+                مبلغ نهایی تنها پس از تأیید قطعی نوبت توسط سرور از کیف پول کسر
+                می‌شود.
               </AppText>
             </View>
           )}
@@ -803,27 +1012,36 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         {/* ── Section 5: Cancellation & Refund Policy ── */}
         <Card style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
-            <AppIcon name="rotate-ccw" size={20} color={theme.colors.action.primary} />
-            <AppText style={styles.sectionTitle}>قوانین لغو، جابجایی و استرداد وجه</AppText>
+            <AppIcon
+              name="RotateCcw"
+              size={20}
+              color={theme.colors.action.primary}
+            />
+            <AppText style={styles.sectionTitle}>
+              قوانین لغو، جابجایی و استرداد وجه
+            </AppText>
           </View>
 
           <View style={styles.policyList}>
             <View style={styles.policyItem}>
               <View style={styles.policyDot} />
               <AppText style={styles.policyText}>
-                امکان لغو رایگان و استرداد ۱۰۰٪ وجه به کیف پول یارا تا ۲۴ ساعت پیش از شروع نوبت وجود دارد.
+                امکان لغو رایگان و استرداد ۱۰۰٪ وجه به کیف پول یارا تا ۲۴ ساعت
+                پیش از شروع نوبت وجود دارد.
               </AppText>
             </View>
             <View style={styles.policyItem}>
               <View style={styles.policyDot} />
               <AppText style={styles.policyText}>
-                در صورت لغو نوبت از جانب پزشک یا مرکز درمانی، مبلغ پرداختی بلافاصله و به‌صورت خودکار به موجودی کیف پول بازگردانده می‌شود.
+                در صورت لغو نوبت از جانب پزشک یا مرکز درمانی، مبلغ پرداختی
+                بلافاصله و به‌صورت خودکار به موجودی کیف پول بازگردانده می‌شود.
               </AppText>
             </View>
             <View style={styles.policyItem}>
               <View style={styles.policyDot} />
               <AppText style={styles.policyText}>
-                جابجایی زمان نوبت تا ۲ بار بدون هزینه اضافی از طریق همین اپلیکیشن امکان‌پذیر است.
+                جابجایی زمان نوبت تا ۲ بار بدون هزینه اضافی از طریق همین
+                اپلیکیشن امکان‌پذیر است.
               </AppText>
             </View>
           </View>
@@ -837,7 +1055,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         <View style={styles.bottomBarPriceCol}>
           <AppText style={styles.bottomBarPriceLabel}>مبلغ قابل پرداخت:</AppText>
           <AppText style={styles.bottomBarPriceValue}>
-            {formatPriceTomans(finalPayableAmountTomans)} <AppText style={styles.bottomBarPriceUnit}>تومان</AppText>
+            {formatPriceTomans(finalPayableAmountTomans)}{" "}
+            <AppText style={styles.bottomBarPriceUnit}>تومان</AppText>
           </AppText>
         </View>
 
@@ -851,7 +1070,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           {isSubmitting ? (
             <View style={styles.ctaLoadingRow}>
               <ActivityIndicator size="small" color="#FFFFFF" />
-              <AppText style={styles.ctaLoadingText}>در حال پردازش امن...</AppText>
+              <AppText style={styles.ctaLoadingText}>
+                در حال پردازش امن...
+              </AppText>
             </View>
           ) : isHoldExpired ? (
             "انقضای مهلت — انتخاب مجدد"
@@ -870,10 +1091,12 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         <View style={styles.successModalBackdrop}>
           <View style={styles.successModalCard}>
             <View style={styles.successIconCircle}>
-              <AppIcon name="check" size={32} color="#FFFFFF" />
+              <AppIcon name="Check" size={32} color="#FFFFFF" />
             </View>
 
-            <AppText style={styles.successTitle}>نوبت شما با موفقیت رزرو و پرداخت شد</AppText>
+            <AppText style={styles.successTitle}>
+              نوبت شما با موفقیت رزرو و پرداخت شد
+            </AppText>
             <AppText style={styles.successSubtitle}>
               هزینه نوبت با موفقیت از کیف پول سلامت یارا کسر گردید.
             </AppText>
@@ -881,11 +1104,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             <View style={styles.receiptDetailsBox}>
               <View style={styles.receiptRow}>
                 <AppText style={styles.receiptLabel}>شماره پیگیری نوبت:</AppText>
-                <AppText style={styles.receiptValue}>{successReceipt?.bookingNumber}</AppText>
+                <AppText style={styles.receiptValue}>
+                  {successReceipt?.bookingNumber}
+                </AppText>
               </View>
               <View style={styles.receiptRow}>
-                <AppText style={styles.receiptLabel}>کد مرجع تراکنش کیف پول:</AppText>
-                <AppText style={styles.receiptValue}>{successReceipt?.paymentReference}</AppText>
+                <AppText style={styles.receiptLabel}>
+                  کد مرجع تراکنش کیف پول:
+                </AppText>
+                <AppText style={styles.receiptValue}>
+                  {successReceipt?.paymentReference}
+                </AppText>
               </View>
               <View style={styles.receiptRow}>
                 <AppText style={styles.receiptLabel}>مبلغ پرداختی:</AppText>
@@ -894,9 +1123,19 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 </AppText>
               </View>
               <View style={styles.receiptRow}>
-                <AppText style={styles.receiptLabel}>موجودی جدید کیف پول:</AppText>
-                <AppText style={[styles.receiptValue, { color: theme.colors.status.success }]}>
-                  {formatPriceTomans(successReceipt?.walletBalanceAfterTomans || 0)} تومان
+                <AppText style={styles.receiptLabel}>
+                  موجودی جدید کیف پول:
+                </AppText>
+                <AppText
+                  style={[
+                    styles.receiptValue,
+                    { color: theme.colors.status.success },
+                  ]}
+                >
+                  {formatPriceTomans(
+                    successReceipt?.walletBalanceAfterTomans || 0,
+                  )}{" "}
+                  تومان
                 </AppText>
               </View>
             </View>
