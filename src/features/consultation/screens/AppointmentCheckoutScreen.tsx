@@ -1702,7 +1702,7 @@ function createStyles(theme: AppTheme) {
     successModalCard: {
       width: "100%",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.2xl,
+      borderRadius: theme.radius["2xl"],
       padding: theme.spacing.xl,
       alignItems: "center",
       gap: theme.spacing.md,
