@@ -25,6 +25,7 @@ import {
   ReferralScreen,
   SecureFileViewerScreen,
 } from "@/src/features/consultation/screens";
+import { AddCareRecipientScreen } from "@/src/features/treatment/screens/AddCareRecipientScreen";
 
 const Stack = createNativeStackNavigator<ConsultationStackParamList>();
 
@@ -46,6 +47,10 @@ export function ConsultationStackNavigator() {
       <Stack.Screen name={Routes.Consultation.IntakeSession} component={DynamicIntakeSessionScreen} />
       <Stack.Screen name={Routes.Consultation.CareMatching} component={CareMatchingScreen} />
       <Stack.Screen name={Routes.Consultation.Booking} component={BookingScreen} />
+      <Stack.Screen
+        name={Routes.Treatment.AddCareRecipient as any}
+        component={AddCareRecipientScreen}
+      />
       <Stack.Screen name={Routes.Consultation.Checkout} component={AppointmentCheckoutScreen} />
       <Stack.Screen name={Routes.Consultation.DataSharingCenter} component={DataSharingCenterScreen} />
       <Stack.Screen name={Routes.Consultation.Cases} component={ConsultationCasesScreen} />

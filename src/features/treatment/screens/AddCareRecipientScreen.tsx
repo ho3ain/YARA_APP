@@ -50,6 +50,13 @@ export function AddCareRecipientScreen() {
       navigation.navigate(Routes.Treatment.SymptomRecipient, { symptomDetails: route.params.symptomDetails, newRecipient });
       return;
     }
+    if (route.params?.returnFlow === "booking") {
+      navigation.navigate(Routes.Consultation.Booking as any, {
+        ...(route.params?.bookingParams || {}),
+        newRecipient,
+      });
+      return;
+    }
     navigation.navigate(Routes.Treatment.MedicationRecipient, {
       medicationId: route.params?.medicationId, medicationName: route.params?.medicationName ?? "",
       medicationType: route.params?.medicationType, isCustom: route.params?.isCustom ?? false,

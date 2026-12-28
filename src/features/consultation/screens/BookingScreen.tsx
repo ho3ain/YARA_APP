@@ -47,6 +47,9 @@ import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
 import { useProStore } from "@/src/features/pro/state/proStore";
 import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
+import { CareAvatarIllustration } from "@/src/features/treatment/components/CareAvatarIllustration";
+import type { CareAvatarId } from "@/src/features/treatment/avatar/careAvatar";
+import type { CareRecipient } from "@/src/features/treatment/components/CareRecipientSelector";
 import Toast from "react-native-toast-message";
 import { apiClient } from "@/src/lib/api/client";
 
@@ -76,7 +79,9 @@ interface LocalCareProfile {
   name: string;
   relationship: string;
   avatarIcon?: IconName;
+  avatarColor?: string;
   colorHex?: string;
+  avatarPersona?: CareAvatarId;
 }
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -324,12 +329,40 @@ export function BookingScreen({ route, navigation }: Props) {
     });
   };
   const [localProfiles, setLocalProfiles] = useState<LocalCareProfile[]>([
-    { id: "local_1", name: "امیرعلی (فرزند)", relationship: "فرزند صغیر", avatarIcon: "User" },
+    {
+      id: "local_1",
+      name: "امیرعلی (فرزند)",
+      relationship: "فرزند صغیر",
+      avatarIcon: "User",
+      avatarColor: theme.colors.avatar.mint,
+      avatarPersona: "boy",
+    },
   ]);
 
-  const [addLocalModalVisible, setAddLocalModalVisible] = useState(false);
-  const [newLocalName, setNewLocalName] = useState("");
-  const [newLocalRelation, setNewLocalRelation] = useState("فرزند");
+  const newRecipientParam = (route.params as any)?.newRecipient;
+
+  useEffect(() => {
+    if (newRecipientParam) {
+      setLocalProfiles((prev) => {
+        const exists = prev.some((p) => p.id === newRecipientParam.id);
+        if (exists) return prev;
+        return [
+          ...prev,
+          {
+            id: newRecipientParam.id,
+            name: newRecipientParam.name,
+            relationship: newRecipientParam.subtitle || "فرد تحت مراقبت",
+            avatarIcon: (newRecipientParam.avatarIconName as IconName) || "User",
+            avatarColor: newRecipientParam.avatarColor,
+            avatarPersona: newRecipientParam.avatarPersona,
+          },
+        ];
+      });
+      setAttendeeCategory("local");
+      setSelectedRecipientId(newRecipientParam.id);
+      triggerSmoothAnimation();
+    }
+  }, [newRecipientParam]);
 
   // Pro Upgrade Prompt Modal for Caregivers
   const [proModalVisible, setProModalVisible] = useState(false);
@@ -674,6 +707,26 @@ export function BookingScreen({ route, navigation }: Props) {
     );
     return sorted[0];
   }, [availabilityQuery.data]);
+
+  // Auto-select earliest available slot on initial screen load
+  const hasInitializedDefaultSlotRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasInitializedDefaultSlotRef.current && earliestAvailableSlot) {
+      hasInitializedDefaultSlotRef.current = true;
+      const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
+      setSelectedDateStr(targetDate);
+      setSelectedSlot(earliestAvailableSlot);
+
+      const timePart =
+        earliestAvailableSlot.display_starts_at ||
+        earliestAvailableSlot.starts_at.slice(11, 16);
+      const hour = parseInt(timePart.split(":")[0], 10);
+      if (hour < 12) setSelectedPeriod("morning");
+      else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+      else setSelectedPeriod("evening");
+    }
+  }, [earliestAvailableSlot]);
 
   const handleJumpToEarliestSlot = useCallback(() => {
     if (!earliestAvailableSlot) {
@@ -1038,26 +1091,6 @@ export function BookingScreen({ route, navigation }: Props) {
     const mins = Math.floor(sec / 60);
     const secs = sec % 60;
     return `${toPersianDigits(mins)}:${toPersianDigits(secs < 10 ? `0${secs}` : secs)}`;
-  };
-
-  const handleAddLocalRecipient = () => {
-    if (!newLocalName.trim()) {
-      Alert.alert("خطا", "لطفاً نام و نام خانوادگی فرد را وارد نمایید.");
-      return;
-    }
-    const newId = `local_${Date.now()}`;
-    const newProfile: LocalCareProfile = {
-      id: newId,
-      name: newLocalName.trim(),
-      relationship: newLocalRelation.trim() || "تحت تکفل",
-      avatarIcon: "User",
-    };
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setLocalProfiles((prev) => [...prev, newProfile]);
-    setSelectedRecipientId(newId);
-    setNewLocalName("");
-    setAddLocalModalVisible(false);
-    haptics.success();
   };
 
   const handleConnectCaregiver = () => {
@@ -1785,23 +1818,35 @@ export function BookingScreen({ route, navigation }: Props) {
                             ]}
                           >
                             <View style={styles.subItemRightInfo}>
-                              <View
-                                style={[
-                                  styles.subItemAvatarCircle,
-                                  isProfileSelected && styles.subItemAvatarCircleSelected,
-                                  lp.avatarColor ? { backgroundColor: `${lpColor}20` } : null,
-                                ]}
-                              >
-                                <AppIcon
-                                  name={lpIcon}
-                                  size={16}
-                                  color={
-                                    isProfileSelected
-                                      ? theme.colors.action.primaryDark
-                                      : lpColor
-                                  }
-                                />
-                              </View>
+                              {lp.avatarPersona ? (
+                                <View
+                                  style={[
+                                    styles.subItemAvatarCircle,
+                                    { backgroundColor: lpColor, overflow: "hidden" },
+                                    isProfileSelected && styles.subItemAvatarCircleSelected,
+                                  ]}
+                                >
+                                  <CareAvatarIllustration persona={lp.avatarPersona} size={28} />
+                                </View>
+                              ) : (
+                                <View
+                                  style={[
+                                    styles.subItemAvatarCircle,
+                                    isProfileSelected && styles.subItemAvatarCircleSelected,
+                                    lp.avatarColor ? { backgroundColor: `${lpColor}20` } : null,
+                                  ]}
+                                >
+                                  <AppIcon
+                                    name={lpIcon}
+                                    size={16}
+                                    color={
+                                      isProfileSelected
+                                        ? theme.colors.action.primaryDark
+                                        : lpColor
+                                    }
+                                  />
+                                </View>
+                              )}
                               <View style={styles.subItemTextWrap}>
                                 <AppText
                                   variant="bodySm"
@@ -1839,7 +1884,15 @@ export function BookingScreen({ route, navigation }: Props) {
                   <Pressable
                     onPress={() => {
                       haptics.selection();
-                      setAddLocalModalVisible(true);
+                      navigation.navigate(Routes.Treatment.AddCareRecipient as any, {
+                        returnFlow: "booking",
+                        bookingParams: {
+                          provider_user_id: providerUserId,
+                          doctor_name: doctorInfo.name,
+                          doctor_specialty: doctorInfo.specialty,
+                          doctor_avatar_url: doctorInfo.avatarUrl,
+                        },
+                      });
                     }}
                     style={styles.centeredAddActionButton}
                   >
@@ -2233,67 +2286,7 @@ export function BookingScreen({ route, navigation }: Props) {
       </Sheet>
 
       {/* ══════════════════════════════════════════════════════════════════
-          MODAL 3: افزودن فرد محلی به دستگاه (Add Local Profile Modal)
-      ══════════════════════════════════════════════════════════════════ */}
-      <Modal
-        visible={addLocalModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddLocalModalVisible(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setAddLocalModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeaderRow}>
-              <AppIcon name="UserPlus" size={22} color={theme.colors.action.primary} />
-              <AppText variant="headingSm" weight="bold" color="primary">
-                ثبت فرد تحت مراقبت (محلی)
-              </AppText>
-            </View>
-
-            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right" }}>
-              مشخصات فرد تحت مراقبت را وارد کنید. این پروفایل برای رزرو نوبت روی این دستگاه ذخیره می‌گردد.
-            </AppText>
-
-            <View style={{ gap: theme.spacing.md, marginTop: theme.spacing.lg }}>
-              <TextInput
-                value={newLocalName}
-                onChangeText={setNewLocalName}
-                placeholder="نام و نام خانوادگی بیمار"
-                placeholderTextColor={theme.colors.text.tertiary}
-                style={styles.formInput}
-                textAlign="right"
-              />
-
-              <TextInput
-                value={newLocalRelation}
-                onChangeText={setNewLocalRelation}
-                placeholder="نسبت (مثلاً فرزند، همسر، والد)"
-                placeholderTextColor={theme.colors.text.tertiary}
-                style={styles.formInput}
-                textAlign="right"
-              />
-
-              <Button
-                title="ثبت و انتخاب فرد"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={handleAddLocalRecipient}
-              />
-              <Button
-                title="انصراف"
-                variant="ghost"
-                size="md"
-                fullWidth
-                onPress={() => setAddLocalModalVisible(false)}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          MODAL 4: پاپ‌آپ تمام‌صفحه تبلیغ یارا پرو (Full-Screen Pro Paywall)
+          MODAL: پاپ‌آپ تمام‌صفحه تبلیغ یارا پرو (Full-Screen Pro Paywall)
       ══════════════════════════════════════════════════════════════════ */}
       <Modal
         visible={proModalVisible}

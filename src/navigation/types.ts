@@ -184,10 +184,11 @@ export type TreatmentStackParamList = {
     medicationUnit?: string;
     medicationUnitLabel?: string;
     medicationDosageForm?: string | null;
-    returnFlow?: "measurement" | "activity" | "mood";
+    returnFlow?: "measurement" | "activity" | "mood" | "booking";
     measurementDetails?: any;
     activityDetails?: any;
     symptomDetails?: any;
+    bookingParams?: any;
     patientId?: string;
   };
 
@@ -397,10 +398,11 @@ export type CareNetworkStackParamList = {
     medicationUnit?: string;
     medicationUnitLabel?: string;
     medicationDosageForm?: string | null;
-    returnFlow?: "measurement" | "activity" | "mood";
+    returnFlow?: "measurement" | "activity" | "mood" | "booking";
     measurementDetails?: any;
     activityDetails?: any;
     symptomDetails?: any;
+    bookingParams?: any;
     patientId?: string;
   };
   [Routes.Treatment.SelectMedicationUnit]: {
@@ -510,8 +512,24 @@ export type ConsultationStackParamList = {
         doctor_avatar_url?: string | null;
         service_type_key?: string;
         location_id?: string;
+        newRecipient?: CareRecipient;
       }
     | undefined;
+  [Routes.Treatment.AddCareRecipient]?: {
+    medicationId?: string;
+    medicationName?: string;
+    medicationType?: MedicationType;
+    isCustom?: boolean;
+    medicationUnit?: string;
+    medicationUnitLabel?: string;
+    medicationDosageForm?: string | null;
+    returnFlow?: "measurement" | "activity" | "mood" | "booking";
+    measurementDetails?: any;
+    activityDetails?: any;
+    symptomDetails?: any;
+    bookingParams?: any;
+    patientId?: string;
+  };
   [Routes.Consultation.Checkout]: {
     bookingId: string;
     booking?: any;
