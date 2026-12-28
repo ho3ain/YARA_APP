@@ -43,6 +43,13 @@ export type AppTheme = {
        * light, dark Level-2 in dark.
        */
       tinted: string;
+      /** Legacy alias for tinted surface wells. */
+      sunken?: string;
+    };
+
+    /** Legacy card token namespace for backward compatibility. */
+    card?: {
+      background: string;
     };
 
     text: {
@@ -58,6 +65,8 @@ export type AppTheme = {
       primary: string;
       /** Subtle hairlines. */
       secondary: string;
+      /** Legacy alias for secondary subtle border. */
+      subtle?: string;
       /** Emphasis / selected edges. */
       strong: string;
       focus: string;

@@ -152,7 +152,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
         </View>
 
         {/* ── 3. Comprehensive Appointment Report Card ── */}
-        <View style={[styles.reportCard, { backgroundColor: theme.colors.card.background }]}>
+        <View style={[styles.reportCard, { backgroundColor: theme.colors.background.surface }]}>
           {/* Tracking Number Header */}
           <View style={styles.trackingRow}>
             <View style={styles.trackingTag}>

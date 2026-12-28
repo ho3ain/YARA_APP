@@ -28,6 +28,10 @@ export const lightTheme: AppTheme = {
   colors: {
     raw: colors,
 
+    card: {
+      background: colors.neutral[0],
+    },
+
     background: {
       primary: colors.neutral[50], // §6 application background #F6F5F0
       secondary: colors.neutral[50], // §6 surface.secondary (same value by spec)
@@ -36,6 +40,7 @@ export const lightTheme: AppTheme = {
       disabled: colors.neutral[100],
       // The warm secondary well: one step under the page, two under a card.
       tinted: colors.neutral[100], // #EEEDE6
+      sunken: colors.neutral[100],
     },
 
     text: {
@@ -52,6 +57,7 @@ export const lightTheme: AppTheme = {
     border: {
       primary: colors.neutral[200], // border.default #DCDDD2
       secondary: colors.neutral[100], // border.subtle #EEEDE6
+      subtle: colors.neutral[100],
       strong: colors.neutral[300], // border.strong #BFC5BB
       focus: colors.brand[500], // #3F9573 — 3.65:1 graphic focus on white
       error: colors.error[500],

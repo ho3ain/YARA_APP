@@ -173,8 +173,8 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: theme.colors.card.background,
-          borderColor: theme.colors.border.subtle,
+          backgroundColor: theme.colors.background.surface,
+          borderColor: theme.colors.border.secondary,
         },
         pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
       ]}

@@ -216,7 +216,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
         onRequestClose={() => setDetailModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.modalSheet, { backgroundColor: theme.colors.background.surface }]}>
             {/* Header */}
             <View style={styles.modalHeader}>
               <Pressable
@@ -245,7 +245,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
               </View>
 
               {/* Doctor Card in Modal */}
-              <View style={[styles.infoBox, { borderColor: theme.colors.border.subtle }]}>
+              <View style={[styles.infoBox, { borderColor: theme.colors.border.secondary }]}>
                 <View style={styles.infoRow}>
                   <AppText variant="captionMd" color="secondary">
                     پزشک معالج:
@@ -360,7 +360,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
         onRequestClose={() => setManageModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.manageSheet, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.manageSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.manageHeader}>
               <AppText variant="bodyLg" weight="bold" color="primary">
                 مدیریت نوبت ویزیت

@@ -260,7 +260,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         showsVerticalScrollIndicator={false}
       >
         {/* ── 1. Doctor & Clinic Card ── */}
-        <View style={[styles.mainCard, { backgroundColor: theme.colors.card.background }]}>
+        <View style={[styles.mainCard, { backgroundColor: theme.colors.background.surface }]}>
           <View style={styles.doctorHeaderRow}>
             <Avatar
               uri={doctorAvatarUrl}
@@ -303,7 +303,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         </View>
 
         {/* ── 2. Time & Modality Summary Block ── */}
-        <View style={[styles.mainCard, { backgroundColor: theme.colors.card.background }]}>
+        <View style={[styles.mainCard, { backgroundColor: theme.colors.background.surface }]}>
           <AppText variant="labelMd" weight="bold" color="primary" style={styles.cardSectionTitle}>
             مشخصات زمان و نحوه برگزاری
           </AppText>
@@ -436,7 +436,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             onPress={handleCalendarExport}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.card.background },
+              { backgroundColor: theme.colors.background.surface },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -466,7 +466,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               }}
               style={({ pressed }) => [
                 styles.actionGridCard,
-                { backgroundColor: theme.colors.card.background },
+                { backgroundColor: theme.colors.background.surface },
                 pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
               ]}
             >
@@ -496,7 +496,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.card.background },
+              { backgroundColor: theme.colors.background.surface },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -525,7 +525,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.card.background },
+              { backgroundColor: theme.colors.background.surface },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -558,7 +558,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.card.background },
+              { backgroundColor: theme.colors.background.surface },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -615,7 +615,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         onRequestClose={() => setDirectionsModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
               <AppText variant="bodyLg" weight="bold" color="primary">
                 مسیریابی و آدرس مطب
@@ -679,7 +679,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         onRequestClose={() => setGuideModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
               <AppText variant="bodyLg" weight="bold" color="primary">
                 راهنمای آماده‌سازی پیش از ویزیت
@@ -758,7 +758,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         onRequestClose={() => setReceiptModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
               <AppText variant="bodyLg" weight="bold" color="primary">
                 رسید الکترونیک پرداخت نوبت
@@ -836,7 +836,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         onRequestClose={() => setManageModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.manageDialogCard, { backgroundColor: theme.colors.card.background }]}>
+          <View style={[styles.manageDialogCard, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
               <AppText variant="bodyLg" weight="bold" color="primary">
                 مدیریت نوبت ویزیت

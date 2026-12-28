@@ -29,6 +29,10 @@ export const darkTheme: AppTheme = {
   colors: {
     raw: colors,
 
+    card: {
+      background: colors.darkFoundation.surface1,
+    },
+
     background: {
       primary: colors.darkFoundation.background, // Level 0 #0B2623
       secondary: colors.darkFoundation.surface2, // Level 2 #143F3A — tinted sections/wells read on both Level 0 and cards (Level 1)
@@ -36,6 +40,7 @@ export const darkTheme: AppTheme = {
       elevated: colors.darkFoundation.surface2,
       // Same role as light's warm well: Level 2 against the Level 0 page.
       tinted: colors.darkFoundation.surface2, // #143F3A // Level 2 #143F3A
+      sunken: colors.darkFoundation.surface2,
       disabled: colors.darkFoundation.surface3, // Level 3 #174A46
     },
 
@@ -50,6 +55,7 @@ export const darkTheme: AppTheme = {
     border: {
       primary: colors.darkFoundation.borderDefault, // #1D5A50
       secondary: colors.darkFoundation.borderSubtle, // #174A46
+      subtle: colors.darkFoundation.borderSubtle,
       strong: colors.darkFoundation.borderStrong, // #2F7566
       focus: colors.darkBrand.primary,
       error: colors.error[500],
