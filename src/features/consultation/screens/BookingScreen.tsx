@@ -546,7 +546,21 @@ export function BookingScreen({ route, navigation }: Props) {
       const yearNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(d);
 
       const daySlots = allSlots.filter((s) => s.starts_at.startsWith(dateStr));
-      const availableSlots = daySlots.filter((s) => s.status === "AVAILABLE" && s.remaining_capacity > 0);
+      const availableSlots = daySlots.filter((s) => {
+        const isConfirmed = bookingsList.some(
+          (b) =>
+            b.slot_id === s.slot_id &&
+            ["CONFIRMED", "IN_PROGRESS"].includes(b.status),
+        );
+        if (isConfirmed) return false;
+        const isHeldByMe = bookingsList.some(
+          (b) =>
+            b.slot_id === s.slot_id &&
+            b.status === "HELD" &&
+            (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+        );
+        return isHeldByMe || (s.status === "AVAILABLE" && (s.remaining_capacity === undefined || s.remaining_capacity > 0));
+      });
       const hasDiscount = daySlots.some((s) => Boolean(s.has_discount && (s.discount_amount_minor || 0) > 0));
 
       list.push({
@@ -564,7 +578,7 @@ export function BookingScreen({ route, navigation }: Props) {
     }
 
     return list;
-  }, [availabilityQuery.data]);
+  }, [availabilityQuery.data, bookingsList]);
 
   // Set default selected date
   useEffect(() => {
@@ -863,6 +877,96 @@ export function BookingScreen({ route, navigation }: Props) {
       );
     },
   });
+
+  // Proceed handler: checks if we already have an active hold or need to create a new one
+  const handleProceedToCheckout = useCallback(() => {
+    if (!selectedSlot) return;
+
+    // Check if we already have an active hold for this slot
+    const activeHold = bookingsList.find(
+      (b) =>
+        b.slot_id === selectedSlot.slot_id &&
+        b.status === "HELD" &&
+        (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+    );
+
+    if (activeHold) {
+      haptics.success();
+      const holdWithExpiry = {
+        ...activeHold,
+        hold_expires_at:
+          activeHold.hold_expires_at ||
+          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      };
+
+      // Determine recipient details
+      let recName = "خودم";
+      let recRel = "بیمار اصلی";
+      if (selectedRecipientId === "me") {
+        recName = selfPatient?.name || "خودم";
+        recRel = "حساب اصلی";
+      } else {
+        const connectedMatch = connections.find(
+          (c: any) =>
+            c.id === selectedRecipientId ||
+            c.target_person_id === selectedRecipientId,
+        );
+        if (connectedMatch) {
+          recName =
+            connectedMatch.target_person_name ||
+            connectedMatch.alias ||
+            "همراه درمان";
+          recRel = connectedMatch.relationship || "همراه درمان";
+        } else {
+          const localMatch = localProfiles.find(
+            (lp) => lp.id === selectedRecipientId,
+          );
+          if (localMatch) {
+            recName = localMatch.name;
+            recRel = localMatch.relationship;
+          }
+        }
+      }
+
+      const activeDate = upcomingPersianDays.find((d) => d.dateStr === selectedDateStr);
+
+      navigation.navigate(Routes.Consultation.Checkout, {
+        bookingId: activeHold.booking_id,
+        booking: holdWithExpiry,
+        slot: selectedSlot,
+        doctorName: doctorName,
+        doctorSpecialty: doctorSpecialty,
+        doctorAvatarUrl: doctorAvatarUrl,
+        serviceTypeKey: "in_person_visit",
+        recipientName: recName,
+        recipientRelationship: recRel,
+        locationName: "مطب مرکزی یارا - سعادت‌آباد",
+        solarDateString: activeDate
+          ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
+          : undefined,
+        timeString: selectedSlot
+          ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
+          : undefined,
+      });
+      return;
+    }
+
+    createHoldMutation.mutate(selectedSlot);
+  }, [
+    selectedSlot,
+    bookingsList,
+    selectedRecipientId,
+    selfPatient,
+    connections,
+    localProfiles,
+    upcomingPersianDays,
+    selectedDateStr,
+    navigation,
+    doctorName,
+    doctorSpecialty,
+    doctorAvatarUrl,
+    createHoldMutation,
+  ]);
 
   const confirmAndPayWithWalletMutation = useMutation({
     mutationFn: async () => {
@@ -1315,14 +1419,20 @@ export function BookingScreen({ route, navigation }: Props) {
                   </View>
                 ) : (
                   activePeriodSlots.map((slot) => {
-                    const isBookedByMe = bookingsList.some(
+                    const isHeldByMe = bookingsList.some(
                       (b) =>
                         b.slot_id === slot.slot_id &&
-                        ["HELD", "CONFIRMED", "IN_PROGRESS", "PENDING_CONFIRMATION"].includes(b.status) &&
-                        (b.status !== "HELD" || !b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+                        b.status === "HELD" &&
+                        (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+                    );
+                    const isConfirmedByMe = bookingsList.some(
+                      (b) =>
+                        b.slot_id === slot.slot_id &&
+                        ["CONFIRMED", "IN_PROGRESS"].includes(b.status),
                     );
                     const isAvailable =
-                      slot.status === "AVAILABLE" && slot.remaining_capacity > 0 && !isBookedByMe;
+                      ((slot.status === "AVAILABLE" && (slot.remaining_capacity ?? 1) > 0) || isHeldByMe) &&
+                      !isConfirmedByMe;
                     const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
 
                     return (
@@ -1331,9 +1441,11 @@ export function BookingScreen({ route, navigation }: Props) {
                         slot={slot}
                         isAvailable={isAvailable}
                         isSelected={isSlotSelected}
-                        onPress={() =>
-                          isAvailable && handleSlotSelect(slot)
-                        }
+                        onPress={() => {
+                          if (isAvailable) {
+                            handleSlotSelect(slot);
+                          }
+                        }}
                         baseVisitPrice={baseVisitPrice}
                         baseOriginalPrice={baseOriginalPrice}
                         theme={theme}
@@ -1711,10 +1823,7 @@ export function BookingScreen({ route, navigation }: Props) {
             fullWidth
             disabled={!selectedSlot || createHoldMutation.isPending}
             loading={createHoldMutation.isPending}
-            onPress={() => {
-              if (!selectedSlot) return;
-              createHoldMutation.mutate(selectedSlot);
-            }}
+            onPress={handleProceedToCheckout}
           />
         </View>
       </ScrollView>
