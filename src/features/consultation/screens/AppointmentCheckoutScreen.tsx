@@ -461,8 +461,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     initiateGatewayMutation.isPending;
 
   return (
-    <Screen style={styles.screen}>
-      <SettingsHeader title="نهایی‌سازی نوبت" showBackButton />
+    <Screen contentPadding={0} style={styles.screen}>
+      <SettingsHeader title="نهایی‌سازی نوبت" onBack={() => navigation.goBack()} />
 
       {/* Hold Timer Alert Banner */}
       <View
@@ -502,57 +502,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Section 1: Order Summary (خلاصه نوبت - Inspired by Reference Card) ── */}
+        {/* ── Section 1: Order Summary (خلاصه نوبت - Vertical Structured List) ── */}
         <View style={styles.cardContainer}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderTitleWrap}>
-              <AppIcon name="Calendar" size={17} color={theme.colors.action.primary} />
+              <View style={styles.headerIconBox}>
+                <AppIcon name="Calendar" size={16} color={theme.colors.action.primary} />
+              </View>
               <AppText variant="labelLg" weight="bold" color="primary">
                 خلاصه نوبت
               </AppText>
             </View>
-            <AppIcon name="ChevronDown" size={18} color={theme.colors.text.tertiary} />
-          </View>
-
-          {/* Service Banner with Doctor & Change Button */}
-          <View style={styles.serviceBannerRow}>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                navigation.navigate(Routes.Professionals.PublicProfile as any, {
-                  providerUserId: providerUserId,
-                });
-              }}
-              style={styles.serviceDoctorInfo}
-            >
-              <View style={styles.serviceAvatarBox}>
-                {doctorAvatarUrl ? (
-                  <Image source={{ uri: doctorAvatarUrl }} style={styles.serviceAvatarImg} />
-                ) : (
-                  <AppIcon name="User" size={20} color={theme.colors.action.primary} />
-                )}
-              </View>
-              <View style={styles.serviceTextGroup}>
-                <View style={styles.doctorNameAndBadge}>
-                  <AppText variant="bodyMd" weight="bold" color="primary">
-                    {doctorName}
-                  </AppText>
-                  <View style={styles.verifiedTag}>
-                    <AppIcon name="Check" size={10} color={theme.colors.action.primary} />
-                    <AppText
-                      variant="captionSm"
-                      weight="bold"
-                      style={{ color: theme.colors.action.primary, fontSize: 10 }}
-                    >
-                      نظام پزشکی
-                    </AppText>
-                  </View>
-                </View>
-                <AppText variant="captionSm" color="secondary" numberOfLines={1}>
-                  {doctorSpecialty}
-                </AppText>
-              </View>
-            </Pressable>
 
             {/* Change / Edit Button */}
             <Pressable
@@ -563,73 +523,151 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               style={styles.changePillButton}
             >
               <AppText variant="captionSm" weight="bold" color="action">
-                تغییر
+                تغییر نوبت
               </AppText>
             </Pressable>
           </View>
 
-          <View style={styles.cardDivider} />
-
-          {/* 2-Column Key-Value Information Grid */}
-          <View style={styles.gridContainer}>
-            {/* Row 1: Doctor & Recipient */}
-            <View style={styles.gridRow}>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
-                  پزشک معالج
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
+          {/* Service Banner with Doctor Profile */}
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              navigation.navigate(Routes.Professionals.PublicProfile as any, {
+                providerUserId: providerUserId,
+              });
+            }}
+            style={styles.doctorInfoRow}
+          >
+            <View style={styles.serviceAvatarBox}>
+              {doctorAvatarUrl ? (
+                <Image source={{ uri: doctorAvatarUrl }} style={styles.serviceAvatarImg} />
+              ) : (
+                <AppIcon name="User" size={20} color={theme.colors.action.primary} />
+              )}
+            </View>
+            <View style={styles.doctorTextGroup}>
+              <View style={styles.doctorNameAndBadge}>
+                <AppText variant="bodyMd" weight="bold" color="primary">
                   {doctorName}
                 </AppText>
+                <View style={styles.verifiedTag}>
+                  <AppIcon name="Check" size={10} color={theme.colors.action.primary} />
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={{ color: theme.colors.action.primary, fontSize: 10 }}
+                  >
+                    نظام پزشکی
+                  </AppText>
+                </View>
               </View>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
+              <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+                {doctorSpecialty}
+              </AppText>
+            </View>
+          </Pressable>
+
+          <View style={styles.cardDivider} />
+
+          {/* Vertical Key-Value Summary List */}
+          <View style={styles.summaryListWrap}>
+            {/* Item 1: Recipient / Patient */}
+            <View style={styles.summaryListItem}>
+              <View style={styles.summaryItemRight}>
+                <View style={styles.summaryItemIconBox}>
+                  <AppIcon name="User" size={15} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionSm" color="secondary">
                   نام مراجعه‌کننده
                 </AppText>
+              </View>
+              <View style={styles.summaryItemLeft}>
                 <AppText variant="bodySm" weight="bold" color="primary">
-                  {recipientName} ({recipientRelationship})
+                  {recipientName}
                 </AppText>
+                {recipientRelationship ? (
+                  <View style={styles.relationshipBadge}>
+                    <AppText variant="captionSm" style={styles.relationshipBadgeText}>
+                      {recipientRelationship}
+                    </AppText>
+                  </View>
+                ) : null}
               </View>
             </View>
 
-            {/* Row 2: Date/Time & Clinic Address */}
-            <View style={styles.gridRow}>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
-                  تاریخ و ساعت نوبت
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵"} • {timeString || "ساعت ۱۷:۳۰"}
-                </AppText>
-              </View>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
-                  آدرس و نشانی مطب
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary" numberOfLines={2}>
-                  {locationName}
+            <View style={styles.summaryItemDivider} />
+
+            {/* Item 2: Date */}
+            <View style={styles.summaryListItem}>
+              <View style={styles.summaryItemRight}>
+                <View style={styles.summaryItemIconBox}>
+                  <AppIcon name="Calendar" size={15} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionSm" color="secondary">
+                  تاریخ نوبت
                 </AppText>
               </View>
+              <AppText variant="bodySm" weight="bold" color="primary">
+                {solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵"}
+              </AppText>
             </View>
 
-            {/* Row 3: Modality & Duration */}
-            <View style={styles.gridRow}>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
-                  نوع نوبت
+            <View style={styles.summaryItemDivider} />
+
+            {/* Item 3: Time */}
+            <View style={styles.summaryListItem}>
+              <View style={styles.summaryItemRight}>
+                <View style={styles.summaryItemIconBox}>
+                  <AppIcon name="Clock" size={15} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionSm" color="secondary">
+                  ساعت نوبت
                 </AppText>
+              </View>
+              <AppText variant="bodySm" weight="bold" color="primary">
+                {timeString || "ساعت ۱۷:۳۰"}
+              </AppText>
+            </View>
+
+            <View style={styles.summaryItemDivider} />
+
+            {/* Item 4: Modality & Duration */}
+            <View style={styles.summaryListItem}>
+              <View style={styles.summaryItemRight}>
+                <View style={styles.summaryItemIconBox}>
+                  <AppIcon name="Stethoscope" size={15} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionSm" color="secondary">
+                  نوع نوبت و مدت جلسه
+                </AppText>
+              </View>
+              <View style={styles.summaryItemLeft}>
                 <AppText variant="bodySm" weight="bold" color="primary">
                   {serviceTypeKey === "in_person_visit"
                     ? "ویزیت حضوری مطب تخصصی"
                     : "مشاوره آنلاین"}
                 </AppText>
-              </View>
-              <View style={styles.gridCol}>
-                <AppText variant="captionSm" color="tertiary" style={styles.gridLabel}>
-                  مدت تقریبی
+                <AppText variant="captionSm" color="tertiary">
+                  ({toPersianDigits(sessionDurationMinutes)} دقیقه)
                 </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {toPersianDigits(sessionDurationMinutes)} دقیقه
+              </View>
+            </View>
+
+            <View style={styles.summaryItemDivider} />
+
+            {/* Item 5: Location / Address */}
+            <View style={styles.summaryAddressItem}>
+              <View style={styles.summaryItemRight}>
+                <View style={styles.summaryItemIconBox}>
+                  <AppIcon name="MapPin" size={15} color={theme.colors.action.primary} />
+                </View>
+                <AppText variant="captionSm" color="secondary">
+                  آدرس و نشانی مطب
+                </AppText>
+              </View>
+              <View style={styles.summaryAddressBox}>
+                <AppText variant="bodySm" weight="bold" color="primary" style={styles.summaryAddressText}>
+                  {locationName}
                 </AppText>
               </View>
             </View>
@@ -1699,23 +1737,80 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       marginVertical: 12,
     },
 
-    // ── 2-Column Key-Value Information Grid ──
-    gridContainer: {
-      gap: 12,
+    headerIconBox: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: theme.colors.action.primary + "15",
+      alignItems: "center",
+      justifyContent: "center",
     },
-    gridRow: {
+    doctorInfoRow: {
       flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
+      alignItems: "center",
       gap: 12,
+      paddingVertical: 2,
     },
-    gridCol: {
-      flex: 1,
+    doctorTextGroup: {
       alignItems: "flex-end",
       gap: 2,
+      flex: 1,
     },
-    gridLabel: {
-      marginBottom: 2,
+    summaryListWrap: {
+      gap: 0,
+    },
+    summaryListItem: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: 10,
+    },
+    summaryItemRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    summaryItemIconBox: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      backgroundColor: theme.colors.action.primary + "12",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    summaryItemLeft: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    relationshipBadge: {
+      backgroundColor: theme.colors.action.primary + "15",
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    relationshipBadgeText: {
+      color: theme.colors.action.primary,
+      fontSize: 11,
+    },
+    summaryItemDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.colors.border.secondary,
+    },
+    summaryAddressItem: {
+      paddingTop: 10,
+      gap: 8,
+    },
+    summaryAddressBox: {
+      backgroundColor: theme.colors.background.primary,
+      padding: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    summaryAddressText: {
+      textAlign: "right",
+      lineHeight: 20,
     },
 
     // ── Invoice Rows ──
