@@ -1,8 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
+  Easing,
   Image,
+  LayoutAnimation,
   Linking,
   Modal,
   Platform,
@@ -211,11 +214,59 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   type PaymentMethod = "wallet" | "direct_gateway";
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("wallet");
   const [isPaymentMethodExpanded, setIsPaymentMethodExpanded] = useState<boolean>(true);
+  const paymentChevronAnim = useRef(new Animated.Value(1)).current;
+
+  const togglePaymentDropdown = useCallback(() => {
+    haptics.selection();
+    const next = !isPaymentMethodExpanded;
+    try {
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(
+          280,
+          LayoutAnimation.Types.easeInEaseOut,
+          LayoutAnimation.Properties.opacity,
+        ),
+      );
+    } catch {
+      // LayoutAnimation fallback
+    }
+    Animated.timing(paymentChevronAnim, {
+      toValue: next ? 1 : 0,
+      duration: 250,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: true,
+    }).start();
+    setIsPaymentMethodExpanded(next);
+  }, [isPaymentMethodExpanded, paymentChevronAnim]);
 
   // ── Promo Code Expandable State (Accordion Dropdown) ──
   const [isPromoExpanded, setIsPromoExpanded] = useState<boolean>(Boolean(appliedPromoCode));
+  const promoChevronAnim = useRef(new Animated.Value(appliedPromoCode ? 1 : 0)).current;
   const [promoInput, setPromoInput] = useState<string>("");
   const [promoError, setPromoError] = useState<string | null>(null);
+
+  const togglePromoDropdown = useCallback(() => {
+    haptics.selection();
+    const next = !isPromoExpanded;
+    try {
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(
+          280,
+          LayoutAnimation.Types.easeInEaseOut,
+          LayoutAnimation.Properties.opacity,
+        ),
+      );
+    } catch {
+      // LayoutAnimation fallback
+    }
+    Animated.timing(promoChevronAnim, {
+      toValue: next ? 1 : 0,
+      duration: 250,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: true,
+    }).start();
+    setIsPromoExpanded(next);
+  }, [isPromoExpanded, promoChevronAnim]);
 
   // ── Simulated Shaparak Gateway State ──
   const [isGatewayModalOpen, setIsGatewayModalOpen] = useState<boolean>(false);
@@ -816,13 +867,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           <View style={styles.sectionDivider} />
 
-          {/* 3. Promo / Voucher Code Dropdown (متن ساده + آیکن پایین بدون آیکن اضافی و زیرعنوان) */}
+          {/* 3. Promo / Voucher Code Dropdown (متن ساده + آیکن چرخان انیمیشنی بدون آیکن اضافی و زیرعنوان) */}
           <View style={styles.simpleDropdownContainer}>
             <Pressable
-              onPress={() => {
-                haptics.selection();
-                setIsPromoExpanded((prev) => !prev);
-              }}
+              onPress={togglePromoDropdown}
               style={styles.simpleDropdownHeaderRow}
               accessibilityRole="button"
               accessibilityLabel="کد تخفیف"
@@ -831,11 +879,24 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 {appliedPromoCode ? `کد تخفیف (${appliedPromoCode})` : "کد تخفیف"}
               </AppText>
 
-              <AppIcon
-                name={isPromoExpanded ? "ChevronUp" : "ChevronDown"}
-                size={18}
-                color={theme.colors.text.secondary}
-              />
+              <Animated.View
+                style={{
+                  transform: [
+                    {
+                      rotate: promoChevronAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ["0deg", "180deg"],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AppIcon
+                  name="ChevronDown"
+                  size={18}
+                  color={theme.colors.text.secondary}
+                />
+              </Animated.View>
             </Pressable>
 
             {isPromoExpanded && (
@@ -909,13 +970,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           <View style={styles.sectionDivider} />
 
-          {/* 4. Payment Method Dropdown (متن ساده + آیکن پایین بدون آیکن اضافی و زیرعنوان) */}
+          {/* 4. Payment Method Dropdown (متن ساده + آیکن چرخان انیمیشنی بدون آیکن اضافی و زیرعنوان) */}
           <View style={styles.simpleDropdownContainer}>
             <Pressable
-              onPress={() => {
-                haptics.selection();
-                setIsPaymentMethodExpanded((prev) => !prev);
-              }}
+              onPress={togglePaymentDropdown}
               style={styles.simpleDropdownHeaderRow}
               accessibilityRole="button"
               accessibilityLabel="روش پرداخت"
@@ -931,11 +989,24 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 </View>
               </View>
 
-              <AppIcon
-                name={isPaymentMethodExpanded ? "ChevronUp" : "ChevronDown"}
-                size={18}
-                color={theme.colors.text.secondary}
-              />
+              <Animated.View
+                style={{
+                  transform: [
+                    {
+                      rotate: paymentChevronAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ["0deg", "180deg"],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AppIcon
+                  name="ChevronDown"
+                  size={18}
+                  color={theme.colors.text.secondary}
+                />
+              </Animated.View>
             </Pressable>
 
             {isPaymentMethodExpanded && (
