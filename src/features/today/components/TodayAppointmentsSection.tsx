@@ -9,7 +9,7 @@
  * - Add to calendar
  */
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   StyleSheet,
   View,
@@ -21,7 +21,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
 
-import { useTheme } from "@/src/theme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
@@ -43,7 +43,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   onNavigateToBooking,
   onNavigateToWallet,
 }) => {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const queryClient = useQueryClient();
 
   const [selectedBooking, setSelectedBooking] = useState<BookingDto | null>(null);
@@ -51,21 +51,42 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   const [manageModalVisible, setManageModalVisible] = useState(false);
   const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
 
-  // Fetch user's confirmed bookings
-  const { data: bookings = [], isLoading } = useQuery({
+  // Fetch user's confirmed bookings with safe fallback
+  const { data: rawBookings = [], isLoading } = useQuery({
     queryKey: ["booking", "mine"],
-    queryFn: () => bookingApi.listMine(),
+    queryFn: async () => {
+      try {
+        const res = await bookingApi.listMine();
+        if (Array.isArray(res)) return res;
+        if (res && Array.isArray((res as any).data)) return (res as any).data;
+        if (res && Array.isArray((res as any).items)) return (res as any).items;
+        return [];
+      } catch {
+        return [];
+      }
+    },
     staleTime: 30000,
   });
 
+  const bookingsList: BookingDto[] = useMemo(() => {
+    if (Array.isArray(rawBookings)) return rawBookings;
+    if (rawBookings && Array.isArray((rawBookings as any).data)) return (rawBookings as any).data;
+    if (rawBookings && Array.isArray((rawBookings as any).items)) return (rawBookings as any).items;
+    return [];
+  }, [rawBookings]);
+
   // Filter active & confirmed bookings
-  const activeBookings = bookings.filter(
-    (b) =>
-      b.status === "CONFIRMED" ||
-      b.status === "IN_PROGRESS" ||
-      b.status === "RESCHEDULED" ||
-      b.status === "HELD",
-  );
+  const activeBookings = useMemo(() => {
+    return bookingsList.filter(
+      (b) =>
+        Boolean(b) &&
+        typeof b === "object" &&
+        (b.status === "CONFIRMED" ||
+          b.status === "IN_PROGRESS" ||
+          b.status === "RESCHEDULED" ||
+          b.status === "HELD"),
+    );
+  }, [bookingsList]);
 
   // Cancellation mutation
   const cancelMutation = useMutation({

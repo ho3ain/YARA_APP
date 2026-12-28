@@ -27,7 +27,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
 
-import { useTheme } from "@/src/theme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -52,7 +52,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
   route,
   navigation,
 }) => {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const queryClient = useQueryClient();
   const params = route.params;
 

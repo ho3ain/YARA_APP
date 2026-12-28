@@ -29,7 +29,7 @@ import {
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { useTheme } from "@/src/theme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -51,7 +51,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
   route,
   navigation,
 }) => {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const params = route.params || { bookingId: "bk-default" };
 
   const bookingId = params.bookingId;

@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import Toast from "react-native-toast-message";
 
-import { useTheme } from "@/src/theme";
+import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Avatar } from "@/src/components/avatar/Avatar";
@@ -58,7 +58,7 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
   onManageOrCancel,
   onEnterOnlineRoom,
 }) => {
-  const theme = useTheme();
+  const theme = useAppTheme();
 
   const isOnline =
     booking.service_type_key === "online_video_consultation" ||
