@@ -367,10 +367,6 @@ export function BookingScreen({ route, navigation }: Props) {
   // Pro Upgrade Prompt Modal for Caregivers
   const [proModalVisible, setProModalVisible] = useState(false);
 
-  // History & Waitlist Sheet Modal
-  const [historySheetVisible, setHistorySheetVisible] = useState(false);
-  const [historyTab, setHistoryTab] = useState<"bookings" | "waitlist">("bookings");
-
   // Flow State
   const [selectedDateStr, setSelectedDateStr] = useState<string>("");
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
@@ -556,13 +552,6 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const bookingsList: any[] = myBookingsQuery.data || [];
   const waitlistsList: any[] = myWaitlistQuery.data || [];
-
-  // Active Upcoming Appointment (eye-catching hero card)
-  const activeUpcomingBooking = useMemo(() => {
-    return bookingsList.find((b) =>
-      ["CONFIRMED", "HELD", "PENDING_CONFIRMATION", "IN_PROGRESS"].includes(b.status),
-    );
-  }, [bookingsList]);
 
   // Selected Attendee Display Name
   const selectedAttendeeDisplayName = useMemo(() => {
@@ -1182,104 +1171,7 @@ export function BookingScreen({ route, navigation }: Props) {
           </View>
         </Card>
 
-        {/* 2. PROMINENT EYE-CATCHING ACTIVE APPOINTMENT HERO CARD (If active booking exists) */}
-        {activeUpcomingBooking && (
-          <Card variant="default" padding="lg" style={styles.activeAppointmentHeroCard}>
-            <View style={styles.heroTopHeaderRow}>
-              <View style={styles.heroTitleGroup}>
-                <AppIcon name="BellRing" size={18} color="#D97706" />
-                <AppText variant="labelLg" weight="bold" style={{ color: "#92400E" }}>
-                  شما یک نوبت فعال نزد این پزشک دارید
-                </AppText>
-              </View>
-              <View
-                style={[
-                  styles.heroStatusBadge,
-                  {
-                    backgroundColor:
-                      STATUS_LABELS[activeUpcomingBooking.status]?.bg || "#FEF3C7",
-                  },
-                ]}
-              >
-                <AppText
-                  variant="captionSm"
-                  weight="bold"
-                  style={{
-                    color: STATUS_LABELS[activeUpcomingBooking.status]?.color || "#D97706",
-                  }}
-                >
-                  {STATUS_LABELS[activeUpcomingBooking.status]?.label || "فعال"}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.heroDetailsGrid}>
-              <View style={styles.heroDetailRow}>
-                <AppIcon name="Calendar" size={14} color="#B45309" />
-                <AppText variant="bodySm" color="secondary">
-                  زمان نوبت:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary" style={{ marginRight: "auto" }}>
-                  {activeUpcomingBooking.starts_at ? new Date(activeUpcomingBooking.starts_at).toLocaleDateString("fa-IR") : "تعیین‌شده"}
-                </AppText>
-              </View>
-
-              <View style={styles.heroDetailRow}>
-                <AppIcon name="Ticket" size={14} color="#B45309" />
-                <AppText variant="bodySm" color="secondary">
-                  شماره پیگیری:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="action" style={{ marginRight: "auto" }}>
-                  {activeUpcomingBooking.booking_number}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.heroActionsRow}>
-              <Button
-                title="لغو نوبت و بازگشت وجه به کیف پول"
-                variant="outline"
-                size="sm"
-                loading={cancelBookingMutation.isPending}
-                onPress={() => {
-                  Alert.alert(
-                    "تأیید لغو نوبت",
-                    "آیا از لغو این نوبت اطمینان دارید؟ کل وجه پرداختی بلافاصله به کیف پول سلامت یارا بازگردانده خواهد شد.",
-                    [
-                      { text: "انصراف", style: "cancel" },
-                      {
-                        text: "بله، لغو شود",
-                        style: "destructive",
-                        onPress: () => cancelBookingMutation.mutate(activeUpcomingBooking.booking_id),
-                      },
-                    ],
-                  );
-                }}
-              />
-            </View>
-          </Card>
-        )}
-
-        {/* 3. Sleek History & Waitlist Quick-Access Bar (If user has any records) */}
-        {(bookingsList.length > 0 || waitlistsList.length > 0) && (
-          <Pressable
-            onPress={() => {
-              haptics.selection();
-              setHistorySheetVisible(true);
-            }}
-            style={styles.historyAccessBar}
-          >
-            <View style={styles.historyAccessRight}>
-              <AppIcon name="History" size={16} color={theme.colors.action.primary} />
-              <AppText variant="bodySm" weight="bold" color="primary">
-                سوابق نوبت‌ها و درخواست‌های لیست انتظار ({toPersianDigits(bookingsList.length + waitlistsList.length)})
-              </AppText>
-            </View>
-            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
-          </Pressable>
-        )}
-
-        {/* 4. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
+        {/* 2. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
         <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
           <View style={styles.dateSectionHeaderRow}>
             <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
@@ -2158,123 +2050,6 @@ export function BookingScreen({ route, navigation }: Props) {
             onPress={() => setPreInvoiceSheetVisible(false)}
           />
         </View>
-      </Sheet>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          MODAL 2: تاریخچه نوبت‌ها و لیست انتظار (History & Waitlist Sheet)
-      ══════════════════════════════════════════════════════════════════ */}
-      <Sheet
-        visible={historySheetVisible}
-        onClose={() => setHistorySheetVisible(false)}
-        showGrabber
-      >
-        <View style={styles.sheetHeader}>
-          <AppIcon name="History" size={22} color={theme.colors.action.primary} />
-          <AppText variant="headingSm" weight="bold" color="primary">
-            سوابق نوبت‌ها و لیست انتظار
-          </AppText>
-        </View>
-
-        {/* Tab switch inside history sheet */}
-        <View style={styles.historyModalTabs}>
-          <Pressable
-            onPress={() => setHistoryTab("bookings")}
-            style={[styles.historyModalTabBtn, historyTab === "bookings" && styles.historyModalTabBtnActive]}
-          >
-            <AppText
-              variant="captionSm"
-              weight="bold"
-              style={{ color: historyTab === "bookings" ? theme.colors.text.inverse : theme.colors.text.secondary }}
-            >
-              نوبت‌های من ({toPersianDigits(bookingsList.length)})
-            </AppText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setHistoryTab("waitlist")}
-            style={[styles.historyModalTabBtn, historyTab === "waitlist" && styles.historyModalTabBtnActive]}
-          >
-            <AppText
-              variant="captionSm"
-              weight="bold"
-              style={{ color: historyTab === "waitlist" ? theme.colors.text.inverse : theme.colors.text.secondary }}
-            >
-              لیست انتظار ({toPersianDigits(waitlistsList.length)})
-            </AppText>
-          </Pressable>
-        </View>
-
-        <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
-          {historyTab === "bookings" ? (
-            bookingsList.length === 0 ? (
-              <EmptyState title="نوبتی یافت نشد" description="شما سابقه نوبتی ندارید." icon="Calendar" />
-            ) : (
-              bookingsList.map((bk) => {
-                const statusCfg = STATUS_LABELS[bk.status] || {
-                  label: bk.status,
-                  color: theme.colors.text.secondary,
-                  bg: theme.colors.background.sunken,
-                };
-
-                return (
-                  <Card key={bk.booking_id} variant="default" padding="md" style={styles.historyBookingCard}>
-                    <View style={styles.bookingCardHeader}>
-                      <View style={styles.bookingNumberPill}>
-                        <AppText variant="captionSm" weight="bold" color="action">
-                          {bk.booking_number}
-                        </AppText>
-                      </View>
-                      <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
-                        <AppText variant="captionSm" weight="bold" style={{ color: statusCfg.color }}>
-                          {statusCfg.label}
-                        </AppText>
-                      </View>
-                    </View>
-
-                    <View style={styles.bookingMetaGrid}>
-                      <View style={styles.bookingMetaRow}>
-                        <AppIcon name="Calendar" size={14} color={theme.colors.action.primary} />
-                        <AppText variant="bodySm" color="secondary">
-                          زمان مراجعه:
-                        </AppText>
-                        <AppText variant="bodySm" weight="bold" color="primary">
-                          {bk.starts_at ? new Date(bk.starts_at).toLocaleDateString("fa-IR") : "تعیین‌شده"}
-                        </AppText>
-                      </View>
-                    </View>
-                  </Card>
-                );
-              })
-            )
-          ) : waitlistsList.length === 0 ? (
-            <View style={{ gap: theme.spacing.md }}>
-              <EmptyState title="درخواستی ثبت نشده" description="موردی در لیست انتظار ندارید." icon="Clock" />
-              <Button
-                title="ثبت‌نام جدید در لیست انتظار"
-                variant="outline"
-                size="md"
-                onPress={() => {
-                  joinWaitlistMutation.mutate();
-                }}
-              />
-            </View>
-          ) : (
-            waitlistsList.map((wl: any) => (
-              <Card key={wl.waitlist_id} variant="default" padding="md" style={styles.historyBookingCard}>
-                <View style={styles.bookingCardHeader}>
-                  <AppText variant="captionSm" weight="bold" color="primary">
-                    درخواست از {wl.preferred_date_from} تا {wl.preferred_date_to}
-                  </AppText>
-                  <View style={[styles.statusBadge, { backgroundColor: "#FEF3C7" }]}>
-                    <AppText variant="captionSm" weight="bold" style={{ color: "#D97706" }}>
-                      در انتظار ظرفیت
-                    </AppText>
-                  </View>
-                </View>
-              </Card>
-            ))
-          )}
-        </ScrollView>
       </Sheet>
 
       {/* ══════════════════════════════════════════════════════════════════
