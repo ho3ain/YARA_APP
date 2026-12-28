@@ -96,35 +96,61 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const sessionDurationMinutes = (route.params as any)?.sessionDurationMinutes || 30;
 
   const displayTime = useMemo(() => {
-    const formatTimeHelper = (raw: string) => {
-      if (!raw) return "ساعت ۱۷:۳۰";
-      const s = String(raw).trim();
-      if (s.startsWith("ساعت ")) {
-        return toPersianDigits(s);
+    const extractTimeHHMM = (raw: any): string => {
+      if (!raw) return "";
+      let str = "";
+      if (typeof raw === "object") {
+        str = String(raw.display_starts_at || raw.starts_at || raw.start || "").trim();
+      } else {
+        str = String(raw).trim();
       }
-      if (s.includes("T")) {
-        const timePart = s.split("T")[1]?.slice(0, 5);
-        if (timePart) return `ساعت ${toPersianDigits(timePart)}`;
+      if (!str) return "";
+
+      const latinStr = str
+        .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+      if (latinStr.includes("T")) {
+        const afterT = latinStr.split("T")[1];
+        const match = afterT.match(/(\d{1,2}):(\d{2})/);
+        if (match) {
+          const h = match[1].padStart(2, "0");
+          const m = match[2];
+          return `${h}:${m}`;
+        }
       }
-      if (/^\d{1,2}:\d{2}/.test(s)) {
-        return `ساعت ${toPersianDigits(s.slice(0, 5))}`;
+
+      if (latinStr.includes(" ")) {
+        const parts = latinStr.split(/\s+/);
+        for (const part of parts) {
+          const match = part.match(/^(\d{1,2}):(\d{2})/);
+          if (match) {
+            const h = match[1].padStart(2, "0");
+            const m = match[2];
+            return `${h}:${m}`;
+          }
+        }
       }
-      return toPersianDigits(s);
+
+      const directMatch = latinStr.match(/(\d{1,2}):(\d{2})/);
+      if (directMatch) {
+        const h = directMatch[1].padStart(2, "0");
+        const m = directMatch[2];
+        return `${h}:${m}`;
+      }
+
+      return "";
     };
 
-    if (timeString && !timeString.includes("T") && !/^\d{10,13}$/.test(timeString)) {
-      return formatTimeHelper(timeString);
-    }
-    if (selectedSlot?.display_starts_at) {
-      return formatTimeHelper(selectedSlot.display_starts_at);
-    }
-    if (selectedSlot?.starts_at) {
-      return formatTimeHelper(selectedSlot.starts_at);
-    }
-    if (initialBooking?.slot?.starts_at) {
-      return formatTimeHelper(initialBooking.slot.starts_at);
-    }
-    return "ساعت ۱۷:۳۰";
+    const target =
+      timeString ||
+      selectedSlot?.display_starts_at ||
+      selectedSlot?.starts_at ||
+      initialBooking?.slot?.starts_at ||
+      "17:30";
+
+    const extracted = extractTimeHHMM(target);
+    return `ساعت ${toPersianDigits(extracted || "۱۷:۳۰")}`;
   }, [timeString, selectedSlot, initialBooking]);
 
   // ── Booking Query ──

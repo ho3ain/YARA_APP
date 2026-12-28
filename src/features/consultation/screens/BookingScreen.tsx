@@ -84,23 +84,126 @@ interface LocalCareProfile {
   avatarPersona?: CareAvatarId;
 }
 
+/**
+ * Safely extracts HH:mm (24-hour time) from any slot object, ISO string, or time string.
+ * Handles:
+ * - ISO strings: "2026-11-09T18:30:00.000+03:30", "2026-11-09T18:30:00Z"
+ * - Space-separated dates: "2026-11-09 18:30:00"
+ * - Plain time: "18:30", "18:30:00", "09:15"
+ * - Persian/Arabic formatted digits: "۱۸:۳۰"
+ * - Slot objects with `display_starts_at` or `starts_at` or `start`
+ */
+const extractSlotTimeHHMM = (raw: any): string => {
+  if (!raw) return "";
+  let str = "";
+  if (typeof raw === "object") {
+    // Check display_starts_at, starts_at, start in order
+    str = String(raw.display_starts_at || raw.starts_at || raw.start || "").trim();
+  } else {
+    str = String(raw).trim();
+  }
+  if (!str) return "";
+
+  // Convert any Persian or Arabic digits to Latin
+  const latinStr = str
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+  // If ISO string containing "T" (e.g. 2026-11-09T18:30:00)
+  if (latinStr.includes("T")) {
+    const afterT = latinStr.split("T")[1];
+    const match = afterT.match(/(\d{1,2}):(\d{2})/);
+    if (match) {
+      const h = match[1].padStart(2, "0");
+      const m = match[2];
+      return `${h}:${m}`;
+    }
+  }
+
+  // If space-separated date and time (e.g. "2026-11-09 18:30:00")
+  if (latinStr.includes(" ")) {
+    const parts = latinStr.split(/\s+/);
+    for (const part of parts) {
+      const match = part.match(/^(\d{1,2}):(\d{2})/);
+      if (match) {
+        const h = match[1].padStart(2, "0");
+        const m = match[2];
+        return `${h}:${m}`;
+      }
+    }
+  }
+
+  // Direct time match (e.g. "18:30", "18:30:00", "ساعت 18:30")
+  const directMatch = latinStr.match(/(\d{1,2}):(\d{2})/);
+  if (directMatch) {
+    const h = directMatch[1].padStart(2, "0");
+    const m = directMatch[2];
+    return `${h}:${m}`;
+  }
+
+  return "";
+};
+
+/**
+ * Formats a slot's start time to Persian digits (e.g. "۱۸:۳۰").
+ */
 const formatSlotTimeHelper = (slot: AvailabilitySlotDto | any): string => {
-  if (!slot) return "";
-  if (slot.display_starts_at && slot.display_starts_at.length >= 4) {
-    return toPersianDigits(slot.display_starts_at.slice(0, 5));
-  }
-  if (slot.starts_at) {
-    const raw = String(slot.starts_at);
-    if (raw.includes("T")) {
-      const timePart = raw.split("T")[1]?.slice(0, 5);
-      if (timePart) return toPersianDigits(timePart);
+  const time = extractSlotTimeHHMM(slot);
+  return time ? toPersianDigits(time) : "۱۷:۳۰";
+};
+
+/**
+ * Checks if a slot has already passed or starts in less than 30 minutes from now (for today).
+ * For future days, returns false.
+ */
+const isSlotExpiredOrTooSoon = (
+  slot: AvailabilitySlotDto | any,
+  now: Date = new Date(),
+): boolean => {
+  if (!slot) return true;
+
+  const timeHHMM = extractSlotTimeHHMM(slot);
+  if (!timeHHMM) return false;
+
+  const [slotHour, slotMin] = timeHHMM.split(":").map((v) => parseInt(v, 10));
+  if (isNaN(slotHour) || isNaN(slotMin)) return false;
+
+  // Extract slot date string (YYYY-MM-DD) if available
+  let slotDateStr = "";
+  if (slot.starts_at && typeof slot.starts_at === "string") {
+    const raw = slot.starts_at.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      slotDateStr = raw.slice(0, 10);
     }
-    if (raw.includes(" ")) {
-      const timePart = raw.split(" ")[1]?.slice(0, 5);
-      if (timePart) return toPersianDigits(timePart);
-    }
   }
-  return toPersianDigits(slot.starts_at?.slice(11, 16) || "۱۷:۳۰");
+
+  const nowYear = now.getFullYear();
+  const nowMonth = String(now.getMonth() + 1).padStart(2, "0");
+  const nowDate = String(now.getDate()).padStart(2, "0");
+  const localTodayStr = `${nowYear}-${nowMonth}-${nowDate}`;
+  const isoTodayStr = now.toISOString().slice(0, 10);
+
+  // If slot belongs to a strictly past date
+  if (slotDateStr && slotDateStr < localTodayStr && slotDateStr < isoTodayStr) {
+    return true;
+  }
+
+  // If slot belongs to a strictly future date (tomorrow or later)
+  if (slotDateStr && slotDateStr > localTodayStr && slotDateStr > isoTodayStr) {
+    return false;
+  }
+
+  // For today (or when checked in today's context):
+  // Check if slot starts at least 30 minutes from now
+  const slotMinutes = slotHour * 60 + slotMin;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  // If slot is less than 30 minutes away or in the past
+  if (slotMinutes - nowMinutes < 30) {
+    return true;
+  }
+
+  return false;
 };
 
 /**
@@ -715,11 +818,13 @@ export function BookingScreen({ route, navigation }: Props) {
   const upcomingPersianDays: PersianDayItem[] = useMemo(() => {
     const list: PersianDayItem[] = [];
     const now = new Date();
+    const todayIsoDate = now.toISOString().slice(0, 10);
     const allSlots = availabilityQuery.data || [];
 
     for (let i = 0; i < 14; i++) {
       const d = new Date(now.getTime() + i * 86400000);
       const dateStr = d.toISOString().slice(0, 10);
+      const isToday = i === 0 || dateStr === todayIsoDate;
 
       const dayOfWeek = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "short" }).format(d);
       const dayNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric" }).format(d);
@@ -728,6 +833,11 @@ export function BookingScreen({ route, navigation }: Props) {
 
       const daySlots = allSlots.filter((s) => s.starts_at.startsWith(dateStr));
       const availableSlots = daySlots.filter((s) => {
+        // Exclude slots that have passed or start in less than 30 minutes on today
+        if (isToday && isSlotExpiredOrTooSoon(s, now)) {
+          return false;
+        }
+
         const isConfirmed = bookingsList.some(
           (b) =>
             b.slot_id === s.slot_id &&
@@ -742,7 +852,7 @@ export function BookingScreen({ route, navigation }: Props) {
         );
         return isHeldByMe || (s.status === "AVAILABLE" && (s.remaining_capacity === undefined || s.remaining_capacity > 0));
       });
-      const hasDiscount = daySlots.some((s) => Boolean(s.has_discount && (s.discount_amount_minor || 0) > 0));
+      const hasDiscount = availableSlots.some((s) => Boolean(s.has_discount && (s.discount_amount_minor || 0) > 0));
 
       list.push({
         dateStr,
@@ -750,7 +860,7 @@ export function BookingScreen({ route, navigation }: Props) {
         dayNumber,
         monthName,
         yearNumber,
-        isToday: i === 0,
+        isToday,
         isTomorrow: i === 1,
         availableCount: availableSlots.length,
         hasCapacity: availableSlots.length > 0,
@@ -761,7 +871,7 @@ export function BookingScreen({ route, navigation }: Props) {
     return list;
   }, [availabilityQuery.data, bookingsList]);
 
-  // Set default selected date
+  // Set default selected date (first date that has capacity)
   useEffect(() => {
     if (!selectedDateStr && upcomingPersianDays.length > 0) {
       const firstAvailable = upcomingPersianDays.find((d) => d.hasCapacity);
@@ -784,27 +894,40 @@ export function BookingScreen({ route, navigation }: Props) {
   // Group slots for the selected date into Morning, Afternoon, Evening buckets
   const timeBucketedSlots = useMemo(() => {
     const allSlots = availabilityQuery.data || [];
-    const daySlots = allSlots.filter((s) => s.starts_at.startsWith(selectedDateStr));
+    const now = new Date();
+    const todayIsoDate = now.toISOString().slice(0, 10);
+    const isSelectedDayToday = selectedDateStr === todayIsoDate || currentSelectedDayObj?.isToday;
+
+    const daySlots = allSlots.filter((s) => {
+      if (!s.starts_at.startsWith(selectedDateStr)) return false;
+      // If selected date is today, filter out passed slots or slots starting in less than 30 minutes
+      if (isSelectedDayToday && isSlotExpiredOrTooSoon(s, now)) {
+        return false;
+      }
+      return true;
+    });
 
     const morning: AvailabilitySlotDto[] = [];
     const afternoon: AvailabilitySlotDto[] = [];
     const evening: AvailabilitySlotDto[] = [];
 
     daySlots.forEach((slot) => {
-      const timePart = slot.display_starts_at || slot.starts_at.slice(11, 16);
-      const hour = parseInt(timePart.split(":")[0], 10);
+      const timeHHMM = extractSlotTimeHHMM(slot);
+      const hour = parseInt(timeHHMM.split(":")[0], 10);
 
-      if (hour < 12) {
-        morning.push(slot);
-      } else if (hour >= 12 && hour < 17) {
-        afternoon.push(slot);
-      } else {
-        evening.push(slot);
+      if (!isNaN(hour)) {
+        if (hour < 12) {
+          morning.push(slot);
+        } else if (hour >= 12 && hour < 17) {
+          afternoon.push(slot);
+        } else {
+          evening.push(slot);
+        }
       }
     });
 
     return { morning, afternoon, evening, total: daySlots.length };
-  }, [availabilityQuery.data, selectedDateStr]);
+  }, [availabilityQuery.data, selectedDateStr, currentSelectedDayObj]);
 
   // Dynamic discount indicators
   const periodDiscounts = useMemo(() => {
@@ -834,9 +957,23 @@ export function BookingScreen({ route, navigation }: Props) {
     return timeBucketedSlots.evening;
   }, [selectedPeriod, timeBucketedSlots]);
 
-  // Find the earliest available slot across all upcoming dates
+  // Auto-switch shift tab if currently selected period has no slots but another period has slots
+  useEffect(() => {
+    if (activePeriodSlots.length === 0) {
+      if (timeBucketedSlots.morning.length > 0) {
+        setSelectedPeriod("morning");
+      } else if (timeBucketedSlots.afternoon.length > 0) {
+        setSelectedPeriod("afternoon");
+      } else if (timeBucketedSlots.evening.length > 0) {
+        setSelectedPeriod("evening");
+      }
+    }
+  }, [selectedDateStr, timeBucketedSlots, activePeriodSlots.length]);
+
+  // Find the earliest available slot across all upcoming dates (excluding expired/too soon)
   const earliestAvailableSlot = useMemo(() => {
     const allSlots = availabilityQuery.data || [];
+    const now = new Date();
     const availableSlots = allSlots.filter(
       (s) =>
         s.status === "AVAILABLE" &&
@@ -844,7 +981,7 @@ export function BookingScreen({ route, navigation }: Props) {
         (s.capacity_reserved === undefined ||
           s.capacity_total === undefined ||
           s.capacity_reserved < s.capacity_total) &&
-        new Date(s.starts_at).getTime() > Date.now(),
+        !isSlotExpiredOrTooSoon(s, now),
     );
     if (availableSlots.length === 0) return null;
     const sorted = [...availableSlots].sort(
@@ -882,11 +1019,13 @@ export function BookingScreen({ route, navigation }: Props) {
         setSelectedDateStr(targetDate);
         setSelectedSlot(matchSlot);
 
-        const timePart = matchSlot.display_starts_at || matchSlot.starts_at.slice(11, 16);
-        const hour = parseInt(timePart.split(":")[0], 10);
-        if (hour < 12) setSelectedPeriod("morning");
-        else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
-        else setSelectedPeriod("evening");
+        const timeHHMM = extractSlotTimeHHMM(matchSlot);
+        const hour = parseInt(timeHHMM.split(":")[0], 10);
+        if (!isNaN(hour)) {
+          if (hour < 12) setSelectedPeriod("morning");
+          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+          else setSelectedPeriod("evening");
+        }
         return;
       }
     }
@@ -907,11 +1046,13 @@ export function BookingScreen({ route, navigation }: Props) {
           const targetDate = heldSlot.starts_at.slice(0, 10);
           setSelectedDateStr(targetDate);
           setSelectedSlot(heldSlot);
-          const timePart = heldSlot.display_starts_at || heldSlot.starts_at.slice(11, 16);
-          const hour = parseInt(timePart.split(":")[0], 10);
-          if (hour < 12) setSelectedPeriod("morning");
-          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
-          else setSelectedPeriod("evening");
+          const timeHHMM = extractSlotTimeHHMM(heldSlot);
+          const hour = parseInt(timeHHMM.split(":")[0], 10);
+          if (!isNaN(hour)) {
+            if (hour < 12) setSelectedPeriod("morning");
+            else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+            else setSelectedPeriod("evening");
+          }
           return;
         }
       }
@@ -923,13 +1064,13 @@ export function BookingScreen({ route, navigation }: Props) {
         setSelectedDateStr(targetDate);
         setSelectedSlot(earliestAvailableSlot);
 
-        const timePart =
-          earliestAvailableSlot.display_starts_at ||
-          earliestAvailableSlot.starts_at.slice(11, 16);
-        const hour = parseInt(timePart.split(":")[0], 10);
-        if (hour < 12) setSelectedPeriod("morning");
-        else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
-        else setSelectedPeriod("evening");
+        const timeHHMM = extractSlotTimeHHMM(earliestAvailableSlot);
+        const hour = parseInt(timeHHMM.split(":")[0], 10);
+        if (!isNaN(hour)) {
+          if (hour < 12) setSelectedPeriod("morning");
+          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+          else setSelectedPeriod("evening");
+        }
       }
     }
   }, [
@@ -944,10 +1085,9 @@ export function BookingScreen({ route, navigation }: Props) {
   // Keep shift tab (morning/afternoon/evening) in sync with selectedSlot
   useEffect(() => {
     if (selectedSlot) {
-      const timePart =
-        selectedSlot.display_starts_at || selectedSlot.starts_at?.slice(11, 16) || "";
-      if (timePart) {
-        const hour = parseInt(timePart.split(":")[0], 10);
+      const timeHHMM = extractSlotTimeHHMM(selectedSlot);
+      if (timeHHMM) {
+        const hour = parseInt(timeHHMM.split(":")[0], 10);
         if (!isNaN(hour)) {
           if (hour < 12) setSelectedPeriod("morning");
           else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
@@ -1002,13 +1142,13 @@ export function BookingScreen({ route, navigation }: Props) {
     setSelectedDateStr(targetDate);
     setSelectedSlot(earliestAvailableSlot);
 
-    const timePart =
-      earliestAvailableSlot.display_starts_at ||
-      earliestAvailableSlot.starts_at.slice(11, 16);
-    const hour = parseInt(timePart.split(":")[0], 10);
-    if (hour < 12) setSelectedPeriod("morning");
-    else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
-    else setSelectedPeriod("evening");
+    const timeHHMM = extractSlotTimeHHMM(earliestAvailableSlot);
+    const hour = parseInt(timeHHMM.split(":")[0], 10);
+    if (!isNaN(hour)) {
+      if (hour < 12) setSelectedPeriod("morning");
+      else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+      else setSelectedPeriod("evening");
+    }
   }, [earliestAvailableSlot]);
 
   const handlePeriodChange = useCallback((period: TimePeriod) => {
