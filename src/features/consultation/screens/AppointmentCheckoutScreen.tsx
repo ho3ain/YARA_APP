@@ -202,6 +202,20 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("wallet");
   const [isPaymentMethodModalOpen, setIsPaymentMethodModalOpen] = useState<boolean>(false);
 
+  // ── Simulated Shaparak Gateway State ──
+  const [isGatewayModalOpen, setIsGatewayModalOpen] = useState<boolean>(false);
+  const [gatewaySession, setGatewaySession] = useState<{
+    paymentReference: string;
+    authority: string;
+    amountTomans: number;
+  } | null>(null);
+  const [testCardNumber, setTestCardNumber] = useState<string>("۶۰۳۷-۹۹۷۵-۸۳۱۴-۲۳۸۱");
+  const [testCvv2, setTestCvv2] = useState<string>("۴۳۲");
+  const [testExpireMonth, setTestExpireMonth] = useState<string>("۰۸");
+  const [testExpireYear, setTestExpireYear] = useState<string>("۰۷");
+  const [testOtp, setTestOtp] = useState<string>("");
+  const [otpRequested, setOtpRequested] = useState<boolean>(false);
+
   // ── Top-Up Amount Selection State ──
   const [selectedTopUpAmount, setSelectedTopUpAmount] = useState<number>(deficitAmountTomans);
   const [customTopUpInput, setCustomTopUpInput] = useState<string>("");
@@ -313,6 +327,67 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     },
   });
 
+  // Direct Gateway Initiate Mutation
+  const initiateGatewayMutation = useMutation({
+    mutationFn: async () => {
+      if (isHoldExpired) {
+        throw new Error(
+          "مهلت نگهداری موقت این نوبت منقضی شده است. لطفاً مجدداً اسلات را انتخاب کنید.",
+        );
+      }
+      const idemKey = newIdempotencyKey();
+      const res = await bookingApi.initiatePayment(bookingId, idemKey);
+      return res;
+    },
+    onSuccess: (data) => {
+      haptics.selection();
+      setGatewaySession({
+        paymentReference: data.payment_reference,
+        authority: (data as any).authority || `AUTH_SBX_${Date.now().toString().slice(-8)}`,
+        amountTomans: finalPayableAmountTomans,
+      });
+      setIsGatewayModalOpen(true);
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      const msg = err instanceof Error ? err.message : "خطا در برقراری ارتباط با درگاه پرداخت";
+      Alert.alert("خطا در اتصال به درگاه", msg);
+    },
+  });
+
+  // Direct Gateway Verify Mutation
+  const verifyGatewayMutation = useMutation({
+    mutationFn: async () => {
+      if (!gatewaySession) throw new Error("اطلاعات نشست پرداخت معتبر نیست.");
+      const res = await bookingApi.verifyPayment(bookingId, {
+        paymentReference: gatewaySession.paymentReference,
+        authority: gatewaySession.authority,
+      });
+      return res;
+    },
+    onSuccess: () => {
+      haptics.success();
+      setIsGatewayModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-detail", bookingId] });
+      queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
+
+      setSuccessReceipt({
+        bookingNumber:
+          activeBooking?.booking_number || `BK-2026-${bookingId.slice(0, 8).toUpperCase()}`,
+        paymentReference: gatewaySession?.paymentReference || `PAY-${Date.now()}`,
+        amountPaidTomans: finalPayableAmountTomans,
+        walletBalanceAfterTomans: walletCashBalanceTomans,
+      });
+      setGatewaySession(null);
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      const msg = err instanceof Error ? err.message : "خطا در تأیید تراکنش درگاه بانکی";
+      Alert.alert("خطا در پرداخت", msg);
+    },
+  });
+
   // Top Up Wallet Mutation
   const topUpWalletMutation = useMutation({
     mutationFn: async (amountTomans: number) => {
@@ -375,12 +450,15 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         topUpWalletMutation.mutate(amountToCharge);
       }
     } else {
-      // Direct Online Gateway simulation
-      topUpWalletMutation.mutate(finalPayableAmountTomans);
+      // Direct Online Gateway simulation & initiation
+      initiateGatewayMutation.mutate();
     }
   };
 
-  const isSubmitting = payWithWalletMutation.isPending || topUpWalletMutation.isPending;
+  const isSubmitting =
+    payWithWalletMutation.isPending ||
+    topUpWalletMutation.isPending ||
+    initiateGatewayMutation.isPending;
 
   return (
     <Screen style={styles.screen}>
@@ -1202,6 +1280,179 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         </Pressable>
       </Modal>
 
+      {/* ── Simulated Shaparak / Bank Online Gateway Modal (Sandbox Environment) ── */}
+      <Modal
+        visible={isGatewayModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsGatewayModalOpen(false)}
+      >
+        <View style={styles.gatewayModalBackdrop}>
+          <View style={styles.gatewayModalCard}>
+            {/* Gateway Header */}
+            <View style={styles.gatewayHeader}>
+              <View style={styles.gatewayHeaderTop}>
+                <View style={styles.shaparakBadge}>
+                  <AppIcon name="ShieldCheck" size={16} color="#2563EB" />
+                  <AppText variant="captionSm" weight="bold" style={{ color: "#2563EB" }}>
+                    درگاه پرداخت امن شاپرک
+                  </AppText>
+                </View>
+                <View style={styles.sandboxIndicator}>
+                  <AppText variant="captionSm" weight="bold" style={{ color: "#D97706", fontSize: 10 }}>
+                    محیط شبیه‌ساز (Sandbox)
+                  </AppText>
+                </View>
+              </View>
+
+              <View style={styles.gatewayMerchantInfo}>
+                <AppText variant="labelLg" weight="bold" color="primary">
+                  سامانه سلامت یکپارچه یارا
+                </AppText>
+                <AppText variant="captionSm" color="secondary">
+                  کد مرجع: {gatewaySession?.paymentReference || "PAY-2026-SBX"} • ترمینال: ۹۸۴۲۱۴
+                </AppText>
+              </View>
+
+              <View style={styles.gatewayAmountBox}>
+                <AppText variant="captionSm" color="tertiary">
+                  مبلغ قابل پرداخت:
+                </AppText>
+                <AppText variant="headingSm" weight="bold" color="action">
+                  {formatPriceTomans(gatewaySession?.amountTomans || finalPayableAmountTomans)}{" "}
+                  <AppText variant="captionSm" weight="bold" color="secondary">
+                    تومان
+                  </AppText>
+                </AppText>
+              </View>
+            </View>
+
+            {/* Simulated Card Form */}
+            <View style={styles.gatewayFormWrap}>
+              {/* Card Number Input */}
+              <View style={styles.gatewayInputGroup}>
+                <AppText variant="captionSm" weight="bold" color="secondary">
+                  شماره کارت بانکی عضو شتاب:
+                </AppText>
+                <View style={styles.gatewayCardInputBox}>
+                  <AppIcon name="CreditCard" size={18} color={theme.colors.action.primary} />
+                  <TextInput
+                    style={styles.gatewayTextInput}
+                    value={testCardNumber}
+                    onChangeText={setTestCardNumber}
+                    keyboardType="numeric"
+                    textAlign="center"
+                  />
+                </View>
+              </View>
+
+              {/* CVV2 and Expiry */}
+              <View style={styles.gatewayRowTwoCols}>
+                <View style={styles.gatewayColItem}>
+                  <AppText variant="captionSm" weight="bold" color="secondary">
+                    کد CVV2:
+                  </AppText>
+                  <TextInput
+                    style={[styles.gatewayTextInput, styles.gatewaySmallInput]}
+                    value={testCvv2}
+                    onChangeText={setTestCvv2}
+                    keyboardType="numeric"
+                    textAlign="center"
+                    maxLength={4}
+                  />
+                </View>
+
+                <View style={styles.gatewayColItem}>
+                  <AppText variant="captionSm" weight="bold" color="secondary">
+                    تاریخ انقضا:
+                  </AppText>
+                  <View style={styles.gatewayExpireRow}>
+                    <TextInput
+                      style={[styles.gatewayTextInput, styles.gatewayTinyInput]}
+                      value={testExpireMonth}
+                      onChangeText={setTestExpireMonth}
+                      keyboardType="numeric"
+                      textAlign="center"
+                      maxLength={2}
+                      placeholder="ماه"
+                    />
+                    <AppText variant="bodySm" color="tertiary">
+                      /
+                    </AppText>
+                    <TextInput
+                      style={[styles.gatewayTextInput, styles.gatewayTinyInput]}
+                      value={testExpireYear}
+                      onChangeText={setTestExpireYear}
+                      keyboardType="numeric"
+                      textAlign="center"
+                      maxLength={2}
+                      placeholder="سال"
+                    />
+                  </View>
+                </View>
+              </View>
+
+              {/* Dynamic OTP */}
+              <View style={styles.gatewayInputGroup}>
+                <AppText variant="captionSm" weight="bold" color="secondary">
+                  رمز اینترنتی (رمز پویا):
+                </AppText>
+                <View style={styles.gatewayOtpRow}>
+                  <TextInput
+                    style={[styles.gatewayTextInput, { flex: 1, textAlign: "center" }]}
+                    value={testOtp}
+                    onChangeText={setTestOtp}
+                    keyboardType="numeric"
+                    placeholder="رمز ۶ رقمی پویا"
+                    placeholderTextColor={theme.colors.text.tertiary}
+                    maxLength={6}
+                  />
+                  <Pressable
+                    style={styles.gatewayOtpButton}
+                    onPress={() => {
+                      haptics.selection();
+                      setTestOtp("123456");
+                      setOtpRequested(true);
+                      Toast.show({
+                        type: "info",
+                        text1: "رمز پویا آزمایشی ارسال شد",
+                        text2: "کد ۱۲۳۴۵۶ در فیلد رمز پویا درج گردید.",
+                      });
+                    }}
+                  >
+                    <AppText variant="captionSm" weight="bold" style={{ color: "#2563EB", fontSize: 11 }}>
+                      {otpRequested ? "ارسال مجدد" : "دریافت رمز پویا تستی"}
+                    </AppText>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            {/* Gateway Action Buttons */}
+            <View style={styles.gatewayActionsCol}>
+              <Button
+                variant="primary"
+                size="lg"
+                onPress={() => verifyGatewayMutation.mutate()}
+                loading={verifyGatewayMutation.isPending}
+                disabled={verifyGatewayMutation.isPending}
+              >
+                {verifyGatewayMutation.isPending ? "در حال اعتبارسنجی شاپرک..." : "پرداخت و تأیید تراکنش"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="md"
+                onPress={() => setIsGatewayModalOpen(false)}
+                disabled={verifyGatewayMutation.isPending}
+              >
+                انصراف و بازگشت
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* ── Success Receipt Modal (Inspired by Left Screen in Reference Image: "Your order is made!") ── */}
       <Modal visible={Boolean(successReceipt)} transparent animationType="fade">
         <View style={styles.successModalBackdrop}>
@@ -1846,6 +2097,145 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       height: 10,
       borderRadius: 5,
       backgroundColor: theme.colors.action.primary,
+    },
+
+    // ── Simulated Shaparak Gateway Modal ──
+    gatewayModalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.65)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 16,
+    },
+    gatewayModalCard: {
+      width: "100%",
+      maxWidth: 400,
+      backgroundColor: theme.colors.bg.surface,
+      borderRadius: 24,
+      padding: 20,
+      gap: 16,
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.22,
+      shadowRadius: 24,
+      elevation: 12,
+    },
+    gatewayHeader: {
+      gap: 10,
+      paddingBottom: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.subtle,
+    },
+    gatewayHeaderTop: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    shaparakBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#EFF6FF",
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 10,
+    },
+    sandboxIndicator: {
+      backgroundColor: "#FEF3C7",
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    gatewayMerchantInfo: {
+      alignItems: "flex-end",
+      gap: 2,
+    },
+    gatewayAmountBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.action.primary + "0A",
+      padding: 12,
+      borderRadius: 12,
+    },
+    gatewayFormWrap: {
+      gap: 12,
+    },
+    gatewayInputGroup: {
+      gap: 6,
+      alignItems: "flex-end",
+    },
+    gatewayCardInputBox: {
+      width: "100%",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      backgroundColor: theme.colors.bg.canvas,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      paddingHorizontal: 12,
+      height: 46,
+      gap: 8,
+    },
+    gatewayTextInput: {
+      flex: 1,
+      fontFamily: theme.typography.fontFamily.body,
+      color: theme.colors.text.primary,
+      fontSize: 14,
+    },
+    gatewayRowTwoCols: {
+      flexDirection: "row-reverse",
+      gap: 12,
+    },
+    gatewayColItem: {
+      flex: 1,
+      gap: 6,
+      alignItems: "flex-end",
+    },
+    gatewaySmallInput: {
+      width: "100%",
+      height: 44,
+      backgroundColor: theme.colors.bg.canvas,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      paddingHorizontal: 8,
+    },
+    gatewayExpireRow: {
+      width: "100%",
+      height: 44,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.bg.canvas,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.subtle,
+      paddingHorizontal: 6,
+      gap: 4,
+    },
+    gatewayTinyInput: {
+      width: 42,
+      height: 38,
+      textAlign: "center",
+    },
+    gatewayOtpRow: {
+      width: "100%",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    gatewayOtpButton: {
+      backgroundColor: "#EFF6FF",
+      paddingHorizontal: 10,
+      paddingVertical: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: "#BFDBFE",
+    },
+    gatewayActionsCol: {
+      gap: 10,
+      marginTop: 4,
     },
 
     // ── Success Receipt Modal (Inspired by Left Screen) ──
