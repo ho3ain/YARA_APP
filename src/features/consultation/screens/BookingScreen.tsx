@@ -9,13 +9,13 @@ import {
   Platform,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useNetInfo } from "@react-native-community/netinfo";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -307,7 +307,22 @@ export function BookingScreen({ route, navigation }: Props) {
   const [attendeeCategory, setAttendeeCategory] = useState<AttendeeCategory>("self");
   const [selectedRecipientId, setSelectedRecipientId] = useState<string>("me");
 
-  // Local Profiles List (stored on device)
+  const triggerSmoothAnimation = () => {
+    LayoutAnimation.configureNext({
+      duration: 260,
+      create: {
+        type: LayoutAnimation.Types.easeInEaseOut,
+        property: LayoutAnimation.Properties.opacity,
+      },
+      update: {
+        type: LayoutAnimation.Types.easeInEaseOut,
+      },
+      delete: {
+        type: LayoutAnimation.Types.easeInEaseOut,
+        property: LayoutAnimation.Properties.opacity,
+      },
+    });
+  };
   const [localProfiles, setLocalProfiles] = useState<LocalCareProfile[]>([
     { id: "local_1", name: "امیرعلی (فرزند)", relationship: "فرزند صغیر", avatarIcon: "User" },
   ]);
@@ -463,8 +478,12 @@ export function BookingScreen({ route, navigation }: Props) {
           const originalPriceMinor = hasDiscount ? 3800000 : 3500000;
           const finalPriceMinor = basePriceMinor - discountAmountMinor;
 
+          const dHex = d.toString(16).padStart(4, "0");
+          const idxHex = idx.toString(16).padStart(4, "0");
+          const slotUuid = `a1b2c3d4-e5f6-4a7b-8c9d-${dHex}${idxHex}0000`;
+
           mockSlots.push({
-            slot_id: `slot_${dateStr}_${idx}`,
+            slot_id: slotUuid,
             provider_user_id: providerUserId,
             starts_at: `${dateStr}T${t.start}:00Z`,
             ends_at: `${dateStr}T${t.end}:00Z`,
@@ -1385,7 +1404,7 @@ export function BookingScreen({ route, navigation }: Props) {
             {/* Mode 1: برای خودم (For Myself) */}
             <Pressable
               onPress={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("self");
                 setSelectedRecipientId("me");
@@ -1405,10 +1424,10 @@ export function BookingScreen({ route, navigation }: Props) {
                     />
                   </View>
                   <View style={styles.attendeeTextWrap}>
-                    <AppText variant="bodySm" weight="bold" color="primary">
+                    <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
                       برای خودم
                     </AppText>
-                    <AppText variant="captionSm" color="secondary">
+                    <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
                       {selfName} {selfPatient?.national_id ? `(کد ملی: ${toPersianDigits(selfPatient.national_id)})` : ""}
                     </AppText>
                   </View>
@@ -1422,7 +1441,7 @@ export function BookingScreen({ route, navigation }: Props) {
             {/* Mode 2: انتخاب از همراهان درمان من (Caregivers / Companions) */}
             <Pressable
               onPress={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("circle");
                 if (connections.length > 0 && selectedRecipientId === "me") {
@@ -1445,10 +1464,10 @@ export function BookingScreen({ route, navigation }: Props) {
                     />
                   </View>
                   <View style={styles.attendeeTextWrap}>
-                    <AppText variant="bodySm" weight="bold" color="primary">
+                    <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
                       انتخاب از همراهان درمان من
                     </AppText>
-                    <AppText variant="captionSm" color="secondary">
+                    <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
                       اعضای دارای رضایت‌نامه و متصل در شبکه مراقبت
                     </AppText>
                   </View>
@@ -1470,12 +1489,15 @@ export function BookingScreen({ route, navigation }: Props) {
                           c.id,
                           c.counterparty_display_name || c.display_name || "همراه درمانی",
                         );
+                        const customColor = customizationStore.getColorId(c.id);
+                        const avatarColor = customColor || theme.colors.action.primary;
+                        const avatarIcon: IconName = (c.avatar_icon as IconName) || "UserCheck";
 
                         return (
                           <Pressable
                             key={connId}
                             onPress={() => {
-                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              triggerSmoothAnimation();
                               haptics.selection();
                               setSelectedRecipientId(connId);
                             }}
@@ -1489,19 +1511,20 @@ export function BookingScreen({ route, navigation }: Props) {
                                 style={[
                                   styles.subItemAvatarCircle,
                                   isConnSelected && styles.subItemAvatarCircleSelected,
+                                  customColor ? { backgroundColor: `${avatarColor}20` } : null,
                                 ]}
                               >
                                 <AppIcon
-                                  name="UserCheck"
+                                  name={avatarIcon}
                                   size={16}
                                   color={
                                     isConnSelected
                                       ? theme.colors.action.primaryDark
-                                      : theme.colors.action.primary
+                                      : avatarColor
                                   }
                                 />
                               </View>
-                              <View style={{ gap: 2 }}>
+                              <View style={styles.subItemTextWrap}>
                                 <AppText
                                   variant="bodySm"
                                   weight="bold"
@@ -1509,11 +1532,12 @@ export function BookingScreen({ route, navigation }: Props) {
                                     color: isConnSelected
                                       ? theme.colors.action.primaryDark
                                       : theme.colors.text.primary,
+                                    textAlign: "right",
                                   }}
                                 >
                                   {alias}
                                 </AppText>
-                                <AppText variant="captionSm" color="secondary">
+                                <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
                                   عضو متصل شبکه مراقبت
                                 </AppText>
                               </View>
@@ -1539,7 +1563,7 @@ export function BookingScreen({ route, navigation }: Props) {
                     </View>
                   )}
 
-                  {/* Add Companion Button — Centered */}
+                  {/* Add Companion Button — Centered & Transparent */}
                   <Pressable
                     onPress={() => {
                       haptics.selection();
@@ -1559,7 +1583,7 @@ export function BookingScreen({ route, navigation }: Props) {
             {/* Mode 3: افراد تحت مراقبت ذخیره‌شده روی دستگاه (Local Profiles) */}
             <Pressable
               onPress={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("local");
                 if (localProfiles.length > 0 && selectedRecipientId === "me") {
@@ -1581,10 +1605,10 @@ export function BookingScreen({ route, navigation }: Props) {
                     />
                   </View>
                   <View style={styles.attendeeTextWrap}>
-                    <AppText variant="bodySm" weight="bold" color="primary">
+                    <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
                       افراد تحت مراقبت (ذخیره‌شده روی دستگاه)
                     </AppText>
-                    <AppText variant="captionSm" color="secondary">
+                    <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
                       پروفایل‌های تحت تکفل ثبت‌شده در ویزاردهای درمان
                     </AppText>
                   </View>
@@ -1601,11 +1625,14 @@ export function BookingScreen({ route, navigation }: Props) {
                     <View style={styles.subListVertical}>
                       {localProfiles.map((lp) => {
                         const isProfileSelected = selectedRecipientId === lp.id;
+                        const lpIcon: IconName = (lp.avatarIcon as IconName) || "User";
+                        const lpColor = lp.avatarColor || theme.colors.action.primary;
+
                         return (
                           <Pressable
                             key={lp.id}
                             onPress={() => {
-                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              triggerSmoothAnimation();
                               haptics.selection();
                               setSelectedRecipientId(lp.id);
                             }}
@@ -1619,19 +1646,20 @@ export function BookingScreen({ route, navigation }: Props) {
                                 style={[
                                   styles.subItemAvatarCircle,
                                   isProfileSelected && styles.subItemAvatarCircleSelected,
+                                  lp.avatarColor ? { backgroundColor: `${lpColor}20` } : null,
                                 ]}
                               >
                                 <AppIcon
-                                  name={lp.avatarIcon || "User"}
+                                  name={lpIcon}
                                   size={16}
                                   color={
                                     isProfileSelected
                                       ? theme.colors.action.primaryDark
-                                      : theme.colors.action.primary
+                                      : lpColor
                                   }
                                 />
                               </View>
-                              <View style={{ gap: 2 }}>
+                              <View style={styles.subItemTextWrap}>
                                 <AppText
                                   variant="bodySm"
                                   weight="bold"
@@ -1639,11 +1667,12 @@ export function BookingScreen({ route, navigation }: Props) {
                                     color: isProfileSelected
                                       ? theme.colors.action.primaryDark
                                       : theme.colors.text.primary,
+                                    textAlign: "right",
                                   }}
                                 >
                                   {lp.name}
                                 </AppText>
-                                <AppText variant="captionSm" color="secondary">
+                                <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
                                   {lp.relationship || "فرد تحت تکفل"}
                                 </AppText>
                               </View>
@@ -1663,7 +1692,7 @@ export function BookingScreen({ route, navigation }: Props) {
                     </View>
                   ) : null}
 
-                  {/* Add Local Profile Button — Centered */}
+                  {/* Add Local Profile Button — Centered & Transparent */}
                   <Pressable
                     onPress={() => {
                       haptics.selection();
@@ -2710,6 +2739,7 @@ function makeStyles(theme: AppTheme) {
     },
     attendeeTextWrap: {
       flex: 1,
+      alignItems: "flex-end",
       gap: 2,
     },
     subListWrapper: {
@@ -2743,6 +2773,11 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 10,
       flex: 1,
+    },
+    subItemTextWrap: {
+      flex: 1,
+      alignItems: "flex-end",
+      gap: 2,
     },
     subItemAvatarCircle: {
       width: 32,
@@ -2780,11 +2815,9 @@ function makeStyles(theme: AppTheme) {
       alignSelf: "center",
       gap: 8,
       paddingVertical: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.lg,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.isDark ? "#1E293B" : "#F1F5F9",
-      borderWidth: 1,
-      borderColor: theme.isDark ? "#334155" : "#E2E8F0",
+      paddingHorizontal: theme.spacing.md,
+      backgroundColor: "transparent",
+      borderWidth: 0,
       marginTop: theme.spacing.xs,
     },
     companionsGrid: {
