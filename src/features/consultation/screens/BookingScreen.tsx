@@ -944,7 +944,7 @@ export function BookingScreen({ route, navigation }: Props) {
         }
       }
 
-      const activeDate = currentWeekDays.find((d) => d.dateStr === selectedDate);
+      const activeDate = upcomingPersianDays.find((d) => d.dateStr === selectedDateStr);
 
       navigation.navigate(Routes.Consultation.Checkout, {
         bookingId: booking.booking_id,
@@ -1926,8 +1926,8 @@ export function BookingScreen({ route, navigation }: Props) {
               size="lg"
               fullWidth
               onPress={() => {
-                const activeDate = currentWeekDays.find(
-                  (d) => d.dateStr === selectedDate,
+                const activeDate = upcomingPersianDays.find(
+                  (d) => d.dateStr === selectedDateStr,
                 );
                 navigation.navigate(Routes.Consultation.Checkout, {
                   bookingId: activeHoldBooking.booking_id,
