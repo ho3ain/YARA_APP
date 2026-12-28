@@ -44,7 +44,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Avatar } from "@/src/components/avatar/Avatar";
 import { Button } from "@/src/components/ui/Button";
-import { Card } from "@/src/components/cards/Card";
+import { Card } from "@/src/components/ui/Card";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";

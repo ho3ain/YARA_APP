@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import { Card } from "@/src/components/cards/Card";
+import { Card } from "@/src/components/ui/Card";
 import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
