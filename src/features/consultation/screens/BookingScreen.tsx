@@ -416,6 +416,7 @@ export function BookingScreen({ route, navigation }: Props) {
   // ── Queries ──
   const availabilityQuery = useQuery({
     queryKey: ["booking-availability", providerUserId, "in_person_visit"],
+    refetchInterval: 10000,
     queryFn: async () => {
       if (!providerUserId) return [];
       const res = await bookingApi.listAvailability(providerUserId, {
