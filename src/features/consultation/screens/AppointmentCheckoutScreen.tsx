@@ -60,6 +60,46 @@ const formatPriceTomans = (amountTomans: number): string => {
   return toPersianDigits(Math.round(amountTomans).toLocaleString("fa-IR"));
 };
 
+const numberToPersianWords = (num: number): string => {
+  if (isNaN(num) || num <= 0) return "صفر تومان";
+
+  const units = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"];
+  const teens = ["ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده"];
+  const tens = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"];
+  const hundreds = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"];
+
+  function convertGroup(n: number): string {
+    const parts: string[] = [];
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    if (h > 0) parts.push(hundreds[h]);
+
+    if (rem >= 10 && rem < 20) {
+      parts.push(teens[rem - 10]);
+    } else {
+      const t = Math.floor(rem / 10);
+      const u = rem % 10;
+      if (t > 0) parts.push(tens[t]);
+      if (u > 0) parts.push(units[u]);
+    }
+    return parts.join(" و ");
+  }
+
+  const billions = Math.floor(num / 1000000000);
+  const millions = Math.floor((num % 1000000000) / 1000000);
+  const thousands = Math.floor((num % 1000000) / 1000);
+  const rem = num % 1000;
+
+  const result: string[] = [];
+  if (billions > 0) result.push(`${convertGroup(billions)} میلیارد`);
+  if (millions > 0) result.push(`${convertGroup(millions)} میلیون`);
+  if (thousands > 0) result.push(`${convertGroup(thousands)} هزار`);
+  if (rem > 0) result.push(convertGroup(rem));
+
+  if (result.length === 0) return "صفر تومان";
+  return `${result.join(" و ")} تومان`;
+};
+
 const newIdempotencyKey = () => `chk_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
 export function AppointmentCheckoutScreen({ navigation, route }: Props) {
@@ -270,29 +310,79 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   type PaymentMethod = "wallet" | "direct_gateway";
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("wallet");
 
-  // ── Wallet Top-Up Selection State ──
-  type TopUpPreset = "exact_deficit" | "plus_50k" | "plus_100k" | "custom";
-  const [topUpPreset, setTopUpPreset] = useState<TopUpPreset>("exact_deficit");
-  const [customTopUpInput, setCustomTopUpInput] = useState<string>("");
+  // ── Wallet Top-Up Stepper State ──
+  const [walletChargeAmount, setWalletChargeAmount] = useState<number>(deficitAmountTomans);
+  const [chargeInputText, setChargeInputText] = useState<string>(
+    deficitAmountTomans > 0 ? String(deficitAmountTomans) : "",
+  );
+  const [chargeAmountError, setChargeAmountError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (deficitAmountTomans > 0) {
+      setWalletChargeAmount((prev) => (prev < deficitAmountTomans ? deficitAmountTomans : prev));
+      setChargeInputText((prev) => {
+        const num = parseInt(prev.replace(/[^0-9]/g, "") || "0", 10);
+        return num < deficitAmountTomans ? String(deficitAmountTomans) : prev;
+      });
+      setChargeAmountError(null);
+    }
+  }, [deficitAmountTomans]);
+
+  const isAtFloorAmount = (walletChargeAmount || deficitAmountTomans) <= deficitAmountTomans;
+
+  const handleIncrement50k = useCallback(() => {
+    haptics.selection();
+    const current = walletChargeAmount || deficitAmountTomans;
+    const next = current + 50000;
+    setWalletChargeAmount(next);
+    setChargeInputText(String(next));
+    setChargeAmountError(null);
+  }, [walletChargeAmount, deficitAmountTomans]);
+
+  const handleDecrement50k = useCallback(() => {
+    const current = walletChargeAmount || deficitAmountTomans;
+    if (current <= deficitAmountTomans) return;
+    haptics.selection();
+    const next = Math.max(deficitAmountTomans, current - 50000);
+    setWalletChargeAmount(next);
+    setChargeInputText(String(next));
+    setChargeAmountError(null);
+  }, [walletChargeAmount, deficitAmountTomans]);
+
+  const handleCustomChargeChange = useCallback(
+    (text: string) => {
+      const latinText = text
+        .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+        .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+        .replace(/[^0-9]/g, "");
+
+      setChargeInputText(latinText);
+      const parsed = parseInt(latinText || "0", 10);
+      setWalletChargeAmount(parsed);
+
+      if (parsed < deficitAmountTomans) {
+        setChargeAmountError(
+          `حداقل مبلغ مورد نیاز برای رزرو نوبت ${formatPriceTomans(deficitAmountTomans)} تومان است.`,
+        );
+      } else {
+        setChargeAmountError(null);
+      }
+    },
+    [deficitAmountTomans],
+  );
 
   const selectedChargeAmountTomans = useMemo(() => {
     if (isWalletSufficient) return finalPayableAmountTomans;
-    if (topUpPreset === "exact_deficit") return deficitAmountTomans;
-    if (topUpPreset === "plus_50k") return deficitAmountTomans + 50000;
-    if (topUpPreset === "plus_100k") return deficitAmountTomans + 100000;
-    if (topUpPreset === "custom") {
-      const parsed = parseInt(customTopUpInput.replace(/[^0-9]/g, "") || "0", 10);
-      return Math.max(deficitAmountTomans, parsed);
-    }
-    return deficitAmountTomans;
-  }, [isWalletSufficient, finalPayableAmountTomans, topUpPreset, deficitAmountTomans, customTopUpInput]);
+    return walletChargeAmount || deficitAmountTomans;
+  }, [isWalletSufficient, finalPayableAmountTomans, walletChargeAmount, deficitAmountTomans]);
 
   const amountRemainingInWalletTomans = useMemo(() => {
     if (isWalletSufficient) {
       return Math.max(0, walletCashBalanceTomans - finalPayableAmountTomans);
     }
-    return Math.max(0, walletCashBalanceTomans + selectedChargeAmountTomans - finalPayableAmountTomans);
-  }, [isWalletSufficient, walletCashBalanceTomans, finalPayableAmountTomans, selectedChargeAmountTomans]);
+    const charge = walletChargeAmount || deficitAmountTomans;
+    return Math.max(0, walletCashBalanceTomans + charge - finalPayableAmountTomans);
+  }, [isWalletSufficient, walletCashBalanceTomans, finalPayableAmountTomans, walletChargeAmount, deficitAmountTomans]);
 
   // ── Promo Code Expandable State (Accordion Dropdown) ──
   const [isPromoExpanded, setIsPromoExpanded] = useState<boolean>(Boolean(appliedPromoCode));
@@ -1071,9 +1161,22 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                     setSelectedPaymentMethod("wallet");
                   }}
                 >
-                  <AppText variant="bodySm" weight="bold" color="primary">
-                    کیف پول
-                  </AppText>
+                  <View style={styles.methodRadioRow}>
+                    <View
+                      style={[
+                        styles.methodRadioCircle,
+                        selectedPaymentMethod === "wallet" && styles.methodRadioCircleActive,
+                      ]}
+                    >
+                      {selectedPaymentMethod === "wallet" && (
+                        <View style={styles.methodRadioInner} />
+                      )}
+                    </View>
+                    <AppText variant="bodySm" weight="bold" color="primary">
+                      کیف پول یارا
+                    </AppText>
+                  </View>
+
                   <AppText
                     variant="captionSm"
                     weight="bold"
@@ -1081,6 +1184,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                       color: isWalletSufficient
                         ? theme.colors.status.success
                         : theme.colors.status.error,
+                      textAlign: "left",
                     }}
                   >
                     موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
@@ -1098,142 +1202,91 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                       </AppText>
                     </View>
 
-                    {/* Quick Amount Chips */}
-                    <View style={styles.topUpChipsRow}>
+                    {/* Central Box with - and + on sides */}
+                    <View style={styles.stepperContainerRow}>
+                      {/* Plus Button (+) */}
                       <Pressable
-                        style={[
-                          styles.topUpChip,
-                          topUpPreset === "exact_deficit" && styles.topUpChipActive,
-                        ]}
-                        onPress={() => {
-                          haptics.selection();
-                          setTopUpPreset("exact_deficit");
-                        }}
+                        style={styles.stepperButtonPlus}
+                        onPress={handleIncrement50k}
+                        accessibilityRole="button"
+                        accessibilityLabel="افزایش ۵۰ هزار تومان"
                       >
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{
-                            color:
-                              topUpPreset === "exact_deficit"
-                                ? "#FFFFFF"
-                                : theme.colors.text.primary,
-                          }}
-                        >
-                          دقیقاً کسری ({formatPriceTomans(deficitAmountTomans)} ت)
-                        </AppText>
+                        <AppIcon name="Plus" size={20} color="#FFFFFF" />
                       </Pressable>
 
-                      <Pressable
+                      {/* Central Input / Display Box */}
+                      <View
                         style={[
-                          styles.topUpChip,
-                          topUpPreset === "plus_50k" && styles.topUpChipActive,
+                          styles.stepperInputCard,
+                          chargeAmountError ? styles.stepperInputCardError : null,
                         ]}
-                        onPress={() => {
-                          haptics.selection();
-                          setTopUpPreset("plus_50k");
-                        }}
                       >
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{
-                            color:
-                              topUpPreset === "plus_50k"
-                                ? "#FFFFFF"
-                                : theme.colors.text.primary,
-                          }}
-                        >
-                          + ۵۰,۰۰۰ ت ({formatPriceTomans(deficitAmountTomans + 50000)} ت)
+                        <TextInput
+                          style={styles.stepperTextInput}
+                          value={chargeInputText}
+                          onChangeText={handleCustomChargeChange}
+                          placeholder={String(deficitAmountTomans)}
+                          placeholderTextColor={theme.colors.text.tertiary}
+                          keyboardType="numeric"
+                          textAlign="center"
+                          selectTextOnFocus
+                        />
+                        <AppText variant="captionSm" color="secondary" style={styles.stepperUnitText}>
+                          تومان
                         </AppText>
-                      </Pressable>
+                      </View>
 
-                      <Pressable
-                        style={[
-                          styles.topUpChip,
-                          topUpPreset === "plus_100k" && styles.topUpChipActive,
-                        ]}
-                        onPress={() => {
-                          haptics.selection();
-                          setTopUpPreset("plus_100k");
-                        }}
-                      >
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{
-                            color:
-                              topUpPreset === "plus_100k"
-                                ? "#FFFFFF"
-                                : theme.colors.text.primary,
-                          }}
+                      {/* Minus Button (-) — Hidden if at floor amount */}
+                      {!isAtFloorAmount ? (
+                        <Pressable
+                          style={styles.stepperButtonMinus}
+                          onPress={handleDecrement50k}
+                          accessibilityRole="button"
+                          accessibilityLabel="کاهش ۵۰ هزار تومان"
                         >
-                          + ۱۰۰,۰۰۰ ت ({formatPriceTomans(deficitAmountTomans + 100000)} ت)
-                        </AppText>
-                      </Pressable>
-
-                      <Pressable
-                        style={[
-                          styles.topUpChip,
-                          topUpPreset === "custom" && styles.topUpChipActive,
-                        ]}
-                        onPress={() => {
-                          haptics.selection();
-                          setTopUpPreset("custom");
-                        }}
-                      >
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{
-                            color:
-                              topUpPreset === "custom"
-                                ? "#FFFFFF"
-                                : theme.colors.text.primary,
-                          }}
-                        >
-                          مبلغ دلخواه
-                        </AppText>
-                      </Pressable>
+                          <AppIcon
+                            name="Minus"
+                            size={20}
+                            color={theme.colors.text.primary}
+                          />
+                        </Pressable>
+                      ) : (
+                        <View style={styles.stepperButtonPlaceholder} />
+                      )}
                     </View>
 
-                    {/* Custom Input Field */}
-                    {topUpPreset === "custom" && (
-                      <View style={styles.customTopUpInputWrap}>
-                        <AppText variant="captionSm" color="secondary">
-                          مبلغ دلخواه شارژ (حداقل {formatPriceTomans(deficitAmountTomans)} تومان):
+                    {/* Amount in Persian Words under the Box */}
+                    <AppText
+                      variant="captionSm"
+                      style={styles.stepperWordsText}
+                    >
+                      {numberToPersianWords(walletChargeAmount || deficitAmountTomans)}
+                    </AppText>
+
+                    {/* Error message if user entered less than minimum required */}
+                    {chargeAmountError && (
+                      <View style={styles.stepperErrorRow}>
+                        <AppIcon name="AlertCircle" size={13} color={theme.colors.status.error} />
+                        <AppText variant="captionSm" style={styles.stepperErrorText}>
+                          {chargeAmountError}
                         </AppText>
-                        <View style={styles.customInputRow}>
-                          <TextInput
-                            style={styles.customTopUpTextInput}
-                            placeholder={`${deficitAmountTomans}`}
-                            placeholderTextColor={theme.colors.text.tertiary}
-                            value={customTopUpInput}
-                            onChangeText={setCustomTopUpInput}
-                            keyboardType="numeric"
-                            textAlign="right"
-                          />
-                          <AppText variant="captionSm" color="secondary">
-                            تومان
-                          </AppText>
-                        </View>
                       </View>
                     )}
 
                     {/* Wallet Remaining Notice */}
-                    <View style={styles.walletRemainingNoticeBox}>
-                      <AppIcon name="ShieldCheck" size={14} color={theme.colors.status.success} />
-                      <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                        {amountRemainingInWalletTomans > 0
-                          ? `پس از پرداخت، مبلغ ${formatPriceTomans(amountRemainingInWalletTomans)} تومان در کیف پول شما باقی خواهد ماند.`
-                          : "موجودی کیف پول پس از پرداخت دقیقاً صفر خواهد شد."}
-                      </AppText>
-                    </View>
+                    {amountRemainingInWalletTomans > 0 && (
+                      <View style={styles.walletRemainingNoticeBox}>
+                        <AppIcon name="ShieldCheck" size={14} color={theme.colors.status.success} />
+                        <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
+                          پس از پرداخت، مبلغ {formatPriceTomans(amountRemainingInWalletTomans)} تومان در کیف پول شما باقی خواهد ماند.
+                        </AppText>
+                      </View>
+                    )}
                   </View>
                 )}
               </View>
 
-              {/* Method Option 2: Direct Gateway */}
+              {/* Method Option 2: Direct Gateway — No subtitle, RTL right aligned */}
               <Pressable
                 style={[
                   styles.methodOptionBox,
@@ -1244,12 +1297,28 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   setSelectedPaymentMethod("direct_gateway");
                 }}
               >
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  درگاه پرداخت شاپرک
-                </AppText>
-                <AppText variant="captionSm" color="secondary">
-                  پرداخت مستقیم شتابی
-                </AppText>
+                <View style={styles.directGatewayRow}>
+                  <View style={styles.methodRadioRow}>
+                    <View
+                      style={[
+                        styles.methodRadioCircle,
+                        selectedPaymentMethod === "direct_gateway" && styles.methodRadioCircleActive,
+                      ]}
+                    >
+                      {selectedPaymentMethod === "direct_gateway" && (
+                        <View style={styles.methodRadioInner} />
+                      )}
+                    </View>
+                    <AppText
+                      variant="bodySm"
+                      weight="bold"
+                      color="primary"
+                      style={styles.gatewayTitleText}
+                    >
+                      پرداخت اینترنتی با کلیه کارت‌های عضو شتاب (شاپرک)
+                    </AppText>
+                  </View>
+                </View>
               </Pressable>
             </View>
           </View>
@@ -1312,9 +1381,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 تومان
               </AppText>
             </View>
-            {selectedPaymentMethod === "wallet" && (
+            {selectedPaymentMethod === "wallet" && amountRemainingInWalletTomans > 0 && (
               <AppText variant="captionSm" style={styles.walletRemainingCtaText}>
-                {formatPriceTomans(amountRemainingInWalletTomans)} ت در کیف پول باقی می‌ماند
+                {formatPriceTomans(amountRemainingInWalletTomans)} ت در کیف پول شما باقی می‌ماند
               </AppText>
             )}
           </View>
@@ -1335,7 +1404,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             style={styles.primaryCtaBtnStretched}
             textStyle={styles.primaryCtaText}
             onPress={handlePrimaryAction}
-            disabled={isSubmitting || isHoldExpired}
+            disabled={isSubmitting || isHoldExpired || Boolean(chargeAmountError)}
           />
         </View>
       </View>
@@ -1953,12 +2022,48 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
+    methodRadioRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    methodRadioCircle: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 2,
+      borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    methodRadioCircleActive: {
+      borderColor: theme.colors.action.primary,
+    },
+    methodRadioInner: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.action.primary,
+    },
+    directGatewayRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      width: "100%",
+    },
+    gatewayTitleText: {
+      textAlign: "right",
+      fontSize: 13,
+      fontFamily: fontBold,
+    },
 
-    // Wallet Deficit Expansion Box
+    // Wallet Deficit Expansion Box & Stepper
     walletDeficitExpandBox: {
       paddingHorizontal: 14,
       paddingBottom: 14,
-      paddingTop: 4,
+      paddingTop: 8,
       gap: 10,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
@@ -1971,44 +2076,89 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       padding: 8,
       borderRadius: 8,
     },
-    topUpChipsRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    topUpChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
-    },
-    topUpChipActive: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    customTopUpInputWrap: {
-      gap: 6,
-      alignItems: "flex-end",
-    },
-    customInputRow: {
-      width: "100%",
+    stepperContainerRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border.strong,
-      paddingHorizontal: 10,
-      height: 42,
-      gap: 6,
+      justifyContent: "center",
+      gap: 10,
+      marginTop: 4,
     },
-    customTopUpTextInput: {
+    stepperButtonPlus: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: theme.colors.action.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      elevation: 2,
+    },
+    stepperButtonMinus: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: theme.isDark ? "#374151" : "#E2E8F0",
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stepperButtonPlaceholder: {
+      width: 44,
+      height: 44,
+    },
+    stepperInputCard: {
       flex: 1,
-      fontFamily: fontRegular,
+      minWidth: 140,
+      maxWidth: 220,
+      height: 48,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
+      backgroundColor: theme.isDark ? "#1F2937" : "#FFFFFF",
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 10,
+    },
+    stepperInputCardError: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: theme.colors.status.error + "08",
+    },
+    stepperTextInput: {
+      flex: 1,
+      fontFamily: fontBold,
       color: theme.colors.text.primary,
-      fontSize: 13,
+      fontSize: 16,
+      textAlign: "center",
+      paddingVertical: 0,
+    },
+    stepperUnitText: {
+      marginLeft: 4,
+      fontSize: 12,
+      fontFamily: fontRegular,
+    },
+    stepperWordsText: {
+      textAlign: "center",
+      color: theme.colors.text.secondary,
+      fontSize: 12,
+      fontFamily: fontRegular,
+      marginTop: 2,
+    },
+    stepperErrorRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: 2,
+    },
+    stepperErrorText: {
+      color: theme.colors.status.error,
+      fontSize: 11,
+      fontFamily: fontBold,
     },
     walletRemainingNoticeBox: {
       flexDirection: "row-reverse",
