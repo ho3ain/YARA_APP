@@ -84,6 +84,25 @@ interface LocalCareProfile {
   avatarPersona?: CareAvatarId;
 }
 
+const formatSlotTimeHelper = (slot: AvailabilitySlotDto | any): string => {
+  if (!slot) return "";
+  if (slot.display_starts_at && slot.display_starts_at.length >= 4) {
+    return toPersianDigits(slot.display_starts_at.slice(0, 5));
+  }
+  if (slot.starts_at) {
+    const raw = String(slot.starts_at);
+    if (raw.includes("T")) {
+      const timePart = raw.split("T")[1]?.slice(0, 5);
+      if (timePart) return toPersianDigits(timePart);
+    }
+    if (raw.includes(" ")) {
+      const timePart = raw.split(" ")[1]?.slice(0, 5);
+      if (timePart) return toPersianDigits(timePart);
+    }
+  }
+  return toPersianDigits(slot.starts_at?.slice(11, 16) || "۱۷:۳۰");
+};
+
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   HELD: { label: "رزرو موقت (در انتظار پرداخت)", color: "#D97706", bg: "#FEF3C7" },
   PENDING_CONFIRMATION: { label: "در انتظار تأیید پزشک", color: "#2563EB", bg: "#DBEAFE" },
@@ -153,9 +172,7 @@ function AnimatedSlotRowCard({
     }).start();
   };
 
-  const timeLabel = toPersianDigits(
-    slot.display_starts_at || slot.starts_at.slice(11, 16),
-  );
+  const timeLabel = formatSlotTimeHelper(slot);
   const slotBaseTomans = Math.floor(
     (slot.base_price_minor ?? baseVisitPrice * 10) / 10,
   );
@@ -181,7 +198,9 @@ function AnimatedSlotRowCard({
     } else if (isHeldByMe) {
       onHeldPress?.();
     } else if (isAvailable) {
-      onPress();
+      if (!isSelected) {
+        onPress();
+      }
     }
   };
 
@@ -796,10 +815,43 @@ export function BookingScreen({ route, navigation }: Props) {
     return sorted[0];
   }, [availabilityQuery.data]);
 
-  // Auto-select earliest available slot (or active hold) on initial screen load
+  // Auto-select slot, date and shift period on load or when returning for editing
   const hasInitializedDefaultSlotRef = useRef(false);
 
+  const initialSlotParam = (route.params as any)?.slot;
+  const initialSlotIdParam =
+    (route.params as any)?.initialSlotId ||
+    (route.params as any)?.slotId ||
+    initialSlotParam?.slot_id;
+  const initialDateStrParam =
+    (route.params as any)?.initialDateStr ||
+    (route.params as any)?.selectedDateStr ||
+    initialSlotParam?.starts_at?.slice(0, 10);
+
   useEffect(() => {
+    const allSlots = availabilityQuery.data || [];
+    if (allSlots.length === 0) return;
+
+    // Priority 0: Explicit slot or slotId passed from Checkout for editing
+    if (initialSlotIdParam || initialSlotParam) {
+      const matchSlot =
+        allSlots.find((s) => s.slot_id === (initialSlotIdParam || initialSlotParam?.slot_id)) ||
+        initialSlotParam;
+      if (matchSlot) {
+        hasInitializedDefaultSlotRef.current = true;
+        const targetDate = matchSlot.starts_at.slice(0, 10);
+        setSelectedDateStr(targetDate);
+        setSelectedSlot(matchSlot);
+
+        const timePart = matchSlot.display_starts_at || matchSlot.starts_at.slice(11, 16);
+        const hour = parseInt(timePart.split(":")[0], 10);
+        if (hour < 12) setSelectedPeriod("morning");
+        else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+        else setSelectedPeriod("evening");
+        return;
+      }
+    }
+
     if (!hasInitializedDefaultSlotRef.current) {
       // Priority 1: If user already has an active hold for this doctor
       const activeHold = bookingsList.find(
@@ -810,7 +862,6 @@ export function BookingScreen({ route, navigation }: Props) {
       );
 
       if (activeHold) {
-        const allSlots = availabilityQuery.data || [];
         const heldSlot = allSlots.find((s) => s.slot_id === activeHold.slot_id);
         if (heldSlot) {
           hasInitializedDefaultSlotRef.current = true;
@@ -842,7 +893,30 @@ export function BookingScreen({ route, navigation }: Props) {
         else setSelectedPeriod("evening");
       }
     }
-  }, [earliestAvailableSlot, bookingsList, providerUserId, availabilityQuery.data]);
+  }, [
+    initialSlotIdParam,
+    initialSlotParam,
+    earliestAvailableSlot,
+    bookingsList,
+    providerUserId,
+    availabilityQuery.data,
+  ]);
+
+  // Keep shift tab (morning/afternoon/evening) in sync with selectedSlot
+  useEffect(() => {
+    if (selectedSlot) {
+      const timePart =
+        selectedSlot.display_starts_at || selectedSlot.starts_at?.slice(11, 16) || "";
+      if (timePart) {
+        const hour = parseInt(timePart.split(":")[0], 10);
+        if (!isNaN(hour)) {
+          if (hour < 12) setSelectedPeriod("morning");
+          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+          else setSelectedPeriod("evening");
+        }
+      }
+    }
+  }, [selectedSlot]);
 
   // Active Hold Countdown & Auto-Clear when 10 minutes expire
   const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
@@ -926,9 +1000,7 @@ export function BookingScreen({ route, navigation }: Props) {
           newSlot: slot,
           heldBooking: activeHoldForThisDoctor,
           heldSlotTime: incompleteHoldTime,
-          newSlotTime: toPersianDigits(
-            slot.display_starts_at || slot.starts_at.slice(11, 16),
-          ),
+          newSlotTime: formatSlotTimeHelper(slot),
         });
         return;
       }
@@ -1002,10 +1074,7 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const incompleteHoldTime = useMemo(() => {
     if (incompleteHoldSlot) {
-      return toPersianDigits(
-        incompleteHoldSlot.display_starts_at ||
-          incompleteHoldSlot.starts_at.slice(11, 16),
-      );
+      return formatSlotTimeHelper(incompleteHoldSlot);
     }
     return "۱۷:۳۰";
   }, [incompleteHoldSlot]);
@@ -1256,7 +1325,7 @@ export function BookingScreen({ route, navigation }: Props) {
           ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
           : undefined,
         timeString: selectedSlot
-          ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
+          ? `ساعت ${formatSlotTimeHelper(selectedSlot)}`
           : undefined,
       });
     },
@@ -1339,7 +1408,7 @@ export function BookingScreen({ route, navigation }: Props) {
           ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
           : undefined,
         timeString: selectedSlot
-          ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
+          ? `ساعت ${formatSlotTimeHelper(selectedSlot)}`
           : undefined,
       });
       return;
@@ -1409,7 +1478,7 @@ export function BookingScreen({ route, navigation }: Props) {
     const solarDateStr = activeDate
       ? `${activeDate.dayOfWeek} ${toPersianDigits(activeDate.dayNumber)} ${activeDate.monthName}`
       : "امروز";
-    const timeStr = `ساعت ${toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16))}`;
+    const timeStr = `ساعت ${formatSlotTimeHelper(selectedSlot)}`;
 
     let targetBooking = activeHoldForThisDoctor;
 
@@ -2037,9 +2106,7 @@ export function BookingScreen({ route, navigation }: Props) {
                       ((slot.status === "AVAILABLE" && (slot.remaining_capacity ?? 1) > 0) || isHeldByMe) &&
                       !isConfirmedByMe;
                     const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
-                    const timeLabel = toPersianDigits(
-                      slot.display_starts_at || slot.starts_at.slice(11, 16),
-                    );
+                    const timeLabel = formatSlotTimeHelper(slot);
 
                     return (
                       <AnimatedSlotRowCard
@@ -2566,7 +2633,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 زمان ویزیت:
               </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
-                {currentSelectedDayObj?.dayOfWeek} {currentSelectedDayObj?.dayNumber} {currentSelectedDayObj?.monthName} — {selectedSlot ? toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16)) : ""}
+                {currentSelectedDayObj?.dayOfWeek} {toPersianDigits(currentSelectedDayObj?.dayNumber || "")} {currentSelectedDayObj?.monthName} — {selectedSlot ? `ساعت ${formatSlotTimeHelper(selectedSlot)}` : ""}
               </AppText>
             </View>
 

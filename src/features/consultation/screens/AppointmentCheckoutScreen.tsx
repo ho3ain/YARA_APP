@@ -93,8 +93,39 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       (route.params as any)?.serviceTypeKey?.includes("online"),
   );
   const displayDate = solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵";
-  const displayTime = timeString || "ساعت ۱۷:۳۰";
   const sessionDurationMinutes = (route.params as any)?.sessionDurationMinutes || 30;
+
+  const displayTime = useMemo(() => {
+    const formatTimeHelper = (raw: string) => {
+      if (!raw) return "ساعت ۱۷:۳۰";
+      const s = String(raw).trim();
+      if (s.startsWith("ساعت ")) {
+        return toPersianDigits(s);
+      }
+      if (s.includes("T")) {
+        const timePart = s.split("T")[1]?.slice(0, 5);
+        if (timePart) return `ساعت ${toPersianDigits(timePart)}`;
+      }
+      if (/^\d{1,2}:\d{2}/.test(s)) {
+        return `ساعت ${toPersianDigits(s.slice(0, 5))}`;
+      }
+      return toPersianDigits(s);
+    };
+
+    if (timeString && !timeString.includes("T") && !/^\d{10,13}$/.test(timeString)) {
+      return formatTimeHelper(timeString);
+    }
+    if (selectedSlot?.display_starts_at) {
+      return formatTimeHelper(selectedSlot.display_starts_at);
+    }
+    if (selectedSlot?.starts_at) {
+      return formatTimeHelper(selectedSlot.starts_at);
+    }
+    if (initialBooking?.slot?.starts_at) {
+      return formatTimeHelper(initialBooking.slot.starts_at);
+    }
+    return "ساعت ۱۷:۳۰";
+  }, [timeString, selectedSlot, initialBooking]);
 
   // ── Booking Query ──
   const bookingQuery = useQuery({
@@ -738,7 +769,19 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => {
                 haptics.selection();
-                navigation.goBack();
+                navigation.navigate(Routes.Consultation.Booking, {
+                  providerUserId: providerUserId,
+                  doctorName: doctorName,
+                  doctorSpecialty: doctorSpecialty,
+                  doctorAvatarUrl: doctorAvatarUrl,
+                  slot: selectedSlot,
+                  slotId: selectedSlot?.slot_id,
+                  initialSlotId: selectedSlot?.slot_id,
+                  selectedDateStr: selectedSlot?.starts_at?.slice(0, 10),
+                  initialDateStr: selectedSlot?.starts_at?.slice(0, 10),
+                  initialBooking: activeBooking,
+                  bookingId: bookingId,
+                });
               }}
               style={({ pressed }) => [
                 styles.changeAppointmentCenteredBtn,
