@@ -1492,71 +1492,24 @@ export function BookingScreen({ route, navigation }: Props) {
           /* INCOMPLETE BOOKING CARD (جایگزین سکشن تقویم برای رزرو موقت فعال کاربر از همین پزشک) */
           <Card variant="default" padding="lg" style={styles.incompleteHoldBox}>
             <View style={styles.incompleteHoldHeader}>
-              <View style={styles.incompleteHoldIconBox}>
-                <AppIcon name="Clock" size={22} color="#D97706" />
-              </View>
-              <View style={{ flex: 1, alignItems: "flex-end" }}>
+              <View style={styles.incompleteHoldTimerBox}>
                 <AppText
-                  variant="headingSm"
+                  variant="labelLg"
                   weight="bold"
-                  color="primary"
-                  style={{ textAlign: "right" }}
+                  style={styles.incompleteHoldTimerText}
                 >
-                  رزرو نوبت شما نیمه‌کاره مانده است
-                </AppText>
-                <AppText
-                  variant="bodySm"
-                  color="secondary"
-                  style={{ textAlign: "right", marginTop: 2 }}
-                >
-                  شما یک نوبت پیش‌رزرو شده در انتظار پرداخت برای این پزشک دارید. لطفاً آن را نهایی فرمایید.
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.incompleteHoldDetailsCard}>
-              <View style={styles.incompleteHoldDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  پزشک معالج:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {doctorName}
+                  {incompleteHoldRemainingFormatted}
                 </AppText>
               </View>
 
-              <View style={styles.incompleteHoldDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  زمان ویزیت:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {incompleteHoldSolarDate} • ساعت {incompleteHoldTime}
-                </AppText>
-              </View>
-
-              <View style={styles.incompleteHoldDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  دریافت‌کننده خدمت:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {incompleteHoldRecipientName}
-                </AppText>
-              </View>
-
-              <View style={styles.incompleteHoldDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  فرصت باقی‌مانده پرداخت:
-                </AppText>
-                <View style={styles.incompleteHoldTimerBadge}>
-                  <AppIcon name="Clock" size={12} color="#B45309" />
-                  <AppText
-                    variant="captionSm"
-                    weight="bold"
-                    style={{ color: "#B45309" }}
-                  >
-                    {incompleteHoldRemainingFormatted} دقیقه
-                  </AppText>
-                </View>
-              </View>
+              <AppText
+                variant="headingSm"
+                weight="bold"
+                color="primary"
+                style={styles.incompleteHoldTitle}
+              >
+                رزرو نوبت شما نیمه‌کاره مانده است
+              </AppText>
             </View>
 
             <View style={styles.incompleteHoldActionsRow}>
@@ -1566,20 +1519,8 @@ export function BookingScreen({ route, navigation }: Props) {
                 size="lg"
                 fullWidth
                 onPress={handleResumeIncompleteCheckout}
-              />
-              <Button
-                title="انصراف و انتخاب نوبت دیگر"
-                variant="ghost"
-                size="md"
-                fullWidth
-                onPress={() => {
-                  if (activeHoldForThisDoctor) {
-                    cancelBookingMutation.mutate(
-                      activeHoldForThisDoctor.booking_id,
-                    );
-                  }
-                }}
-                style={{ marginTop: 2 }}
+                style={styles.incompleteHoldActionButton}
+                textStyle={styles.incompleteHoldActionText}
               />
             </View>
           </Card>
@@ -2319,7 +2260,7 @@ export function BookingScreen({ route, navigation }: Props) {
           <Button
             title={
               activeHoldForThisDoctor
-                ? `ادامه پرداخت نوبت رزروشده (${incompleteHoldRemainingFormatted})`
+                ? `تکمیل رزرو و پرداخت نهایی (${incompleteHoldRemainingFormatted})`
                 : !selectedSlot
                   ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
                   : "ادامه و تأیید نوبت"
@@ -2336,6 +2277,16 @@ export function BookingScreen({ route, navigation }: Props) {
               activeHoldForThisDoctor
                 ? handleResumeIncompleteCheckout
                 : handleProceedToCheckout
+            }
+            style={
+              activeHoldForThisDoctor
+                ? { backgroundColor: "#16A34A", borderColor: "#16A34A" }
+                : undefined
+            }
+            textStyle={
+              activeHoldForThisDoctor
+                ? { color: "#FFFFFF", fontWeight: "bold" }
+                : undefined
             }
           />
         </View>
@@ -2952,56 +2903,55 @@ function makeStyles(theme: AppTheme) {
       paddingBottom: theme.spacing.xxxl,
     },
     incompleteHoldBox: {
-      backgroundColor: theme.isDark ? "#1E293B" : "#FFFBEB",
-      borderColor: theme.isDark ? "#D97706" : "#F59E0B",
-      borderWidth: 1.5,
+      backgroundColor: theme.isDark ? "#1E293B" : "#FFFFFF",
+      borderColor: theme.isDark ? "#334155" : theme.colors.border.secondary,
+      borderWidth: 1,
       borderRadius: theme.radius.xl,
-      gap: theme.spacing.md,
-      shadowColor: "#F59E0B",
+      padding: theme.spacing.lg,
+      gap: theme.spacing.lg,
+      shadowColor: "#000000",
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 8,
-      elevation: 4,
+      shadowOpacity: theme.isDark ? 0.25 : 0.06,
+      shadowRadius: 10,
+      elevation: 3,
     },
     incompleteHoldHeader: {
       flexDirection: "row-reverse",
-      alignItems: "flex-start",
-      gap: theme.spacing.sm,
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: theme.spacing.md,
     },
-    incompleteHoldIconBox: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.25)" : "#FEF3C7",
+    incompleteHoldTitle: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 15,
+    },
+    incompleteHoldTimerBox: {
+      backgroundColor: theme.isDark ? "#334155" : "#F1F5F9",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
     },
-    incompleteHoldDetailsCard: {
-      backgroundColor: theme.isDark
-        ? "rgba(15, 23, 42, 0.6)"
-        : "rgba(255, 255, 255, 0.8)",
-      borderColor: theme.isDark ? "#334155" : "#FDE68A",
-      borderWidth: 1,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-    },
-    incompleteHoldDetailRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "center",
-    },
-    incompleteHoldTimerBadge: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 4,
-      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.3)" : "#FEF3C7",
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: theme.radius.sm,
+    incompleteHoldTimerText: {
+      color: theme.isDark ? "#F8FAFC" : "#0F172A",
+      fontSize: 16,
+      textAlign: "center",
     },
     incompleteHoldActionsRow: {
-      gap: theme.spacing.xs,
+      width: "100%",
+    },
+    incompleteHoldActionButton: {
+      backgroundColor: "#16A34A",
+      borderColor: "#16A34A",
+      borderRadius: theme.radius.lg,
+      minHeight: 52,
+    },
+    incompleteHoldActionText: {
+      color: "#FFFFFF",
+      fontWeight: "bold",
+      fontSize: 15,
     },
     doctorHeaderCard: {
       backgroundColor: theme.colors.background.surface,
