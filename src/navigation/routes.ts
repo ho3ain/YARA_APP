@@ -179,6 +179,7 @@ export const Routes = {
     Booking: "Consultation.Booking",
     Checkout: "Consultation.Checkout",
     AppointmentConfirmation: "Consultation.AppointmentConfirmation",
+    AppointmentPaymentFailed: "Consultation.AppointmentPaymentFailed",
     AppointmentDetail: "Consultation.AppointmentDetail",
     DataSharingCenter: "Consultation.DataSharingCenter",
     Cases: "Consultation.Cases",

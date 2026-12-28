@@ -6,6 +6,7 @@ export { CareMatchingScreen } from "./CareMatchingScreen";
 export { BookingScreen } from "./BookingScreen";
 export { AppointmentCheckoutScreen } from "./AppointmentCheckoutScreen";
 export { AppointmentConfirmationScreen } from "./AppointmentConfirmationScreen";
+export { AppointmentPaymentFailedScreen } from "./AppointmentPaymentFailedScreen";
 export { AppointmentDetailScreen } from "./AppointmentDetailScreen";
 export { DataSharingCenterScreen } from "./DataSharingCenterScreen";
 export { ConsultationCasesScreen } from "./ConsultationCasesScreen";

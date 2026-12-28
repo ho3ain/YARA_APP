@@ -38,6 +38,7 @@ import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
+import { generateNumericBookingNumber } from "@/src/utils/bookingIdentifiers";
 import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
@@ -72,7 +73,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
   const booking = serverBooking || params.booking || {
     booking_id: params.bookingId,
-    booking_number: "YAR-10024",
+    booking_number: generateNumericBookingNumber(),
     status: "CONFIRMED",
     service_type_key: params.isOnline ? "online_video_consultation" : "in_person_clinic",
     provider_user_id: "doc-sara-12",

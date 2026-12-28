@@ -39,6 +39,7 @@ import { Routes } from "@/src/navigation/routes";
 import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
+import { generateNumericBookingNumber, generateNumericTrackingCode } from "@/src/utils/bookingIdentifiers";
 import { haptics } from "@/src/lib/haptics";
 import { celebrate } from "@/src/lib/celebration";
 
@@ -55,7 +56,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
   const params = route.params || { bookingId: "bk-default" };
 
   const bookingId = params.bookingId;
-  const bookingNumber = params.bookingNumber || "YAR-10024";
+  const bookingNumber = params.bookingNumber || generateNumericBookingNumber();
   const doctorName = params.doctorName || "دکتر سارا احمدی";
   const doctorSpecialty = params.doctorSpecialty || "متخصص قلب و عروق";
   const doctorAvatarUrl = params.doctorAvatarUrl;
@@ -73,7 +74,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
       : "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴");
   const durationMinutes = params.durationMinutes || 30;
   const amountPaidTomans = params.amountPaidTomans ?? 250000;
-  const paymentReference = params.paymentReference || "WAL-TX-849204";
+  const paymentReference = params.paymentReference || generateNumericTrackingCode("wallet");
   const paymentMethod = params.paymentMethod || "wallet";
   const isOnline = params.isOnline ?? false;
 

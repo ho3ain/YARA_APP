@@ -33,6 +33,7 @@ import { Routes } from "@/src/navigation/routes";
 import { TodayAppointmentCard } from "./TodayAppointmentCard";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 import { cancelBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
+import { generateNumericBookingNumber } from "@/src/utils/bookingIdentifiers";
 
 export interface TodayAppointmentsSectionProps {
   onNavigateToBooking?: (providerUserId: string) => void;
@@ -240,7 +241,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
                   کد پیگیری رسمی سامانه یارا:
                 </AppText>
                 <AppText variant="titleSm" weight="bold" color="primary" style={styles.trackingCodeText}>
-                  {toPersianDigits(selectedBooking?.booking_number || "YAR-10024")}
+                  {toPersianDigits(selectedBooking?.booking_number || generateNumericBookingNumber())}
                 </AppText>
               </View>
 

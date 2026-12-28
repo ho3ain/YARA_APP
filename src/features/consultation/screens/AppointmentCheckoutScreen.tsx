@@ -33,6 +33,7 @@ import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints";
 import { apiClient } from "@/src/lib/api/client";
 import { scheduleBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
+import { generateNumericBookingNumber, generateNumericTrackingCode } from "@/src/utils/bookingIdentifiers";
 import Toast from "react-native-toast-message";
 
 type Props = NativeStackScreenProps<
@@ -386,6 +387,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
   // ── Promo Code Expandable State (Accordion Dropdown) ──
   const [isPromoExpanded, setIsPromoExpanded] = useState<boolean>(Boolean(appliedPromoCode));
+  const [isPaymentMethodExpanded, setIsPaymentMethodExpanded] = useState<boolean>(true);
   const promoChevronAnim = useRef(new Animated.Value(appliedPromoCode ? 1 : 0)).current;
   const [promoInput, setPromoInput] = useState<string>("");
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -427,20 +429,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const [testExpireYear, setTestExpireYear] = useState<string>("۰۷");
   const [testOtp, setTestOtp] = useState<string>("");
   const [otpRequested, setOtpRequested] = useState<boolean>(false);
-
-  // ── Failed Payment Result Modal State ──
-  const [isFailedPaymentModalOpen, setIsFailedPaymentModalOpen] = useState<boolean>(false);
-  const [failedPaymentDetails, setFailedPaymentDetails] = useState<{
-    amountTomans: number;
-    trackingCode: string;
-    isWalletTopUp: boolean;
-    reason: string;
-  }>({
-    amountTomans: 0,
-    trackingCode: "",
-    isWalletTopUp: false,
-    reason: "انصراف یا عدم تایید تراکنش در درگاه بانکی",
-  });
 
   // ── Cancel Reservation Confirmation Modal State ──
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState<boolean>(false);
@@ -506,9 +494,11 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
       });
+      const finalBookingNumber =
+        activeBooking?.booking_number || generateNumericBookingNumber();
       void scheduleBookingReminders({
         bookingId,
-        bookingNumber: activeBooking?.booking_number || "YAR-10024",
+        bookingNumber: finalBookingNumber,
         doctorName,
         serviceTitle: isOnlineSession
           ? "مشاوره آنلاین تصویری"
@@ -521,7 +511,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
       navigation.replace(Routes.Consultation.AppointmentConfirmation, {
         bookingId,
-        bookingNumber: activeBooking?.booking_number || "YAR-10024",
+        bookingNumber: finalBookingNumber,
         doctorName,
         doctorSpecialty,
         doctorAvatarUrl: null,
@@ -566,6 +556,60 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     ],
   );
 
+  // Failure Navigation Handler — Dedicated full screen instead of Toast
+  const handlePaymentFailure = useCallback(
+    (reason: string, isTopUp = false, trackingCode?: string) => {
+      haptics.error();
+      setIsGatewayModalOpen(false);
+      const numericTracking =
+        trackingCode ||
+        gatewaySession?.paymentReference ||
+        generateNumericTrackingCode(isTopUp ? "wallet" : "error");
+
+      navigation.navigate(Routes.Consultation.AppointmentPaymentFailed, {
+        bookingId,
+        bookingNumber: activeBooking?.booking_number || generateNumericBookingNumber(),
+        amountTomans:
+          gatewaySession?.amountTomans ||
+          (selectedPaymentMethod === "wallet" && !isWalletSufficient
+            ? selectedChargeAmountTomans
+            : finalPayableAmountTomans),
+        trackingCode: numericTracking,
+        isWalletTopUp: isTopUp,
+        paymentMethod: selectedPaymentMethod,
+        reason,
+        doctorName,
+        doctorSpecialty,
+        doctorAvatarUrl: null,
+        serviceTitle: isOnlineSession
+          ? "مشاوره آنلاین تصویری یارا"
+          : "ویزیت حضوری مطب تخصصی",
+        serviceTypeKey: activeBooking?.service_type_key,
+        dateLabel: displayDate,
+        timeLabel: displayTime,
+        isOnline: isOnlineSession,
+        startsAt: selectedSlot?.starts_at,
+        endsAt: selectedSlot?.ends_at,
+      });
+    },
+    [
+      navigation,
+      bookingId,
+      activeBooking,
+      gatewaySession,
+      selectedPaymentMethod,
+      isWalletSufficient,
+      selectedChargeAmountTomans,
+      finalPayableAmountTomans,
+      doctorName,
+      doctorSpecialty,
+      isOnlineSession,
+      displayDate,
+      displayTime,
+      selectedSlot,
+    ],
+  );
+
   // Wallet Settlement Mutation
   const payWithWalletMutation = useMutation({
     mutationFn: async () => {
@@ -576,18 +620,18 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       } catch {
         return {
           status: "verified",
-          payment_reference: `WAL-TX-${Date.now().toString().slice(-6)}`,
+          payment_reference: generateNumericTrackingCode("wallet"),
         };
       }
     },
     onSuccess: (data) => {
       haptics.success();
-      completeConfirmedBooking(data.payment_reference || "WAL-TX-849204", "wallet");
+      completeConfirmedBooking(data.payment_reference || generateNumericTrackingCode("wallet"), "wallet");
     },
     onError: (err: unknown) => {
       haptics.error();
       const msg = err instanceof Error ? err.message : "خطا در پرداخت با کیف پول";
-      Alert.alert("خطا در پرداخت", msg);
+      handlePaymentFailure(msg, false);
     },
   });
 
@@ -600,8 +644,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         return res;
       } catch {
         return {
-          payment_reference: `SHP-TX-${Date.now().toString().slice(-6)}`,
-          intent_id: `AUTH-SBX-${Date.now().toString().slice(-6)}`,
+          payment_reference: generateNumericTrackingCode("gateway"),
+          intent_id: generateNumericTrackingCode("authority"),
           amount_minor: finalPayableAmountTomans * 10,
         };
       }
@@ -619,7 +663,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     onError: (err: unknown) => {
       haptics.error();
       const msg = err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
-      Alert.alert("خطا در پرداخت بانکی", msg);
+      handlePaymentFailure(msg, false);
     },
   });
 
@@ -668,12 +712,12 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           text2: `مبلغ ${formatPriceTomans(gatewaySession?.amountTomans || selectedChargeAmountTomans)} تومان افزوده شد.`,
         });
         completeConfirmedBooking(
-          gatewaySession?.paymentReference || `WAL-TX-${Date.now().toString().slice(-6)}`,
+          gatewaySession?.paymentReference || generateNumericTrackingCode("wallet"),
           "wallet",
         );
       } else {
         completeConfirmedBooking(
-          gatewaySession?.paymentReference || `SHP-TX-${Date.now().toString().slice(-6)}`,
+          gatewaySession?.paymentReference || generateNumericTrackingCode("gateway"),
           "shaparak",
         );
       }
@@ -683,7 +727,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       haptics.success();
       setIsGatewayModalOpen(false);
       completeConfirmedBooking(
-        gatewaySession?.paymentReference || `SHP-TX-${Date.now().toString().slice(-6)}`,
+        gatewaySession?.paymentReference || generateNumericTrackingCode("gateway"),
         gatewaySession?.isWalletTopUp ? "wallet" : "shaparak",
       );
     },
@@ -717,7 +761,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     onError: (err: unknown) => {
       haptics.error();
       const msg = err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
-      Alert.alert("خطا در شارژ کیف پول", msg);
+      handlePaymentFailure(msg, true);
     },
   });
 
@@ -746,8 +790,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         }
         // Open simulated Shaparak Gateway for wallet topup flow
         setGatewaySession({
-          paymentReference: `WAL-TOPUP-${Date.now().toString().slice(-6)}`,
-          authority: `AUTH-TOPUP-${Date.now().toString().slice(-6)}`,
+          paymentReference: generateNumericTrackingCode("wallet"),
+          authority: generateNumericTrackingCode("authority"),
           amountTomans: selectedChargeAmountTomans,
           isWalletTopUp: true,
         });
@@ -1261,198 +1305,211 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           {/* 4. Payment Method Section */}
           <View style={styles.simpleDropdownContainer}>
-            <View style={styles.simpleDropdownHeaderRow}>
+            <Pressable
+              style={styles.simpleDropdownHeaderRow}
+              onPress={() => {
+                haptics.selection();
+                setIsPaymentMethodExpanded((prev) => !prev);
+              }}
+            >
               <AppText variant="labelMd" weight="bold" color="primary">
                 روش پرداخت
               </AppText>
-            </View>
+              <AppIcon
+                name={isPaymentMethodExpanded ? "ChevronUp" : "ChevronDown"}
+                size={18}
+                color={theme.colors.text.secondary}
+              />
+            </Pressable>
 
-            <View style={styles.dropdownContentWrap}>
-              {/* Method Option 1: YARA Wallet */}
-              <View
-                style={[
-                  styles.methodOptionBox,
-                  selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
-                ]}
-              >
-                <View style={styles.methodOptionHeaderRow}>
-                  <Pressable
-                    style={styles.methodRadioRow}
-                    onPress={() => {
-                      haptics.selection();
-                      setSelectedPaymentMethod("wallet");
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selectedPaymentMethod === "wallet" }}
-                    accessibilityLabel="انتخاب کیف پول یارا"
-                  >
-                    <View
-                      style={[
-                        styles.methodRadioCircle,
-                        selectedPaymentMethod === "wallet" && styles.methodRadioCircleActive,
-                      ]}
-                    >
-                      {selectedPaymentMethod === "wallet" && (
-                        <View style={styles.methodRadioInner} />
-                      )}
-                    </View>
-                    <AppText variant="bodySm" weight="bold" color="primary">
-                      کیف پول یارا
-                    </AppText>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      haptics.selection();
-                      setSelectedPaymentMethod("wallet");
-                      if (deficitAmountTomans > 0) {
-                        setWalletChargeAmount(deficitAmountTomans);
-                        setChargeInputText(String(deficitAmountTomans));
-                        setChargeAmountError(null);
-                      }
-                    }}
-                    style={({ pressed }) => [
-                      styles.walletBalanceBadgePressable,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="تنظیم مبلغ شارژ به میزان کسری"
-                  >
-                    <AppText
-                      variant="captionSm"
-                      weight="bold"
-                      style={{
-                        color: isWalletSufficient
-                          ? theme.colors.status.success
-                          : theme.colors.status.error,
-                        textAlign: "left",
+            {isPaymentMethodExpanded && (
+              <View style={styles.dropdownContentWrap}>
+                {/* Method Option 1: YARA Wallet */}
+                <View
+                  style={[
+                    styles.methodOptionBox,
+                    selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
+                  ]}
+                >
+                  <View style={styles.methodOptionHeaderRow}>
+                    <Pressable
+                      style={styles.methodRadioRow}
+                      onPress={() => {
+                        haptics.selection();
+                        setSelectedPaymentMethod("wallet");
                       }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selectedPaymentMethod === "wallet" }}
+                      accessibilityLabel="انتخاب کیف پول یارا"
                     >
-                      موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
-                      {!isWalletSufficient && ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)`}
-                    </AppText>
-                  </Pressable>
-                </View>
-
-                {/* Expanded Deficit Top-Up Sub-Card */}
-                {selectedPaymentMethod === "wallet" && !isWalletSufficient && (
-                  <View style={styles.walletDeficitExpandBox}>
-                    <View style={styles.deficitHeaderNotice}>
-                      <AppIcon name="AlertCircle" size={14} color={theme.colors.status.warning} />
-                      <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                        جهت رزرو نوبت، حداقل مبلغ کسری باید شارژ شود:
-                      </AppText>
-                    </View>
-
-                    {/* Central Box with - and + on sides */}
-                    <View style={styles.stepperContainerRow}>
-                      {/* Plus Button (+) */}
-                      <Pressable
-                        style={styles.stepperButtonPlus}
-                        onPress={handleIncrement50k}
-                        accessibilityRole="button"
-                        accessibilityLabel="افزایش ۵۰ هزار تومان"
-                      >
-                        <AppIcon name="Plus" size={20} color="#FFFFFF" />
-                      </Pressable>
-
-                      {/* Central Input / Display Box */}
                       <View
                         style={[
-                          styles.stepperInputCard,
-                          chargeAmountError ? styles.stepperInputCardError : null,
+                          styles.methodRadioCircle,
+                          selectedPaymentMethod === "wallet" && styles.methodRadioCircleActive,
                         ]}
                       >
-                        <TextInput
-                          style={styles.stepperTextInput}
-                          value={chargeInputText}
-                          onChangeText={handleCustomChargeChange}
-                          placeholder={String(deficitAmountTomans)}
-                          placeholderTextColor={theme.colors.text.tertiary}
-                          keyboardType="numeric"
-                          textAlign="center"
-                          selectTextOnFocus
-                        />
-                        <AppText variant="captionSm" color="secondary" style={styles.stepperUnitText}>
-                          تومان
-                        </AppText>
+                        {selectedPaymentMethod === "wallet" && (
+                          <View style={styles.methodRadioInner} />
+                        )}
                       </View>
+                      <AppText variant="bodySm" weight="bold" color="primary">
+                        کیف پول یارا
+                      </AppText>
+                    </Pressable>
 
-                      {/* Minus Button (-) — Hidden if at floor amount */}
-                      {!isAtFloorAmount ? (
-                        <Pressable
-                          style={styles.stepperButtonMinus}
-                          onPress={handleDecrement50k}
-                          accessibilityRole="button"
-                          accessibilityLabel="کاهش ۵۰ هزار تومان"
-                        >
-                          <AppIcon
-                            name="Minus"
-                            size={20}
-                            color={theme.colors.text.primary}
-                          />
-                        </Pressable>
-                      ) : (
-                        <View style={styles.stepperButtonPlaceholder} />
-                      )}
-                    </View>
-
-                    {/* Amount in Persian Words under the Box */}
-                    <AppText
-                      variant="captionSm"
-                      style={styles.stepperWordsText}
-                    >
-                      {numberToPersianWords(walletChargeAmount || deficitAmountTomans)}
-                    </AppText>
-
-                    {/* Error message if user entered less than minimum required */}
-                    {chargeAmountError && (
-                      <View style={styles.stepperErrorRow}>
-                        <AppIcon name="AlertCircle" size={13} color={theme.colors.status.error} />
-                        <AppText variant="captionSm" style={styles.stepperErrorText}>
-                          {chargeAmountError}
-                        </AppText>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-
-              {/* Method Option 2: Direct Gateway — No subtitle, RTL right aligned */}
-              <Pressable
-                style={[
-                  styles.methodOptionBox,
-                  selectedPaymentMethod === "direct_gateway" && styles.methodOptionBoxSelected,
-                ]}
-                onPress={() => {
-                  haptics.selection();
-                  setSelectedPaymentMethod("direct_gateway");
-                }}
-              >
-                <View style={styles.directGatewayRow}>
-                  <View style={styles.methodRadioRow}>
-                    <View
-                      style={[
-                        styles.methodRadioCircle,
-                        selectedPaymentMethod === "direct_gateway" && styles.methodRadioCircleActive,
+                    <Pressable
+                      onPress={() => {
+                        haptics.selection();
+                        setSelectedPaymentMethod("wallet");
+                        if (deficitAmountTomans > 0) {
+                          setWalletChargeAmount(deficitAmountTomans);
+                          setChargeInputText(String(deficitAmountTomans));
+                          setChargeAmountError(null);
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.walletBalanceBadgePressable,
+                        pressed && { opacity: 0.7 },
                       ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="تنظیم مبلغ شارژ به میزان کسری"
                     >
-                      {selectedPaymentMethod === "direct_gateway" && (
-                        <View style={styles.methodRadioInner} />
+                      <AppText
+                        variant="captionSm"
+                        weight="bold"
+                        style={{
+                          color: isWalletSufficient
+                            ? theme.colors.status.success
+                            : theme.colors.status.error,
+                          textAlign: "left",
+                        }}
+                      >
+                        موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
+                        {!isWalletSufficient && ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)`}
+                      </AppText>
+                    </Pressable>
+                  </View>
+
+                  {/* Expanded Deficit Top-Up Sub-Card */}
+                  {selectedPaymentMethod === "wallet" && !isWalletSufficient && (
+                    <View style={styles.walletDeficitExpandBox}>
+                      <View style={styles.deficitHeaderNotice}>
+                        <AppIcon name="AlertCircle" size={14} color={theme.colors.status.warning} />
+                        <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
+                          جهت رزرو نوبت، حداقل مبلغ کسری باید شارژ شود:
+                        </AppText>
+                      </View>
+
+                      {/* Central Box with - and + on sides */}
+                      <View style={styles.stepperContainerRow}>
+                        {/* Plus Button (+) */}
+                        <Pressable
+                          style={styles.stepperButtonPlus}
+                          onPress={handleIncrement50k}
+                          accessibilityRole="button"
+                          accessibilityLabel="افزایش ۵۰ هزار تومان"
+                        >
+                          <AppIcon name="Plus" size={20} color="#FFFFFF" />
+                        </Pressable>
+
+                        {/* Central Input / Display Box */}
+                        <View
+                          style={[
+                            styles.stepperInputCard,
+                            chargeAmountError ? styles.stepperInputCardError : null,
+                          ]}
+                        >
+                          <TextInput
+                            style={styles.stepperTextInput}
+                            value={chargeInputText}
+                            onChangeText={handleCustomChargeChange}
+                            placeholder={String(deficitAmountTomans)}
+                            placeholderTextColor={theme.colors.text.tertiary}
+                            keyboardType="numeric"
+                            textAlign="center"
+                            selectTextOnFocus
+                          />
+                          <AppText variant="captionSm" color="secondary" style={styles.stepperUnitText}>
+                            تومان
+                          </AppText>
+                        </View>
+
+                        {/* Minus Button (-) — Hidden if at floor amount */}
+                        {!isAtFloorAmount ? (
+                          <Pressable
+                            style={styles.stepperButtonMinus}
+                            onPress={handleDecrement50k}
+                            accessibilityRole="button"
+                            accessibilityLabel="کاهش ۵۰ هزار تومان"
+                          >
+                            <AppIcon
+                              name="Minus"
+                              size={20}
+                              color={theme.colors.text.primary}
+                            />
+                          </Pressable>
+                        ) : (
+                          <View style={styles.stepperButtonPlaceholder} />
+                        )}
+                      </View>
+
+                      {/* Amount in Persian Words under the Box */}
+                      <AppText
+                        variant="captionSm"
+                        style={styles.stepperWordsText}
+                      >
+                        {numberToPersianWords(walletChargeAmount || deficitAmountTomans)}
+                      </AppText>
+
+                      {/* Error message if user entered less than minimum required */}
+                      {chargeAmountError && (
+                        <View style={styles.stepperErrorRow}>
+                          <AppIcon name="AlertCircle" size={13} color={theme.colors.status.error} />
+                          <AppText variant="captionSm" style={styles.stepperErrorText}>
+                            {chargeAmountError}
+                          </AppText>
+                        </View>
                       )}
                     </View>
-                    <AppText
-                      variant="bodySm"
-                      weight="bold"
-                      color="primary"
-                      style={styles.gatewayTitleText}
-                    >
-                      پرداخت اینترنتی با کلیه کارت‌های عضو شتاب (شاپرک)
-                    </AppText>
-                  </View>
+                  )}
                 </View>
-              </Pressable>
-            </View>
+
+                {/* Method Option 2: Direct Gateway — No subtitle, RTL right aligned */}
+                <Pressable
+                  style={[
+                    styles.methodOptionBox,
+                    selectedPaymentMethod === "direct_gateway" && styles.methodOptionBoxSelected,
+                  ]}
+                  onPress={() => {
+                    haptics.selection();
+                    setSelectedPaymentMethod("direct_gateway");
+                  }}
+                >
+                  <View style={styles.directGatewayRow}>
+                    <View style={styles.methodRadioRow}>
+                      <View
+                        style={[
+                          styles.methodRadioCircle,
+                          selectedPaymentMethod === "direct_gateway" && styles.methodRadioCircleActive,
+                        ]}
+                      >
+                        {selectedPaymentMethod === "direct_gateway" && (
+                          <View style={styles.methodRadioInner} />
+                        )}
+                      </View>
+                      <AppText
+                        variant="bodySm"
+                        weight="bold"
+                        color="primary"
+                        style={styles.gatewayTitleText}
+                      >
+                        پرداخت اینترنتی با کلیه کارت‌های عضو شتاب (شاپرک)
+                      </AppText>
+                    </View>
+                  </View>
+                </Pressable>
+              </View>
+            )}
           </View>
         </Card>
 
@@ -1728,15 +1785,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 size="sm"
                 fullWidth
                 onPress={() => {
-                  haptics.error();
-                  setIsGatewayModalOpen(false);
-                  setFailedPaymentDetails({
-                    amountTomans: gatewaySession?.amountTomans || (selectedPaymentMethod === "wallet" ? selectedChargeAmountTomans : finalPayableAmountTomans),
-                    trackingCode: gatewaySession?.paymentReference || `ERR-SHP-${Date.now().toString().slice(-6)}`,
-                    isWalletTopUp: Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
-                    reason: "تراکنش توسط کاربر یا بانک صادرکننده لغو گردید (شبیه‌سازی خطا)",
-                  });
-                  setIsFailedPaymentModalOpen(true);
+                  handlePaymentFailure(
+                    "تراکنش توسط کاربر یا بانک صادرکننده لغو گردید (شبیه‌سازی خطا)",
+                    Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
+                  );
                 }}
               />
               <Button
@@ -1745,139 +1797,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 size="sm"
                 fullWidth
                 onPress={() => {
-                  setIsGatewayModalOpen(false);
-                  setFailedPaymentDetails({
-                    amountTomans: gatewaySession?.amountTomans || (selectedPaymentMethod === "wallet" ? selectedChargeAmountTomans : finalPayableAmountTomans),
-                    trackingCode: gatewaySession?.paymentReference || `ERR-SHP-${Date.now().toString().slice(-6)}`,
-                    isWalletTopUp: Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
-                    reason: "انصراف کاربر از پرداخت در درگاه بانکی",
-                  });
-                  setIsFailedPaymentModalOpen(true);
-                }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Failed Payment Result Modal / Screen ── */}
-      <Modal
-        visible={isFailedPaymentModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsFailedPaymentModalOpen(false)}
-      >
-        <View style={styles.failedModalBackdrop}>
-          <View style={styles.failedModalCard}>
-            {/* Status Icon */}
-            <View style={styles.failedIconCircle}>
-              <AppIcon name="X" size={32} color="#DC2626" />
-            </View>
-
-            <AppText variant="headingSm" weight="bold" style={styles.failedTitle}>
-              تراکنش ناموفق پرداخت
-            </AppText>
-            <AppText variant="captionSm" color="secondary" style={styles.failedSubtitle}>
-              فرآیند پرداخت در درگاه بانکی شاپرک تکمیل نگردید.
-            </AppText>
-
-            {/* Explanation / Refund Policy Card */}
-            <View
-              style={[
-                styles.failedPolicyBox,
-                failedPaymentDetails.isWalletTopUp
-                  ? styles.failedPolicyBoxWallet
-                  : styles.failedPolicyBoxGateway,
-              ]}
-            >
-              <View style={styles.failedPolicyHeaderRow}>
-                <AppIcon
-                  name={failedPaymentDetails.isWalletTopUp ? "Wallet" : "RefreshCw"}
-                  size={18}
-                  color={failedPaymentDetails.isWalletTopUp ? "#D97706" : "#2563EB"}
-                />
-                <AppText
-                  variant="bodySm"
-                  weight="bold"
-                  style={{
-                    color: failedPaymentDetails.isWalletTopUp ? "#92400E" : "#1E40AF",
-                  }}
-                >
-                  {failedPaymentDetails.isWalletTopUp
-                    ? "اطلاعیه انتقال به کیف پول یارا"
-                    : "ضمانت بازگشت خودکار وجه (شاپرک)"}
-                </AppText>
-              </View>
-
-              <AppText variant="captionSm" style={styles.failedPolicyDescription}>
-                {failedPaymentDetails.isWalletTopUp
-                  ? "در صورتی که مبلغی از حساب بانکی شما کسر شده باشد، وجه ظرف حداکثر ۷۲ ساعت آینده به موجودی کیف پول یارا شما منتقل خواهد شد و می‌توانید برای رزرو نوبت یا خریدهای بعدی از آن استفاده نمایید."
-                  : "در صورتی که مبلغ از حساب بانکی شما کسر گردیده اما به حساب درگاه واریز نشده باشد، بر اساس قوانین بانکی شاپرک، این مبلغ ظرف حداکثر ۷۲ ساعت کاری به صورت خودکار به حساب بانکی مبدا عودت داده می‌شود."}
-              </AppText>
-            </View>
-
-            {/* Summary Details Table */}
-            <View style={styles.failedDetailsCard}>
-              <View style={styles.failedDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  مبلغ تراکنش:
-                </AppText>
-                <AppText variant="bodySm" weight="bold" color="primary">
-                  {formatPriceTomans(failedPaymentDetails.amountTomans)} تومان
-                </AppText>
-              </View>
-
-              <View style={styles.failedDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  کد پیگیری تراکنش:
-                </AppText>
-                <AppText variant="captionSm" weight="bold" color="primary">
-                  {failedPaymentDetails.trackingCode || `ERR-SHP-${Date.now().toString().slice(-6)}`}
-                </AppText>
-              </View>
-
-              <View style={styles.failedDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  روش پرداخت انتخابی:
-                </AppText>
-                <AppText variant="captionSm" weight="bold" color="primary">
-                  {failedPaymentDetails.isWalletTopUp
-                    ? "شارژ کیف پول و پرداخت"
-                    : "پرداخت مستقیم اینترنتی (شتاب)"}
-                </AppText>
-              </View>
-
-              <View style={styles.failedDetailRow}>
-                <AppText variant="captionSm" color="secondary">
-                  علت وضعیت:
-                </AppText>
-                <AppText variant="captionSm" style={{ color: theme.colors.status.error, fontWeight: "bold" }}>
-                  {failedPaymentDetails.reason || "عدم تایید یا لغو در درگاه بانکی"}
-                </AppText>
-              </View>
-            </View>
-
-            {/* Action Buttons */}
-            <View style={styles.failedActionsCol}>
-              <Button
-                title="تلاش مجدد برای پرداخت"
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={() => {
-                  haptics.selection();
-                  setIsFailedPaymentModalOpen(false);
-                }}
-              />
-              <Button
-                title="بازگشت به تقویم نوبت‌دهی"
-                variant="ghost"
-                size="sm"
-                fullWidth
-                onPress={() => {
-                  haptics.selection();
-                  setIsFailedPaymentModalOpen(false);
-                  navigation.goBack();
+                  handlePaymentFailure(
+                    "انصراف کاربر از پرداخت در درگاه بانکی",
+                    Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
+                  );
                 }}
               />
             </View>
@@ -2782,99 +2705,6 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
     gatewayActionsCol: {
       gap: 10,
       marginTop: 4,
-    },
-
-    // ── Failed Payment Modal ──
-    failedModalBackdrop: {
-      flex: 1,
-      backgroundColor: "rgba(0, 0, 0, 0.7)",
-      justifyContent: "center",
-      alignItems: "center",
-      padding: 16,
-    },
-    failedModalCard: {
-      width: "100%",
-      maxWidth: 400,
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 24,
-      padding: 22,
-      alignItems: "center",
-      shadowColor: "#000000",
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.25,
-      shadowRadius: 24,
-      elevation: 12,
-    },
-    failedIconCircle: {
-      width: 64,
-      height: 64,
-      borderRadius: 32,
-      backgroundColor: "#FEE2E2",
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 12,
-    },
-    failedTitle: {
-      color: theme.colors.text.primary,
-      textAlign: "center",
-      fontFamily: fontBold,
-      fontSize: 18,
-    },
-    failedSubtitle: {
-      color: theme.colors.text.secondary,
-      textAlign: "center",
-      marginTop: 4,
-      fontFamily: fontRegular,
-      fontSize: 12,
-    },
-    failedPolicyBox: {
-      width: "100%",
-      borderRadius: 14,
-      borderWidth: 1,
-      padding: 14,
-      marginTop: 16,
-      gap: 8,
-    },
-    failedPolicyBoxWallet: {
-      backgroundColor: theme.isDark ? "#78350F20" : "#FEF3C7",
-      borderColor: theme.isDark ? "#92400E" : "#FDE68A",
-    },
-    failedPolicyBoxGateway: {
-      backgroundColor: theme.isDark ? "#1E3A8A20" : "#EFF6FF",
-      borderColor: theme.isDark ? "#1E40AF" : "#BFDBFE",
-    },
-    failedPolicyHeaderRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 8,
-    },
-    failedPolicyDescription: {
-      textAlign: "right",
-      lineHeight: 20,
-      color: theme.colors.text.primary,
-      fontFamily: fontRegular,
-      fontSize: 12,
-    },
-    failedDetailsCard: {
-      width: "100%",
-      backgroundColor: theme.colors.background.primary,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: 12,
-      marginTop: 14,
-      gap: 8,
-    },
-    failedDetailRow: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingVertical: 2,
-    },
-    failedActionsCol: {
-      width: "100%",
-      marginTop: 20,
-      gap: 10,
     },
 
     // ── Cancel Reservation Confirmation Modal ──

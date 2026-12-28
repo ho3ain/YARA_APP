@@ -7,6 +7,7 @@ import type { ConsultationStackParamList } from "../types";
 import {
   AppointmentCheckoutScreen,
   AppointmentConfirmationScreen,
+  AppointmentPaymentFailedScreen,
   AppointmentDetailScreen,
   AttachmentScreen,
   BookingScreen,
@@ -57,6 +58,10 @@ export function ConsultationStackNavigator() {
       <Stack.Screen
         name={Routes.Consultation.AppointmentConfirmation}
         component={AppointmentConfirmationScreen}
+      />
+      <Stack.Screen
+        name={Routes.Consultation.AppointmentPaymentFailed}
+        component={AppointmentPaymentFailedScreen}
       />
       <Stack.Screen
         name={Routes.Consultation.AppointmentDetail}

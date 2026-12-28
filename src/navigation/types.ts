@@ -568,6 +568,25 @@ export type ConsultationStackParamList = {
     startsAt?: string;
     endsAt?: string;
   };
+  [Routes.Consultation.AppointmentPaymentFailed]: {
+    bookingId: string;
+    bookingNumber?: string;
+    amountTomans: number;
+    trackingCode: string;
+    isWalletTopUp: boolean;
+    paymentMethod: "wallet" | "direct_gateway" | "shaparak";
+    reason?: string;
+    doctorName?: string;
+    doctorSpecialty?: string;
+    doctorAvatarUrl?: string | null;
+    serviceTitle?: string;
+    serviceTypeKey?: string;
+    dateLabel?: string;
+    timeLabel?: string;
+    isOnline?: boolean;
+    startsAt?: string;
+    endsAt?: string;
+  };
   [Routes.Consultation.AppointmentDetail]: {
     bookingId: string;
     booking?: any;
