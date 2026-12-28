@@ -6,7 +6,7 @@
  *    - پیش‌رو (Upcoming: CONFIRMED, RESCHEDULED, IN_PROGRESS)
  *    - در انتظار (Pending Action: HELD, PENDING_CONFIRMATION, PENDING_PAYMENT)
  *    - انجام‌شده (Completed: COMPLETED)
- *    - لغوشده (Cancelled: CANCELLED, EXPIRED, NO_SHOW)
+ *    - لغوشده (Cancelled: CANCELLED, EXPIRED, NO_SHOW, PAYMENT_FAILED, UNPAID_EXPIRED)
  * 2. Next Appointment Hero Card:
  *    - Doctor name, specialty, confirmed badge, preparation status
  *    - Persian solar date & time
@@ -19,9 +19,13 @@
  *    - Multi-field text search (Doctor name, specialty, tracking number, patient name, clinic)
  *    - Advanced Modal filter by Modality (Online / In-Person) and Patient (Self / Care Circle)
  * 5. Quick Re-Booking (رزرو مجدد):
- *    - One-tap re-booking from past visits directly into Doctor's Booking Screen
- * 6. Management Actions:
- *    - View full details (safe global navigation), electronic receipt sharing, cancellation modal with wallet refund
+ *    - One-tap re-booking from past/cancelled visits directly into Doctor's Booking Screen
+ * 6. Empty State with Direct Booking CTA:
+ *    - Fully centered, transparent background (no card frame), polite contextual Persian messages,
+ *      and prominent «رزرو نوبت پزشک» button navigating to CareMatching wizard.
+ * 7. Distinct Cancellation Reasons:
+ *    - Clear visual distinction between «انقضای مهلت پرداخت (رزرو اولیه بدون پرداخت)»،
+ *      «پرداخت ناموفق (خطای تراکنش)»، «لغو شده توسط شما» و «لغو شده توسط پزشک».
  */
 
 import React, { useState, useMemo, useCallback } from "react";
@@ -60,14 +64,20 @@ import {
   getJalaliWeekdayLabel,
   isoDateToCalendarDate,
   isSameJalaliDate,
-  calendarDateToIsoDate,
-  toJalaali,
   type CalendarDateValue,
 } from "@/src/shared/calendar/jalaliDate";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 
 type TabKey = "upcoming" | "pending" | "completed" | "cancelled";
 type ViewMode = "list" | "calendar";
+
+export type CancellationReasonType =
+  | "UNPAID_EXPIRED" // رزرو اولیه بدون پرداخت (انقضای مهلت)
+  | "PAYMENT_FAILED" // پرداخت ناموفق (خطای بانکی)
+  | "CANCELLED_BY_PATIENT" // لغو شده توسط بیمار (استرداد وجه)
+  | "CANCELLED_BY_DOCTOR" // لغو شده توسط پزشک (استرداد وجه)
+  | "NO_SHOW" // عدم مراجعه
+  | "NONE";
 
 interface EnrichedAppointment {
   booking: BookingDto;
@@ -93,6 +103,8 @@ interface EnrichedAppointment {
   isOnline: boolean;
   status: BookingDto["status"];
   isPrepared: boolean;
+  cancellationType: CancellationReasonType;
+  cancellationNote?: string;
 }
 
 const WEEKDAYS = [
@@ -207,6 +219,32 @@ export function AppointmentManagementHubScreen() {
         const paymentReference = (b.pricing_snapshot?.payment_reference as string) || b.booking_number || "۸۴۹۳۸۲۷۱";
         const paymentMethod = (b.pricing_snapshot?.payment_method as string) || "wallet";
 
+        // Determine specific cancellation/expiration type
+        let cancellationType: CancellationReasonType = "NONE";
+        let cancellationNote = "";
+
+        if (b.status === "EXPIRED" || b.pricing_snapshot?.cancellation_type === "UNPAID_EXPIRED") {
+          cancellationType = "UNPAID_EXPIRED";
+          cancellationNote = "رزرو اولیه انجام شد اما پرداخت در مهلت قانونی تکمیل نگردید.";
+        } else if (
+          b.pricing_snapshot?.cancellation_type === "PAYMENT_FAILED" ||
+          b.pricing_snapshot?.payment_status === "FAILED"
+        ) {
+          cancellationType = "PAYMENT_FAILED";
+          cancellationNote = "تراکنش بانکی ناموفق بود و مبلغی از حساب کسر نشد.";
+        } else if (b.status === "NO_SHOW") {
+          cancellationType = "NO_SHOW";
+          cancellationNote = "عدم مراجعه در زمان تعیین‌شده ثبت گردید.";
+        } else if (b.status === "CANCELLED") {
+          if (b.pricing_snapshot?.cancelled_by === "provider") {
+            cancellationType = "CANCELLED_BY_DOCTOR";
+            cancellationNote = "نوبت توسط پزشک لغو و مبلغ ۱۰۰٪ به کیف پول مسترد شد.";
+          } else {
+            cancellationType = "CANCELLED_BY_PATIENT";
+            cancellationNote = "نوبت توسط شما لغو و مبلغ به کیف پول سلامت بازگردانده شد.";
+          }
+        }
+
         return {
           booking: b,
           bookingId: b.booking_id,
@@ -231,18 +269,28 @@ export function AppointmentManagementHubScreen() {
           isOnline,
           status: b.status,
           isPrepared: true,
+          cancellationType,
+          cancellationNote,
         };
       });
     }
 
-    // Default rich test dataset covering all tabs & search scenarios
+    // Default rich test dataset covering all 4 tabs and distinct cancellation types
     const now = new Date();
     const dTomorrow = new Date(now.getTime() + 24 * 3600 * 1000);
     const dNextWeek = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
     const dPast = new Date(now.getTime() - 5 * 24 * 3600 * 1000);
-    const dCancelled = new Date(now.getTime() - 2 * 24 * 3600 * 1000);
+    const dCancelledUnpaid = new Date(now.getTime() - 2 * 24 * 3600 * 1000);
+    const dCancelledFailed = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
+    const dCancelledUser = new Date(now.getTime() - 4 * 24 * 3600 * 1000);
 
-    const makeDto = (id: string, num: string, status: BookingDto["status"], starts: Date): BookingDto => ({
+    const makeDto = (
+      id: string,
+      num: string,
+      status: BookingDto["status"],
+      starts: Date,
+      extraSnapshot: Record<string, any> = {},
+    ): BookingDto => ({
       booking_id: id,
       booking_number: num,
       patient_user_id: "pat-me",
@@ -253,7 +301,7 @@ export function AppointmentManagementHubScreen() {
       care_assignment_id: null,
       service_case_id: null,
       status,
-      pricing_snapshot: { starts_at: starts.toISOString() },
+      pricing_snapshot: { starts_at: starts.toISOString(), ...extraSnapshot },
       hold_expires_at: null,
       confirmed_at: starts.toISOString(),
       created_at: now.toISOString(),
@@ -284,6 +332,7 @@ export function AppointmentManagementHubScreen() {
         isOnline: true,
         status: "CONFIRMED",
         isPrepared: true,
+        cancellationType: "NONE",
       },
       {
         booking: makeDto("bk-102", "YR-553190", "CONFIRMED", dNextWeek),
@@ -308,6 +357,7 @@ export function AppointmentManagementHubScreen() {
         isOnline: false,
         status: "CONFIRMED",
         isPrepared: true,
+        cancellationType: "NONE",
       },
       {
         booking: makeDto("bk-103", "YR-102948", "HELD", dNextWeek),
@@ -332,6 +382,7 @@ export function AppointmentManagementHubScreen() {
         isOnline: true,
         status: "HELD",
         isPrepared: false,
+        cancellationType: "NONE",
       },
       {
         booking: makeDto("bk-104", "YR-771234", "COMPLETED", dPast),
@@ -356,9 +407,13 @@ export function AppointmentManagementHubScreen() {
         isOnline: false,
         status: "COMPLETED",
         isPrepared: true,
+        cancellationType: "NONE",
       },
+      // 1. Cancelled: Unpaid hold expired (رزرو اولیه بدون پرداخت)
       {
-        booking: makeDto("bk-105", "YR-339812", "CANCELLED", dCancelled),
+        booking: makeDto("bk-105", "YR-339812", "EXPIRED", dCancelledUnpaid, {
+          cancellation_type: "UNPAID_EXPIRED",
+        }),
         bookingId: "bk-105",
         bookingNumber: "YR-339812",
         doctorName: "دکتر فاطمه نوری",
@@ -368,18 +423,80 @@ export function AppointmentManagementHubScreen() {
         patientName: "خودم (سارا حسینی)",
         patientRelationship: "بیمار اصلی",
         locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
-        startsAt: dCancelled.toISOString(),
-        endsAt: new Date(dCancelled.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dCancelled.toISOString()) || "چند روز پیش",
+        startsAt: dCancelledUnpaid.toISOString(),
+        endsAt: new Date(dCancelledUnpaid.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dCancelledUnpaid.toISOString()) || "چند روز پیش",
         timeLabel: "۱۱:۰۰",
         timeRangeLabel: "۱۱:۰۰ الی ۱۱:۳۰",
         durationMinutes: 30,
         amountPaidTomans: 240000,
         paymentReference: "YR-339812",
+        paymentMethod: "none",
+        isOnline: true,
+        status: "EXPIRED",
+        isPrepared: false,
+        cancellationType: "UNPAID_EXPIRED",
+        cancellationNote: "رزرو اولیه انجام شد اما پرداخت در مهلت قانونی تکمیل نگردید.",
+      },
+      // 2. Cancelled: Failed payment transaction (پرداخت ناموفق بانکی)
+      {
+        booking: makeDto("bk-106", "YR-882104", "CANCELLED", dCancelledFailed, {
+          cancellation_type: "PAYMENT_FAILED",
+          payment_status: "FAILED",
+        }),
+        bookingId: "bk-106",
+        bookingNumber: "YR-882104",
+        doctorName: "دکتر کامران پارسا",
+        doctorSpecialty: "متخصص ارتوپدی و مفاصل",
+        clinicName: "مرکز تخصصی ارتوپدی سینا",
+        serviceTitle: "ویزیت حضوری مطب تخصصی",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "تهران، خیابان شریعتی، بالاتر از پل رومی",
+        startsAt: dCancelledFailed.toISOString(),
+        endsAt: new Date(dCancelledFailed.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dCancelledFailed.toISOString()) || "۴ روز پیش",
+        timeLabel: "۱۸:۴۵",
+        timeRangeLabel: "۱۸:۴۵ الی ۱۹:۱۵",
+        durationMinutes: 30,
+        amountPaidTomans: 310000,
+        paymentReference: "YR-882104",
+        paymentMethod: "gateway",
+        isOnline: false,
+        status: "CANCELLED",
+        isPrepared: false,
+        cancellationType: "PAYMENT_FAILED",
+        cancellationNote: "تراکنش بانکی ناموفق بود و مبلغی از حساب شما کسر نگردید.",
+      },
+      // 3. Cancelled: Patient cancelled (لغوشده توسط بیمار)
+      {
+        booking: makeDto("bk-107", "YR-619402", "CANCELLED", dCancelledUser, {
+          cancellation_type: "CANCELLED_BY_PATIENT",
+          cancelled_by: "patient",
+        }),
+        bookingId: "bk-107",
+        bookingNumber: "YR-619402",
+        doctorName: "دکتر پژمان ناصری",
+        doctorSpecialty: "متخصص چشم و بینایی",
+        clinicName: "کلینیک چشم پزشکی نگاه",
+        serviceTitle: "مشاوره آنلاین تصویری",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
+        startsAt: dCancelledUser.toISOString(),
+        endsAt: new Date(dCancelledUser.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dCancelledUser.toISOString()) || "۵ روز پیش",
+        timeLabel: "۰۹:۳۰",
+        timeRangeLabel: "۰۹:۳۰ الی ۱۰:۰۰",
+        durationMinutes: 30,
+        amountPaidTomans: 270000,
+        paymentReference: "YR-619402",
         paymentMethod: "wallet",
         isOnline: true,
         status: "CANCELLED",
         isPrepared: true,
+        cancellationType: "CANCELLED_BY_PATIENT",
+        cancellationNote: "۱۰۰٪ مبلغ نوبت بلافاصله به کیف پول سلامت شما بازگردانده شد.",
       },
     ];
   }, [rawBookings]);
@@ -462,6 +579,14 @@ export function AppointmentManagementHubScreen() {
     );
   }, [tabFilteredList, activeTab]);
 
+  // Remaining upcoming items if hero is rendered
+  const listItemsToRender = useMemo(() => {
+    if (activeTab === "upcoming" && nextUpcomingHero) {
+      return tabFilteredList.filter((item) => item.bookingId !== nextUpcomingHero.bookingId);
+    }
+    return tabFilteredList;
+  }, [tabFilteredList, activeTab, nextUpcomingHero]);
+
   // Set of Jalali day numbers that have appointments in the currently viewed month
   const monthAppointmentDays = useMemo(() => {
     const daysSet = new Set<number>();
@@ -515,7 +640,6 @@ export function AppointmentManagementHubScreen() {
   // Visible cells: either all 42 or only the active week row
   const visibleGridCells = useMemo(() => {
     if (!isCalendarWeeklyMode) return calendarCells;
-    // Find the row containing selectedCalendarDate
     const selectedIdx = calendarCells.findIndex(
       (c) => c.isCurrentMonth && c.day === selectedCalendarDate.day,
     );
@@ -563,6 +687,15 @@ export function AppointmentManagementHubScreen() {
     });
   }, []);
 
+  // Doctor Booking Wizard Navigation CTA
+  const handleGoToBookingWizard = useCallback(() => {
+    haptics.buttonPress();
+    navigationRef.navigate(Routes.Root.Consultation as any, {
+      screen: Routes.Consultation.CareMatching,
+      params: { role: "doctor" },
+    });
+  }, []);
+
   const handleExportCalendar = useCallback(async (item: EnrichedAppointment) => {
     haptics.buttonPress();
     await addAppointmentToCalendar({
@@ -590,7 +723,7 @@ export function AppointmentManagementHubScreen() {
       `🩺 خدمت: ${item.serviceTitle}`,
       `👤 بیمار: ${item.patientName}`,
       `📍 محل مراجعه: ${item.locationAddress}`,
-      `💳 مبلغ پرداخت‌شده: ${formatPersianNumber(item.amountPaidTomans)} تومان`,
+      `💳 مبلغ: ${formatPersianNumber(item.amountPaidTomans)} تومان`,
       "━━━━━━━━━━━━━━━━━━━━━━",
       "سامانه جامع سلامت و مشاوره تخصصی یارا",
     ].join("\n");
@@ -631,6 +764,45 @@ export function AppointmentManagementHubScreen() {
   };
 
   const isViewingCurrentMonth = calendarYear === todayJalali.year && calendarMonth === todayJalali.month;
+
+  // Empty state copy resolver
+  const getEmptyStateDetails = () => {
+    if (searchQuery.trim() || isFilterActive) {
+      return {
+        title: "نتیجه‌ای یافت نشد",
+        desc: "هیچ نوبتی با عبارت جستجو یا فیلترهای انتخابی شما مطابقت ندارد.",
+      };
+    }
+    switch (activeTab) {
+      case "upcoming":
+        return {
+          title: "نوبت پیش‌رویی ندارید",
+          desc: "در حال حاضر هیچ نوبت فعال یا برنامه‌ریزی‌شده‌ای ثبت نشده است.",
+        };
+      case "pending":
+        return {
+          title: "نوبتی در انتظار اقدام ندارید",
+          desc: "در حال حاضر نوبت معلق یا نیازمند پرداختی برای شما وجود ندارد.",
+        };
+      case "completed":
+        return {
+          title: "سابقه‌ای ثبت نشده است",
+          desc: "تاریخچه نوبت‌ها و مشاوره‌های پایان‌یافته شما در اینجا قرار می‌گیرد.",
+        };
+      case "cancelled":
+        return {
+          title: "نوبت لغوشده‌ای وجود ندارد",
+          desc: "سوابق نوبت‌های منقضی‌شده، پرداخت‌های ناموفق یا لغوشده در اینجا نمایش داده می‌شود.",
+        };
+      default:
+        return {
+          title: "موردی یافت نشد",
+          desc: "نوبتی در این بخش وجود ندارد.",
+        };
+    }
+  };
+
+  const emptyInfo = getEmptyStateDetails();
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom"]}>
@@ -798,7 +970,10 @@ export function AppointmentManagementHubScreen() {
         {/* ── 4. Main Scrollable Content ── */}
         <ScrollView
           style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            tabFilteredList.length === 0 && viewMode === "list" && styles.scrollContentEmptyCenter,
+          ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -976,11 +1151,24 @@ export function AppointmentManagementHubScreen() {
                 </AppText>
 
                 {calendarDayAppointments.length === 0 ? (
-                  <View style={styles.emptyDayNotice}>
-                    <AppIcon name="CalendarX" size={28} color={theme.colors.text.tertiary} />
-                    <AppText variant="captionMd" color="secondary" align="center">
-                      برای این تاریخ هیچ نوبتی ثبت نشده است.
+                  <View style={styles.emptyDayNoticeTransparent}>
+                    <View style={styles.emptyIconCircle}>
+                      <AppIcon name="CalendarX" size={28} color={theme.colors.text.tertiary} />
+                    </View>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
+                      برای این تاریخ نوبتی ثبت نشده است
                     </AppText>
+                    <AppText variant="captionSm" color="secondary" align="center">
+                      می‌توانید برای این تاریخ یا سایر روزها نوبت جدید رزرو کنید.
+                    </AppText>
+                    <Button
+                      title="رزرو نوبت پزشک"
+                      variant="primary"
+                      size="sm"
+                      rightIcon="CalendarPlus"
+                      onPress={handleGoToBookingWizard}
+                      style={{ marginTop: 8 }}
+                    />
                   </View>
                 ) : (
                   calendarDayAppointments.map((item) => (
@@ -1001,10 +1189,10 @@ export function AppointmentManagementHubScreen() {
             </View>
           ) : (
             /* ══════════════════════════════════════════════════════════
-               LIST / TIMELINE VIEW MODE
+               LIST / TIMELINE VIEW MODE (Empty state centered with CTA)
                ══════════════════════════════════════════════════════════ */
             <>
-              {/* ── Featured "Next Appointment" Hero Card ── */}
+              {/* ── Featured "Next Appointment" Hero Card (only when upcoming tab has items) ── */}
               {nextUpcomingHero && (
                 <View style={styles.heroSection}>
                   <View style={styles.heroSectionHeader}>
@@ -1151,33 +1339,37 @@ export function AppointmentManagementHubScreen() {
                 </View>
               )}
 
-              {/* ── Timeline Grouped List Section ── */}
+              {/* ── Timeline Grouped List Section (All section labels removed per request) ── */}
               <View style={styles.timelineListSection}>
-                {/* Notice: No label shown when in cancelled tab per user requirement */}
-                {activeTab !== "cancelled" && (
-                  <AppText variant="labelLg" weight="bold" color="primary" style={styles.sectionTitle}>
-                    {activeTab === "upcoming"
-                      ? "سایر نوبت‌های پیش‌رو"
-                      : activeTab === "pending"
-                        ? "نوبت‌های در انتظار اقدام"
-                        : "تاریخچه نوبت‌های انجام‌شده"}
-                  </AppText>
-                )}
-
                 {tabFilteredList.length === 0 ? (
-                  <Card variant="default" padding="lg" style={styles.emptyCard}>
-                    <View style={styles.emptyIconCircle}>
-                      <AppIcon name="CalendarX" size={30} color={theme.colors.text.tertiary} />
+                  /* Clean Transparent Centered Empty State with Booking CTA */
+                  <View style={styles.emptyStateContainerTransparent}>
+                    <View style={styles.emptyIconCircleLarge}>
+                      <AppIcon name="CalendarX" size={36} color={theme.colors.text.tertiary} />
                     </View>
-                    <AppText variant="bodyMd" weight="bold" color="primary" align="center">
-                      نوبتی در این بخش یافت نشد
+                    <AppText variant="headingSm" weight="bold" color="primary" align="center">
+                      {emptyInfo.title}
                     </AppText>
-                    <AppText variant="captionSm" color="secondary" align="center" style={{ marginTop: 4 }}>
-                      می‌توانید با جستجو یا تغییر فیلترها نوبت‌های دیگر را مشاهده کنید.
+                    <AppText
+                      variant="captionMd"
+                      color="secondary"
+                      align="center"
+                      style={styles.emptyDescriptionText}
+                    >
+                      {emptyInfo.desc}
                     </AppText>
-                  </Card>
+
+                    <Button
+                      title="رزرو نوبت پزشک"
+                      variant="primary"
+                      size="md"
+                      rightIcon="CalendarPlus"
+                      onPress={handleGoToBookingWizard}
+                      style={styles.emptyBookingBtn}
+                    />
+                  </View>
                 ) : (
-                  tabFilteredList.map((item) => (
+                  listItemsToRender.map((item) => (
                     <AppointmentTimelineCard
                       key={item.bookingId}
                       item={item}
@@ -1350,7 +1542,7 @@ export function AppointmentManagementHubScreen() {
               <View style={styles.cancelModalActions}>
                 <Button
                   title="تأیید و لغو نوبت"
-                  variant="danger"
+                  variant="destructive"
                   size="md"
                   fullWidth
                   loading={cancelMutation.isPending}
@@ -1404,6 +1596,66 @@ function AppointmentTimelineCard({
   const isPastOrFinished = ["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(item.status);
   const isPending = ["HELD", "PENDING_CONFIRMATION", "PENDING_PAYMENT" as any].includes(item.status);
 
+  // Status badge config with clear distinction for cancellation types
+  const getBadgeConfig = () => {
+    if (item.status === "COMPLETED") {
+      return {
+        label: "انجام‌شده",
+        bg: theme.colors.status.successSoft,
+        fg: theme.colors.status.successText,
+      };
+    }
+    if (isPending) {
+      return {
+        label: "در انتظار پرداخت",
+        bg: theme.colors.status.warningSoft,
+        fg: theme.colors.status.warningText,
+      };
+    }
+    if (item.status === "CANCELLED" || item.status === "EXPIRED" || item.status === "NO_SHOW") {
+      if (item.cancellationType === "UNPAID_EXPIRED") {
+        return {
+          label: "انقضای مهلت پرداخت",
+          bg: theme.colors.background.tinted,
+          fg: theme.colors.text.secondary,
+        };
+      }
+      if (item.cancellationType === "PAYMENT_FAILED") {
+        return {
+          label: "پرداخت ناموفق",
+          bg: theme.colors.status.errorSoft,
+          fg: theme.colors.status.errorText,
+        };
+      }
+      if (item.cancellationType === "CANCELLED_BY_DOCTOR") {
+        return {
+          label: "لغو توسط پزشک",
+          bg: theme.colors.status.warningSoft,
+          fg: theme.colors.status.warningText,
+        };
+      }
+      if (item.cancellationType === "NO_SHOW") {
+        return {
+          label: "عدم مراجعه",
+          bg: theme.colors.background.tinted,
+          fg: theme.colors.text.tertiary,
+        };
+      }
+      return {
+        label: "لغوشده توسط شما",
+        bg: theme.colors.status.errorSoft,
+        fg: theme.colors.status.errorText,
+      };
+    }
+    return {
+      label: "تأییدشده",
+      bg: theme.colors.action.primarySoft,
+      fg: theme.colors.action.primaryDark,
+    };
+  };
+
+  const badgeConfig = getBadgeConfig();
+
   return (
     <Pressable
       onPress={onPress}
@@ -1433,40 +1685,16 @@ function AppointmentTimelineCard({
             <AppText variant="bodyMd" weight="bold" color="primary">
               {item.doctorName}
             </AppText>
-            <View
-              style={[
-                styles.cardStatusBadge,
-                item.status === "COMPLETED"
-                  ? styles.statusCompletedBadge
-                  : item.status === "CANCELLED"
-                    ? styles.statusCancelledBadge
-                    : isPending
-                      ? styles.statusPendingBadge
-                      : styles.statusConfirmedBadge,
-              ]}
-            >
+            <View style={[styles.cardStatusBadge, { backgroundColor: badgeConfig.bg }]}>
               <AppText
                 variant="captionSm"
                 weight="bold"
                 style={{
                   fontSize: 10,
-                  color:
-                    item.status === "COMPLETED"
-                      ? theme.colors.status.successText
-                      : item.status === "CANCELLED"
-                        ? theme.colors.status.errorText
-                        : isPending
-                          ? theme.colors.status.warningText
-                          : theme.colors.action.primaryDark,
+                  color: badgeConfig.fg,
                 }}
               >
-                {item.status === "COMPLETED"
-                  ? "انجام‌شده"
-                  : item.status === "CANCELLED"
-                    ? "لغوشده"
-                    : isPending
-                      ? "در انتظار پرداخت"
-                      : "تأییدشده"}
+                {badgeConfig.label}
               </AppText>
             </View>
           </View>
@@ -1475,9 +1703,26 @@ function AppointmentTimelineCard({
             {item.doctorSpecialty} • {item.serviceTitle}
           </AppText>
 
-          <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
-            {item.dateLabel} • {item.patientName}
-          </AppText>
+          {item.cancellationNote ? (
+            <AppText
+              variant="captionSm"
+              color="tertiary"
+              numberOfLines={1}
+              style={{
+                marginTop: 2,
+                color:
+                  item.cancellationType === "PAYMENT_FAILED"
+                    ? theme.colors.status.errorText
+                    : theme.colors.text.tertiary,
+              }}
+            >
+              {item.cancellationNote}
+            </AppText>
+          ) : (
+            <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
+              {item.dateLabel} • {item.patientName}
+            </AppText>
+          )}
         </View>
 
         {/* Left Action Icon / Chevron */}
@@ -1488,7 +1733,7 @@ function AppointmentTimelineCard({
 
       {/* Card Action Footer Bar */}
       <View style={styles.cardFooterBar}>
-        {item.status === "COMPLETED" ? (
+        {item.status === "COMPLETED" || isPastOrFinished ? (
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
@@ -1695,6 +1940,10 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.lg,
       paddingBottom: 40,
     },
+    scrollContentEmptyCenter: {
+      flexGrow: 1,
+      justifyContent: "center",
+    },
 
     /* Next Appointment Hero Card */
     heroSection: {
@@ -1811,9 +2060,7 @@ function createStyles(theme: AppTheme) {
     /* Timeline List Cards */
     timelineListSection: {
       gap: theme.spacing.md,
-    },
-    sectionTitle: {
-      marginBottom: 2,
+      flex: 1,
     },
     timelineCard: {
       backgroundColor: theme.colors.background.surface,
@@ -1855,18 +2102,6 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: 8,
       paddingVertical: 2,
       borderRadius: theme.radius.md,
-    },
-    statusConfirmedBadge: {
-      backgroundColor: theme.colors.action.primarySoft,
-    },
-    statusCompletedBadge: {
-      backgroundColor: theme.colors.status.successSoft,
-    },
-    statusPendingBadge: {
-      backgroundColor: theme.colors.status.warningSoft,
-    },
-    statusCancelledBadge: {
-      backgroundColor: theme.colors.status.errorSoft,
     },
     cardChevronBox: {
       paddingLeft: 2,
@@ -2040,26 +2275,22 @@ function createStyles(theme: AppTheme) {
     calDayApptsSection: {
       gap: theme.spacing.md,
     },
-    emptyDayNotice: {
+    emptyDayNoticeTransparent: {
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: theme.spacing.xl,
       gap: theme.spacing.sm,
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: theme.radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      backgroundColor: "transparent",
     },
 
-    /* Empty Card */
-    emptyCard: {
+    /* Clean Transparent Centered Empty State */
+    emptyStateContainerTransparent: {
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: theme.spacing.xxl,
-      borderRadius: theme.radius.xl,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.lg,
+      backgroundColor: "transparent",
+      gap: theme.spacing.sm,
     },
     emptyIconCircle: {
       width: 56,
@@ -2068,7 +2299,25 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.background.tinted,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: theme.spacing.md,
+      marginBottom: theme.spacing.xs,
+    },
+    emptyIconCircleLarge: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      backgroundColor: theme.colors.background.tinted,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: theme.spacing.sm,
+    },
+    emptyDescriptionText: {
+      lineHeight: 20,
+      maxWidth: 280,
+      marginTop: 2,
+    },
+    emptyBookingBtn: {
+      marginTop: theme.spacing.md,
+      minWidth: 170,
     },
 
     /* Modal Backdrop & Sheets */
