@@ -1036,18 +1036,11 @@ export function BookingScreen({ route, navigation }: Props) {
       haptics.error();
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-      const msg =
-        err instanceof Error ? err.message : "امکان رزرو این نوبت وجود ندارد.";
-      Alert.alert(
-        "رزرو نوبت",
-        msg.includes("PATIENT_SCHEDULE_CONFLICT") ||
-          msg.includes("همپوشان") ||
-          msg.includes("همزمان") ||
-          msg.includes("SLOT_ALREADY_HELD") ||
-          msg.includes("SLOT_OCCUPIED")
-          ? "این نوبت در حال حاضر توسط کاربر دیگری در حال رزرو یا پرداخت است. لطفاً ساعت دیگری را انتخاب فرمایید."
-          : msg,
-      );
+      Toast.show({
+        type: "info",
+        text1: "به‌روزرسانی جدول نوبت‌دهی",
+        text2: "وضعیت این نوبت تغییر کرده است و اطلاعات تقویم پزشک همگام‌سازی شد.",
+      });
     },
   });
 
@@ -1641,13 +1634,31 @@ export function BookingScreen({ route, navigation }: Props) {
                                   1000,
                               ),
                             );
+
+                            let recName = heldBooking.subject_display_name;
+                            if (!recName) {
+                              if (heldBooking.subject_mode === "self" || heldBooking.patient_user_id === (selfPatient?.patient_id || selfPatient?.id)) {
+                                recName = `${selfName} (خودم)`;
+                              } else {
+                                const conn = connections.find((c: any) => c.id === heldBooking.care_circle_connection_id || c.target_person_id === heldBooking.patient_user_id);
+                                if (conn) {
+                                  const alias = customizationStore.getAlias(conn.id, conn.counterparty_display_name || conn.display_name || "همراه درمان");
+                                  recName = `${alias} (همراه درمان)`;
+                                } else {
+                                  const loc = localProfiles.find((lp) => lp.id === heldBooking.patient_user_id);
+                                  if (loc) {
+                                    recName = `${loc.name} (${loc.relationship})`;
+                                  } else {
+                                    recName = selectedAttendeeDisplayName;
+                                  }
+                                }
+                              }
+                            }
+
                             setTopHeldPopupInfo({
                               slot,
                               booking: heldBooking,
-                              recipientName:
-                                heldBooking.subject_display_name ||
-                                heldBooking.patient_name ||
-                                selectedAttendeeDisplayName,
+                              recipientName: recName,
                               timeLabel,
                               holdRemainingFormatted: formatTimer(secLeft),
                             });
@@ -1655,13 +1666,30 @@ export function BookingScreen({ route, navigation }: Props) {
                         }}
                         onConfirmedPress={() => {
                           if (confirmedBooking) {
+                            let recName = confirmedBooking.subject_display_name;
+                            if (!recName) {
+                              if (confirmedBooking.subject_mode === "self" || confirmedBooking.patient_user_id === (selfPatient?.patient_id || selfPatient?.id)) {
+                                recName = `${selfName} (خودم)`;
+                              } else {
+                                const conn = connections.find((c: any) => c.id === confirmedBooking.care_circle_connection_id || c.target_person_id === confirmedBooking.patient_user_id);
+                                if (conn) {
+                                  const alias = customizationStore.getAlias(conn.id, conn.counterparty_display_name || conn.display_name || "همراه درمان");
+                                  recName = `${alias} (همراه درمان)`;
+                                } else {
+                                  const loc = localProfiles.find((lp) => lp.id === confirmedBooking.patient_user_id);
+                                  if (loc) {
+                                    recName = `${loc.name} (${loc.relationship})`;
+                                  } else {
+                                    recName = selectedAttendeeDisplayName;
+                                  }
+                                }
+                              }
+                            }
+
                             setConfirmedAppointmentModalInfo({
                               slot,
                               booking: confirmedBooking,
-                              recipientName:
-                                confirmedBooking.subject_display_name ||
-                                confirmedBooking.patient_name ||
-                                selectedAttendeeDisplayName,
+                              recipientName: recName,
                               timeLabel,
                             });
                           }
