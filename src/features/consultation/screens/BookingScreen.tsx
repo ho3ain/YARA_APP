@@ -655,6 +655,46 @@ export function BookingScreen({ route, navigation }: Props) {
     return timeBucketedSlots.evening;
   }, [selectedPeriod, timeBucketedSlots]);
 
+  // Find the earliest available slot across all upcoming dates
+  const earliestAvailableSlot = useMemo(() => {
+    const allSlots = availabilityQuery.data || [];
+    const availableSlots = allSlots.filter(
+      (s) =>
+        s.status === "AVAILABLE" &&
+        (s.remaining_capacity === undefined || s.remaining_capacity > 0) &&
+        (s.capacity_reserved === undefined ||
+          s.capacity_total === undefined ||
+          s.capacity_reserved < s.capacity_total) &&
+        new Date(s.starts_at).getTime() > Date.now(),
+    );
+    if (availableSlots.length === 0) return null;
+    const sorted = [...availableSlots].sort(
+      (a, b) =>
+        new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+    );
+    return sorted[0];
+  }, [availabilityQuery.data]);
+
+  const handleJumpToEarliestSlot = useCallback(() => {
+    if (!earliestAvailableSlot) {
+      Alert.alert("اطلاع", "در حال حاضر نوبت خالی برای این پزشک ثبت نشده است.");
+      return;
+    }
+    const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
+    haptics.notificationSuccess();
+    triggerSmoothAnimation();
+    setSelectedDateStr(targetDate);
+    setSelectedSlot(earliestAvailableSlot);
+
+    const timePart =
+      earliestAvailableSlot.display_starts_at ||
+      earliestAvailableSlot.starts_at.slice(11, 16);
+    const hour = parseInt(timePart.split(":")[0], 10);
+    if (hour < 12) setSelectedPeriod("morning");
+    else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+    else setSelectedPeriod("evening");
+  }, [earliestAvailableSlot]);
+
   // Target patient user ID for schedule conflict detection
   const selectedTargetPatientUserId = useMemo(() => {
     if (selectedRecipientId === "me") {
@@ -1053,25 +1093,56 @@ export function BookingScreen({ route, navigation }: Props) {
           <View style={styles.doctorHeaderRow}>
             <View style={styles.doctorAvatarBox}>
               {doctorAvatarUrl ? (
-                <Image source={{ uri: professionalMediaUri(doctorAvatarUrl) }} style={styles.doctorAvatarImg} />
+                <Image
+                  source={{ uri: professionalMediaUri(doctorAvatarUrl) }}
+                  style={styles.doctorAvatarImg}
+                />
               ) : (
-                <AppIcon name="User" size={26} color={theme.colors.action.primary} />
+                <AppIcon name="User" size={28} color={theme.colors.action.primary} />
               )}
             </View>
             <View style={styles.doctorMetaWrap}>
               <View style={styles.docTitleRow}>
-                <AppText variant="bodyMd" weight="bold" color="primary">
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  color="primary"
+                  style={{ textAlign: "right" }}
+                  numberOfLines={1}
+                >
                   {doctorName}
                 </AppText>
-                <AppIcon name="CheckCircle2" size={15} color={theme.colors.action.primary} />
               </View>
-              <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+              <AppText
+                variant="captionSm"
+                color="secondary"
+                numberOfLines={1}
+                style={{ textAlign: "right" }}
+              >
                 {doctorSpecialty}
               </AppText>
+              <View style={styles.docRatingRow}>
+                <AppIcon name="Star" size={13} color="#F59E0B" />
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  style={{ color: "#D97706" }}
+                >
+                  {toPersianDigits("۴.۹")}
+                </AppText>
+                <AppText variant="captionSm" color="tertiary">
+                  ({toPersianDigits(124)} نظر)
+                </AppText>
+              </View>
               <View style={styles.clinicAddressRow}>
-                <AppIcon name="MapPin" size={13} color={theme.colors.action.primary} />
-                <AppText variant="captionSm" color="tertiary" numberOfLines={1}>
-                  مطب تخصصی: تهران، خیابان ولیعصر، بالاتر از توانیر، پلاک ۱۲۴
+                <AppIcon name="MapPin" size={12} color={theme.colors.action.primary} />
+                <AppText
+                  variant="captionSm"
+                  color="tertiary"
+                  numberOfLines={1}
+                  style={{ textAlign: "right", flex: 1 }}
+                >
+                  مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴
                 </AppText>
               </View>
             </View>
@@ -1236,160 +1307,232 @@ export function BookingScreen({ route, navigation }: Props) {
             <AppText variant="labelLg" weight="bold" color="primary">
               ساعت‌های در دسترس
             </AppText>
-            <AppText variant="captionSm" color="tertiary">
-              منطقه زمانی: تهران
-            </AppText>
           </View>
 
-          {/* Segmented Period Selector with Soft Elegant Border */}
-          <View style={styles.periodSegmentContainer}>
-            {/* Tab 1: صبح (Morning) */}
-            <Pressable
-              onPress={() => handlePeriodChange("morning")}
-              style={[
-                styles.periodTabItem,
-                selectedPeriod === "morning" && styles.periodTabItemSelected,
-              ]}
-            >
+          {/* If the doctor has no slots on this selected date */}
+          {timeBucketedSlots.total === 0 ? (
+            <View style={styles.noSlotsDayContainer}>
+              <View style={styles.noSlotsIconCircle}>
+                <AppIcon
+                  name="CalendarX"
+                  size={26}
+                  color={theme.colors.text.tertiary}
+                />
+              </View>
               <AppText
-                variant="bodySm"
+                variant="bodyMd"
                 weight="bold"
-                style={{
-                  color: selectedPeriod === "morning" ? theme.colors.text.primary : theme.colors.action.primary,
-                }}
+                color="primary"
+                style={{ textAlign: "center" }}
               >
-                صبح
+                در این روز نوبتی برای رزرو وجود ندارد
               </AppText>
-              <View
-                style={[
-                  styles.saveBadgePill,
-                  !periodDiscounts.morning.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                ]}
-              >
-                <AppText
-                  variant="captionSm"
-                  weight={periodDiscounts.morning.hasDiscount ? "bold" : "regular"}
-                  style={
-                    periodDiscounts.morning.hasDiscount
-                      ? styles.saveBadgeText
-                      : { fontSize: 10, color: theme.colors.text.tertiary }
-                  }
-                >
-                  {periodDiscounts.morning.badge}
-                </AppText>
-              </View>
-            </Pressable>
-
-            {/* Tab 2: عصر (Afternoon) */}
-            <Pressable
-              onPress={() => handlePeriodChange("afternoon")}
-              style={[
-                styles.periodTabItem,
-                selectedPeriod === "afternoon" && styles.periodTabItemSelected,
-              ]}
-            >
               <AppText
-                variant="bodySm"
-                weight="bold"
-                style={{
-                  color: selectedPeriod === "afternoon" ? theme.colors.text.primary : theme.colors.action.primary,
-                }}
+                variant="captionSm"
+                color="secondary"
+                style={{ textAlign: "center", lineHeight: 20 }}
               >
-                ظهر و عصر
+                پزشک در این تاریخ برنامه‌ریزی نوبت‌دهی ندارد یا تمامی نوبت‌ها
+                تکمیل شده‌اند.
               </AppText>
-              <View
-                style={[
-                  styles.saveBadgePill,
-                  !periodDiscounts.afternoon.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                ]}
-              >
-                <AppText
-                  variant="captionSm"
-                  weight={periodDiscounts.afternoon.hasDiscount ? "bold" : "regular"}
-                  style={
-                    periodDiscounts.afternoon.hasDiscount
-                      ? styles.saveBadgeText
-                      : { fontSize: 10, color: theme.colors.text.tertiary }
-                  }
+
+              {earliestAvailableSlot && (
+                <Button
+                  title="رزرو زودترین نوبت خالی"
+                  variant="primary"
+                  size="md"
+                  icon="Sparkles"
+                  onPress={handleJumpToEarliestSlot}
+                  style={{ marginTop: theme.spacing.sm }}
+                />
+              )}
+            </View>
+          ) : (
+            <>
+              {/* Segmented Period Selector with Soft Elegant Border */}
+              <View style={styles.periodSegmentContainer}>
+                {/* Tab 1: صبح (Morning) */}
+                <Pressable
+                  onPress={() => handlePeriodChange("morning")}
+                  style={[
+                    styles.periodTabItem,
+                    selectedPeriod === "morning" && styles.periodTabItemSelected,
+                  ]}
                 >
-                  {periodDiscounts.afternoon.badge}
-                </AppText>
-              </View>
-            </Pressable>
+                  <AppText
+                    variant="bodySm"
+                    weight="bold"
+                    style={{
+                      color:
+                        selectedPeriod === "morning"
+                          ? theme.colors.text.primary
+                          : theme.colors.action.primary,
+                    }}
+                  >
+                    صبح
+                  </AppText>
+                  <View
+                    style={[
+                      styles.saveBadgePill,
+                      !periodDiscounts.morning.hasDiscount && {
+                        backgroundColor: theme.colors.background.sunken,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={
+                        periodDiscounts.morning.hasDiscount ? "bold" : "regular"
+                      }
+                      style={
+                        periodDiscounts.morning.hasDiscount
+                          ? styles.saveBadgeText
+                          : { fontSize: 10, color: theme.colors.text.tertiary }
+                      }
+                    >
+                      {periodDiscounts.morning.badge}
+                    </AppText>
+                  </View>
+                </Pressable>
 
-            {/* Tab 3: شب (Evening) */}
-            <Pressable
-              onPress={() => handlePeriodChange("evening")}
-              style={[
-                styles.periodTabItem,
-                selectedPeriod === "evening" && styles.periodTabItemSelected,
-              ]}
-            >
-              <AppText
-                variant="bodySm"
-                weight="bold"
-                style={{
-                  color: selectedPeriod === "evening" ? theme.colors.text.primary : theme.colors.text.secondary,
-                }}
-              >
-                عصر و شب
-              </AppText>
-              <View
-                style={[
-                  styles.saveBadgePill,
-                  !periodDiscounts.evening.hasDiscount && { backgroundColor: theme.colors.background.sunken },
-                ]}
-              >
-                <AppText
-                  variant="captionSm"
-                  weight={periodDiscounts.evening.hasDiscount ? "bold" : "regular"}
-                  style={
-                    periodDiscounts.evening.hasDiscount
-                      ? styles.saveBadgeText
-                      : { fontSize: 10, color: theme.colors.text.tertiary }
-                  }
+                {/* Tab 2: عصر (Afternoon) */}
+                <Pressable
+                  onPress={() => handlePeriodChange("afternoon")}
+                  style={[
+                    styles.periodTabItem,
+                    selectedPeriod === "afternoon" &&
+                      styles.periodTabItemSelected,
+                  ]}
                 >
-                  {periodDiscounts.evening.badge}
-                </AppText>
-              </View>
-            </Pressable>
-          </View>
+                  <AppText
+                    variant="bodySm"
+                    weight="bold"
+                    style={{
+                      color:
+                        selectedPeriod === "afternoon"
+                          ? theme.colors.text.primary
+                          : theme.colors.action.primary,
+                    }}
+                  >
+                    ظهر و عصر
+                  </AppText>
+                  <View
+                    style={[
+                      styles.saveBadgePill,
+                      !periodDiscounts.afternoon.hasDiscount && {
+                        backgroundColor: theme.colors.background.sunken,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={
+                        periodDiscounts.afternoon.hasDiscount
+                          ? "bold"
+                          : "regular"
+                      }
+                      style={
+                        periodDiscounts.afternoon.hasDiscount
+                          ? styles.saveBadgeText
+                          : { fontSize: 10, color: theme.colors.text.tertiary }
+                      }
+                    >
+                      {periodDiscounts.afternoon.badge}
+                    </AppText>
+                  </View>
+                </Pressable>
 
-          {/* Vertical List of Time Slot Cards with Micro-Interactions */}
-          <View style={styles.slotsListWrap}>
-            {activePeriodSlots.length === 0 ? (
-              <View style={styles.emptyPeriodBox}>
-                <AppIcon name="CalendarX" size={20} color={theme.colors.text.tertiary} />
-                <AppText variant="bodySm" color="secondary" style={{ marginTop: 4 }}>
-                  در این بازه زمانی نوبتی تعریف نشده است.
-                </AppText>
+                {/* Tab 3: شب (Evening) */}
+                <Pressable
+                  onPress={() => handlePeriodChange("evening")}
+                  style={[
+                    styles.periodTabItem,
+                    selectedPeriod === "evening" &&
+                      styles.periodTabItemSelected,
+                  ]}
+                >
+                  <AppText
+                    variant="bodySm"
+                    weight="bold"
+                    style={{
+                      color:
+                        selectedPeriod === "evening"
+                          ? theme.colors.text.primary
+                          : theme.colors.text.secondary,
+                    }}
+                  >
+                    عصر و شب
+                  </AppText>
+                  <View
+                    style={[
+                      styles.saveBadgePill,
+                      !periodDiscounts.evening.hasDiscount && {
+                        backgroundColor: theme.colors.background.sunken,
+                      },
+                    ]}
+                  >
+                    <AppText
+                      variant="captionSm"
+                      weight={
+                        periodDiscounts.evening.hasDiscount ? "bold" : "regular"
+                      }
+                      style={
+                        periodDiscounts.evening.hasDiscount
+                          ? styles.saveBadgeText
+                          : { fontSize: 10, color: theme.colors.text.tertiary }
+                      }
+                    >
+                      {periodDiscounts.evening.badge}
+                    </AppText>
+                  </View>
+                </Pressable>
               </View>
-            ) : (
-              activePeriodSlots.map((slot) => {
-                const isAvailable =
-                  slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
-                const isConflicted = conflictingSlotIds.has(slot.slot_id);
-                const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
 
-                return (
-                  <AnimatedSlotRowCard
-                    key={slot.slot_id}
-                    slot={slot}
-                    isAvailable={isAvailable}
-                    isConflicted={isConflicted}
-                    isSelected={isSlotSelected}
-                    onPress={() =>
-                      isAvailable && !isConflicted && handleSlotSelect(slot)
-                    }
-                    baseVisitPrice={baseVisitPrice}
-                    baseOriginalPrice={baseOriginalPrice}
-                    theme={theme}
-                    styles={styles}
-                  />
-                );
-              })
-            )}
-          </View>
+              {/* Vertical List of Time Slot Cards with Micro-Interactions */}
+              <View style={styles.slotsListWrap}>
+                {activePeriodSlots.length === 0 ? (
+                  <View style={styles.emptyPeriodBox}>
+                    <AppIcon
+                      name="CalendarX"
+                      size={20}
+                      color={theme.colors.text.tertiary}
+                    />
+                    <AppText
+                      variant="bodySm"
+                      color="secondary"
+                      style={{ marginTop: 4 }}
+                    >
+                      در این بازه زمانی نوبتی تعریف نشده است.
+                    </AppText>
+                  </View>
+                ) : (
+                  activePeriodSlots.map((slot) => {
+                    const isAvailable =
+                      slot.status === "AVAILABLE" && slot.remaining_capacity > 0;
+                    const isConflicted = conflictingSlotIds.has(slot.slot_id);
+                    const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
+
+                    return (
+                      <AnimatedSlotRowCard
+                        key={slot.slot_id}
+                        slot={slot}
+                        isAvailable={isAvailable}
+                        isConflicted={isConflicted}
+                        isSelected={isSlotSelected}
+                        onPress={() =>
+                          isAvailable && !isConflicted && handleSlotSelect(slot)
+                        }
+                        baseVisitPrice={baseVisitPrice}
+                        baseOriginalPrice={baseOriginalPrice}
+                        theme={theme}
+                        styles={styles}
+                      />
+                    );
+                  })
+                )}
+              </View>
+            </>
+          )}
         </Card>
 
         {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
@@ -2388,6 +2531,7 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
+      padding: theme.spacing.md,
     },
     doctorHeaderRow: {
       flexDirection: "row-reverse",
@@ -2395,21 +2539,24 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.md,
     },
     doctorAvatarBox: {
-      width: 54,
-      height: 54,
-      borderRadius: theme.radius.pill,
+      width: 60,
+      height: 60,
+      borderRadius: 30,
       backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
+      flexShrink: 0,
     },
     doctorAvatarImg: {
-      width: 54,
-      height: 54,
+      width: 60,
+      height: 60,
       resizeMode: "cover",
     },
     doctorMetaWrap: {
       flex: 1,
+      flexShrink: 1,
+      alignItems: "flex-end",
       gap: 3,
     },
     docTitleRow: {
@@ -2417,11 +2564,34 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 6,
     },
+    docRatingRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      marginTop: 1,
+    },
     clinicAddressRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
       marginTop: 2,
+      width: "100%",
+    },
+    noSlotsDayContainer: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: theme.spacing.xl,
+      paddingHorizontal: theme.spacing.lg,
+      gap: theme.spacing.sm,
+    },
+    noSlotsIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: theme.colors.background.sunken,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 2,
     },
     activeAppointmentHeroCard: {
       backgroundColor: "#FEF3C7",
