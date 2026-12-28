@@ -903,6 +903,119 @@ export function BookingScreen({ route, navigation }: Props) {
     setSelectedSlot(slot);
   }, []);
 
+  // ── Active Hold strictly for this user and this specific doctor ──
+  const activeHoldForThisDoctor = useMemo(() => {
+    return bookingsList.find(
+      (b) =>
+        (b.provider_user_id === providerUserId || !b.provider_user_id) &&
+        b.status === "HELD" &&
+        b.hold_expires_at &&
+        new Date(b.hold_expires_at).getTime() > currentTimestamp,
+    );
+  }, [bookingsList, providerUserId, currentTimestamp]);
+
+  const incompleteHoldSecLeft = useMemo(() => {
+    if (!activeHoldForThisDoctor?.hold_expires_at) return 0;
+    return Math.max(
+      0,
+      Math.floor(
+        (new Date(activeHoldForThisDoctor.hold_expires_at).getTime() -
+          currentTimestamp) /
+          1000,
+      ),
+    );
+  }, [activeHoldForThisDoctor, currentTimestamp]);
+
+  const incompleteHoldRemainingFormatted = useMemo(() => {
+    return formatTimer(incompleteHoldSecLeft);
+  }, [incompleteHoldSecLeft]);
+
+  const incompleteHoldSlot = useMemo(() => {
+    if (!activeHoldForThisDoctor) return null;
+    const allSlots = availabilityQuery.data || [];
+    return (
+      allSlots.find((s) => s.slot_id === activeHoldForThisDoctor.slot_id) || null
+    );
+  }, [activeHoldForThisDoctor, availabilityQuery.data]);
+
+  const incompleteHoldSolarDate = useMemo(() => {
+    if (!activeHoldForThisDoctor) return "امروز";
+    if (incompleteHoldSlot?.starts_at) {
+      const d = new Date(incompleteHoldSlot.starts_at);
+      try {
+        const dayOfWeek = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          weekday: "long",
+        }).format(d);
+        const dayNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          day: "numeric",
+        }).format(d);
+        const monthName = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          month: "long",
+        }).format(d);
+        const yearNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+          year: "numeric",
+        }).format(d);
+        return `${dayOfWeek} ${toPersianDigits(dayNumber)} ${monthName} ${toPersianDigits(yearNumber)}`;
+      } catch {
+        return "امروز";
+      }
+    }
+    return currentSelectedDayObj
+      ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName}`
+      : "امروز";
+  }, [activeHoldForThisDoctor, incompleteHoldSlot, currentSelectedDayObj]);
+
+  const incompleteHoldTime = useMemo(() => {
+    if (incompleteHoldSlot) {
+      return toPersianDigits(
+        incompleteHoldSlot.display_starts_at ||
+          incompleteHoldSlot.starts_at.slice(11, 16),
+      );
+    }
+    return "۱۷:۳۰";
+  }, [incompleteHoldSlot]);
+
+  const incompleteHoldRecipientName = useMemo(() => {
+    if (!activeHoldForThisDoctor) return selectedAttendeeDisplayName;
+    if (activeHoldForThisDoctor.subject_display_name) {
+      return activeHoldForThisDoctor.subject_display_name;
+    }
+    if (
+      activeHoldForThisDoctor.subject_mode === "self" ||
+      activeHoldForThisDoctor.patient_user_id ===
+        (selfPatient?.patient_id || selfPatient?.id)
+    ) {
+      return `${selfName} (خودم)`;
+    }
+    const conn = connections.find(
+      (c: any) =>
+        c.id === activeHoldForThisDoctor.care_circle_connection_id ||
+        c.target_person_id === activeHoldForThisDoctor.patient_user_id,
+    );
+    if (conn) {
+      const alias = customizationStore.getAlias(
+        conn.id,
+        conn.counterparty_display_name || conn.display_name || "همراه درمان",
+      );
+      return `${alias} (همراه درمان)`;
+    }
+    const loc = localProfiles.find(
+      (lp) => lp.id === activeHoldForThisDoctor.patient_user_id,
+    );
+    if (loc) {
+      return `${loc.name} (${loc.relationship})`;
+    }
+    return selectedAttendeeDisplayName;
+  }, [
+    activeHoldForThisDoctor,
+    selfPatient,
+    selfName,
+    connections,
+    customizationStore,
+    localProfiles,
+    selectedAttendeeDisplayName,
+  ]);
+
   // ── Countdown Timer for Active Hold ──
   useEffect(() => {
     if (!activeHoldBooking?.hold_expires_at) return;
@@ -963,6 +1076,48 @@ export function BookingScreen({ route, navigation }: Props) {
       },
     };
   };
+
+  const handleResumeIncompleteCheckout = useCallback(() => {
+    if (!activeHoldForThisDoctor) return;
+    haptics.selection();
+    navigation.navigate(Routes.Consultation.Checkout, {
+      bookingId: activeHoldForThisDoctor.booking_id,
+      booking: activeHoldForThisDoctor,
+      slot: incompleteHoldSlot || selectedSlot,
+      slotId: activeHoldForThisDoctor.slot_id,
+      providerUserId: providerUserId,
+      doctorName: doctorName,
+      doctorSpecialty: doctorSpecialty,
+      doctorAvatarUrl: doctorAvatarUrl,
+      recipientName: incompleteHoldRecipientName,
+      recipientRelationship: selectedRecipientId === "me" ? "خودم" : "تحت تکفل",
+      solarDateString: incompleteHoldSolarDate,
+      timeString: `ساعت ${incompleteHoldTime}`,
+      locationName: "مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴",
+      basePriceTomans: Math.floor(
+        (incompleteHoldSlot?.base_price_minor || 3500000) / 10,
+      ),
+      scheduleDiscountTomans: Math.floor(
+        (incompleteHoldSlot?.discount_amount_minor || 0) / 10,
+      ),
+      proDiscountTomans: isPro ? 35000 : 0,
+      initialHoldExpiresAt: activeHoldForThisDoctor.hold_expires_at,
+    });
+  }, [
+    activeHoldForThisDoctor,
+    incompleteHoldSlot,
+    selectedSlot,
+    providerUserId,
+    doctorName,
+    doctorSpecialty,
+    doctorAvatarUrl,
+    incompleteHoldRecipientName,
+    selectedRecipientId,
+    incompleteHoldSolarDate,
+    incompleteHoldTime,
+    isPro,
+    navigation,
+  ]);
 
   // ── Mutations ──
   const createHoldMutation = useMutation({
@@ -1332,8 +1487,108 @@ export function BookingScreen({ route, navigation }: Props) {
           </View>
         </Card>
 
-        {/* 2. UNIFIED SECTION CARD: انتخاب تاریخ و ساعت ویزیت (LTR Date Strip, Micro-Interactions) */}
-        <Card variant="default" padding="lg" style={styles.unifiedDateTimeCard}>
+        {/* 2. UNIFIED SECTION CARD: باکس رزرو نیمه‌کاره یا انتخاب تاریخ و ساعت ویزیت */}
+        {activeHoldForThisDoctor ? (
+          /* INCOMPLETE BOOKING CARD (جایگزین سکشن تقویم برای رزرو موقت فعال کاربر از همین پزشک) */
+          <Card variant="default" padding="lg" style={styles.incompleteHoldBox}>
+            <View style={styles.incompleteHoldHeader}>
+              <View style={styles.incompleteHoldIconBox}>
+                <AppIcon name="Clock" size={22} color="#D97706" />
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <AppText
+                  variant="headingSm"
+                  weight="bold"
+                  color="primary"
+                  style={{ textAlign: "right" }}
+                >
+                  رزرو نوبت شما نیمه‌کاره مانده است
+                </AppText>
+                <AppText
+                  variant="bodySm"
+                  color="secondary"
+                  style={{ textAlign: "right", marginTop: 2 }}
+                >
+                  شما یک نوبت پیش‌رزرو شده در انتظار پرداخت برای این پزشک دارید. لطفاً آن را نهایی فرمایید.
+                </AppText>
+              </View>
+            </View>
+
+            <View style={styles.incompleteHoldDetailsCard}>
+              <View style={styles.incompleteHoldDetailRow}>
+                <AppText variant="captionSm" color="secondary">
+                  پزشک معالج:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {doctorName}
+                </AppText>
+              </View>
+
+              <View style={styles.incompleteHoldDetailRow}>
+                <AppText variant="captionSm" color="secondary">
+                  زمان ویزیت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {incompleteHoldSolarDate} • ساعت {incompleteHoldTime}
+                </AppText>
+              </View>
+
+              <View style={styles.incompleteHoldDetailRow}>
+                <AppText variant="captionSm" color="secondary">
+                  دریافت‌کننده خدمت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {incompleteHoldRecipientName}
+                </AppText>
+              </View>
+
+              <View style={styles.incompleteHoldDetailRow}>
+                <AppText variant="captionSm" color="secondary">
+                  فرصت باقی‌مانده پرداخت:
+                </AppText>
+                <View style={styles.incompleteHoldTimerBadge}>
+                  <AppIcon name="Clock" size={12} color="#B45309" />
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={{ color: "#B45309" }}
+                  >
+                    {incompleteHoldRemainingFormatted} دقیقه
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.incompleteHoldActionsRow}>
+              <Button
+                title="تکمیل رزرو و پرداخت نهایی"
+                variant="primary"
+                size="lg"
+                fullWidth
+                onPress={handleResumeIncompleteCheckout}
+              />
+              <Button
+                title="انصراف و انتخاب نوبت دیگر"
+                variant="ghost"
+                size="md"
+                fullWidth
+                onPress={() => {
+                  if (activeHoldForThisDoctor) {
+                    cancelBookingMutation.mutate(
+                      activeHoldForThisDoctor.booking_id,
+                    );
+                  }
+                }}
+                style={{ marginTop: 2 }}
+              />
+            </View>
+          </Card>
+        ) : (
+          <Card
+            variant="default"
+            padding="lg"
+            style={styles.unifiedDateTimeCard}
+          >
           <View style={styles.dateSectionHeaderRow}>
             <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
               {monthHeaderLabel}
@@ -1706,6 +1961,7 @@ export function BookingScreen({ route, navigation }: Props) {
             </>
           )}
         </Card>
+        )}
 
         {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
         <Card variant="default" padding="lg" style={styles.attendeeSectionCard}>
@@ -2062,16 +2318,25 @@ export function BookingScreen({ route, navigation }: Props) {
         <View style={styles.bookingActionBlock}>
           <Button
             title={
-              !selectedSlot
-                ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
-                : "ادامه و تأیید نوبت"
+              activeHoldForThisDoctor
+                ? `ادامه پرداخت نوبت رزروشده (${incompleteHoldRemainingFormatted})`
+                : !selectedSlot
+                  ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
+                  : "ادامه و تأیید نوبت"
             }
             variant="primary"
             size="lg"
             fullWidth
-            disabled={!selectedSlot || createHoldMutation.isPending}
+            disabled={
+              (!selectedSlot && !activeHoldForThisDoctor) ||
+              createHoldMutation.isPending
+            }
             loading={createHoldMutation.isPending}
-            onPress={handleProceedToCheckout}
+            onPress={
+              activeHoldForThisDoctor
+                ? handleResumeIncompleteCheckout
+                : handleProceedToCheckout
+            }
           />
         </View>
       </ScrollView>
@@ -2685,6 +2950,58 @@ function makeStyles(theme: AppTheme) {
       padding: theme.spacing.md,
       gap: theme.spacing.md,
       paddingBottom: theme.spacing.xxxl,
+    },
+    incompleteHoldBox: {
+      backgroundColor: theme.isDark ? "#1E293B" : "#FFFBEB",
+      borderColor: theme.isDark ? "#D97706" : "#F59E0B",
+      borderWidth: 1.5,
+      borderRadius: theme.radius.xl,
+      gap: theme.spacing.md,
+      shadowColor: "#F59E0B",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    incompleteHoldHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: theme.spacing.sm,
+    },
+    incompleteHoldIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.25)" : "#FEF3C7",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    incompleteHoldDetailsCard: {
+      backgroundColor: theme.isDark
+        ? "rgba(15, 23, 42, 0.6)"
+        : "rgba(255, 255, 255, 0.8)",
+      borderColor: theme.isDark ? "#334155" : "#FDE68A",
+      borderWidth: 1,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    incompleteHoldDetailRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    incompleteHoldTimerBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.3)" : "#FEF3C7",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: theme.radius.sm,
+    },
+    incompleteHoldActionsRow: {
+      gap: theme.spacing.xs,
     },
     doctorHeaderCard: {
       backgroundColor: theme.colors.background.surface,

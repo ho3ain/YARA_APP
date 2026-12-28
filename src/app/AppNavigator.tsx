@@ -8,6 +8,7 @@ import React, { useMemo } from "react";
 import { linking } from "./linking";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { RootNavigator } from "@/src/navigation/navigators/RootNavigator";
+import { GlobalPendingBookingBanner } from "@/src/features/consultation/components/GlobalPendingBookingBanner";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 /**
@@ -42,6 +43,7 @@ export function AppNavigator() {
   return (
     <NavigationContainer ref={navigationRef} theme={navigationTheme} linking={linking}>
       <RootNavigator />
+      <GlobalPendingBookingBanner />
     </NavigationContainer>
   );
 }
