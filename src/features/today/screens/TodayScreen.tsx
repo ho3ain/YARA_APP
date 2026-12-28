@@ -4,6 +4,7 @@ import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { Illustration } from "@/src/components/illustration";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
 import { Spinner } from "@/src/components/ui/Spinner";
+import { Skeleton } from "@/src/components/feedback/skeleton";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -706,16 +707,60 @@ export function TodayScreen() {
   // press runs the real sync engine — a recovery action, not decoration.
   const failedSyncCount = queue.filter((op) => op.retryCount > 0).length;
 
+  const renderLoadingSkeleton = () => {
+    return (
+      <View style={styles.loadingSkeletonWrap} testID="today-loading-skeleton">
+        {/* Skeleton Group 1 */}
+        <View style={styles.timeGroup}>
+          <View style={styles.timeSectionHeader}>
+            <Skeleton width={72} height={16} radius={theme.radius.sm} />
+          </View>
+          <View style={styles.medicationRowContainer}>
+            <View style={styles.medicationCardWrapper}>
+              <View style={styles.skeletonCardBox}>
+                <View style={styles.skeletonCardInner}>
+                  <Skeleton width={38} height={38} round />
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Skeleton width="60%" height={16} radius={theme.radius.sm} />
+                    <Skeleton width="40%" height={12} radius={theme.radius.sm} />
+                  </View>
+                </View>
+              </View>
+            </View>
+            <View style={[styles.quickCircleBtn, styles.quickCircleSkeleton]} />
+          </View>
+        </View>
+
+        {/* Skeleton Group 2 */}
+        <View style={styles.timeGroup}>
+          <View style={styles.timeSectionHeader}>
+            <Skeleton width={72} height={16} radius={theme.radius.sm} />
+          </View>
+          <View style={styles.medicationRowContainer}>
+            <View style={styles.medicationCardWrapper}>
+              <View style={styles.skeletonCardBox}>
+                <View style={styles.skeletonCardInner}>
+                  <Skeleton width={38} height={38} round />
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Skeleton width="50%" height={16} radius={theme.radius.sm} />
+                    <Skeleton width="30%" height={12} radius={theme.radius.sm} />
+                  </View>
+                </View>
+              </View>
+            </View>
+            <View style={[styles.quickCircleBtn, styles.quickCircleSkeleton]} />
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   const renderEmptyState = () => {
     // Local-first rows are real data. A pending/failed server query may
     // replace an empty screen, but must never hide doses already durable
     // on this device.
     if (isLoading && reminders.length === 0) {
-      return (
-        <View style={styles.center}>
-          <Spinner size="large" />
-        </View>
-      );
+      return renderLoadingSkeleton();
     }
     if (isError && hasPatientContext !== false && reminders.length === 0) {
       return (
@@ -1460,5 +1505,36 @@ const createStyles = (theme: AppTheme) =>
       shadowOpacity: 0.25,
       shadowRadius: 4,
       elevation: 2,
+    },
+    loadingSkeletonWrap: {
+      gap: theme.spacing.sm,
+      width: "100%",
+    },
+    skeletonGroup: {
+      marginBottom: theme.spacing.md,
+      gap: theme.spacing.xs,
+    },
+    skeletonHeaderRow: {
+      flexDirection: "row-reverse",
+      paddingHorizontal: 2,
+      marginBottom: 2,
+    },
+    skeletonCardBox: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      minHeight: 68,
+      justifyContent: "center",
+    },
+    skeletonCardInner: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.md,
+    },
+    skeletonQuickCircle: {
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.disabled,
     },
   });

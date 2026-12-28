@@ -65,7 +65,8 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
         return [];
       }
     },
-    staleTime: 30000,
+    staleTime: 60000,
+    gcTime: 300000,
   });
 
   const bookingsList: BookingDto[] = useMemo(() => {

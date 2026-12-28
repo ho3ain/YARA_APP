@@ -39,14 +39,20 @@ type Props = {
 
 export function DirectionalReveal({ direction, children, style }: Props) {
   const motion = useMotion();
-  const progress = useSharedValue(0);
+  const isFirstMount = React.useRef(true);
+  const progress = useSharedValue(1);
 
   useEffect(() => {
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
+    progress.value = 0;
     progress.value = withTiming(1, {
       duration: motion.duration("normal"),
       easing: easingFor("decelerate"),
     });
-  }, [progress, motion]);
+  }, [progress, motion, direction]);
 
   const animatedStyle = useAnimatedStyle(() => {
     // Forward in reading order arrives from the end side (left, in RTL)…
