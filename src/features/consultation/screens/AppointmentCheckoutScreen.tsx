@@ -442,6 +442,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     reason: "انصراف یا عدم تایید تراکنش در درگاه بانکی",
   });
 
+  // ── Cancel Reservation Confirmation Modal State ──
+  const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState<boolean>(false);
+
   // ── Mutations ──
 
   // Apply Promo Mutation
@@ -787,27 +790,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
   const handleConfirmCancelBooking = useCallback(() => {
     haptics.selection();
-    Alert.alert(
-      "لغو رزرو نوبت",
-      "آیا از لغو رزرو موقت این نوبت اطمینان دارید؟\nاسلات انتخابی آزاد شده و برای سایر بیماران در دسترس قرار خواهد گرفت.",
-      [
-        {
-          text: "خیر، بازگشت",
-          style: "cancel",
-          onPress: () => haptics.selection(),
-        },
-        {
-          text: "بله، لغو نوبت",
-          style: "destructive",
-          onPress: () => {
-            haptics.buttonPress();
-            cancelBookingMutation.mutate();
-          },
-        },
-      ],
-      { cancelable: true },
-    );
-  }, [cancelBookingMutation]);
+    setIsCancelConfirmOpen(true);
+  }, []);
 
   const isSubmitting =
     payWithWalletMutation.isPending ||
@@ -1291,14 +1275,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
                 ]}
               >
-                <Pressable
-                  style={styles.methodOptionHeaderRow}
-                  onPress={() => {
-                    haptics.selection();
-                    setSelectedPaymentMethod("wallet");
-                  }}
-                >
-                  <View style={styles.methodRadioRow}>
+                <View style={styles.methodOptionHeaderRow}>
+                  <Pressable
+                    style={styles.methodRadioRow}
+                    onPress={() => {
+                      haptics.selection();
+                      setSelectedPaymentMethod("wallet");
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selectedPaymentMethod === "wallet" }}
+                    accessibilityLabel="انتخاب کیف پول یارا"
+                  >
                     <View
                       style={[
                         styles.methodRadioCircle,
@@ -1312,22 +1299,40 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                     <AppText variant="bodySm" weight="bold" color="primary">
                       کیف پول یارا
                     </AppText>
-                  </View>
+                  </Pressable>
 
-                  <AppText
-                    variant="captionSm"
-                    weight="bold"
-                    style={{
-                      color: isWalletSufficient
-                        ? theme.colors.status.success
-                        : theme.colors.status.error,
-                      textAlign: "left",
+                  <Pressable
+                    onPress={() => {
+                      haptics.selection();
+                      setSelectedPaymentMethod("wallet");
+                      if (deficitAmountTomans > 0) {
+                        setWalletChargeAmount(deficitAmountTomans);
+                        setChargeInputText(String(deficitAmountTomans));
+                        setChargeAmountError(null);
+                      }
                     }}
+                    style={({ pressed }) => [
+                      styles.walletBalanceBadgePressable,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="تنظیم مبلغ شارژ به میزان کسری"
                   >
-                    موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
-                    {!isWalletSufficient && ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)`}
-                  </AppText>
-                </Pressable>
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{
+                        color: isWalletSufficient
+                          ? theme.colors.status.success
+                          : theme.colors.status.error,
+                        textAlign: "left",
+                      }}
+                    >
+                      موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
+                      {!isWalletSufficient && ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)`}
+                    </AppText>
+                  </Pressable>
+                </View>
 
                 {/* Expanded Deficit Top-Up Sub-Card */}
                 {selectedPaymentMethod === "wallet" && !isWalletSufficient && (
@@ -1406,16 +1411,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                         <AppIcon name="AlertCircle" size={13} color={theme.colors.status.error} />
                         <AppText variant="captionSm" style={styles.stepperErrorText}>
                           {chargeAmountError}
-                        </AppText>
-                      </View>
-                    )}
-
-                    {/* Wallet Remaining Notice */}
-                    {amountRemainingInWalletTomans > 0 && (
-                      <View style={styles.walletRemainingNoticeBox}>
-                        <AppIcon name="ShieldCheck" size={14} color={theme.colors.status.success} />
-                        <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                          پس از پرداخت، مبلغ {formatPriceTomans(amountRemainingInWalletTomans)} تومان در کیف پول شما باقی خواهد ماند.
                         </AppText>
                       </View>
                     )}
@@ -1503,9 +1498,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             ]}
             onPress={handleConfirmCancelBooking}
             accessibilityRole="button"
-            accessibilityLabel="لغو و انصراف از رزرو نوبت"
+            accessibilityLabel="لغو نوبت"
           >
-            <AppIcon name="Trash2" size={16} color={theme.colors.status.error} />
             <AppText
               variant="bodySm"
               weight="bold"
@@ -1889,6 +1883,71 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             </View>
           </View>
         </View>
+      </Modal>
+
+      {/* ── Cancel Reservation Confirmation Modal (RTL, No Description Body) ── */}
+      <Modal
+        visible={isCancelConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsCancelConfirmOpen(false)}
+      >
+        <Pressable
+          style={styles.cancelConfirmBackdrop}
+          onPress={() => setIsCancelConfirmOpen(false)}
+        >
+          <View
+            style={styles.cancelConfirmCard}
+            onStartShouldSetResponder={() => true}
+          >
+            <AppText
+              variant="headingSm"
+              weight="bold"
+              style={styles.cancelConfirmTitle}
+            >
+              آیا از لغو نوبت مطمئن هستید؟
+            </AppText>
+
+            <View style={styles.cancelConfirmActionsRow}>
+              <Pressable
+                style={styles.cancelConfirmActionBtnRed}
+                onPress={() => {
+                  haptics.buttonPress();
+                  setIsCancelConfirmOpen(false);
+                  cancelBookingMutation.mutate();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="لغو نوبت"
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={styles.cancelConfirmActionTextRed}
+                >
+                  لغو نوبت
+                </AppText>
+              </Pressable>
+
+              <Pressable
+                style={styles.cancelConfirmActionBtnNeutral}
+                onPress={() => {
+                  haptics.selection();
+                  setIsCancelConfirmOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="بازگشت"
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="bold"
+                  style={styles.cancelConfirmActionTextNeutral}
+                >
+                  بازگشت
+                </AppText>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
       </Modal>
     </Screen>
   );
@@ -2318,6 +2377,11 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
+    walletBalanceBadgePressable: {
+      paddingVertical: 4,
+      paddingHorizontal: 6,
+      borderRadius: 8,
+    },
     methodRadioRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -2509,18 +2573,14 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       paddingVertical: 8,
     },
     cancelReservationBtn: {
-      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
       paddingVertical: 10,
-      paddingHorizontal: 16,
-      borderRadius: 12,
-      backgroundColor: theme.colors.status.error + "0D",
+      paddingHorizontal: 20,
     },
     cancelReservationBtnText: {
       color: theme.colors.status.error,
-      fontSize: 13,
+      fontSize: 14,
       fontFamily: fontBold,
     },
 
@@ -2815,6 +2875,71 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       width: "100%",
       marginTop: 20,
       gap: 10,
+    },
+
+    // ── Cancel Reservation Confirmation Modal ──
+    cancelConfirmBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.65)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    cancelConfirmCard: {
+      width: "100%",
+      maxWidth: 340,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 22,
+      padding: 22,
+      alignItems: "center",
+      gap: 20,
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.25,
+      shadowRadius: 20,
+      elevation: 12,
+    },
+    cancelConfirmTitle: {
+      color: theme.colors.text.primary,
+      textAlign: "center",
+      fontFamily: fontBold,
+      fontSize: 16,
+      lineHeight: 24,
+    },
+    cancelConfirmActionsRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      width: "100%",
+      gap: 12,
+    },
+    cancelConfirmActionBtnRed: {
+      flex: 1,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: theme.colors.status.error,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cancelConfirmActionTextRed: {
+      color: "#FFFFFF",
+      fontFamily: fontBold,
+      fontSize: 14,
+    },
+    cancelConfirmActionBtnNeutral: {
+      flex: 1,
+      height: 46,
+      borderRadius: 14,
+      backgroundColor: theme.isDark ? "#334155" : "#F1F5F9",
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cancelConfirmActionTextNeutral: {
+      color: theme.colors.text.primary,
+      fontFamily: fontBold,
+      fontSize: 14,
     },
   });
 }
