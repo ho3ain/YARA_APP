@@ -414,3 +414,38 @@ test("8. Today Tab Box Navigation Directly to Appointment Detail Screen", () => 
     "Tapping appointment box on Today tab must navigate to AppointmentDetail screen",
   );
 });
+
+test("9. Appointment Checkout Screen (Stretched CTA, Map Image, Doctor/Specialty Separation, Dropdowns, Body Policy & Centered Change Button)", () => {
+  const checkoutPath = path.join(
+    appRoot,
+    "src/features/consultation/screens/AppointmentCheckoutScreen.tsx",
+  );
+  assert.ok(fs.existsSync(checkoutPath), "AppointmentCheckoutScreen.tsx must exist");
+  const code = fs.readFileSync(checkoutPath, "utf-8");
+
+  // 1. Stretched wide CTA button in sticky bottom bar
+  assert.ok(code.includes("primaryCtaBtnStretched"), "CTA button must use stretched wide styling");
+
+  // 2. Geographic location map image preview
+  assert.ok(code.includes("clinicMapImageContainer"), "Must render geographic map location image container");
+  assert.ok(code.includes("mapPinIconCircle"), "Must render central map pin on map image");
+  assert.ok(code.includes("mapGpsBadge"), "Must display GPS coordinates badge on map image");
+
+  // 3. Doctor name and specialty separated into two distinct fields + long address styling
+  assert.ok(code.includes("پزشک معالج"), "Must have distinct doctor field");
+  assert.ok(code.includes("تخصص"), "Must have distinct specialty field");
+  assert.ok(code.includes("addressContainer"), "Must have dedicated address container supporting long text");
+
+  // 4. Payable amount above payment method & simple text dropdowns with ChevronDown
+  assert.ok(code.includes("invoiceTotalRow"), "Must have total payable amount row");
+  assert.ok(code.includes("simpleDropdownHeaderRow"), "Must have simple dropdown headers without extra icons/subtitles");
+  assert.ok(code.includes("isPromoExpanded"), "Promo code must expand as dropdown");
+  assert.ok(code.includes("isPaymentMethodExpanded"), "Payment method must expand as dropdown");
+
+  // 5. Cancellation policy moved to page body
+  assert.ok(code.includes("bodyPolicyCard"), "Cancellation and refund policy must be rendered in scrollable page body");
+
+  // 6. Centered prominent change appointment button below map with CalendarClock icon
+  assert.ok(code.includes("changeAppointmentCenteredBtn"), "Change appointment button must be centered and prominent");
+  assert.ok(code.includes("CalendarClock"), "Change appointment button must use CalendarClock icon");
+});
