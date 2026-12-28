@@ -502,11 +502,15 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           b.booking_id === bookingId ? { ...b, status: "CONFIRMED" } : b,
         );
       });
-      queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-slots"] });
-      queryClient.invalidateQueries({
+      queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
+        if (!old) return old;
+        return { ...old, status: "CONFIRMED", payment_status: "CAPTURED" };
+      });
+      void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-slots"] });
+      void queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
       });
       const finalBookingNumber =
@@ -529,7 +533,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         bookingNumber: finalBookingNumber,
         doctorName,
         doctorSpecialty,
-        doctorAvatarUrl: null,
+        doctorAvatarUrl: doctorAvatarUrl || (activeBooking as any)?.doctor_avatar_url || (activeBooking as any)?.doctor?.avatar_url || null,
         serviceTitle: isOnlineSession
           ? "مشاوره آنلاین تصویری یارا"
           : "ویزیت حضوری مطب تخصصی",
@@ -558,6 +562,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       activeBooking,
       doctorName,
       doctorSpecialty,
+      doctorAvatarUrl,
       isOnlineSession,
       displayDate,
       displayTime,
@@ -605,7 +610,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         reason,
         doctorName,
         doctorSpecialty,
-        doctorAvatarUrl: null,
+        doctorAvatarUrl: doctorAvatarUrl || (activeBooking as any)?.doctor_avatar_url || (activeBooking as any)?.doctor?.avatar_url || null,
         serviceTitle: isOnlineSession
           ? "مشاوره آنلاین تصویری یارا"
           : "ویزیت حضوری مطب تخصصی",
@@ -628,6 +633,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       finalPayableAmountTomans,
       doctorName,
       doctorSpecialty,
+      doctorAvatarUrl,
       isOnlineSession,
       displayDate,
       displayTime,
