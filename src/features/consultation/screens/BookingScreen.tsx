@@ -97,6 +97,12 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
   NO_SHOW: { label: "عدم مراجعه بیمار", color: "#94A3B8", bg: "#F8FAFC" },
 };
 
+function formatTimer(sec: number): string {
+  const mins = Math.floor(sec / 60);
+  const secs = sec % 60;
+  return `${toPersianDigits(mins)}:${toPersianDigits(secs < 10 ? `0${secs}` : secs)}`;
+}
+
 /**
  * Animated Slot Selection Row with Micro-Interaction Scale & Soft Elevation
  */
@@ -1391,12 +1397,6 @@ export function BookingScreen({ route, navigation }: Props) {
       setHistorySheetVisible(false);
     },
   });
-
-  const formatTimer = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = sec % 60;
-    return `${toPersianDigits(mins)}:${toPersianDigits(secs < 10 ? `0${secs}` : secs)}`;
-  };
 
   const handleConnectCaregiver = () => {
     if (connections.length >= 1 && !isPro) {
