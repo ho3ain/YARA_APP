@@ -104,8 +104,11 @@ function AnimatedSlotRowCard({
   slot,
   isAvailable,
   isHeldByMe = false,
+  isConfirmedByMe = false,
   isSelected,
   onPress,
+  onHeldPress,
+  onConfirmedPress,
   baseVisitPrice,
   baseOriginalPrice,
   theme,
@@ -114,8 +117,11 @@ function AnimatedSlotRowCard({
   slot: AvailabilitySlotDto;
   isAvailable: boolean;
   isHeldByMe?: boolean;
+  isConfirmedByMe?: boolean;
   isSelected: boolean;
   onPress: () => void;
+  onHeldPress?: () => void;
+  onConfirmedPress?: () => void;
   baseVisitPrice: number;
   baseOriginalPrice: number;
   theme: AppTheme;
@@ -161,49 +167,73 @@ function AnimatedSlotRowCard({
     slot.has_discount && (slot.discount_amount_minor || 0) > 0,
   );
 
-  const isHighlightedInBlue = isSelected || isHeldByMe;
+  const isInteractive = isConfirmedByMe || isHeldByMe || isAvailable;
+
+  const handleCardPress = () => {
+    if (isConfirmedByMe) {
+      onConfirmedPress?.();
+    } else if (isHeldByMe) {
+      onHeldPress?.();
+    } else if (isAvailable) {
+      onPress();
+    }
+  };
 
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
-        disabled={!isAvailable}
-        onPressIn={isAvailable ? handlePressIn : undefined}
-        onPressOut={isAvailable ? handlePressOut : undefined}
-        onPress={onPress}
+        disabled={!isInteractive}
+        onPressIn={isInteractive ? handlePressIn : undefined}
+        onPressOut={isInteractive ? handlePressOut : undefined}
+        onPress={handleCardPress}
         style={[
           styles.slotRowCard,
-          !isAvailable && styles.slotRowCardSoldOut,
-          isHighlightedInBlue && styles.slotRowCardSelected,
+          !isInteractive && styles.slotRowCardSoldOut,
+          isHeldByMe && styles.slotRowCardHeldByMe,
+          isConfirmedByMe && styles.slotRowCardConfirmedByMe,
+          !isHeldByMe && !isConfirmedByMe && isSelected && styles.slotRowCardSelected,
         ]}
       >
-        {/* Right Column (RTL): Time & Optional Badge */}
+        {/* Right Column (RTL): Time & Distinct State Badges */}
         <View style={styles.slotRowTimeCol}>
           <AppText
             variant="bodyMd"
             weight="bold"
             style={{
-              color: !isAvailable
-                ? theme.colors.text.disabled
-                : isHighlightedInBlue
+              color: isConfirmedByMe
+                ? "#FFFFFF"
+                : isHeldByMe
                   ? theme.colors.action.primaryDark
-                  : theme.colors.text.primary,
+                  : !isAvailable
+                    ? theme.colors.text.disabled
+                    : isSelected
+                      ? theme.colors.action.primaryDark
+                      : theme.colors.text.primary,
             }}
           >
             {timeLabel}
           </AppText>
-          {isHeldByMe ? (
-            <View
-              style={[
-                styles.slotInlineBadgePill,
-                { backgroundColor: theme.colors.action.primarySoft },
-              ]}
-            >
+
+          {isConfirmedByMe ? (
+            <View style={styles.confirmedBadgePill}>
+              <AppIcon name="Check" size={12} color="#FFFFFF" strokeWidth={2.5} />
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: "#FFFFFF", fontSize: 11 }}
+              >
+                نوبت قطعی شما
+              </AppText>
+            </View>
+          ) : isHeldByMe ? (
+            <View style={styles.heldBadgePill}>
+              <AppIcon name="Clock" size={12} color={theme.colors.action.primary} />
               <AppText
                 variant="captionSm"
                 weight="bold"
                 style={{ color: theme.colors.action.primary, fontSize: 11 }}
               >
-                رزرو موقت شما
+                رزرو موقت شما (کلیک برای پرداخت)
               </AppText>
             </View>
           ) : isAvailable && isSlotDiscounted && slot.discount_badge ? (
@@ -219,9 +249,31 @@ function AnimatedSlotRowCard({
           ) : null}
         </View>
 
-        {/* Left Column (RTL): Price with Strikethrough only when discounted, or Sold Out / Reserved badge */}
+        {/* Left Column (RTL): Price / Action Callout / Sold Out badge */}
         <View style={styles.slotRowPriceCol}>
-          {isAvailable ? (
+          {isConfirmedByMe ? (
+            <View style={styles.confirmedActionCol}>
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: "#FFFFFF" }}
+              >
+                مشاهده نوبت
+              </AppText>
+              <AppIcon name="ChevronLeft" size={14} color="#FFFFFF" />
+            </View>
+          ) : isHeldByMe ? (
+            <View style={styles.heldActionCol}>
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: theme.colors.action.primary }}
+              >
+                نهایی‌سازی
+              </AppText>
+              <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
+            </View>
+          ) : isAvailable ? (
             <View style={styles.priceRowGroup}>
               {isSlotDiscounted ? (
                 <>
@@ -241,7 +293,7 @@ function AnimatedSlotRowCard({
                   variant="bodyMd"
                   weight="bold"
                   style={{
-                    color: isHighlightedInBlue
+                    color: isSelected
                       ? theme.colors.action.primaryDark
                       : theme.colors.text.primary,
                   }}
@@ -360,6 +412,23 @@ export function BookingScreen({ route, navigation }: Props) {
   const [selectedDateStr, setSelectedDateStr] = useState<string>("");
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
+
+  // Top Popup state for Held Slot (State 1: پیش‌رزرو موقت کاربر در فرصت ۱۰ دقیقه)
+  const [topHeldPopupInfo, setTopHeldPopupInfo] = useState<{
+    slot: AvailabilitySlotDto;
+    booking: any;
+    recipientName: string;
+    timeLabel: string;
+    holdRemainingFormatted: string;
+  } | null>(null);
+
+  // Confirmed Appointment Modal state (State 2: نوبت قطعی و پرداخت‌شده)
+  const [confirmedAppointmentModalInfo, setConfirmedAppointmentModalInfo] = useState<{
+    slot: AvailabilitySlotDto;
+    booking: any;
+    recipientName: string;
+    timeLabel: string;
+  } | null>(null);
 
   // Pre-invoice / Payment Confirmation Sheet (Step 2)
   const [preInvoiceSheetVisible, setPreInvoiceSheetVisible] = useState(false);
@@ -1523,21 +1592,29 @@ export function BookingScreen({ route, navigation }: Props) {
                   </View>
                 ) : (
                   activePeriodSlots.map((slot) => {
-                    const isHeldByMe = bookingsList.some(
+                    const heldBooking = bookingsList.find(
                       (b) =>
                         b.slot_id === slot.slot_id &&
                         b.status === "HELD" &&
-                        (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > currentTimestamp),
+                        b.hold_expires_at &&
+                        new Date(b.hold_expires_at).getTime() > currentTimestamp,
                     );
-                    const isConfirmedByMe = bookingsList.some(
+                    const isHeldByMe = Boolean(heldBooking);
+
+                    const confirmedBooking = bookingsList.find(
                       (b) =>
                         b.slot_id === slot.slot_id &&
-                        ["CONFIRMED", "IN_PROGRESS"].includes(b.status),
+                        ["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(b.status),
                     );
+                    const isConfirmedByMe = Boolean(confirmedBooking);
+
                     const isAvailable =
                       ((slot.status === "AVAILABLE" && (slot.remaining_capacity ?? 1) > 0) || isHeldByMe) &&
                       !isConfirmedByMe;
                     const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
+                    const timeLabel = toPersianDigits(
+                      slot.display_starts_at || slot.starts_at.slice(11, 16),
+                    );
 
                     return (
                       <AnimatedSlotRowCard
@@ -1545,10 +1622,46 @@ export function BookingScreen({ route, navigation }: Props) {
                         slot={slot}
                         isAvailable={isAvailable}
                         isHeldByMe={isHeldByMe}
+                        isConfirmedByMe={isConfirmedByMe}
                         isSelected={isSlotSelected}
                         onPress={() => {
-                          if (isAvailable) {
+                          if (isAvailable && !isHeldByMe && !isConfirmedByMe) {
                             handleSlotSelect(slot);
+                          }
+                        }}
+                        onHeldPress={() => {
+                          if (heldBooking) {
+                            const secLeft = Math.max(
+                              0,
+                              Math.floor(
+                                (new Date(heldBooking.hold_expires_at).getTime() -
+                                  currentTimestamp) /
+                                  1000,
+                              ),
+                            );
+                            setTopHeldPopupInfo({
+                              slot,
+                              booking: heldBooking,
+                              recipientName:
+                                heldBooking.subject_display_name ||
+                                heldBooking.patient_name ||
+                                selectedAttendeeDisplayName,
+                              timeLabel,
+                              holdRemainingFormatted: formatTimer(secLeft),
+                            });
+                          }
+                        }}
+                        onConfirmedPress={() => {
+                          if (confirmedBooking) {
+                            setConfirmedAppointmentModalInfo({
+                              slot,
+                              booking: confirmedBooking,
+                              recipientName:
+                                confirmedBooking.subject_display_name ||
+                                confirmedBooking.patient_name ||
+                                selectedAttendeeDisplayName,
+                              timeLabel,
+                            });
                           }
                         }}
                         baseVisitPrice={baseVisitPrice}
@@ -2341,6 +2454,197 @@ export function BookingScreen({ route, navigation }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* ── Top Popup for Held Slot (حالت ۱: پاپ‌آپ از بالا برای نوبت پیش‌رزرو شده با دکمه نهایی‌سازی) ── */}
+      <Modal
+        visible={Boolean(topHeldPopupInfo)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTopHeldPopupInfo(null)}
+      >
+        <Pressable
+          style={styles.topModalBackdrop}
+          onPress={() => setTopHeldPopupInfo(null)}
+        >
+          <Pressable
+            style={styles.topModalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {/* Header with Title & Close button */}
+            <View style={styles.topModalHeaderRow}>
+              <View style={styles.topModalTitleWrap}>
+                <View style={styles.topModalIconBox}>
+                  <AppIcon name="Clock" size={18} color={theme.colors.action.primary} />
+                </View>
+                <View style={{ alignItems: "flex-end", flex: 1 }}>
+                  <AppText variant="labelLg" weight="bold" color="primary">
+                    پیش‌رزرو موقت نوبت
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+                    این نوبت برای «{topHeldPopupInfo?.recipientName || selectedAttendeeDisplayName}» رزرو شده است
+                  </AppText>
+                </View>
+              </View>
+
+              <Pressable
+                onPress={() => setTopHeldPopupInfo(null)}
+                style={styles.topModalCloseBtn}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.tertiary} />
+              </Pressable>
+            </View>
+
+            {/* Time & Hold Expiration Strip */}
+            <View style={styles.topModalInfoStrip}>
+              <View style={styles.topModalStripCol}>
+                <AppText variant="captionSm" color="tertiary">
+                  زمان نوبت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {currentSelectedDayObj ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName}` : "امروز"} • ساعت {toPersianDigits(topHeldPopupInfo?.timeLabel || "")}
+                </AppText>
+              </View>
+
+              <View style={styles.topModalStripCol}>
+                <AppText variant="captionSm" color="tertiary">
+                  فرصت پرداخت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="action">
+                  {toPersianDigits(topHeldPopupInfo?.holdRemainingFormatted || "۱۰:۰۰")} دقیقه
+                </AppText>
+              </View>
+            </View>
+
+            {/* Finalize Button */}
+            <Button
+              title="نهایی‌سازی و پرداخت نوبت"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => {
+                const booking = topHeldPopupInfo?.booking;
+                const slot = topHeldPopupInfo?.slot;
+                const solarDate = currentSelectedDayObj
+                  ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName} ${toPersianDigits(currentSelectedDayObj.yearNumber)}`
+                  : "دوشنبه ۲۶ آذر ۱۴۰۵";
+                setTopHeldPopupInfo(null);
+                if (slot) {
+                  navigation.navigate(Routes.Consultation.Checkout, {
+                    bookingId: booking?.booking_id,
+                    slotId: slot.slot_id,
+                    providerUserId: providerUserId,
+                    doctorName: doctorName,
+                    doctorSpecialty: doctorSpecialty,
+                    doctorAvatarUrl: doctorAvatarUrl,
+                    recipientName: topHeldPopupInfo?.recipientName || selectedAttendeeDisplayName,
+                    recipientRelationship: selectedRecipientId === "me" ? "خودم" : "تحت تکفل",
+                    solarDateString: solarDate,
+                    timeString: `ساعت ${toPersianDigits(topHeldPopupInfo?.timeLabel || "")}`,
+                    locationName: "تهران، میدان ونک، خیابان ولیعصر، پلاک ۲۴، کلینیک تخصصی یارا",
+                    basePriceTomans: Math.floor((slot.base_price_minor || 3500000) / 10),
+                    scheduleDiscountTomans: Math.floor((slot.discount_amount_minor || 0) / 10),
+                    proDiscountTomans: isPro ? 35000 : 0,
+                    initialHoldExpiresAt: booking?.hold_expires_at,
+                  });
+                }
+              }}
+              style={{ marginTop: 6 }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* ── Confirmed Appointment Modal (حالت ۲: جزئیات نوبت قطعی و پرداخت‌شده) ── */}
+      <Modal
+        visible={Boolean(confirmedAppointmentModalInfo)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmedAppointmentModalInfo(null)}
+      >
+        <Pressable
+          style={styles.topModalBackdrop}
+          onPress={() => setConfirmedAppointmentModalInfo(null)}
+        >
+          <Pressable
+            style={styles.confirmedModalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            {/* Confirmed Badge Header */}
+            <View style={styles.confirmedBadgeRow}>
+              <View style={styles.confirmedCheckCircle}>
+                <AppIcon name="Check" size={20} color="#FFFFFF" strokeWidth={3} />
+              </View>
+              <View style={{ alignItems: "flex-end", flex: 1 }}>
+                <AppText variant="labelLg" weight="bold" color="primary">
+                  نوبت قطعی و پرداخت‌شده شما
+                </AppText>
+                <AppText variant="captionSm" color="secondary">
+                  کد رهگیری: #{confirmedAppointmentModalInfo?.booking?.booking_id?.slice(-6) || "YR-2026"}
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => setConfirmedAppointmentModalInfo(null)}
+                style={styles.topModalCloseBtn}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.tertiary} />
+              </Pressable>
+            </View>
+
+            {/* Confirmed Details Box */}
+            <View style={styles.confirmedDetailsBox}>
+              <View style={styles.confirmedDetailRow}>
+                <AppText variant="captionSm" color="tertiary">
+                  پزشک معالج:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {doctorName}
+                </AppText>
+              </View>
+
+              <View style={styles.confirmedDetailRow}>
+                <AppText variant="captionSm" color="tertiary">
+                  نام مراجعه‌کننده:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {confirmedAppointmentModalInfo?.recipientName || selectedAttendeeDisplayName}
+                </AppText>
+              </View>
+
+              <View style={styles.confirmedDetailRow}>
+                <AppText variant="captionSm" color="tertiary">
+                  تاریخ و ساعت نوبت:
+                </AppText>
+                <AppText variant="bodySm" weight="bold" color="action">
+                  {currentSelectedDayObj ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName}` : "امروز"} • ساعت {toPersianDigits(confirmedAppointmentModalInfo?.timeLabel || "")}
+                </AppText>
+              </View>
+
+              <View style={styles.confirmedDetailRow}>
+                <AppText variant="captionSm" color="tertiary">
+                  وضعیت پرداخت:
+                </AppText>
+                <View style={styles.paidBadgePill}>
+                  <AppText variant="captionSm" weight="bold" style={{ color: "#059669", fontSize: 11 }}>
+                    پرداخت موفق و ثبت قطعی
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            <Button
+              title="مشاهده پرونده و پیگیری نوبت"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={() => {
+                setConfirmedAppointmentModalInfo(null);
+                navigation.navigate(Routes.Consultation.Home);
+              }}
+              style={{ marginTop: 6 }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -2593,6 +2897,21 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.action.primary,
       borderWidth: 1.5,
     },
+    slotRowCardHeldByMe: {
+      backgroundColor: theme.isDark ? "#0c2a4d" : "#E0F2FE",
+      borderColor: theme.isDark ? "#0284C7" : "#38BDF8",
+      borderWidth: 1.5,
+    },
+    slotRowCardConfirmedByMe: {
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primaryDark,
+      borderWidth: 1.5,
+      shadowColor: theme.colors.action.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+      elevation: 3,
+    },
     slotRowCardSoldOut: {
       backgroundColor: theme.colors.background.sunken,
       borderColor: "transparent",
@@ -2602,6 +2921,154 @@ function makeStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
+    },
+    selectedCheckBadge: {
+      marginRight: 2,
+    },
+    slotInlineBadgePill: {
+      backgroundColor: "#FEF2F2",
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: theme.radius.pill,
+    },
+    slotInlineBadgeText: {
+      color: "#DC2626",
+      fontSize: 11,
+    },
+    heldBadgePill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: theme.isDark ? "#0369A1" : "#BAE6FD",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: theme.radius.pill,
+    },
+    confirmedBadgePill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: "rgba(255, 255, 255, 0.22)",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: theme.radius.pill,
+    },
+    heldActionCol: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    confirmedActionCol: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+    },
+    topModalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.45)",
+      justifyContent: "flex-start",
+      paddingTop: 54,
+      paddingHorizontal: 16,
+    },
+    topModalCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 20,
+      padding: 18,
+      borderWidth: 1.5,
+      borderColor: theme.isDark ? "#0284C7" : "#38BDF8",
+      shadowColor: "#0284C7",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.25,
+      shadowRadius: 16,
+      elevation: 12,
+      gap: 12,
+    },
+    topModalHeaderRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    topModalTitleWrap: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    topModalIconBox: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: theme.colors.action.primary + "18",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    topModalCloseBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.colors.background.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    topModalInfoStrip: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: theme.colors.background.primary,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    topModalStripCol: {
+      alignItems: "flex-end",
+      gap: 2,
+    },
+    confirmedModalCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 20,
+      padding: 18,
+      borderWidth: 1.5,
+      borderColor: theme.colors.action.primary,
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.2,
+      shadowRadius: 16,
+      elevation: 12,
+      gap: 12,
+    },
+    confirmedBadgeRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+    },
+    confirmedCheckCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.colors.action.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    confirmedDetailsBox: {
+      backgroundColor: theme.colors.background.primary,
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      gap: 10,
+    },
+    confirmedDetailRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    paidBadgePill: {
+      backgroundColor: "#ECFDF5",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
     },
     selectedCheckBadge: {
       marginRight: 2,
