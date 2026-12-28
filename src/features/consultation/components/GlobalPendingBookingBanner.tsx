@@ -40,7 +40,7 @@ export function GlobalPendingBookingBanner() {
 
   const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
   const [currentRouteName, setCurrentRouteName] = useState<string>("");
-  const [dismissedUntilTimestamp, setDismissedUntilTimestamp] = useState<number | null>(null);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
   // Track navigation state changes to hide banner on checkout screen
   useEffect(() => {
@@ -73,16 +73,11 @@ export function GlobalPendingBookingBanner() {
     );
   }, [bookingsList, currentTimestamp]);
 
-  // Second-by-second countdown & 30-second snooze evaluator
+  // Second-by-second countdown
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now();
       setCurrentTimestamp(now);
-
-      // Check if 30s dismissal snooze has elapsed
-      if (dismissedUntilTimestamp && now >= dismissedUntilTimestamp) {
-        setDismissedUntilTimestamp(null);
-      }
 
       // Check if active hold expired
       if (activeHoldBooking?.hold_expires_at) {
@@ -95,55 +90,145 @@ export function GlobalPendingBookingBanner() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [activeHoldBooking, dismissedUntilTimestamp, queryClient]);
+  }, [activeHoldBooking, queryClient]);
 
-  // Slide down dismiss animation
-  const translateY = useRef(new Animated.Value(140)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
+  // Animation values for Full Banner
+  const bannerTranslateY = useRef(new Animated.Value(140)).current;
+  const bannerOpacity = useRef(new Animated.Value(0)).current;
+  const bannerScale = useRef(new Animated.Value(0.92)).current;
+
+  // Animation values for Collapsed Green Tab
+  const tabTranslateY = useRef(new Animated.Value(60)).current;
+  const tabOpacity = useRef(new Animated.Value(0)).current;
+  const tabScale = useRef(new Animated.Value(0.7)).current;
+
   const [isVisibleInDom, setIsVisibleInDom] = useState(false);
-
-  const isSnoozed = Boolean(
-    dismissedUntilTimestamp && currentTimestamp < dismissedUntilTimestamp,
-  );
 
   const shouldShow =
     Boolean(activeHoldBooking) &&
-    !isSnoozed &&
     currentRouteName !== Routes.Consultation.Checkout;
 
   useEffect(() => {
-    if (shouldShow) {
-      setIsVisibleInDom(true);
+    if (!shouldShow) {
+      // Completely hide both banner and tab
       Animated.parallel([
-        Animated.spring(translateY, {
-          toValue: 0,
-          useNativeDriver: true,
-          speed: 18,
-          bounciness: 4,
-        }),
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 250,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(translateY, {
+        Animated.timing(bannerTranslateY, {
           toValue: 140,
-          duration: 350,
+          duration: 300,
           useNativeDriver: true,
         }),
-        Animated.timing(opacity, {
+        Animated.timing(bannerOpacity, {
           toValue: 0,
-          duration: 350,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tabTranslateY, {
+          toValue: 60,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tabOpacity, {
+          toValue: 0,
+          duration: 300,
           useNativeDriver: true,
         }),
       ]).start(() => {
         setIsVisibleInDom(false);
       });
+      return;
     }
-  }, [shouldShow, translateY, opacity]);
+
+    setIsVisibleInDom(true);
+
+    if (!isCollapsed) {
+      // Expand Full Banner, Collapse Green Tab
+      Animated.parallel([
+        // Banner Spring in
+        Animated.spring(bannerTranslateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          speed: 18,
+          bounciness: 5,
+        }),
+        Animated.spring(bannerScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 18,
+          bounciness: 5,
+        }),
+        Animated.timing(bannerOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+
+        // Tab Spring out
+        Animated.timing(tabTranslateY, {
+          toValue: 60,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tabScale, {
+          toValue: 0.7,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tabOpacity, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      // Collapse Full Banner, Show Green Tab with delightful bouncy spring
+      Animated.parallel([
+        // Banner Slide out
+        Animated.timing(bannerTranslateY, {
+          toValue: 140,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(bannerScale, {
+          toValue: 0.92,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(bannerOpacity, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+
+        // Tab Bouncy Spring in
+        Animated.spring(tabTranslateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          speed: 16,
+          bounciness: 8,
+        }),
+        Animated.spring(tabScale, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 16,
+          bounciness: 8,
+        }),
+        Animated.timing(tabOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [
+    shouldShow,
+    isCollapsed,
+    bannerTranslateY,
+    bannerScale,
+    bannerOpacity,
+    tabTranslateY,
+    tabScale,
+    tabOpacity,
+  ]);
 
   if (!isVisibleInDom && !shouldShow) {
     return null;
@@ -180,74 +265,138 @@ export function GlobalPendingBookingBanner() {
     }
   };
 
-  const handleDismiss30Seconds = () => {
-    haptics.selection();
-    // Snooze banner for 30 seconds
-    setDismissedUntilTimestamp(Date.now() + 30000);
+  const handleCollapse = () => {
+    haptics.sheetSnap();
+    setIsCollapsed(true);
+  };
+
+  const handleExpand = () => {
+    haptics.sheetSnap();
+    setIsCollapsed(false);
   };
 
   const styles = createStyles(theme, insets);
 
   return (
-    <Animated.View
-      style={[
-        styles.floatingContainer,
-        {
-          transform: [{ translateY }],
-          opacity,
-        },
-      ]}
-      pointerEvents={shouldShow ? "auto" : "none"}
-    >
-      <Pressable onPress={handleBannerPress} style={styles.bannerCard}>
-        {/* Right side: Timer Pill & Main Text (RTL) */}
-        <View style={styles.rightContentWrap}>
-          <View style={styles.timerPill}>
-            <AppText variant="labelLg" weight="bold" style={styles.timerText}>
-              {timerFormatted}
+    <>
+      {/* 1. Full Expanded Floating Banner */}
+      <Animated.View
+        style={[
+          styles.floatingContainer,
+          {
+            transform: [
+              { translateY: bannerTranslateY },
+              { scale: bannerScale },
+            ],
+            opacity: bannerOpacity,
+          },
+        ]}
+        pointerEvents={shouldShow && !isCollapsed ? "auto" : "none"}
+      >
+        <Pressable onPress={handleBannerPress} style={styles.bannerCard}>
+          {/* Right side: Timer Pill & Main Text (RTL) */}
+          <View style={styles.rightContentWrap}>
+            <View style={styles.timerPill}>
+              <AppText variant="labelLg" weight="bold" style={styles.timerText}>
+                {timerFormatted}
+              </AppText>
+            </View>
+
+            <AppText
+              variant="bodyMd"
+              weight="bold"
+              color="primary"
+              numberOfLines={1}
+              style={styles.bannerTitle}
+            >
+              رزرو نوبت خود را نهایی کنید
             </AppText>
           </View>
 
-          <AppText
-            variant="bodyMd"
-            weight="bold"
-            color="primary"
-            numberOfLines={1}
-            style={styles.bannerTitle}
-          >
-            رزرو نوبت خود را نهایی کنید
-          </AppText>
-        </View>
+          {/* Left side: Green Action Button & Collapse Down Button (RTL) */}
+          <View style={styles.leftActionsWrap}>
+            <Pressable
+              onPress={handleBannerPress}
+              style={({ pressed }) => [
+                styles.actionButton,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <AppText variant="bodySm" weight="bold" style={styles.actionButtonText}>
+                نهایی‌سازی
+              </AppText>
+            </Pressable>
 
-        {/* Left side: Green Action Button & Close X Button (RTL) */}
-        <View style={styles.leftActionsWrap}>
-          <Pressable
-            onPress={handleBannerPress}
-            style={({ pressed }) => [
-              styles.actionButton,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <AppText variant="bodySm" weight="bold" style={styles.actionButtonText}>
-              نهایی‌سازی
+            <Pressable
+              onPress={handleCollapse}
+              hitSlop={12}
+              style={({ pressed }) => [
+                styles.collapseButton,
+                pressed && { opacity: 0.6 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="جمع کردن بنر"
+            >
+              <AppIcon
+                name="ChevronDown"
+                size={20}
+                color={theme.colors.text.tertiary}
+                strokeWidth={2.2}
+              />
+            </Pressable>
+          </View>
+        </Pressable>
+      </Animated.View>
+
+      {/* 2. Collapsed Green Floating Tab with Icon & Timer */}
+      <Animated.View
+        style={[
+          styles.floatingTabContainer,
+          {
+            transform: [
+              { translateY: tabTranslateY },
+              { scale: tabScale },
+            ],
+            opacity: tabOpacity,
+          },
+        ]}
+        pointerEvents={shouldShow && isCollapsed ? "auto" : "none"}
+      >
+        <Pressable
+          onPress={handleExpand}
+          style={({ pressed }) => [
+            styles.greenTab,
+            pressed && { opacity: 0.88, transform: [{ scale: 0.96 }] },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="باز کردن بنر رزرو نوبت"
+        >
+          <View style={styles.tabInner}>
+            {/* Live Clock & Timer */}
+            <View style={styles.tabTimerWrap}>
+              <AppIcon name="Clock" size={14} color="#FFFFFF" strokeWidth={2.2} />
+              <AppText variant="captionSm" weight="bold" style={styles.tabTimerText}>
+                {timerFormatted}
+              </AppText>
+            </View>
+
+            <View style={styles.tabDivider} />
+
+            {/* Label & Chevron Up indicator */}
+            <AppText variant="captionSm" weight="bold" style={styles.tabLabelText}>
+              تکمیل رزرو
             </AppText>
-          </Pressable>
 
-          <Pressable
-            onPress={handleDismiss30Seconds}
-            hitSlop={12}
-            style={({ pressed }) => [
-              styles.closeButton,
-              pressed && { opacity: 0.6 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="بستن موقت بنر"
-          >
-            <AppIcon name="X" size={17} color={theme.colors.text.tertiary} />
-          </Pressable>
-        </View>
-      </Pressable>
-    </Animated.View>
+            <AppIcon
+              name="ChevronUp"
+              size={18}
+              color="#FFFFFF"
+              strokeWidth={2.6}
+            />
+          </View>
+        </Pressable>
+      </Animated.View>
+    </>
   );
 }
 
@@ -319,13 +468,58 @@ function createStyles(theme: AppTheme, insets: { bottom: number }) {
       color: "#FFFFFF",
       fontSize: 14,
     },
-    closeButton: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+    collapseButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: "transparent",
+      backgroundColor: theme.isDark ? "#334155" : "#F1F5F9",
+    },
+
+    /* Collapsed Green Tab */
+    floatingTabContainer: {
+      position: "absolute",
+      bottom: bottomOffset,
+      alignSelf: "center",
+      zIndex: 9999,
+      elevation: 12,
+      shadowColor: "#16A34A",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.38,
+      shadowRadius: 12,
+    },
+    greenTab: {
+      backgroundColor: "#16A34A",
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: 22,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tabInner: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    tabTimerWrap: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 5,
+    },
+    tabTimerText: {
+      color: "#FFFFFF",
+      fontSize: 13,
+    },
+    tabDivider: {
+      width: 1,
+      height: 14,
+      backgroundColor: "rgba(255, 255, 255, 0.4)",
+    },
+    tabLabelText: {
+      color: "#FFFFFF",
+      fontSize: 13,
     },
   });
 }
