@@ -312,19 +312,41 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         bookingId,
         bookingNumber: activeBooking?.booking_number || "YAR-10024",
         doctorName,
-        serviceTitle: "ویزیت تخصصی",
+        serviceTitle: isOnlineSession
+          ? "مشاوره آنلاین تصویری"
+          : "ویزیت حضوری مطب تخصصی",
         persianDate: displayDate,
         time: displayTime,
         startsAtIso: selectedSlot?.starts_at || new Date().toISOString(),
         isOnline: Boolean(activeBooking?.service_type_key?.includes("online")),
       });
-      setSuccessReceipt({
-        bookingNumber: activeBooking?.booking_number || "YARA-BK-9842",
-        paymentReference: data.payment_reference || "WAL-TX-84920",
+
+      navigation.replace(Routes.Consultation.AppointmentConfirmation, {
+        bookingId,
+        bookingNumber: activeBooking?.booking_number || "YAR-10024",
+        doctorName,
+        doctorSpecialty,
+        doctorAvatarUrl: null,
+        serviceTitle: isOnlineSession
+          ? "مشاوره آنلاین تصویری یارا"
+          : "ویزیت حضوری مطب تخصصی",
+        serviceTypeKey: activeBooking?.service_type_key,
+        patientName: recipientName,
+        patientRelationship: recipientRelationship,
+        dateLabel: displayDate,
+        timeLabel: displayTime,
+        timeRangeLabel: `${displayTime} الی ${toPersianDigits("۱۳:۰۰")}`,
+        locationDisplay: isOnlineSession
+          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
+          : locationName ||
+            "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
+        durationMinutes: sessionDurationMinutes,
         amountPaidTomans: finalPayableAmountTomans,
-        walletBalanceAfterTomans: Math.floor(
-          Number(data.wallet_balance_after || 0) / 10,
-        ),
+        paymentReference: data.payment_reference || "WAL-TX-849204",
+        paymentMethod: "wallet",
+        isOnline: isOnlineSession,
+        startsAt: selectedSlot?.starts_at,
+        endsAt: selectedSlot?.ends_at,
       });
     },
     onError: (err: unknown) => {

@@ -6,6 +6,8 @@ import { Routes } from "../routes";
 import type { ConsultationStackParamList } from "../types";
 import {
   AppointmentCheckoutScreen,
+  AppointmentConfirmationScreen,
+  AppointmentDetailScreen,
   AttachmentScreen,
   BookingScreen,
   CallScreen,
@@ -52,6 +54,14 @@ export function ConsultationStackNavigator() {
         component={AddCareRecipientScreen}
       />
       <Stack.Screen name={Routes.Consultation.Checkout} component={AppointmentCheckoutScreen} />
+      <Stack.Screen
+        name={Routes.Consultation.AppointmentConfirmation}
+        component={AppointmentConfirmationScreen}
+      />
+      <Stack.Screen
+        name={Routes.Consultation.AppointmentDetail}
+        component={AppointmentDetailScreen}
+      />
       <Stack.Screen name={Routes.Consultation.DataSharingCenter} component={DataSharingCenterScreen} />
       <Stack.Screen name={Routes.Consultation.Cases} component={ConsultationCasesScreen} />
       <Stack.Screen

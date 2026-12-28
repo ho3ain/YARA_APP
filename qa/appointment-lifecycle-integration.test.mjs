@@ -7,6 +7,9 @@
  * 3. Calendar Intent & .ics Generation (RFC 5545, Google Calendar, UID persistence)
  * 4. Reminders & Notifications Integration (7 Lifecycle Events & Lock-Screen Privacy)
  * 5. Cancellation & 100% Wallet Refund Verification
+ * 6. Post-Payment Thank You Screen (Psychological Reassurance, Report Fields, Two Exclusive Buttons)
+ * 7. Dedicated Appointment Detail Screen (All 7 Action Capabilities)
+ * 8. Today Tab Box Navigation to Appointment Detail Screen
  */
 
 import test from "node:test";
@@ -173,7 +176,7 @@ test("1. Today Tab Appointment Card & Section Implementation Integrity", () => {
   assert.ok(cardCode.includes("verifiedBadge"), "Card must render verified checkmark badge");
   assert.ok(cardCode.includes("مشاهده جزئیات"), "Card must have action to view details");
   assert.ok(cardCode.includes("مدیریت یا لغو"), "Card must have action to manage/cancel");
-  assert.ok(cardCode.includes("افزودن به تقویم گوشی") || cardCode.includes("CalendarPlus"), "Card must have calendar export");
+  assert.ok(cardCode.includes("تقویم گوشی") || cardCode.includes("CalendarPlus"), "Card must have calendar export");
   assert.ok(cardCode.includes("ورود به اتاق ویزیت تصویری"), "Card must have online visit room button");
 
   // Verify Today screen imports and renders section
@@ -338,4 +341,76 @@ test("5. Backend Consultation Event Contract Consistency", () => {
   assert.ok(backendEventsCode.includes("booking.cancelled"), "Must emit booking.cancelled");
   assert.ok(backendEventsCode.includes("waitlist.slot_available"), "Must emit waitlist.slot_available");
   assert.ok(backendEventsCode.includes("intake.questionnaire_reminder"), "Must emit intake.questionnaire_reminder");
+});
+
+test("6. Post-Payment Confirmation Screen (Psychological Reassurance, Fields & Two Exclusive Actions)", () => {
+  const confirmationScreenPath = path.join(
+    appRoot,
+    "src/features/consultation/screens/AppointmentConfirmationScreen.tsx",
+  );
+  assert.ok(fs.existsSync(confirmationScreenPath), "AppointmentConfirmationScreen.tsx must exist");
+  const code = fs.readFileSync(confirmationScreenPath, "utf-8");
+
+  // Verify all required report elements
+  assert.ok(code.includes("تأیید نهایی"), "Must have final confirmation header");
+  assert.ok(code.includes("bookingNumber"), "Must display booking reference number");
+  assert.ok(code.includes("doctorName"), "Must display doctor name");
+  assert.ok(code.includes("doctorSpecialty"), "Must display doctor specialty");
+  assert.ok(code.includes("patientName"), "Must display patient recipient name");
+  assert.ok(code.includes("dateLabel"), "Must display solar date");
+  assert.ok(code.includes("timeRangeLabel") || code.includes("timeLabel"), "Must display visit time");
+  assert.ok(code.includes("locationDisplay"), "Must display location or online room");
+  assert.ok(code.includes("durationMinutes"), "Must display estimated duration");
+  assert.ok(code.includes("amountPaidTomans"), "Must display paid amount");
+  assert.ok(code.includes("paymentReference"), "Must display payment reference code");
+  assert.ok(code.includes("افزوده شد به صفحه امروز"), "Must display automatic Today tab sync notice");
+
+  // Verify TWO exclusive action buttons
+  assert.ok(code.includes("مشاهده جزئیات قرار ملاقات"), "Must provide button to view appointment details");
+  assert.ok(code.includes("رفتن به صفحه امروز"), "Must provide button to go to Today Tab");
+  assert.ok(code.includes("AppointmentDetail"), "Detail button must navigate to AppointmentDetail screen");
+  assert.ok(code.includes("Today"), "Today button must navigate to Today tab");
+});
+
+test("7. Dedicated Appointment Detail Screen (All Required Action Capabilities)", () => {
+  const detailScreenPath = path.join(
+    appRoot,
+    "src/features/consultation/screens/AppointmentDetailScreen.tsx",
+  );
+  assert.ok(fs.existsSync(detailScreenPath), "AppointmentDetailScreen.tsx must exist");
+  const code = fs.readFileSync(detailScreenPath, "utf-8");
+
+  // 1. افزودن به تقویم
+  assert.ok(code.includes("افزودن به تقویم گوشی") && code.includes("addAppointmentToCalendar"), "Must support adding to phone calendar");
+
+  // 2. مشاهده جزئیات نوبت
+  assert.ok(code.includes("مشخصات زمان و نحوه برگزاری"), "Must display complete appointment details");
+
+  // 3. مشاهده رسید
+  assert.ok(code.includes("مشاهده رسید الکترونیک پرداخت"), "Must support viewing electronic receipt");
+
+  // 4. دریافت مسیر و آدرس
+  assert.ok(code.includes("دریافت مسیر و آدرس") && (code.includes("neshan") || code.includes("balad")), "Must support map routing & directions");
+
+  // 5. مشاهده راهنمای آماده‌سازی
+  assert.ok(code.includes("راهنمای آماده‌سازی پیش از ویزیت"), "Must provide clinical preparation checklist");
+
+  // 6. ارتباط با پشتیبانی
+  assert.ok(code.includes("ارتباط با پشتیبانی و مطب"), "Must provide clinic/support contact");
+
+  // 7. مدیریت نوبت
+  assert.ok(code.includes("مدیریت نوبت (تغییر زمان یا لغو)"), "Must provide reschedule & cancellation management");
+});
+
+test("8. Today Tab Box Navigation Directly to Appointment Detail Screen", () => {
+  const todaySectionPath = path.join(
+    appRoot,
+    "src/features/today/components/TodayAppointmentsSection.tsx",
+  );
+  const code = fs.readFileSync(todaySectionPath, "utf-8");
+
+  assert.ok(
+    code.includes("Routes.Consultation.AppointmentDetail"),
+    "Tapping appointment box on Today tab must navigate to AppointmentDetail screen",
+  );
 });

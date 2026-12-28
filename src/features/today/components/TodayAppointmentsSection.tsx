@@ -28,6 +28,8 @@ import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
 import { haptics } from "@/src/lib/haptics/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
+import { navigationRef } from "@/src/navigation/navigationRef";
+import { Routes } from "@/src/navigation/routes";
 import { TodayAppointmentCard } from "./TodayAppointmentCard";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 import { cancelBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
@@ -107,8 +109,24 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   }
 
   const handleOpenDetails = (b: BookingDto) => {
-    setSelectedBooking(b);
-    setDetailModalVisible(true);
+    navigationRef.navigate(Routes.Root.Consultation, {
+      screen: Routes.Consultation.AppointmentDetail,
+      params: {
+        bookingId: b.booking_id,
+        booking: b,
+        doctorName: "دکتر سارا احمدی",
+        doctorSpecialty: "متخصص قلب و عروق",
+        clinicName: "کلینیک تخصصی قلب و عروق نوربریج",
+        serviceTitle: b.service_type_key?.includes("online")
+          ? "مشاوره آنلاین تصویری یارا"
+          : "ویزیت حضوری مطب تخصصی",
+        patientName: "خودم (بیمار اصلی)",
+        locationAddress: b.service_type_key?.includes("online")
+          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
+          : "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
+        isOnline: Boolean(b.service_type_key?.includes("online")),
+      },
+    });
   };
 
   const handleOpenManage = (b: BookingDto) => {
