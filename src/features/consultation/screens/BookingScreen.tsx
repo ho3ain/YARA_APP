@@ -418,6 +418,7 @@ export function BookingScreen({ route, navigation }: Props) {
   const [selectedDateStr, setSelectedDateStr] = useState<string>("");
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>("morning");
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
+  const [isEditingHold, setIsEditingHold] = useState<boolean>(false);
 
   // Top Popup state for Held Slot (State 1: پیش‌رزرو موقت کاربر در فرصت ۱۰ دقیقه)
   const [topHeldPopupInfo, setTopHeldPopupInfo] = useState<{
@@ -1125,7 +1126,45 @@ export function BookingScreen({ route, navigation }: Props) {
     navigation,
   ]);
 
+  const handleStartEditingHold = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    haptics.selection();
+    setIsEditingHold(true);
+    if (incompleteHoldSlot) {
+      setSelectedDateStr(incompleteHoldSlot.starts_at.slice(0, 10));
+      setSelectedSlot(incompleteHoldSlot);
+    }
+  }, [incompleteHoldSlot]);
+
+  const handleCancelEditingHold = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    haptics.selection();
+    setIsEditingHold(false);
+  }, []);
+
   // ── Mutations ──
+  const rescheduleHoldMutation = useMutation({
+    mutationFn: async ({
+      bookingId,
+      newSlotId,
+    }: {
+      bookingId: string;
+      newSlotId: string;
+    }) => {
+      return bookingApi.reschedule(
+        bookingId,
+        newSlotId,
+        "Patient changed slot in booking screen",
+      );
+    },
+    onSuccess: (updatedBooking) => {
+      haptics.success();
+      setActiveHoldBooking(updatedBooking);
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+    },
+  });
+
   const createHoldMutation = useMutation({
     mutationFn: (slot: AvailabilitySlotDto) => {
       const payload = getBookingHoldPayload(slot.slot_id);
@@ -1293,6 +1332,119 @@ export function BookingScreen({ route, navigation }: Props) {
     doctorSpecialty,
     doctorAvatarUrl,
     createHoldMutation,
+  ]);
+
+  const handleConfirmEditedBooking = useCallback(async () => {
+    if (!selectedSlot) {
+      Toast.show({
+        type: "error",
+        text1: "انتخاب ساعت ویزیت الزامی است",
+        text2: "لطفاً یکی از ساعت‌های فعال پزشک را انتخاب فرمایید.",
+      });
+      return;
+    }
+
+    haptics.selection();
+
+    // Determine recipient details
+    let recName = "خودم";
+    let recRel = "بیمار اصلی";
+    if (selectedRecipientId === "me") {
+      recName = selfPatient?.name || "خودم";
+      recRel = "حساب اصلی";
+    } else {
+      const connectedMatch = connections.find(
+        (c: any) =>
+          c.id === selectedRecipientId ||
+          c.target_person_id === selectedRecipientId,
+      );
+      if (connectedMatch) {
+        recName =
+          connectedMatch.target_person_name ||
+          connectedMatch.alias ||
+          "همراه درمان";
+        recRel = connectedMatch.relationship || "همراه درمان";
+      } else {
+        const localMatch = localProfiles.find(
+          (lp) => lp.id === selectedRecipientId,
+        );
+        if (localMatch) {
+          recName = localMatch.name;
+          recRel = localMatch.relationship;
+        }
+      }
+    }
+
+    const activeDate = upcomingPersianDays.find(
+      (d) => d.dateStr === selectedDateStr,
+    );
+    const solarDateStr = activeDate
+      ? `${activeDate.dayOfWeek} ${toPersianDigits(activeDate.dayNumber)} ${activeDate.monthName}`
+      : "امروز";
+    const timeStr = `ساعت ${toPersianDigits(selectedSlot.display_starts_at || selectedSlot.starts_at.slice(11, 16))}`;
+
+    let targetBooking = activeHoldForThisDoctor;
+
+    // If slot changed from original held slot, reschedule it
+    if (
+      activeHoldForThisDoctor &&
+      selectedSlot.slot_id !== activeHoldForThisDoctor.slot_id
+    ) {
+      try {
+        targetBooking = await rescheduleHoldMutation.mutateAsync({
+          bookingId: activeHoldForThisDoctor.booking_id,
+          newSlotId: selectedSlot.slot_id,
+        });
+      } catch {
+        const payload = getBookingHoldPayload(selectedSlot.slot_id);
+        targetBooking = await createHoldMutation.mutateAsync(selectedSlot);
+      }
+    }
+
+    navigation.navigate(Routes.Consultation.Checkout, {
+      bookingId:
+        targetBooking?.booking_id || activeHoldForThisDoctor?.booking_id,
+      booking: targetBooking || activeHoldForThisDoctor,
+      slot: selectedSlot,
+      slotId: selectedSlot.slot_id,
+      providerUserId: providerUserId,
+      doctorName: doctorName,
+      doctorSpecialty: doctorSpecialty,
+      doctorAvatarUrl: doctorAvatarUrl,
+      recipientName: recName,
+      recipientRelationship: recRel,
+      solarDateString: solarDateStr,
+      timeString: timeStr,
+      locationName: "مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴",
+      basePriceTomans: Math.floor(
+        (selectedSlot.base_price_minor || 3500000) / 10,
+      ),
+      scheduleDiscountTomans: Math.floor(
+        (selectedSlot.discount_amount_minor || 0) / 10,
+      ),
+      proDiscountTomans: isPro ? 35000 : 0,
+      initialHoldExpiresAt:
+        targetBooking?.hold_expires_at ||
+        activeHoldForThisDoctor?.hold_expires_at,
+    });
+  }, [
+    selectedSlot,
+    selectedRecipientId,
+    selfPatient,
+    connections,
+    localProfiles,
+    upcomingPersianDays,
+    selectedDateStr,
+    activeHoldForThisDoctor,
+    rescheduleHoldMutation,
+    createHoldMutation,
+    navigation,
+    providerUserId,
+    doctorName,
+    doctorSpecialty,
+    doctorAvatarUrl,
+    isPro,
+    getBookingHoldPayload,
   ]);
 
   const confirmAndPayWithWalletMutation = useMutation({
@@ -1488,7 +1640,7 @@ export function BookingScreen({ route, navigation }: Props) {
         </Card>
 
         {/* 2. UNIFIED SECTION CARD: باکس رزرو نیمه‌کاره یا انتخاب تاریخ و ساعت ویزیت */}
-        {activeHoldForThisDoctor ? (
+        {activeHoldForThisDoctor && !isEditingHold ? (
           /* INCOMPLETE BOOKING CARD (جایگزین سکشن تقویم برای رزرو موقت فعال کاربر از همین پزشک) */
           <Card variant="default" padding="lg" style={styles.incompleteHoldBox}>
             <View style={styles.incompleteHoldHeader}>
@@ -1522,14 +1674,68 @@ export function BookingScreen({ route, navigation }: Props) {
                 style={styles.incompleteHoldActionButton}
                 textStyle={styles.incompleteHoldActionText}
               />
+              <Button
+                title="ویرایش روز، ساعت یا دریافت‌کننده"
+                variant="outline"
+                size="md"
+                fullWidth
+                leftIcon="Pencil"
+                onPress={handleStartEditingHold}
+                style={styles.incompleteHoldEditButton}
+                textStyle={styles.incompleteHoldEditText}
+              />
             </View>
           </Card>
         ) : (
-          <Card
-            variant="default"
-            padding="lg"
-            style={styles.unifiedDateTimeCard}
-          >
+          <>
+            {activeHoldForThisDoctor && isEditingHold && (
+              <View style={styles.editingHoldNoticeBanner}>
+                <View style={styles.editingHoldNoticeRight}>
+                  <View style={styles.editingHoldIconBox}>
+                    <AppIcon name="CalendarClock" size={18} color="#16A34A" />
+                  </View>
+                  <View style={{ flex: 1, alignItems: "flex-end" }}>
+                    <AppText
+                      variant="bodySm"
+                      weight="bold"
+                      color="primary"
+                      style={{ textAlign: "right" }}
+                    >
+                      در حال ویرایش نوبت رزروشده
+                    </AppText>
+                    <AppText
+                      variant="captionSm"
+                      color="secondary"
+                      style={{ textAlign: "right", marginTop: 2 }}
+                    >
+                      می‌توانید روز، ساعت یا دریافت‌کننده خدمت را تغییر دهید
+                    </AppText>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={handleCancelEditingHold}
+                  hitSlop={8}
+                  style={styles.cancelEditPill}
+                  accessibilityRole="button"
+                  accessibilityLabel="انصراف از ویرایش"
+                >
+                  <AppText
+                    variant="captionSm"
+                    weight="bold"
+                    style={styles.cancelEditText}
+                  >
+                    انصراف
+                  </AppText>
+                </Pressable>
+              </View>
+            )}
+
+            <Card
+              variant="default"
+              padding="lg"
+              style={styles.unifiedDateTimeCard}
+            >
           <View style={styles.dateSectionHeaderRow}>
             <AppText variant="captionSm" weight="bold" color="tertiary" style={{ textTransform: "uppercase" }}>
               {monthHeaderLabel}
@@ -1902,6 +2108,7 @@ export function BookingScreen({ route, navigation }: Props) {
             </>
           )}
         </Card>
+        </>
         )}
 
         {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
@@ -2259,24 +2466,31 @@ export function BookingScreen({ route, navigation }: Props) {
         <View style={styles.bookingActionBlock}>
           <Button
             title={
-              activeHoldForThisDoctor
+              activeHoldForThisDoctor && !isEditingHold
                 ? `تکمیل رزرو و پرداخت نهایی (${incompleteHoldRemainingFormatted})`
-                : !selectedSlot
-                  ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
-                  : "ادامه و تأیید نوبت"
+                : activeHoldForThisDoctor && isEditingHold
+                  ? `ثبت تغییرات و انتقال به پرداخت (${incompleteHoldRemainingFormatted})`
+                  : !selectedSlot
+                    ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
+                    : "ادامه و تأیید نوبت"
             }
             variant="primary"
             size="lg"
             fullWidth
             disabled={
               (!selectedSlot && !activeHoldForThisDoctor) ||
-              createHoldMutation.isPending
+              createHoldMutation.isPending ||
+              rescheduleHoldMutation.isPending
             }
-            loading={createHoldMutation.isPending}
+            loading={
+              createHoldMutation.isPending || rescheduleHoldMutation.isPending
+            }
             onPress={
-              activeHoldForThisDoctor
-                ? handleResumeIncompleteCheckout
-                : handleProceedToCheckout
+              activeHoldForThisDoctor && isEditingHold
+                ? handleConfirmEditedBooking
+                : activeHoldForThisDoctor
+                  ? handleResumeIncompleteCheckout
+                  : handleProceedToCheckout
             }
             style={
               activeHoldForThisDoctor
@@ -2941,6 +3155,7 @@ function makeStyles(theme: AppTheme) {
     },
     incompleteHoldActionsRow: {
       width: "100%",
+      gap: theme.spacing.sm,
     },
     incompleteHoldActionButton: {
       backgroundColor: "#16A34A",
@@ -2952,6 +3167,51 @@ function makeStyles(theme: AppTheme) {
       color: "#FFFFFF",
       fontWeight: "bold",
       fontSize: 15,
+    },
+    incompleteHoldEditButton: {
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.isDark ? "#1E293B" : "#F8FAFC",
+      borderRadius: theme.radius.lg,
+      minHeight: 46,
+    },
+    incompleteHoldEditText: {
+      color: theme.colors.text.primary,
+      fontWeight: "bold",
+      fontSize: 14,
+    },
+    editingHoldNoticeBanner: {
+      backgroundColor: theme.isDark ? "#1E293B" : "#F0FDF4",
+      borderColor: theme.isDark ? "#16A34A" : "#86EFAC",
+      borderWidth: 1,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.md,
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    editingHoldNoticeRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      flex: 1,
+    },
+    editingHoldIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: theme.isDark ? "rgba(22, 163, 74, 0.2)" : "#DCFCE7",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cancelEditPill: {
+      backgroundColor: theme.isDark ? "#334155" : "#E2E8F0",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.radius.md,
+    },
+    cancelEditText: {
+      color: theme.colors.text.secondary,
+      fontSize: 12,
     },
     doctorHeaderCard: {
       backgroundColor: theme.colors.background.surface,
