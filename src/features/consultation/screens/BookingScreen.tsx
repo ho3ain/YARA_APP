@@ -1594,6 +1594,7 @@ export function BookingScreen({ route, navigation }: Props) {
                   activePeriodSlots.map((slot) => {
                     const heldBooking = bookingsList.find(
                       (b) =>
+                        (b.provider_user_id === providerUserId || !b.provider_user_id) &&
                         b.slot_id === slot.slot_id &&
                         b.status === "HELD" &&
                         b.hold_expires_at &&
@@ -1603,6 +1604,7 @@ export function BookingScreen({ route, navigation }: Props) {
 
                     const confirmedBooking = bookingsList.find(
                       (b) =>
+                        (b.provider_user_id === providerUserId || !b.provider_user_id) &&
                         b.slot_id === slot.slot_id &&
                         ["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(b.status),
                     );
