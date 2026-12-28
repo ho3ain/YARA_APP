@@ -26,7 +26,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { haptics } from "@/src/lib/haptics/haptics";
+import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";

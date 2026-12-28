@@ -39,7 +39,7 @@ import { Routes } from "@/src/navigation/routes";
 import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
-import { haptics } from "@/src/lib/haptics/haptics";
+import { haptics } from "@/src/lib/haptics";
 import { celebrate } from "@/src/lib/celebration";
 
 type Props = NativeStackScreenProps<

@@ -25,7 +25,7 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Avatar } from "@/src/components/avatar/Avatar";
 import { toPersianDigits } from "@/src/utils/digits";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { haptics } from "@/src/lib/haptics/haptics";
+import { haptics } from "@/src/lib/haptics";
 import type { BookingDto } from "@/src/lib/api/endpoints/booking";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 

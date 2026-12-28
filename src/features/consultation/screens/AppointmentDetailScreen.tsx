@@ -38,7 +38,7 @@ import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
 import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { haptics } from "@/src/lib/haptics/haptics";
+import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 import { cancelBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
