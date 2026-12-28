@@ -20,12 +20,14 @@
  *    - Advanced Modal filter by Modality (Online / In-Person) and Patient (Self / Care Circle)
  * 5. Quick Re-Booking (رزرو مجدد):
  *    - One-tap re-booking from past/cancelled visits directly into Doctor's Booking Screen
- * 6. Empty State with Direct Booking CTA:
- *    - Fully centered, transparent background (no card frame), polite contextual Persian messages,
- *      and prominent «رزرو نوبت پزشک» button navigating to CareMatching wizard.
- * 7. Distinct Cancellation Reasons:
- *    - Clear visual distinction between «انقضای مهلت پرداخت (رزرو اولیه بدون پرداخت)»،
- *      «پرداخت ناموفق (خطای تراکنش)»، «لغو شده توسط شما» و «لغو شده توسط پزشک».
+ * 6. Empty State:
+ *    - Fully centered vertically in the viewport, transparent background (no card frame),
+ *      no subtitle, single clean title and prominent «رزرو نوبت پزشک» button.
+ * 7. Distinct Cancellation Reasons & Details:
+ *    - Clean scheduled date and time displayed on every card.
+ *    - Short informative status phrases without icons (e.g. «رزرو اولیه • عدم پرداخت در مهلت»،
+ *      «خطای درگاه بانکی • کسر نشدن وجه»، «لغو توسط شما • استرداد به کیف پول»).
+ *    - Refined, modern pill status badges for all cancellation types.
  */
 
 import React, { useState, useMemo, useCallback } from "react";
@@ -104,7 +106,6 @@ interface EnrichedAppointment {
   status: BookingDto["status"];
   isPrepared: boolean;
   cancellationType: CancellationReasonType;
-  cancellationNote?: string;
 }
 
 const WEEKDAYS = [
@@ -176,7 +177,6 @@ export function AppointmentManagementHubScreen() {
 
   // Enrich bookings with realistic demo fallbacks if empty or real data
   const enrichedList: EnrichedAppointment[] = useMemo(() => {
-    // If real bookings exist from backend, map them
     if (rawBookings.length > 0) {
       return rawBookings.map((b, idx) => {
         const isOnline =
@@ -219,29 +219,21 @@ export function AppointmentManagementHubScreen() {
         const paymentReference = (b.pricing_snapshot?.payment_reference as string) || b.booking_number || "۸۴۹۳۸۲۷۱";
         const paymentMethod = (b.pricing_snapshot?.payment_method as string) || "wallet";
 
-        // Determine specific cancellation/expiration type
         let cancellationType: CancellationReasonType = "NONE";
-        let cancellationNote = "";
-
         if (b.status === "EXPIRED" || b.pricing_snapshot?.cancellation_type === "UNPAID_EXPIRED") {
           cancellationType = "UNPAID_EXPIRED";
-          cancellationNote = "رزرو اولیه انجام شد اما پرداخت در مهلت قانونی تکمیل نگردید.";
         } else if (
           b.pricing_snapshot?.cancellation_type === "PAYMENT_FAILED" ||
           b.pricing_snapshot?.payment_status === "FAILED"
         ) {
           cancellationType = "PAYMENT_FAILED";
-          cancellationNote = "تراکنش بانکی ناموفق بود و مبلغی از حساب کسر نشد.";
         } else if (b.status === "NO_SHOW") {
           cancellationType = "NO_SHOW";
-          cancellationNote = "عدم مراجعه در زمان تعیین‌شده ثبت گردید.";
         } else if (b.status === "CANCELLED") {
           if (b.pricing_snapshot?.cancelled_by === "provider") {
             cancellationType = "CANCELLED_BY_DOCTOR";
-            cancellationNote = "نوبت توسط پزشک لغو و مبلغ ۱۰۰٪ به کیف پول مسترد شد.";
           } else {
             cancellationType = "CANCELLED_BY_PATIENT";
-            cancellationNote = "نوبت توسط شما لغو و مبلغ به کیف پول سلامت بازگردانده شد.";
           }
         }
 
@@ -270,7 +262,6 @@ export function AppointmentManagementHubScreen() {
           status: b.status,
           isPrepared: true,
           cancellationType,
-          cancellationNote,
         };
       });
     }
@@ -436,7 +427,6 @@ export function AppointmentManagementHubScreen() {
         status: "EXPIRED",
         isPrepared: false,
         cancellationType: "UNPAID_EXPIRED",
-        cancellationNote: "رزرو اولیه انجام شد اما پرداخت در مهلت قانونی تکمیل نگردید.",
       },
       // 2. Cancelled: Failed payment transaction (پرداخت ناموفق بانکی)
       {
@@ -466,7 +456,6 @@ export function AppointmentManagementHubScreen() {
         status: "CANCELLED",
         isPrepared: false,
         cancellationType: "PAYMENT_FAILED",
-        cancellationNote: "تراکنش بانکی ناموفق بود و مبلغی از حساب شما کسر نگردید.",
       },
       // 3. Cancelled: Patient cancelled (لغوشده توسط بیمار)
       {
@@ -496,7 +485,6 @@ export function AppointmentManagementHubScreen() {
         status: "CANCELLED",
         isPrepared: true,
         cancellationType: "CANCELLED_BY_PATIENT",
-        cancellationNote: "۱۰۰٪ مبلغ نوبت بلافاصله به کیف پول سلامت شما بازگردانده شد.",
       },
     ];
   }, [rawBookings]);
@@ -611,11 +599,9 @@ export function AppointmentManagementHubScreen() {
         const dateMatch = isSameJalaliDate(j, selectedCalendarDate);
         if (!dateMatch) return false;
 
-        // Modality filter in calendar view
         if (selectedModalityFilter === "online" && !item.isOnline) return false;
         if (selectedModalityFilter === "in_person" && item.isOnline) return false;
 
-        // Search query in calendar view
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase().trim();
           const matchesDoc = item.doctorName.toLowerCase().includes(q);
@@ -765,44 +751,24 @@ export function AppointmentManagementHubScreen() {
 
   const isViewingCurrentMonth = calendarYear === todayJalali.year && calendarMonth === todayJalali.month;
 
-  // Empty state copy resolver
-  const getEmptyStateDetails = () => {
+  // Empty state title resolver (No subtitle, single clean title)
+  const emptyTitle = useMemo(() => {
     if (searchQuery.trim() || isFilterActive) {
-      return {
-        title: "نتیجه‌ای یافت نشد",
-        desc: "هیچ نوبتی با عبارت جستجو یا فیلترهای انتخابی شما مطابقت ندارد.",
-      };
+      return "نتیجه‌ای یافت نشد";
     }
     switch (activeTab) {
       case "upcoming":
-        return {
-          title: "نوبت پیش‌رویی ندارید",
-          desc: "در حال حاضر هیچ نوبت فعال یا برنامه‌ریزی‌شده‌ای ثبت نشده است.",
-        };
+        return "نوبت پیش‌رویی ندارید";
       case "pending":
-        return {
-          title: "نوبتی در انتظار اقدام ندارید",
-          desc: "در حال حاضر نوبت معلق یا نیازمند پرداختی برای شما وجود ندارد.",
-        };
+        return "نوبتی در انتظار اقدام ندارید";
       case "completed":
-        return {
-          title: "سابقه‌ای ثبت نشده است",
-          desc: "تاریخچه نوبت‌ها و مشاوره‌های پایان‌یافته شما در اینجا قرار می‌گیرد.",
-        };
+        return "نوبت انجام‌شده‌ای یافت نشد";
       case "cancelled":
-        return {
-          title: "نوبت لغوشده‌ای وجود ندارد",
-          desc: "سوابق نوبت‌های منقضی‌شده، پرداخت‌های ناموفق یا لغوشده در اینجا نمایش داده می‌شود.",
-        };
+        return "نوبت لغوشده‌ای وجود ندارد";
       default:
-        return {
-          title: "موردی یافت نشد",
-          desc: "نوبتی در این بخش وجود ندارد.",
-        };
+        return "نوبتی در این بخش وجود ندارد";
     }
-  };
-
-  const emptyInfo = getEmptyStateDetails();
+  }, [activeTab, searchQuery, isFilterActive]);
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom"]}>
@@ -934,13 +900,16 @@ export function AppointmentManagementHubScreen() {
               >
                 <View style={styles.tabLabelGroup}>
                   <AppText
-                    variant="labelMd"
+                    variant="captionSm"
                     weight={isActive ? "bold" : "medium"}
+                    numberOfLines={1}
                     style={[
                       styles.tabLabelText,
-                      isActive
-                        ? { color: theme.colors.action.primary }
-                        : { color: theme.colors.text.secondary },
+                      {
+                        color: isActive
+                          ? theme.colors.action.primary
+                          : theme.colors.text.secondary,
+                      },
                     ]}
                   >
                     {tab.label}
@@ -951,7 +920,7 @@ export function AppointmentManagementHubScreen() {
                         variant="captionSm"
                         weight="bold"
                         style={{
-                          fontSize: 11,
+                          fontSize: 10,
                           color: isActive
                             ? theme.colors.action.primaryDark
                             : theme.colors.text.secondary,
@@ -967,30 +936,16 @@ export function AppointmentManagementHubScreen() {
           })}
         </View>
 
-        {/* ── 4. Main Scrollable Content ── */}
-        <ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={[
-            styles.scrollContent,
-            tabFilteredList.length === 0 && viewMode === "list" && styles.scrollContentEmptyCenter,
-          ]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => {
-                haptics.selection();
-                refetch();
-              }}
-              colors={[theme.colors.action.primary]}
-              tintColor={theme.colors.action.primary}
-            />
-          }
-        >
-          {viewMode === "calendar" ? (
-            /* ══════════════════════════════════════════════════════════
-               CALENDAR VIEW MODE (Care Calendar Styled)
-               ══════════════════════════════════════════════════════════ */
+        {/* ── 4. Main Content Area ── */}
+        {viewMode === "calendar" ? (
+          /* ══════════════════════════════════════════════════════════
+             CALENDAR VIEW MODE (Care Calendar Styled)
+             ══════════════════════════════════════════════════════════ */
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.calendarContainer}>
               <View style={styles.calendarCard}>
                 {/* Month & Year Navigation Header */}
@@ -1158,16 +1113,13 @@ export function AppointmentManagementHubScreen() {
                     <AppText variant="bodyMd" weight="bold" color="primary" align="center">
                       برای این تاریخ نوبتی ثبت نشده است
                     </AppText>
-                    <AppText variant="captionSm" color="secondary" align="center">
-                      می‌توانید برای این تاریخ یا سایر روزها نوبت جدید رزرو کنید.
-                    </AppText>
                     <Button
                       title="رزرو نوبت پزشک"
                       variant="primary"
                       size="sm"
                       rightIcon="CalendarPlus"
                       onPress={handleGoToBookingWizard}
-                      style={{ marginTop: 8 }}
+                      style={{ marginTop: 4, minWidth: 160 }}
                     />
                   </View>
                 ) : (
@@ -1187,206 +1139,212 @@ export function AppointmentManagementHubScreen() {
                 )}
               </View>
             </View>
-          ) : (
-            /* ══════════════════════════════════════════════════════════
-               LIST / TIMELINE VIEW MODE (Empty state centered with CTA)
-               ══════════════════════════════════════════════════════════ */
-            <>
-              {/* ── Featured "Next Appointment" Hero Card (only when upcoming tab has items) ── */}
-              {nextUpcomingHero && (
-                <View style={styles.heroSection}>
-                  <View style={styles.heroSectionHeader}>
-                    <Pressable hitSlop={8} onPress={() => handleOpenDetail(nextUpcomingHero)}>
-                      <AppIcon name="MoreVertical" size={18} color={theme.colors.text.tertiary} />
-                    </Pressable>
-                    <AppText variant="labelLg" weight="bold" color="primary">
-                      نوبت بعدی شما
-                    </AppText>
-                  </View>
-
-                  <Card variant="default" padding="lg" style={styles.nextAppointmentCard}>
-                    {/* Top Row: Doctor & Service details */}
-                    <View style={styles.heroTopRow}>
-                      <View style={styles.heroCalendarBox}>
-                        <AppIcon
-                          name={nextUpcomingHero.isOnline ? "Video" : "CalendarCheck"}
-                          size={24}
-                          color={theme.colors.action.primaryDark}
-                          strokeWidth={2.2}
-                        />
-                      </View>
-
-                      <View style={styles.heroDoctorCol}>
-                        <View style={styles.heroDoctorNameRow}>
-                          <AppText variant="bodyLg" weight="bold" color="primary">
-                            {nextUpcomingHero.doctorName}
-                          </AppText>
-                          <View style={styles.verifiedBadge}>
-                            <AppIcon name="Check" size={10} color="#FFFFFF" strokeWidth={2.8} />
-                          </View>
-                        </View>
-                        <AppText variant="captionSm" color="secondary">
-                          {nextUpcomingHero.doctorSpecialty} • {nextUpcomingHero.serviceTitle}
-                        </AppText>
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{ color: theme.colors.action.primaryDark, marginTop: 3 }}
-                        >
-                          {nextUpcomingHero.dateLabel} • ساعت {nextUpcomingHero.timeLabel}
-                        </AppText>
-                      </View>
-                    </View>
-
-                    {/* Status & Readiness Badges */}
-                    <View style={styles.heroBadgesRow}>
-                      <View style={styles.statusPillConfirmed}>
-                        <AppIcon name="ShieldCheck" size={12} color={theme.colors.status.successText} />
-                        <AppText
-                          variant="captionSm"
-                          weight="bold"
-                          style={{ color: theme.colors.status.successText }}
-                        >
-                          تأیید شده
-                        </AppText>
-                      </View>
-                      <View style={styles.statusPillPrepared}>
-                        <AppIcon name="Sparkles" size={12} color={theme.colors.action.primaryDark} />
-                        <AppText
-                          variant="captionSm"
-                          weight="medium"
-                          style={{ color: theme.colors.action.primaryDark }}
-                        >
-                          اطلاعات تکمیل شده
-                        </AppText>
-                      </View>
-                    </View>
-
-                    {/* Main CTA Action Buttons (Call / Room & Details) */}
-                    <View style={styles.heroActionButtonsRow}>
-                      <Pressable
-                        onPress={() => handleOpenDetail(nextUpcomingHero)}
-                        style={({ pressed }) => [
-                          styles.heroCallBtn,
-                          pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel="ورود به ویزیت یا نقشه"
-                      >
-                        <AppIcon
-                          name={nextUpcomingHero.isOnline ? "Video" : "MapPin"}
-                          size={16}
-                          color="#FFFFFF"
-                        />
-                        <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
-                          {nextUpcomingHero.isOnline ? "ورود به اتاق ویزیت آنلاین" : "مسیریابی مطب"}
-                        </AppText>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => handleOpenDetail(nextUpcomingHero)}
-                        style={({ pressed }) => [
-                          styles.heroChatBtn,
-                          pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel="مشاهده جزئیات نوبت"
-                      >
-                        <AppIcon name="FileText" size={16} color={theme.colors.action.primaryDark} />
-                        <AppText
-                          variant="bodySm"
-                          weight="bold"
-                          style={{ color: theme.colors.action.primaryDark }}
-                        >
-                          جزئیات نوبت
-                        </AppText>
-                      </Pressable>
-                    </View>
-
-                    {/* Quick Micro Actions Strip */}
-                    <View style={styles.heroMicroActionsStrip}>
-                      <Pressable
-                        onPress={() => handleExportCalendar(nextUpcomingHero)}
-                        style={styles.heroMicroBtn}
-                      >
-                        <AppIcon name="CalendarPlus" size={13} color={theme.colors.text.secondary} />
-                        <AppText variant="captionSm" color="secondary">
-                          تقویم
-                        </AppText>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => handleShareAppointment(nextUpcomingHero)}
-                        style={styles.heroMicroBtn}
-                      >
-                        <AppIcon name="Share2" size={13} color={theme.colors.text.secondary} />
-                        <AppText variant="captionSm" color="secondary">
-                          اشتراک رسید
-                        </AppText>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() => setCancelTargetBooking(nextUpcomingHero)}
-                        style={styles.heroMicroBtn}
-                      >
-                        <AppIcon name="Settings" size={13} color={theme.colors.text.secondary} />
-                        <AppText variant="captionSm" color="secondary">
-                          مدیریت / لغو
-                        </AppText>
-                      </Pressable>
-                    </View>
-                  </Card>
+          </ScrollView>
+        ) : tabFilteredList.length === 0 ? (
+          /* ══════════════════════════════════════════════════════════
+             CENTERED EMPTY STATE (No Card Box, Strictly Centered, No Subtitle)
+             ══════════════════════════════════════════════════════════ */
+          <View style={styles.emptyScreenCenter}>
+            <View style={styles.emptyIconCircleLarge}>
+              <AppIcon name="CalendarX" size={38} color={theme.colors.text.tertiary} />
+            </View>
+            <AppText variant="headingSm" weight="bold" color="primary" align="center">
+              {emptyTitle}
+            </AppText>
+            <Button
+              title="رزرو نوبت پزشک"
+              variant="primary"
+              size="md"
+              rightIcon="CalendarPlus"
+              onPress={handleGoToBookingWizard}
+              style={styles.emptyBookingBtn}
+            />
+          </View>
+        ) : (
+          /* ══════════════════════════════════════════════════════════
+             LIST / TIMELINE VIEW MODE (Populated)
+             ══════════════════════════════════════════════════════════ */
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={() => {
+                  haptics.selection();
+                  refetch();
+                }}
+                colors={[theme.colors.action.primary]}
+                tintColor={theme.colors.action.primary}
+              />
+            }
+          >
+            {/* ── Featured "Next Appointment" Hero Card (only when upcoming tab has items) ── */}
+            {nextUpcomingHero && (
+              <View style={styles.heroSection}>
+                <View style={styles.heroSectionHeader}>
+                  <Pressable hitSlop={8} onPress={() => handleOpenDetail(nextUpcomingHero)}>
+                    <AppIcon name="MoreVertical" size={18} color={theme.colors.text.tertiary} />
+                  </Pressable>
+                  <AppText variant="labelLg" weight="bold" color="primary">
+                    نوبت بعدی شما
+                  </AppText>
                 </View>
-              )}
 
-              {/* ── Timeline Grouped List Section (All section labels removed per request) ── */}
-              <View style={styles.timelineListSection}>
-                {tabFilteredList.length === 0 ? (
-                  /* Clean Transparent Centered Empty State with Booking CTA */
-                  <View style={styles.emptyStateContainerTransparent}>
-                    <View style={styles.emptyIconCircleLarge}>
-                      <AppIcon name="CalendarX" size={36} color={theme.colors.text.tertiary} />
+                <Card variant="default" padding="lg" style={styles.nextAppointmentCard}>
+                  {/* Top Row: Doctor & Service details */}
+                  <View style={styles.heroTopRow}>
+                    <View style={styles.heroCalendarBox}>
+                      <AppIcon
+                        name={nextUpcomingHero.isOnline ? "Video" : "CalendarCheck"}
+                        size={24}
+                        color={theme.colors.action.primaryDark}
+                        strokeWidth={2.2}
+                      />
                     </View>
-                    <AppText variant="headingSm" weight="bold" color="primary" align="center">
-                      {emptyInfo.title}
-                    </AppText>
-                    <AppText
-                      variant="captionMd"
-                      color="secondary"
-                      align="center"
-                      style={styles.emptyDescriptionText}
-                    >
-                      {emptyInfo.desc}
-                    </AppText>
 
-                    <Button
-                      title="رزرو نوبت پزشک"
-                      variant="primary"
-                      size="md"
-                      rightIcon="CalendarPlus"
-                      onPress={handleGoToBookingWizard}
-                      style={styles.emptyBookingBtn}
-                    />
+                    <View style={styles.heroDoctorCol}>
+                      <View style={styles.heroDoctorNameRow}>
+                        <AppText variant="bodyLg" weight="bold" color="primary">
+                          {nextUpcomingHero.doctorName}
+                        </AppText>
+                        <View style={styles.verifiedBadge}>
+                          <AppIcon name="Check" size={10} color="#FFFFFF" strokeWidth={2.8} />
+                        </View>
+                      </View>
+                      <AppText variant="captionSm" color="secondary">
+                        {nextUpcomingHero.doctorSpecialty} • {nextUpcomingHero.serviceTitle}
+                      </AppText>
+                      <AppText
+                        variant="captionSm"
+                        weight="bold"
+                        style={{ color: theme.colors.action.primaryDark, marginTop: 3 }}
+                      >
+                        {nextUpcomingHero.dateLabel} • ساعت {nextUpcomingHero.timeLabel}
+                      </AppText>
+                    </View>
                   </View>
-                ) : (
-                  listItemsToRender.map((item) => (
-                    <AppointmentTimelineCard
-                      key={item.bookingId}
-                      item={item}
-                      theme={theme}
-                      styles={styles}
-                      onPress={() => handleOpenDetail(item)}
-                      onRebook={() => handleRebookDoctor(item)}
-                      onCancel={() => setCancelTargetBooking(item)}
-                      onCalendar={() => handleExportCalendar(item)}
-                      onShare={() => handleShareAppointment(item)}
-                    />
-                  ))
-                )}
+
+                  {/* Status & Readiness Badges */}
+                  <View style={styles.heroBadgesRow}>
+                    <View style={styles.statusPillConfirmed}>
+                      <AppIcon name="ShieldCheck" size={12} color={theme.colors.status.successText} />
+                      <AppText
+                        variant="captionSm"
+                        weight="bold"
+                        style={{ color: theme.colors.status.successText }}
+                      >
+                        تأیید شده
+                      </AppText>
+                    </View>
+                    <View style={styles.statusPillPrepared}>
+                      <AppIcon name="Sparkles" size={12} color={theme.colors.action.primaryDark} />
+                      <AppText
+                        variant="captionSm"
+                        weight="medium"
+                        style={{ color: theme.colors.action.primaryDark }}
+                      >
+                        اطلاعات تکمیل شده
+                      </AppText>
+                    </View>
+                  </View>
+
+                  {/* Main CTA Action Buttons (Call / Room & Details) */}
+                  <View style={styles.heroActionButtonsRow}>
+                    <Pressable
+                      onPress={() => handleOpenDetail(nextUpcomingHero)}
+                      style={({ pressed }) => [
+                        styles.heroCallBtn,
+                        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="ورود به ویزیت یا نقشه"
+                    >
+                      <AppIcon
+                        name={nextUpcomingHero.isOnline ? "Video" : "MapPin"}
+                        size={16}
+                        color="#FFFFFF"
+                      />
+                      <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
+                        {nextUpcomingHero.isOnline ? "ورود به اتاق ویزیت آنلاین" : "مسیریابی مطب"}
+                      </AppText>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleOpenDetail(nextUpcomingHero)}
+                      style={({ pressed }) => [
+                        styles.heroChatBtn,
+                        pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="مشاهده جزئیات نوبت"
+                    >
+                      <AppIcon name="FileText" size={16} color={theme.colors.action.primaryDark} />
+                      <AppText
+                        variant="bodySm"
+                        weight="bold"
+                        style={{ color: theme.colors.action.primaryDark }}
+                      >
+                        جزئیات نوبت
+                      </AppText>
+                    </Pressable>
+                  </View>
+
+                  {/* Quick Micro Actions Strip */}
+                  <View style={styles.heroMicroActionsStrip}>
+                    <Pressable
+                      onPress={() => handleExportCalendar(nextUpcomingHero)}
+                      style={styles.heroMicroBtn}
+                    >
+                      <AppIcon name="CalendarPlus" size={13} color={theme.colors.text.secondary} />
+                      <AppText variant="captionSm" color="secondary">
+                        تقویم
+                      </AppText>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => handleShareAppointment(nextUpcomingHero)}
+                      style={styles.heroMicroBtn}
+                    >
+                      <AppIcon name="Share2" size={13} color={theme.colors.text.secondary} />
+                      <AppText variant="captionSm" color="secondary">
+                        اشتراک رسید
+                      </AppText>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => setCancelTargetBooking(nextUpcomingHero)}
+                      style={styles.heroMicroBtn}
+                    >
+                      <AppIcon name="Settings" size={13} color={theme.colors.text.secondary} />
+                      <AppText variant="captionSm" color="secondary">
+                        مدیریت / لغو
+                      </AppText>
+                    </Pressable>
+                  </View>
+                </Card>
               </View>
-            </>
-          )}
-        </ScrollView>
+            )}
+
+            {/* ── Timeline Grouped List Section (Zero labels above list) ── */}
+            <View style={styles.timelineListSection}>
+              {listItemsToRender.map((item) => (
+                <AppointmentTimelineCard
+                  key={item.bookingId}
+                  item={item}
+                  theme={theme}
+                  styles={styles}
+                  onPress={() => handleOpenDetail(item)}
+                  onRebook={() => handleRebookDoctor(item)}
+                  onCancel={() => setCancelTargetBooking(item)}
+                  onCalendar={() => handleExportCalendar(item)}
+                  onShare={() => handleShareAppointment(item)}
+                />
+              ))}
+            </View>
+          </ScrollView>
+        )}
 
         {/* ── 5. Advanced Filter Modal Sheet ── */}
         <Modal
@@ -1602,6 +1560,7 @@ function AppointmentTimelineCard({
       return {
         label: "انجام‌شده",
         bg: theme.colors.status.successSoft,
+        border: theme.colors.status.successSoft,
         fg: theme.colors.status.successText,
       };
     }
@@ -1609,14 +1568,16 @@ function AppointmentTimelineCard({
       return {
         label: "در انتظار پرداخت",
         bg: theme.colors.status.warningSoft,
+        border: theme.colors.status.warningSoft,
         fg: theme.colors.status.warningText,
       };
     }
     if (item.status === "CANCELLED" || item.status === "EXPIRED" || item.status === "NO_SHOW") {
       if (item.cancellationType === "UNPAID_EXPIRED") {
         return {
-          label: "انقضای مهلت پرداخت",
+          label: "انقضای مهلت",
           bg: theme.colors.background.tinted,
+          border: theme.colors.border.secondary,
           fg: theme.colors.text.secondary,
         };
       }
@@ -1624,6 +1585,7 @@ function AppointmentTimelineCard({
         return {
           label: "پرداخت ناموفق",
           bg: theme.colors.status.errorSoft,
+          border: "rgba(239, 68, 68, 0.2)",
           fg: theme.colors.status.errorText,
         };
       }
@@ -1631,6 +1593,7 @@ function AppointmentTimelineCard({
         return {
           label: "لغو توسط پزشک",
           bg: theme.colors.status.warningSoft,
+          border: "rgba(245, 158, 11, 0.2)",
           fg: theme.colors.status.warningText,
         };
       }
@@ -1638,23 +1601,44 @@ function AppointmentTimelineCard({
         return {
           label: "عدم مراجعه",
           bg: theme.colors.background.tinted,
+          border: theme.colors.border.secondary,
           fg: theme.colors.text.tertiary,
         };
       }
       return {
-        label: "لغوشده توسط شما",
+        label: "لغو توسط شما",
         bg: theme.colors.status.errorSoft,
+        border: "rgba(239, 68, 68, 0.2)",
         fg: theme.colors.status.errorText,
       };
     }
     return {
       label: "تأییدشده",
       bg: theme.colors.action.primarySoft,
+      border: "rgba(23, 74, 70, 0.15)",
       fg: theme.colors.action.primaryDark,
     };
   };
 
+  const getCancellationShortPhrase = (type: CancellationReasonType) => {
+    switch (type) {
+      case "UNPAID_EXPIRED":
+        return "رزرو اولیه • عدم پرداخت در مهلت";
+      case "PAYMENT_FAILED":
+        return "خطای درگاه بانکی • کسر نشدن وجه";
+      case "CANCELLED_BY_PATIENT":
+        return "لغو توسط شما • استرداد به کیف پول";
+      case "CANCELLED_BY_DOCTOR":
+        return "لغو توسط پزشک • استرداد کامل وجه";
+      case "NO_SHOW":
+        return "عدم مراجعه به مطب";
+      default:
+        return null;
+    }
+  };
+
   const badgeConfig = getBadgeConfig();
+  const cancellationPhrase = getCancellationShortPhrase(item.cancellationType);
 
   return (
     <Pressable
@@ -1685,7 +1669,15 @@ function AppointmentTimelineCard({
             <AppText variant="bodyMd" weight="bold" color="primary">
               {item.doctorName}
             </AppText>
-            <View style={[styles.cardStatusBadge, { backgroundColor: badgeConfig.bg }]}>
+            <View
+              style={[
+                styles.cardStatusBadge,
+                {
+                  backgroundColor: badgeConfig.bg,
+                  borderColor: badgeConfig.border,
+                },
+              ]}
+            >
               <AppText
                 variant="captionSm"
                 weight="bold"
@@ -1703,26 +1695,29 @@ function AppointmentTimelineCard({
             {item.doctorSpecialty} • {item.serviceTitle}
           </AppText>
 
-          {item.cancellationNote ? (
+          {/* Scheduled Date, Time & Patient */}
+          <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
+            {item.dateLabel} • ساعت {item.timeLabel} • {item.patientName}
+          </AppText>
+
+          {/* Short clean status phrase (without icon) */}
+          {cancellationPhrase ? (
             <AppText
               variant="captionSm"
-              color="tertiary"
-              numberOfLines={1}
+              weight="medium"
               style={{
                 marginTop: 2,
                 color:
                   item.cancellationType === "PAYMENT_FAILED"
                     ? theme.colors.status.errorText
-                    : theme.colors.text.tertiary,
+                    : item.cancellationType === "UNPAID_EXPIRED"
+                      ? theme.colors.text.secondary
+                      : theme.colors.text.tertiary,
               }}
             >
-              {item.cancellationNote}
+              {cancellationPhrase}
             </AppText>
-          ) : (
-            <AppText variant="captionSm" color="tertiary" style={{ marginTop: 2 }}>
-              {item.dateLabel} • {item.patientName}
-            </AppText>
-          )}
+          ) : null}
         </View>
 
         {/* Left Action Icon / Chevron */}
@@ -1896,7 +1891,7 @@ function createStyles(theme: AppTheme) {
     tabBar: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.surface,
@@ -1905,8 +1900,8 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: theme.spacing.md,
-      borderBottomWidth: 2.5,
+      paddingVertical: 12,
+      borderBottomWidth: 2,
       borderBottomColor: "transparent",
     },
     tabItemActive: {
@@ -1915,17 +1910,21 @@ function createStyles(theme: AppTheme) {
     tabLabelGroup: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
+      justifyContent: "center",
+      gap: 3,
     },
     tabLabelText: {
-      fontSize: 13,
+      fontSize: 12,
       lineHeight: 18,
     },
     tabCountBadge: {
       backgroundColor: theme.colors.background.tinted,
-      paddingHorizontal: 6,
+      paddingHorizontal: 5,
       paddingVertical: 1,
       borderRadius: theme.radius.pill,
+      minWidth: 16,
+      alignItems: "center",
+      justifyContent: "center",
     },
     tabCountBadgeActive: {
       backgroundColor: theme.colors.action.primarySoft,
@@ -1940,9 +1939,28 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.lg,
       paddingBottom: 40,
     },
-    scrollContentEmptyCenter: {
-      flexGrow: 1,
+
+    /* Centered Empty Screen */
+    emptyScreenCenter: {
+      flex: 1,
+      alignItems: "center",
       justifyContent: "center",
+      paddingHorizontal: theme.spacing.xl,
+      gap: theme.spacing.md,
+      backgroundColor: "transparent",
+    },
+    emptyIconCircleLarge: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      backgroundColor: theme.colors.background.tinted,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 2,
+    },
+    emptyBookingBtn: {
+      marginTop: theme.spacing.xs,
+      minWidth: 180,
     },
 
     /* Next Appointment Hero Card */
@@ -2099,9 +2117,10 @@ function createStyles(theme: AppTheme) {
       width: "100%",
     },
     cardStatusBadge: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2.5,
+      borderRadius: theme.radius.sm,
+      borderWidth: 1,
     },
     cardChevronBox: {
       paddingLeft: 2,
@@ -2283,15 +2302,6 @@ function createStyles(theme: AppTheme) {
       backgroundColor: "transparent",
     },
 
-    /* Clean Transparent Centered Empty State */
-    emptyStateContainerTransparent: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: theme.spacing.xxl,
-      paddingHorizontal: theme.spacing.lg,
-      backgroundColor: "transparent",
-      gap: theme.spacing.sm,
-    },
     emptyIconCircle: {
       width: 56,
       height: 56,
@@ -2300,24 +2310,6 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       marginBottom: theme.spacing.xs,
-    },
-    emptyIconCircleLarge: {
-      width: 68,
-      height: 68,
-      borderRadius: 34,
-      backgroundColor: theme.colors.background.tinted,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: theme.spacing.sm,
-    },
-    emptyDescriptionText: {
-      lineHeight: 20,
-      maxWidth: 280,
-      marginTop: 2,
-    },
-    emptyBookingBtn: {
-      marginTop: theme.spacing.md,
-      minWidth: 170,
     },
 
     /* Modal Backdrop & Sheets */

@@ -49,10 +49,10 @@ test("Appointment Management Hub Screen (Full Implementation & Design Match)", (
   assert.ok(!code.includes("#7C3AED"), "Must not have hardcoded #7C3AED purple color");
   assert.ok(!code.includes("#EEF2FF"), "Must not have hardcoded #EEF2FF purple color");
 
-  // 7. Empty State with Doctor Booking Wizard CTA & Centered Transparent View
+  // 7. Empty State with Doctor Booking Wizard CTA & Centered Transparent View (No Subtitle)
   assert.ok(code.includes("handleGoToBookingWizard"), "Must have doctor booking wizard CTA handler");
   assert.ok(code.includes("Routes.Consultation.CareMatching"), "Empty state button must navigate to CareMatching wizard");
-  assert.ok(code.includes("emptyStateContainerTransparent"), "Empty state must be transparent without card frame");
+  assert.ok(code.includes("emptyScreenCenter"), "Empty state must be centered vertically on screen without card frame");
 
   // 8. Removal of list section titles across all tabs
   assert.ok(!code.includes("سایر نوبت‌های پیش‌رو"), "Must not show 'سایر نوبت‌های پیش‌رو' section label");
@@ -63,8 +63,10 @@ test("Appointment Management Hub Screen (Full Implementation & Design Match)", (
   // 9. Distinct Badges & Reasons for Cancelled/Expired/Failed Appointments
   assert.ok(code.includes("UNPAID_EXPIRED"), "Must distinguish unpaid reservation expiry");
   assert.ok(code.includes("PAYMENT_FAILED"), "Must distinguish failed payment transactions");
-  assert.ok(code.includes("انقضای مهلت پرداخت"), "Must show 'انقضای مهلت پرداخت' for unpaid holds");
+  assert.ok(code.includes("انقضای مهلت"), "Must show 'انقضای مهلت' badge for unpaid holds");
   assert.ok(code.includes("پرداخت ناموفق"), "Must show 'پرداخت ناموفق' badge for failed payments");
+  assert.ok(code.includes("رزرو اولیه • عدم پرداخت در مهلت"), "Must show short clean phrase for unpaid expired appointments");
+  assert.ok(code.includes("خطای درگاه بانکی • کسر نشدن وجه"), "Must show short clean phrase for failed payment appointments");
 });
 
 test("Profile Hub: 'نوبت‌های من' & 'پرونده سلامت من' in 'مدیریت شخصی' placed below 'مراقبت از عزیزان'", () => {
