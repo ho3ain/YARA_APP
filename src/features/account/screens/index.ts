@@ -6,3 +6,5 @@ export { EditCaregiverProfileScreen } from "./EditCaregiverProfileScreen";
 export { ProfileHomeScreen } from "./ProfileHomeScreen";
 export { FollowedItemsScreen } from "./FollowedItemsScreen";
 export { AccountDetailsScreen } from "./AccountDetailsScreen";
+export { AppointmentManagementHubScreen } from "./AppointmentManagementHubScreen";
+export { MedicalRecordsAndDocumentsScreen } from "./MedicalRecordsAndDocumentsScreen";

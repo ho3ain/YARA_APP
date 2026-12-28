@@ -254,6 +254,8 @@ export const Routes = {
     EditCaregiver: "Account.EditCaregiver",
     Home: "Account.Home",
     Followed: "Account.Followed",
+    AppointmentsHub: "Account.AppointmentsHub",
+    MedicalRecordsHub: "Account.MedicalRecordsHub",
     /** Read-only account facts + the quiet exits (care network, logout). */
     Details: "Account.Details",
     Settings: "Account.Settings",

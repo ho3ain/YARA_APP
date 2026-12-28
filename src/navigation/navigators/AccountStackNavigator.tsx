@@ -31,11 +31,13 @@ import {
 } from "@/src/features/settings";
 import {
   AccountDetailsScreen,
+  AppointmentManagementHubScreen,
   CreateCaregiverProfileScreen,
   CreatePatientProfileScreen,
   EditCaregiverProfileScreen,
   EditPatientProfileScreen,
   FollowedItemsScreen,
+  MedicalRecordsAndDocumentsScreen,
   OnboardingScreen,
   ProfileHomeScreen,
 } from "@/src/features/account/screens";
@@ -82,6 +84,14 @@ export function AccountStackNavigator() {
       <Stack.Screen
         name={Routes.Account.Followed}
         component={FollowedItemsScreen}
+      />
+      <Stack.Screen
+        name={Routes.Account.AppointmentsHub}
+        component={AppointmentManagementHubScreen}
+      />
+      <Stack.Screen
+        name={Routes.Account.MedicalRecordsHub}
+        component={MedicalRecordsAndDocumentsScreen}
       />
       <Stack.Screen
         name={Routes.Account.Details}

@@ -331,6 +331,8 @@ export type AccountStackParamList = {
   /** The Profile hub — identity, progress, settings, Pro. */
   [Routes.Account.Home]: undefined;
   [Routes.Account.Followed]: undefined;
+  [Routes.Account.AppointmentsHub]: undefined;
+  [Routes.Account.MedicalRecordsHub]: undefined;
   [Routes.Account.Details]: undefined;
   [Routes.Account.Settings]: undefined;
   [Routes.Settings.Hub]: undefined;
