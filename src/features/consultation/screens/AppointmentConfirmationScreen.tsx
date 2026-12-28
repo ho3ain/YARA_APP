@@ -112,7 +112,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
 
   const handleGoToAppointmentDetail = () => {
     haptics.buttonPress();
-    navigation.navigate(Routes.Consultation.AppointmentDetail, {
+    navigation.replace(Routes.Consultation.AppointmentDetail, {
       bookingId,
       doctorName,
       doctorSpecialty,

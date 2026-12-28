@@ -1,18 +1,22 @@
 /**
  * AppointmentDetailScreen — Dedicated Appointment Details & Management Screen.
  *
- * Full lifecycle capabilities:
- * 1. افزودن به تقویم (Add to Google/Apple Calendar with .ics)
- * 2. مشاهده جزئیات نوبت (Doctor, patient, service, solar date/time, tracking number)
- * 3. مشاهده رسید (Itemized electronic invoice & transaction reference)
- * 4. دریافت مسیر و آدرس (Map routing with Neshan, Balad, Google Maps, Apple Maps)
- * 5. مشاهده راهنمای آماده‌سازی (Pre-visit clinical preparation checklist)
- * 6. ارتباط با پشتیبانی (Direct clinic call & in-app support ticket)
- * 7. مدیریت نوبت (Reschedule date/time or cancel with instant 100% wallet refund)
- * 8. ورود به اتاق ویزیت تصویری (Online video room with 15-minute active window gate)
+ * 100% YARA Design System Compliant:
+ * - Clean RTL layout with YARA SettingsHeader
+ * - Back button safely routes to AppointmentManagementHub
+ * - Hardware BackHandler integration
+ * - Comprehensive appointment lifecycle capabilities:
+ *   1. افزودن به تقویم گوشی (Add to Google/Apple Calendar with .ics)
+ *   2. مشخصات زمان و نحوه برگزاری (Doctor, patient, service, solar date/time, tracking number)
+ *   3. مشاهده رسید الکترونیک پرداخت (Itemized electronic invoice & transaction reference)
+ *   4. دریافت مسیر و آدرس (Map routing with Neshan, Balad, Google Maps, Apple Maps)
+ *   5. راهنمای آماده‌سازی پیش از ویزیت (Pre-visit clinical preparation checklist)
+ *   6. ارتباط با پشتیبانی و مطب (Direct clinic call & in-app support ticket)
+ *   7. مدیریت نوبت (تغییر زمان یا لغو) (Reschedule date/time or cancel with instant 100% wallet refund)
+ *   8. ورود به اتاق ویزیت تصویری (Online video room with 15-minute active window gate)
  */
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -21,7 +25,7 @@ import {
   Modal,
   Linking,
   ActivityIndicator,
-  Platform,
+  BackHandler,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +33,8 @@ import Toast from "react-native-toast-message";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Screen } from "@/src/components/layout/Screen";
+import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
+import { Card } from "@/src/components/ui/Card";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Avatar } from "@/src/components/avatar/Avatar";
@@ -63,8 +69,23 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
   const [manageModalVisible, setManageModalVisible] = useState(false);
   const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
 
+  // Safe navigation back to Appointment Management Hub
+  const handleBackPress = useCallback(() => {
+    haptics.buttonPress();
+    navigation.navigate(Routes.Consultation.AppointmentManagementHub);
+  }, [navigation]);
+
+  useEffect(() => {
+    const onBack = () => {
+      navigation.navigate(Routes.Consultation.AppointmentManagementHub);
+      return true;
+    };
+    const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
+    return () => sub.remove();
+  }, [navigation]);
+
   // Fetch or retrieve current booking
-  const { data: serverBooking, isLoading } = useQuery({
+  const { data: serverBooking } = useQuery({
     queryKey: ["booking-detail", params.bookingId],
     queryFn: () => bookingApi.getBooking(params.bookingId),
     initialData: params.booking as BookingDto | undefined,
@@ -90,8 +111,8 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
     booking.service_type_key === "text_consultation" ||
     booking.service_type_key?.includes("online");
 
-  const doctorName = params.doctorName || "دکتر سارا احمدی";
-  const doctorSpecialty = params.doctorSpecialty || "متخصص قلب و عروق";
+  const doctorName = params.doctorName || "دکتر مهدی کریمی";
+  const doctorSpecialty = params.doctorSpecialty || "متخصص بیماری‌های قلب و عروق";
   const doctorAvatarUrl = params.doctorAvatarUrl;
   const clinicName = params.clinicName || "کلینیک تخصصی قلب و عروق نوربریج";
   const locationAddress =
@@ -178,7 +199,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         bottomOffset: 85,
         visibilityTime: 4000,
       });
-      navigation.goBack();
+      navigation.navigate(Routes.Consultation.AppointmentManagementHub);
     },
     onError: (err: any) => {
       Toast.show({
@@ -232,41 +253,26 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
     <Screen
       contentPadding={0}
       edges={["top", "bottom"]}
-      topInsetColor="#F8FAFC"
+      topInsetColor={theme.colors.background.primary}
     >
-      {/* ── Header ── */}
-      <View style={styles.headerBar}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          onPress={() => {
-            haptics.buttonPress();
-            navigation.goBack();
-          }}
-          style={styles.backBtn}
-        >
-          <AppIcon name="ArrowRight" size={20} color={theme.colors.text.primary} />
-        </Pressable>
-
-        <AppText variant="bodyLg" weight="bold" color="primary">
-          جزئیات قرار ملاقات و نوبت
-        </AppText>
-
-        <View style={{ width: 36 }} />
-      </View>
+      {/* ── Settings Header (YARA Standard Physical Back & Centered Title) ── */}
+      <SettingsHeader
+        title="مشخصات و مدیریت نوبت"
+        onBack={handleBackPress}
+      />
 
       <ScrollView
-        style={styles.root}
+        style={[styles.root, { backgroundColor: theme.colors.background.primary }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* ── 1. Doctor & Clinic Card ── */}
-        <View style={[styles.mainCard, { backgroundColor: theme.colors.background.surface }]}>
+        <Card variant="default" padding="md" style={styles.mainCard}>
           <View style={styles.doctorHeaderRow}>
             <Avatar
               uri={doctorAvatarUrl}
               name={doctorName}
-              size={58}
+              size={54}
             />
             <View style={styles.doctorTextWrap}>
               <View style={styles.doctorNameRow}>
@@ -274,26 +280,37 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                   {doctorName}
                 </AppText>
                 <View style={styles.verifiedBadge}>
-                  <AppIcon name="Check" size={12} color="#FFFFFF" strokeWidth={2.5} />
+                  <AppIcon name="Check" size={11} color="#FFFFFF" strokeWidth={2.8} />
                 </View>
               </View>
               <AppText variant="captionMd" color="secondary">
                 {doctorSpecialty}
               </AppText>
-              <AppText variant="captionSm" style={{ color: "#0284C7", marginTop: 2 }}>
+              <AppText variant="captionSm" style={{ color: theme.colors.action.primary, marginTop: 2 }}>
                 {clinicName}
               </AppText>
             </View>
           </View>
 
           {/* Booking Tracking Code Banner */}
-          <View style={styles.trackingPillBanner}>
-            <AppText variant="captionSm" color="secondary">
-              کد پیگیری رسمی:
-            </AppText>
-            <AppText variant="bodySm" weight="bold" color="primary" style={styles.trackingCodeText}>
-              {toPersianDigits(booking.booking_number)}
-            </AppText>
+          <View
+            style={[
+              styles.trackingPillBanner,
+              {
+                backgroundColor: theme.colors.background.secondary,
+                borderColor: theme.colors.border.secondary,
+              },
+            ]}
+          >
+            <View style={styles.trackingLabelGroup}>
+              <AppText variant="captionSm" color="secondary">
+                کد پیگیری رسمی:
+              </AppText>
+              <AppText variant="bodySm" weight="bold" color="primary" style={styles.trackingCodeText}>
+                {toPersianDigits(booking.booking_number)}
+              </AppText>
+            </View>
+
             <View style={styles.statusPillActive}>
               <View style={styles.statusDot} />
               <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
@@ -301,11 +318,11 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               </AppText>
             </View>
           </View>
-        </View>
+        </Card>
 
         {/* ── 2. Time & Modality Summary Block ── */}
-        <View style={[styles.mainCard, { backgroundColor: theme.colors.background.surface }]}>
-          <AppText variant="labelMd" weight="bold" color="primary" style={styles.cardSectionTitle}>
+        <Card variant="default" padding="md" style={styles.mainCard}>
+          <AppText variant="labelLg" weight="bold" color="primary" style={styles.cardSectionTitle}>
             مشخصات زمان و نحوه برگزاری
           </AppText>
 
@@ -315,7 +332,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <View style={[styles.itemIconPill, { backgroundColor: "#E0F2FE" }]}>
                   <AppIcon name="Calendar" size={16} color="#0284C7" />
                 </View>
-                <AppText variant="captionMd" color="secondary">
+                <AppText variant="bodySm" color="secondary">
                   تاریخ و ساعت نوبت:
                 </AppText>
               </View>
@@ -329,7 +346,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <View style={[styles.itemIconPill, { backgroundColor: "#F3E8FF" }]}>
                   <AppIcon name={isOnline ? "Video" : "MapPin"} size={16} color="#7E22CE" />
                 </View>
-                <AppText variant="captionMd" color="secondary">
+                <AppText variant="bodySm" color="secondary">
                   نوع خدمت و شیوه:
                 </AppText>
               </View>
@@ -343,8 +360,8 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <View style={[styles.itemIconPill, { backgroundColor: "#ECFDF5" }]}>
                   <AppIcon name="User" size={16} color="#059669" />
                 </View>
-                <AppText variant="captionMd" color="secondary">
-                  مراجعه‌کننده:
+                <AppText variant="bodySm" color="secondary">
+                  دریافت‌کننده خدمت:
                 </AppText>
               </View>
               <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
@@ -352,7 +369,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                   {patientName}
                 </AppText>
                 {patientRelationship ? (
-                  <View style={styles.relationshipBadge}>
+                  <View style={[styles.relationshipBadge, { backgroundColor: theme.colors.background.secondary }]}>
                     <AppText variant="captionSm" style={styles.relationshipBadgeText}>
                       {patientRelationship}
                     </AppText>
@@ -366,11 +383,11 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <View style={[styles.itemIconPill, { backgroundColor: "#F1F5F9" }]}>
                   <AppIcon name="Clock" size={16} color="#475569" />
                 </View>
-                <AppText variant="captionMd" color="secondary">
+                <AppText variant="bodySm" color="secondary">
                   مدت تقریبی ویزیت:
                 </AppText>
               </View>
-              <AppText variant="bodySm" color="primary">
+              <AppText variant="bodySm" color="primary" weight="medium">
                 {toPersianDigits(30)} دقیقه
               </AppText>
             </View>
@@ -411,12 +428,12 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <AppIcon
                   name={isOnlineRoomActive ? "Video" : "Clock"}
                   size={18}
-                  color={isOnlineRoomActive ? "#FFFFFF" : "#64748B"}
+                  color={isOnlineRoomActive ? "#FFFFFF" : theme.colors.text.secondary}
                 />
                 <AppText
                   variant="bodySm"
                   weight="bold"
-                  style={{ color: isOnlineRoomActive ? "#FFFFFF" : "#64748B" }}
+                  style={{ color: isOnlineRoomActive ? "#FFFFFF" : theme.colors.text.secondary }}
                 >
                   {isOnlineRoomActive
                     ? "ورود به اتاق ویزیت تصویری (اکنون فعال است)"
@@ -425,7 +442,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               </Pressable>
             </View>
           )}
-        </View>
+        </Card>
 
         {/* ── 3. Quick Action Buttons Grid (All Required Actions) ── */}
         <View style={styles.actionCardsGrid}>
@@ -437,7 +454,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             onPress={handleCalendarExport}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.background.surface },
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -452,7 +472,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 تنظیم یادآور در Google / Apple Calendar
               </AppText>
             </View>
-            <AppIcon name="ChevronLeft" size={16} color="#94A3B8" />
+            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
           </Pressable>
 
           {/* Action B: دریافت مسیر و آدرس مطب */}
@@ -467,7 +487,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               }}
               style={({ pressed }) => [
                 styles.actionGridCard,
-                { backgroundColor: theme.colors.background.surface },
+                {
+                  backgroundColor: theme.colors.background.surface,
+                  borderColor: theme.colors.border.secondary,
+                },
                 pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
               ]}
             >
@@ -482,7 +505,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                   {locationAddress}
                 </AppText>
               </View>
-              <AppIcon name="ChevronLeft" size={16} color="#94A3B8" />
+              <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
             </Pressable>
           )}
 
@@ -497,7 +520,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.background.surface },
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -512,7 +538,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 مدارک لازم، آزمایش‌ها و نکات مهم جلسه
               </AppText>
             </View>
-            <AppIcon name="ChevronLeft" size={16} color="#94A3B8" />
+            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
           </Pressable>
 
           {/* Action D: مشاهده رسید و جزئیات پرداخت */}
@@ -526,12 +552,15 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.background.surface },
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
             <View style={[styles.actionIconBox, { backgroundColor: "#F1F5F9" }]}>
-              <AppIcon name="Receipt" size={20} color="#0F172A" />
+              <AppIcon name="Receipt" size={20} color={theme.colors.text.primary} />
             </View>
             <View style={styles.actionTextCol}>
               <AppText variant="bodySm" weight="bold" color="primary">
@@ -541,7 +570,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 مبلغ {formatPersianNumber(pricePaidTomans)} تومان (تسویه‌شده)
               </AppText>
             </View>
-            <AppIcon name="ChevronLeft" size={16} color="#94A3B8" />
+            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
           </Pressable>
 
           {/* Action E: تماس با پشتیبانی و مطب */}
@@ -559,7 +588,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             }}
             style={({ pressed }) => [
               styles.actionGridCard,
-              { backgroundColor: theme.colors.background.surface },
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
               pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
@@ -574,7 +606,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 تماس مستقیم یا ارسال پیام به کارشناس سلامت
               </AppText>
             </View>
-            <AppIcon name="ChevronLeft" size={16} color="#94A3B8" />
+            <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
           </Pressable>
 
           {/* Action F: مدیریت یا لغو نوبت */}
@@ -618,11 +650,14 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         <View style={styles.modalOverlay}>
           <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
-              <AppText variant="bodyLg" weight="bold" color="primary">
+              <AppText variant="headingSm" weight="bold" color="primary">
                 مسیریابی و آدرس مطب
               </AppText>
-              <Pressable onPress={() => setDirectionsModalVisible(false)} style={styles.sheetCloseBtn}>
-                <AppIcon name="X" size={18} color="#64748B" />
+              <Pressable
+                onPress={() => setDirectionsModalVisible(false)}
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.colors.background.secondary }]}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
               </Pressable>
             </View>
 
@@ -640,7 +675,13 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             <View style={styles.routingOptionsCol}>
               <Pressable
                 onPress={() => handleOpenMapRouting("neshan")}
-                style={styles.routingBtn}
+                style={[
+                  styles.routingBtn,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
               >
                 <AppText variant="bodySm" weight="bold" color="primary">
                   مسیریابی با نشان (Neshan)
@@ -650,7 +691,13 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
               <Pressable
                 onPress={() => handleOpenMapRouting("balad")}
-                style={styles.routingBtn}
+                style={[
+                  styles.routingBtn,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
               >
                 <AppText variant="bodySm" weight="bold" color="primary">
                   مسیریابی با بلد (Balad)
@@ -660,7 +707,13 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
               <Pressable
                 onPress={() => handleOpenMapRouting("google")}
-                style={styles.routingBtn}
+                style={[
+                  styles.routingBtn,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
               >
                 <AppText variant="bodySm" weight="bold" color="primary">
                   مسیریابی با Google Maps
@@ -682,16 +735,27 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         <View style={styles.modalOverlay}>
           <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
-              <AppText variant="bodyLg" weight="bold" color="primary">
+              <AppText variant="headingSm" weight="bold" color="primary">
                 راهنمای آماده‌سازی پیش از ویزیت
               </AppText>
-              <Pressable onPress={() => setGuideModalVisible(false)} style={styles.sheetCloseBtn}>
-                <AppIcon name="X" size={18} color="#64748B" />
+              <Pressable
+                onPress={() => setGuideModalVisible(false)}
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.colors.background.secondary }]}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
               </Pressable>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.guideScroll}>
-              <View style={styles.guideStepRow}>
+              <View
+                style={[
+                  styles.guideStepRow,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
+              >
                 <View style={styles.guideStepNum}>
                   <AppText variant="bodySm" weight="bold" style={{ color: "#0284C7" }}>
                     ۱
@@ -707,7 +771,15 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 </View>
               </View>
 
-              <View style={styles.guideStepRow}>
+              <View
+                style={[
+                  styles.guideStepRow,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
+              >
                 <View style={styles.guideStepNum}>
                   <AppText variant="bodySm" weight="bold" style={{ color: "#0284C7" }}>
                     ۲
@@ -723,7 +795,15 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 </View>
               </View>
 
-              <View style={styles.guideStepRow}>
+              <View
+                style={[
+                  styles.guideStepRow,
+                  {
+                    backgroundColor: theme.colors.background.secondary,
+                    borderColor: theme.colors.border.secondary,
+                  },
+                ]}
+              >
                 <View style={styles.guideStepNum}>
                   <AppText variant="bodySm" weight="bold" style={{ color: "#0284C7" }}>
                     ۳
@@ -761,15 +841,26 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         <View style={styles.modalOverlay}>
           <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background.surface }]}>
             <View style={styles.sheetHeader}>
-              <AppText variant="bodyLg" weight="bold" color="primary">
+              <AppText variant="headingSm" weight="bold" color="primary">
                 رسید الکترونیک پرداخت نوبت
               </AppText>
-              <Pressable onPress={() => setReceiptModalVisible(false)} style={styles.sheetCloseBtn}>
-                <AppIcon name="X" size={18} color="#64748B" />
+              <Pressable
+                onPress={() => setReceiptModalVisible(false)}
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.colors.background.secondary }]}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
               </Pressable>
             </View>
 
-            <View style={styles.receiptPaper}>
+            <View
+              style={[
+                styles.receiptPaper,
+                {
+                  backgroundColor: theme.colors.background.secondary,
+                  borderColor: theme.colors.border.secondary,
+                },
+              ]}
+            >
               <View style={styles.receiptLineRow}>
                 <AppText variant="captionMd" color="secondary">
                   کد پیگیری رسمی:
@@ -797,11 +888,16 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 </AppText>
               </View>
 
-              <View style={styles.receiptDividerLine} />
+              <View
+                style={[
+                  styles.receiptDividerLine,
+                  { backgroundColor: theme.colors.border.secondary },
+                ]}
+              />
 
               <View style={styles.receiptLineRow}>
-                <AppText variant="labelMd" weight="bold" color="primary">
-                  مبلغ پرداخت‌شده و تسویه‌شده:
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  مجموع پرداخت قطعی:
                 </AppText>
                 <AppText variant="headingSm" weight="bold" style={{ color: "#16A34A" }}>
                   {formatPersianNumber(pricePaidTomans)} تومان
@@ -809,12 +905,14 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               </View>
 
               <View style={styles.receiptLineRow}>
-                <AppText variant="captionSm" color="secondary">
+                <AppText variant="captionSm" color="tertiary">
                   وضعیت تراکنش:
                 </AppText>
-                <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
-                  موفق و تسویه‌شده
-                </AppText>
+                <View style={styles.paidBadgePill}>
+                  <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
+                    موفق و تسویه‌شده (شاپرک / کیف پول)
+                  </AppText>
+                </View>
               </View>
             </View>
 
@@ -829,7 +927,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         </View>
       </Modal>
 
-      {/* ── Modal 4: Manage & Reschedule/Cancel Dialog ── */}
+      {/* ── Modal 4: Manage Appointment Dialog ── */}
       <Modal
         visible={manageModalVisible}
         transparent
@@ -837,21 +935,31 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         onRequestClose={() => setManageModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.manageDialogCard, { backgroundColor: theme.colors.background.surface }]}>
+          <View
+            style={[
+              styles.manageDialogCard,
+              {
+                backgroundColor: theme.colors.background.surface,
+                borderColor: theme.colors.border.secondary,
+              },
+            ]}
+          >
             <View style={styles.sheetHeader}>
-              <AppText variant="bodyLg" weight="bold" color="primary">
-                مدیریت نوبت ویزیت
+              <AppText variant="headingSm" weight="bold" color="primary">
+                مدیریت نوبت پزشکی
               </AppText>
-              <Pressable onPress={() => setManageModalVisible(false)} style={styles.sheetCloseBtn}>
-                <AppIcon name="X" size={18} color="#64748B" />
+              <Pressable
+                onPress={() => {
+                  setManageModalVisible(false);
+                  setCancelConfirmVisible(false);
+                }}
+                style={[styles.sheetCloseBtn, { backgroundColor: theme.colors.background.secondary }]}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
               </Pressable>
             </View>
 
-            <AppText variant="captionMd" color="secondary" style={{ textAlign: "right", marginBottom: 16 }}>
-              می‌توانید زمان نوبت را تغییر دهید یا آن را با عودت ۱۰۰٪ وجه لغو فرمایید.
-            </AppText>
-
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 10, marginTop: 8 }}>
               <Pressable
                 onPress={() => {
                   haptics.buttonPress();
@@ -918,7 +1026,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
                   <Pressable
                     onPress={() => setCancelConfirmVisible(false)}
-                    style={styles.cancelGrayBtn}
+                    style={[styles.cancelGrayBtn, { backgroundColor: theme.colors.background.secondary }]}
                   >
                     <AppText variant="captionMd" weight="bold" color="primary">
                       انصراف
@@ -937,41 +1045,13 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
-  headerBar: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
-    backgroundColor: "#FFFFFF",
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
   },
   scrollContent: {
     padding: 16,
     paddingBottom: 36,
-    gap: 16,
+    gap: 14,
   },
   mainCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 18,
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
     gap: 14,
   },
   doctorHeaderRow: {
@@ -1001,12 +1081,15 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  trackingLabelGroup: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
   },
   trackingCodeText: {
     letterSpacing: 1.2,
@@ -1051,7 +1134,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   relationshipBadge: {
-    backgroundColor: "#F1F5F9",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
@@ -1095,7 +1177,6 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
     shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -1139,7 +1220,6 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F1F5F9",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1160,11 +1240,9 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8FAFC",
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   guideScroll: {
     gap: 12,
@@ -1174,11 +1252,9 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "flex-start",
     gap: 12,
-    backgroundColor: "#F8FAFC",
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   guideStepNum: {
     width: 28,
@@ -1193,10 +1269,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   receiptPaper: {
-    backgroundColor: "#F8FAFC",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
     padding: 16,
     gap: 10,
   },
@@ -1207,12 +1281,18 @@ const styles = StyleSheet.create({
   },
   receiptDividerLine: {
     height: 1,
-    backgroundColor: "#E2E8F0",
     marginVertical: 4,
+  },
+  paidBadgePill: {
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   manageDialogCard: {
     margin: 16,
     borderRadius: 24,
+    borderWidth: 1,
     padding: 20,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 10 },
@@ -1253,7 +1333,6 @@ const styles = StyleSheet.create({
   },
   cancelGrayBtn: {
     flex: 1,
-    backgroundColor: "#E2E8F0",
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: "center",
