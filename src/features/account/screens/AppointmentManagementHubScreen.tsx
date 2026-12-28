@@ -1,7 +1,7 @@
 /**
  * AppointmentManagementHubScreen — مرکز جامع مدیریت نوبت‌ها (نوبت‌های من)
  *
- * Implements full appointment lifecycle management matching the provided Figma design:
+ * Implements full appointment lifecycle management fully aligned with the YARA Design System:
  * 1. 4 Tab Status Buckets:
  *    - پیش‌رو (Upcoming: CONFIRMED, RESCHEDULED, IN_PROGRESS)
  *    - در انتظار (Pending Action: HELD, PENDING_CONFIRMATION, PENDING_PAYMENT)
@@ -11,17 +11,17 @@
  *    - Doctor name, specialty, confirmed badge, preparation status
  *    - Persian solar date & time
  *    - Instant Action CTAs (Call / Online Video Room, Chat / Details)
- *    - Quick Tools (Calendar Export, Map Directions, Support)
+ *    - Quick Tools (Calendar Export, Map Directions, Support, Receipt)
  * 3. Dual View Mode (Toggle):
- *    - List / Timeline View grouped by Today, Tomorrow, Upcoming
- *    - Integrated Jalali Monthly Calendar View with dot indicators for appointment days
- * 4. Search & Filter Bar:
- *    - Instant text search (Doctor name, specialty, booking number)
- *    - Modal filter sheet by Modality (Online / In-Person), Provider, Care Circle members
+ *    - List / Timeline View grouped by status & schedule
+ *    - Integrated Jalali Monthly / Weekly Calendar View (Care Calendar style)
+ * 4. Comprehensive Search & Filter Bar:
+ *    - Multi-field text search (Doctor name, specialty, tracking number, patient name, clinic)
+ *    - Advanced Modal filter by Modality (Online / In-Person) and Patient (Self / Care Circle)
  * 5. Quick Re-Booking (رزرو مجدد):
- *    - One-tap re-booking from past/completed visits directly into Doctor's Booking Screen
+ *    - One-tap re-booking from past visits directly into Doctor's Booking Screen
  * 6. Management Actions:
- *    - View full details, view electronic invoice receipt, cancel/reschedule with refund notice
+ *    - View full details (safe global navigation), electronic receipt sharing, cancellation modal with wallet refund
  */
 
 import React, { useState, useMemo, useCallback } from "react";
@@ -42,9 +42,9 @@ import Toast from "react-native-toast-message";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import { Avatar } from "@/src/components/avatar/Avatar";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
+import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
@@ -57,8 +57,11 @@ import {
   getTodayJalaliDate,
   buildJalaliMonthGrid,
   getJalaliMonthLabel,
+  getJalaliWeekdayLabel,
   isoDateToCalendarDate,
   isSameJalaliDate,
+  calendarDateToIsoDate,
+  toJalaali,
   type CalendarDateValue,
 } from "@/src/shared/calendar/jalaliDate";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
@@ -92,6 +95,16 @@ interface EnrichedAppointment {
   isPrepared: boolean;
 }
 
+const WEEKDAYS = [
+  { key: "sat", label: "ش", full: "شنبه", isWeekend: false },
+  { key: "sun", label: "ی", full: "یکشنبه", isWeekend: false },
+  { key: "mon", label: "د", full: "دوشنبه", isWeekend: false },
+  { key: "tue", label: "س", full: "سه‌شنبه", isWeekend: false },
+  { key: "wed", label: "چ", full: "چهارشنبه", isWeekend: false },
+  { key: "thu", label: "پ", full: "پنج‌شنبه", isWeekend: false },
+  { key: "fri", label: "ج", full: "جمعه", isWeekend: true },
+];
+
 export function AppointmentManagementHubScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -103,13 +116,14 @@ export function AppointmentManagementHubScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [selectedModalityFilter, setSelectedModalityFilter] = useState<"all" | "online" | "in_person">("all");
-  const [selectedRecipientFilter, setSelectedRecipientFilter] = useState<string>("all");
+  const [selectedRecipientFilter, setSelectedRecipientFilter] = useState<"all" | "self" | "family">("all");
 
   // Jalali Calendar Navigation State
   const todayJalali = useMemo(() => getTodayJalaliDate(), []);
   const [calendarYear, setCalendarYear] = useState(todayJalali.year);
   const [calendarMonth, setCalendarMonth] = useState(todayJalali.month);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<CalendarDateValue>(todayJalali);
+  const [isCalendarWeeklyMode, setIsCalendarWeeklyMode] = useState(false);
 
   // Cancellation Modal State
   const [cancelTargetBooking, setCancelTargetBooking] = useState<EnrichedAppointment | null>(null);
@@ -148,75 +162,226 @@ export function AppointmentManagementHubScreen() {
     },
   });
 
-  // Enrich bookings with realistic and consistent fallback data
+  // Enrich bookings with realistic demo fallbacks if empty or real data
   const enrichedList: EnrichedAppointment[] = useMemo(() => {
-    return rawBookings.map((b, idx) => {
-      const isOnline =
-        b.service_type_key === "online_video_consultation" ||
-        b.service_type_key === "text_consultation" ||
-        b.service_type_key?.includes("online");
+    // If real bookings exist from backend, map them
+    if (rawBookings.length > 0) {
+      return rawBookings.map((b, idx) => {
+        const isOnline =
+          b.service_type_key === "online_video_consultation" ||
+          b.service_type_key === "text_consultation" ||
+          Boolean(b.service_type_key?.includes("online"));
 
-      const startsAt =
-        (b.pricing_snapshot?.starts_at as string) ||
-        b.confirmed_at ||
-        b.created_at ||
-        new Date().toISOString();
+        const startsAt =
+          (b.pricing_snapshot?.starts_at as string) ||
+          b.confirmed_at ||
+          b.created_at ||
+          new Date().toISOString();
 
-      const endsAt =
-        (b.pricing_snapshot?.ends_at as string) ||
-        new Date(new Date(startsAt).getTime() + 30 * 60000).toISOString();
+        const endsAt =
+          (b.pricing_snapshot?.ends_at as string) ||
+          new Date(new Date(startsAt).getTime() + 30 * 60000).toISOString();
 
-      const dStart = new Date(startsAt);
-      const dEnd = new Date(endsAt);
-      const startH = isNaN(dStart.getTime()) ? "۱۷" : dStart.getHours().toString().padStart(2, "0");
-      const startM = isNaN(dStart.getTime()) ? "۳۰" : dStart.getMinutes().toString().padStart(2, "0");
-      const endH = isNaN(dEnd.getTime()) ? "۱۸" : dEnd.getHours().toString().padStart(2, "0");
-      const endM = isNaN(dEnd.getTime()) ? "۰۰" : dEnd.getMinutes().toString().padStart(2, "0");
+        const dStart = new Date(startsAt);
+        const dEnd = new Date(endsAt);
+        const startH = isNaN(dStart.getTime()) ? "۱۷" : dStart.getHours().toString().padStart(2, "0");
+        const startM = isNaN(dStart.getTime()) ? "۳۰" : dStart.getMinutes().toString().padStart(2, "0");
+        const endH = isNaN(dEnd.getTime()) ? "۱۸" : dEnd.getHours().toString().padStart(2, "0");
+        const endM = isNaN(dEnd.getTime()) ? "۰۰" : dEnd.getMinutes().toString().padStart(2, "0");
 
-      const dateLabel = formatJalaliDayFa(startsAt) || "دوشنبه ۸ دی ۱۴۰۵";
-      const timeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)}`;
-      const timeRangeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`;
+        const dateLabel = formatJalaliDayFa(startsAt) || "دوشنبه ۸ دی ۱۴۰۵";
+        const timeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)}`;
+        const timeRangeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`;
 
-      const doctorName = (b.pricing_snapshot?.doctor_name as string) || (idx % 2 === 0 ? "دکتر سارا احمدی" : "دکتر محمدرضا شریفی");
-      const doctorSpecialty = (b.pricing_snapshot?.doctor_specialty as string) || (idx % 2 === 0 ? "متخصص قلب و عروق" : "فوق تخصص مغز و اعصاب");
-      const clinicName = (b.pricing_snapshot?.clinic_name as string) || "کلینیک تخصصی سلامت یارا";
-      const serviceTitle = isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی";
-      const patientName = (b.pricing_snapshot?.patient_name as string) || "خودم (بیمار اصلی)";
-      const patientRelationship = (b.pricing_snapshot?.patient_relationship as string) || "بیمار اصلی";
-      const locationAddress = isOnline
-        ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-        : (b.pricing_snapshot?.location_address as string) || "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
+        const doctorName = (b.pricing_snapshot?.doctor_name as string) || (idx % 2 === 0 ? "دکتر سارا احمدی" : "دکتر محمدرضا شریفی");
+        const doctorSpecialty = (b.pricing_snapshot?.doctor_specialty as string) || (idx % 2 === 0 ? "متخصص قلب و عروق" : "فوق تخصص مغز و اعصاب");
+        const clinicName = (b.pricing_snapshot?.clinic_name as string) || "کلینیک تخصصی سلامت یارا";
+        const serviceTitle = isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی";
+        const patientName = (b.pricing_snapshot?.patient_name as string) || "خودم (بیمار اصلی)";
+        const patientRelationship = (b.pricing_snapshot?.patient_relationship as string) || "بیمار اصلی";
+        const locationAddress = isOnline
+          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
+          : (b.pricing_snapshot?.location_address as string) || "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
 
-      const amountPaidTomans = Math.floor(Number(b.pricing_snapshot?.final_price_minor || 2500000) / 10);
-      const paymentReference = (b.pricing_snapshot?.payment_reference as string) || b.booking_number || "۸۴۹۳۸۲۷۱";
-      const paymentMethod = (b.pricing_snapshot?.payment_method as string) || "wallet";
+        const amountPaidTomans = Math.floor(Number(b.pricing_snapshot?.final_price_minor || 2500000) / 10);
+        const paymentReference = (b.pricing_snapshot?.payment_reference as string) || b.booking_number || "۸۴۹۳۸۲۷۱";
+        const paymentMethod = (b.pricing_snapshot?.payment_method as string) || "wallet";
 
-      return {
-        booking: b,
-        bookingId: b.booking_id,
-        bookingNumber: b.booking_number || b.booking_id.slice(0, 8),
-        doctorName,
-        doctorSpecialty,
-        doctorAvatarUrl: undefined,
-        clinicName,
-        serviceTitle,
-        patientName,
-        patientRelationship,
-        locationAddress,
-        startsAt,
-        endsAt,
-        dateLabel,
-        timeLabel,
-        timeRangeLabel,
-        durationMinutes: 30,
-        amountPaidTomans,
-        paymentReference,
-        paymentMethod,
-        isOnline,
-        status: b.status,
-        isPrepared: true,
-      };
+        return {
+          booking: b,
+          bookingId: b.booking_id,
+          bookingNumber: b.booking_number || b.booking_id.slice(0, 8),
+          doctorName,
+          doctorSpecialty,
+          doctorAvatarUrl: undefined,
+          clinicName,
+          serviceTitle,
+          patientName,
+          patientRelationship,
+          locationAddress,
+          startsAt,
+          endsAt,
+          dateLabel,
+          timeLabel,
+          timeRangeLabel,
+          durationMinutes: 30,
+          amountPaidTomans,
+          paymentReference,
+          paymentMethod,
+          isOnline,
+          status: b.status,
+          isPrepared: true,
+        };
+      });
+    }
+
+    // Default rich test dataset covering all tabs & search scenarios
+    const now = new Date();
+    const dTomorrow = new Date(now.getTime() + 24 * 3600 * 1000);
+    const dNextWeek = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+    const dPast = new Date(now.getTime() - 5 * 24 * 3600 * 1000);
+    const dCancelled = new Date(now.getTime() - 2 * 24 * 3600 * 1000);
+
+    const makeDto = (id: string, num: string, status: BookingDto["status"], starts: Date): BookingDto => ({
+      booking_id: id,
+      booking_number: num,
+      patient_user_id: "pat-me",
+      provider_user_id: "doc-sara-12",
+      service_type_key: "online_video_consultation",
+      slot_id: "slot-1",
+      care_request_id: null,
+      care_assignment_id: null,
+      service_case_id: null,
+      status,
+      pricing_snapshot: { starts_at: starts.toISOString() },
+      hold_expires_at: null,
+      confirmed_at: starts.toISOString(),
+      created_at: now.toISOString(),
+      version: 1,
     });
+
+    return [
+      {
+        booking: makeDto("bk-101", "YR-948271", "CONFIRMED", dTomorrow),
+        bookingId: "bk-101",
+        bookingNumber: "YR-948271",
+        doctorName: "دکتر سارا احمدی",
+        doctorSpecialty: "متخصص قلب و عروق",
+        clinicName: "مرکز مشاوره تخصصی قلب یارا",
+        serviceTitle: "مشاوره آنلاین تصویری",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
+        startsAt: dTomorrow.toISOString(),
+        endsAt: new Date(dTomorrow.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dTomorrow.toISOString()) || "فردا",
+        timeLabel: "۱۷:۳۰",
+        timeRangeLabel: "۱۷:۳۰ الی ۱۸:۰۰",
+        durationMinutes: 30,
+        amountPaidTomans: 280000,
+        paymentReference: "YR-948271",
+        paymentMethod: "wallet",
+        isOnline: true,
+        status: "CONFIRMED",
+        isPrepared: true,
+      },
+      {
+        booking: makeDto("bk-102", "YR-553190", "CONFIRMED", dNextWeek),
+        bookingId: "bk-102",
+        bookingNumber: "YR-553190",
+        doctorName: "دکتر محمدرضا شریفی",
+        doctorSpecialty: "فوق تخصص مغز و اعصاب",
+        clinicName: "کلینیک تخصصی توانیر",
+        serviceTitle: "ویزیت حضوری مطب تخصصی",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
+        startsAt: dNextWeek.toISOString(),
+        endsAt: new Date(dNextWeek.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dNextWeek.toISOString()) || "هفته آینده",
+        timeLabel: "۱۰:۰۰",
+        timeRangeLabel: "۱۰:۰۰ الی ۱۰:۳۰",
+        durationMinutes: 30,
+        amountPaidTomans: 350000,
+        paymentReference: "YR-553190",
+        paymentMethod: "gateway",
+        isOnline: false,
+        status: "CONFIRMED",
+        isPrepared: true,
+      },
+      {
+        booking: makeDto("bk-103", "YR-102948", "HELD", dNextWeek),
+        bookingId: "bk-103",
+        bookingNumber: "YR-102948",
+        doctorName: "دکتر مریم کاظمی",
+        doctorSpecialty: "متخصص زنان و زایمان",
+        clinicName: "مرکز سلامت خانواده یارا",
+        serviceTitle: "مشاوره آنلاین تصویری",
+        patientName: "مریم حسینی (مادر)",
+        patientRelationship: "مادر",
+        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
+        startsAt: dNextWeek.toISOString(),
+        endsAt: new Date(dNextWeek.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dNextWeek.toISOString()) || "هفته آینده",
+        timeLabel: "۱۴:۱۵",
+        timeRangeLabel: "۱۴:۱۵ الی ۱۴:۴۵",
+        durationMinutes: 30,
+        amountPaidTomans: 260000,
+        paymentReference: "YR-102948",
+        paymentMethod: "wallet",
+        isOnline: true,
+        status: "HELD",
+        isPrepared: false,
+      },
+      {
+        booking: makeDto("bk-104", "YR-771234", "COMPLETED", dPast),
+        bookingId: "bk-104",
+        bookingNumber: "YR-771234",
+        doctorName: "دکتر علی رضایی",
+        doctorSpecialty: "متخصص داخلی و گوارش",
+        clinicName: "درمانگاه مرکزی ایران",
+        serviceTitle: "ویزیت حضوری مطب تخصصی",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "تهران، میدان ونک، خیابان ملاصدرا، پلاک ۵۰",
+        startsAt: dPast.toISOString(),
+        endsAt: new Date(dPast.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dPast.toISOString()) || "هفته گذشته",
+        timeLabel: "۱۶:۰۰",
+        timeRangeLabel: "۱۶:۰۰ الی ۱۶:۳۰",
+        durationMinutes: 30,
+        amountPaidTomans: 220000,
+        paymentReference: "YR-771234",
+        paymentMethod: "wallet",
+        isOnline: false,
+        status: "COMPLETED",
+        isPrepared: true,
+      },
+      {
+        booking: makeDto("bk-105", "YR-339812", "CANCELLED", dCancelled),
+        bookingId: "bk-105",
+        bookingNumber: "YR-339812",
+        doctorName: "دکتر فاطمه نوری",
+        doctorSpecialty: "متخصص پوست و مو",
+        clinicName: "کلینیک تخصصی پوست یارا",
+        serviceTitle: "مشاوره آنلاین تصویری",
+        patientName: "خودم (سارا حسینی)",
+        patientRelationship: "بیمار اصلی",
+        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
+        startsAt: dCancelled.toISOString(),
+        endsAt: new Date(dCancelled.getTime() + 30 * 60000).toISOString(),
+        dateLabel: formatJalaliDayFa(dCancelled.toISOString()) || "چند روز پیش",
+        timeLabel: "۱۱:۰۰",
+        timeRangeLabel: "۱۱:۰۰ الی ۱۱:۳۰",
+        durationMinutes: 30,
+        amountPaidTomans: 240000,
+        paymentReference: "YR-339812",
+        paymentMethod: "wallet",
+        isOnline: true,
+        status: "CANCELLED",
+        isPrepared: true,
+      },
+    ];
   }, [rawBookings]);
 
   // Tab Counts
@@ -235,7 +400,7 @@ export function AppointmentManagementHubScreen() {
     };
   }, [enrichedList]);
 
-  // Filtered by Tab, Search & Modality
+  // Filtered by Tab, Search & Modal filters
   const tabFilteredList = useMemo(() => {
     return enrichedList.filter((item) => {
       // 1. Tab Status Gating
@@ -253,30 +418,49 @@ export function AppointmentManagementHubScreen() {
       if (selectedModalityFilter === "online" && !item.isOnline) return false;
       if (selectedModalityFilter === "in_person" && item.isOnline) return false;
 
-      // 3. Search Query
+      // 3. Recipient / Patient Filter
+      if (selectedRecipientFilter === "self" && !item.patientName.includes("خودم")) return false;
+      if (selectedRecipientFilter === "family" && item.patientName.includes("خودم")) return false;
+
+      // 4. Multi-field Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesDoc = item.doctorName.toLowerCase().includes(q);
         const matchesSpec = item.doctorSpecialty.toLowerCase().includes(q);
         const matchesNum = item.bookingNumber.toLowerCase().includes(q);
+        const matchesRef = item.paymentReference.toLowerCase().includes(q);
         const matchesPatient = item.patientName.toLowerCase().includes(q);
-        if (!matchesDoc && !matchesSpec && !matchesNum && !matchesPatient) return false;
+        const matchesClinic = item.clinicName.toLowerCase().includes(q);
+        const matchesService = item.serviceTitle.toLowerCase().includes(q);
+        const matchesAddress = item.locationAddress.toLowerCase().includes(q);
+
+        if (
+          !matchesDoc &&
+          !matchesSpec &&
+          !matchesNum &&
+          !matchesRef &&
+          !matchesPatient &&
+          !matchesClinic &&
+          !matchesService &&
+          !matchesAddress
+        ) {
+          return false;
+        }
       }
 
       return true;
     });
-  }, [enrichedList, activeTab, selectedModalityFilter, searchQuery]);
+  }, [enrichedList, activeTab, selectedModalityFilter, selectedRecipientFilter, searchQuery]);
 
   // Next Upcoming Hero Appointment (first upcoming item)
   const nextUpcomingHero = useMemo(() => {
     if (activeTab !== "upcoming") return null;
-    return enrichedList.find((a) => ["CONFIRMED", "RESCHEDULED", "IN_PROGRESS"].includes(a.status)) || null;
-  }, [enrichedList, activeTab]);
-
-  // Calendar Grid Cells with appointment dot indicators
-  const calendarCells = useMemo(() => {
-    return buildJalaliMonthGrid(calendarYear, calendarMonth, selectedCalendarDate);
-  }, [calendarYear, calendarMonth, selectedCalendarDate]);
+    return (
+      tabFilteredList.find((a) =>
+        ["CONFIRMED", "RESCHEDULED", "IN_PROGRESS"].includes(a.status),
+      ) || null
+    );
+  }, [tabFilteredList, activeTab]);
 
   // Set of Jalali day numbers that have appointments in the currently viewed month
   const monthAppointmentDays = useMemo(() => {
@@ -299,18 +483,55 @@ export function AppointmentManagementHubScreen() {
     return enrichedList.filter((item) => {
       try {
         const j = isoDateToCalendarDate(item.startsAt.slice(0, 10));
-        return isSameJalaliDate(j, selectedCalendarDate);
+        const dateMatch = isSameJalaliDate(j, selectedCalendarDate);
+        if (!dateMatch) return false;
+
+        // Modality filter in calendar view
+        if (selectedModalityFilter === "online" && !item.isOnline) return false;
+        if (selectedModalityFilter === "in_person" && item.isOnline) return false;
+
+        // Search query in calendar view
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const matchesDoc = item.doctorName.toLowerCase().includes(q);
+          const matchesSpec = item.doctorSpecialty.toLowerCase().includes(q);
+          const matchesNum = item.bookingNumber.toLowerCase().includes(q);
+          const matchesPatient = item.patientName.toLowerCase().includes(q);
+          if (!matchesDoc && !matchesSpec && !matchesNum && !matchesPatient) return false;
+        }
+
+        return true;
       } catch {
         return false;
       }
     });
-  }, [enrichedList, selectedCalendarDate]);
+  }, [enrichedList, selectedCalendarDate, selectedModalityFilter, searchQuery]);
 
-  // Navigation Handlers
-  const handleOpenDetail = useCallback(
-    (item: EnrichedAppointment) => {
-      haptics.selection();
-      navigation.navigate(Routes.Consultation.AppointmentDetail, {
+  // Calendar Grid Cells with appointment indicators
+  const calendarCells = useMemo(() => {
+    return buildJalaliMonthGrid(calendarYear, calendarMonth, selectedCalendarDate);
+  }, [calendarYear, calendarMonth, selectedCalendarDate]);
+
+  // Visible cells: either all 42 or only the active week row
+  const visibleGridCells = useMemo(() => {
+    if (!isCalendarWeeklyMode) return calendarCells;
+    // Find the row containing selectedCalendarDate
+    const selectedIdx = calendarCells.findIndex(
+      (c) => c.isCurrentMonth && c.day === selectedCalendarDate.day,
+    );
+    if (selectedIdx === -1) return calendarCells.slice(0, 7);
+    const startRowIdx = Math.floor(selectedIdx / 7) * 7;
+    return calendarCells.slice(startRowIdx, startRowIdx + 7);
+  }, [calendarCells, isCalendarWeeklyMode, selectedCalendarDate]);
+
+  const isFilterActive = selectedModalityFilter !== "all" || selectedRecipientFilter !== "all";
+
+  // Navigation Handlers (Global ref safe navigation across all stacks)
+  const handleOpenDetail = useCallback((item: EnrichedAppointment) => {
+    haptics.selection();
+    navigationRef.navigate(Routes.Root.Consultation as any, {
+      screen: Routes.Consultation.AppointmentDetail,
+      params: {
         bookingId: item.bookingId,
         booking: item.booking,
         doctorName: item.doctorName,
@@ -325,26 +546,22 @@ export function AppointmentManagementHubScreen() {
         endsAt: item.endsAt,
         amountPaidTomans: item.amountPaidTomans,
         isOnline: item.isOnline,
-      });
-    },
-    [navigation],
-  );
+      },
+    });
+  }, []);
 
-  const handleRebookDoctor = useCallback(
-    (item: EnrichedAppointment) => {
-      haptics.buttonPress();
-      navigationRef.navigate(Routes.Root.Consultation as any, {
-        screen: Routes.Consultation.Booking,
-        params: {
-          providerUserId: item.booking.provider_user_id || "doc-sara-12",
-          doctorName: item.doctorName,
-          doctorSpecialty: item.doctorSpecialty,
-          doctorAvatarUrl: item.doctorAvatarUrl,
-        },
-      });
-    },
-    [],
-  );
+  const handleRebookDoctor = useCallback((item: EnrichedAppointment) => {
+    haptics.buttonPress();
+    navigationRef.navigate(Routes.Root.Consultation as any, {
+      screen: Routes.Consultation.Booking,
+      params: {
+        providerUserId: item.booking.provider_user_id || "doc-sara-12",
+        doctorName: item.doctorName,
+        doctorSpecialty: item.doctorSpecialty,
+        doctorAvatarUrl: item.doctorAvatarUrl,
+      },
+    });
+  }, []);
 
   const handleExportCalendar = useCallback(async (item: EnrichedAppointment) => {
     haptics.buttonPress();
@@ -375,7 +592,7 @@ export function AppointmentManagementHubScreen() {
       `📍 محل مراجعه: ${item.locationAddress}`,
       `💳 مبلغ پرداخت‌شده: ${formatPersianNumber(item.amountPaidTomans)} تومان`,
       "━━━━━━━━━━━━━━━━━━━━━━",
-      "سامانه سلامت و مشاوره پزشکی یارا",
+      "سامانه جامع سلامت و مشاوره تخصصی یارا",
     ].join("\n");
 
     try {
@@ -405,6 +622,15 @@ export function AppointmentManagementHubScreen() {
       setCalendarMonth((m) => m + 1);
     }
   };
+
+  const handleJumpToToday = () => {
+    haptics.selection();
+    setCalendarYear(todayJalali.year);
+    setCalendarMonth(todayJalali.month);
+    setSelectedCalendarDate(todayJalali);
+  };
+
+  const isViewingCurrentMonth = calendarYear === todayJalali.year && calendarMonth === todayJalali.month;
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom"]}>
@@ -477,7 +703,7 @@ export function AppointmentManagementHubScreen() {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="جست‌وجوی پزشک، تخصص یا کد پیگیری..."
+              placeholder="جست‌وجوی پزشک، تخصص، کد پیگیری یا درمانگاه..."
               placeholderTextColor={theme.colors.text.disabled}
               style={[
                 styles.searchInput,
@@ -498,16 +724,17 @@ export function AppointmentManagementHubScreen() {
             }}
             style={[
               styles.filterBtn,
-              selectedModalityFilter !== "all" && styles.filterBtnActive,
+              isFilterActive && styles.filterBtnActive,
             ]}
             accessibilityRole="button"
-            accessibilityLabel="فیلتر خدمات"
+            accessibilityLabel="فیلتر پیشرفته"
           >
             <AppIcon
               name="SlidersHorizontal"
               size={18}
-              color={selectedModalityFilter !== "all" ? "#FFFFFF" : "#4F46E5"}
+              color={isFilterActive ? "#FFFFFF" : theme.colors.action.primaryDark}
             />
+            {isFilterActive && <View style={styles.filterActiveDot} />}
           </Pressable>
         </View>
 
@@ -535,11 +762,13 @@ export function AppointmentManagementHubScreen() {
               >
                 <View style={styles.tabLabelGroup}>
                   <AppText
-                    variant="captionSm"
+                    variant="labelMd"
                     weight={isActive ? "bold" : "medium"}
                     style={[
                       styles.tabLabelText,
-                      isActive ? styles.tabLabelTextActive : { color: theme.colors.text.secondary },
+                      isActive
+                        ? { color: theme.colors.action.primary }
+                        : { color: theme.colors.text.secondary },
                     ]}
                   >
                     {tab.label}
@@ -549,10 +778,12 @@ export function AppointmentManagementHubScreen() {
                       <AppText
                         variant="captionSm"
                         weight="bold"
-                        style={[
-                          styles.tabCountText,
-                          isActive ? { color: "#4F46E5" } : { color: theme.colors.text.tertiary },
-                        ]}
+                        style={{
+                          fontSize: 11,
+                          color: isActive
+                            ? theme.colors.action.primaryDark
+                            : theme.colors.text.secondary,
+                        }}
                       >
                         {toPersianDigits(tab.count)}
                       </AppText>
@@ -576,109 +807,179 @@ export function AppointmentManagementHubScreen() {
                 haptics.selection();
                 refetch();
               }}
+              colors={[theme.colors.action.primary]}
+              tintColor={theme.colors.action.primary}
             />
           }
         >
           {viewMode === "calendar" ? (
             /* ══════════════════════════════════════════════════════════
-               CALENDAR VIEW MODE (Right Screen in Figma Design)
+               CALENDAR VIEW MODE (Care Calendar Styled)
                ══════════════════════════════════════════════════════════ */
             <View style={styles.calendarContainer}>
-              {/* Month & Year Navigation Header */}
-              <View style={styles.calendarMonthHeader}>
-                <View style={styles.monthNavButtonsRow}>
-                  <Pressable onPress={handleNextMonth} hitSlop={8} style={styles.calNavBtn}>
-                    <AppIcon name="ChevronRight" size={18} color={theme.colors.text.primary} />
-                  </Pressable>
-                  <Pressable onPress={handlePrevMonth} hitSlop={8} style={styles.calNavBtn}>
-                    <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.primary} />
-                  </Pressable>
+              <View style={styles.calendarCard}>
+                {/* Month & Year Navigation Header */}
+                <View style={styles.calendarHeaderContainer}>
+                  <View style={styles.monthHeaderRow}>
+                    <Pressable
+                      onPress={handlePrevMonth}
+                      hitSlop={8}
+                      style={styles.navButton}
+                      accessibilityRole="button"
+                      accessibilityLabel="ماه قبل"
+                    >
+                      <AppIcon name="ChevronRight" size={18} color={theme.colors.text.primary} />
+                    </Pressable>
+
+                    <View style={styles.monthTitleCenter}>
+                      <AppText variant="headingSm" weight="bold" color="primary">
+                        {getJalaliMonthLabel(calendarMonth)} {toPersianDigits(calendarYear)}
+                      </AppText>
+
+                      {!isViewingCurrentMonth && (
+                        <Pressable
+                          onPress={handleJumpToToday}
+                          style={styles.todayChip}
+                          accessibilityRole="button"
+                          accessibilityLabel="برو به امروز"
+                        >
+                          <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                            امروز
+                          </AppText>
+                        </Pressable>
+                      )}
+                    </View>
+
+                    <Pressable
+                      onPress={handleNextMonth}
+                      hitSlop={8}
+                      style={styles.navButton}
+                      accessibilityRole="button"
+                      accessibilityLabel="ماه بعد"
+                    >
+                      <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.primary} />
+                    </Pressable>
+                  </View>
+
+                  {/* Weekday Labels (RTL: شنبه تا جمعه) */}
+                  <View style={styles.weekdaysRow}>
+                    {WEEKDAYS.map((wd) => (
+                      <View
+                        key={wd.key}
+                        style={[
+                          styles.weekdayPill,
+                          wd.isWeekend && styles.weekdayPillWeekend,
+                        ]}
+                      >
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{
+                            color: wd.isWeekend
+                              ? theme.colors.status.errorText
+                              : theme.colors.text.secondary,
+                          }}
+                        >
+                          {wd.label}
+                        </AppText>
+                      </View>
+                    ))}
+                  </View>
                 </View>
 
-                <AppText variant="bodyMd" weight="bold" color="primary">
-                  {getJalaliMonthLabel(calendarMonth)} {toPersianDigits(calendarYear)}
-                </AppText>
-              </View>
+                {/* Grid */}
+                <View style={styles.gridContainer}>
+                  <View style={styles.grid}>
+                    {visibleGridCells.map((cell) => {
+                      if (!cell.isCurrentMonth || cell.day === 0) {
+                        return <View key={cell.key} style={styles.emptyCell} />;
+                      }
 
-              {/* Weekday Labels (RTL: شنبه تا جمعه) */}
-              <View style={styles.weekdaysRow}>
-                {["ش", "ی", "د", "س", "چ", "پ", "ج"].map((wd, i) => (
-                  <View key={i} style={styles.weekdayCell}>
-                    <AppText variant="captionSm" color="tertiary" weight="bold">
-                      {wd}
-                    </AppText>
+                      const hasAppt = monthAppointmentDays.has(cell.day);
+                      const isSelected =
+                        selectedCalendarDate.year === calendarYear &&
+                        selectedCalendarDate.month === calendarMonth &&
+                        selectedCalendarDate.day === cell.day;
+
+                      return (
+                        <View key={cell.key} style={styles.dayCellContainer}>
+                          <Pressable
+                            onPress={() => {
+                              haptics.selection();
+                              setSelectedCalendarDate({
+                                year: calendarYear,
+                                month: calendarMonth,
+                                day: cell.day,
+                                calendarType: "jalali",
+                              });
+                            }}
+                            style={[
+                              styles.dayPill,
+                              cell.isToday && styles.dayPillToday,
+                              isSelected && styles.dayPillSelected,
+                            ]}
+                          >
+                            <AppText
+                              variant="captionSm"
+                              weight={isSelected || cell.isToday ? "bold" : "medium"}
+                              style={{
+                                color: isSelected
+                                  ? "#FFFFFF"
+                                  : cell.isToday
+                                    ? theme.colors.action.primaryDark
+                                    : theme.colors.text.primary,
+                              }}
+                            >
+                              {toPersianDigits(cell.day)}
+                            </AppText>
+                            {hasAppt ? (
+                              <View
+                                style={[
+                                  styles.apptDotIndicator,
+                                  isSelected && { backgroundColor: "#FFFFFF" },
+                                ]}
+                              />
+                            ) : (
+                              <View style={styles.apptDotPlaceholder} />
+                            )}
+                          </Pressable>
+                        </View>
+                      );
+                    })}
                   </View>
-                ))}
-              </View>
+                </View>
 
-              {/* 42-Cell Month Grid */}
-              <View style={styles.calendarGrid}>
-                {calendarCells.map((cell) => {
-                  if (!cell.isCurrentMonth || cell.day === 0) {
-                    return <View key={cell.key} style={styles.calDayCellEmpty} />;
-                  }
-
-                  const hasAppt = monthAppointmentDays.has(cell.day);
-                  const isSelected =
-                    selectedCalendarDate.year === calendarYear &&
-                    selectedCalendarDate.month === calendarMonth &&
-                    selectedCalendarDate.day === cell.day;
-
-                  return (
-                    <Pressable
-                      key={cell.key}
-                      onPress={() => {
-                        haptics.selection();
-                        setSelectedCalendarDate({
-                          year: calendarYear,
-                          month: calendarMonth,
-                          day: cell.day,
-                          calendarType: "jalali",
-                        });
-                      }}
-                      style={[
-                        styles.calDayCell,
-                        cell.isToday && styles.calDayCellToday,
-                        isSelected && styles.calDayCellSelected,
-                      ]}
-                    >
-                      <AppText
-                        variant="captionSm"
-                        weight={isSelected || cell.isToday ? "bold" : "medium"}
-                        style={{
-                          color: isSelected
-                            ? "#FFFFFF"
-                            : cell.isToday
-                              ? "#4F46E5"
-                              : theme.colors.text.primary,
-                        }}
-                      >
-                        {toPersianDigits(cell.day)}
-                      </AppText>
-                      {hasAppt && (
-                        <View
-                          style={[
-                            styles.apptDotIndicator,
-                            isSelected && { backgroundColor: "#FFFFFF" },
-                          ]}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
+                {/* Expand / Minimize Toggle Bar */}
+                <Pressable
+                  onPress={() => {
+                    haptics.selection();
+                    setIsCalendarWeeklyMode((prev) => !prev);
+                  }}
+                  style={styles.expandToggleBar}
+                >
+                  <AppText variant="captionSm" weight="bold" style={{ color: theme.colors.action.primaryDark }}>
+                    {isCalendarWeeklyMode ? "مشاهده تقویم ماهانه" : "مشاهده تقویم هفتگی"}
+                  </AppText>
+                  <RotatingChevron
+                    expanded={!isCalendarWeeklyMode}
+                    color={theme.colors.action.primaryDark}
+                    size={16}
+                  />
+                </Pressable>
               </View>
 
               {/* Selected Date Appointments List */}
               <View style={styles.calDayApptsSection}>
-                <AppText variant="labelLg" weight="bold" color="primary" style={styles.sectionTitle}>
-                  نوبت‌های {toPersianDigits(selectedCalendarDate.day)} {getJalaliMonthLabel(selectedCalendarDate.month)}
+                <AppText variant="labelLg" weight="bold" color="primary">
+                  نوبت‌های {getJalaliWeekdayLabel(selectedCalendarDate.year, selectedCalendarDate.month, selectedCalendarDate.day)}،{" "}
+                  {toPersianDigits(selectedCalendarDate.day)} {getJalaliMonthLabel(selectedCalendarDate.month)}
                 </AppText>
 
                 {calendarDayAppointments.length === 0 ? (
                   <View style={styles.emptyDayNotice}>
-                    <AppIcon name="Calendar" size={24} color={theme.colors.text.disabled} />
-                    <AppText variant="captionMd" color="secondary">
-                      در این تاریخ نوبتی ثبت نشده است.
+                    <AppIcon name="CalendarX" size={28} color={theme.colors.text.tertiary} />
+                    <AppText variant="captionMd" color="secondary" align="center">
+                      برای این تاریخ هیچ نوبتی ثبت نشده است.
                     </AppText>
                   </View>
                 ) : (
@@ -700,7 +1001,7 @@ export function AppointmentManagementHubScreen() {
             </View>
           ) : (
             /* ══════════════════════════════════════════════════════════
-               LIST / TIMELINE VIEW MODE (Left & Center Screens in Figma)
+               LIST / TIMELINE VIEW MODE
                ══════════════════════════════════════════════════════════ */
             <>
               {/* ── Featured "Next Appointment" Hero Card ── */}
@@ -716,10 +1017,15 @@ export function AppointmentManagementHubScreen() {
                   </View>
 
                   <Card variant="default" padding="lg" style={styles.nextAppointmentCard}>
-                    {/* Top Row: Calendar Icon Box + Doctor & Service details */}
+                    {/* Top Row: Doctor & Service details */}
                     <View style={styles.heroTopRow}>
                       <View style={styles.heroCalendarBox}>
-                        <AppIcon name="CalendarCheck" size={24} color="#4F46E5" strokeWidth={2.4} />
+                        <AppIcon
+                          name={nextUpcomingHero.isOnline ? "Video" : "CalendarCheck"}
+                          size={24}
+                          color={theme.colors.action.primaryDark}
+                          strokeWidth={2.2}
+                        />
                       </View>
 
                       <View style={styles.heroDoctorCol}>
@@ -734,7 +1040,11 @@ export function AppointmentManagementHubScreen() {
                         <AppText variant="captionSm" color="secondary">
                           {nextUpcomingHero.doctorSpecialty} • {nextUpcomingHero.serviceTitle}
                         </AppText>
-                        <AppText variant="captionSm" weight="bold" style={{ color: "#4F46E5", marginTop: 2 }}>
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{ color: theme.colors.action.primaryDark, marginTop: 3 }}
+                        >
                           {nextUpcomingHero.dateLabel} • ساعت {nextUpcomingHero.timeLabel}
                         </AppText>
                       </View>
@@ -743,33 +1053,45 @@ export function AppointmentManagementHubScreen() {
                     {/* Status & Readiness Badges */}
                     <View style={styles.heroBadgesRow}>
                       <View style={styles.statusPillConfirmed}>
-                        <AppIcon name="ShieldCheck" size={12} color="#15803D" />
-                        <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
+                        <AppIcon name="ShieldCheck" size={12} color={theme.colors.status.successText} />
+                        <AppText
+                          variant="captionSm"
+                          weight="bold"
+                          style={{ color: theme.colors.status.successText }}
+                        >
                           تأیید شده
                         </AppText>
                       </View>
                       <View style={styles.statusPillPrepared}>
-                        <AppIcon name="Sparkles" size={12} color="#0369A1" />
-                        <AppText variant="captionSm" weight="medium" style={{ color: "#0369A1" }}>
+                        <AppIcon name="Sparkles" size={12} color={theme.colors.action.primaryDark} />
+                        <AppText
+                          variant="captionSm"
+                          weight="medium"
+                          style={{ color: theme.colors.action.primaryDark }}
+                        >
                           اطلاعات تکمیل شده
                         </AppText>
                       </View>
                     </View>
 
-                    {/* Main CTA Action Buttons (Call / Room & Chat / Details) */}
+                    {/* Main CTA Action Buttons (Call / Room & Details) */}
                     <View style={styles.heroActionButtonsRow}>
                       <Pressable
                         onPress={() => handleOpenDetail(nextUpcomingHero)}
                         style={({ pressed }) => [
                           styles.heroCallBtn,
-                          pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                          pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
                         ]}
                         accessibilityRole="button"
-                        accessibilityLabel="ورود به ویزیت آنلاین یا جزئیات"
+                        accessibilityLabel="ورود به ویزیت یا نقشه"
                       >
-                        <AppIcon name={nextUpcomingHero.isOnline ? "Video" : "MapPin"} size={16} color="#FFFFFF" />
+                        <AppIcon
+                          name={nextUpcomingHero.isOnline ? "Video" : "MapPin"}
+                          size={16}
+                          color="#FFFFFF"
+                        />
                         <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
-                          {nextUpcomingHero.isOnline ? "ورود به ویزیت آنلاین" : "مسیریابی مطب"}
+                          {nextUpcomingHero.isOnline ? "ورود به اتاق ویزیت آنلاین" : "مسیریابی مطب"}
                         </AppText>
                       </Pressable>
 
@@ -777,13 +1099,17 @@ export function AppointmentManagementHubScreen() {
                         onPress={() => handleOpenDetail(nextUpcomingHero)}
                         style={({ pressed }) => [
                           styles.heroChatBtn,
-                          pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                          pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
                         ]}
                         accessibilityRole="button"
                         accessibilityLabel="مشاهده جزئیات نوبت"
                       >
-                        <AppIcon name="FileText" size={16} color="#4F46E5" />
-                        <AppText variant="bodySm" weight="bold" style={{ color: "#4F46E5" }}>
+                        <AppIcon name="FileText" size={16} color={theme.colors.action.primaryDark} />
+                        <AppText
+                          variant="bodySm"
+                          weight="bold"
+                          style={{ color: theme.colors.action.primaryDark }}
+                        >
                           جزئیات نوبت
                         </AppText>
                       </Pressable>
@@ -795,7 +1121,7 @@ export function AppointmentManagementHubScreen() {
                         onPress={() => handleExportCalendar(nextUpcomingHero)}
                         style={styles.heroMicroBtn}
                       >
-                        <AppIcon name="CalendarPlus" size={13} color="#64748B" />
+                        <AppIcon name="CalendarPlus" size={13} color={theme.colors.text.secondary} />
                         <AppText variant="captionSm" color="secondary">
                           تقویم
                         </AppText>
@@ -805,7 +1131,7 @@ export function AppointmentManagementHubScreen() {
                         onPress={() => handleShareAppointment(nextUpcomingHero)}
                         style={styles.heroMicroBtn}
                       >
-                        <AppIcon name="Share2" size={13} color="#64748B" />
+                        <AppIcon name="Share2" size={13} color={theme.colors.text.secondary} />
                         <AppText variant="captionSm" color="secondary">
                           اشتراک رسید
                         </AppText>
@@ -815,7 +1141,7 @@ export function AppointmentManagementHubScreen() {
                         onPress={() => setCancelTargetBooking(nextUpcomingHero)}
                         style={styles.heroMicroBtn}
                       >
-                        <AppIcon name="Settings" size={13} color="#64748B" />
+                        <AppIcon name="Settings" size={13} color={theme.colors.text.secondary} />
                         <AppText variant="captionSm" color="secondary">
                           مدیریت / لغو
                         </AppText>
@@ -827,20 +1153,21 @@ export function AppointmentManagementHubScreen() {
 
               {/* ── Timeline Grouped List Section ── */}
               <View style={styles.timelineListSection}>
-                <AppText variant="labelLg" weight="bold" color="primary" style={styles.sectionTitle}>
-                  {activeTab === "upcoming"
-                    ? "سایر نوبت‌های پیش‌رو"
-                    : activeTab === "pending"
-                      ? "نوبت‌های در انتظار اقدام"
-                      : activeTab === "completed"
-                        ? "تاریخچه نوبت‌های انجام‌شده"
-                        : "نوبت‌های لغوشده"}
-                </AppText>
+                {/* Notice: No label shown when in cancelled tab per user requirement */}
+                {activeTab !== "cancelled" && (
+                  <AppText variant="labelLg" weight="bold" color="primary" style={styles.sectionTitle}>
+                    {activeTab === "upcoming"
+                      ? "سایر نوبت‌های پیش‌رو"
+                      : activeTab === "pending"
+                        ? "نوبت‌های در انتظار اقدام"
+                        : "تاریخچه نوبت‌های انجام‌شده"}
+                  </AppText>
+                )}
 
                 {tabFilteredList.length === 0 ? (
                   <Card variant="default" padding="lg" style={styles.emptyCard}>
                     <View style={styles.emptyIconCircle}>
-                      <AppIcon name="Calendar" size={32} color={theme.colors.text.tertiary} />
+                      <AppIcon name="CalendarX" size={30} color={theme.colors.text.tertiary} />
                     </View>
                     <AppText variant="bodyMd" weight="bold" color="primary" align="center">
                       نوبتی در این بخش یافت نشد
@@ -890,12 +1217,12 @@ export function AppointmentManagementHubScreen() {
               {/* Modality Filter Section */}
               <View style={styles.filterGroup}>
                 <AppText variant="labelMd" weight="bold" color="primary" style={{ marginBottom: 8 }}>
-                  نوع خدمت و بستر ویزیت
+                  نوع بستر ویزیت
                 </AppText>
                 <View style={styles.filterPillsContainer}>
                   {(
                     [
-                      { key: "all", label: "همه خدمات" },
+                      { key: "all", label: "همه بسترها" },
                       { key: "online", label: "مشاوره آنلاین تصویری" },
                       { key: "in_person", label: "ویزیت حضوری مطب" },
                     ] as const
@@ -915,10 +1242,54 @@ export function AppointmentManagementHubScreen() {
                         variant="captionSm"
                         weight={selectedModalityFilter === m.key ? "bold" : "medium"}
                         style={{
-                          color: selectedModalityFilter === m.key ? "#FFFFFF" : theme.colors.text.primary,
+                          color:
+                            selectedModalityFilter === m.key
+                              ? "#FFFFFF"
+                              : theme.colors.text.primary,
                         }}
                       >
                         {m.label}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {/* Patient / Care Circle Filter Section */}
+              <View style={styles.filterGroup}>
+                <AppText variant="labelMd" weight="bold" color="primary" style={{ marginBottom: 8 }}>
+                  متقاضی نوبت (حلقه مراقبت)
+                </AppText>
+                <View style={styles.filterPillsContainer}>
+                  {(
+                    [
+                      { key: "all", label: "همه بیماران" },
+                      { key: "self", label: "خودم (بیمار اصلی)" },
+                      { key: "family", label: "اعضای خانواده و همراهان" },
+                    ] as const
+                  ).map((r) => (
+                    <Pressable
+                      key={r.key}
+                      onPress={() => {
+                        haptics.selection();
+                        setSelectedRecipientFilter(r.key);
+                      }}
+                      style={[
+                        styles.filterOptionPill,
+                        selectedRecipientFilter === r.key && styles.filterOptionPillActive,
+                      ]}
+                    >
+                      <AppText
+                        variant="captionSm"
+                        weight={selectedRecipientFilter === r.key ? "bold" : "medium"}
+                        style={{
+                          color:
+                            selectedRecipientFilter === r.key
+                              ? "#FFFFFF"
+                              : theme.colors.text.primary,
+                        }}
+                      >
+                        {r.label}
                       </AppText>
                     </Pressable>
                   ))}
@@ -965,7 +1336,7 @@ export function AppointmentManagementHubScreen() {
           <Pressable style={styles.modalBackdrop} onPress={() => setCancelTargetBooking(null)}>
             <Pressable style={styles.cancelConfirmCard} onPress={(e) => e.stopPropagation()}>
               <View style={styles.cancelAlertIconBox}>
-                <AppIcon name="AlertTriangle" size={28} color="#DC2626" />
+                <AppIcon name="AlertTriangle" size={28} color={theme.colors.status.error} />
               </View>
 
               <AppText variant="headingSm" weight="bold" color="primary" align="center">
@@ -987,7 +1358,7 @@ export function AppointmentManagementHubScreen() {
                     if (cancelTargetBooking) {
                       cancelMutation.mutate({
                         bookingId: cancelTargetBooking.bookingId,
-                        reason: "لغو از طریق مرکز مدیریت نوبت‌ها",
+                        reason: "لغو از طریق مرکز نوبت‌های من",
                       });
                     }
                   }}
@@ -1031,17 +1402,13 @@ function AppointmentTimelineCard({
   onShare: () => void;
 }) {
   const isPastOrFinished = ["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(item.status);
-  const isPending = ["HELD", "PENDING_CONFIRMATION"].includes(item.status);
+  const isPending = ["HELD", "PENDING_CONFIRMATION", "PENDING_PAYMENT" as any].includes(item.status);
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.timelineCard,
-        {
-          backgroundColor: theme.colors.background.surface,
-          borderColor: theme.colors.border.secondary,
-        },
         pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
       ]}
       accessibilityRole="button"
@@ -1085,12 +1452,12 @@ function AppointmentTimelineCard({
                   fontSize: 10,
                   color:
                     item.status === "COMPLETED"
-                      ? "#15803D"
+                      ? theme.colors.status.successText
                       : item.status === "CANCELLED"
-                        ? "#DC2626"
+                        ? theme.colors.status.errorText
                         : isPending
-                          ? "#D97706"
-                          : "#4F46E5",
+                          ? theme.colors.status.warningText
+                          : theme.colors.action.primaryDark,
                 }}
               >
                 {item.status === "COMPLETED"
@@ -1121,7 +1488,7 @@ function AppointmentTimelineCard({
 
       {/* Card Action Footer Bar */}
       <View style={styles.cardFooterBar}>
-        {isPastOrFinished ? (
+        {item.status === "COMPLETED" ? (
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
@@ -1129,12 +1496,16 @@ function AppointmentTimelineCard({
             }}
             style={styles.rebookBtn}
           >
-            <AppIcon name="RotateCcw" size={13} color="#4F46E5" />
-            <AppText variant="captionSm" weight="bold" style={{ color: "#4F46E5" }}>
+            <AppIcon name="RotateCcw" size={13} color={theme.colors.action.primaryDark} />
+            <AppText
+              variant="captionSm"
+              weight="bold"
+              style={{ color: theme.colors.action.primaryDark }}
+            >
               رزرو مجدد با این پزشک
             </AppText>
           </Pressable>
-        ) : (
+        ) : !isPastOrFinished ? (
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
@@ -1142,11 +1513,17 @@ function AppointmentTimelineCard({
             }}
             style={styles.footerActionBtn}
           >
-            <AppIcon name="CalendarPlus" size={13} color="#0284C7" />
-            <AppText variant="captionSm" weight="bold" style={{ color: "#0284C7" }}>
+            <AppIcon name="CalendarPlus" size={13} color={theme.colors.action.primaryDark} />
+            <AppText
+              variant="captionSm"
+              weight="bold"
+              style={{ color: theme.colors.action.primaryDark }}
+            >
               افزودن به تقویم
             </AppText>
           </Pressable>
+        ) : (
+          <View style={{ flex: 1 }} />
         )}
 
         <View style={styles.footerActionsRight}>
@@ -1156,8 +1533,9 @@ function AppointmentTimelineCard({
               onShare();
             }}
             style={styles.footerMicroBtn}
+            accessibilityLabel="اشتراک‌گذاری رسید"
           >
-            <AppIcon name="Share2" size={14} color="#64748B" />
+            <AppIcon name="Share2" size={14} color={theme.colors.text.secondary} />
           </Pressable>
 
           {!isPastOrFinished && (
@@ -1167,8 +1545,9 @@ function AppointmentTimelineCard({
                 onCancel();
               }}
               style={styles.footerMicroBtn}
+              accessibilityLabel="لغو نوبت"
             >
-              <AppIcon name="XCircle" size={14} color="#DC2626" />
+              <AppIcon name="XCircle" size={14} color={theme.colors.status.error} />
             </Pressable>
           )}
         </View>
@@ -1187,21 +1566,21 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
     },
     backBtn: {
       width: 40,
       height: 40,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: 20,
+      borderRadius: theme.radius.full,
     },
     viewModeTogglePill: {
       flexDirection: "row-reverse",
       alignItems: "center",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 20,
+      borderRadius: theme.radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
       padding: 3,
@@ -1215,28 +1594,28 @@ function createStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     modeToggleBtnActive: {
-      backgroundColor: "#4F46E5",
+      backgroundColor: theme.colors.action.primary,
     },
 
     /* Search & Filter Bar */
     searchFilterRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingHorizontal: 16,
-      gap: 10,
-      marginBottom: 10,
+      paddingHorizontal: theme.spacing.lg,
+      gap: theme.spacing.sm,
+      marginBottom: theme.spacing.sm,
     },
     searchInputWrap: {
       flex: 1,
       flexDirection: "row-reverse",
       alignItems: "center",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 16,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      paddingHorizontal: 12,
+      paddingHorizontal: theme.spacing.md,
       height: 44,
-      gap: 8,
+      gap: theme.spacing.xs + 2,
     },
     searchInput: {
       flex: 1,
@@ -1246,35 +1625,47 @@ function createStyles(theme: AppTheme) {
     filterBtn: {
       width: 44,
       height: 44,
-      borderRadius: 16,
-      backgroundColor: "#EEF2FF",
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
-      borderColor: "#C7D2FE",
+      borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
+      position: "relative",
     },
     filterBtnActive: {
-      backgroundColor: "#4F46E5",
-      borderColor: "#4F46E5",
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
+    },
+    filterActiveDot: {
+      position: "absolute",
+      top: 6,
+      right: 6,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.accent.surface || "#D6FA65",
     },
 
     /* Status Tab Bar */
     tabBar: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: theme.spacing.lg,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.surface,
     },
     tabItem: {
       flex: 1,
       alignItems: "center",
-      paddingVertical: 10,
-      borderBottomWidth: 2,
+      justifyContent: "center",
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: 2.5,
       borderBottomColor: "transparent",
     },
     tabItemActive: {
-      borderBottomColor: "#4F46E5",
+      borderBottomColor: theme.colors.action.primary,
     },
     tabLabelGroup: {
       flexDirection: "row-reverse",
@@ -1282,22 +1673,17 @@ function createStyles(theme: AppTheme) {
       gap: 4,
     },
     tabLabelText: {
-      fontSize: 12,
-    },
-    tabLabelTextActive: {
-      color: "#4F46E5",
+      fontSize: 13,
+      lineHeight: 18,
     },
     tabCountBadge: {
-      backgroundColor: "#F1F5F9",
-      paddingHorizontal: 5,
+      backgroundColor: theme.colors.background.tinted,
+      paddingHorizontal: 6,
       paddingVertical: 1,
-      borderRadius: 10,
+      borderRadius: theme.radius.pill,
     },
     tabCountBadgeActive: {
-      backgroundColor: "#EEF2FF",
-    },
-    tabCountText: {
-      fontSize: 10,
+      backgroundColor: theme.colors.action.primarySoft,
     },
 
     /* Scroll Area */
@@ -1305,14 +1691,14 @@ function createStyles(theme: AppTheme) {
       flex: 1,
     },
     scrollContent: {
-      padding: 16,
-      gap: 16,
+      padding: theme.spacing.lg,
+      gap: theme.spacing.lg,
       paddingBottom: 40,
     },
 
     /* Next Appointment Hero Card */
     heroSection: {
-      gap: 10,
+      gap: theme.spacing.sm,
     },
     heroSectionHeader: {
       flexDirection: "row-reverse",
@@ -1320,29 +1706,23 @@ function createStyles(theme: AppTheme) {
       justifyContent: "space-between",
     },
     nextAppointmentCard: {
-      borderRadius: 24,
+      borderRadius: theme.radius.xl,
       borderWidth: 1,
-      borderColor: "#C7D2FE",
-      backgroundColor: theme.isDark ? "#1E1B4B" : "#F5F3FF",
-      shadowColor: "#4F46E5",
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.12,
-      shadowRadius: 16,
-      elevation: 4,
-      gap: 14,
+      borderColor: theme.colors.border.primary,
+      backgroundColor: theme.colors.background.surface,
+      ...theme.shadows.sm,
+      gap: theme.spacing.md,
     },
     heroTopRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 12,
+      gap: theme.spacing.md,
     },
     heroCalendarBox: {
-      width: 52,
-      height: 52,
-      borderRadius: 18,
-      backgroundColor: "#EEF2FF",
-      borderWidth: 1,
-      borderColor: "#E0E7FF",
+      width: 50,
+      height: 50,
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.action.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1360,37 +1740,37 @@ function createStyles(theme: AppTheme) {
       width: 14,
       height: 14,
       borderRadius: 7,
-      backgroundColor: "#0284C7",
+      backgroundColor: theme.colors.action.primary,
       alignItems: "center",
       justifyContent: "center",
     },
     heroBadgesRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: theme.spacing.xs + 2,
     },
     statusPillConfirmed: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-      backgroundColor: "#DCFCE7",
-      paddingHorizontal: 8,
+      backgroundColor: theme.colors.status.successSoft,
+      paddingHorizontal: theme.spacing.sm,
       paddingVertical: 3,
-      borderRadius: 10,
+      borderRadius: theme.radius.pill,
     },
     statusPillPrepared: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 4,
-      backgroundColor: "#E0F2FE",
-      paddingHorizontal: 8,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.sm,
       paddingVertical: 3,
-      borderRadius: 10,
+      borderRadius: theme.radius.pill,
     },
     heroActionButtonsRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 10,
+      gap: theme.spacing.sm,
     },
     heroCallBtn: {
       flex: 1,
@@ -1398,9 +1778,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      backgroundColor: "#4F46E5",
-      paddingVertical: 12,
-      borderRadius: 16,
+      backgroundColor: theme.colors.action.primary,
+      paddingVertical: theme.spacing.sm + 3,
+      borderRadius: theme.radius.lg,
     },
     heroChatBtn: {
       flex: 1,
@@ -1408,19 +1788,19 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      backgroundColor: "#FFFFFF",
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
-      borderColor: "#C7D2FE",
-      paddingVertical: 12,
-      borderRadius: 16,
+      borderColor: theme.colors.border.primary,
+      paddingVertical: theme.spacing.sm + 3,
+      borderRadius: theme.radius.lg,
     },
     heroMicroActionsStrip: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-around",
       borderTopWidth: 1,
-      borderTopColor: "rgba(199, 210, 254, 0.4)",
-      paddingTop: 10,
+      borderTopColor: theme.colors.border.secondary,
+      paddingTop: theme.spacing.sm,
     },
     heroMicroBtn: {
       flexDirection: "row-reverse",
@@ -1430,31 +1810,29 @@ function createStyles(theme: AppTheme) {
 
     /* Timeline List Cards */
     timelineListSection: {
-      gap: 12,
+      gap: theme.spacing.md,
     },
     sectionTitle: {
-      marginBottom: 4,
+      marginBottom: 2,
     },
     timelineCard: {
-      borderRadius: 20,
+      backgroundColor: theme.colors.background.surface,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.xl,
       borderWidth: 1,
-      padding: 14,
-      gap: 10,
-      shadowColor: "#0F172A",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.04,
-      shadowRadius: 8,
-      elevation: 2,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm + 2,
+      ...theme.shadows.sm,
     },
     timelineCardContent: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 12,
+      gap: theme.spacing.md,
     },
     timePillarCol: {
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 48,
+      minWidth: 46,
       gap: 2,
     },
     timePillarDivider: {
@@ -1474,21 +1852,21 @@ function createStyles(theme: AppTheme) {
       width: "100%",
     },
     cardStatusBadge: {
-      paddingHorizontal: 7,
+      paddingHorizontal: 8,
       paddingVertical: 2,
-      borderRadius: 8,
+      borderRadius: theme.radius.md,
     },
     statusConfirmedBadge: {
-      backgroundColor: "#EEF2FF",
+      backgroundColor: theme.colors.action.primarySoft,
     },
     statusCompletedBadge: {
-      backgroundColor: "#DCFCE7",
+      backgroundColor: theme.colors.status.successSoft,
     },
     statusPendingBadge: {
-      backgroundColor: "#FEF3C7",
+      backgroundColor: theme.colors.status.warningSoft,
     },
     statusCancelledBadge: {
-      backgroundColor: "#FEE2E2",
+      backgroundColor: theme.colors.status.errorSoft,
     },
     cardChevronBox: {
       paddingLeft: 2,
@@ -1497,128 +1875,178 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      borderTopWidth: 0.5,
-      borderTopColor: "#F1F5F9",
-      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border.secondary,
+      paddingTop: theme.spacing.sm,
     },
     rebookBtn: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
-      backgroundColor: "#EEF2FF",
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 10,
+      gap: 5,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs + 2,
+      borderRadius: theme.radius.md,
     },
     footerActionBtn: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
-      backgroundColor: "#F0F9FF",
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 10,
+      gap: 5,
+      backgroundColor: theme.colors.action.primarySoft,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs + 2,
+      borderRadius: theme.radius.md,
     },
     footerActionsRight: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: theme.spacing.xs + 2,
     },
     footerMicroBtn: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: "#F8FAFC",
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.background.tinted,
       alignItems: "center",
       justifyContent: "center",
     },
 
-    /* Calendar View Mode Styles */
+    /* Calendar View Mode Styles (Care Calendar matching) */
     calendarContainer: {
-      gap: 14,
+      gap: theme.spacing.lg,
     },
-    calendarMonthHeader: {
+    calendarCard: {
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: theme.radius.xl,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      overflow: "hidden",
+      ...theme.shadows.sm,
+    },
+    calendarHeaderContainer: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.md,
+      gap: theme.spacing.md,
+    },
+    monthHeaderRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 18,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
     },
-    monthNavButtonsRow: {
+    monthTitleCenter: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 8,
+      gap: theme.spacing.sm,
     },
-    calNavBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: "#F1F5F9",
+    todayChip: {
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.primary,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: theme.radius.pill,
+    },
+    navButton: {
+      width: 36,
+      height: 36,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
+      ...theme.shadows.sm,
     },
     weekdaysRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 6,
+      justifyContent: "space-around",
+      gap: 4,
     },
-    weekdayCell: {
-      width: 40,
-      alignItems: "center",
-    },
-    calendarGrid: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      justifyContent: "space-between",
-      backgroundColor: theme.colors.background.surface,
-      borderRadius: 20,
-      padding: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      rowGap: 8,
-    },
-    calDayCell: {
-      width: 40,
-      height: 42,
-      borderRadius: 14,
+    weekdayPill: {
+      flex: 1,
       alignItems: "center",
       justifyContent: "center",
-      position: "relative",
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radius.md,
+      backgroundColor: "rgba(255, 255, 255, 0.75)",
     },
-    calDayCellToday: {
-      borderWidth: 1.5,
-      borderColor: "#4F46E5",
+    weekdayPillWeekend: {
+      backgroundColor: "rgba(254, 226, 226, 0.65)",
     },
-    calDayCellSelected: {
-      backgroundColor: "#4F46E5",
+    gridContainer: {
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.md,
     },
-    calDayCellEmpty: {
+    grid: {
+      flexDirection: "row-reverse",
+      flexWrap: "wrap",
+      alignItems: "center",
+      rowGap: theme.spacing.xs,
+    },
+    emptyCell: {
+      width: "14.28%",
+      height: 44,
+    },
+    dayCellContainer: {
+      width: "14.28%",
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dayPill: {
       width: 40,
       height: 42,
+      borderRadius: theme.radius.lg,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 2,
+    },
+    dayPillSelected: {
+      backgroundColor: theme.colors.action.primary,
+      ...theme.shadows.sm,
+    },
+    dayPillToday: {
+      backgroundColor: theme.colors.action.primarySoft,
+      borderWidth: 1.2,
+      borderColor: theme.colors.action.primary,
     },
     apptDotIndicator: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: "#4F46E5",
-      position: "absolute",
-      bottom: 4,
+      width: 5,
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: theme.colors.action.primary,
+      marginTop: 2,
+    },
+    apptDotPlaceholder: {
+      width: 5,
+      height: 5,
+      marginTop: 2,
+    },
+    expandToggleBar: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
+      backgroundColor: theme.colors.background.tinted,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
     },
     calDayApptsSection: {
-      gap: 10,
-      marginTop: 8,
+      gap: theme.spacing.md,
     },
     emptyDayNotice: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 24,
-      gap: 8,
+      paddingVertical: theme.spacing.xl,
+      gap: theme.spacing.sm,
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 16,
+      borderRadius: theme.radius.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
@@ -1627,20 +2055,20 @@ function createStyles(theme: AppTheme) {
     emptyCard: {
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 32,
-      borderRadius: 20,
+      paddingVertical: theme.spacing.xxl,
+      borderRadius: theme.radius.xl,
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
     },
     emptyIconCircle: {
-      width: 60,
-      height: 60,
-      borderRadius: 30,
-      backgroundColor: "#F1F5F9",
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: theme.colors.background.tinted,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 12,
+      marginBottom: theme.spacing.md,
     },
 
     /* Modal Backdrop & Sheets */
@@ -1651,10 +2079,10 @@ function createStyles(theme: AppTheme) {
     },
     modalSheetCard: {
       backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      padding: 20,
-      gap: 18,
+      borderTopLeftRadius: theme.radius.xl,
+      borderTopRightRadius: theme.radius.xl,
+      padding: theme.spacing.lg,
+      gap: theme.spacing.lg,
     },
     modalHeaderRow: {
       flexDirection: "row-reverse",
@@ -1662,58 +2090,58 @@ function createStyles(theme: AppTheme) {
       justifyContent: "space-between",
     },
     filterGroup: {
-      gap: 6,
+      gap: theme.spacing.xs,
     },
     filterPillsContainer: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
-      gap: 8,
+      gap: theme.spacing.xs + 2,
     },
     filterOptionPill: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 14,
-      backgroundColor: "#F1F5F9",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.tinted,
       borderWidth: 1,
-      borderColor: "#E2E8F0",
+      borderColor: theme.colors.border.secondary,
     },
     filterOptionPillActive: {
-      backgroundColor: "#4F46E5",
-      borderColor: "#4F46E5",
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
     },
     filterActionsRow: {
-      gap: 8,
-      marginTop: 8,
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.xs,
     },
 
     /* Cancel Alert Modal */
     cancelConfirmCard: {
       alignSelf: "center",
-      marginHorizontal: 24,
+      marginHorizontal: theme.spacing.lg,
       marginVertical: "auto",
       backgroundColor: theme.colors.background.surface,
-      borderRadius: 24,
-      padding: 22,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.lg,
       alignItems: "center",
-      gap: 14,
+      gap: theme.spacing.md,
       maxWidth: 360,
     },
     cancelAlertIconBox: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: "#FEE2E2",
+      width: 54,
+      height: 54,
+      borderRadius: 27,
+      backgroundColor: theme.colors.status.errorSoft,
       alignItems: "center",
       justifyContent: "center",
     },
     cancelNoticeText: {
       lineHeight: 20,
-      paddingHorizontal: 10,
+      paddingHorizontal: theme.spacing.sm,
     },
     cancelModalActions: {
       width: "100%",
-      gap: 8,
-      marginTop: 6,
+      gap: theme.spacing.sm,
+      marginTop: 4,
     },
   });
 }
