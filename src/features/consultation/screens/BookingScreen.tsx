@@ -939,9 +939,9 @@ export function BookingScreen({ route, navigation }: Props) {
         bookingId: booking.booking_id,
         booking: holdWithExpiry,
         slot: selectedSlot,
-        doctorName: doctorInfo.name,
-        doctorSpecialty: doctorInfo.specialty,
-        doctorAvatarUrl: doctorInfo.avatarUrl,
+        doctorName: doctorName,
+        doctorSpecialty: doctorSpecialty,
+        doctorAvatarUrl: doctorAvatarUrl,
         serviceTypeKey: "in_person_visit",
         recipientName: recName,
         recipientRelationship: recRel,
@@ -1772,9 +1772,9 @@ export function BookingScreen({ route, navigation }: Props) {
                         returnFlow: "booking",
                         bookingParams: {
                           provider_user_id: providerUserId,
-                          doctor_name: doctorInfo.name,
-                          doctor_specialty: doctorInfo.specialty,
-                          doctor_avatar_url: doctorInfo.avatarUrl,
+                          doctor_name: doctorName,
+                          doctor_specialty: doctorSpecialty,
+                          doctor_avatar_url: doctorAvatarUrl,
                         },
                       });
                     }}
@@ -1803,68 +1803,25 @@ export function BookingScreen({ route, navigation }: Props) {
           </View>
         </Card>
 
-        {/* Active Hold Countdown Bar */}
-        {activeHoldBooking && holdSecondsLeft > 0 && (
-          <View style={styles.holdCountdownCard}>
-            <View style={styles.holdTopRow}>
-              <AppIcon name="Timer" size={18} color="#D97706" />
-              <AppText variant="bodySm" weight="bold" style={{ color: "#92400E", flex: 1 }}>
-                نوبت موقت قفل شد — زمان باقی‌مانده: {formatTimer(holdSecondsLeft)}
-              </AppText>
-            </View>
-            <Button
-              title="مشاهده فاکتور و پرداخت نوبت"
-              variant="primary"
-              size="lg"
-              fullWidth
-              onPress={() => {
-                const activeDate = upcomingPersianDays.find(
-                  (d) => d.dateStr === selectedDateStr,
-                );
-                navigation.navigate(Routes.Consultation.Checkout, {
-                  bookingId: activeHoldBooking.booking_id,
-                  booking: activeHoldBooking,
-                  slot: selectedSlot,
-                  doctorName: doctorInfo.name,
-                  doctorSpecialty: doctorInfo.specialty,
-                  doctorAvatarUrl: doctorInfo.avatarUrl,
-                  serviceTypeKey: "in_person_visit",
-                  recipientName: selectedAttendeeDisplayName,
-                  locationName: "مطب مرکزی یارا - سعادت‌آباد",
-                  solarDateString: activeDate
-                    ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
-                    : undefined,
-                  timeString: selectedSlot
-                    ? `ساعت ${toPersianDigits(selectedSlot.starts_at.slice(11, 16))}`
-                    : undefined,
-                });
-              }}
-              style={{ marginTop: 8 }}
-            />
-          </View>
-        )}
-
-        {/* 8. Primary Action CTA Button (Proceed to Confirmation / Pre-Invoice) */}
-        {!activeHoldBooking && (
-          <View style={styles.bookingActionBlock}>
-            <Button
-              title={
-                !selectedSlot
-                  ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
-                  : "ادامه و تأیید نوبت"
-              }
-              variant="primary"
-              size="lg"
-              fullWidth
-              disabled={!selectedSlot || createHoldMutation.isPending}
-              loading={createHoldMutation.isPending}
-              onPress={() => {
-                if (!selectedSlot) return;
-                createHoldMutation.mutate(selectedSlot);
-              }}
-            />
-          </View>
-        )}
+        {/* 8. Primary Action CTA Button (Proceed to Confirmation / Checkout) */}
+        <View style={styles.bookingActionBlock}>
+          <Button
+            title={
+              !selectedSlot
+                ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
+                : "ادامه و تأیید نوبت"
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={!selectedSlot || createHoldMutation.isPending}
+            loading={createHoldMutation.isPending}
+            onPress={() => {
+              if (!selectedSlot) return;
+              createHoldMutation.mutate(selectedSlot);
+            }}
+          />
+        </View>
       </ScrollView>
 
       {/* ══════════════════════════════════════════════════════════════════
