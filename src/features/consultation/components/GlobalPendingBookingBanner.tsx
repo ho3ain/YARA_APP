@@ -42,7 +42,7 @@ export function GlobalPendingBookingBanner() {
   const [currentRouteName, setCurrentRouteName] = useState<string>("");
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
-  // Track navigation state changes to hide banner on checkout screen
+  // Track navigation state changes to hide banner on checkout and booking screens
   useEffect(() => {
     const checkRoute = () => {
       if (navigationRef.isReady()) {
@@ -51,8 +51,17 @@ export function GlobalPendingBookingBanner() {
       }
     };
     checkRoute();
-    const interval = setInterval(checkRoute, 1000);
-    return () => clearInterval(interval);
+
+    let unsubscribe: (() => void) | undefined;
+    if (navigationRef.isReady()) {
+      unsubscribe = navigationRef.addListener("state", checkRoute);
+    }
+
+    const interval = setInterval(checkRoute, 500);
+    return () => {
+      clearInterval(interval);
+      unsubscribe?.();
+    };
   }, []);
 
   const myBookingsQuery = useQuery({
@@ -104,9 +113,17 @@ export function GlobalPendingBookingBanner() {
 
   const [isVisibleInDom, setIsVisibleInDom] = useState(false);
 
-  const shouldShow =
-    Boolean(activeHoldBooking) &&
-    currentRouteName !== Routes.Consultation.Checkout;
+  // Exclude Checkout / Invoice screen and Doctor Booking screen
+  const isExcludedScreen = useMemo(() => {
+    return (
+      currentRouteName === Routes.Consultation.Checkout ||
+      currentRouteName === Routes.Consultation.Booking ||
+      currentRouteName.endsWith("Checkout") ||
+      currentRouteName.endsWith("Booking")
+    );
+  }, [currentRouteName]);
+
+  const shouldShow = Boolean(activeHoldBooking) && !isExcludedScreen;
 
   useEffect(() => {
     if (!shouldShow) {
