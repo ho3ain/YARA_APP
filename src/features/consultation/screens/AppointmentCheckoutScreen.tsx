@@ -1585,7 +1585,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
     },
     holdTimerBar: {
       flexDirection: "row-reverse",
@@ -1618,10 +1618,10 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
 
     // ── Modern Clean Cards (Inspired by Reference Layout) ──
     cardContainer: {
-      backgroundColor: theme.colors.bg.surface,
+      backgroundColor: theme.colors.background.surface,
       borderRadius: 18,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       padding: 16,
       shadowColor: "#000000",
       shadowOffset: { width: 0, height: 2 },
@@ -1695,7 +1695,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     },
     cardDivider: {
       height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.colors.border.subtle,
+      backgroundColor: theme.colors.border.secondary,
       marginVertical: 12,
     },
 
@@ -1762,7 +1762,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       marginTop: 14,
       paddingTop: 12,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.subtle,
+      borderTopColor: theme.colors.border.secondary,
     },
     appliedPromoBox: {
       flexDirection: "row-reverse",
@@ -1793,11 +1793,11 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       height: 42,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       paddingHorizontal: 12,
       fontFamily: theme.typography.fontFamily.body,
       color: theme.colors.text.primary,
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
     },
     applyPromoBtn: {
       minWidth: 80,
@@ -1972,9 +1972,9 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
 
     // ── Bottom Sticky Bar & Reward Ribbon ──
     bottomBarContainer: {
-      backgroundColor: theme.colors.bg.surface,
+      backgroundColor: theme.colors.background.surface,
       borderTopWidth: 1,
-      borderTopColor: theme.colors.border.subtle,
+      borderTopColor: theme.colors.border.secondary,
       shadowColor: "#000000",
       shadowOffset: { width: 0, height: -3 },
       shadowOpacity: 0.05,
@@ -2024,7 +2024,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       justifyContent: "flex-end",
     },
     methodModalContent: {
-      backgroundColor: theme.colors.bg.surface,
+      backgroundColor: theme.colors.background.surface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
       padding: 20,
@@ -2061,8 +2061,8 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       padding: 14,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
-      backgroundColor: theme.colors.bg.canvas,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.primary,
     },
     methodOptionItemSelected: {
       borderColor: theme.colors.action.primary,
@@ -2085,7 +2085,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       height: 20,
       borderRadius: 10,
       borderWidth: 2,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -2110,7 +2110,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     gatewayModalCard: {
       width: "100%",
       maxWidth: 400,
-      backgroundColor: theme.colors.bg.surface,
+      backgroundColor: theme.colors.background.surface,
       borderRadius: 24,
       padding: 20,
       gap: 16,
@@ -2124,7 +2124,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       gap: 10,
       paddingBottom: 12,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.subtle,
+      borderBottomColor: theme.colors.border.secondary,
     },
     gatewayHeaderTop: {
       flexDirection: "row-reverse",
@@ -2169,10 +2169,10 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       width: "100%",
       flexDirection: "row-reverse",
       alignItems: "center",
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       paddingHorizontal: 12,
       height: 46,
       gap: 8,
@@ -2195,10 +2195,10 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     gatewaySmallInput: {
       width: "100%",
       height: 44,
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       paddingHorizontal: 8,
     },
     gatewayExpireRow: {
@@ -2207,10 +2207,10 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       paddingHorizontal: 6,
       gap: 4,
     },
@@ -2249,7 +2249,7 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     successModalCard: {
       width: "100%",
       maxWidth: 380,
-      backgroundColor: theme.colors.bg.surface,
+      backgroundColor: theme.colors.background.surface,
       borderRadius: 24,
       padding: 20,
       alignItems: "center",
@@ -2283,10 +2283,10 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     },
     successReceiptCard: {
       width: "100%",
-      backgroundColor: theme.colors.bg.canvas,
+      backgroundColor: theme.colors.background.primary,
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       padding: 14,
       marginTop: 16,
       gap: 10,
@@ -2317,7 +2317,55 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     },
     receiptDivider: {
       height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.colors.border.subtle,
+      backgroundColor: theme.colors.border.secondary,
+    },
+    receiptGrid: {
+      gap: 10,
+    },
+    receiptGridRow: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: 8,
+    },
+    receiptGridCol: {
+      flex: 1,
+      alignItems: "flex-end",
+      gap: 2,
+    },
+    successActionsCol: {
+      width: "100%",
+      marginTop: 18,
+      gap: 10,
+    },
+  });
+    receiptCardHeader: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    receiptHeaderRight: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+    },
+    receiptServiceIconBox: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.colors.action.primary + "15",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    receiptTypeTag: {
+      backgroundColor: theme.colors.action.primary + "15",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
+    },
+    receiptDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: theme.colors.border.secondary,
     },
     receiptGrid: {
       gap: 10,

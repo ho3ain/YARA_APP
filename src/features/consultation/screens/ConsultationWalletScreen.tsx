@@ -258,7 +258,7 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.background.sunken,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -277,7 +277,7 @@ const makeStyles = (theme: AppTheme) =>
       borderRadius: theme.radius.md,
       padding: theme.spacing.md,
       borderWidth: 1,
-      borderColor: theme.colors.border.subtle,
+      borderColor: theme.colors.border.secondary,
     },
     txRightCol: {
       flexDirection: "row-reverse",
