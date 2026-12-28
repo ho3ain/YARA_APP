@@ -103,6 +103,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }
 function AnimatedSlotRowCard({
   slot,
   isAvailable,
+  isHeldByMe = false,
   isSelected,
   onPress,
   baseVisitPrice,
@@ -112,6 +113,7 @@ function AnimatedSlotRowCard({
 }: {
   slot: AvailabilitySlotDto;
   isAvailable: boolean;
+  isHeldByMe?: boolean;
   isSelected: boolean;
   onPress: () => void;
   baseVisitPrice: number;
@@ -159,6 +161,8 @@ function AnimatedSlotRowCard({
     slot.has_discount && (slot.discount_amount_minor || 0) > 0,
   );
 
+  const isHighlightedInBlue = isSelected || isHeldByMe;
+
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
@@ -169,7 +173,7 @@ function AnimatedSlotRowCard({
         style={[
           styles.slotRowCard,
           !isAvailable && styles.slotRowCardSoldOut,
-          isSelected && styles.slotRowCardSelected,
+          isHighlightedInBlue && styles.slotRowCardSelected,
         ]}
       >
         {/* Right Column (RTL): Time & Optional Badge */}
@@ -180,14 +184,29 @@ function AnimatedSlotRowCard({
             style={{
               color: !isAvailable
                 ? theme.colors.text.disabled
-                : isSelected
+                : isHighlightedInBlue
                   ? theme.colors.action.primaryDark
                   : theme.colors.text.primary,
             }}
           >
             {timeLabel}
           </AppText>
-          {isAvailable && isSlotDiscounted && slot.discount_badge ? (
+          {isHeldByMe ? (
+            <View
+              style={[
+                styles.slotInlineBadgePill,
+                { backgroundColor: theme.colors.action.primarySoft },
+              ]}
+            >
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: theme.colors.action.primary, fontSize: 11 }}
+              >
+                رزرو موقت شما
+              </AppText>
+            </View>
+          ) : isAvailable && isSlotDiscounted && slot.discount_badge ? (
             <View style={styles.slotInlineBadgePill}>
               <AppText
                 variant="captionSm"
@@ -218,7 +237,15 @@ function AnimatedSlotRowCard({
                   </AppText>
                 </>
               ) : (
-                <AppText variant="bodyMd" weight="bold" color="primary">
+                <AppText
+                  variant="bodyMd"
+                  weight="bold"
+                  style={{
+                    color: isHighlightedInBlue
+                      ? theme.colors.action.primaryDark
+                      : theme.colors.text.primary,
+                  }}
+                >
                   {toPersianDigits(slotBaseTomans.toLocaleString("fa-IR"))} تومان
                 </AppText>
               )}
@@ -504,6 +531,7 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const myBookingsQuery = useQuery({
     queryKey: ["booking-mine"],
+    refetchInterval: 10000,
     queryFn: () => bookingApi.listMine().catch(() => []),
   });
 
@@ -673,25 +701,53 @@ export function BookingScreen({ route, navigation }: Props) {
     return sorted[0];
   }, [availabilityQuery.data]);
 
-  // Auto-select earliest available slot on initial screen load
+  // Auto-select earliest available slot (or active hold) on initial screen load
   const hasInitializedDefaultSlotRef = useRef(false);
 
   useEffect(() => {
-    if (!hasInitializedDefaultSlotRef.current && earliestAvailableSlot) {
-      hasInitializedDefaultSlotRef.current = true;
-      const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
-      setSelectedDateStr(targetDate);
-      setSelectedSlot(earliestAvailableSlot);
+    if (!hasInitializedDefaultSlotRef.current) {
+      // Priority 1: If user already has an active hold for this doctor
+      const activeHold = bookingsList.find(
+        (b) =>
+          b.provider_user_id === providerUserId &&
+          b.status === "HELD" &&
+          (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+      );
 
-      const timePart =
-        earliestAvailableSlot.display_starts_at ||
-        earliestAvailableSlot.starts_at.slice(11, 16);
-      const hour = parseInt(timePart.split(":")[0], 10);
-      if (hour < 12) setSelectedPeriod("morning");
-      else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
-      else setSelectedPeriod("evening");
+      if (activeHold) {
+        const allSlots = availabilityQuery.data || [];
+        const heldSlot = allSlots.find((s) => s.slot_id === activeHold.slot_id);
+        if (heldSlot) {
+          hasInitializedDefaultSlotRef.current = true;
+          const targetDate = heldSlot.starts_at.slice(0, 10);
+          setSelectedDateStr(targetDate);
+          setSelectedSlot(heldSlot);
+          const timePart = heldSlot.display_starts_at || heldSlot.starts_at.slice(11, 16);
+          const hour = parseInt(timePart.split(":")[0], 10);
+          if (hour < 12) setSelectedPeriod("morning");
+          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+          else setSelectedPeriod("evening");
+          return;
+        }
+      }
+
+      // Priority 2: Earliest available slot
+      if (earliestAvailableSlot) {
+        hasInitializedDefaultSlotRef.current = true;
+        const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
+        setSelectedDateStr(targetDate);
+        setSelectedSlot(earliestAvailableSlot);
+
+        const timePart =
+          earliestAvailableSlot.display_starts_at ||
+          earliestAvailableSlot.starts_at.slice(11, 16);
+        const hour = parseInt(timePart.split(":")[0], 10);
+        if (hour < 12) setSelectedPeriod("morning");
+        else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+        else setSelectedPeriod("evening");
+      }
     }
-  }, [earliestAvailableSlot]);
+  }, [earliestAvailableSlot, bookingsList, providerUserId, availabilityQuery.data]);
 
   const handleJumpToEarliestSlot = useCallback(() => {
     if (!earliestAvailableSlot) {
@@ -1440,6 +1496,7 @@ export function BookingScreen({ route, navigation }: Props) {
                         key={slot.slot_id}
                         slot={slot}
                         isAvailable={isAvailable}
+                        isHeldByMe={isHeldByMe}
                         isSelected={isSlotSelected}
                         onPress={() => {
                           if (isAvailable) {
