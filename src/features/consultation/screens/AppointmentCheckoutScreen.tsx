@@ -213,31 +213,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   // ── Payment Method Selection State ──
   type PaymentMethod = "wallet" | "direct_gateway";
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("wallet");
-  const [isPaymentMethodExpanded, setIsPaymentMethodExpanded] = useState<boolean>(true);
-  const paymentChevronAnim = useRef(new Animated.Value(1)).current;
-
-  const togglePaymentDropdown = useCallback(() => {
-    haptics.selection();
-    const next = !isPaymentMethodExpanded;
-    try {
-      LayoutAnimation.configureNext(
-        LayoutAnimation.create(
-          280,
-          LayoutAnimation.Types.easeInEaseOut,
-          LayoutAnimation.Properties.opacity,
-        ),
-      );
-    } catch {
-      // LayoutAnimation fallback
-    }
-    Animated.timing(paymentChevronAnim, {
-      toValue: next ? 1 : 0,
-      duration: 250,
-      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-      useNativeDriver: true,
-    }).start();
-    setIsPaymentMethodExpanded(next);
-  }, [isPaymentMethodExpanded, paymentChevronAnim]);
 
   // ── Promo Code Expandable State (Accordion Dropdown) ──
   const [isPromoExpanded, setIsPromoExpanded] = useState<boolean>(Boolean(appliedPromoCode));
@@ -281,17 +256,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const [testExpireYear, setTestExpireYear] = useState<string>("۰۷");
   const [testOtp, setTestOtp] = useState<string>("");
   const [otpRequested, setOtpRequested] = useState<boolean>(false);
-
-  // ── Top-Up Amount Selection State ──
-  const [selectedTopUpAmount, setSelectedTopUpAmount] = useState<number>(deficitAmountTomans);
-  const [customTopUpInput, setCustomTopUpInput] = useState<string>("");
-  const [isCustomTopUp, setIsCustomTopUp] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (deficitAmountTomans > 0 && !isCustomTopUp) {
-      setSelectedTopUpAmount(deficitAmountTomans);
-    }
-  }, [deficitAmountTomans, isCustomTopUp]);
 
   // ── Success State & Receipt Modal ──
   const [successReceipt, setSuccessReceipt] = useState<{
@@ -484,18 +448,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       if (isWalletSufficient || finalPayableAmountTomans === 0) {
         payWithWalletMutation.mutate();
       } else {
-        const amountToCharge = isCustomTopUp
-          ? parseInt(customTopUpInput || "0", 10) || deficitAmountTomans
-          : selectedTopUpAmount;
-
-        if (amountToCharge < deficitAmountTomans) {
-          Alert.alert(
-            "مبلغ ناکافی",
-            `حداقل مبلغ شارژ باید ${formatPriceTomans(deficitAmountTomans)} تومان باشد.`,
-          );
-          return;
-        }
-        topUpWalletMutation.mutate(amountToCharge);
+        // Automatically top up the exact deficit amount and then settle with wallet
+        topUpWalletMutation.mutate(deficitAmountTomans);
       }
     } else {
       initiateGatewayMutation.mutate();
@@ -566,9 +520,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Section 1: Order Summary (خلاصه شفاف نوبت با تفکیک کامل فیلدها) ── */}
+        {/* ── Section 1: Order Summary (خلاصه نوبت با ردیف‌های کم‌ارتفاع و بدون آیکن) ── */}
         <View style={styles.summaryTransparentContainer}>
-          {/* Unified Vertical Key-Value Summary List */}
           <View style={styles.summaryListWrap}>
             {/* Field 1: Doctor Name */}
             <Pressable
@@ -580,14 +533,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               }}
               style={styles.summaryListItem}
             >
-              <View style={styles.summaryItemRight}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="Stethoscope" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary">
-                  پزشک معالج
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary">
+                پزشک معالج
+              </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {doctorName}
               </AppText>
@@ -595,16 +543,11 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             <View style={styles.summaryItemDivider} />
 
-            {/* Field 2: Doctor Specialty (تفکیک‌شده در فیلد اختصاصی) */}
+            {/* Field 2: Doctor Specialty */}
             <View style={styles.summaryListItem}>
-              <View style={styles.summaryItemRight}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="Award" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary">
-                  تخصص
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary">
+                تخصص
+              </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {doctorSpecialty}
               </AppText>
@@ -614,14 +557,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {/* Field 3: Recipient / Patient */}
             <View style={styles.summaryListItem}>
-              <View style={styles.summaryItemRight}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="User" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary">
-                  نام مراجعه‌کننده
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary">
+                نام مراجعه‌کننده
+              </AppText>
               <View style={styles.summaryItemLeft}>
                 <AppText variant="bodySm" weight="bold" color="primary">
                   {recipientName}
@@ -640,14 +578,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {/* Field 4: Date */}
             <View style={styles.summaryListItem}>
-              <View style={styles.summaryItemRight}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="Calendar" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary">
-                  تاریخ نوبت
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary">
+                تاریخ نوبت
+              </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {displayDate}
               </AppText>
@@ -657,14 +590,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {/* Field 5: Time */}
             <View style={styles.summaryListItem}>
-              <View style={styles.summaryItemRight}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="Clock" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary">
-                  ساعت نوبت
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary">
+                ساعت نوبت
+              </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {displayTime}
               </AppText>
@@ -672,22 +600,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             <View style={styles.summaryItemDivider} />
 
-            {/* Field 6: Clinic Address (پوشش کامل آدرس‌های طولانی بدون خرابی استایل) */}
+            {/* Field 6: Clinic Address */}
             <View style={styles.addressContainer}>
-              <View style={styles.addressHeaderRow}>
-                <View style={styles.summaryItemIconBox}>
-                  <AppIcon name="MapPin" size={15} color={theme.colors.action.primary} />
-                </View>
-                <AppText variant="captionSm" color="secondary" weight="bold">
-                  نشانی مطب
-                </AppText>
-              </View>
+              <AppText variant="captionMd" color="secondary" weight="bold">
+                نشانی مطب
+              </AppText>
               <AppText variant="bodySm" color="primary" style={styles.addressBodyText}>
                 {locationName}
               </AppText>
             </View>
 
-            {/* ── Geographic Map Location Image (نمایش موقعیت جغرافیایی مطب به‌صورت عکس اختصاصی) ── */}
+            {/* ── Geographic Map Location Image ── */}
             <Pressable
               onPress={handleOpenMap}
               style={({ pressed }) => [
@@ -740,7 +663,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               </View>
             </Pressable>
 
-            {/* ── Change Appointment Button (قرارگیری در زیر موقعیت مکانی، در وسط، برجسته و بزرگ با آیکن مرتبط) ── */}
+            {/* ── Change Appointment Button ── */}
             <Pressable
               onPress={() => {
                 haptics.selection();
@@ -867,329 +790,178 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
           <View style={styles.sectionDivider} />
 
-          {/* 3. Promo / Voucher Code Dropdown (متن ساده + آیکن چرخان انیمیشنی بدون آیکن اضافی و زیرعنوان) */}
+          {/* 3. Promo / Voucher Code Section */}
           <View style={styles.simpleDropdownContainer}>
-            <Pressable
-              onPress={togglePromoDropdown}
-              style={styles.simpleDropdownHeaderRow}
-              accessibilityRole="button"
-              accessibilityLabel="کد تخفیف"
-            >
-              <AppText variant="labelMd" weight="bold" color="primary">
-                {appliedPromoCode ? `کد تخفیف (${appliedPromoCode})` : "کد تخفیف"}
-              </AppText>
-
-              <Animated.View
-                style={{
-                  transform: [
-                    {
-                      rotate: promoChevronAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ["0deg", "180deg"],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <AppIcon
-                  name="ChevronDown"
-                  size={18}
-                  color={theme.colors.text.secondary}
-                />
-              </Animated.View>
-            </Pressable>
-
-            {isPromoExpanded && (
-              <View style={styles.dropdownContentWrap}>
-                {appliedPromoCode ? (
-                  <View style={styles.appliedPromoBox}>
-                    <View style={styles.appliedPromoBadge}>
-                      <AppIcon name="CheckCircle" size={16} color={theme.colors.status.success} />
-                      <AppText
-                        variant="bodySm"
-                        weight="bold"
-                        style={{ color: theme.colors.status.success }}
-                      >
-                        {appliedPromoCode} ({formatPriceTomans(promoDiscountTomans)} تومان کسر شد)
-                      </AppText>
-                    </View>
-                    <Pressable
-                      style={styles.removePromoButton}
-                      onPress={() => removePromoMutation.mutate()}
-                      disabled={removePromoMutation.isPending}
+            {appliedPromoCode ? (
+              /* When promo is applied: Label on right, Code + X button on left */
+              <View style={styles.simpleDropdownHeaderRow}>
+                <AppText variant="labelMd" weight="bold" color="primary">
+                  کد تخفیف
+                </AppText>
+                <View style={styles.appliedPromoHeaderGroup}>
+                  <View style={styles.appliedPromoBadge}>
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={{ color: theme.colors.status.success }}
                     >
-                      <AppText
-                        variant="captionSm"
-                        weight="bold"
-                        style={{ color: theme.colors.status.error }}
-                      >
-                        {removePromoMutation.isPending ? "در حال حذف..." : "حذف کد"}
-                      </AppText>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View style={styles.promoInputRow}>
-                    <TextInput
-                      style={styles.promoTextInput}
-                      placeholder="کد تخفیف را وارد فرمایید..."
-                      placeholderTextColor={theme.colors.text.tertiary}
-                      value={promoInput}
-                      onChangeText={(t) => {
-                        setPromoInput(t);
-                        setPromoError(null);
-                      }}
-                      autoCapitalize="characters"
-                      textAlign="right"
-                    />
-                    <Button
-                      title="اعمال کد"
-                      variant="primary"
-                      size="sm"
-                      onPress={() => {
-                        if (!promoInput.trim()) return;
-                        applyPromoMutation.mutate(promoInput.trim());
-                      }}
-                      disabled={!promoInput.trim() || applyPromoMutation.isPending}
-                      loading={applyPromoMutation.isPending}
-                      style={styles.applyPromoBtn}
-                    />
-                  </View>
-                )}
-
-                {promoError && (
-                  <View style={styles.promoErrorRow}>
-                    <AppIcon name="AlertTriangle" size={14} color={theme.colors.status.error} />
-                    <AppText variant="captionSm" style={{ color: theme.colors.status.error }}>
-                      {promoError}
+                      {appliedPromoCode} ({formatPriceTomans(promoDiscountTomans)} ت کسر شد)
                     </AppText>
                   </View>
-                )}
+                  <Pressable
+                    onPress={() => removePromoMutation.mutate()}
+                    disabled={removePromoMutation.isPending}
+                    style={styles.appliedPromoRemoveBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="حذف کد تخفیف"
+                    hitSlop={8}
+                  >
+                    <AppIcon name="X" size={16} color={theme.colors.status.error} />
+                  </Pressable>
+                </View>
               </View>
+            ) : (
+              /* When no promo: Collapsible dropdown with transparent input & soft button */
+              <>
+                <Pressable
+                  onPress={togglePromoDropdown}
+                  style={styles.simpleDropdownHeaderRow}
+                  accessibilityRole="button"
+                  accessibilityLabel="کد تخفیف"
+                >
+                  <AppText variant="labelMd" weight="bold" color="primary">
+                    کد تخفیف
+                  </AppText>
+
+                  <Animated.View
+                    style={{
+                      transform: [
+                        {
+                          rotate: promoChevronAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: ["0deg", "180deg"],
+                          }),
+                        },
+                      ],
+                    }}
+                  >
+                    <AppIcon
+                      name="ChevronDown"
+                      size={18}
+                      color={theme.colors.text.secondary}
+                    />
+                  </Animated.View>
+                </Pressable>
+
+                {isPromoExpanded && (
+                  <View style={styles.dropdownContentWrap}>
+                    <View style={styles.promoInputRow}>
+                      <TextInput
+                        style={styles.promoTextInputUnderline}
+                        placeholder="کد تخفیف را وارد فرمایید..."
+                        placeholderTextColor={theme.colors.text.tertiary}
+                        value={promoInput}
+                        onChangeText={(t) => {
+                          setPromoInput(t);
+                          setPromoError(null);
+                        }}
+                        autoCapitalize="characters"
+                        textAlign="right"
+                      />
+                      <Pressable
+                        onPress={() => {
+                          if (!promoInput.trim()) return;
+                          applyPromoMutation.mutate(promoInput.trim());
+                        }}
+                        disabled={!promoInput.trim() || applyPromoMutation.isPending}
+                        style={({ pressed }) => [
+                          styles.applyPromoBtnSoft,
+                          (!promoInput.trim() || applyPromoMutation.isPending) && { opacity: 0.5 },
+                          pressed && { opacity: 0.8 },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="اعمال کد تخفیف"
+                      >
+                        {applyPromoMutation.isPending ? (
+                          <ActivityIndicator size="small" color={theme.colors.action.primaryDark || theme.colors.action.primary} />
+                        ) : (
+                          <AppText variant="captionSm" weight="bold" style={styles.applyPromoBtnSoftText}>
+                            اعمال کد
+                          </AppText>
+                        )}
+                      </Pressable>
+                    </View>
+
+                    {promoError && (
+                      <View style={styles.promoErrorRow}>
+                        <AppIcon name="AlertTriangle" size={14} color={theme.colors.status.error} />
+                        <AppText variant="captionSm" style={{ color: theme.colors.status.error }}>
+                          {promoError}
+                        </AppText>
+                      </View>
+                    )}
+                  </View>
+                )}
+              </>
             )}
           </View>
 
           <View style={styles.sectionDivider} />
 
-          {/* 4. Payment Method Dropdown (متن ساده + آیکن چرخان انیمیشنی بدون آیکن اضافی و زیرعنوان) */}
+          {/* 4. Payment Method Section (۲ روش، بدون دکمه رادیویی و زیرعنوان، نمایش موجودی در باکس کیف پول) */}
           <View style={styles.simpleDropdownContainer}>
-            <Pressable
-              onPress={togglePaymentDropdown}
-              style={styles.simpleDropdownHeaderRow}
-              accessibilityRole="button"
-              accessibilityLabel="روش پرداخت"
-            >
-              <View style={styles.paymentMethodHeaderLabelGroup}>
-                <AppText variant="labelMd" weight="bold" color="primary">
-                  روش پرداخت
-                </AppText>
-                <View style={styles.selectedPaymentMethodPill}>
-                  <AppText variant="captionSm" weight="bold" style={styles.selectedPaymentMethodPillText}>
-                    {selectedPaymentMethod === "wallet" ? "کیف پول سلامت یارا" : "درگاه مستقیم بانکی"}
-                  </AppText>
-                </View>
-              </View>
+            <View style={styles.simpleDropdownHeaderRow}>
+              <AppText variant="labelMd" weight="bold" color="primary">
+                روش پرداخت
+              </AppText>
+            </View>
 
-              <Animated.View
-                style={{
-                  transform: [
-                    {
-                      rotate: paymentChevronAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ["0deg", "180deg"],
-                      }),
-                    },
-                  ],
+            <View style={styles.dropdownContentWrap}>
+              {/* Method Option 1: YARA Wallet */}
+              <Pressable
+                style={[
+                  styles.methodOptionBox,
+                  selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
+                ]}
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedPaymentMethod("wallet");
                 }}
               >
-                <AppIcon
-                  name="ChevronDown"
-                  size={18}
-                  color={theme.colors.text.secondary}
-                />
-              </Animated.View>
-            </Pressable>
-
-            {isPaymentMethodExpanded && (
-              <View style={styles.dropdownContentWrap}>
-                {/* Method Option 1: YARA Wallet */}
-                <Pressable
-                  style={[
-                    styles.methodOptionBox,
-                    selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
-                  ]}
-                  onPress={() => {
-                    haptics.selection();
-                    setSelectedPaymentMethod("wallet");
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  کیف پول
+                </AppText>
+                <AppText
+                  variant="captionSm"
+                  weight="bold"
+                  style={{
+                    color: isWalletSufficient
+                      ? theme.colors.text.secondary
+                      : theme.colors.status.error,
                   }}
                 >
-                  <View style={styles.methodOptionRightTextCol}>
-                    <AppText variant="bodySm" weight="bold" color="primary">
-                      کیف پول سلامت یارا
-                    </AppText>
-                    <AppText variant="captionSm" color="secondary">
-                      موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان • کسر آنی بدون نیاز به رمز دوم
-                    </AppText>
-                  </View>
+                  موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
+                  {!isWalletSufficient &&
+                    ` (کسری: ${formatPriceTomans(deficitAmountTomans)} تومان)`}
+                </AppText>
+              </Pressable>
 
-                  <View
-                    style={[
-                      styles.radioCircle,
-                      selectedPaymentMethod === "wallet" && styles.radioCircleActive,
-                    ]}
-                  >
-                    {selectedPaymentMethod === "wallet" && <View style={styles.radioInnerDot} />}
-                  </View>
-                </Pressable>
-
-                {/* Method Option 2: Direct Gateway */}
-                <Pressable
-                  style={[
-                    styles.methodOptionBox,
-                    selectedPaymentMethod === "direct_gateway" && styles.methodOptionBoxSelected,
-                  ]}
-                  onPress={() => {
-                    haptics.selection();
-                    setSelectedPaymentMethod("direct_gateway");
-                  }}
-                >
-                  <View style={styles.methodOptionRightTextCol}>
-                    <AppText variant="bodySm" weight="bold" color="primary">
-                      درگاه پرداخت الکترونیک بانکی شاپرک
-                    </AppText>
-                    <AppText variant="captionSm" color="secondary">
-                      پرداخت امن با کلیه کارت‌های عضو شبکه شتاب (رمز دوم / OTP)
-                    </AppText>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.radioCircle,
-                      selectedPaymentMethod === "direct_gateway" && styles.radioCircleActive,
-                    ]}
-                  >
-                    {selectedPaymentMethod === "direct_gateway" && <View style={styles.radioInnerDot} />}
-                  </View>
-                </Pressable>
-
-                {/* Wallet Balance & Top-up Sub-Block */}
-                {selectedPaymentMethod === "wallet" && (
-                  <View style={styles.walletDetailsSubBlock}>
-                    <View style={styles.luxuryBalanceGrid}>
-                      <View style={styles.luxuryBalanceCol}>
-                        <AppText variant="captionSm" color="tertiary">
-                          موجودی فعلی:
-                        </AppText>
-                        <AppText variant="labelLg" weight="bold" color="primary">
-                          {formatPriceTomans(walletCashBalanceTomans)} تومان
-                        </AppText>
-                      </View>
-
-                      <View style={styles.luxuryBalanceCol}>
-                        <AppText variant="captionSm" color="tertiary">
-                          {isWalletSufficient ? "مانده پس از پرداخت:" : "مبلغ کسری:"}
-                        </AppText>
-                        <AppText
-                          variant="labelLg"
-                          weight="bold"
-                          style={{
-                            color: isWalletSufficient
-                              ? theme.colors.status.success
-                              : theme.colors.status.error,
-                          }}
-                        >
-                          {formatPriceTomans(
-                            isWalletSufficient
-                              ? walletCashBalanceTomans - finalPayableAmountTomans
-                              : deficitAmountTomans,
-                          )}{" "}
-                          تومان
-                        </AppText>
-                      </View>
-                    </View>
-
-                    {/* Top-up chips if deficit exists */}
-                    {!isWalletSufficient && (
-                      <View style={styles.luxuryTopUpBox}>
-                        <View style={styles.luxuryTopUpNotice}>
-                          <AppIcon name="AlertCircle" size={14} color={theme.colors.status.warning} />
-                          <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                            مبلغ کسری را انتخاب فرمایید تا همزمان شارژ و نوبت ثبت شود:
-                          </AppText>
-                        </View>
-
-                        <View style={styles.luxuryChipsRow}>
-                          <Pressable
-                            style={[
-                              styles.luxuryChip,
-                              !isCustomTopUp &&
-                                selectedTopUpAmount === deficitAmountTomans &&
-                                styles.luxuryChipActive,
-                            ]}
-                            onPress={() => {
-                              haptics.selection();
-                              setIsCustomTopUp(false);
-                              setSelectedTopUpAmount(deficitAmountTomans);
-                            }}
-                          >
-                            <AppText
-                              variant="captionSm"
-                              weight="bold"
-                              style={{
-                                color:
-                                  !isCustomTopUp && selectedTopUpAmount === deficitAmountTomans
-                                    ? "#FFFFFF"
-                                    : theme.colors.text.primary,
-                                fontSize: 11,
-                              }}
-                            >
-                              دقیقاً مبلغ کسری ({formatPriceTomans(deficitAmountTomans)} ت)
-                            </AppText>
-                          </Pressable>
-
-                          {deficitAmountTomans <= 500000 && (
-                            <Pressable
-                              style={[
-                                styles.luxuryChip,
-                                !isCustomTopUp &&
-                                  selectedTopUpAmount === 500000 &&
-                                  styles.luxuryChipActive,
-                              ]}
-                              onPress={() => {
-                                haptics.selection();
-                                setIsCustomTopUp(false);
-                                setSelectedTopUpAmount(500000);
-                              }}
-                            >
-                              <AppText
-                                variant="captionSm"
-                                weight="bold"
-                                style={{
-                                  color:
-                                    !isCustomTopUp && selectedTopUpAmount === 500000
-                                      ? "#FFFFFF"
-                                      : theme.colors.text.primary,
-                                  fontSize: 11,
-                                }}
-                              >
-                                ۵۰۰,۰۰۰ ت
-                              </AppText>
-                            </Pressable>
-                          )}
-                        </View>
-                      </View>
-                    )}
-
-                    {/* Security Guarantee */}
-                    <View style={styles.luxurySecurityRow}>
-                      <AppIcon name="ShieldCheck" size={14} color={theme.colors.status.success} />
-                      <AppText variant="captionSm" color="tertiary" style={{ fontSize: 11 }}>
-                        کسر وجه منحصراً پس از تأیید قطعی نوبت توسط سرور انجام می‌گیرد.
-                      </AppText>
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
+              {/* Method Option 2: Direct Gateway */}
+              <Pressable
+                style={[
+                  styles.methodOptionBox,
+                  selectedPaymentMethod === "direct_gateway" && styles.methodOptionBoxSelected,
+                ]}
+                onPress={() => {
+                  haptics.selection();
+                  setSelectedPaymentMethod("direct_gateway");
+                }}
+              >
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  درگاه پرداخت شاپرک
+                </AppText>
+              </Pressable>
+            </View>
           </View>
         </Card>
 
@@ -1600,8 +1372,8 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       borderRadius: theme.radius.xl,
       borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      padding: 16,
-      gap: 12,
+      padding: 14,
+      gap: 8,
     },
     summaryListItem: {
       flexDirection: "row-reverse",
@@ -1615,14 +1387,6 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       alignItems: "center",
       gap: 8,
     },
-    summaryItemIconBox: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: theme.colors.action.primary + "12",
-      alignItems: "center",
-      justifyContent: "center",
-    },
     summaryItemLeft: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -1631,7 +1395,7 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
     summaryItemDivider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: theme.colors.border.secondary,
-      marginVertical: 2,
+      marginVertical: 1,
     },
     relationshipBadge: {
       backgroundColor: theme.colors.action.primary + "12",
@@ -1645,20 +1409,14 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       fontWeight: "bold",
     },
 
-    // ── Address Container (پوشش کامل بدون خرابی استایل) ──
+    // ── Address Container ──
     addressContainer: {
-      gap: 6,
+      gap: 4,
       paddingVertical: 2,
-    },
-    addressHeaderRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 8,
     },
     addressBodyText: {
       textAlign: "right",
-      lineHeight: 22,
-      paddingRight: 36,
+      lineHeight: 20,
       color: theme.colors.text.primary,
     },
 
@@ -1905,7 +1663,7 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       fontSize: 19,
     },
 
-    // ── Simple Dropdown Headers (بدون آیکن و زیرعنوان) ──
+    // ── Simple Dropdown Headers ──
     simpleDropdownContainer: {
       gap: 8,
     },
@@ -1915,65 +1673,62 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       justifyContent: "space-between",
       paddingVertical: 6,
     },
-    paymentMethodHeaderLabelGroup: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 8,
-    },
-    selectedPaymentMethodPill: {
-      backgroundColor: theme.colors.action.primary + "12",
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 8,
-    },
-    selectedPaymentMethodPillText: {
-      color: theme.colors.action.primary,
-      fontSize: 11,
-    },
     dropdownContentWrap: {
       gap: 10,
       paddingTop: 4,
     },
 
-    // Promo Code Box
-    appliedPromoBox: {
+    // Promo Code
+    appliedPromoHeaderGroup: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
-      backgroundColor: theme.colors.status.success + "12",
-      padding: 10,
-      borderRadius: 12,
+      gap: 8,
     },
     appliedPromoBadge: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
+      backgroundColor: theme.colors.status.success + "15",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 8,
     },
-    removePromoButton: {
-      paddingVertical: 2,
-      paddingHorizontal: 6,
+    appliedPromoText: {
+      color: theme.colors.status.success,
+      fontSize: 12,
+    },
+    appliedPromoRemoveBtn: {
+      padding: 4,
+      borderRadius: 6,
     },
     promoInputRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 8,
     },
-    promoTextInput: {
+    promoTextInputUnderline: {
       flex: 1,
-      height: 42,
-      backgroundColor: theme.colors.background.primary,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      paddingHorizontal: 12,
+      height: 40,
+      backgroundColor: "transparent",
+      borderBottomWidth: 1.5,
+      borderBottomColor: theme.colors.border.strong,
+      paddingHorizontal: 4,
+      paddingVertical: 6,
       fontFamily: theme.typography.fontFamily.body,
       color: theme.colors.text.primary,
       fontSize: 13,
     },
-    applyPromoBtn: {
-      borderRadius: 10,
-      minHeight: 42,
+    applyPromoBtnSoft: {
+      backgroundColor: theme.isDark ? "rgba(143, 211, 181, 0.15)" : "#EEF7F2",
+      borderWidth: 1,
+      borderColor: theme.isDark ? "#174A46" : "#D1E7DD",
       paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 8,
+      minHeight: 38,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    applyPromoBtnSoftText: {
+      color: theme.isDark ? "#8FD3B5" : "#1B5E20",
+      fontSize: 12,
     },
     promoErrorRow: {
       flexDirection: "row-reverse",
@@ -1981,95 +1736,21 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       gap: 6,
     },
 
-    // Payment Method Options in Dropdown
+    // Payment Method Options in Dropdown (۲ روش، بدون دکمه رادیویی و زیرعنوان)
     methodOptionBox: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      padding: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
       borderRadius: 12,
-      borderWidth: 1,
+      borderWidth: 1.5,
       borderColor: theme.colors.border.secondary,
       backgroundColor: theme.colors.background.primary,
     },
     methodOptionBoxSelected: {
       borderColor: theme.colors.action.primary,
       backgroundColor: theme.colors.action.primary + "0A",
-    },
-    methodOptionRightTextCol: {
-      flex: 1,
-      alignItems: "flex-end",
-      gap: 2,
-      paddingLeft: 8,
-    },
-    radioCircle: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      borderWidth: 2,
-      borderColor: theme.colors.border.secondary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    radioCircleActive: {
-      borderColor: theme.colors.action.primary,
-    },
-    radioInnerDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      backgroundColor: theme.colors.action.primary,
-    },
-
-    // Wallet Sub-Block
-    walletDetailsSubBlock: {
-      backgroundColor: theme.colors.background.primary,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      padding: 12,
-      gap: 10,
-      marginTop: 2,
-    },
-    luxuryBalanceGrid: {
-      flexDirection: "row-reverse",
-      justifyContent: "space-between",
-    },
-    luxuryBalanceCol: {
-      alignItems: "flex-end",
-      gap: 2,
-    },
-    luxuryTopUpBox: {
-      gap: 8,
-      paddingTop: 4,
-    },
-    luxuryTopUpNotice: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
-    },
-    luxuryChipsRow: {
-      flexDirection: "row-reverse",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    luxuryChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
-      backgroundColor: theme.colors.background.surface,
-    },
-    luxuryChipActive: {
-      backgroundColor: theme.colors.action.primary,
-      borderColor: theme.colors.action.primary,
-    },
-    luxurySecurityRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
-      marginTop: 2,
     },
 
     // ── Section 3: Body Cancellation & Refund Policy Card (در بدنه صفحه) ──
