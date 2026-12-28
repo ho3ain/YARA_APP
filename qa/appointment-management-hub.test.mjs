@@ -41,7 +41,7 @@ test("Appointment Management Hub Screen (Full Implementation & Design Match)", (
   assert.ok(code.includes("cancelMutation"), "Must implement cancel appointment mutation");
 });
 
-test("Profile Hub: 'مرکز مدیریت نوبت‌ها' & 'پرونده‌ها و مدارک پزشکی' in 'مدیریت شخصی'", () => {
+test("Profile Hub: 'نوبت‌های من' & 'پرونده سلامت من' in 'مدیریت شخصی' placed below 'مراقبت از عزیزان'", () => {
   const profileHomePath = path.join(
     appRoot,
     "src/features/account/screens/ProfileHomeScreen.tsx",
@@ -49,9 +49,16 @@ test("Profile Hub: 'مرکز مدیریت نوبت‌ها' & 'پرونده‌ه�
   assert.ok(fs.existsSync(profileHomePath), "ProfileHomeScreen.tsx must exist");
   const code = fs.readFileSync(profileHomePath, "utf-8");
 
-  assert.ok(code.includes("مرکز مدیریت نوبت‌ها"), "Must have 'مرکز مدیریت نوبت‌ها' row");
-  assert.ok(code.includes("پرونده‌ها و مدارک پزشکی"), "Must have 'پرونده‌ها و مدارک پزشکی' row");
+  assert.ok(code.includes("نوبت‌های من"), "Must have 'نوبت‌های من' row");
+  assert.ok(code.includes("پرونده سلامت من"), "Must have 'پرونده سلامت من' row");
   assert.ok(code.includes("AppointmentsHub"), "Must navigate to AppointmentsHub");
   assert.ok(code.includes("MedicalRecordsHub"), "Must navigate to MedicalRecordsHub");
   assert.ok(!code.includes("profile-caregivers-section"), "Caregivers slider section must be removed from profile");
+
+  // Verify placement: companionIdx < appointmentsIdx < medicalRecordsIdx
+  const companionIdx = code.indexOf("مراقبت از عزیزان");
+  const appointmentsIdx = code.indexOf("نوبت‌های من");
+  const medicalRecordsIdx = code.indexOf("پرونده سلامت من");
+  assert.ok(companionIdx < appointmentsIdx, "'نوبت‌های من' must be below 'مراقبت از عزیزان'");
+  assert.ok(appointmentsIdx < medicalRecordsIdx, "'پرونده سلامت من' must be below 'نوبت‌های من'");
 });

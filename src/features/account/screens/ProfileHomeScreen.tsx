@@ -269,18 +269,6 @@ export function ProfileHomeScreen() {
           <ProfileGroup title="مدیریت شخصی" testID="profile-group-personal">
             <ProfileEntryRow
               compact
-              icon="CalendarClock"
-              title="مرکز مدیریت نوبت‌ها"
-              onPress={openAppointmentsHub}
-            />
-            <ProfileEntryRow
-              compact
-              icon="FileText"
-              title="پرونده‌ها و مدارک پزشکی"
-              onPress={openMedicalRecordsHub}
-            />
-            <ProfileEntryRow
-              compact
               icon="HeartHandshake"
               title="همراهان درمان"
               onPress={openCaregivers}
@@ -290,6 +278,18 @@ export function ProfileHomeScreen() {
               icon="HandHeart"
               title="مراقبت از عزیزان"
               onPress={openCompanion}
+            />
+            <ProfileEntryRow
+              compact
+              icon="CalendarClock"
+              title="نوبت‌های من"
+              onPress={openAppointmentsHub}
+            />
+            <ProfileEntryRow
+              compact
+              icon="FileText"
+              title="پرونده سلامت من"
+              onPress={openMedicalRecordsHub}
             />
             <ProfileEntryRow
               compact
