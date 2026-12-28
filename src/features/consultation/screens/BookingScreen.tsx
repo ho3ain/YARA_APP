@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -1374,14 +1375,8 @@ export function BookingScreen({ route, navigation }: Props) {
         {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
         <Card variant="default" padding="lg" style={styles.attendeeSectionCard}>
           <View style={styles.sectionHeaderBetween}>
-            <View style={styles.sectionTitleRow}>
-              <AppIcon name="Users" size={18} color={theme.colors.action.primary} />
-              <AppText variant="labelLg" weight="bold" color="primary">
-                انتخاب مراجعه کننده
-              </AppText>
-            </View>
-            <AppText variant="captionSm" color="secondary">
-              مشخصات حاضر در مطب
+            <AppText variant="labelLg" weight="bold" color="primary">
+              انتخاب مراجعه کننده
             </AppText>
           </View>
 
@@ -1400,9 +1395,13 @@ export function BookingScreen({ route, navigation }: Props) {
               ]}
             >
               <View style={styles.attendeeOptionRow}>
-                <View style={styles.radioIndicatorBox}>
-                  <View style={[styles.radioCircle, attendeeCategory === "self" && styles.radioCircleActive]}>
-                    {attendeeCategory === "self" && <View style={styles.radioCircleInner} />}
+                <View style={styles.attendeeRightInfoBox}>
+                  <View style={[styles.attendeeIconBadge, attendeeCategory === "self" && styles.attendeeIconBadgeActive]}>
+                    <AppIcon
+                      name="User"
+                      size={20}
+                      color={attendeeCategory === "self" ? theme.colors.action.primary : theme.colors.text.secondary}
+                    />
                   </View>
                   <View style={styles.attendeeTextWrap}>
                     <AppText variant="bodySm" weight="bold" color="primary">
@@ -1413,7 +1412,9 @@ export function BookingScreen({ route, navigation }: Props) {
                     </AppText>
                   </View>
                 </View>
-                <AppIcon name="User" size={20} color={theme.colors.action.primary} />
+                <View style={[styles.radioCircle, attendeeCategory === "self" && styles.radioCircleActive]}>
+                  {attendeeCategory === "self" && <View style={styles.radioCircleInner} />}
+                </View>
               </View>
             </Pressable>
 
@@ -1434,9 +1435,13 @@ export function BookingScreen({ route, navigation }: Props) {
               ]}
             >
               <View style={styles.attendeeOptionRow}>
-                <View style={styles.radioIndicatorBox}>
-                  <View style={[styles.radioCircle, attendeeCategory === "circle" && styles.radioCircleActive]}>
-                    {attendeeCategory === "circle" && <View style={styles.radioCircleInner} />}
+                <View style={styles.attendeeRightInfoBox}>
+                  <View style={[styles.attendeeIconBadge, attendeeCategory === "circle" && styles.attendeeIconBadgeActive]}>
+                    <AppIcon
+                      name="HeartHandshake"
+                      size={20}
+                      color={attendeeCategory === "circle" ? "#E11D48" : theme.colors.text.secondary}
+                    />
                   </View>
                   <View style={styles.attendeeTextWrap}>
                     <AppText variant="bodySm" weight="bold" color="primary">
@@ -1447,18 +1452,23 @@ export function BookingScreen({ route, navigation }: Props) {
                     </AppText>
                   </View>
                 </View>
-                <AppIcon name="HeartHandshake" size={20} color="#E11D48" />
+                <View style={[styles.radioCircle, attendeeCategory === "circle" && styles.radioCircleActive]}>
+                  {attendeeCategory === "circle" && <View style={styles.radioCircleInner} />}
+                </View>
               </View>
 
-              {/* Sub-list of Connected Caregivers (Reveals smoothly) */}
+              {/* Sub-list of Connected Caregivers (Vertical List) */}
               {attendeeCategory === "circle" && (
                 <View style={styles.subListWrapper}>
                   {connections.length > 0 ? (
-                    <View style={styles.companionsGrid}>
+                    <View style={styles.subListVertical}>
                       {connections.map((c: any) => {
                         const connId = c.id || c.target_person_id;
                         const isConnSelected = selectedRecipientId === connId;
-                        const alias = customizationStore.getAlias(c.id, c.counterparty_display_name || c.display_name || "همراه درمانی");
+                        const alias = customizationStore.getAlias(
+                          c.id,
+                          c.counterparty_display_name || c.display_name || "همراه درمانی",
+                        );
 
                         return (
                           <Pressable
@@ -1469,44 +1479,76 @@ export function BookingScreen({ route, navigation }: Props) {
                               setSelectedRecipientId(connId);
                             }}
                             style={[
-                              styles.subItemPill,
-                              isConnSelected && styles.subItemPillSelected,
+                              styles.subItemRowCard,
+                              isConnSelected && styles.subItemRowCardSelected,
                             ]}
                           >
-                            <AppIcon
-                              name="UserCheck"
-                              size={15}
-                              color={isConnSelected ? theme.colors.action.primaryDark : theme.colors.action.primary}
-                            />
-                            <AppText
-                              variant="captionSm"
-                              weight="bold"
-                              style={{
-                                color: isConnSelected ? theme.colors.action.primaryDark : theme.colors.text.primary,
-                              }}
+                            <View style={styles.subItemRightInfo}>
+                              <View
+                                style={[
+                                  styles.subItemAvatarCircle,
+                                  isConnSelected && styles.subItemAvatarCircleSelected,
+                                ]}
+                              >
+                                <AppIcon
+                                  name="UserCheck"
+                                  size={16}
+                                  color={
+                                    isConnSelected
+                                      ? theme.colors.action.primaryDark
+                                      : theme.colors.action.primary
+                                  }
+                                />
+                              </View>
+                              <View style={{ gap: 2 }}>
+                                <AppText
+                                  variant="bodySm"
+                                  weight="bold"
+                                  style={{
+                                    color: isConnSelected
+                                      ? theme.colors.action.primaryDark
+                                      : theme.colors.text.primary,
+                                  }}
+                                >
+                                  {alias}
+                                </AppText>
+                                <AppText variant="captionSm" color="secondary">
+                                  عضو متصل شبکه مراقبت
+                                </AppText>
+                              </View>
+                            </View>
+
+                            <View
+                              style={[
+                                styles.subItemRadio,
+                                isConnSelected && styles.subItemRadioSelected,
+                              ]}
                             >
-                              {alias}
-                            </AppText>
+                              {isConnSelected && <View style={styles.subItemRadioInner} />}
+                            </View>
                           </Pressable>
                         );
                       })}
                     </View>
                   ) : (
                     <View style={styles.emptySubBox}>
-                      <AppText variant="captionSm" color="secondary">
+                      <AppText variant="captionSm" color="secondary" style={{ textAlign: "center" }}>
                         هنوز همراه متصلی در شبکه مراقبت شما ثبت نشده است.
                       </AppText>
                     </View>
                   )}
 
-                  {/* Add Companion Button */}
+                  {/* Add Companion Button — Centered */}
                   <Pressable
-                    onPress={handleConnectCaregiver}
-                    style={styles.addCaregiverActionRow}
+                    onPress={() => {
+                      haptics.selection();
+                      setProModalVisible(true);
+                    }}
+                    style={styles.centeredAddActionButton}
                   >
                     <AppIcon name="PlusCircle" size={16} color={theme.colors.action.primary} />
                     <AppText variant="captionSm" weight="bold" color="action">
-                      اتصال به همراه درمان جدید (شبکه مراقبت)
+                      افزودن فرد جدید به همراهان درمان
                     </AppText>
                   </Pressable>
                 </View>
@@ -1529,9 +1571,13 @@ export function BookingScreen({ route, navigation }: Props) {
               ]}
             >
               <View style={styles.attendeeOptionRow}>
-                <View style={styles.radioIndicatorBox}>
-                  <View style={[styles.radioCircle, attendeeCategory === "local" && styles.radioCircleActive]}>
-                    {attendeeCategory === "local" && <View style={styles.radioCircleInner} />}
+                <View style={styles.attendeeRightInfoBox}>
+                  <View style={[styles.attendeeIconBadge, attendeeCategory === "local" && styles.attendeeIconBadgeActive]}>
+                    <AppIcon
+                      name="Users"
+                      size={20}
+                      color={attendeeCategory === "local" ? theme.colors.action.primary : theme.colors.text.secondary}
+                    />
                   </View>
                   <View style={styles.attendeeTextWrap}>
                     <AppText variant="bodySm" weight="bold" color="primary">
@@ -1542,14 +1588,16 @@ export function BookingScreen({ route, navigation }: Props) {
                     </AppText>
                   </View>
                 </View>
-                <AppIcon name="Users" size={20} color={theme.colors.action.primary} />
+                <View style={[styles.radioCircle, attendeeCategory === "local" && styles.radioCircleActive]}>
+                  {attendeeCategory === "local" && <View style={styles.radioCircleInner} />}
+                </View>
               </View>
 
-              {/* Sub-list of Local Profiles */}
+              {/* Sub-list of Local Profiles (Vertical List) */}
               {attendeeCategory === "local" && (
                 <View style={styles.subListWrapper}>
                   {localProfiles.length > 0 ? (
-                    <View style={styles.companionsGrid}>
+                    <View style={styles.subListVertical}>
                       {localProfiles.map((lp) => {
                         const isProfileSelected = selectedRecipientId === lp.id;
                         return (
@@ -1561,37 +1609,66 @@ export function BookingScreen({ route, navigation }: Props) {
                               setSelectedRecipientId(lp.id);
                             }}
                             style={[
-                              styles.subItemPill,
-                              isProfileSelected && styles.subItemPillSelected,
+                              styles.subItemRowCard,
+                              isProfileSelected && styles.subItemRowCardSelected,
                             ]}
                           >
-                            <AppIcon
-                              name={lp.avatarIcon || "User"}
-                              size={15}
-                              color={isProfileSelected ? theme.colors.action.primaryDark : theme.colors.action.primary}
-                            />
-                            <AppText
-                              variant="captionSm"
-                              weight="bold"
-                              style={{
-                                color: isProfileSelected ? theme.colors.action.primaryDark : theme.colors.text.primary,
-                              }}
+                            <View style={styles.subItemRightInfo}>
+                              <View
+                                style={[
+                                  styles.subItemAvatarCircle,
+                                  isProfileSelected && styles.subItemAvatarCircleSelected,
+                                ]}
+                              >
+                                <AppIcon
+                                  name={lp.avatarIcon || "User"}
+                                  size={16}
+                                  color={
+                                    isProfileSelected
+                                      ? theme.colors.action.primaryDark
+                                      : theme.colors.action.primary
+                                  }
+                                />
+                              </View>
+                              <View style={{ gap: 2 }}>
+                                <AppText
+                                  variant="bodySm"
+                                  weight="bold"
+                                  style={{
+                                    color: isProfileSelected
+                                      ? theme.colors.action.primaryDark
+                                      : theme.colors.text.primary,
+                                  }}
+                                >
+                                  {lp.name}
+                                </AppText>
+                                <AppText variant="captionSm" color="secondary">
+                                  {lp.relationship || "فرد تحت تکفل"}
+                                </AppText>
+                              </View>
+                            </View>
+
+                            <View
+                              style={[
+                                styles.subItemRadio,
+                                isProfileSelected && styles.subItemRadioSelected,
+                              ]}
                             >
-                              {lp.name}
-                            </AppText>
+                              {isProfileSelected && <View style={styles.subItemRadioInner} />}
+                            </View>
                           </Pressable>
                         );
                       })}
                     </View>
                   ) : null}
 
-                  {/* Add Local Profile Button */}
+                  {/* Add Local Profile Button — Centered */}
                   <Pressable
                     onPress={() => {
                       haptics.selection();
                       setAddLocalModalVisible(true);
                     }}
-                    style={styles.addCaregiverActionRow}
+                    style={styles.centeredAddActionButton}
                   >
                     <AppIcon name="PlusCircle" size={16} color={theme.colors.action.primary} />
                     <AppText variant="captionSm" weight="bold" color="action">
@@ -2043,48 +2120,146 @@ export function BookingScreen({ route, navigation }: Props) {
       </Modal>
 
       {/* ══════════════════════════════════════════════════════════════════
-          MODAL 4: پیام ارتقا به یارا پرو جهت اتصال همراهان بیشتر
+          MODAL 4: پاپ‌آپ تمام‌صفحه تبلیغ یارا پرو (Full-Screen Pro Paywall)
       ══════════════════════════════════════════════════════════════════ */}
       <Modal
         visible={proModalVisible}
-        transparent
-        animationType="fade"
+        transparent={false}
+        animationType="slide"
+        statusBarTranslucent
         onRequestClose={() => setProModalVisible(false)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setProModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeaderRow}>
-              <AppIcon name="Sparkles" size={22} color="#D97706" />
-              <AppText variant="headingSm" weight="bold" color="primary">
-                اتصال همراهان نامحدود با یارا پرو
+        <SafeAreaView style={styles.fullScreenProContainer}>
+          <ScrollView
+            contentContainerStyle={styles.fullScreenProScroll}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Top Bar with Close button */}
+            <View style={styles.proTopBar}>
+              <Pressable
+                onPress={() => setProModalVisible(false)}
+                style={styles.proCloseButton}
+              >
+                <AppIcon name="X" size={22} color={theme.colors.text.primary} />
+              </Pressable>
+
+              <View style={styles.proHeaderBadge}>
+                <AppIcon name="Crown" size={16} color="#D97706" />
+                <AppText variant="captionSm" weight="bold" style={{ color: "#B45309" }}>
+                  YARA PRO • شبکه مراقبت
+                </AppText>
+              </View>
+            </View>
+
+            {/* Glowing Hero Icon */}
+            <View style={styles.proHeroIconWrap}>
+              <View style={styles.proHeroIconGlow}>
+                <AppIcon name="HeartHandshake" size={48} color="#E11D48" />
+              </View>
+            </View>
+
+            {/* Title & Warning Message */}
+            <View style={styles.proTitleSection}>
+              <AppText variant="headingMd" weight="bold" style={styles.proMainTitle}>
+                دسترسی ویژه به همراهان درمان
+              </AppText>
+
+              <View style={styles.proNoticeAlertBox}>
+                <AppIcon name="AlertCircle" size={18} color="#D97706" />
+                <AppText variant="bodySm" weight="bold" style={{ color: "#92400E", flex: 1, textAlign: "right" }}>
+                  شما در حال حاضر اشتراک پرو ندارید
+                </AppText>
+              </View>
+
+              <AppText variant="bodyMd" color="secondary" style={styles.proDescriptionText}>
+                برای استفاده از قابلیت شبکه مراقبت، اتصال نامحدود اعضای خانواده و رزرو نوبت ویزیت تخصصی برای همراهان درمانی، نیاز به فعال‌سازی اشتراک ویژه یارا پرو دارید.
               </AppText>
             </View>
 
-            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right", lineHeight: 22 }}>
-              در نسخه پایه امکان اتصال یک همراه درمان فعال وجود دارد. برای افزودن اعضای نامحدود به شبکه مراقبت و اتصال به اعضای خانواده، اشتراک یارا پرو را فعال فرمایید.
-            </AppText>
+            {/* Benefits List Card */}
+            <View style={styles.proBenefitsCard}>
+              <AppText variant="labelMd" weight="bold" color="primary" style={{ textAlign: "right", marginBottom: 8 }}>
+                مزایای اشتراک یارا پرو:
+              </AppText>
 
-            <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.lg }}>
+              <View style={styles.proBenefitItem}>
+                <View style={styles.proBenefitIconBox}>
+                  <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
+                    اتصال نامحدود همراهان درمان
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
+                    افزودن اعضای خانواده به شبکه مراقبت با رضایت دیجیتال
+                  </AppText>
+                </View>
+              </View>
+
+              <View style={styles.proBenefitItem}>
+                <View style={styles.proBenefitIconBox}>
+                  <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
+                    رزرو نوبت و دریافت نسخه اختصاصی
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
+                    ثبت مستقیم پرونده و تجویز دارویی در پنل بیمار انتخابی
+                  </AppText>
+                </View>
+              </View>
+
+              <View style={styles.proBenefitItem}>
+                <View style={styles.proBenefitIconBox}>
+                  <AppIcon name="CheckCircle2" size={16} color={theme.colors.action.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="bodySm" weight="bold" color="primary" style={{ textAlign: "right" }}>
+                    اولویت در نوبت‌دهی و پشتیبانی ۲۴/۷
+                  </AppText>
+                  <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
+                    رزرو فوری نوبت‌های کنسلی و دسترسی به پزشکان ویژه
+                  </AppText>
+                </View>
+              </View>
+            </View>
+
+            {/* Plan / Pricing Card & CTA Buttons */}
+            <View style={styles.proCtaSection}>
               <Button
-                title="مشاهده ویژگی‌های یارا پرو"
+                title="تهیه و فعال‌سازی اشتراک یارا پرو"
                 variant="primary"
                 size="lg"
                 fullWidth
                 onPress={() => {
+                  haptics.notificationSuccess();
                   setProModalVisible(false);
-                  navigation.navigate(Routes.CareNetwork.Home as any);
+                  Alert.alert(
+                    "یارا پرو",
+                    "درخواست شما برای فعال‌سازی یارا پرو ثبت گردید و به بخش اشتراک‌ها منتقل می‌شوید.",
+                    [
+                      {
+                        text: "تایید",
+                        onPress: () => {
+                          navigation.navigate(Routes.CareNetwork.Home as any);
+                        },
+                      },
+                    ],
+                  );
                 }}
               />
+
               <Button
-                title="متوجه شدم"
+                title="انصراف و بستن"
                 variant="ghost"
                 size="md"
                 fullWidth
                 onPress={() => setProModalVisible(false)}
               />
             </View>
-          </Pressable>
-        </Pressable>
+          </ScrollView>
+        </SafeAreaView>
       </Modal>
 
       {/* ══════════════════════════════════════════════════════════════════
@@ -2491,6 +2666,23 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "space-between",
       alignItems: "center",
     },
+    attendeeRightInfoBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 12,
+      flex: 1,
+    },
+    attendeeIconBadge: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: theme.isDark ? "#1F2937" : "#F1F5F9",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    attendeeIconBadgeActive: {
+      backgroundColor: theme.isDark ? "#064E3B40" : "#DCFCE7",
+    },
     radioIndicatorBox: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -2526,6 +2718,74 @@ function makeStyles(theme: AppTheme) {
       borderTopColor: theme.colors.border.secondary,
       gap: theme.spacing.sm,
     },
+    subListVertical: {
+      gap: theme.spacing.xs,
+    },
+    subItemRowCard: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm + 2,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.isDark ? "#1F2937" : "#F8FAFC",
+      borderWidth: 1,
+      borderColor: theme.isDark ? "#374151" : "#E2E8F0",
+    },
+    subItemRowCardSelected: {
+      backgroundColor: theme.isDark ? "#064E3B20" : "#F0FDF4",
+      borderColor: theme.colors.action.primary,
+      borderWidth: 1.5,
+    },
+    subItemRightInfo: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 10,
+      flex: 1,
+    },
+    subItemAvatarCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: theme.isDark ? "#374151" : "#E2E8F0",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    subItemAvatarCircleSelected: {
+      backgroundColor: theme.isDark ? "#064E3B40" : "#DCFCE7",
+    },
+    subItemRadio: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 2,
+      borderColor: theme.colors.border.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    subItemRadioSelected: {
+      borderColor: theme.colors.action.primary,
+    },
+    subItemRadioInner: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.colors.action.primary,
+    },
+    centeredAddActionButton: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      alignSelf: "center",
+      gap: 8,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.lg,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.isDark ? "#1E293B" : "#F1F5F9",
+      borderWidth: 1,
+      borderColor: theme.isDark ? "#334155" : "#E2E8F0",
+      marginTop: theme.spacing.xs,
+    },
     companionsGrid: {
       flexDirection: "row-reverse",
       flexWrap: "wrap",
@@ -2554,6 +2814,107 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 6,
       paddingVertical: 4,
+    },
+    fullScreenProContainer: {
+      flex: 1,
+      backgroundColor: theme.colors.background.surface,
+    },
+    fullScreenProScroll: {
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.lg,
+      paddingBottom: 40,
+      gap: theme.spacing.lg,
+    },
+    proTopBar: {
+      flexDirection: "row-reverse",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    proCloseButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: theme.colors.background.sunken,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    proHeaderBadge: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "#FEF3C7",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.radius.pill,
+    },
+    proHeroIconWrap: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: theme.spacing.md,
+    },
+    proHeroIconGlow: {
+      width: 96,
+      height: 96,
+      borderRadius: 48,
+      backgroundColor: "#FFE4E6",
+      alignItems: "center",
+      justifyContent: "center",
+      shadowColor: "#E11D48",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.15,
+      shadowRadius: 16,
+      elevation: 4,
+    },
+    proTitleSection: {
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    proMainTitle: {
+      color: theme.colors.text.primary,
+      textAlign: "center",
+    },
+    proNoticeAlertBox: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: "#FEF3C7",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: "#FDE68A",
+      width: "100%",
+    },
+    proDescriptionText: {
+      textAlign: "center",
+      lineHeight: 24,
+      marginTop: 4,
+    },
+    proBenefitsCard: {
+      backgroundColor: theme.colors.background.sunken,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
+      gap: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
+    proBenefitItem: {
+      flexDirection: "row-reverse",
+      alignItems: "flex-start",
+      gap: 12,
+    },
+    proBenefitIconBox: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 2,
+    },
+    proCtaSection: {
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.sm,
     },
     sectionTitleRow: {
       flexDirection: "row-reverse",
