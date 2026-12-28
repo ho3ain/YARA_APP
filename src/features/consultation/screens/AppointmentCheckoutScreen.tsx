@@ -460,6 +460,28 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     topUpWalletMutation.isPending ||
     initiateGatewayMutation.isPending;
 
+  const getCtaButtonTitle = () => {
+    if (isSubmitting) {
+      return "در حال پردازش امن...";
+    }
+    if (isHoldExpired) {
+      return "انقضای مهلت — انتخاب مجدد";
+    }
+    if (finalPayableAmountTomans === 0) {
+      return "ثبت نوبت رایگان";
+    }
+    if (selectedPaymentMethod === "wallet") {
+      if (isWalletSufficient) {
+        return "پرداخت با کیف پول و ثبت نوبت";
+      }
+      const chargeAmount = isCustomTopUp
+        ? parseInt(customTopUpInput || "0", 10) || deficitAmountTomans
+        : selectedTopUpAmount;
+      return `شارژ (${formatPriceTomans(chargeAmount)} ت) و ثبت نوبت`;
+    }
+    return "پرداخت اینترنتی و ثبت نوبت";
+  };
+
   return (
     <Screen contentPadding={0} style={styles.screen}>
       <SettingsHeader title="نهایی‌سازی نوبت" onBack={() => navigation.goBack()} />
@@ -849,6 +871,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                     textAlign="right"
                   />
                   <Button
+                    title="اعمال کد"
                     variant="primary"
                     size="sm"
                     onPress={() => {
@@ -856,10 +879,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                       applyPromoMutation.mutate(promoInput.trim());
                     }}
                     disabled={!promoInput.trim() || applyPromoMutation.isPending}
+                    loading={applyPromoMutation.isPending}
                     style={styles.applyPromoBtn}
-                  >
-                    {applyPromoMutation.isPending ? "اعمال..." : "اعمال کد"}
-                  </Button>
+                  />
                 </View>
               )}
 
@@ -891,7 +913,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   size={18}
                   color={
                     selectedPaymentMethod === "wallet"
-                      ? "#10B981"
+                      ? theme.colors.status.success
                       : theme.colors.action.primary
                   }
                 />
@@ -925,8 +947,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                     color:
                       selectedPaymentMethod === "wallet"
                         ? isWalletSufficient
-                          ? "#10B981"
-                          : "#D97706"
+                          ? theme.colors.status.success
+                          : theme.colors.status.warning
                         : theme.colors.action.primary,
                     fontSize: 11,
                   }}
@@ -949,13 +971,13 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             <View style={styles.luxuryWalletHeader}>
               <View style={styles.luxuryWalletHeaderRight}>
                 <View style={styles.luxuryWalletIconBox}>
-                  <AppIcon name="Wallet" size={18} color="#10B981" />
+                  <AppIcon name="Wallet" size={18} color={theme.colors.status.success} />
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <AppText variant="labelLg" weight="bold" style={styles.luxuryWalletTitle}>
+                  <AppText variant="labelLg" weight="bold" color="primary">
                     کیف پول سلامت یارا
                   </AppText>
-                  <AppText variant="captionSm" style={styles.luxuryWalletSubtitle}>
+                  <AppText variant="captionSm" color="secondary">
                     پرداخت مستقیم، فوری و امن نوبت
                   </AppText>
                 </View>
@@ -973,7 +995,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                   variant="captionSm"
                   weight="bold"
                   style={{
-                    color: isWalletSufficient ? "#34D399" : "#FBBF24",
+                    color: isWalletSufficient
+                      ? theme.colors.status.success
+                      : theme.colors.status.warning,
                     fontSize: 11,
                   }}
                 >
@@ -985,23 +1009,25 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {/* Balance Grid */}
             <View style={styles.luxuryBalanceGrid}>
               <View style={styles.luxuryBalanceCol}>
-                <AppText variant="captionSm" style={styles.luxuryBalanceLabel}>
+                <AppText variant="captionSm" color="tertiary">
                   موجودی فعلی:
                 </AppText>
-                <AppText variant="labelLg" weight="bold" style={styles.luxuryBalanceValue}>
+                <AppText variant="labelLg" weight="bold" color="primary">
                   {formatPriceTomans(walletCashBalanceTomans)} تومان
                 </AppText>
               </View>
 
               <View style={styles.luxuryBalanceCol}>
-                <AppText variant="captionSm" style={styles.luxuryBalanceLabel}>
+                <AppText variant="captionSm" color="tertiary">
                   {isWalletSufficient ? "مانده پس از کسر:" : "مبلغ کسری:"}
                 </AppText>
                 <AppText
                   variant="labelLg"
                   weight="bold"
                   style={{
-                    color: isWalletSufficient ? "#34D399" : "#F87171",
+                    color: isWalletSufficient
+                      ? theme.colors.status.success
+                      : theme.colors.status.error,
                   }}
                 >
                   {formatPriceTomans(
@@ -1018,8 +1044,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {!isWalletSufficient && (
               <View style={styles.luxuryTopUpBox}>
                 <View style={styles.luxuryTopUpNotice}>
-                  <AppIcon name="Info" size={14} color="#FBBF24" />
-                  <AppText variant="captionSm" style={styles.luxuryTopUpNoticeText}>
+                  <AppIcon name="AlertCircle" size={14} color={theme.colors.status.warning} />
+                  <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
                     مبلغ کسری را انتخاب فرمایید تا همزمان شارژ و نوبت ثبت شود:
                   </AppText>
                 </View>
@@ -1045,7 +1071,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                         color:
                           !isCustomTopUp && selectedTopUpAmount === deficitAmountTomans
                             ? "#FFFFFF"
-                            : "#E2E8F0",
+                            : theme.colors.text.primary,
                         fontSize: 11,
                       }}
                     >
@@ -1074,7 +1100,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                           color:
                             !isCustomTopUp && selectedTopUpAmount === 500000
                               ? "#FFFFFF"
-                              : "#E2E8F0",
+                              : theme.colors.text.primary,
                           fontSize: 11,
                         }}
                       >
@@ -1088,8 +1114,8 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {/* Security Guarantee */}
             <View style={styles.luxurySecurityRow}>
-              <AppIcon name="ShieldCheck" size={14} color="#34D399" />
-              <AppText variant="captionSm" style={{ color: "#94A3B8", fontSize: 11 }}>
+              <AppIcon name="ShieldCheck" size={14} color={theme.colors.status.success} />
+              <AppText variant="captionSm" color="tertiary" style={{ fontSize: 11 }}>
                 کسر وجه منحصراً پس از تأیید قطعی نوبت توسط سرور انجام می‌گیرد.
               </AppText>
             </View>
@@ -1149,37 +1175,14 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           </View>
 
           <Button
+            title={getCtaButtonTitle()}
+            loading={isSubmitting}
             variant="primary"
             size="lg"
             style={styles.primaryCtaBtn}
             onPress={handlePrimaryAction}
             disabled={isSubmitting || isHoldExpired}
-          >
-            {isSubmitting ? (
-              <View style={styles.ctaLoadingRow}>
-                <ActivityIndicator size="small" color="#FFFFFF" />
-                <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
-                  در حال پردازش امن...
-                </AppText>
-              </View>
-            ) : isHoldExpired ? (
-              "انقضای مهلت — انتخاب مجدد"
-            ) : finalPayableAmountTomans === 0 ? (
-              "ثبت نوبت رایگان"
-            ) : selectedPaymentMethod === "wallet" ? (
-              isWalletSufficient ? (
-                "پرداخت و ثبت نوبت"
-              ) : (
-                `شارژ (${formatPriceTomans(
-                  isCustomTopUp
-                    ? parseInt(customTopUpInput || "0", 10) || deficitAmountTomans
-                    : selectedTopUpAmount,
-                )} ت) و پرداخت`
-              )
-            ) : (
-              "پرداخت اینترنتی و ثبت"
-            )}
-          </Button>
+          />
         </View>
       </View>
 
@@ -1304,6 +1307,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {/* Select Method Button */}
             <Button
+              title="تأیید و انتخاب روش پرداخت"
               variant="primary"
               size="lg"
               style={{ marginTop: 16 }}
@@ -1311,9 +1315,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 haptics.selection();
                 setIsPaymentMethodModalOpen(false);
               }}
-            >
-              تأیید و انتخاب روش پرداخت
-            </Button>
+            />
           </Pressable>
         </Pressable>
       </Modal>
@@ -1469,23 +1471,21 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {/* Gateway Action Buttons */}
             <View style={styles.gatewayActionsCol}>
               <Button
+                title={verifyGatewayMutation.isPending ? "در حال اعتبارسنجی شاپرک..." : "پرداخت و تأیید تراکنش"}
                 variant="primary"
                 size="lg"
                 onPress={() => verifyGatewayMutation.mutate()}
                 loading={verifyGatewayMutation.isPending}
                 disabled={verifyGatewayMutation.isPending}
-              >
-                {verifyGatewayMutation.isPending ? "در حال اعتبارسنجی شاپرک..." : "پرداخت و تأیید تراکنش"}
-              </Button>
+              />
 
               <Button
+                title="انصراف و بازگشت"
                 variant="outline"
                 size="md"
                 onPress={() => setIsGatewayModalOpen(false)}
                 disabled={verifyGatewayMutation.isPending}
-              >
-                انصراف و بازگشت
-              </Button>
+              />
             </View>
           </View>
         </View>
@@ -1591,26 +1591,24 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {/* Actions: Track & Back to Home */}
             <View style={styles.successActionsCol}>
               <Button
+                title="پیگیری و مشاهده جزئیات نوبت"
                 variant="primary"
                 size="md"
                 onPress={() => {
                   setSuccessReceipt(null);
                   navigation.navigate(Routes.Consultation.Home);
                 }}
-              >
-                پیگیری و مشاهده جزئیات نوبت
-              </Button>
+              />
 
               <Button
+                title="بازگشت به صفحه اصلی"
                 variant="outline"
                 size="md"
                 onPress={() => {
                   setSuccessReceipt(null);
                   navigation.navigate(Routes.Consultation.Home);
                 }}
-              >
-                بازگشت به صفحه اصلی
-              </Button>
+              />
             </View>
           </View>
         </View>
@@ -1942,18 +1940,18 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       backgroundColor: "#FEF3C7",
     },
 
-    // ── Luxury Wallet Card ──
+    // ── Luxury Wallet Card (Harmonized with Dark & Light Theme) ──
     luxuryWalletCard: {
-      backgroundColor: "#0F172A",
-      borderRadius: 20,
-      padding: 18,
-      shadowColor: "#000000",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 3,
+      backgroundColor: theme.colors.background.surface,
+      borderRadius: 18,
+      padding: 16,
       borderWidth: 1,
-      borderColor: "#1E293B",
+      borderColor: theme.colors.border.secondary,
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: theme.isDark ? 0.2 : 0.04,
+      shadowRadius: 8,
+      elevation: 1,
     },
     luxuryWalletHeader: {
       flexDirection: "row-reverse",
@@ -1969,26 +1967,20 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: "#064E3B",
+      backgroundColor: theme.colors.status.success + "15",
       alignItems: "center",
       justifyContent: "center",
     },
-    luxuryWalletTitle: {
-      color: "#FFFFFF",
-    },
-    luxuryWalletSubtitle: {
-      color: "#94A3B8",
-    },
     luxuryStatusPill: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 10,
       paddingVertical: 4,
-      borderRadius: 12,
+      borderRadius: 10,
     },
     luxuryStatusPillOk: {
-      backgroundColor: "#064E3B",
+      backgroundColor: theme.colors.status.success + "15",
     },
     luxuryStatusPillDeficit: {
-      backgroundColor: "#78350F",
+      backgroundColor: theme.colors.status.warning + "15",
     },
     luxuryBalanceGrid: {
       flexDirection: "row-reverse",
@@ -1996,34 +1988,25 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
       marginTop: 14,
       paddingTop: 12,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: "#334155",
+      borderTopColor: theme.colors.border.secondary,
     },
     luxuryBalanceCol: {
       alignItems: "flex-end",
       gap: 3,
     },
-    luxuryBalanceLabel: {
-      color: "#94A3B8",
-    },
-    luxuryBalanceValue: {
-      color: "#F8FAFC",
-    },
     luxuryTopUpBox: {
       marginTop: 14,
       padding: 12,
       borderRadius: 14,
-      backgroundColor: "#1E293B",
+      backgroundColor: theme.colors.background.primary,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
       gap: 10,
     },
     luxuryTopUpNotice: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 6,
-    },
-    luxuryTopUpNoticeText: {
-      color: "#FCD34D",
-      flex: 1,
-      textAlign: "right",
     },
     luxuryChipsRow: {
       flexDirection: "row-reverse",
@@ -2032,15 +2015,15 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     },
     luxuryChip: {
       paddingHorizontal: 12,
-      paddingVertical: 7,
+      paddingVertical: 8,
       borderRadius: 10,
-      backgroundColor: "#334155",
+      backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
-      borderColor: "#475569",
+      borderColor: theme.colors.border.secondary,
     },
     luxuryChipActive: {
-      backgroundColor: "#10B981",
-      borderColor: "#34D399",
+      backgroundColor: theme.colors.action.primary,
+      borderColor: theme.colors.action.primary,
     },
     luxurySecurityRow: {
       flexDirection: "row-reverse",
@@ -2068,35 +2051,42 @@ const createStyles = (theme: AppTheme, insets: { bottom: number; top: number }) 
     // ── Bottom Sticky Bar & Reward Ribbon ──
     bottomBarContainer: {
       backgroundColor: theme.colors.background.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
       borderTopWidth: 1,
-      borderTopColor: theme.colors.border.secondary,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.colors.border.secondary,
       shadowColor: "#000000",
-      shadowOffset: { width: 0, height: -3 },
-      shadowOpacity: 0.05,
-      shadowRadius: 8,
-      elevation: 8,
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: theme.isDark ? 0.25 : 0.08,
+      shadowRadius: 12,
+      elevation: 10,
+      overflow: "hidden",
     },
     rewardRibbon: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      paddingVertical: 7,
+      paddingVertical: 8,
       paddingHorizontal: 16,
-      backgroundColor: theme.colors.action.primary,
+      backgroundColor: theme.colors.action.primary + (theme.isDark ? "25" : "12"),
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.action.primary + "25",
     },
     rewardRibbonText: {
-      color: "#FFFFFF",
+      color: theme.colors.action.primary,
       fontSize: 12,
     },
     stickyBottomBar: {
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: Math.max(insets.bottom, 14),
-      gap: 12,
+      paddingHorizontal: 18,
+      paddingTop: 14,
+      paddingBottom: Math.max(insets.bottom, 16),
+      gap: 14,
     },
     bottomBarPriceCol: {
       alignItems: "flex-end",
