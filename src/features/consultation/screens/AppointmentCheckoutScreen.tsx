@@ -566,6 +566,16 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         gatewaySession?.paymentReference ||
         generateNumericTrackingCode(isTopUp ? "wallet" : "error");
 
+      // Instantly cancel and release the 10-minute hold so the slot becomes available for everyone
+      if (bookingId && !isTopUp) {
+        bookingApi
+          .cancel(bookingId, "لغو خودکار رزرو موقت به علت تراکنش ناموفق درگاه")
+          .catch(() => {});
+        queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+        queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+        queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+      }
+
       navigation.navigate(Routes.Consultation.AppointmentPaymentFailed, {
         bookingId,
         bookingNumber: activeBooking?.booking_number || generateNumericBookingNumber(),
@@ -607,6 +617,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       displayDate,
       displayTime,
       selectedSlot,
+      queryClient,
     ],
   );
 

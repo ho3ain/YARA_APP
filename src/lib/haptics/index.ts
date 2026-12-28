@@ -96,10 +96,15 @@ export function haptic(event: HapticEvent): void {
 }
 
 /** Namespaced API — `haptics.selection()`, `haptics.error()`, … (P2 §45). */
-export const haptics: Record<HapticEvent, () => void> = {
+export const haptics: Record<HapticEvent, () => void> & {
+  buttonPress: () => void;
+  press: () => void;
+} = {
   selection: () => haptic("selection"),
   toggle: () => haptic("toggle"),
   sheetSnap: () => haptic("sheetSnap"),
   success: () => haptic("success"),
   error: () => haptic("error"),
+  buttonPress: () => haptic("selection"),
+  press: () => haptic("selection"),
 };

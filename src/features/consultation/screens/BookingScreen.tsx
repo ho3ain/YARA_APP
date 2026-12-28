@@ -412,17 +412,6 @@ function AnimatedSlotRowCard({
                 رزرو موقت شما (کلیک برای پرداخت)
               </AppText>
             </View>
-          ) : isPastSlot ? (
-            <View style={styles.pastSlotBadgePill}>
-              <AppIcon name="Clock" size={11} color={theme.colors.status.error} />
-              <AppText
-                variant="captionSm"
-                weight="bold"
-                style={styles.pastSlotBadgeText}
-              >
-                گذشته از موعد
-              </AppText>
-            </View>
           ) : isAvailable && isSlotDiscounted && slot.discount_badge ? (
             <View style={styles.slotInlineBadgePill}>
               <AppText
@@ -466,7 +455,7 @@ function AnimatedSlotRowCard({
               weight="medium"
               style={styles.pastSlotStatusText}
             >
-              غیرقابل انتخاب
+              گذشته از موعد
             </AppText>
           ) : isAvailable ? (
             <View style={styles.priceRowGroup}>
