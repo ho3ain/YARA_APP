@@ -113,13 +113,19 @@ export function GlobalPendingBookingBanner() {
 
   const [isVisibleInDom, setIsVisibleInDom] = useState(false);
 
-  // Exclude Checkout / Invoice screen and Doctor Booking screen
+  // Exclude Checkout / Invoice screen, Doctor Booking screen, Confirmation, Failed and Detail screens
   const isExcludedScreen = useMemo(() => {
     return (
       currentRouteName === Routes.Consultation.Checkout ||
       currentRouteName === Routes.Consultation.Booking ||
+      currentRouteName === Routes.Consultation.AppointmentConfirmation ||
+      currentRouteName === Routes.Consultation.AppointmentPaymentFailed ||
+      currentRouteName === Routes.Consultation.AppointmentDetail ||
       currentRouteName.endsWith("Checkout") ||
-      currentRouteName.endsWith("Booking")
+      currentRouteName.endsWith("Booking") ||
+      currentRouteName.endsWith("Confirmation") ||
+      currentRouteName.endsWith("PaymentFailed") ||
+      currentRouteName.endsWith("AppointmentDetail")
     );
   }, [currentRouteName]);
 

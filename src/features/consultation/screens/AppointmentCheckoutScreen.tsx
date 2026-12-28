@@ -489,8 +489,23 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   // Complete Successful Booking Transition
   const completeConfirmedBooking = useCallback(
     (paymentReference: string, paymentMethodLabel: string) => {
+      // Immediately update local cache to CONFIRMED so banners and held popups vanish instantly
+      queryClient.setQueryData(["booking-mine"], (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((b) =>
+          b.booking_id === bookingId ? { ...b, status: "CONFIRMED" } : b,
+        );
+      });
+      queryClient.setQueryData(["booking", "mine"], (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((b) =>
+          b.booking_id === bookingId ? { ...b, status: "CONFIRMED" } : b,
+        );
+      });
       queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-slots"] });
       queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
       });
