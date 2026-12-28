@@ -965,6 +965,8 @@ export function BookingScreen({ route, navigation }: Props) {
     },
     onError: (err: unknown) => {
       haptics.error();
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       const msg =
         err instanceof Error ? err.message : "امکان رزرو این نوبت وجود ندارد.";
       Alert.alert(
@@ -974,7 +976,7 @@ export function BookingScreen({ route, navigation }: Props) {
           msg.includes("همزمان") ||
           msg.includes("SLOT_ALREADY_HELD") ||
           msg.includes("SLOT_OCCUPIED")
-          ? "این نوبت قبلاً رزرو شده است. لطفاً ساعت دیگری را انتخاب فرمایید."
+          ? "این نوبت در حال حاضر توسط کاربر دیگری در حال رزرو یا پرداخت است. لطفاً ساعت دیگری را انتخاب فرمایید."
           : msg,
       );
     },
