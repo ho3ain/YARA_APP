@@ -437,6 +437,13 @@ export function BookingScreen({ route, navigation }: Props) {
     timeLabel: string;
   } | null>(null);
 
+  const [pendingHoldConflictModalInfo, setPendingHoldConflictModalInfo] = useState<{
+    newSlot: AvailabilitySlotDto;
+    heldBooking: any;
+    heldSlotTime: string;
+    newSlotTime: string;
+  } | null>(null);
+
   // Pre-invoice / Payment Confirmation Sheet (Step 2)
   const [preInvoiceSheetVisible, setPreInvoiceSheetVisible] = useState(false);
 
@@ -904,11 +911,32 @@ export function BookingScreen({ route, navigation }: Props) {
     setSelectedSlot(null);
   }, []);
 
-  const handleSlotSelect = useCallback((slot: AvailabilitySlotDto) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    haptics.selection();
-    setSelectedSlot(slot);
-  }, []);
+  const handleSlotSelect = useCallback(
+    (slot: AvailabilitySlotDto) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      haptics.selection();
+
+      // If user already has an active hold and is not in edit mode, prompt them politely
+      if (
+        activeHoldForThisDoctor &&
+        slot.slot_id !== activeHoldForThisDoctor.slot_id &&
+        !isEditingHold
+      ) {
+        setPendingHoldConflictModalInfo({
+          newSlot: slot,
+          heldBooking: activeHoldForThisDoctor,
+          heldSlotTime: incompleteHoldTime,
+          newSlotTime: toPersianDigits(
+            slot.display_starts_at || slot.starts_at.slice(11, 16),
+          ),
+        });
+        return;
+      }
+
+      setSelectedSlot(slot);
+    },
+    [activeHoldForThisDoctor, isEditingHold, incompleteHoldTime],
+  );
 
   // ── Active Hold strictly for this user and this specific doctor ──
   const activeHoldForThisDoctor = useMemo(() => {
@@ -3102,6 +3130,105 @@ export function BookingScreen({ route, navigation }: Props) {
               }}
               style={{ marginTop: 6 }}
             />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* ── Active Hold Conflict Warning Modal (هشداریه مؤدبانه و حرفه‌ای برای داشتن رزرو در انتظار) ── */}
+      <Modal
+        visible={Boolean(pendingHoldConflictModalInfo)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingHoldConflictModalInfo(null)}
+      >
+        <Pressable
+          style={styles.topModalBackdrop}
+          onPress={() => setPendingHoldConflictModalInfo(null)}
+        >
+          <Pressable
+            style={styles.confirmedModalCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.confirmedBadgeRow}>
+              <View
+                style={[
+                  styles.confirmedCheckCircle,
+                  { backgroundColor: theme.colors.action.primary },
+                ]}
+              >
+                <AppIcon name="Clock" size={20} color="#FFFFFF" strokeWidth={2.4} />
+              </View>
+              <View style={{ alignItems: "flex-end", flex: 1 }}>
+                <AppText variant="labelLg" weight="bold" color="primary">
+                  نوبت در انتظار تکمیل دارید
+                </AppText>
+                <AppText variant="captionSm" color="secondary">
+                  پیش‌رزرو فعال ۱۰ دقیقه‌ای برای این پزشک
+                </AppText>
+              </View>
+              <Pressable
+                onPress={() => setPendingHoldConflictModalInfo(null)}
+                style={styles.topModalCloseBtn}
+              >
+                <AppIcon name="X" size={18} color={theme.colors.text.tertiary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.confirmedDetailsBox}>
+              <AppText
+                variant="bodySm"
+                color="secondary"
+                style={{ textAlign: "right", lineHeight: 22 }}
+              >
+                شما در حال حاضر یک نوبت رزروشده در انتظار پرداخت (ساعت{" "}
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {pendingHoldConflictModalInfo?.heldSlotTime}
+                </AppText>
+                ) برای این پزشک دارید. برای انتخاب نوبت جدید (ساعت{" "}
+                <AppText variant="bodySm" weight="bold" color="primary">
+                  {pendingHoldConflictModalInfo?.newSlotTime}
+                </AppText>
+                )، لازم است ابتدا نوبت قبلی را مشخص فرمایید:
+              </AppText>
+            </View>
+
+            <View style={{ gap: 8, marginTop: 4 }}>
+              <Button
+                title="تکمیل و پرداخت نوبت فعلی"
+                variant="primary"
+                size="md"
+                fullWidth
+                style={{ backgroundColor: "#16A34A", borderColor: "#16A34A" }}
+                textStyle={{ color: "#FFFFFF", fontWeight: "bold" }}
+                onPress={() => {
+                  setPendingHoldConflictModalInfo(null);
+                  handleResumeIncompleteCheckout();
+                }}
+              />
+
+              <Button
+                title={`جابجایی نوبت به ساعت ${pendingHoldConflictModalInfo?.newSlotTime}`}
+                variant="outline"
+                size="md"
+                fullWidth
+                onPress={() => {
+                  if (pendingHoldConflictModalInfo) {
+                    const newSlot = pendingHoldConflictModalInfo.newSlot;
+                    setPendingHoldConflictModalInfo(null);
+                    setIsEditingHold(true);
+                    setSelectedSlot(newSlot);
+                  }
+                }}
+              />
+
+              <Button
+                title="انصراف"
+                variant="ghost"
+                size="sm"
+                fullWidth
+                onPress={() => setPendingHoldConflictModalInfo(null)}
+              />
+            </View>
           </Pressable>
         </Pressable>
       </Modal>

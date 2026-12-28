@@ -310,6 +310,25 @@ export function GlobalPendingBookingBanner() {
         ]}
         pointerEvents={shouldShow && !isCollapsed ? "auto" : "none"}
       >
+        {/* Top Attached Collapse Tab */}
+        <Pressable
+          onPress={handleCollapse}
+          hitSlop={12}
+          style={({ pressed }) => [
+            styles.topCollapseTab,
+            pressed && { opacity: 0.7 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="جمع کردن بنر"
+        >
+          <AppIcon
+            name="ChevronDown"
+            size={18}
+            color={theme.colors.text.tertiary}
+            strokeWidth={2.4}
+          />
+        </Pressable>
+
         <Pressable onPress={handleBannerPress} style={styles.bannerCard}>
           {/* Right side: Timer Pill & Main Text (RTL) */}
           <View style={styles.rightContentWrap}>
@@ -330,7 +349,7 @@ export function GlobalPendingBookingBanner() {
             </AppText>
           </View>
 
-          {/* Left side: Green Action Button & Collapse Down Button (RTL) */}
+          {/* Left side: Green Action Button (RTL) */}
           <View style={styles.leftActionsWrap}>
             <Pressable
               onPress={handleBannerPress}
@@ -342,24 +361,6 @@ export function GlobalPendingBookingBanner() {
               <AppText variant="bodySm" weight="bold" style={styles.actionButtonText}>
                 نهایی‌سازی
               </AppText>
-            </Pressable>
-
-            <Pressable
-              onPress={handleCollapse}
-              hitSlop={12}
-              style={({ pressed }) => [
-                styles.collapseButton,
-                pressed && { opacity: 0.6 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="جمع کردن بنر"
-            >
-              <AppIcon
-                name="ChevronDown"
-                size={20}
-                color={theme.colors.text.tertiary}
-                strokeWidth={2.2}
-              />
             </Pressable>
           </View>
         </Pressable>
@@ -433,12 +434,26 @@ function createStyles(theme: AppTheme, insets: { bottom: number }) {
       shadowOpacity: theme.isDark ? 0.35 : 0.12,
       shadowRadius: 16,
     },
+    topCollapseTab: {
+      position: "absolute",
+      top: -11,
+      alignSelf: "center",
+      zIndex: 10,
+      backgroundColor: theme.isDark ? "#334155" : "#F1F5F9",
+      paddingHorizontal: 16,
+      paddingVertical: 2,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: theme.isDark ? "#475569" : "#E2E8F0",
+    },
     bannerCard: {
       backgroundColor: theme.isDark ? "#1E293B" : "#FFFFFF",
       borderRadius: 24,
       borderWidth: 0,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
