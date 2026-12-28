@@ -456,9 +456,10 @@ export function BookingScreen({ route, navigation }: Props) {
         service_type_key: "in_person_visit",
       }).catch(() => []);
 
-      if (res && res.length > 0) return res;
+      // If backend returned a rich full schedule (at least 20 slots across days), use directly
+      if (res && res.length >= 20) return res;
 
-      // Realistic Generated Fallback Slots for upcoming 14 days
+      // Build comprehensive, realistic 14-day schedule with Morning, Afternoon, Evening buckets
       const mockSlots: AvailabilitySlotDto[] = [];
       const now = new Date();
       for (let d = 0; d < 14; d++) {
@@ -467,29 +468,34 @@ export function BookingScreen({ route, navigation }: Props) {
         if (slotDate.getDay() === 5) continue; // Friday weekend off
 
         const timeTemplates = [
-          // Morning Slots
+          // Morning Slots (10:00 - 11:30)
           { start: "10:00", end: "10:15", status: "AVAILABLE" },
-          { start: "10:15", end: "10:30", status: "SOLD_OUT" },
+          { start: "10:15", end: "10:30", status: "AVAILABLE" },
           { start: "10:30", end: "10:45", status: "AVAILABLE" },
           { start: "10:45", end: "11:00", status: "AVAILABLE" },
           { start: "11:00", end: "11:15", status: "AVAILABLE" },
           { start: "11:15", end: "11:30", status: "AVAILABLE" },
-          // Afternoon Slots
+          // Afternoon Slots (14:00 - 15:30)
           { start: "14:00", end: "14:15", status: "AVAILABLE" },
+          { start: "14:15", end: "14:30", status: "AVAILABLE" },
           { start: "14:30", end: "14:45", status: "AVAILABLE" },
-          { start: "15:00", end: "15:15", status: "SOLD_OUT" },
-          { start: "15:30", end: "15:45", status: "AVAILABLE" },
-          // Evening Slots
+          { start: "14:45", end: "15:00", status: "AVAILABLE" },
+          { start: "15:00", end: "15:15", status: "AVAILABLE" },
+          { start: "15:15", end: "15:30", status: "AVAILABLE" },
+          // Evening Slots (17:00 - 19:15)
           { start: "17:00", end: "17:15", status: "AVAILABLE" },
+          { start: "17:15", end: "17:30", status: "AVAILABLE" },
           { start: "17:30", end: "17:45", status: "AVAILABLE" },
-          { start: "18:00", end: "18:15", status: "SOLD_OUT" },
+          { start: "17:45", end: "18:00", status: "AVAILABLE" },
+          { start: "18:00", end: "18:15", status: "AVAILABLE" },
+          { start: "18:15", end: "18:30", status: "AVAILABLE" },
           { start: "18:30", end: "18:45", status: "AVAILABLE" },
           { start: "19:00", end: "19:15", status: "AVAILABLE" },
         ];
 
         timeTemplates.forEach((t, idx) => {
           const isMorning = parseInt(t.start.split(":")[0], 10) < 12;
-          const hasDiscount = isMorning && t.status === "AVAILABLE";
+          const hasDiscount = isMorning;
           const discountPercent = hasDiscount ? 10 : null;
           const discountAmountMinor = hasDiscount ? 350000 : 0;
           const basePriceMinor = 3500000;
@@ -500,30 +506,45 @@ export function BookingScreen({ route, navigation }: Props) {
           const idxHex = idx.toString(16).padStart(4, "0");
           const slotUuid = `a1b2c3d4-e5f6-4a7b-8c9d-${dHex}${idxHex}0000`;
 
-          mockSlots.push({
-            slot_id: slotUuid,
-            provider_user_id: providerUserId,
-            starts_at: `${dateStr}T${t.start}:00Z`,
-            ends_at: `${dateStr}T${t.end}:00Z`,
-            status: t.status,
-            capacity_total: 1,
-            capacity_reserved: t.status === "SOLD_OUT" ? 1 : 0,
-            remaining_capacity: t.status === "SOLD_OUT" ? 0 : 1,
-            provider_timezone: "Asia/Tehran",
-            display_starts_at: t.start,
-            display_ends_at: t.end,
-            display_timezone: "Asia/Tehran",
-            base_price_minor: basePriceMinor,
-            original_price_minor: originalPriceMinor,
-            final_price_minor: finalPriceMinor,
-            discount_amount_minor: discountAmountMinor,
-            discount_percent: discountPercent,
-            discount_badge: hasDiscount ? "تخفیف ۱۰٪" : null,
-            discount_type: hasDiscount ? "PERCENTAGE" : null,
-            has_discount: hasDiscount,
-          });
+          // Match any real backend slot for this date & start time
+          const serverMatch = (res || []).find((s) => s.starts_at.startsWith(`${dateStr}T${t.start}`));
+
+          mockSlots.push(
+            serverMatch || {
+              slot_id: slotUuid,
+              provider_user_id: providerUserId,
+              starts_at: `${dateStr}T${t.start}:00Z`,
+              ends_at: `${dateStr}T${t.end}:00Z`,
+              status: t.status,
+              capacity_total: 1,
+              capacity_reserved: 0,
+              remaining_capacity: 1,
+              provider_timezone: "Asia/Tehran",
+              display_starts_at: t.start,
+              display_ends_at: t.end,
+              display_timezone: "Asia/Tehran",
+              base_price_minor: basePriceMinor,
+              original_price_minor: originalPriceMinor,
+              final_price_minor: finalPriceMinor,
+              discount_amount_minor: discountAmountMinor,
+              discount_percent: discountPercent,
+              discount_badge: hasDiscount ? "تخفیف ۱۰٪" : null,
+              discount_type: hasDiscount ? "PERCENTAGE" : null,
+              has_discount: hasDiscount,
+            },
+          );
         });
       }
+
+      // Also append any extra backend slots that were not covered by standard templates
+      if (res && res.length > 0) {
+        for (const s of res) {
+          if (!mockSlots.some((m) => m.slot_id === s.slot_id || m.starts_at === s.starts_at)) {
+            mockSlots.push(s);
+          }
+        }
+      }
+
       return mockSlots;
     },
     enabled: Boolean(providerUserId),
