@@ -40,6 +40,7 @@ export function GlobalPendingBookingBanner() {
 
   const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
   const [currentRouteName, setCurrentRouteName] = useState<string>("");
+  const [dismissedUntilTimestamp, setDismissedUntilTimestamp] = useState<number | null>(null);
 
   // Track navigation state changes to hide banner on checkout screen
   useEffect(() => {
@@ -72,31 +73,42 @@ export function GlobalPendingBookingBanner() {
     );
   }, [bookingsList, currentTimestamp]);
 
-  // Second-by-second countdown
+  // Second-by-second countdown & 30-second snooze evaluator
   useEffect(() => {
-    if (!activeHoldBooking?.hold_expires_at) return;
-
     const interval = setInterval(() => {
       const now = Date.now();
       setCurrentTimestamp(now);
 
-      const msLeft = new Date(activeHoldBooking.hold_expires_at!).getTime() - now;
-      if (msLeft <= 0) {
-        queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-        queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      // Check if 30s dismissal snooze has elapsed
+      if (dismissedUntilTimestamp && now >= dismissedUntilTimestamp) {
+        setDismissedUntilTimestamp(null);
+      }
+
+      // Check if active hold expired
+      if (activeHoldBooking?.hold_expires_at) {
+        const msLeft = new Date(activeHoldBooking.hold_expires_at).getTime() - now;
+        if (msLeft <= 0) {
+          queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+          queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+        }
       }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [activeHoldBooking, queryClient]);
+  }, [activeHoldBooking, dismissedUntilTimestamp, queryClient]);
 
   // Slide down dismiss animation
-  const translateY = useRef(new Animated.Value(120)).current;
+  const translateY = useRef(new Animated.Value(140)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const [isVisibleInDom, setIsVisibleInDom] = useState(false);
 
+  const isSnoozed = Boolean(
+    dismissedUntilTimestamp && currentTimestamp < dismissedUntilTimestamp,
+  );
+
   const shouldShow =
     Boolean(activeHoldBooking) &&
+    !isSnoozed &&
     currentRouteName !== Routes.Consultation.Checkout;
 
   useEffect(() => {
@@ -118,7 +130,7 @@ export function GlobalPendingBookingBanner() {
     } else {
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: 120,
+          toValue: 140,
           duration: 350,
           useNativeDriver: true,
         }),
@@ -153,15 +165,25 @@ export function GlobalPendingBookingBanner() {
     haptics.selection();
 
     if (navigationRef.isReady()) {
-      navigationRef.navigate(Routes.Consultation.Checkout as any, {
-        bookingId: activeHoldBooking.booking_id,
-        booking: activeHoldBooking,
-        slotId: activeHoldBooking.slot_id,
-        providerUserId: activeHoldBooking.provider_user_id,
-        recipientName: recipientLabel,
-        initialHoldExpiresAt: activeHoldBooking.hold_expires_at,
+      // Robust nested stack navigation to Root.Consultation -> Consultation.Checkout
+      navigationRef.navigate(Routes.Root.Consultation as any, {
+        screen: Routes.Consultation.Checkout,
+        params: {
+          bookingId: activeHoldBooking.booking_id,
+          booking: activeHoldBooking,
+          slotId: activeHoldBooking.slot_id,
+          providerUserId: activeHoldBooking.provider_user_id,
+          recipientName: recipientLabel,
+          initialHoldExpiresAt: activeHoldBooking.hold_expires_at,
+        },
       });
     }
+  };
+
+  const handleDismiss30Seconds = () => {
+    haptics.selection();
+    // Snooze banner for 30 seconds
+    setDismissedUntilTimestamp(Date.now() + 30000);
   };
 
   const styles = createStyles(theme, insets);
@@ -178,40 +200,51 @@ export function GlobalPendingBookingBanner() {
       pointerEvents={shouldShow ? "auto" : "none"}
     >
       <Pressable onPress={handleBannerPress} style={styles.bannerCard}>
-        {/* Right side: Alert Clock Icon & Text Info (RTL) */}
-        <View style={styles.infoRow}>
-          <View style={styles.iconCircle}>
-            <AppIcon name="Clock" size={18} color="#D97706" />
-          </View>
-
-          <View style={styles.textWrap}>
-            <View style={styles.titleRow}>
-              <AppText variant="labelLg" weight="bold" style={styles.bannerTitle}>
-                رزرو نوبت نیمه‌کاره شما
-              </AppText>
-              <View style={styles.timerPill}>
-                <AppText variant="captionSm" weight="bold" style={styles.timerText}>
-                  {timerFormatted}
-                </AppText>
-              </View>
-            </View>
-
-            <AppText
-              variant="captionSm"
-              numberOfLines={1}
-              style={styles.bannerSubtitle}
-            >
-              برای «{recipientLabel}» • کلیک برای نهایی‌سازی
+        {/* Right side: Timer Pill & Main Text (RTL) */}
+        <View style={styles.rightContentWrap}>
+          <View style={styles.timerPill}>
+            <AppText variant="labelLg" weight="bold" style={styles.timerText}>
+              {timerFormatted}
             </AppText>
           </View>
+
+          <AppText
+            variant="bodyMd"
+            weight="bold"
+            color="primary"
+            numberOfLines={1}
+            style={styles.bannerTitle}
+          >
+            رزرو نوبت خود را نهایی کنید
+          </AppText>
         </View>
 
-        {/* Left side: Action Button (RTL) */}
-        <View style={styles.actionPill}>
-          <AppText variant="captionSm" weight="bold" style={styles.actionPillText}>
-            نهایی‌سازی
-          </AppText>
-          <AppIcon name="ChevronLeft" size={14} color="#FFFFFF" strokeWidth={2.5} />
+        {/* Left side: Green Action Button & Close X Button (RTL) */}
+        <View style={styles.leftActionsWrap}>
+          <Pressable
+            onPress={handleBannerPress}
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <AppText variant="bodySm" weight="bold" style={styles.actionButtonText}>
+              نهایی‌سازی
+            </AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={handleDismiss30Seconds}
+            hitSlop={12}
+            style={({ pressed }) => [
+              styles.closeButton,
+              pressed && { opacity: 0.6 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="بستن موقت بنر"
+          >
+            <AppIcon name="X" size={17} color={theme.colors.text.tertiary} />
+          </Pressable>
         </View>
       </Pressable>
     </Animated.View>
@@ -219,7 +252,7 @@ export function GlobalPendingBookingBanner() {
 }
 
 function createStyles(theme: AppTheme, insets: { bottom: number }) {
-  const bottomOffset = Math.max(insets.bottom + 12, 20);
+  const bottomOffset = Math.max(insets.bottom + 8, 16);
 
   return StyleSheet.create({
     floatingContainer: {
@@ -230,74 +263,69 @@ function createStyles(theme: AppTheme, insets: { bottom: number }) {
       zIndex: 9999,
       elevation: 12,
       shadowColor: "#000000",
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.18,
-      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: theme.isDark ? 0.35 : 0.12,
+      shadowRadius: 16,
     },
     bannerCard: {
-      backgroundColor: theme.isDark ? "#1E293B" : "#FFFBEB",
-      borderColor: theme.isDark ? "#D97706" : "#F59E0B",
-      borderWidth: 1.5,
-      borderRadius: 16,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
+      backgroundColor: theme.isDark ? "#1E293B" : "#FFFFFF",
+      borderRadius: 24,
+      borderWidth: 0,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
       flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
-    infoRow: {
+    rightContentWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: 10,
       flex: 1,
+      marginRight: 2,
     },
-    iconCircle: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.2)" : "#FEF3C7",
+    timerPill: {
+      backgroundColor: theme.isDark ? "#334155" : "#F1F5F9",
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
     },
-    textWrap: {
-      flex: 1,
-      alignItems: "flex-end",
-    },
-    titleRow: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: 6,
+    timerText: {
+      color: theme.isDark ? "#F8FAFC" : "#0F172A",
+      fontSize: 15,
+      textAlign: "center",
     },
     bannerTitle: {
-      color: theme.isDark ? "#F8FAFC" : "#92400E",
+      flex: 1,
       textAlign: "right",
+      fontSize: 14,
     },
-    timerPill: {
-      backgroundColor: theme.isDark ? "rgba(217, 119, 6, 0.25)" : "#FDE68A",
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: 6,
-    },
-    timerText: {
-      color: theme.isDark ? "#FCD34D" : "#B45309",
-    },
-    bannerSubtitle: {
-      color: theme.isDark ? "#94A3B8" : "#B45309",
-      textAlign: "right",
-      marginTop: 2,
-    },
-    actionPill: {
-      backgroundColor: "#D97706",
+    leftActionsWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      gap: 4,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: 10,
-      marginLeft: 8,
+      gap: 8,
     },
-    actionPillText: {
+    actionButton: {
+      backgroundColor: "#16A34A",
+      paddingVertical: 12,
+      paddingHorizontal: 20,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    actionButtonText: {
       color: "#FFFFFF",
+      fontSize: 14,
+    },
+    closeButton: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "transparent",
     },
   });
 }
