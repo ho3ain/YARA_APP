@@ -243,7 +243,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       return res;
     },
     onSuccess: (updatedBooking) => {
-      haptics.impactMedium();
+      haptics.selection();
       queryClient.setQueryData(["booking-detail", bookingId], updatedBooking);
       Toast.show({
         type: "info",
@@ -502,7 +502,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           <Pressable
             style={styles.changeSlotBtn}
             onPress={() => {
-              haptics.impactLight();
+              haptics.selection();
               navigation.goBack();
             }}
           >

@@ -171,7 +171,7 @@ function AnimatedSlotRowCard({
         onPressOut={canPress ? handlePressOut : undefined}
         onPress={() => {
           if (isConflicted) {
-            haptics.notificationWarning();
+            haptics.error();
             Alert.alert(
               "تداخل زمانی نوبت",
               `شما یا مراجعه‌کننده انتخابی در این بازه زمانی (${timeLabel}) دارای یک نوبت فعال دیگر هستید. امکان رزرو دو نوبت همزمان وجود ندارد.`,
@@ -734,7 +734,7 @@ export function BookingScreen({ route, navigation }: Props) {
       return;
     }
     const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
-    haptics.notificationSuccess();
+    haptics.success();
     triggerSmoothAnimation();
     setSelectedDateStr(targetDate);
     setSelectedSlot(earliestAvailableSlot);
@@ -1359,14 +1359,6 @@ export function BookingScreen({ route, navigation }: Props) {
                 style={{ textAlign: "center" }}
               >
                 در این روز نوبتی برای رزرو وجود ندارد
-              </AppText>
-              <AppText
-                variant="captionSm"
-                color="secondary"
-                style={{ textAlign: "center", lineHeight: 20 }}
-              >
-                پزشک در این تاریخ برنامه‌ریزی نوبت‌دهی ندارد یا تمامی نوبت‌ها
-                تکمیل شده‌اند.
               </AppText>
 
               {earliestAvailableSlot && (
@@ -2399,7 +2391,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 size="lg"
                 fullWidth
                 onPress={() => {
-                  haptics.notificationSuccess();
+                  haptics.success();
                   setProModalVisible(false);
                   Alert.alert(
                     "یارا پرو",
