@@ -363,7 +363,7 @@ test("6. Post-Payment Confirmation Screen (Psychological Reassurance, Fields & T
   assert.ok(code.includes("durationMinutes"), "Must display estimated duration");
   assert.ok(code.includes("amountPaidTomans"), "Must display paid amount");
   assert.ok(code.includes("paymentReference"), "Must display payment reference code");
-  assert.ok(code.includes("افزوده شد به صفحه امروز"), "Must display automatic Today tab sync notice");
+  assert.ok(code.includes("Share") && code.includes("handleShareAppointment"), "Must provide share appointment capability");
 
   // Verify TWO exclusive action buttons
   assert.ok(code.includes("مشاهده جزئیات قرار ملاقات"), "Must provide button to view appointment details");

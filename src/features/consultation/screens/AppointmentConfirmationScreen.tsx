@@ -2,6 +2,7 @@
  * AppointmentConfirmationScreen — Post-Payment Thank You & Confirmation Report Screen.
  *
  * Provides deep psychological reassurance and a comprehensive booking report:
+ * - Single-screen view (No scroll)
  * - Final Confirmation & Celebratory Status
  * - Booking Reference ID / Tracking Number
  * - Doctor / Provider Name & Verified Badge
@@ -12,20 +13,19 @@
  * - Estimated Visit Duration
  * - Paid Amount & Payment Status
  * - Transaction Reference ID & Receipt Reference
- * - Automatic Today Tab Sync Banner
+ * - Share Appointment Capability (Share text / receipt to external apps)
  *
- * Strict Navigation Constraints (per spec):
- * - Exactly TWO action buttons:
- *   1. «مشاهده جزئیات قرار ملاقات» (Navigates to AppointmentDetailScreen)
- *   2. «رفتن به صفحه امروز (Today Tab)» (Navigates to Today.Home)
+ * Action Buttons:
+ * 1. «مشاهده جزئیات قرار ملاقات» (Navigates to AppointmentDetailScreen)
+ * 2. «رفتن به صفحه امروز (Today Tab)» (Navigates to Today.Home)
  */
 
 import React, { useEffect } from "react";
 import {
   StyleSheet,
   View,
-  ScrollView,
   Pressable,
+  Share,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -83,6 +83,33 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
     haptics.success();
   }, []);
 
+  const handleShareAppointment = async () => {
+    haptics.selection();
+    const shareMessage = [
+      "🏥 رسید رسمی نوبت سلامت یارا",
+      "━━━━━━━━━━━━━━━━━━━━━━",
+      `📌 کد پیگیری نوبت: ${toPersianDigits(bookingNumber)}`,
+      `👨‍⚕️ پزشک: ${doctorName} (${doctorSpecialty})`,
+      `📅 تاریخ و ساعت: ${dateLabel} • ${timeRangeLabel}`,
+      `🩺 نوع ویزیت: ${serviceTitle}`,
+      `👤 دریافت‌کننده خدمت: ${patientName}${patientRelationship ? ` (${patientRelationship})` : ""}`,
+      `📍 محل مراجعه / بستر: ${locationDisplay}`,
+      `💳 مبلغ پرداخت‌شده: ${formatPersianNumber(amountPaidTomans)} تومان (پرداخت قطعی)`,
+      `🔢 شناسه مرجع پرداخت: ${toPersianDigits(paymentReference)}`,
+      "━━━━━━━━━━━━━━━━━━━━━━",
+      "سامانه سلامت و مشاوره پزشکی یارا",
+    ].join("\n");
+
+    try {
+      await Share.share({
+        title: "مشخصات و رسید نوبت سلامت یارا",
+        message: shareMessage,
+      });
+    } catch {
+      // Ignored
+    }
+  };
+
   const handleGoToAppointmentDetail = () => {
     haptics.buttonPress();
     navigation.navigate(Routes.Consultation.AppointmentDetail, {
@@ -113,18 +140,39 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
     <Screen
       contentPadding={0}
       edges={["top", "bottom"]}
-      topInsetColor="#F8FAFC"
+      topInsetColor={theme.isDark ? "#0F172A" : "#F8FAFC"}
     >
-      <ScrollView
-        style={styles.root}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── 1. Top Celebratory Header ── */}
+      <View style={[styles.root, { backgroundColor: theme.isDark ? "#0F172A" : "#F8FAFC" }]}>
+        {/* ── Top Bar with Share Action ── */}
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={handleShareAppointment}
+            style={({ pressed }) => [
+              styles.sharePillBtn,
+              pressed && { opacity: 0.75 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="اشتراک‌گذاری رسید نوبت"
+          >
+            <AppIcon name="Share2" size={16} color="#0284C7" strokeWidth={2.4} />
+            <AppText variant="captionSm" weight="bold" style={{ color: "#0284C7" }}>
+              اشتراک‌گذاری
+            </AppText>
+          </Pressable>
+
+          <View style={styles.receiptTag}>
+            <AppIcon name="ShieldCheck" size={14} color="#16A34A" />
+            <AppText variant="captionSm" weight="bold" style={{ color: "#16A34A" }}>
+              رسید قطعی
+            </AppText>
+          </View>
+        </View>
+
+        {/* ── 1. Celebratory Hero Header (Compact) ── */}
         <View style={styles.celebrationHero}>
           <View style={styles.successBadgeOuter}>
             <View style={styles.successBadgeInner}>
-              <AppIcon name="Check" size={36} color="#FFFFFF" strokeWidth={3.2} />
+              <AppIcon name="Check" size={26} color="#FFFFFF" strokeWidth={3.4} />
             </View>
           </View>
 
@@ -132,93 +180,98 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
             تأیید نهایی و رزرو موفق نوبت
           </AppText>
 
-          <AppText variant="bodySm" color="secondary" style={styles.heroSubtitle}>
-            نوبت شما با موفقیت قطعی شد و در پرونده سلامت و تقویم درمانی شما ثبت گردید.
+          <AppText variant="captionMd" color="secondary" style={styles.heroSubtitle}>
+            نوبت شما با موفقیت قطعی شد و در پرونده سلامت شما ثبت گردید.
           </AppText>
         </View>
 
-        {/* ── 2. Automatic Today Tab Sync Banner ── */}
-        <View style={styles.syncBanner}>
-          <View style={styles.syncIconBox}>
-            <AppIcon name="Sparkles" size={18} color="#0284C7" />
-          </View>
-          <View style={styles.syncTextCol}>
-            <AppText variant="bodySm" weight="bold" style={{ color: "#0369A1" }}>
-              افزوده شد به صفحه امروز
-            </AppText>
-            <AppText variant="captionSm" style={{ color: "#0284C7", marginTop: 2 }}>
-              کارت این نوبت به‌صورت هوشمند در تب امروز قرار گرفت و یادآورهای آن فعال شد.
-            </AppText>
-          </View>
-        </View>
-
-        {/* ── 3. Comprehensive Appointment Report Card ── */}
-        <View style={[styles.reportCard, { backgroundColor: theme.colors.background.surface }]}>
-          {/* Tracking Number Header */}
-          <View style={styles.trackingRow}>
-            <View style={styles.trackingTag}>
-              <AppIcon name="FileText" size={14} color="#0284C7" />
-              <AppText variant="captionSm" weight="bold" style={{ color: "#0284C7" }}>
-                کد پیگیری رسمی
-              </AppText>
-            </View>
-            <AppText variant="labelLg" weight="bold" color="primary" style={styles.trackingCode}>
-              {toPersianDigits(bookingNumber)}
-            </AppText>
-          </View>
-
-          <View style={styles.cardDivider} />
-
-          {/* Doctor Profile Block */}
-          <View style={styles.doctorBlock}>
+        {/* ── 2. Structured Table Card with Rounded Corners & Elegant Rows ── */}
+        <View
+          style={[
+            styles.tableCard,
+            {
+              backgroundColor: theme.isDark ? "#1E293B" : "#FFFFFF",
+              borderColor: theme.isDark ? "#334155" : "#E2E8F0",
+            },
+          ]}
+        >
+          {/* Table Header: Doctor Profile Cell */}
+          <View style={styles.tableHeaderRow}>
             <Avatar
               uri={doctorAvatarUrl}
               name={doctorName}
-              size={54}
+              size={46}
             />
             <View style={styles.doctorInfoCol}>
               <View style={styles.doctorNameRow}>
-                <AppText variant="bodyLg" weight="bold" color="primary">
+                <AppText variant="bodyMd" weight="bold" color="primary">
                   {doctorName}
                 </AppText>
                 <View style={styles.verifiedBadge}>
-                  <AppIcon name="Check" size={11} color="#FFFFFF" strokeWidth={2.5} />
+                  <AppIcon name="Check" size={10} color="#FFFFFF" strokeWidth={2.6} />
                 </View>
               </View>
-              <AppText variant="captionMd" color="secondary">
+              <AppText variant="captionSm" color="secondary">
                 {doctorSpecialty}
               </AppText>
-              <View style={styles.modalityPill}>
-                <AppIcon
-                  name={isOnline ? "Video" : "MapPin"}
-                  size={12}
-                  color={isOnline ? "#0284C7" : "#059669"}
-                />
-                <AppText
-                  variant="captionSm"
-                  weight="medium"
-                  style={{ color: isOnline ? "#0369A1" : "#047857", marginRight: 4 }}
-                >
-                  {serviceTitle}
-                </AppText>
-              </View>
+            </View>
+
+            <View style={styles.modalityBadge}>
+              <AppIcon
+                name={isOnline ? "Video" : "MapPin"}
+                size={12}
+                color={isOnline ? "#0284C7" : "#059669"}
+              />
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={{ color: isOnline ? "#0369A1" : "#047857" }}
+              >
+                {serviceTitle}
+              </AppText>
             </View>
           </View>
 
-          <View style={styles.cardDivider} />
-
-          {/* Key-Value Details Grid */}
-          <View style={styles.detailsGrid}>
-            {/* Recipient */}
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="User" size={14} color="#64748B" />
-                <AppText variant="captionMd" color="secondary">
-                  دریافت‌کننده خدمت:
+          {/* Table Rows Body */}
+          <View style={styles.tableBody}>
+            {/* Row 1: Tracking Number */}
+            <View style={[styles.tableRow, styles.tableRowBorder]}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name="FileText" size={13} color="#64748B" />
+                <AppText variant="captionSm" color="secondary">
+                  کد پیگیری نوبت:
                 </AppText>
               </View>
-              <View style={styles.gridValueCol}>
-                <AppText variant="bodySm" weight="bold" color="primary">
+              <View style={styles.trackingTag}>
+                <AppText variant="captionSm" weight="bold" style={styles.trackingCode}>
+                  {toPersianDigits(bookingNumber)}
+                </AppText>
+              </View>
+            </View>
+
+            {/* Row 2: Date & Time */}
+            <View style={[styles.tableRow, styles.tableRowBorder]}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name="Calendar" size={13} color="#0284C7" />
+                <AppText variant="captionSm" color="secondary">
+                  زمان ویزیت:
+                </AppText>
+              </View>
+              <AppText variant="captionSm" weight="bold" style={{ color: "#0284C7" }}>
+                {dateLabel} • {timeRangeLabel}
+              </AppText>
+            </View>
+
+            {/* Row 3: Recipient / Patient */}
+            <View style={[styles.tableRow, styles.tableRowBorder]}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name="User" size={13} color="#64748B" />
+                <AppText variant="captionSm" color="secondary">
+                  بیمار:
+                </AppText>
+              </View>
+              <View style={styles.patientValueRow}>
+                <AppText variant="captionSm" weight="bold" color="primary">
                   {patientName}
                 </AppText>
                 {patientRelationship ? (
@@ -231,100 +284,49 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
               </View>
             </View>
 
-            {/* Date & Time */}
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="Calendar" size={14} color="#0284C7" />
-                <AppText variant="captionMd" color="secondary">
-                  تاریخ و ساعت ویزیت:
-                </AppText>
-              </View>
-              <AppText variant="bodySm" weight="bold" style={{ color: "#0284C7" }}>
-                {dateLabel} • {timeRangeLabel}
-              </AppText>
-            </View>
-
-            {/* Estimated Duration */}
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="Clock" size={14} color="#64748B" />
-                <AppText variant="captionMd" color="secondary">
-                  مدت تقریبی جلسه:
-                </AppText>
-              </View>
-              <AppText variant="bodySm" weight="medium" color="primary">
-                {toPersianDigits(durationMinutes)} دقیقه
-              </AppText>
-            </View>
-
-            {/* Location / Meeting Room */}
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name={isOnline ? "Video" : "MapPin"} size={14} color="#64748B" />
-                <AppText variant="captionMd" color="secondary">
-                  محل مراجعه / بستر:
+            {/* Row 4: Duration & Location */}
+            <View style={[styles.tableRow, styles.tableRowBorder]}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name={isOnline ? "Video" : "MapPin"} size={13} color="#64748B" />
+                <AppText variant="captionSm" color="secondary">
+                  {isOnline ? "بستر ویزیت:" : "محل مراجعه:"}
                 </AppText>
               </View>
               <AppText
-                variant="bodySm"
+                variant="captionSm"
                 color="primary"
-                style={{ flex: 1, textAlign: "left", lineHeight: 20 }}
-                numberOfLines={2}
+                weight="medium"
+                numberOfLines={1}
+                style={{ flex: 1, textAlign: "left" }}
               >
-                {locationDisplay}
+                {locationDisplay} ({toPersianDigits(durationMinutes)} دقیقه)
               </AppText>
             </View>
-          </View>
 
-          <View style={styles.cardDivider} />
-
-          {/* Financial & Transaction Breakdown */}
-          <View style={styles.financialSection}>
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="CreditCard" size={14} color="#16A34A" />
-                <AppText variant="captionMd" color="secondary">
+            {/* Row 5: Payment Amount & Status */}
+            <View style={styles.tableRow}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name="CreditCard" size={13} color="#16A34A" />
+                <AppText variant="captionSm" color="secondary">
                   مبلغ پرداخت‌شده:
                 </AppText>
               </View>
-              <AppText variant="labelLg" weight="bold" style={{ color: "#16A34A" }}>
-                {formatPersianNumber(amountPaidTomans)} تومان
-              </AppText>
-            </View>
-
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="ShieldCheck" size={14} color="#16A34A" />
-                <AppText variant="captionMd" color="secondary">
-                  وضعیت پرداخت:
+              <View style={styles.amountGroup}>
+                <AppText variant="bodySm" weight="bold" style={{ color: "#16A34A" }}>
+                  {formatPersianNumber(amountPaidTomans)} تومان
                 </AppText>
+                <View style={styles.paidPill}>
+                  <AppText variant="captionSm" weight="bold" style={styles.paidPillText}>
+                    {paymentMethod === "wallet" ? "کیف پول" : "شاپرک"}
+                  </AppText>
+                </View>
               </View>
-              <View style={styles.paidBadge}>
-                <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
-                  {paymentMethod === "wallet"
-                    ? "تسویه از کیف پول سلامت"
-                    : "پرداخت موفق شاپرک"}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.gridItemRow}>
-              <View style={styles.gridLabelCol}>
-                <AppIcon name="Hash" size={14} color="#64748B" />
-                <AppText variant="captionMd" color="secondary">
-                  شناسه مرجع تراکنش:
-                </AppText>
-              </View>
-              <AppText variant="captionMd" weight="medium" color="secondary">
-                {toPersianDigits(paymentReference)}
-              </AppText>
             </View>
           </View>
         </View>
 
-        {/* ── 4. Two Exclusive Actions (Strict User Requirement) ── */}
-        <View style={styles.exclusiveActionsContainer}>
-          {/* Action 1: View Appointment Details */}
+        {/* ── 3. Bottom Action Buttons ── */}
+        <View style={styles.bottomActions}>
           <Button
             testID="btn-confirmation-view-details"
             title="مشاهده جزئیات قرار ملاقات"
@@ -334,7 +336,6 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
             onPress={handleGoToAppointmentDetail}
           />
 
-          {/* Action 2: Go to Today Tab */}
           <Button
             testID="btn-confirmation-go-today"
             title="رفتن به صفحه امروز (Today Tab)"
@@ -344,7 +345,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
             onPress={handleGoToTodayTab}
           />
         </View>
-      </ScrollView>
+      </View>
     </Screen>
   );
 };
@@ -352,151 +353,151 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 36,
-    gap: 16,
+  topBar: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sharePillBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#F0F9FF",
+    borderWidth: 1,
+    borderColor: "#BAE6FD",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  receiptTag: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
   },
   celebrationHero: {
     alignItems: "center",
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingVertical: 4,
   },
   successBadgeOuter: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: "#DCFCE7",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#16A34A",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 4,
   },
   successBadgeInner: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: "#16A34A",
     alignItems: "center",
     justifyContent: "center",
   },
   heroTitle: {
-    marginTop: 14,
+    marginTop: 8,
     textAlign: "center",
+    fontSize: 16,
   },
   heroSubtitle: {
-    marginTop: 6,
+    marginTop: 2,
     textAlign: "center",
-    paddingHorizontal: 20,
-    lineHeight: 20,
+    paddingHorizontal: 16,
   },
-  syncBanner: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    backgroundColor: "#E0F2FE",
-    borderRadius: 16,
+
+  /* ── Structured Table Card ── */
+  tableCard: {
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#BAE6FD",
-    padding: 14,
-    gap: 12,
-  },
-  syncIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#BAE6FD",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  syncTextCol: {
-    flex: 1,
-    alignItems: "flex-end",
-  },
-  reportCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 18,
+    overflow: "hidden",
     shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 4,
-    gap: 14,
+    shadowRadius: 12,
+    elevation: 3,
   },
-  trackingRow: {
+  tableHeaderRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    justifyContent: "space-between",
-  },
-  trackingTag: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#F0F9FF",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  trackingCode: {
-    letterSpacing: 1.2,
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-  },
-  doctorBlock: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 14,
+    padding: 12,
+    gap: 10,
+    backgroundColor: "rgba(241, 245, 249, 0.45)",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
   },
   doctorInfoCol: {
     flex: 1,
     alignItems: "flex-end",
-    gap: 4,
+    gap: 2,
   },
   doctorNameRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
   },
   verifiedBadge: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     backgroundColor: "#0284C7",
     alignItems: "center",
     justifyContent: "center",
   },
-  modalityPill: {
+  modalityBadge: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    gap: 4,
     backgroundColor: "#F8FAFC",
-    marginTop: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  detailsGrid: {
-    gap: 12,
+  tableBody: {
+    paddingHorizontal: 12,
   },
-  gridItemRow: {
+  tableRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    paddingVertical: 10,
+    gap: 8,
   },
-  gridLabelCol: {
+  tableRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  rowLabelGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 6,
   },
-  gridValueCol: {
+  trackingTag: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  trackingCode: {
+    color: "#0F172A",
+    letterSpacing: 0.8,
+  },
+  patientValueRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 6,
@@ -504,24 +505,31 @@ const styles = StyleSheet.create({
   relationBadge: {
     backgroundColor: "#F1F5F9",
     paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
+    paddingVertical: 1,
+    borderRadius: 6,
   },
   relationBadgeText: {
     color: "#64748B",
     fontSize: 10,
   },
-  financialSection: {
-    gap: 10,
+  amountGroup: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
   },
-  paidBadge: {
+  paidPill: {
     backgroundColor: "#DCFCE7",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
   },
-  exclusiveActionsContainer: {
-    gap: 12,
-    marginTop: 6,
+  paidPillText: {
+    color: "#15803D",
+    fontSize: 10,
+  },
+
+  /* ── Bottom Actions ── */
+  bottomActions: {
+    gap: 8,
   },
 });
