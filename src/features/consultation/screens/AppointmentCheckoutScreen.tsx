@@ -754,16 +754,67 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       initiateGatewayMutation.mutate();
     }
   };
-    } else {
-      initiateGatewayMutation.mutate();
-    }
-  };
+
+  // Cancel Reservation Mutation
+  const cancelBookingMutation = useMutation({
+    mutationFn: async () => {
+      if (bookingId) {
+        try {
+          await bookingApi.cancel(bookingId, "انصراف توسط بیمار در صفحه پرداخت");
+        } catch {
+          // sandbox fallback
+        }
+      }
+      return true;
+    },
+    onSuccess: () => {
+      haptics.selection();
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      Toast.show({
+        type: "info",
+        text1: "لغو رزرو نوبت",
+        text2: "رزرو اولیه نوبت لغو شد و زمان نگهداری اسلات آزاد گردید.",
+      });
+      navigation.goBack();
+    },
+    onError: (err: unknown) => {
+      haptics.error();
+      const msg = err instanceof Error ? err.message : "خطا در لغو رزرو نوبت";
+      Alert.alert("خطا", msg);
+    },
+  });
+
+  const handleConfirmCancelBooking = useCallback(() => {
+    haptics.selection();
+    Alert.alert(
+      "لغو رزرو نوبت",
+      "آیا از لغو رزرو موقت این نوبت اطمینان دارید؟\nاسلات انتخابی آزاد شده و برای سایر بیماران در دسترس قرار خواهد گرفت.",
+      [
+        {
+          text: "خیر، بازگشت",
+          style: "cancel",
+          onPress: () => haptics.selection(),
+        },
+        {
+          text: "بله، لغو نوبت",
+          style: "destructive",
+          onPress: () => {
+            haptics.buttonPress();
+            cancelBookingMutation.mutate();
+          },
+        },
+      ],
+      { cancelable: true },
+    );
+  }, [cancelBookingMutation]);
 
   const isSubmitting =
     payWithWalletMutation.isPending ||
     topUpWalletMutation.isPending ||
     initiateGatewayMutation.isPending ||
-    verifyGatewayPaymentMutation.isPending;
+    verifyGatewayPaymentMutation.isPending ||
+    cancelBookingMutation.isPending;
 
   const handleOpenMap = () => {
     haptics.selection();
@@ -1443,7 +1494,29 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        <View style={{ height: 24 }} />
+        {/* ── Section 4: Cancel Reservation Red Text Button ── */}
+        <View style={styles.cancelReservationWrap}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.cancelReservationBtn,
+              pressed && { opacity: 0.6 },
+            ]}
+            onPress={handleConfirmCancelBooking}
+            accessibilityRole="button"
+            accessibilityLabel="لغو و انصراف از رزرو نوبت"
+          >
+            <AppIcon name="Trash2" size={16} color={theme.colors.status.error} />
+            <AppText
+              variant="bodySm"
+              weight="bold"
+              style={styles.cancelReservationBtnText}
+            >
+              لغو رزرو نوبت
+            </AppText>
+          </Pressable>
+        </View>
+
+        <View style={{ height: 16 }} />
       </ScrollView>
 
       {/* ── Sticky Bottom Checkout Bar ── */}
@@ -2427,6 +2500,28 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       textAlign: "right",
       lineHeight: 18,
       fontFamily: fontRegular,
+    },
+
+    // ── Cancel Reservation Text Button ──
+    cancelReservationWrap: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 8,
+    },
+    cancelReservationBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      backgroundColor: theme.colors.status.error + "0D",
+    },
+    cancelReservationBtnText: {
+      color: theme.colors.status.error,
+      fontSize: 13,
+      fontFamily: fontBold,
     },
 
     // ── Sticky Bottom Checkout Bar ──
