@@ -103,6 +103,45 @@ const formatSlotTimeHelper = (slot: AvailabilitySlotDto | any): string => {
   return toPersianDigits(slot.starts_at?.slice(11, 16) || "۱۷:۳۰");
 };
 
+/**
+ * Checks if a companion connection has granted permission to book appointments.
+ * If permission is not granted (e.g. view-only without care/booking permissions), returns false.
+ */
+const canBookForCompanion = (c: any): boolean => {
+  if (!c) return false;
+  if (c.status && c.status !== "active") return false;
+  if (c.can_book === false || c.can_book_appointments === false || c.allow_booking === false) {
+    return false;
+  }
+  const permissions: string[] = Array.isArray(c.permissions)
+    ? c.permissions.map((p: string) => String(p).trim().toUpperCase())
+    : [];
+
+  if (permissions.length > 0) {
+    const hasBookingPermission =
+      permissions.includes("MANAGE_CARE_TASKS") ||
+      permissions.includes("MANAGE_CAREGIVERS") ||
+      permissions.includes("EDIT_PROFILE") ||
+      permissions.includes("MANAGE_ROUTINES") ||
+      permissions.includes("BOOK_APPOINTMENTS") ||
+      permissions.includes("MANAGE_APPOINTMENTS") ||
+      permissions.includes("MANAGE_MEDICATION_PLAN") ||
+      permissions.includes("LOG_ACTIVITIES") ||
+      permissions.includes("MANAGE_ACTIVITY_PLAN") ||
+      permissions.some((p) => p.includes("MANAGE") || p.includes("BOOK") || p.includes("EDIT"));
+
+    const isViewOnly = permissions.every(
+      (p) => p.startsWith("VIEW_") || p.startsWith("RECEIVE_"),
+    );
+    if (isViewOnly && !hasBookingPermission) {
+      return false;
+    }
+    return hasBookingPermission;
+  }
+
+  return true;
+};
+
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   HELD: { label: "رزرو موقت (در انتظار پرداخت)", color: "#D97706", bg: "#FEF3C7" },
   PENDING_CONFIRMATION: { label: "در انتظار تأیید پزشک", color: "#2563EB", bg: "#DBEAFE" },
@@ -2252,15 +2291,15 @@ export function BookingScreen({ route, navigation }: Props) {
               </View>
             </Pressable>
 
-            {/* Mode 2: انتخاب از همراهان درمان من (Caregivers / Companions) */}
+              {/* Mode 2: انتخاب از همراهان درمان من (Caregivers / Companions) */}
             <Pressable
               onPress={() => {
                 triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("circle");
                 if (connections.length > 0 && selectedRecipientId === "me") {
-                  const first = connections[0];
-                  setSelectedRecipientId(first.id || first.target_person_id);
+                  const firstPermitted = connections.find((c: any) => canBookForCompanion(c)) || connections[0];
+                  setSelectedRecipientId(firstPermitted.id || firstPermitted.target_person_id);
                 }
               }}
               style={[
@@ -2306,11 +2345,21 @@ export function BookingScreen({ route, navigation }: Props) {
                         const customColor = customizationStore.getColorId(c.id);
                         const avatarColor = customColor || theme.colors.action.primary;
                         const avatarIcon: IconName = (c.avatar_icon as IconName) || "UserCheck";
+                        const isPermitted = canBookForCompanion(c);
 
                         return (
                           <Pressable
                             key={connId}
                             onPress={() => {
+                              if (!isPermitted) {
+                                haptics.error();
+                                Toast.show({
+                                  type: "error",
+                                  text1: "عدم مجوز رزرو نوبت",
+                                  text2: `${alias} مجوز رزرو نوبت پزشک را برای شما فعال نکرده است.`,
+                                });
+                                return;
+                              }
                               triggerSmoothAnimation();
                               haptics.selection();
                               setSelectedRecipientId(connId);
@@ -2318,41 +2367,68 @@ export function BookingScreen({ route, navigation }: Props) {
                             style={[
                               styles.subItemRowCard,
                               isConnSelected && styles.subItemRowCardSelected,
+                              !isPermitted && styles.subItemRowCardDisabled,
                             ]}
+                            accessibilityState={{ disabled: !isPermitted }}
                           >
                             <View style={styles.subItemRightInfo}>
                               <View
                                 style={[
                                   styles.subItemAvatarCircle,
                                   isConnSelected && styles.subItemAvatarCircleSelected,
+                                  !isPermitted && styles.subItemAvatarCircleDisabled,
                                   customColor ? { backgroundColor: `${avatarColor}20` } : null,
                                 ]}
                               >
                                 <AppIcon
-                                  name={avatarIcon}
+                                  name={isPermitted ? avatarIcon : "Lock"}
                                   size={16}
                                   color={
-                                    isConnSelected
-                                      ? theme.colors.action.primaryDark
-                                      : avatarColor
+                                    !isPermitted
+                                      ? theme.colors.text.disabled
+                                      : isConnSelected
+                                        ? theme.colors.action.primaryDark
+                                        : avatarColor
                                   }
                                 />
                               </View>
                               <View style={styles.subItemTextWrap}>
+                                <View style={styles.subItemNameRow}>
+                                  <AppText
+                                    variant="bodySm"
+                                    weight="bold"
+                                    style={{
+                                      color: !isPermitted
+                                        ? theme.colors.text.disabled
+                                        : isConnSelected
+                                          ? theme.colors.action.primaryDark
+                                          : theme.colors.text.primary,
+                                      textAlign: "right",
+                                    }}
+                                  >
+                                    {alias}
+                                  </AppText>
+                                  {!isPermitted && (
+                                    <View style={styles.permissionDeniedBadge}>
+                                      <AppText variant="captionSm" style={styles.permissionDeniedBadgeText}>
+                                        فاقد دسترسی نوبت‌دهی
+                                      </AppText>
+                                    </View>
+                                  )}
+                                </View>
                                 <AppText
-                                  variant="bodySm"
-                                  weight="bold"
+                                  variant="captionSm"
+                                  color="secondary"
                                   style={{
-                                    color: isConnSelected
-                                      ? theme.colors.action.primaryDark
-                                      : theme.colors.text.primary,
                                     textAlign: "right",
+                                    color: !isPermitted
+                                      ? theme.colors.text.disabled
+                                      : theme.colors.text.secondary,
                                   }}
                                 >
-                                  {alias}
-                                </AppText>
-                                <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
-                                  عضو متصل شبکه مراقبت
+                                  {isPermitted
+                                    ? "عضو متصل شبکه مراقبت (دارای مجوز)"
+                                    : "مجوز ثبت نوبت توسط این همراه داده نشده است"}
                                 </AppText>
                               </View>
                             </View>
@@ -2361,9 +2437,13 @@ export function BookingScreen({ route, navigation }: Props) {
                               style={[
                                 styles.subItemRadio,
                                 isConnSelected && styles.subItemRadioSelected,
+                                !isPermitted && styles.subItemRadioDisabled,
                               ]}
                             >
-                              {isConnSelected && <View style={styles.subItemRadioInner} />}
+                              {isConnSelected && isPermitted && <View style={styles.subItemRadioInner} />}
+                              {!isPermitted && (
+                                <AppIcon name="Lock" size={10} color={theme.colors.text.disabled} />
+                              )}
                             </View>
                           </Pressable>
                         );
@@ -3959,6 +4039,11 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.action.primary,
       borderWidth: 1.5,
     },
+    subItemRowCardDisabled: {
+      opacity: 0.48,
+      backgroundColor: theme.isDark ? "#141D24" : "#F3F4F6",
+      borderColor: theme.colors.border.secondary,
+    },
     subItemRightInfo: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -3969,6 +4054,22 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
       alignItems: "flex-end",
       gap: 2,
+    },
+    subItemNameRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 6,
+    },
+    permissionDeniedBadge: {
+      backgroundColor: theme.colors.status.error + "15",
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 6,
+    },
+    permissionDeniedBadgeText: {
+      color: theme.colors.status.error,
+      fontSize: 10,
+      fontWeight: "bold",
     },
     subItemAvatarCircle: {
       width: 32,
@@ -3981,6 +4082,9 @@ function makeStyles(theme: AppTheme) {
     subItemAvatarCircleSelected: {
       backgroundColor: theme.isDark ? "#064E3B40" : "#DCFCE7",
     },
+    subItemAvatarCircleDisabled: {
+      backgroundColor: theme.colors.background.disabled,
+    },
     subItemRadio: {
       width: 18,
       height: 18,
@@ -3992,6 +4096,10 @@ function makeStyles(theme: AppTheme) {
     },
     subItemRadioSelected: {
       borderColor: theme.colors.action.primary,
+    },
+    subItemRadioDisabled: {
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.disabled,
     },
     subItemRadioInner: {
       width: 8,
