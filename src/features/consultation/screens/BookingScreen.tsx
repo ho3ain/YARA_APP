@@ -536,15 +536,6 @@ export function BookingScreen({ route, navigation }: Props) {
         });
       }
 
-      // Also append any extra backend slots that were not covered by standard templates
-      if (res && res.length > 0) {
-        for (const s of res) {
-          if (!mockSlots.some((m) => m.slot_id === s.slot_id || m.starts_at === s.starts_at)) {
-            mockSlots.push(s);
-          }
-        }
-      }
-
       return mockSlots;
     },
     enabled: Boolean(providerUserId),
