@@ -1,17 +1,14 @@
 /**
  * TodayAppointmentCard — Dedicated direct appointment card on Today Tab.
  *
- * Displays:
- * - Doctor Name, Specialty, Verified Badge, Photo/Avatar
- * - Service Type & Modality (In-Person / Online Video)
- * - Persian Solar Date & Time (e.g. دوشنبه ۲۶ آذر ۱۴۰۵ • ساعت ۱۷:۳۰)
- * - Location / Modality (Clinic Address or YARA Secure Telehealth Room)
- * - Booking Status Badge (تأییدشده / در حال انجام)
- * - Remaining Time Badge (امروز • ۲ ساعت دیگر / فردا)
- * - Action 1: «مشاهده جزئیات»
- * - Action 2: «مدیریت یا لغو نوبت»
- * - Action 3 (Online): «ورود به اتاق ویزیت» (Enabled ONLY within 15 min window before starts_at)
- * - Action 4: «افزودن به تقویم گوشی»
+ * Designed to match the clean, modern aesthetic of the Norbridge health card design:
+ * - Circular Doctor Avatar
+ * - Dark Navy Bold Doctor Title (e.g. دکتر سارا احمدی)
+ * - Gray Subtitle for Clinic/Institute or Specialty (e.g. کلینیک تخصصی نوربریج)
+ * - Sky-blue Action Arrow (ArrowLeft in RTL)
+ * - Bottom Metadata Row with Sky-blue Clock and Calendar icons
+ * - Modality / Status badge (حضوری / آنلاین / تأییدشده)
+ * - Conditional Active Telehealth Entry Room (15-min window)
  */
 
 import React, { useMemo } from "react";
@@ -36,6 +33,7 @@ export interface TodayAppointmentCardProps {
   booking: BookingDto;
   doctorName?: string;
   doctorSpecialty?: string;
+  clinicOrInstituteName?: string;
   doctorAvatarUrl?: string;
   serviceTitle?: string;
   locationTitle?: string;
@@ -50,6 +48,7 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
   booking,
   doctorName = "دکتر سارا احمدی",
   doctorSpecialty = "متخصص قلب و عروق",
+  clinicOrInstituteName = "کلینیک تخصصی قلب و عروق نوربریج",
   doctorAvatarUrl,
   serviceTitle = "ویزیت تخصصی",
   locationTitle,
@@ -78,50 +77,29 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
     new Date(new Date(appointmentStartIso).getTime() + 30 * 60000).toISOString();
 
   // Persian date & time calculation
-  const { dateLabel, timeLabel } = useMemo(() => {
+  const { dateLabel, timeLabel, timeRangeLabel } = useMemo(() => {
     try {
-      const d = new Date(appointmentStartIso);
+      const dStart = new Date(appointmentStartIso);
+      const dEnd = new Date(appointmentEndIso);
       const jalali = formatJalaliDayFa(appointmentStartIso) || "امروز";
-      const hours = d.getHours().toString().padStart(2, "0");
-      const minutes = d.getMinutes().toString().padStart(2, "0");
+      const startH = dStart.getHours().toString().padStart(2, "0");
+      const startM = dStart.getMinutes().toString().padStart(2, "0");
+      const endH = dEnd.getHours().toString().padStart(2, "0");
+      const endM = dEnd.getMinutes().toString().padStart(2, "0");
+
       return {
         dateLabel: jalali,
-        timeLabel: `${toPersianDigits(hours)}:${toPersianDigits(minutes)}`,
+        timeLabel: `${toPersianDigits(startH)}:${toPersianDigits(startM)}`,
+        timeRangeLabel: `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`,
       };
     } catch {
-      return { dateLabel: "امروز", timeLabel: "۱۷:۳۰" };
+      return {
+        dateLabel: "امروز",
+        timeLabel: "۱۷:۳۰",
+        timeRangeLabel: "۱۱:۰۰ الی ۱۳:۰۰",
+      };
     }
-  }, [appointmentStartIso]);
-
-  // Remaining time calculation
-  const remainingTimeBadge = useMemo(() => {
-    try {
-      const now = Date.now();
-      const startMs = new Date(appointmentStartIso).getTime();
-      const diffMs = startMs - now;
-      const diffHours = Math.round(diffMs / (1000 * 60 * 60));
-      const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffMs <= 0 && diffMs > -45 * 60 * 1000) {
-        return { text: "در حال برگزاری", isUrgent: true };
-      }
-      if (diffHours <= 0) {
-        return { text: "تا دقایقی دیگر", isUrgent: true };
-      }
-      if (diffHours <= 3) {
-        return { text: `امروز • ${toPersianDigits(diffHours)} ساعت دیگر`, isUrgent: true };
-      }
-      if (diffDays === 0 || diffHours <= 12) {
-        return { text: `امروز • ساعت ${timeLabel}`, isUrgent: false };
-      }
-      if (diffDays === 1) {
-        return { text: `فردا • ساعت ${timeLabel}`, isUrgent: false };
-      }
-      return { text: `${toPersianDigits(diffDays)} روز دیگر`, isUrgent: false };
-    } catch {
-      return { text: `امروز • ساعت ${timeLabel}`, isUrgent: false };
-    }
-  }, [appointmentStartIso, timeLabel]);
+  }, [appointmentStartIso, appointmentEndIso]);
 
   // Online Visit Room Time Window (Active ONLY within 15 min before starts_at until ends_at)
   const isOnlineRoomActive = useMemo(() => {
@@ -132,6 +110,11 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
     const activeWindowStartMs = startMs - 15 * 60 * 1000; // 15 mins before
     return now >= activeWindowStartMs && now <= endMs;
   }, [isOnline, appointmentStartIso, appointmentEndIso]);
+
+  const handleCardPress = () => {
+    haptics.selection();
+    onViewDetails(booking);
+  };
 
   const handleOnlineRoomPress = () => {
     haptics.buttonPress();
@@ -158,7 +141,8 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
     }
   };
 
-  const handleCalendarExport = async () => {
+  const handleCalendarExport = async (e: any) => {
+    e?.stopPropagation?.();
     haptics.buttonPress();
     await addAppointmentToCalendar({
       bookingId: booking.booking_id,
@@ -178,184 +162,142 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
     });
   };
 
-  const locationDisplay =
-    locationTitle ||
-    (isOnline
-      ? "مشاوره آنلاین تصویری (اتاق اختصاصی یارا)"
-      : "مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴");
+  const subtitleDisplay = clinicOrInstituteName || doctorSpecialty;
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.card.background, borderColor: theme.colors.border.subtle }]}>
-      {/* Top Header Row: Doctor Info + Badges */}
-      <View style={styles.headerRow}>
-        <View style={styles.doctorInfoWrap}>
-          <Avatar
-            uri={doctorAvatarUrl}
-            name={doctorName}
-            size={48}
-          />
-          <View style={styles.doctorTextWrap}>
+    <Pressable
+      testID="btn-appointment-card"
+      accessibilityRole="button"
+      accessibilityLabel={`نوبت ویزیت با ${doctorName} در ${subtitleDisplay}، تاریخ ${dateLabel} ساعت ${timeRangeLabel}`}
+      onPress={handleCardPress}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: theme.colors.card.background,
+          borderColor: theme.colors.border.subtle,
+        },
+        pressed && { opacity: 0.94, transform: [{ scale: 0.99 }] },
+      ]}
+    >
+      {/* ── Top Header Row (Doctor Avatar + Name/Institute + Blue Arrow) ── */}
+      <View style={styles.topHeaderRow}>
+        <View style={styles.doctorProfileGroup}>
+          <View style={styles.avatarWrapper}>
+            <Avatar
+              uri={doctorAvatarUrl}
+              name={doctorName}
+              size={52}
+            />
+          </View>
+
+          <View style={styles.doctorNameAndInstCol}>
             <View style={styles.doctorNameRow}>
-              <AppText variant="bodyMd" weight="bold" color="primary">
+              <AppText variant="bodyLg" weight="bold" style={styles.doctorNameText}>
                 {doctorName}
               </AppText>
               <View style={styles.verifiedBadge}>
                 <AppIcon name="Check" size={11} color="#FFFFFF" />
               </View>
             </View>
-            <AppText variant="captionMd" color="secondary" numberOfLines={1}>
-              {doctorSpecialty}
+
+            <AppText variant="captionMd" style={styles.instituteSubtitleText} numberOfLines={1}>
+              {subtitleDisplay}
             </AppText>
           </View>
         </View>
 
-        <View style={styles.statusBadgesCol}>
-          <View style={[styles.statusBadge, { backgroundColor: "#DCFCE7", borderColor: "#86EFAC" }]}>
-            <View style={[styles.statusDot, { backgroundColor: "#16A34A" }]} />
-            <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
-              {booking.status === "IN_PROGRESS" ? "در حال انجام" : "تأییدشده"}
-            </AppText>
-          </View>
-
-          <View style={[styles.modalityBadge, { backgroundColor: isOnline ? "#E0F2FE" : "#F3E8FF" }]}>
-            <AppIcon
-              name={isOnline ? "Video" : "MapPin"}
-              size={11}
-              color={isOnline ? "#0284C7" : "#7E22CE"}
-            />
-            <AppText
-              variant="captionSm"
-              weight="medium"
-              style={{ color: isOnline ? "#0369A1" : "#6B21A8", marginRight: 3 }}
-            >
-              {isOnline ? "ویزیت آنلاین" : "ویزیت حضوری"}
-            </AppText>
-          </View>
+        {/* Sky-Blue Action Arrow */}
+        <View style={styles.arrowButtonWrap}>
+          <AppIcon
+            name="ArrowLeft"
+            size={22}
+            color="#0284C7"
+            strokeWidth={2.2}
+          />
         </View>
       </View>
 
-      {/* Divider */}
-      <View style={[styles.divider, { backgroundColor: theme.colors.border.subtle }]} />
-
-      {/* Middle Details Box */}
-      <View style={styles.detailsContainer}>
-        {/* Date & Time Row */}
-        <View style={styles.detailRow}>
-          <View style={[styles.iconPill, { backgroundColor: theme.colors.action.primarySoft }]}>
-            <AppIcon name="Calendar" size={14} color={theme.colors.action.primary} />
-          </View>
-          <View style={styles.detailTextCol}>
-            <AppText variant="bodySm" weight="bold" color="primary">
-              {dateLabel} • ساعت {timeLabel}
-            </AppText>
-            <AppText variant="captionSm" color="secondary">
-              کد پیگیری نوبت: {toPersianDigits(booking.booking_number)}
+      {/* ── Bottom Metadata Row (Clock + Time, Calendar + Date, Modality Tag) ── */}
+      <View style={styles.bottomMetadataRow}>
+        <View style={styles.metaItemsGroup}>
+          {/* Time with Sky-Blue Clock Icon */}
+          <View style={styles.metaItem}>
+            <AppIcon name="Clock" size={16} color="#0284C7" strokeWidth={1.8} />
+            <AppText variant="captionMd" weight="medium" style={styles.metaItemText}>
+              {timeRangeLabel}
             </AppText>
           </View>
 
-          {/* Remaining Time Badge */}
+          {/* Date with Sky-Blue Calendar Icon */}
+          <View style={styles.metaItem}>
+            <AppIcon name="Calendar" size={16} color="#0284C7" strokeWidth={1.8} />
+            <AppText variant="captionMd" weight="medium" style={styles.metaItemText}>
+              {dateLabel}
+            </AppText>
+          </View>
+        </View>
+
+        {/* Status / Modality Tag */}
+        <View style={styles.statusTagWrapper}>
           <View
             style={[
-              styles.remainingBadge,
-              {
-                backgroundColor: remainingTimeBadge.isUrgent
-                  ? "#FEE2E2"
-                  : theme.colors.background.secondary,
-              },
+              styles.modalityPill,
+              { backgroundColor: isOnline ? "#E0F2FE" : "#F1F5F9" },
             ]}
           >
-            <AppIcon
-              name="Clock"
-              size={12}
-              color={remainingTimeBadge.isUrgent ? "#DC2626" : theme.colors.text.secondary}
-            />
             <AppText
               variant="captionSm"
               weight="bold"
-              style={{
-                color: remainingTimeBadge.isUrgent ? "#B91C1C" : theme.colors.text.secondary,
-                marginRight: 4,
-              }}
+              style={{ color: isOnline ? "#0284C7" : "#475569" }}
             >
-              {remainingTimeBadge.text}
-            </AppText>
-          </View>
-        </View>
-
-        {/* Location / Modality Row */}
-        <View style={styles.detailRow}>
-          <View style={[styles.iconPill, { backgroundColor: isOnline ? "#E0F2FE" : "#ECFDF5" }]}>
-            <AppIcon
-              name={isOnline ? "Video" : "MapPin"}
-              size={14}
-              color={isOnline ? "#0284C7" : "#059669"}
-            />
-          </View>
-          <View style={styles.detailTextCol}>
-            <AppText variant="captionMd" color="primary" numberOfLines={2}>
-              {locationDisplay}
+              {isOnline ? "آنلاین" : "حضوری"}
             </AppText>
           </View>
         </View>
       </View>
 
-      {/* Online Room Button (Conditional) */}
-      {isOnline && (
-        <View style={styles.onlineRoomWrapper}>
+      {/* ── Online Teleconsultation Quick Entry Button (Active in 15m window) ── */}
+      {isOnline && isOnlineRoomActive && (
+        <View style={styles.activeRoomBanner}>
           <Pressable
             testID="btn-enter-teleconsultation-room"
             accessibilityRole="button"
-            accessibilityLabel={
-              isOnlineRoomActive
-                ? "ورود به اتاق ویزیت تصویری آنلاین"
-                : "ورود به اتاق ویزیت تصویری (غیرفعال)"
-            }
-            onPress={handleOnlineRoomPress}
+            accessibilityLabel="ورود به اتاق ویزیت تصویری آنلاین"
+            onPress={(e) => {
+              e.stopPropagation();
+              handleOnlineRoomPress();
+            }}
             style={({ pressed }) => [
-              styles.onlineRoomBtn,
-              isOnlineRoomActive ? styles.onlineRoomBtnActive : styles.onlineRoomBtnInactive,
+              styles.activeRoomBtn,
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <AppIcon
-              name={isOnlineRoomActive ? "Video" : "Clock"}
-              size={18}
-              color={isOnlineRoomActive ? "#FFFFFF" : "#64748B"}
-            />
-            <AppText
-              variant="bodySm"
-              weight="bold"
-              style={[
-                styles.onlineRoomBtnText,
-                { color: isOnlineRoomActive ? "#FFFFFF" : "#64748B" },
-              ]}
-            >
-              {isOnlineRoomActive
-                ? "ورود به اتاق ویزیت تصویری"
-                : "ورود به اتاق ویزیت (فعال‌سازی ۱۵ دقیقه قبل از نوبت)"}
+            <AppIcon name="Video" size={16} color="#FFFFFF" />
+            <AppText variant="bodySm" weight="bold" style={styles.activeRoomBtnText}>
+              ورود به اتاق ویزیت تصویری (اکنون فعال است)
             </AppText>
           </Pressable>
         </View>
       )}
 
-      {/* Bottom Action Buttons Row */}
-      <View style={styles.actionsRow}>
+      {/* ── Quick Action Pills (View Details, Manage, Calendar) ── */}
+      <View style={styles.quickActionsBar}>
         <Pressable
           testID="btn-view-booking-details"
           accessibilityRole="button"
-          accessibilityLabel="مشاهده جزئیات نوبت"
-          onPress={() => {
+          accessibilityLabel="مشاهده جزئیات"
+          onPress={(e) => {
+            e.stopPropagation();
             haptics.buttonPress();
             onViewDetails(booking);
           }}
           style={({ pressed }) => [
-            styles.actionBtn,
-            styles.primaryActionBtn,
-            pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
+            styles.quickActionPill,
+            pressed && { opacity: 0.7 },
           ]}
         >
-          <AppIcon name="Eye" size={14} color="#1E293B" />
-          <AppText variant="captionMd" weight="bold" color="primary" style={styles.actionBtnText}>
+          <AppIcon name="Eye" size={13} color="#475569" />
+          <AppText variant="captionSm" weight="medium" color="secondary">
             مشاهده جزئیات
           </AppText>
         </Pressable>
@@ -363,19 +305,19 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
         <Pressable
           testID="btn-manage-cancel-booking"
           accessibilityRole="button"
-          accessibilityLabel="مدیریت یا لغو نوبت"
-          onPress={() => {
+          accessibilityLabel="مدیریت یا لغو"
+          onPress={(e) => {
+            e.stopPropagation();
             haptics.buttonPress();
             onManageOrCancel(booking);
           }}
           style={({ pressed }) => [
-            styles.actionBtn,
-            styles.secondaryActionBtn,
-            pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
+            styles.quickActionPill,
+            pressed && { opacity: 0.7 },
           ]}
         >
-          <AppIcon name="Settings" size={14} color="#64748B" />
-          <AppText variant="captionMd" weight="medium" color="secondary" style={styles.actionBtnText}>
+          <AppIcon name="Settings" size={13} color="#475569" />
+          <AppText variant="captionSm" weight="medium" color="secondary">
             مدیریت یا لغو
           </AppText>
         </Pressable>
@@ -386,49 +328,65 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
           accessibilityLabel="افزودن به تقویم گوشی"
           onPress={handleCalendarExport}
           style={({ pressed }) => [
-            styles.iconActionBtn,
-            pressed && { opacity: 0.8, transform: [{ scale: 0.95 }] },
+            styles.quickActionPill,
+            styles.calendarPill,
+            pressed && { opacity: 0.7 },
           ]}
         >
-          <AppIcon name="CalendarPlus" size={16} color={theme.colors.action.primary} />
+          <AppIcon name="CalendarPlus" size={13} color="#0284C7" />
+          <AppText variant="captionSm" weight="bold" style={{ color: "#0284C7" }}>
+            تقویم گوشی
+          </AppText>
         </Pressable>
       </View>
-    </View>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 16,
+    paddingTop: 18,
+    paddingBottom: 14,
+    paddingHorizontal: 18,
     marginHorizontal: 16,
     marginVertical: 8,
     shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
     elevation: 3,
   },
-  headerRow: {
+  topHeaderRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 16,
   },
-  doctorInfoWrap: {
+  doctorProfileGroup: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 12,
+    gap: 14,
     flex: 1,
   },
-  doctorTextWrap: {
+  avatarWrapper: {
+    position: "relative",
+  },
+  doctorNameAndInstCol: {
     flex: 1,
     alignItems: "flex-end",
+    gap: 3,
   },
   doctorNameRow: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 4,
+    gap: 6,
+  },
+  doctorNameText: {
+    color: "#0A2540",
+    fontSize: 16,
+    letterSpacing: -0.2,
   },
   verifiedBadge: {
     width: 15,
@@ -438,126 +396,93 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  statusBadgesCol: {
-    alignItems: "flex-start",
-    gap: 4,
+  instituteSubtitleText: {
+    color: "#718096",
+    fontSize: 13,
   },
-  statusBadge: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    borderWidth: 0.5,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  modalityBadge: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 10,
-  },
-  divider: {
-    height: 1,
-    marginVertical: 12,
-  },
-  detailsContainer: {
-    gap: 10,
-  },
-  detailRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 8,
-  },
-  iconPill: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  arrowButtonWrap: {
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
+    paddingLeft: 4,
   },
-  detailTextCol: {
+  bottomMetadataRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 4,
+    paddingBottom: 8,
+    borderTopWidth: 0.5,
+    borderTopColor: "#F1F5F9",
+  },
+  metaItemsGroup: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 18,
+    flexWrap: "wrap",
     flex: 1,
-    alignItems: "flex-end",
   },
-  remainingBadge: {
+  metaItem: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  onlineRoomWrapper: {
-    marginTop: 12,
-  },
-  onlineRoomBtn: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-  },
-  onlineRoomBtnActive: {
-    backgroundColor: "#16A34A",
-    shadowColor: "#16A34A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  onlineRoomBtnInactive: {
-    backgroundColor: "#F1F5F9",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  onlineRoomBtnText: {
-    textAlign: "center",
-  },
-  actionsRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 14,
-  },
-  actionBtn: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "center",
     gap: 6,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
+  },
+  metaItemText: {
+    color: "#475569",
+    fontSize: 13,
+  },
+  statusTagWrapper: {
+    alignItems: "flex-start",
+  },
+  modalityPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: 12,
-    flex: 1,
   },
-  primaryActionBtn: {
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+  activeRoomBanner: {
+    marginTop: 10,
+    marginBottom: 4,
   },
-  secondaryActionBtn: {
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  actionBtnText: {
-    marginRight: 2,
-  },
-  iconActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
+  activeRoomBtn: {
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#16A34A",
+    paddingVertical: 10,
+    borderRadius: 14,
+    shadowColor: "#16A34A",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  activeRoomBtnText: {
+    color: "#FFFFFF",
+  },
+  quickActionsBar: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 0.5,
+    borderTopColor: "#F8FAFC",
+  },
+  quickActionPill: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 0.5,
+    borderColor: "#E2E8F0",
+  },
+  calendarPill: {
+    backgroundColor: "#F0F9FF",
+    borderColor: "#BAE6FD",
   },
 });
