@@ -749,6 +749,40 @@ export function BookingScreen({ route, navigation }: Props) {
     }
   }, [earliestAvailableSlot, bookingsList, providerUserId, availabilityQuery.data]);
 
+  // Active Hold Countdown & Auto-Clear when 10 minutes expire
+  const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
+
+  useEffect(() => {
+    const hasActiveHold = bookingsList.some(
+      (b) =>
+        b.status === "HELD" &&
+        b.hold_expires_at &&
+        new Date(b.hold_expires_at).getTime() > Date.now(),
+    );
+
+    if (!hasActiveHold) return;
+
+    const interval = setInterval(() => {
+      const now = Date.now();
+      setCurrentTimestamp(now);
+
+      const stillHasActiveHold = bookingsList.some(
+        (b) =>
+          b.status === "HELD" &&
+          b.hold_expires_at &&
+          new Date(b.hold_expires_at).getTime() > now,
+      );
+
+      if (!stillHasActiveHold) {
+        // Hold just expired: invalidate queries to restore normal available state
+        queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+        queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [bookingsList, queryClient]);
+
   const handleJumpToEarliestSlot = useCallback(() => {
     if (!earliestAvailableSlot) {
       Alert.alert("اطلاع", "در حال حاضر نوبت خالی برای این پزشک ثبت نشده است.");
@@ -1479,7 +1513,7 @@ export function BookingScreen({ route, navigation }: Props) {
                       (b) =>
                         b.slot_id === slot.slot_id &&
                         b.status === "HELD" &&
-                        (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
+                        (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > currentTimestamp),
                     );
                     const isConfirmedByMe = bookingsList.some(
                       (b) =>
