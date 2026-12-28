@@ -29,6 +29,8 @@ import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints";
 import { apiClient } from "@/src/lib/api/client";
+import { scheduleBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
+import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
 import Toast from "react-native-toast-message";
 
 type Props = NativeStackScreenProps<
@@ -301,9 +303,20 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     },
     onSuccess: (data) => {
       haptics.success();
+      queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
+      });
+      void scheduleBookingReminders({
+        bookingId,
+        bookingNumber: activeBooking?.booking_number || "YAR-10024",
+        doctorName,
+        serviceTitle: "ویزیت تخصصی",
+        persianDate: displayDate,
+        time: displayTime,
+        startsAtIso: selectedSlot?.starts_at || new Date().toISOString(),
+        isOnline: Boolean(activeBooking?.service_type_key?.includes("online")),
       });
       setSuccessReceipt({
         bookingNumber: activeBooking?.booking_number || "YARA-BK-9842",
@@ -1443,9 +1456,30 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             <View style={styles.successActionsCol}>
               <Button
-                title="مشاهده نوبت‌های من"
+                title="افزودن نوبت به تقویم گوشی"
                 variant="primary"
-                size="lg"
+                size="md"
+                fullWidth
+                onPress={async () => {
+                  haptics.selection();
+                  await addAppointmentToCalendar({
+                    bookingId,
+                    bookingNumber: successReceipt?.bookingNumber || "YAR-10024",
+                    doctorName,
+                    specialty: doctorSpecialty,
+                    serviceTitle: "ویزیت تخصصی",
+                    location: "تهران، خیابان ولیعصر، پلاک ۱۲۴",
+                    startsAt: selectedSlot?.starts_at || new Date().toISOString(),
+                    endsAt:
+                      selectedSlot?.ends_at ||
+                      new Date(Date.now() + 30 * 60000).toISOString(),
+                  });
+                }}
+              />
+              <Button
+                title="مشاهده نوبت‌های من"
+                variant="outline"
+                size="md"
                 fullWidth
                 onPress={() => {
                   setSuccessReceipt(null);
@@ -1453,9 +1487,9 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 }}
               />
               <Button
-                title="بازگشت به صفحه اصلی"
-                variant="outline"
-                size="md"
+                title="رفتن به تب امروز (Today Tab)"
+                variant="ghost"
+                size="sm"
                 fullWidth
                 onPress={() => {
                   setSuccessReceipt(null);

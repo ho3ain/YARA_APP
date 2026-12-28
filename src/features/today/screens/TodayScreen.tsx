@@ -46,6 +46,7 @@ import {
   type RevealDirection,
 } from "@/src/components/motion/DirectionalReveal";
 import { TodayContentSection } from "@/src/features/content/components/TodayContentSection";
+import { TodayAppointmentsSection } from "../components/TodayAppointmentsSection";
 import { useLocalMedicationReminderStore } from "@/src/features/reminder/local/localMedicationReminderStore";
 import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentPlanStore";
 import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
@@ -887,6 +888,21 @@ export function TodayScreen() {
                 />
               </Pressable>
             </View>
+
+            {/* Direct Confirmed Appointments on Today Tab */}
+            <TodayAppointmentsSection
+              onNavigateToBooking={(providerUserId) =>
+                navigationRef.navigate(Routes.Root.Consultation, {
+                  screen: Routes.Consultation.Booking,
+                  params: { providerUserId },
+                })
+              }
+              onNavigateToWallet={() =>
+                navigationRef.navigate(Routes.Root.Consultation, {
+                  screen: Routes.Consultation.Wallet,
+                })
+              }
+            />
 
             {reminders.length === 0 ? (
               renderEmptyState()
