@@ -270,6 +270,7 @@ function formatTimer(sec: number): string {
 function AnimatedSlotRowCard({
   slot,
   isAvailable,
+  isPastSlot = false,
   isHeldByMe = false,
   isConfirmedByMe = false,
   isSelected,
@@ -283,6 +284,7 @@ function AnimatedSlotRowCard({
 }: {
   slot: AvailabilitySlotDto;
   isAvailable: boolean;
+  isPastSlot?: boolean;
   isHeldByMe?: boolean;
   isConfirmedByMe?: boolean;
   isSelected: boolean;
@@ -332,13 +334,20 @@ function AnimatedSlotRowCard({
     slot.has_discount && (slot.discount_amount_minor || 0) > 0,
   );
 
-  const isInteractive = isConfirmedByMe || isHeldByMe || isAvailable;
+  const isInteractive = isConfirmedByMe || isHeldByMe || (isAvailable && !isPastSlot);
 
   const handleCardPress = () => {
     if (isConfirmedByMe) {
       onConfirmedPress?.();
     } else if (isHeldByMe) {
       onHeldPress?.();
+    } else if (isPastSlot) {
+      haptics.error();
+      Toast.show({
+        type: "info",
+        text1: "گذشته از موعد",
+        text2: "زمان این نوبت سپری شده و امکان رزرو آن وجود ندارد.",
+      });
     } else if (isAvailable) {
       if (!isSelected) {
         onPress();
@@ -349,16 +358,16 @@ function AnimatedSlotRowCard({
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <Pressable
-        disabled={!isInteractive}
         onPressIn={isInteractive ? handlePressIn : undefined}
         onPressOut={isInteractive ? handlePressOut : undefined}
         onPress={handleCardPress}
         style={[
           styles.slotRowCard,
-          !isInteractive && styles.slotRowCardSoldOut,
+          (!isInteractive || isPastSlot) && styles.slotRowCardSoldOut,
+          isPastSlot && styles.slotRowCardPast,
           isHeldByMe && styles.slotRowCardHeldByMe,
           isConfirmedByMe && styles.slotRowCardConfirmedByMe,
-          !isHeldByMe && !isConfirmedByMe && isSelected && styles.slotRowCardSelected,
+          !isHeldByMe && !isConfirmedByMe && !isPastSlot && isSelected && styles.slotRowCardSelected,
         ]}
       >
         {/* Right Column (RTL): Time & Distinct State Badges */}
@@ -371,7 +380,7 @@ function AnimatedSlotRowCard({
                 ? "#FFFFFF"
                 : isHeldByMe
                   ? theme.colors.action.primaryDark
-                  : !isAvailable
+                  : isPastSlot || !isAvailable
                     ? theme.colors.text.disabled
                     : isSelected
                       ? theme.colors.action.primaryDark
@@ -403,6 +412,17 @@ function AnimatedSlotRowCard({
                 رزرو موقت شما (کلیک برای پرداخت)
               </AppText>
             </View>
+          ) : isPastSlot ? (
+            <View style={styles.pastSlotBadgePill}>
+              <AppIcon name="Clock" size={11} color={theme.colors.status.error} />
+              <AppText
+                variant="captionSm"
+                weight="bold"
+                style={styles.pastSlotBadgeText}
+              >
+                گذشته از موعد
+              </AppText>
+            </View>
           ) : isAvailable && isSlotDiscounted && slot.discount_badge ? (
             <View style={styles.slotInlineBadgePill}>
               <AppText
@@ -416,7 +436,7 @@ function AnimatedSlotRowCard({
           ) : null}
         </View>
 
-        {/* Left Column (RTL): Price / Action Callout / Sold Out badge */}
+        {/* Left Column (RTL): Price / Action Callout / Past or Sold Out badge */}
         <View style={styles.slotRowPriceCol}>
           {isConfirmedByMe ? (
             <View style={styles.confirmedActionCol}>
@@ -440,6 +460,14 @@ function AnimatedSlotRowCard({
               </AppText>
               <AppIcon name="ChevronLeft" size={14} color={theme.colors.action.primary} />
             </View>
+          ) : isPastSlot ? (
+            <AppText
+              variant="captionSm"
+              weight="medium"
+              style={styles.pastSlotStatusText}
+            >
+              غیرقابل انتخاب
+            </AppText>
           ) : isAvailable ? (
             <View style={styles.priceRowGroup}>
               {isSlotDiscounted ? (
@@ -863,7 +891,7 @@ export function BookingScreen({ route, navigation }: Props) {
         isToday,
         isTomorrow: i === 1,
         availableCount: availableSlots.length,
-        hasCapacity: availableSlots.length > 0,
+        hasCapacity: isToday ? daySlots.length > 0 : availableSlots.length > 0,
         hasDiscount,
       });
     }
@@ -894,18 +922,7 @@ export function BookingScreen({ route, navigation }: Props) {
   // Group slots for the selected date into Morning, Afternoon, Evening buckets
   const timeBucketedSlots = useMemo(() => {
     const allSlots = availabilityQuery.data || [];
-    const now = new Date();
-    const todayIsoDate = now.toISOString().slice(0, 10);
-    const isSelectedDayToday = selectedDateStr === todayIsoDate || currentSelectedDayObj?.isToday;
-
-    const daySlots = allSlots.filter((s) => {
-      if (!s.starts_at.startsWith(selectedDateStr)) return false;
-      // If selected date is today, filter out passed slots or slots starting in less than 30 minutes
-      if (isSelectedDayToday && isSlotExpiredOrTooSoon(s, now)) {
-        return false;
-      }
-      return true;
-    });
+    const daySlots = allSlots.filter((s) => s.starts_at.startsWith(selectedDateStr));
 
     const morning: AvailabilitySlotDto[] = [];
     const afternoon: AvailabilitySlotDto[] = [];
@@ -927,12 +944,22 @@ export function BookingScreen({ route, navigation }: Props) {
     });
 
     return { morning, afternoon, evening, total: daySlots.length };
-  }, [availabilityQuery.data, selectedDateStr, currentSelectedDayObj]);
+  }, [availabilityQuery.data, selectedDateStr]);
 
   // Dynamic discount indicators
   const periodDiscounts = useMemo(() => {
+    const isSelectedDayToday =
+      selectedDateStr === new Date().toISOString().slice(0, 10) ||
+      currentSelectedDayObj?.isToday;
+    const now = new Date();
+
     const calcPeriod = (slots: AvailabilitySlotDto[]) => {
-      const discountedSlots = slots.filter((s) => s.has_discount && (s.discount_amount_minor || 0) > 0);
+      const activeSlots = slots.filter(
+        (s) => !isSelectedDayToday || !isSlotExpiredOrTooSoon(s, now),
+      );
+      const discountedSlots = activeSlots.filter(
+        (s) => s.has_discount && (s.discount_amount_minor || 0) > 0,
+      );
       if (discountedSlots.length === 0) {
         return { hasDiscount: false, badge: "نوبت عادی", maxPercent: 0 };
       }
@@ -949,7 +976,7 @@ export function BookingScreen({ route, navigation }: Props) {
       afternoon: calcPeriod(timeBucketedSlots.afternoon),
       evening: calcPeriod(timeBucketedSlots.evening),
     };
-  }, [timeBucketedSlots]);
+  }, [timeBucketedSlots, selectedDateStr, currentSelectedDayObj]);
 
   const activePeriodSlots = useMemo(() => {
     if (selectedPeriod === "morning") return timeBucketedSlots.morning;
@@ -2281,9 +2308,17 @@ export function BookingScreen({ route, navigation }: Props) {
                     );
                     const isConfirmedByMe = Boolean(confirmedBooking);
 
+                    const isSelectedDayToday =
+                      selectedDateStr === new Date().toISOString().slice(0, 10) ||
+                      currentSelectedDayObj?.isToday;
+                    const isPastSlot = Boolean(
+                      isSelectedDayToday && isSlotExpiredOrTooSoon(slot, new Date()),
+                    );
+
                     const isAvailable =
                       ((slot.status === "AVAILABLE" && (slot.remaining_capacity ?? 1) > 0) || isHeldByMe) &&
-                      !isConfirmedByMe;
+                      !isConfirmedByMe &&
+                      !isPastSlot;
                     const isSlotSelected = selectedSlot?.slot_id === slot.slot_id;
                     const timeLabel = formatSlotTimeHelper(slot);
 
@@ -2292,11 +2327,12 @@ export function BookingScreen({ route, navigation }: Props) {
                         key={slot.slot_id}
                         slot={slot}
                         isAvailable={isAvailable}
+                        isPastSlot={isPastSlot}
                         isHeldByMe={isHeldByMe}
                         isConfirmedByMe={isConfirmedByMe}
                         isSelected={isSlotSelected}
                         onPress={() => {
-                          if (isAvailable && !isHeldByMe && !isConfirmedByMe) {
+                          if (isAvailable && !isHeldByMe && !isConfirmedByMe && !isPastSlot) {
                             handleSlotSelect(slot);
                           }
                         }}
@@ -3888,6 +3924,11 @@ function makeStyles(theme: AppTheme) {
       borderColor: "transparent",
       opacity: 0.55,
     },
+    slotRowCardPast: {
+      backgroundColor: theme.isDark ? "#1A1F26" : "#F1F5F9",
+      borderColor: theme.colors.border.secondary,
+      opacity: 0.55,
+    },
     slotRowTimeCol: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -3905,6 +3946,25 @@ function makeStyles(theme: AppTheme) {
     slotInlineBadgeText: {
       color: "#DC2626",
       fontSize: 11,
+    },
+    pastSlotBadgePill: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: theme.isDark ? "#7F1D1D25" : "#FEE2E2",
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: theme.radius.pill,
+    },
+    pastSlotBadgeText: {
+      color: theme.colors.status.error,
+      fontSize: 10,
+      fontWeight: "bold",
+    },
+    pastSlotStatusText: {
+      color: theme.colors.text.disabled,
+      fontSize: 11,
+      fontWeight: "medium",
     },
     heldBadgePill: {
       flexDirection: "row-reverse",
