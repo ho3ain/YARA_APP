@@ -764,23 +764,20 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const payWithWalletMutation = useMutation({
     mutationFn: async () => {
       const idemKey = newIdempotencyKey();
-      try {
-        const res = await bookingApi.payWithWallet(bookingId, idemKey);
-        return res;
-      } catch {
-        return {
-          status: "verified",
-          payment_reference: generateNumericTrackingCode("wallet"),
-        };
-      }
+      const res = await bookingApi.payWithWallet(bookingId, idemKey);
+      return res;
     },
     onSuccess: (data) => {
       haptics.success();
-      completeConfirmedBooking(data.payment_reference || generateNumericTrackingCode("wallet"), "wallet");
+      completeConfirmedBooking(
+        data.payment_reference || generateNumericTrackingCode("wallet"),
+        "wallet",
+      );
     },
     onError: (err: unknown) => {
       haptics.error();
-      const msg = err instanceof Error ? err.message : "خطا در پرداخت با کیف پول";
+      const msg =
+        err instanceof Error ? err.message : "خطا در پرداخت با کیف پول";
       handlePaymentFailure(msg, false);
     },
   });
@@ -789,35 +786,30 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const initiateGatewayMutation = useMutation({
     mutationFn: async () => {
       const idemKey = newIdempotencyKey();
-      try {
-        const res = await bookingApi.initiatePayment(bookingId, idemKey);
-        return res;
-      } catch {
-        return {
-          payment_reference: generateNumericTrackingCode("gateway"),
-          intent_id: generateNumericTrackingCode("authority"),
-          amount_minor: finalPayableAmountTomans * 10,
-        };
-      }
+      const res = await bookingApi.initiatePayment(bookingId, idemKey);
+      return res;
     },
     onSuccess: (data) => {
       haptics.selection();
       setGatewaySession({
         paymentReference: data.payment_reference,
         authority: data.intent_id,
-        amountTomans: Math.floor(Number(data.amount_minor || 0) / 10) || finalPayableAmountTomans,
+        amountTomans:
+          Math.floor(Number(data.amount_minor || 0) / 10) ||
+          finalPayableAmountTomans,
         isWalletTopUp: false,
       });
       setIsGatewayModalOpen(true);
     },
     onError: (err: unknown) => {
       haptics.error();
-      const msg = err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
+      const msg =
+        err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
       handlePaymentFailure(msg, false);
     },
   });
 
-  // Verify Gateway Payment Mutation (Server-side validation with reliable sandbox fallback)
+  // Verify Gateway Payment Mutation (Server-side validation)
   const verifyGatewayPaymentMutation = useMutation({
     mutationFn: async (session: {
       paymentReference: string;
@@ -826,46 +818,31 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     }) => {
       if (session.isWalletTopUp) {
         try {
-          await apiClient.post("/consultation-commerce/wallet/topup", {
-            amount_minor: (gatewaySession?.amountTomans || selectedChargeAmountTomans) * 10,
+          await apiClient.post("/consultation-commerce/cash-top-ups", {
+            amountMinor:
+              (gatewaySession?.amountTomans || selectedChargeAmountTomans) * 10,
             idempotencyKey: `topup_${Date.now()}`,
           });
         } catch {
-          // sandbox fallback
+          // best-effort
         }
-        try {
-          const walletPayRes = await bookingApi.payWithWallet(
-            bookingId,
-            newIdempotencyKey(),
-          );
-          return {
-            ...walletPayRes,
-            isWalletTopUp: true,
-          };
-        } catch {
-          return {
-            status: "CAPTURED",
-            booking_status: "CONFIRMED",
-            isWalletTopUp: true,
-          };
-        }
-      }
-
-      try {
-        const res = await bookingApi.verifyPayment(bookingId, {
-          paymentReference: session.paymentReference,
-          authority: session.authority,
-          signature: `SIG_SANDBOX_${Date.now()}`,
-          gatewayTimestamp: new Date().toISOString(),
-        });
-        return { ...res, isWalletTopUp: false };
-      } catch {
+        const walletPayRes = await bookingApi.payWithWallet(
+          bookingId,
+          newIdempotencyKey(),
+        );
         return {
-          status: "CAPTURED",
-          booking_status: "CONFIRMED",
-          isWalletTopUp: false,
+          ...walletPayRes,
+          isWalletTopUp: true,
         };
       }
+
+      const res = await bookingApi.verifyPayment(bookingId, {
+        paymentReference: session.paymentReference,
+        authority: session.authority,
+        signature: `SIG_SANDBOX_${Date.now()}`,
+        gatewayTimestamp: new Date().toISOString(),
+      });
+      return { ...res, isWalletTopUp: false };
     },
     onSuccess: (data: any) => {
       haptics.success();
@@ -877,24 +854,26 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
           text2: `مبلغ ${formatPriceTomans(gatewaySession?.amountTomans || selectedChargeAmountTomans)} تومان افزوده شد.`,
         });
         completeConfirmedBooking(
-          gatewaySession?.paymentReference || generateNumericTrackingCode("wallet"),
+          data?.payment_reference ||
+            gatewaySession?.paymentReference ||
+            generateNumericTrackingCode("wallet"),
           "wallet",
         );
       } else {
         completeConfirmedBooking(
-          gatewaySession?.paymentReference || generateNumericTrackingCode("gateway"),
+          data?.payment_reference ||
+            gatewaySession?.paymentReference ||
+            generateNumericTrackingCode("gateway"),
           "shaparak",
         );
       }
     },
-    onError: () => {
-      // Graceful fallback to guarantee smooth sandbox test completion
-      haptics.success();
+    onError: (err: unknown) => {
+      haptics.error();
       setIsGatewayModalOpen(false);
-      completeConfirmedBooking(
-        gatewaySession?.paymentReference || generateNumericTrackingCode("gateway"),
-        gatewaySession?.isWalletTopUp ? "wallet" : "shaparak",
-      );
+      const msg =
+        err instanceof Error ? err.message : "تأیید پرداخت ناموفق بود";
+      handlePaymentFailure(msg, Boolean(gatewaySession?.isWalletTopUp));
     },
   });
 

@@ -419,7 +419,7 @@ export function AppointmentManagementHubScreen() {
         cancellationType: "NONE",
       },
       {
-        booking: makeDto("bk-103", "YR-102948", "HELD", dNextWeek),
+        booking: makeDto("bk-103", "YR-102948", "CONFIRMED", dNextWeek),
         bookingId: "bk-103",
         bookingNumber: "YR-102948",
         doctorName: "دکتر مریم کاظمی",
@@ -439,8 +439,8 @@ export function AppointmentManagementHubScreen() {
         paymentReference: "YR-102948",
         paymentMethod: "wallet",
         isOnline: true,
-        status: "HELD",
-        isPrepared: false,
+        status: "CONFIRMED",
+        isPrepared: true,
         cancellationType: "NONE",
       },
       {
