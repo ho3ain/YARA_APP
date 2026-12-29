@@ -537,43 +537,17 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       // Immediately update local cache to CONFIRMED so banners and held popups vanish instantly
       queryClient.setQueryData(["booking-mine"], (old: any) => {
         if (!Array.isArray(old)) return [newConfirmedDto];
-        const exists = old.some((b: any) => b.booking_id === bookingId);
-        if (exists) {
-          return old.map((b: any) =>
-            b.booking_id === bookingId
-              ? {
-                  ...b,
-                  status: "CONFIRMED",
-                  hold_expires_at: null,
-                  pricing_snapshot: {
-                    ...(b.pricing_snapshot || {}),
-                    ...newConfirmedDto.pricing_snapshot,
-                  },
-                }
-              : b,
-          );
-        }
-        return [newConfirmedDto, ...old];
+        const withoutStale = old.filter(
+          (b: any) => b.booking_id !== bookingId && b.status !== "HELD",
+        );
+        return [newConfirmedDto, ...withoutStale];
       });
       queryClient.setQueryData(["booking", "mine"], (old: any) => {
         if (!Array.isArray(old)) return [newConfirmedDto];
-        const exists = old.some((b: any) => b.booking_id === bookingId);
-        if (exists) {
-          return old.map((b: any) =>
-            b.booking_id === bookingId
-              ? {
-                  ...b,
-                  status: "CONFIRMED",
-                  hold_expires_at: null,
-                  pricing_snapshot: {
-                    ...(b.pricing_snapshot || {}),
-                    ...newConfirmedDto.pricing_snapshot,
-                  },
-                }
-              : b,
-          );
-        }
-        return [newConfirmedDto, ...old];
+        const withoutStale = old.filter(
+          (b: any) => b.booking_id !== bookingId && b.status !== "HELD",
+        );
+        return [newConfirmedDto, ...withoutStale];
       });
       queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
         if (!old) return newConfirmedDto;
@@ -711,46 +685,14 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
         queryClient.setQueryData(["booking-mine"], (old: any) => {
           if (!Array.isArray(old)) return [cancelledDto];
-          const exists = old.some((b: any) => b.booking_id === bookingId);
-          if (exists) {
-            return old.map((b: any) =>
-              b.booking_id === bookingId
-                ? {
-                    ...b,
-                    status: "CANCELLED",
-                    hold_expires_at: null,
-                    pricing_snapshot: {
-                      ...(b.pricing_snapshot || {}),
-                      cancellation_type: "PAYMENT_FAILED",
-                      payment_status: "FAILED",
-                    },
-                  }
-                : b,
-            );
-          }
-          return [cancelledDto, ...old];
+          const withoutStale = old.filter((b: any) => b.booking_id !== bookingId);
+          return [cancelledDto, ...withoutStale];
         });
 
         queryClient.setQueryData(["booking", "mine"], (old: any) => {
           if (!Array.isArray(old)) return [cancelledDto];
-          const exists = old.some((b: any) => b.booking_id === bookingId);
-          if (exists) {
-            return old.map((b: any) =>
-              b.booking_id === bookingId
-                ? {
-                    ...b,
-                    status: "CANCELLED",
-                    hold_expires_at: null,
-                    pricing_snapshot: {
-                      ...(b.pricing_snapshot || {}),
-                      cancellation_type: "PAYMENT_FAILED",
-                      payment_status: "FAILED",
-                    },
-                  }
-                : b,
-            );
-          }
-          return [cancelledDto, ...old];
+          const withoutStale = old.filter((b: any) => b.booking_id !== bookingId);
+          return [cancelledDto, ...withoutStale];
         });
 
         queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {

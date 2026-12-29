@@ -76,9 +76,11 @@ export function GlobalPendingBookingBanner() {
   const activeHoldBooking = useMemo(() => {
     return bookingsList.find(
       (b) =>
+        b &&
         b.status === "HELD" &&
         b.hold_expires_at &&
-        new Date(b.hold_expires_at).getTime() > currentTimestamp,
+        new Date(b.hold_expires_at).getTime() > currentTimestamp &&
+        (!b.created_at || (currentTimestamp - new Date(b.created_at).getTime() < 10 * 60 * 1000)),
     );
   }, [bookingsList, currentTimestamp]);
 
@@ -121,11 +123,11 @@ export function GlobalPendingBookingBanner() {
       currentRouteName === Routes.Consultation.AppointmentConfirmation ||
       currentRouteName === Routes.Consultation.AppointmentPaymentFailed ||
       currentRouteName === Routes.Consultation.AppointmentDetail ||
-      currentRouteName.endsWith("Checkout") ||
-      currentRouteName.endsWith("Booking") ||
-      currentRouteName.endsWith("Confirmation") ||
-      currentRouteName.endsWith("PaymentFailed") ||
-      currentRouteName.endsWith("AppointmentDetail")
+      currentRouteName.includes("Checkout") ||
+      currentRouteName.includes("Booking") ||
+      currentRouteName.includes("Confirmation") ||
+      currentRouteName.includes("PaymentFailed") ||
+      currentRouteName.includes("AppointmentDetail")
     );
   }, [currentRouteName]);
 
@@ -253,7 +255,7 @@ export function GlobalPendingBookingBanner() {
     tabOpacity,
   ]);
 
-  if (!isVisibleInDom && !shouldShow) {
+  if (!shouldShow) {
     return null;
   }
 
