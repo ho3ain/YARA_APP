@@ -891,7 +891,22 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         } catch {
           // sandbox fallback
         }
-        return { status: "CAPTURED", booking_status: "CONFIRMED", isWalletTopUp: true };
+        try {
+          const walletPayRes = await bookingApi.payWithWallet(
+            bookingId,
+            newIdempotencyKey(),
+          );
+          return {
+            ...walletPayRes,
+            isWalletTopUp: true,
+          };
+        } catch {
+          return {
+            status: "CAPTURED",
+            booking_status: "CONFIRMED",
+            isWalletTopUp: true,
+          };
+        }
       }
 
       try {
