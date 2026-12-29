@@ -1,14 +1,11 @@
 import React, { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { IconButton } from "@/src/components/ui/IconButton";
 import type { ProgressPerson } from "@/src/lib/api/endpoints/progress";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { buildDayHeading, progressRangeLabel } from "../utils/progressFormat";
-import { PersonSelectorBar } from "./PersonSelectorBar";
 
 type RangeInfo = {
   range: string;
@@ -25,86 +22,83 @@ type Props = {
   onOpenPersons: () => void;
   onExport: () => void;
   onViewOnline: () => void;
-  /**
-   * Leave the dashboard the way it was opened — from the Profile hub. Passed
-   * only when there is somewhere to go back to, so the affordance never
-   * promises a pop that the navigator cannot perform.
-   */
   onBack?: () => void;
 };
 
 /**
- * Dashboard header: title, the window actually being shown, and the two flows
- * (export, share) as icon actions. The person chip floats under it because the
- * subject decides every number below — not a setting buried in a menu.
+ * Progress Header matching Screenshot 1 & Yara Design System:
+ * - Top Row: Title "Progress" + "Share" action on right
+ * - Profile Row: "Select profile" on left + "Hossein (me) ▼" on right
  */
-export function ProgressScreenHeader({ person, range, onOpenPersons, onExport, onViewOnline, onBack }: Props) {
+export function ProgressScreenHeader({
+  person,
+  onOpenPersons,
+  onExport,
+  onBack,
+}: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
-  const windowLabel = useMemo(() => {
-    if (!range) return "";
-    if (range.month_key) return progressRangeLabel("month");
-    const from = buildDayHeading(range.from_day_key).date;
-    const to = buildDayHeading(range.to_day_key).date;
-    return `${from} تا ${to} · ${progressRangeLabel(range.range as never)}`;
-  }, [range]);
+  const personDisplayName = useMemo(() => {
+    if (!person) return "حسین (من)";
+    if (person.is_self) {
+      return `${person.display_name} (من)`;
+    }
+    return person.display_name;
+  }, [person]);
 
   return (
     <View style={styles.container}>
-      {/* RTL row: the way out first (right), the report actions last (left). */}
-      <View style={styles.titleRow}>
-        {onBack ? (
-          <IconButton
-            icon="X"
-            variant="soft"
-            onPress={onBack}
-            accessibilityLabel="بازگشت به پروفایل"
-            hitSlop={8}
-          />
-        ) : null}
-
-        <View style={styles.titleBox}>
-          <AppText variant="headingLg">پیشرفت سلامت</AppText>
-          {windowLabel ? (
-            <AppText variant="captionMd" color="secondary" numberOfLines={1}>
-              {windowLabel}
-            </AppText>
+      {/* Top Title & Share Action Row */}
+      <View style={styles.topRow}>
+        <View style={styles.leftTitleGroup}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel="بازگشت"
+              hitSlop={10}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            >
+              <AppIcon name="ArrowLeft" size={theme.icons.md} color={theme.colors.text.primary} />
+            </Pressable>
           ) : null}
-        </View>
-
-        <View style={styles.actions}>
-          <IconButton
-            icon="FileDown"
-            variant="soft"
-            onPress={onExport}
-            accessibilityLabel="خروجی PDF"
-            hitSlop={8}
-          />
-          <IconButton
-            icon="Share2"
-            variant="soft"
-            onPress={onViewOnline}
-            accessibilityLabel="مشاهده آنلاین"
-            hitSlop={8}
-          />
-        </View>
-      </View>
-
-      <PersonSelectorBar
-        person={person}
-        loading={!person}
-        onPress={onOpenPersons}
-      />
-
-      {range ? (
-        <View style={styles.tzRow}>
-          <AppIcon name="Globe" size={12} color={theme.colors.text.tertiary} />
-          <AppText variant="captionSm" color="tertiary">
-            {`منطقهٔ زمانی فرد: ${range.timezone}`}
+          <AppText variant="headingLg" weight="bold" style={styles.title}>
+            Progress
           </AppText>
         </View>
-      ) : null}
+
+        <Pressable
+          onPress={onExport}
+          accessibilityRole="button"
+          accessibilityLabel="اشتراک‌گذاری و خروجی گزارش"
+          hitSlop={10}
+          style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+        >
+          <AppText variant="labelLg" weight="bold" style={styles.shareText}>
+            Share
+          </AppText>
+        </Pressable>
+      </View>
+
+      {/* Select Profile Bar */}
+      <View style={styles.profileBar}>
+        <AppText variant="labelMd" color="secondary" style={styles.profileLabel}>
+          Select profile
+        </AppText>
+
+        <Pressable
+          onPress={onOpenPersons}
+          accessibilityRole="button"
+          accessibilityLabel={`انتخاب پروفایل: ${personDisplayName}`}
+          style={({ pressed }) => [styles.profileSelector, pressed && styles.pressed]}
+        >
+          <AppText variant="labelMd" weight="bold" style={styles.profileValue}>
+            {personDisplayName}
+          </AppText>
+          <AppIcon name="ChevronDown" size={16} color="#7A4B2A" />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -112,15 +106,55 @@ export function ProgressScreenHeader({ person, range, onOpenPersons, onExport, o
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      paddingTop: theme.spacing.md,
-      paddingBottom: theme.spacing.xs,
+      paddingTop: theme.spacing.lg,
       paddingHorizontal: theme.spacing.lg,
-      gap: theme.spacing.xs,
       backgroundColor: theme.colors.background.primary,
+      gap: theme.spacing.md,
     },
-    titleRow: { flexDirection: "row-reverse", alignItems: "flex-start", gap: theme.spacing.sm },
-    titleBox: { flex: 1, gap: theme.spacing.xxs },
-    actions: { flexDirection: "row", gap: theme.spacing.xs, marginTop: -2 },
-    tzRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs, opacity: 0.9 },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    leftTitleGroup: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    backBtn: {
+      padding: theme.spacing.xxs,
+    },
+    title: {
+      color: theme.colors.text.primary,
+    },
+    shareBtn: {
+      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
+    },
+    shareText: {
+      color: theme.colors.text.primary,
+    },
+    profileBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: theme.spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border.secondary,
+    },
+    profileLabel: {
+      color: theme.colors.text.secondary,
+    },
+    profileSelector: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
+    profileValue: {
+      color: "#7A4B2A", // Brown/Caramel Accent matching Screenshot 1
+    },
+    pressed: {
+      opacity: theme.motion.pressed.opacity,
+    },
   });
 }

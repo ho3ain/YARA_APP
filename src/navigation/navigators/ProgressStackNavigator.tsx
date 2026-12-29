@@ -10,6 +10,7 @@ import { ProgressExportPdfScreen } from "@/src/features/progress/screens/Progres
 import { ProgressGrantedViewScreen } from "@/src/features/progress/screens/ProgressGrantedViewScreen";
 import { ProgressOnlineViewScreen } from "@/src/features/progress/screens/ProgressOnlineViewScreen";
 import { ProgressScreen } from "@/src/features/progress/screens/ProgressScreen";
+import { MedicationProgressDetailScreen } from "@/src/features/progress/screens/MedicationProgressDetailScreen";
 
 /**
  * Progress stack — the health dashboard and the flows around it.
@@ -30,6 +31,7 @@ export function ProgressStackNavigator() {
   return (
     <Stack.Navigator screenOptions={nativeStackScreenOptions}>
       <Stack.Screen name={Routes.Progress.Home} component={ProgressScreen} />
+      <Stack.Screen name={Routes.Progress.MedicationDetail} component={MedicationProgressDetailScreen} />
       <Stack.Screen name={Routes.Progress.Customize} component={ProgressCustomizeScreen} />
       <Stack.Screen name={Routes.Progress.ExportPdf} component={ProgressExportPdfScreen} />
       <Stack.Screen name={Routes.Progress.OnlineView} component={ProgressOnlineViewScreen} />

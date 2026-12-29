@@ -97,6 +97,16 @@ export type CommunityStackParamList = {
 export type ProgressStackParamList = {
   [Routes.Progress.Home]: undefined;
 
+  /** Detailed intake history for a specific medication grouped by month. */
+  [Routes.Progress.MedicationDetail]: {
+    patientId?: string;
+    patientMedicationId: string;
+    medicationName: string;
+    dosageForm?: string | null;
+    appearanceIcon?: string | null;
+    appearanceColor?: string | null;
+  };
+
   /** Optional subject override; defaults to the person selected on the dashboard. */
   [Routes.Progress.Customize]: { patientId?: string } | undefined;
 

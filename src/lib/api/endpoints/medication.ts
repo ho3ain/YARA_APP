@@ -444,6 +444,56 @@ export const medicationApi = {
         params: { patient_id: patientId } as PatientContextParams,
       })
       .then((r) => r.data),
+
+  /**
+   * Adherence history and analytics for a specific medication
+   */
+  getMedicationAdherenceTimeline: (
+    patientMedicationId: string,
+    params?: { from?: string; to?: string; limit?: number; page?: number },
+  ) =>
+    apiClient
+      .get<{
+        items: Array<{
+          adherence_id: string;
+          patient_medication_id: string;
+          expected_at: string;
+          taken_at: string | null;
+          status: "TAKEN" | "LATE" | "MISSED" | "SKIPPED" | "PENDING";
+          delay_minutes?: number | null;
+          dose_amount?: string | null;
+          created_at: string;
+        }>;
+        meta: {
+          page: number;
+          limit: number;
+          total: number;
+          total_pages: number;
+          has_next_page: boolean;
+        };
+      }>(`/medication-adherence/${encodeURIComponent(patientMedicationId)}/timeline`, {
+        params,
+      })
+      .then((r) => r.data),
+
+  getMedicationWeeklyReport: (patientMedicationId: string) =>
+    apiClient
+      .get<{
+        week_start: string;
+        week_end: string;
+        total_doses: number;
+        taken_doses: number;
+        missed_doses: number;
+        adherence_rate: number;
+        days: Array<{
+          date: string;
+          day_of_week: string;
+          status: "TAKEN" | "LATE" | "MISSED" | "SKIPPED" | "PENDING" | "NONE";
+          total: number;
+          taken: number;
+        }>;
+      }>(`/medication-adherence/${encodeURIComponent(patientMedicationId)}/weekly-report`)
+      .then((r) => r.data),
 };
 
 export interface PatientInjectionHistoryItem {

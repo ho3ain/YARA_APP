@@ -11,40 +11,145 @@ import { TreatmentProgressCard } from "./TreatmentProgressCard";
 type Props = React.ComponentProps<typeof TreatmentProgressCard>;
 const doctor = require("../../../../assets/images/treatment-doctor.png");
 
-/** Explicit treatment-banner gradient exception; the original data/actions remain expandable. */
+/**
+ * Treatment Progress Banner — opens the full Health Progress performance report screen
+ * or expands the inline summary card.
+ */
 export function TreatmentProgressBanner(props: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [expanded, setExpanded] = useState(false);
-  return <View testID="treatment-progress-banner" style={styles.wrap}>
-    <Pressable accessibilityRole="button" accessibilityLabel="نمایش جزئیات وضعیت درمان" accessibilityState={{ expanded }}
-      onPress={() => setExpanded((value) => !value)} style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}>
-      <View style={styles.surface}>
-        <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Defs><LinearGradient id="treatment-banner-gradient" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={theme.colors.header.primary.to} /><Stop offset="1" stopColor={theme.colors.header.secondary.from} /></LinearGradient></Defs>
-          <Rect width="100%" height="100%" fill="url(#treatment-banner-gradient)" />
-        </Svg>
-        <View style={styles.copy}>
-          <AppText variant="headingSm" weight="bold" align="right" style={styles.title}>وضعیت درمان</AppText>
-          <AppText variant="bodySm" align="right" style={styles.subtitle}>نگاهی به روند و پیگیری درمان</AppText>
-          <View style={styles.link}><AppText variant="labelMd" weight="semibold" style={styles.title}>مشاهده جزئیات</AppText><AppIcon name={expanded ? "ChevronUp" : "ChevronLeft"} size={theme.icons.sm} color={theme.colors.header.primary.foreground} /></View>
+
+  return (
+    <View testID="treatment-progress-banner" style={styles.wrap}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="مشاهده صفحه گزارش عملکرد و وضعیت درمان"
+        onPress={props.onOpen}
+        style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
+      >
+        <View style={styles.surface}>
+          <Svg
+            style={StyleSheet.absoluteFill}
+            width="100%"
+            height="100%"
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Defs>
+              <LinearGradient id="treatment-banner-gradient" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={theme.colors.header.primary.to} />
+                <Stop offset="1" stopColor={theme.colors.header.secondary.from} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#treatment-banner-gradient)" />
+          </Svg>
+
+          <View style={styles.copy}>
+            <AppText variant="headingSm" weight="bold" align="right" style={styles.title}>
+              گزارش عملکرد و وضعیت درمان
+            </AppText>
+            <AppText variant="bodySm" align="right" style={styles.subtitle}>
+              نمودارها و گزارش روند مصرف داروها، علائم و فعالیت‌ها
+            </AppText>
+
+            <View style={styles.linkRow}>
+              <View style={styles.link}>
+                <AppText variant="labelMd" weight="semibold" style={styles.title}>
+                  مشاهده کامل گزارش
+                </AppText>
+                <AppIcon
+                  name="ChevronLeft"
+                  size={theme.icons.sm}
+                  color={theme.colors.header.primary.foreground}
+                />
+              </View>
+
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  setExpanded((v) => !v);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="نمایش خلاصه سریع"
+                hitSlop={8}
+                style={styles.expandToggle}
+              >
+                <AppIcon
+                  name={expanded ? "ChevronUp" : "ChevronDown"}
+                  size={theme.icons.sm}
+                  color={theme.colors.header.primary.foreground}
+                />
+              </Pressable>
+            </View>
+          </View>
         </View>
-      </View>
-      <Image source={doctor} style={styles.doctor} resizeMode="contain" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-    </Pressable>
-    <Collapse expanded={expanded}><View style={styles.details}><TreatmentProgressCard {...props} /></View></Collapse>
-  </View>;
+
+        <Image
+          source={doctor}
+          style={styles.doctor}
+          resizeMode="contain"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      </Pressable>
+
+      <Collapse expanded={expanded}>
+        <View style={styles.details}>
+          <TreatmentProgressCard {...props} />
+        </View>
+      </Collapse>
+    </View>
+  );
 }
+
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
     wrap: { marginTop: theme.spacing.lg },
-    pressable: { paddingTop: theme.spacing[64] + theme.spacing[32], overflow: "hidden" },
-    surface: { minHeight: theme.spacing[64] * 2, borderRadius: theme.radius.xl, overflow: "hidden", justifyContent: "center" },
-    copy: { alignItems: "flex-end", paddingVertical: theme.spacing.lg, paddingRight: theme.spacing.lg, paddingLeft: theme.spacing[64] * 2, gap: theme.spacing.xs },
+    pressable: {
+      paddingTop: theme.spacing[64] + theme.spacing[32],
+      overflow: "hidden",
+    },
+    surface: {
+      minHeight: theme.spacing[64] * 2,
+      borderRadius: theme.radius.xl,
+      overflow: "hidden",
+      justifyContent: "center",
+    },
+    copy: {
+      alignItems: "flex-end",
+      paddingVertical: theme.spacing.lg,
+      paddingRight: theme.spacing.lg,
+      paddingLeft: theme.spacing[64] * 2,
+      gap: theme.spacing.xs,
+    },
     title: { color: theme.colors.header.primary.foreground },
     subtitle: { color: theme.colors.header.primary.foreground },
-    link: { marginTop: theme.spacing.xs, flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.xxs },
-    doctor: { position: "absolute", left: theme.spacing.xs, bottom: 0, width: theme.spacing[64] * 2, height: theme.spacing[64] * 3.5 },
+    linkRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "space-between",
+      width: "100%",
+      marginTop: theme.spacing.xs,
+    },
+    link: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xxs,
+    },
+    expandToggle: {
+      padding: theme.spacing.xs,
+      borderRadius: theme.radius.full,
+      backgroundColor: "rgba(255, 255, 255, 0.15)",
+    },
+    doctor: {
+      position: "absolute",
+      left: theme.spacing.xs,
+      bottom: 0,
+      width: theme.spacing[64] * 2,
+      height: theme.spacing[64] * 3.5,
+    },
     details: { marginTop: theme.spacing.md },
     pressed: { opacity: theme.motion.pressed.opacity },
   });
