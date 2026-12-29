@@ -11,7 +11,9 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4317;
 const BASE = `http://127.0.0.1:${PORT}`;
 const STATE_FILE = path.join(os.tmpdir(), `yara-qa-server-test-${process.pid}.json`);
@@ -51,7 +53,7 @@ before(async () => {
   } catch {
     // fresh state
   }
-  child = spawn(process.execPath, [path.resolve("qa/consultation-qa-server.mjs")], {
+  child = spawn(process.execPath, [path.join(__dirname, "consultation-qa-server.mjs")], {
     env: { ...process.env, QA_PORT: String(PORT), QA_STATE_FILE: STATE_FILE },
     stdio: ["ignore", "pipe", "pipe"],
   });
