@@ -144,8 +144,22 @@ export function AppointmentManagementHubScreen() {
   // Query User Bookings
   const { data: rawBookings = [], isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["booking-mine"],
-    queryFn: () => bookingApi.listMine(),
-    refetchInterval: 12000,
+    queryFn: async () => {
+      try {
+        const res = await bookingApi.listMine();
+        if (Array.isArray(res)) return res;
+        if (res && Array.isArray((res as any).data)) return (res as any).data;
+        if (res && Array.isArray((res as any).items)) return (res as any).items;
+        return [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 0,
+    gcTime: 300000,
+    refetchInterval: 10000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   // Cancel Booking Mutation

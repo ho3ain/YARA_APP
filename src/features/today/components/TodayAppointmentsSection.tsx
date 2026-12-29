@@ -52,9 +52,9 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   const [manageModalVisible, setManageModalVisible] = useState(false);
   const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
 
-  // Fetch user's confirmed bookings with safe fallback
+  // Fetch user's confirmed bookings with safe fallback & fast live polling
   const { data: rawBookings = [], isLoading } = useQuery({
-    queryKey: ["booking", "mine"],
+    queryKey: ["booking-mine"],
     queryFn: async () => {
       try {
         const res = await bookingApi.listMine();
@@ -66,8 +66,11 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
         return [];
       }
     },
-    staleTime: 60000,
+    staleTime: 0,
     gcTime: 300000,
+    refetchInterval: 10000,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const bookingsList: BookingDto[] = useMemo(() => {
@@ -97,6 +100,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
     },
     onSuccess: async (updated) => {
       await cancelBookingReminders(updated.booking_id);
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       queryClient.invalidateQueries({ queryKey: ["consultation", "wallet"] });
       setCancelConfirmVisible(false);
@@ -132,22 +136,55 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   }
 
   const handleOpenDetails = (b: BookingDto) => {
+    const docName =
+      (b.pricing_snapshot?.doctor_name as string) ||
+      (b as any).doctor_name ||
+      "دکتر سارا احمدی";
+    const docSpecialty =
+      (b.pricing_snapshot?.doctor_specialty as string) ||
+      (b as any).doctor_specialty ||
+      "متخصص قلب و عروق";
+    const clinicName =
+      (b.pricing_snapshot?.clinic_name as string) ||
+      (b as any).clinic_name ||
+      "کلینیک تخصصی سلامت یارا";
+    const docAvatar =
+      (b.pricing_snapshot?.doctor_avatar_url as string) ||
+      (b as any).doctor_avatar_url ||
+      (b as any).doctor?.avatar_url;
+    const isOnline = Boolean(
+      b.service_type_key === "online_video_consultation" ||
+        b.service_type_key === "text_consultation" ||
+        b.service_type_key?.includes("online"),
+    );
+    const serviceTitle =
+      (b.pricing_snapshot?.service_title as string) ||
+      (b as any).service_title ||
+      (isOnline ? "مشاوره آنلاین تصویری یارا" : "ویزیت حضوری مطب تخصصی");
+    const patientName =
+      (b.pricing_snapshot?.patient_name as string) ||
+      (b as any).patient_name ||
+      (b as any).subject_display_name ||
+      "خودم (بیمار اصلی)";
+    const locationAddress = isOnline
+      ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
+      : (b.pricing_snapshot?.location_address as string) ||
+        (b as any).location_address ||
+        "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
+
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.AppointmentDetail,
       params: {
         bookingId: b.booking_id,
         booking: b,
-        doctorName: "دکتر سارا احمدی",
-        doctorSpecialty: "متخصص قلب و عروق",
-        clinicName: "کلینیک تخصصی قلب و عروق نوربریج",
-        serviceTitle: b.service_type_key?.includes("online")
-          ? "مشاوره آنلاین تصویری یارا"
-          : "ویزیت حضوری مطب تخصصی",
-        patientName: "خودم (بیمار اصلی)",
-        locationAddress: b.service_type_key?.includes("online")
-          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-          : "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
-        isOnline: Boolean(b.service_type_key?.includes("online")),
+        doctorName: docName,
+        doctorSpecialty: docSpecialty,
+        doctorAvatarUrl: docAvatar,
+        clinicName,
+        serviceTitle,
+        patientName,
+        locationAddress,
+        isOnline,
       },
     });
   };
@@ -200,14 +237,54 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
       </View>
 
       {/* Appointment Cards List */}
-      {activeBookings.map((booking) => (
-        <TodayAppointmentCard
-          key={booking.booking_id}
-          booking={booking}
-          onViewDetails={handleOpenDetails}
-          onManageOrCancel={handleOpenManage}
-        />
-      ))}
+      {activeBookings.map((booking) => {
+        const docName =
+          (booking.pricing_snapshot?.doctor_name as string) ||
+          (booking as any).doctor_name ||
+          "دکتر سارا احمدی";
+        const docSpecialty =
+          (booking.pricing_snapshot?.doctor_specialty as string) ||
+          (booking as any).doctor_specialty ||
+          "متخصص قلب و عروق";
+        const clinicName =
+          (booking.pricing_snapshot?.clinic_name as string) ||
+          (booking as any).clinic_name ||
+          "کلینیک تخصصی سلامت یارا";
+        const docAvatar =
+          (booking.pricing_snapshot?.doctor_avatar_url as string) ||
+          (booking as any).doctor_avatar_url ||
+          (booking as any).doctor?.avatar_url;
+        const serviceTitle =
+          (booking.pricing_snapshot?.service_title as string) ||
+          (booking as any).service_title ||
+          (booking.service_type_key?.includes("online")
+            ? "مشاوره آنلاین تصویری"
+            : "ویزیت حضوری مطب تخصصی");
+        const locationTitle =
+          (booking.pricing_snapshot?.location_address as string) ||
+          (booking as any).location_address;
+
+        return (
+          <TodayAppointmentCard
+            key={booking.booking_id}
+            booking={booking}
+            doctorName={docName}
+            doctorSpecialty={docSpecialty}
+            clinicOrInstituteName={clinicName}
+            doctorAvatarUrl={docAvatar}
+            serviceTitle={serviceTitle}
+            locationTitle={locationTitle}
+            startsAt={
+              (booking.pricing_snapshot?.starts_at as string) ||
+              booking.confirmed_at ||
+              booking.created_at
+            }
+            endsAt={booking.pricing_snapshot?.ends_at as string}
+            onViewDetails={handleOpenDetails}
+            onManageOrCancel={handleOpenManage}
+          />
+        );
+      })}
 
       {/* Modal 1: Appointment Details & Full Receipt */}
       <Modal
