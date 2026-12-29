@@ -1481,15 +1481,6 @@ export function BookingScreen({ route, navigation }: Props) {
     },
     onSuccess: (booking) => {
       haptics.success();
-      const holdWithExpiry = {
-        ...booking,
-        hold_expires_at:
-          booking.hold_expires_at ||
-          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-      };
-      setActiveHoldBooking(holdWithExpiry);
-      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
 
       // Determine recipient details
       let recName = "خودم";
@@ -1519,6 +1510,44 @@ export function BookingScreen({ route, navigation }: Props) {
           }
         }
       }
+
+      const holdWithExpiry: BookingDto = {
+        ...booking,
+        hold_expires_at:
+          booking.hold_expires_at ||
+          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        pricing_snapshot: {
+          ...(booking.pricing_snapshot || {}),
+          doctor_name: doctorName,
+          doctor_specialty: doctorSpecialty,
+          doctor_avatar_url: doctorAvatarUrl,
+          starts_at: selectedSlot?.starts_at,
+          ends_at: selectedSlot?.ends_at,
+          patient_name: recName,
+          patient_relationship: recRel,
+        },
+      };
+      setActiveHoldBooking(holdWithExpiry);
+
+      queryClient.setQueryData(["booking-mine"], (old: any) => {
+        if (!Array.isArray(old)) return [holdWithExpiry];
+        const exists = old.some((b: any) => b.booking_id === booking.booking_id);
+        if (exists) {
+          return old.map((b: any) => (b.booking_id === booking.booking_id ? holdWithExpiry : b));
+        }
+        return [holdWithExpiry, ...old];
+      });
+      queryClient.setQueryData(["booking", "mine"], (old: any) => {
+        if (!Array.isArray(old)) return [holdWithExpiry];
+        const exists = old.some((b: any) => b.booking_id === booking.booking_id);
+        if (exists) {
+          return old.map((b: any) => (b.booking_id === booking.booking_id ? holdWithExpiry : b));
+        }
+        return [holdWithExpiry, ...old];
+      });
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
 
       const activeDate = upcomingPersianDays.find((d) => d.dateStr === selectedDateStr);
 

@@ -205,32 +205,86 @@ export function AppointmentManagementHubScreen() {
         const timeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)}`;
         const timeRangeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`;
 
-        const doctorName = (b.pricing_snapshot?.doctor_name as string) || (idx % 2 === 0 ? "دکتر سارا احمدی" : "دکتر محمدرضا شریفی");
-        const doctorSpecialty = (b.pricing_snapshot?.doctor_specialty as string) || (idx % 2 === 0 ? "متخصص قلب و عروق" : "فوق تخصص مغز و اعصاب");
-        const clinicName = (b.pricing_snapshot?.clinic_name as string) || "کلینیک تخصصی سلامت یارا";
-        const serviceTitle = isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی";
-        const patientName = (b.pricing_snapshot?.patient_name as string) || "خودم (بیمار اصلی)";
-        const patientRelationship = (b.pricing_snapshot?.patient_relationship as string) || "بیمار اصلی";
+        const doctorName =
+          (b.pricing_snapshot?.doctor_name as string) ||
+          (b as any).doctor_name ||
+          (idx % 2 === 0 ? "دکتر سارا احمدی" : "دکتر محمدرضا شریفی");
+
+        const doctorSpecialty =
+          (b.pricing_snapshot?.doctor_specialty as string) ||
+          (b as any).doctor_specialty ||
+          (idx % 2 === 0 ? "متخصص قلب و عروق" : "فوق تخصص مغز و اعصاب");
+
+        const doctorAvatarUrl =
+          (b.pricing_snapshot?.doctor_avatar_url as string) ||
+          (b as any).doctor_avatar_url ||
+          (b as any).doctor?.avatar_url ||
+          undefined;
+
+        const clinicName =
+          (b.pricing_snapshot?.clinic_name as string) ||
+          (b as any).clinic_name ||
+          "کلینیک تخصصی سلامت یارا";
+
+        const serviceTitle =
+          (b.pricing_snapshot?.service_title as string) ||
+          (b as any).service_title ||
+          (isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی");
+
+        const patientName =
+          (b.pricing_snapshot?.patient_name as string) ||
+          (b as any).patient_name ||
+          b.subject_display_name ||
+          "خودم (بیمار اصلی)";
+
+        const patientRelationship =
+          (b.pricing_snapshot?.patient_relationship as string) ||
+          (b as any).patient_relationship ||
+          (b.subject_mode === "self" ? "بیمار اصلی" : "همراه درمان");
+
         const locationAddress = isOnline
           ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-          : (b.pricing_snapshot?.location_address as string) || "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
+          : (b.pricing_snapshot?.location_address as string) ||
+            (b as any).location_address ||
+            "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
 
-        const amountPaidTomans = Math.floor(Number(b.pricing_snapshot?.final_price_minor || 2500000) / 10);
-        const paymentReference = (b.pricing_snapshot?.payment_reference as string) || b.booking_number || "۸۴۹۳۸۲۷۱";
-        const paymentMethod = (b.pricing_snapshot?.payment_method as string) || "wallet";
+        const amountPaidTomans = Math.floor(
+          Number(
+            b.pricing_snapshot?.final_price_minor ||
+              b.pricing_snapshot?.final_payable_amount_minor ||
+              (b as any).final_price_minor ||
+              2500000,
+          ) / 10,
+        );
+        const paymentReference =
+          (b.pricing_snapshot?.payment_reference as string) ||
+          (b as any).payment_reference ||
+          b.booking_number ||
+          "۸۴۹۳۸۲۷۱";
+        const paymentMethod =
+          (b.pricing_snapshot?.payment_method as string) ||
+          (b as any).payment_method ||
+          "wallet";
 
         let cancellationType: CancellationReasonType = "NONE";
-        if (b.status === "EXPIRED" || b.pricing_snapshot?.cancellation_type === "UNPAID_EXPIRED") {
+        if (
+          b.status === "EXPIRED" ||
+          b.pricing_snapshot?.cancellation_type === "UNPAID_EXPIRED"
+        ) {
           cancellationType = "UNPAID_EXPIRED";
         } else if (
           b.pricing_snapshot?.cancellation_type === "PAYMENT_FAILED" ||
-          b.pricing_snapshot?.payment_status === "FAILED"
+          b.pricing_snapshot?.payment_status === "FAILED" ||
+          (b as any).payment_status === "FAILED"
         ) {
           cancellationType = "PAYMENT_FAILED";
         } else if (b.status === "NO_SHOW") {
           cancellationType = "NO_SHOW";
-        } else if (b.status === "CANCELLED") {
-          if (b.pricing_snapshot?.cancelled_by === "provider") {
+        } else if (b.status === "CANCELLED" || b.status === ("REJECTED" as any)) {
+          if (
+            b.pricing_snapshot?.cancelled_by === "provider" ||
+            b.status === ("REJECTED" as any)
+          ) {
             cancellationType = "CANCELLED_BY_DOCTOR";
           } else {
             cancellationType = "CANCELLED_BY_PATIENT";
@@ -243,7 +297,7 @@ export function AppointmentManagementHubScreen() {
           bookingNumber: b.booking_number || b.booking_id.slice(0, 8),
           doctorName,
           doctorSpecialty,
-          doctorAvatarUrl: undefined,
+          doctorAvatarUrl,
           clinicName,
           serviceTitle,
           patientName,

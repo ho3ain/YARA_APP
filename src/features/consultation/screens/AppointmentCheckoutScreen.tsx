@@ -496,22 +496,97 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   // Complete Successful Booking Transition
   const completeConfirmedBooking = useCallback(
     (paymentReference: string, paymentMethodLabel: string) => {
+      const finalBookingNumber =
+        activeBooking?.booking_number || generateNumericBookingNumber();
+
+      const newConfirmedDto: BookingDto = {
+        booking_id: bookingId,
+        booking_number: finalBookingNumber,
+        patient_user_id: activeBooking?.patient_user_id || "me",
+        provider_user_id: providerUserId,
+        service_type_key: isOnlineSession
+          ? "online_video_consultation"
+          : "in_person_visit",
+        slot_id: selectedSlot?.slot_id || activeBooking?.slot_id || null,
+        care_request_id: null,
+        care_assignment_id: null,
+        service_case_id: null,
+        status: "CONFIRMED",
+        pricing_snapshot: {
+          doctor_name: doctorName,
+          doctor_specialty: doctorSpecialty,
+          doctor_avatar_url: doctorAvatarUrl,
+          starts_at: selectedSlot?.starts_at || new Date().toISOString(),
+          ends_at: selectedSlot?.ends_at || new Date(Date.now() + 30 * 60000).toISOString(),
+          final_price_minor: finalPayableAmountTomans * 10,
+          patient_name: recipientName,
+          patient_relationship: recipientRelationship,
+          location_address: locationName,
+          payment_reference: paymentReference,
+          payment_method: paymentMethodLabel,
+          service_title: isOnlineSession
+            ? "مشاوره آنلاین تصویری"
+            : "ویزیت حضوری مطب تخصصی",
+        },
+        hold_expires_at: null,
+        confirmed_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        version: 1,
+      };
+
       // Immediately update local cache to CONFIRMED so banners and held popups vanish instantly
       queryClient.setQueryData(["booking-mine"], (old: any) => {
-        if (!Array.isArray(old)) return old;
-        return old.map((b) =>
-          b.booking_id === bookingId ? { ...b, status: "CONFIRMED", hold_expires_at: null } : b,
-        );
+        if (!Array.isArray(old)) return [newConfirmedDto];
+        const exists = old.some((b: any) => b.booking_id === bookingId);
+        if (exists) {
+          return old.map((b: any) =>
+            b.booking_id === bookingId
+              ? {
+                  ...b,
+                  status: "CONFIRMED",
+                  hold_expires_at: null,
+                  pricing_snapshot: {
+                    ...(b.pricing_snapshot || {}),
+                    ...newConfirmedDto.pricing_snapshot,
+                  },
+                }
+              : b,
+          );
+        }
+        return [newConfirmedDto, ...old];
       });
       queryClient.setQueryData(["booking", "mine"], (old: any) => {
-        if (!Array.isArray(old)) return old;
-        return old.map((b) =>
-          b.booking_id === bookingId ? { ...b, status: "CONFIRMED", hold_expires_at: null } : b,
-        );
+        if (!Array.isArray(old)) return [newConfirmedDto];
+        const exists = old.some((b: any) => b.booking_id === bookingId);
+        if (exists) {
+          return old.map((b: any) =>
+            b.booking_id === bookingId
+              ? {
+                  ...b,
+                  status: "CONFIRMED",
+                  hold_expires_at: null,
+                  pricing_snapshot: {
+                    ...(b.pricing_snapshot || {}),
+                    ...newConfirmedDto.pricing_snapshot,
+                  },
+                }
+              : b,
+          );
+        }
+        return [newConfirmedDto, ...old];
       });
       queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
-        if (!old) return old;
-        return { ...old, status: "CONFIRMED", payment_status: "CAPTURED", hold_expires_at: null };
+        if (!old) return newConfirmedDto;
+        return {
+          ...old,
+          status: "CONFIRMED",
+          payment_status: "CAPTURED",
+          hold_expires_at: null,
+          pricing_snapshot: {
+            ...(old.pricing_snapshot || {}),
+            ...newConfirmedDto.pricing_snapshot,
+          },
+        };
       });
       void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
@@ -520,8 +595,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       void queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
       });
-      const finalBookingNumber =
-        activeBooking?.booking_number || generateNumericBookingNumber();
       void scheduleBookingReminders({
         bookingId,
         bookingNumber: finalBookingNumber,
@@ -570,6 +643,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       doctorName,
       doctorSpecialty,
       doctorAvatarUrl,
+      providerUserId,
       isOnlineSession,
       displayDate,
       displayTime,
@@ -598,22 +672,101 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         bookingApi
           .cancel(bookingId, "لغو خودکار رزرو موقت به علت تراکنش ناموفق درگاه")
           .catch(() => {});
+
+        const cancelledDto: BookingDto = {
+          booking_id: bookingId,
+          booking_number: activeBooking?.booking_number || generateNumericBookingNumber(),
+          patient_user_id: activeBooking?.patient_user_id || "me",
+          provider_user_id: providerUserId,
+          service_type_key: isOnlineSession
+            ? "online_video_consultation"
+            : "in_person_visit",
+          slot_id: selectedSlot?.slot_id || activeBooking?.slot_id || null,
+          care_request_id: null,
+          care_assignment_id: null,
+          service_case_id: null,
+          status: "CANCELLED",
+          pricing_snapshot: {
+            doctor_name: doctorName,
+            doctor_specialty: doctorSpecialty,
+            doctor_avatar_url: doctorAvatarUrl,
+            starts_at: selectedSlot?.starts_at || new Date().toISOString(),
+            ends_at: selectedSlot?.ends_at || new Date(Date.now() + 30 * 60000).toISOString(),
+            final_price_minor: finalPayableAmountTomans * 10,
+            patient_name: recipientName,
+            patient_relationship: recipientRelationship,
+            location_address: locationName,
+            payment_reference: numericTracking,
+            cancellation_type: "PAYMENT_FAILED",
+            payment_status: "FAILED",
+            service_title: isOnlineSession
+              ? "مشاوره آنلاین تصویری"
+              : "ویزیت حضوری مطب تخصصی",
+          },
+          hold_expires_at: null,
+          confirmed_at: null,
+          created_at: new Date().toISOString(),
+          version: 1,
+        };
+
         queryClient.setQueryData(["booking-mine"], (old: any) => {
-          if (!Array.isArray(old)) return old;
-          return old.map((b) =>
-            b.booking_id === bookingId ? { ...b, status: "CANCELLED", hold_expires_at: null } : b,
-          );
+          if (!Array.isArray(old)) return [cancelledDto];
+          const exists = old.some((b: any) => b.booking_id === bookingId);
+          if (exists) {
+            return old.map((b: any) =>
+              b.booking_id === bookingId
+                ? {
+                    ...b,
+                    status: "CANCELLED",
+                    hold_expires_at: null,
+                    pricing_snapshot: {
+                      ...(b.pricing_snapshot || {}),
+                      cancellation_type: "PAYMENT_FAILED",
+                      payment_status: "FAILED",
+                    },
+                  }
+                : b,
+            );
+          }
+          return [cancelledDto, ...old];
         });
+
         queryClient.setQueryData(["booking", "mine"], (old: any) => {
-          if (!Array.isArray(old)) return old;
-          return old.map((b) =>
-            b.booking_id === bookingId ? { ...b, status: "CANCELLED", hold_expires_at: null } : b,
-          );
+          if (!Array.isArray(old)) return [cancelledDto];
+          const exists = old.some((b: any) => b.booking_id === bookingId);
+          if (exists) {
+            return old.map((b: any) =>
+              b.booking_id === bookingId
+                ? {
+                    ...b,
+                    status: "CANCELLED",
+                    hold_expires_at: null,
+                    pricing_snapshot: {
+                      ...(b.pricing_snapshot || {}),
+                      cancellation_type: "PAYMENT_FAILED",
+                      payment_status: "FAILED",
+                    },
+                  }
+                : b,
+            );
+          }
+          return [cancelledDto, ...old];
         });
+
         queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
-          if (!old) return old;
-          return { ...old, status: "CANCELLED", hold_expires_at: null };
+          if (!old) return cancelledDto;
+          return {
+            ...old,
+            status: "CANCELLED",
+            hold_expires_at: null,
+            pricing_snapshot: {
+              ...(old.pricing_snapshot || {}),
+              cancellation_type: "PAYMENT_FAILED",
+              payment_status: "FAILED",
+            },
+          };
         });
+
         void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
         void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
         void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
