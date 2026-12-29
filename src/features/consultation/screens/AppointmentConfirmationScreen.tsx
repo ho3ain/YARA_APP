@@ -193,21 +193,6 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
                 {doctorSpecialty}
               </AppText>
             </View>
-
-            <View style={styles.modalityBadge}>
-              <AppIcon
-                name={isOnline ? "Video" : "MapPin"}
-                size={13}
-                color={isOnline ? "#0284C7" : "#059669"}
-              />
-              <AppText
-                variant="captionSm"
-                weight="bold"
-                style={{ color: isOnline ? "#0369A1" : "#047857" }}
-              >
-                {serviceTitle}
-              </AppText>
-            </View>
           </View>
 
           {/* Table Rows Body */}
@@ -225,7 +210,20 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
               </AppText>
             </View>
 
-            {/* Row 2: Date & Time */}
+            {/* Row 2: Service Type / نوع خدمت */}
+            <View style={[styles.tableRow, styles.tableRowBorder]}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name={isOnline ? "Video" : "Stethoscope"} size={15} color="#0284C7" />
+                <AppText variant="bodySm" color="secondary" weight="medium">
+                  نوع خدمت:
+                </AppText>
+              </View>
+              <AppText variant="bodySm" weight="bold" color="primary">
+                {serviceTitle}
+              </AppText>
+            </View>
+
+            {/* Row 3: Date & Time */}
             <View style={[styles.tableRow, styles.tableRowBorder]}>
               <View style={styles.rowLabelGroup}>
                 <AppIcon name="Calendar" size={15} color="#0284C7" />
@@ -238,7 +236,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
               </AppText>
             </View>
 
-            {/* Row 3: Recipient / Patient */}
+            {/* Row 4: Recipient / Patient */}
             <View style={[styles.tableRow, styles.tableRowBorder]}>
               <View style={styles.rowLabelGroup}>
                 <AppIcon name="User" size={15} color="#64748B" />
@@ -260,26 +258,27 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
               </View>
             </View>
 
-            {/* Row 4: Duration & Location */}
-            <View style={[styles.tableRow, styles.tableRowBorder]}>
+            {/* Row 5: Duration & Location with Full Dynamic Wrapping */}
+            <View style={[styles.tableRow, styles.locationRow, styles.tableRowBorder]}>
               <View style={styles.rowLabelGroup}>
                 <AppIcon name={isOnline ? "Video" : "MapPin"} size={15} color="#64748B" />
                 <AppText variant="bodySm" color="secondary" weight="medium">
                   {isOnline ? "بستر ویزیت:" : "محل مراجعه:"}
                 </AppText>
               </View>
-              <AppText
-                variant="bodySm"
-                color="primary"
-                weight="medium"
-                numberOfLines={2}
-                style={{ flex: 1, textAlign: "left" }}
-              >
-                {locationDisplay} ({toPersianDigits(durationMinutes)} دقیقه)
-              </AppText>
+              <View style={styles.locationValueContainer}>
+                <AppText
+                  variant="bodySm"
+                  color="primary"
+                  weight="medium"
+                  style={styles.locationText}
+                >
+                  {locationDisplay} ({toPersianDigits(durationMinutes)} دقیقه)
+                </AppText>
+              </View>
             </View>
 
-            {/* Row 5: Payment Amount & Status */}
+            {/* Row 6: Payment Amount & Status */}
             <View style={styles.tableRow}>
               <View style={styles.rowLabelGroup}>
                 <AppIcon name="CreditCard" size={15} color="#16A34A" />
@@ -292,8 +291,9 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
                   {formatPersianNumber(amountPaidTomans)} تومان
                 </AppText>
                 <View style={styles.paidPill}>
+                  <AppIcon name="CheckCircle2" size={12} color="#15803D" />
                   <AppText variant="captionSm" weight="bold" style={styles.paidPillText}>
-                    {paymentMethod === "wallet" ? "کیف پول" : "شاپرک"}
+                    پرداخت موفق
                   </AppText>
                 </View>
               </View>
@@ -301,15 +301,15 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* ── Circular Share Icon Button (Placed below the receipt table, icon only, no text) ── */}
+        {/* ── Circular Share Icon Button (Placed below the receipt table, white bg, matching icon & border, no shadow) ── */}
         <View style={styles.shareRowUnderTable}>
           <Pressable
             onPress={handleShareAppointment}
             style={({ pressed }) => [
               styles.circularShareBtn,
               {
-                backgroundColor: theme.isDark ? "#1E293B" : "#F0F9FF",
-                borderColor: theme.isDark ? "#334155" : "#BAE6FD",
+                backgroundColor: theme.isDark ? "#1E293B" : "#FFFFFF",
+                borderColor: theme.isDark ? "#38BDF8" : "#0284C7",
               },
               pressed && { opacity: 0.7, transform: [{ scale: 0.93 }] },
             ]}
@@ -317,7 +317,12 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
             accessibilityLabel="اشتراک‌گذاری رسید و مشخصات نوبت"
             testID="btn-confirmation-share"
           >
-            <AppIcon name="Share2" size={20} color="#0284C7" strokeWidth={2.4} />
+            <AppIcon
+              name="Share2"
+              size={20}
+              color={theme.isDark ? "#38BDF8" : "#0284C7"}
+              strokeWidth={2.2}
+            />
           </Pressable>
         </View>
 
@@ -450,6 +455,18 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     gap: 8,
   },
+  locationRow: {
+    alignItems: "flex-start",
+  },
+  locationValueContainer: {
+    flex: 1,
+    alignItems: "flex-start",
+  },
+  locationText: {
+    textAlign: "left",
+    lineHeight: 20,
+    flexWrap: "wrap",
+  },
   tableRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
@@ -486,9 +503,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   paidPill: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
     backgroundColor: "#DCFCE7",
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 2.5,
     borderRadius: 6,
   },
   paidPillText: {
@@ -509,11 +529,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#0284C7",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowColor: "transparent",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
 
   /* ── Bottom Actions ── */
