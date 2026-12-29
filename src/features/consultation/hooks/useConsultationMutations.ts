@@ -158,6 +158,7 @@ export function useTopUpMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: consultationKeys.wallet });
       void qc.invalidateQueries({ queryKey: consultationKeys.entitlements });
+      void qc.invalidateQueries({ queryKey: consultationKeys.walletTransactions });
     },
   });
 }

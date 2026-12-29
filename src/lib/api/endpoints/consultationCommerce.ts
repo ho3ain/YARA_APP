@@ -42,6 +42,27 @@ export interface Entitlements {
   open_decisions: string[];
 }
 
+/** Append-only patient wallet ledger row returned by the backend. */
+export interface WalletLedgerEntry {
+  entry_id: string;
+  wallet_id: string;
+  user_id: string;
+  balance_type: "cash" | "compensatory" | (string & {});
+  direction: "credit" | "debit";
+  amount_minor: number;
+  reason: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  idempotency_key: string;
+  policy_snapshot: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface WalletTransactionPage {
+  items: WalletLedgerEntry[];
+  total: number;
+}
+
 export interface EmergencyNotice {
   warning_required: boolean;
   notice_text_fa: string | null;
@@ -86,6 +107,12 @@ export const consultationCommerceApi = {
   /** Same projection as `entitlements` (controller delegates to it). */
   wallet: () =>
     apiClient.get<Entitlements>(`${PREFIX}/wallet`).then((r) => r.data),
+
+  /** Read-only, append-only ledger history; never a mutable balance projection. */
+  walletTransactions: () =>
+    apiClient
+      .get<WalletTransactionPage>(`${PREFIX}/wallet/transactions`)
+      .then((r) => r.data),
 
   emergencyNotice: () =>
     apiClient

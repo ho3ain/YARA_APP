@@ -32,6 +32,14 @@ export function useConsultationWallet(enabled = true) {
   });
 }
 
+export function useConsultationWalletTransactions(enabled = true) {
+  return useQuery({
+    queryKey: consultationKeys.walletTransactions,
+    queryFn: () => consultationCommerceApi.walletTransactions(),
+    enabled,
+  });
+}
+
 export function useEmergencyNotice(enabled = true) {
   return useQuery({
     queryKey: consultationKeys.emergencyNotice,

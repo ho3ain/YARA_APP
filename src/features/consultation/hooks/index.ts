@@ -10,6 +10,7 @@ export {
   useConsultationCases,
   useConsultationEntitlements,
   useConsultationWallet,
+  useConsultationWalletTransactions,
   useEmergencyNotice,
   useServiceForms,
   useServiceInfo,

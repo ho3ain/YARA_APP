@@ -45,6 +45,8 @@ export type {
   PaymentMethod,
   TopUpBody,
   ViewerGrantBody,
+  WalletLedgerEntry,
+  WalletTransactionPage,
 } from "./consultationCommerce";
 export {
   consultationLifecycleApi,

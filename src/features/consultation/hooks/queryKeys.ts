@@ -4,6 +4,7 @@ export const consultationKeys = {
   all: ["consultation"] as const,
   entitlements: ["consultation", "entitlements"] as const,
   wallet: ["consultation", "wallet"] as const,
+  walletTransactions: ["consultation", "wallet", "transactions"] as const,
   emergencyNotice: ["consultation", "emergency-notice"] as const,
   catalog: ["consultation", "catalog"] as const,
   serviceInfo: ["consultation", "catalog", "service-info"] as const,
