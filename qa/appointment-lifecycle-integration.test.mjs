@@ -169,19 +169,19 @@ test("1. Today Tab Appointment Card & Section Implementation Integrity", () => {
   const sectionCode = fs.readFileSync(sectionPath, "utf-8");
   const screenCode = fs.readFileSync(todayScreenPath, "utf-8");
 
-  // Verify elements in card
+  // Verify elements in card conforming to Yara design system
   assert.ok(cardCode.includes("doctorName"), "Card must display doctor name");
   assert.ok(cardCode.includes("doctorSpecialty"), "Card must display doctor specialty");
   assert.ok(cardCode.includes("Avatar"), "Card must render doctor avatar");
   assert.ok(cardCode.includes("verifiedBadge"), "Card must render verified checkmark badge");
-  assert.ok(cardCode.includes("مشاهده جزئیات"), "Card must have action to view details");
-  assert.ok(cardCode.includes("مدیریت یا لغو"), "Card must have action to manage/cancel");
-  assert.ok(cardCode.includes("تقویم گوشی") || cardCode.includes("CalendarPlus"), "Card must have calendar export");
-  assert.ok(cardCode.includes("ورود به اتاق ویزیت تصویری"), "Card must have online visit room button");
+  assert.ok(cardCode.includes("specialtyTitle"), "Card must display specialty title in row 1");
+  assert.ok(cardCode.includes("modalityLabel"), "Card must display modality label in row 1");
 
-  // Verify Today screen imports and renders section
+  // Verify Today screen imports and renders section with selectedDate
   assert.ok(screenCode.includes("TodayAppointmentsSection"), "TodayScreen must mount TodayAppointmentsSection");
+  assert.ok(screenCode.includes("selectedDate={selectedDate}"), "TodayScreen must pass selectedDate to TodayAppointmentsSection");
   assert.ok(sectionCode.includes("bookingApi.listMine"), "Section must fetch bookings from bookingApi.listMine");
+  assert.ok(sectionCode.includes("sameLocalDay"), "Section must filter appointments specifically for selectedDate");
 });
 
 test("2. Active Window Gating for Online Video Consultation Room (15-min Window)", () => {

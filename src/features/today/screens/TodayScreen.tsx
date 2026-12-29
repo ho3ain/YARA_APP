@@ -936,6 +936,7 @@ export function TodayScreen() {
 
             {/* Direct Confirmed Appointments on Today Tab */}
             <TodayAppointmentsSection
+              selectedDate={selectedDate}
               onNavigateToBooking={(providerUserId) =>
                 navigationRef.navigate(Routes.Root.Consultation, {
                   screen: Routes.Consultation.Booking,
