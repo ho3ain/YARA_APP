@@ -117,7 +117,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
       doctorName,
       doctorSpecialty,
       doctorAvatarUrl,
-      clinicName: "کلینیک تخصصی قلب و عروق نوربریج",
+      clinicName: "کلینیک تخصصی سلامت یارا",
       locationAddress: locationDisplay,
       serviceTitle,
       patientName,
@@ -131,8 +131,11 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
 
   const handleGoToTodayTab = () => {
     haptics.buttonPress();
-    navigationRef.navigate(Routes.Tabs.Today, {
-      screen: Routes.Today.Home,
+    navigationRef.navigate(Routes.Root.Main, {
+      screen: Routes.Tabs.Today,
+      params: {
+        screen: Routes.Today.Home,
+      },
     });
   };
 

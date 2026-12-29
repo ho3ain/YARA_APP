@@ -69,20 +69,26 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
   const [manageModalVisible, setManageModalVisible] = useState(false);
   const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
 
-  // Safe navigation back to Appointment Management Hub
+  // Safe navigation back to Appointment Management Hub («نوبت‌های من»)
   const handleBackPress = useCallback(() => {
     haptics.buttonPress();
-    navigation.navigate(Routes.Consultation.AppointmentManagementHub);
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigationRef.navigate(Routes.Root.Account as any, {
+        screen: Routes.Account.AppointmentsHub,
+      });
+    }
   }, [navigation]);
 
   useEffect(() => {
     const onBack = () => {
-      navigation.navigate(Routes.Consultation.AppointmentManagementHub);
+      handleBackPress();
       return true;
     };
     const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
     return () => sub.remove();
-  }, [navigation]);
+  }, [handleBackPress]);
 
   // Fetch or retrieve current booking
   const { data: serverBooking } = useQuery({
@@ -199,7 +205,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         bottomOffset: 85,
         visibilityTime: 4000,
       });
-      navigation.navigate(Routes.Consultation.AppointmentManagementHub);
+      handleBackPress();
     },
     onError: (err: any) => {
       Toast.show({
@@ -581,8 +587,11 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             onPress={() => {
               haptics.buttonPress();
               Linking.openURL("tel:02188880000").catch(() => {
-                navigationRef.navigate(Routes.Tabs.Support, {
-                  screen: Routes.Support.CreateTicket,
+                navigationRef.navigate(Routes.Root.Main as any, {
+                  screen: Routes.Tabs.Support,
+                  params: {
+                    screen: Routes.Support.CreateTicket,
+                  },
                 });
               });
             }}
