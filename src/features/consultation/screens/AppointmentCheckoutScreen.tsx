@@ -228,8 +228,15 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const [isHoldExpired, setIsHoldExpired] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!activeBooking?.hold_expires_at) return;
+    if (!activeBooking?.hold_expires_at || activeBooking.status !== "HELD") {
+      setIsHoldExpired(false);
+      return;
+    }
     const updateCountdown = () => {
+      if (activeBooking.status !== "HELD") {
+        setIsHoldExpired(false);
+        return;
+      }
       const msLeft = new Date(activeBooking.hold_expires_at!).getTime() - Date.now();
       const sec = Math.max(0, Math.floor(msLeft / 1000));
       setHoldSecondsLeft(sec);
@@ -240,7 +247,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [activeBooking?.hold_expires_at]);
+  }, [activeBooking?.hold_expires_at, activeBooking?.status]);
 
   const formattedHoldTimer = useMemo(() => {
     const mins = Math.floor(holdSecondsLeft / 60);
@@ -493,18 +500,18 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       queryClient.setQueryData(["booking-mine"], (old: any) => {
         if (!Array.isArray(old)) return old;
         return old.map((b) =>
-          b.booking_id === bookingId ? { ...b, status: "CONFIRMED" } : b,
+          b.booking_id === bookingId ? { ...b, status: "CONFIRMED", hold_expires_at: null } : b,
         );
       });
       queryClient.setQueryData(["booking", "mine"], (old: any) => {
         if (!Array.isArray(old)) return old;
         return old.map((b) =>
-          b.booking_id === bookingId ? { ...b, status: "CONFIRMED" } : b,
+          b.booking_id === bookingId ? { ...b, status: "CONFIRMED", hold_expires_at: null } : b,
         );
       });
       queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
         if (!old) return old;
-        return { ...old, status: "CONFIRMED", payment_status: "CAPTURED" };
+        return { ...old, status: "CONFIRMED", payment_status: "CAPTURED", hold_expires_at: null };
       });
       void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
@@ -591,9 +598,25 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         bookingApi
           .cancel(bookingId, "لغو خودکار رزرو موقت به علت تراکنش ناموفق درگاه")
           .catch(() => {});
-        queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-        queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-        queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+        queryClient.setQueryData(["booking-mine"], (old: any) => {
+          if (!Array.isArray(old)) return old;
+          return old.map((b) =>
+            b.booking_id === bookingId ? { ...b, status: "CANCELLED", hold_expires_at: null } : b,
+          );
+        });
+        queryClient.setQueryData(["booking", "mine"], (old: any) => {
+          if (!Array.isArray(old)) return old;
+          return old.map((b) =>
+            b.booking_id === bookingId ? { ...b, status: "CANCELLED", hold_expires_at: null } : b,
+          );
+        });
+        queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
+          if (!old) return old;
+          return { ...old, status: "CANCELLED", hold_expires_at: null };
+        });
+        void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+        void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+        void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       }
 
       navigation.navigate(Routes.Consultation.AppointmentPaymentFailed, {

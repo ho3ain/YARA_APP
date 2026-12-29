@@ -1315,26 +1315,43 @@ export function BookingScreen({ route, navigation }: Props) {
     selectedAttendeeDisplayName,
   ]);
 
+  // Clear active hold state when booking in server list is confirmed or cancelled
+  useEffect(() => {
+    if (!activeHoldBooking) return;
+    const match = bookingsList.find((b: any) => b.booking_id === activeHoldBooking.booking_id);
+    if (match && match.status !== "HELD") {
+      setActiveHoldBooking(null);
+    }
+  }, [bookingsList, activeHoldBooking]);
+
   // ── Countdown Timer for Active Hold ──
   useEffect(() => {
-    if (!activeHoldBooking?.hold_expires_at) return;
+    if (!activeHoldBooking?.hold_expires_at || activeHoldBooking.status !== "HELD") return;
     const updateCountdown = () => {
+      // Check if booking was confirmed or cancelled in the meantime
+      const latest = bookingsList.find((b: any) => b.booking_id === activeHoldBooking.booking_id);
+      if (latest && latest.status !== "HELD") {
+        setActiveHoldBooking(null);
+        return;
+      }
       const msLeft = new Date(activeHoldBooking.hold_expires_at!).getTime() - Date.now();
       const sec = Math.max(0, Math.floor(msLeft / 1000));
       setHoldSecondsLeft(sec);
       if (sec === 0) {
         setActiveHoldBooking(null);
-        Toast.show({
-          type: "error",
-          text1: "انقضای رزرو موقت",
-          text2: "مهلت رزرو موقت به پایان رسید. لطفاً مجدداً اسلات زمانی را انتخاب کنید.",
-        });
+        if (!latest || latest.status === "HELD") {
+          Toast.show({
+            type: "error",
+            text1: "انقضای رزرو موقت",
+            text2: "مهلت رزرو موقت به پایان رسید. لطفاً مجدداً اسلات زمانی را انتخاب کنید.",
+          });
+        }
       }
     };
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [activeHoldBooking]);
+  }, [activeHoldBooking, bookingsList]);
 
   const getBookingHoldPayload = (slotId: string): CreateBookingHoldPayload => {
     if (selectedRecipientId === "me") {
