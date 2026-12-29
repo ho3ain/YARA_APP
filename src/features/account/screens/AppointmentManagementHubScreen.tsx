@@ -192,7 +192,7 @@ export function AppointmentManagementHubScreen() {
   // Enrich bookings with realistic demo fallbacks if empty or real data
   const enrichedList: EnrichedAppointment[] = useMemo(() => {
     if (rawBookings.length > 0) {
-      return rawBookings.map((b, idx) => {
+      return rawBookings.map((b: any, idx: number) => {
         const isOnline =
           b.service_type_key === "online_video_consultation" ||
           b.service_type_key === "text_consultation" ||

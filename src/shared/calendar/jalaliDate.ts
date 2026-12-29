@@ -5,6 +5,7 @@ import {
   JALALI_WEEKDAY_FULL_LABELS,
 } from "./calendar.constants";
 import { CalendarDateValue, CalendarDayCell } from "./calendar.types";
+export type { CalendarDateValue, CalendarDayCell };
 
 type GregorianDate = {
   gy: number;

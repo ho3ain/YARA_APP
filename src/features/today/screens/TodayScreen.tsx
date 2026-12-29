@@ -940,7 +940,7 @@ export function TodayScreen() {
               onNavigateToBooking={(providerUserId) =>
                 navigationRef.navigate(Routes.Root.Consultation, {
                   screen: Routes.Consultation.Booking,
-                  params: { providerUserId },
+                  params: { provider_user_id: providerUserId },
                 })
               }
               onNavigateToWallet={() =>
