@@ -1,9 +1,16 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+  medicationAppearanceFallbackInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
@@ -47,52 +54,47 @@ export function MedicationWeeklyPerformanceCard({
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
-  // Resolve dosage form icon
-  const iconName: IconName = useMemo(() => {
-    if (appearanceIcon && appearanceIcon in ICONS_MAP) {
-      return ICONS_MAP[appearanceIcon];
-    }
-    const form = (dosageForm ?? "").toLowerCase();
-    const n = name.toLowerCase();
-    if (
-      form.includes("gel") ||
-      form.includes("cream") ||
-      form.includes("ointment") ||
-      n.includes("gel") ||
-      n.includes("cream") ||
-      n.includes("ژل")
-    ) {
-      return "Sparkles";
-    }
-    if (form.includes("drop") || n.includes("drop") || form.includes("eye") || form.includes("قطره")) {
-      return "Droplet";
-    }
-    if (form.includes("spray") || n.includes("spray") || form.includes("اسپری")) {
-      return "Wind";
-    }
-    if (form.includes("inject") || form.includes("vial") || n.includes("آمپول") || n.includes("تزریق")) {
-      return "Syringe";
-    }
-    return "Pill";
-  }, [appearanceIcon, dosageForm, name]);
-
   const hasDays = days.length > 0;
   const isSevenDaysView = displayMode === "last_7_days" && hasDays;
 
-  // Visual layout requirement:
-  // Today is on the FAR LEFT, 7 days ago is on the FAR RIGHT.
-  // With direction: 'ltr', array [Today, Day-1, Day-2, Day-3, Day-4, Day-5, Day-6]
-  // renders Today at index 0 (far left) and Day-6 at index 6 (far right).
+  // Visual layout: Today is on FAR LEFT, 7 days ago on FAR RIGHT.
   const orderedDays = useMemo(() => {
     if (!days.length) return [];
     const todayIndex = days.findIndex((d) => d.isToday);
     if (todayIndex !== -1) {
-      // If days array is [Day-6, Day-5, ..., Day-1, Today]
-      // Reversing gives [Today, Day-1, ..., Day-6] -> Today on Left, 7 days ago on Right
       return [...days].reverse();
     }
     return days;
   }, [days]);
+
+  // Dynamic user-customized appearance color & ink
+  const iconBoxBg = useMemo(() => {
+    if (appearanceColor) {
+      return medicationAppearanceColor(theme, appearanceColor);
+    }
+    return theme.colors.action.primarySoft;
+  }, [appearanceColor, theme]);
+
+  const iconInk = useMemo(() => {
+    if (appearanceColor) {
+      return medicationAppearanceInk(theme, appearanceColor);
+    }
+    return theme.colors.action.primary;
+  }, [appearanceColor, theme]);
+
+  const iconFill = useMemo(() => {
+    if (appearanceColor) {
+      return medicationAppearanceFill(theme, appearanceColor);
+    }
+    return undefined;
+  }, [appearanceColor, theme]);
+
+  const iconFallbackInk = useMemo(() => {
+    if (appearanceColor) {
+      return medicationAppearanceFallbackInk(theme, appearanceColor);
+    }
+    return theme.colors.action.primary;
+  }, [appearanceColor, theme]);
 
   return (
     <Card style={styles.card} testID={testID}>
@@ -105,19 +107,25 @@ export function MedicationWeeklyPerformanceCard({
         {/* Top Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.iconAndTitle}>
-            <View
-              style={[
-                styles.iconWrap,
-                { backgroundColor: appearanceColor || theme.colors.action.primarySoft },
-              ]}
-            >
-              <AppIcon
-                name={iconName}
-                size={theme.icons.sm}
-                color={theme.colors.action.primary}
+            {/* Custom User-Selected Appearance Glyph */}
+            <View style={[styles.iconWrap, { backgroundColor: iconBoxBg }]}>
+              <MedicationAppearanceGlyph
+                icon={appearanceIcon}
+                dosageForm={dosageForm}
+                size={22}
+                color={iconInk}
+                fill={iconFill}
+                fallbackColor={iconFallbackInk}
               />
             </View>
-            <AppText variant="labelLg" weight="bold" numberOfLines={1} style={styles.title}>
+
+            {/* Larger Medication Name */}
+            <AppText
+              variant="headingSm"
+              weight="bold"
+              numberOfLines={2}
+              style={styles.title}
+            >
               {name}
             </AppText>
           </View>
@@ -129,13 +137,13 @@ export function MedicationWeeklyPerformanceCard({
           />
         </View>
 
-        {/* 7-Day Matrix with Today on FAR LEFT and 7 days ago on FAR RIGHT */}
+        {/* 7-Day Solid Filled Indicator Matrix */}
         {isSevenDaysView ? (
           <View style={styles.daysContainer}>
             <View style={styles.daysRow}>
               {orderedDays.map((item) => (
                 <View key={item.dayKey} style={styles.dayColumn}>
-                  {/* Day Label with Today Highlight */}
+                  {/* Day Label */}
                   <View style={[styles.dayLabelBadge, item.isToday && styles.todayBadge]}>
                     <AppText
                       variant="captionSm"
@@ -146,9 +154,9 @@ export function MedicationWeeklyPerformanceCard({
                     </AppText>
                   </View>
 
-                  {/* Prominent Large Status Indicator Circle */}
+                  {/* Solid Filled Circle Indicator (دایره توپر) */}
                   <View style={styles.dotContainer}>
-                    {renderLargeStatusIndicator(item, theme, styles)}
+                    {renderSolidCircleIndicator(item, theme, styles)}
                   </View>
                 </View>
               ))}
@@ -181,49 +189,41 @@ export function MedicationWeeklyPerformanceCard({
   );
 }
 
-function renderLargeStatusIndicator(
+function renderSolidCircleIndicator(
   item: DayStatusPoint,
   theme: AppTheme,
   styles: ReturnType<typeof makeStyles>,
 ) {
   if (item.status === "taken") {
+    // Solid Green Filled Circle with White Check
     return (
-      <View style={[styles.statusCircle, styles.circleTaken]}>
+      <View style={[styles.solidCircle, styles.solidTaken]}>
         <AppIcon name="Check" size={16} color="#FFFFFF" />
       </View>
     );
   }
 
   if (item.status === "missed") {
+    // Solid Red Filled Circle with White X
     return (
-      <View style={[styles.statusCircle, styles.circleMissed]}>
+      <View style={[styles.solidCircle, styles.solidMissed]}>
         <AppIcon name="X" size={16} color="#FFFFFF" />
       </View>
     );
   }
 
   if (item.isToday) {
+    // Solid Primary Filled Circle for Today
     return (
-      <View style={[styles.statusCircle, styles.circleToday]}>
-        <View style={styles.circleTodayInner} />
+      <View style={[styles.solidCircle, styles.solidToday]}>
+        <View style={styles.todayInnerDot} />
       </View>
     );
   }
 
-  return <View style={[styles.statusCircle, styles.circleEmpty]} />;
+  // Solid Soft Circle for empty / unrecorded days
+  return <View style={[styles.solidCircle, styles.solidEmpty]} />;
 }
-
-const ICONS_MAP: Record<string, IconName> = {
-  pill: "Pill",
-  capsule: "Pill",
-  tablet: "Pill",
-  drop: "Droplet",
-  spray: "Wind",
-  gel: "Sparkles",
-  cream: "Sparkles",
-  injection: "Syringe",
-  syrup: "FlaskConical",
-};
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
@@ -256,9 +256,9 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
     },
     iconWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: theme.radius.md,
+      width: 42,
+      height: 42,
+      borderRadius: theme.radius.lg,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -306,30 +306,30 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    statusCircle: {
+    solidCircle: {
       width: 28,
       height: 28,
       borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
     },
-    circleEmpty: {
-      borderWidth: 2,
-      borderColor: theme.colors.border.secondary,
+    solidEmpty: {
       backgroundColor: theme.colors.background.secondary,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border.secondary,
     },
-    circleTaken: {
+    solidTaken: {
       backgroundColor: theme.colors.status.success,
     },
-    circleMissed: {
+    solidMissed: {
       backgroundColor: theme.colors.status.error,
     },
-    circleToday: {
+    solidToday: {
+      backgroundColor: theme.colors.action.primarySoft,
       borderWidth: 2.5,
       borderColor: theme.colors.action.primary,
-      backgroundColor: theme.colors.action.primarySoft,
     },
-    circleTodayInner: {
+    todayInnerDot: {
       width: 10,
       height: 10,
       borderRadius: 5,

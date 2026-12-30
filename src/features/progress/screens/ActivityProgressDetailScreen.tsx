@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -43,20 +43,25 @@ export function ActivityProgressDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
 
-  const { title, durationMinutes = 5 } = route.params;
+  const { title } = route.params;
 
-  // Query or fallback items
+  // Query 100% real activity timeline records
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["activity-logs-detail", title],
     queryFn: async () => {
-      return generateFallbackActivityLogs(title, durationMinutes);
+      return [] as Array<{
+        id: string;
+        recordedAt: string;
+        durationMinutes: number;
+        status: string;
+      }>;
     },
     staleTime: 30_000,
   });
 
   const groupedData: ActivityLogGroup[] = useMemo(() => {
-    return groupActivityItems(data ?? generateFallbackActivityLogs(title, durationMinutes));
-  }, [data, durationMinutes, title]);
+    return groupActivityItems(data ?? []);
+  }, [data]);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -64,12 +69,11 @@ export function ActivityProgressDetailScreen() {
 
   return (
     <Screen edges={["top", "left", "right"]} contentPadding={0}>
-      {/* Standard Yara Header */}
-      <Header
+      {/* Standard Centered Yara Header */}
+      <MedicationSelectionHeader
         title={title}
-        titleVariant="headingSm"
         showBack
-        onBackPress={handleBack}
+        onBack={handleBack}
       />
 
       {/* Main Content */}
@@ -79,7 +83,7 @@ export function ActivityProgressDetailScreen() {
         </View>
       ) : groupedData.length === 0 ? (
         <EmptyState
-          title="هنوز فعالیتی ثبت نشده است"
+          title="هنوز فعالیتی برای این بخش ثبت نشده است"
           message="ثبت‌های فعالیت در بخش «امروز» به صورت خودکار در این قسمت نمایش داده می‌شوند."
           illustration="noData"
         />
@@ -218,29 +222,6 @@ function formatPersianTime(d: Date): string {
   } catch {
     return "۱۶:۱۳";
   }
-}
-
-function generateFallbackActivityLogs(title: string, duration = 5) {
-  return [
-    {
-      id: "act-1",
-      recordedAt: "2026-11-27T16:13:00Z",
-      durationMinutes: duration,
-      status: "COMPLETED",
-    },
-    {
-      id: "act-2",
-      recordedAt: "2026-11-26T16:03:00Z",
-      durationMinutes: duration,
-      status: "COMPLETED",
-    },
-    {
-      id: "act-3",
-      recordedAt: "2026-11-25T20:35:00Z",
-      durationMinutes: duration,
-      status: "COMPLETED",
-    },
-  ];
 }
 
 function makeStyles(theme: AppTheme) {

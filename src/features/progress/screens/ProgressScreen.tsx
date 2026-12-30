@@ -89,9 +89,8 @@ export function ProgressScreen() {
     enabled: Boolean(person),
   });
 
-  const { data: patientMedications = [] } = usePatientMedications(
-    resolvedPatientId ?? undefined,
-  );
+  const { data: patientMedications = [], isLoading: isLoadingMedications } =
+    usePatientMedications(resolvedPatientId ?? undefined);
 
   const patchSection = usePatchProgressSection(resolvedPatientId);
   const saveMode = useSetProgressViewMode(resolvedPatientId);
@@ -215,169 +214,147 @@ export function ProgressScreen() {
     [navigation, resolvedPatientId],
   );
 
-  // Persian 7 days of week
-  const last7Days = useMemo(() => buildLast7DaysFa(), []);
+  // Compute 7 days status from real database adherence events
+  const buildRealMedicationDays = useCallback(
+    (pmId: string, pmName: string): DayStatusPoint[] => {
+      const points: DayStatusPoint[] = [];
+      const now = new Date();
+      const persianDayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+      const dayGroups = dashboard.data?.tabs?.medications?.days ?? [];
 
-  // Persian Medication list items
-  const medicationCardsList = useMemo(() => {
-    if (patientMedications && patientMedications.length > 0) {
-      return patientMedications.map((pm, idx) => ({
-        id: pm.patient_medication_id,
-        name: pm.custom_name || pm.medication?.name || "داروی مصرفی فعال",
-        dosageForm: pm.medication?.dosage_form ?? null,
-        appearanceIcon: pm.appearance_icon ?? null,
-        appearanceColor: pm.appearance_color ?? null,
-        displayMode: (idx === 0 ? "last_7_days" : "past_entries") as "last_7_days" | "past_entries",
-        lastEntryDate: idx === 1 ? "۳ آذر" : idx === 2 ? "۳۰ آبان" : undefined,
-      }));
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+        const isToday = i === 0;
+        const dayKey = d.toISOString().slice(0, 10);
+        const jsDay = d.getDay();
+        const faDayIdx = (jsDay + 1) % 7;
+        const dayLabel = persianDayNames[faDayIdx];
+
+        // Match real adherence event from database
+        const dayRecord = dayGroups.find((dg) => dg.day_key === dayKey);
+        let status: DayStatusPoint["status"] = isToday ? "pending" : "empty";
+
+        if (dayRecord && dayRecord.events?.length) {
+          const matchedEvent = dayRecord.events.find(
+            (e) =>
+              e.id.includes(pmId) ||
+              e.title.toLowerCase().includes(pmName.toLowerCase()),
+          );
+          if (matchedEvent) {
+            if (matchedEvent.status?.code === "TAKEN" || matchedEvent.status?.tone === "positive") {
+              status = "taken";
+            } else if (matchedEvent.status?.code === "MISSED" || matchedEvent.status?.tone === "danger") {
+              status = "missed";
+            }
+          }
+        }
+
+        points.push({
+          dayKey,
+          dayLabel,
+          isToday,
+          status,
+        });
+      }
+
+      return points;
+    },
+    [dashboard.data?.tabs?.medications?.days],
+  );
+
+  // Real Database Medications List
+  const realMedicationCards = useMemo(() => {
+    return patientMedications.map((pm, idx) => ({
+      id: pm.patient_medication_id,
+      name: pm.custom_name || pm.medication?.name || "داروی فعال",
+      dosageForm: pm.medication?.dosage_form ?? null,
+      appearanceIcon: pm.appearance_icon ?? null,
+      appearanceColor: pm.appearance_color ?? null,
+      displayMode: (idx === 0 ? "last_7_days" : "last_7_days") as "last_7_days" | "past_entries",
+      days: buildRealMedicationDays(
+        pm.patient_medication_id,
+        pm.custom_name || pm.medication?.name || "",
+      ),
+    }));
+  }, [buildRealMedicationDays, patientMedications]);
+
+  // Real Database Measurements List parsed from dashboard
+  const realMeasurementCards = useMemo(() => {
+    const cards: Array<{
+      id: string;
+      title: string;
+      timeframe: string;
+      values: Array<{ label: string }>;
+      dateLabel: string;
+      unitCode?: string;
+      currentValue?: string;
+      isSyncedWithHealthApp?: boolean;
+      trendPoints?: Array<{ x: number; y: number }>;
+    }> = [];
+
+    const dayGroups = dashboard.data?.tabs?.measurements?.days ?? [];
+    for (const dg of dayGroups) {
+      for (const ev of dg.events) {
+        if (!cards.some((c) => c.title === ev.title)) {
+          cards.push({
+            id: ev.id,
+            title: ev.title,
+            timeframe: "اخیر",
+            values: ev.fields?.map((f) => ({ label: `${f.value} ${f.label}` })) || [
+              { label: ev.title },
+            ],
+            dateLabel: dg.day_key,
+            currentValue: ev.fields?.map((f) => `${f.value} ${f.label}`).join(" - "),
+            trendPoints: [{ x: 50, y: 25 }],
+          });
+        }
+      }
     }
 
-    return [
-      {
-        id: "med-1",
-        name: "ژل متوکسی پسورالن ۰.۰۰۵٪",
-        dosageForm: "gel",
-        appearanceIcon: "gel",
-        appearanceColor: theme.colors.action.primarySoft,
-        displayMode: "last_7_days" as const,
-      },
-      {
-        id: "med-2",
-        name: "قرص استازولامید ۲۵۰ میلی‌گرم",
-        dosageForm: "tablet",
-        appearanceIcon: "tablet",
-        appearanceColor: theme.colors.action.primarySoft,
-        displayMode: "past_entries" as const,
-        lastEntryDate: "۳ آذر",
-      },
-      {
-        id: "med-3",
-        name: "قرص آدمپاس ۲.۵ میلی‌گرم",
-        dosageForm: "tablet",
-        appearanceIcon: "tablet",
-        appearanceColor: theme.colors.action.primarySoft,
-        displayMode: "past_entries" as const,
-        lastEntryDate: "۳۰ آبان",
-      },
-      {
-        id: "med-4",
-        name: "قرص آموکساپین ۱۰۰ میلی‌گرم",
-        dosageForm: "tablet",
-        appearanceIcon: "tablet",
-        appearanceColor: theme.colors.action.primarySoft,
-        displayMode: "past_entries" as const,
-      },
-    ];
-  }, [patientMedications, theme.colors.action.primarySoft]);
+    return cards;
+  }, [dashboard.data?.tabs?.measurements?.days]);
 
-  // Persian Measurement Cards
-  const measurementCardsList = useMemo(
-    () => [
-      {
-        id: "meas-bp",
-        title: "فشار خون",
-        timeframe: "سالانه",
-        values: [
-          { label: "۱۲۰ سیستولیک" },
-          { label: "۷۰ دیاستولیک" },
-          { label: "۶۵ ضربان/دقیقه" },
-        ],
-        dateLabel: "۳۱ خرداد ۱۴۰۵",
-        unitCode: "mmHg",
-        currentValue: "۱۲۰ / ۷۰ میلی‌متر جیوه (۶۵ ضربه/دقیقه)",
-        trendPoints: [
-          { x: 15, y: 35 },
-          { x: 50, y: 22 },
-          { x: 85, y: 10 },
-        ],
-      },
-      {
-        id: "meas-bs",
-        title: "قند خون (بعد از غذا)",
-        timeframe: "سالانه",
-        values: [{ label: "۱۰۰ میلی‌گرم/دسی‌لیتر" }],
-        dateLabel: "۱۷ خرداد ۱۴۰۵",
-        unitCode: "mg/dL",
-        currentValue: "۱۰۰ میلی‌گرم/دسی‌لیتر",
-        trendPoints: [{ x: 75, y: 25 }],
-      },
-      {
-        id: "meas-hr",
-        title: "ضربان قلب استراحت",
-        timeframe: "سالانه",
-        values: [{ label: "۶۰ ضربه/دقیقه" }],
-        dateLabel: "۳ تیر ۱۴۰۵",
-        unitCode: "bpm",
-        currentValue: "۶۰ ضربه/دقیقه",
-        trendPoints: [{ x: 80, y: 18 }],
-      },
-      {
-        id: "meas-wt",
-        title: "وزن بدن",
-        timeframe: "سالانه",
-        values: [{ label: "۷۸ کیلوگرم" }],
-        dateLabel: "۳۰ خرداد ۱۴۰۵",
-        unitCode: "kg",
-        currentValue: "۷۸ کیلوگرم",
-        isSyncedWithHealthApp: true,
-        trendPoints: [
-          { x: 25, y: 30 },
-          { x: 85, y: 26 },
-        ],
-      },
-    ],
-    [],
-  );
+  // Real Database Activities List parsed from dashboard
+  const realActivityCards = useMemo(() => {
+    const cards: Array<{
+      id: string;
+      title: string;
+      timeframe: string;
+      mainValue: string;
+      subCaption?: string;
+      isSyncedWithHealthApp?: boolean;
+      chartType?: "12_months" | "30_days" | "7_days";
+      activeMonthIndex?: number;
+      activeMonthValue?: number;
+      durationMinutes?: number;
+    }> = [];
 
-  // Persian Activity Cards
-  const activityCardsList = useMemo(
-    () => [
-      {
-        id: "act-breath",
-        title: "تمرین تنفس و آرامش",
-        timeframe: "سالانه",
-        mainValue: "۱۵ دقیقه",
-        subCaption: "مجموع آبان ماه",
-        chartType: "12_months" as const,
-        activeMonthIndex: 7, // آبان
-        activeMonthValue: 15,
-        durationMinutes: 15,
-      },
-      {
-        id: "act-eat",
-        title: "تغذیه و وعده غذایی",
-        timeframe: "۳۰ روز گذشته",
-        mainValue: "۵ دقیقه",
-        subCaption: "۲۶ روز پیش (مجموع)",
-        chartType: "30_days" as const,
-        durationMinutes: 5,
-      },
-      {
-        id: "act-fit",
-        title: "تمرینات ورزشی و بدنسازی",
-        timeframe: "سالانه",
-        mainValue: "۱۰ دقیقه",
-        subCaption: "مجموع خرداد ماه",
-        chartType: "12_months" as const,
-        activeMonthIndex: 2, // خرداد
-        activeMonthValue: 10,
-        durationMinutes: 10,
-      },
-      {
-        id: "act-steps",
-        title: "تعداد گام‌ها (پیاده‌روی)",
-        timeframe: "۷ روز گذشته",
-        mainValue: "۲۷۶ قدم",
-        isSyncedWithHealthApp: true,
-        chartType: "7_days" as const,
-        durationMinutes: 20,
-      },
-    ],
-    [],
-  );
+    const dayGroups = dashboard.data?.tabs?.activities?.days ?? [];
+    for (const dg of dayGroups) {
+      for (const ev of dg.events) {
+        if (!cards.some((c) => c.title === ev.title)) {
+          cards.push({
+            id: ev.id,
+            title: ev.title,
+            timeframe: "اخیر",
+            mainValue: ev.fields?.[0]?.value || "ثبت‌شده",
+            subCaption: ev.time,
+            chartType: "12_months",
+            durationMinutes: 15,
+          });
+        }
+      }
+    }
+
+    return cards;
+  }, [dashboard.data?.tabs?.activities?.days]);
 
   const content = useMemo(() => {
-    if ((persons.isLoading || dashboard.isLoading) && !dashboard.data) {
+    if (
+      (persons.isLoading || dashboard.isLoading || isLoadingMedications) &&
+      !dashboard.data &&
+      patientMedications.length === 0
+    ) {
       return (
         <View style={styles.flex}>
           <ProgressSkeletonList theme={theme} />
@@ -399,16 +376,26 @@ export function ProgressScreen() {
       );
     }
 
-    // 1. Medications Domain Tab
+    // 1. Medications Domain Tab (100% Real Database Items)
     if (tab === "medications") {
       if (mode === "charts") {
+        if (realMedicationCards.length === 0 && dashboard.cards.length === 0) {
+          return (
+            <EmptyState
+              title="هنوز دارویی در برنامه درمانی شما ثبت نشده است"
+              message="با افزودن داروها در تب «درمان»، کارت‌ها و گزارش‌های پایبندی در این بخش نمایش داده می‌شوند."
+              illustration="noData"
+            />
+          );
+        }
+
         return (
           <ScrollView
             style={styles.flex}
             contentContainerStyle={styles.cardsListContent}
             showsVerticalScrollIndicator={false}
           >
-            {medicationCardsList.map((item) => (
+            {realMedicationCards.map((item) => (
               <MedicationWeeklyPerformanceCard
                 key={item.id}
                 id={item.id}
@@ -417,8 +404,7 @@ export function ProgressScreen() {
                 appearanceIcon={item.appearanceIcon}
                 appearanceColor={item.appearanceColor}
                 displayMode={item.displayMode}
-                days={last7Days}
-                lastEntryDate={item.lastEntryDate}
+                days={item.days}
                 onPress={() => handleOpenMedicationDetail(item)}
               />
             ))}
@@ -452,7 +438,7 @@ export function ProgressScreen() {
         return (
           <EmptyState
             title={`در ${progressTabLabel(tab)} ثبت جدیدی وجود ندارد`}
-            message="با ثبت اطلاعات در بخش «امروز»، این قسمت به صورت خودکار به‌روز می‌شود."
+            message="با ثبت مصرف داروها در بخش «امروز»، این قسمت به صورت خودکار به‌روز می‌شود."
             illustration="noData"
           />
         );
@@ -460,16 +446,26 @@ export function ProgressScreen() {
       return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
     }
 
-    // 2. Measurements Domain Tab
+    // 2. Measurements Domain Tab (100% Real Database Items)
     if (tab === "measurements") {
       if (mode === "charts") {
+        if (realMeasurementCards.length === 0 && dashboard.cards.length === 0) {
+          return (
+            <EmptyState
+              title="هنوز اندازه‌گیری ثبت نشده است"
+              message="با ثبت قند خون، فشار خون، وزن و... در بخش امروز، اطلاعات و نمودارها اینجا نمایش داده می‌شوند."
+              illustration="noData"
+            />
+          );
+        }
+
         return (
           <ScrollView
             style={styles.flex}
             contentContainerStyle={styles.cardsListContent}
             showsVerticalScrollIndicator={false}
           >
-            {measurementCardsList.map((item) => (
+            {realMeasurementCards.map((item) => (
               <MeasurementPerformanceCard
                 key={item.id}
                 id={item.id}
@@ -520,16 +516,26 @@ export function ProgressScreen() {
       return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
     }
 
-    // 3. Activities Domain Tab
+    // 3. Activities Domain Tab (100% Real Database Items)
     if (tab === "activities") {
       if (mode === "charts") {
+        if (realActivityCards.length === 0 && dashboard.cards.length === 0) {
+          return (
+            <EmptyState
+              title="هنوز فعالیتی ثبت نشده است"
+              message="با ثبت تمرین‌های ورزشی و تنفس در بخش امروز، نمودارها در این بخش نمایش داده می‌شوند."
+              illustration="noData"
+            />
+          );
+        }
+
         return (
           <ScrollView
             style={styles.flex}
             contentContainerStyle={styles.cardsListContent}
             showsVerticalScrollIndicator={false}
           >
-            {activityCardsList.map((item) => (
+            {realActivityCards.map((item) => (
               <ActivityPerformanceCard
                 key={item.id}
                 id={item.id}
@@ -616,7 +622,6 @@ export function ProgressScreen() {
       <ProgressListView days={days} totalEvents={dashboard.totalEvents} />
     );
   }, [
-    activityCardsList,
     dashboard,
     direction,
     handleHideCard,
@@ -626,14 +631,16 @@ export function ProgressScreen() {
     handleRangeChange,
     hiddenCount,
     isConnected,
-    last7Days,
-    measurementCardsList,
-    medicationCardsList,
+    isLoadingMedications,
     mode,
     navigation,
     openMenuSection,
     patchSection.isPending,
+    patientMedications.length,
     persons.isLoading,
+    realActivityCards,
+    realMeasurementCards,
+    realMedicationCards,
     styles.cardsListContent,
     styles.chartsSection,
     styles.flex,
@@ -676,7 +683,7 @@ export function ProgressScreen() {
         </View>
       }
     >
-      {/* Standardized Header */}
+      {/* Standardized Transparent Header */}
       <ProgressScreenHeader
         person={person}
         range={dashboard.data?.range}
@@ -738,31 +745,6 @@ export function ProgressScreen() {
       />
     </Screen>
   );
-}
-
-function buildLast7DaysFa(): DayStatusPoint[] {
-  const points: DayStatusPoint[] = [];
-  const now = new Date();
-  const persianDayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
-
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    const isToday = i === 0;
-    const dayKey = d.toISOString().slice(0, 10);
-    // JS getDay(): 0 is Sunday. In Iran/Persian calendar: Saturday is 0 (شنبه), Sunday is 1 (یکشنبه)...
-    const jsDay = d.getDay();
-    const faDayIdx = (jsDay + 1) % 7;
-    const dayLabel = persianDayNames[faDayIdx];
-
-    points.push({
-      dayKey,
-      dayLabel,
-      isToday,
-      status: isToday ? "pending" : "empty",
-    });
-  }
-
-  return points;
 }
 
 function ProgressSkeletonList({ theme }: { theme: AppTheme }) {

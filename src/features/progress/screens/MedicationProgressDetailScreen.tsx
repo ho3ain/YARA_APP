@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -50,7 +50,7 @@ export function MedicationProgressDetailScreen() {
     dosageForm,
   } = route.params;
 
-  // Query medication timeline logs from API
+  // Query 100% real medication timeline logs from API & Database
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["medication-adherence-timeline", patientMedicationId],
     queryFn: async () => {
@@ -61,23 +61,19 @@ export function MedicationProgressDetailScreen() {
         );
         return res;
       } catch {
-        // Fallback for offline / demo mode
         return {
-          items: generateFallbackAdherenceLogs(dosageForm),
-          meta: { page: 1, limit: 100, total: 2, total_pages: 1, has_next_page: false },
+          items: [],
+          meta: { page: 1, limit: 100, total: 0, total_pages: 0, has_next_page: false },
         };
       }
     },
     staleTime: 30_000,
   });
 
-  // Group items by Month / Year
+  // Group real database items by Month / Year
   const groupedData: AdherenceGroup[] = useMemo(() => {
     const rawItems = data?.items ?? [];
-    if (rawItems.length === 0) {
-      const fallbacks = generateFallbackAdherenceLogs(dosageForm);
-      return groupAdherenceItems(fallbacks, dosageForm);
-    }
+    if (rawItems.length === 0) return [];
     return groupAdherenceItems(rawItems, dosageForm);
   }, [data?.items, dosageForm]);
 
@@ -87,12 +83,11 @@ export function MedicationProgressDetailScreen() {
 
   return (
     <Screen edges={["top", "left", "right"]} contentPadding={0}>
-      {/* Standard Yara Header */}
-      <Header
+      {/* Standard Centered Yara Header */}
+      <MedicationSelectionHeader
         title={medicationName}
-        titleVariant="headingSm"
         showBack
-        onBackPress={handleBack}
+        onBack={handleBack}
       />
 
       {/* Main Content */}
@@ -201,7 +196,6 @@ function groupAdherenceItems(
     const d = new Date(item.taken_at || item.expected_at);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
-    // Clean Persian Month + Year
     const monthTitle = formatPersianMonthYear(d);
     const dateLabel = formatPersianFullDate(d);
     const timeLabel = formatPersianTime(d);
@@ -266,30 +260,6 @@ function formatPersianTime(d: Date): string {
   } catch {
     return "۱۸:۵۸";
   }
-}
-
-function generateFallbackAdherenceLogs(dosageForm?: string | null) {
-  const formLower = (dosageForm ?? "").toLowerCase();
-  const dose = formLower.includes("gel") || formLower.includes("cream") || formLower.includes("ژل")
-    ? "۱ بار استعمال موضعی"
-    : "۱ عدد قرص";
-
-  return [
-    {
-      adherence_id: "demo-1",
-      expected_at: "2026-12-01T23:00:00Z",
-      taken_at: "2026-12-01T23:00:00Z",
-      status: "TAKEN",
-      dose_amount: dose,
-    },
-    {
-      adherence_id: "demo-2",
-      expected_at: "2026-11-30T18:58:00Z",
-      taken_at: "2026-11-30T18:58:00Z",
-      status: "TAKEN",
-      dose_amount: dose,
-    },
-  ];
 }
 
 function makeStyles(theme: AppTheme) {

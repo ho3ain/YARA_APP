@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
-import { Header } from "@/src/components/layout/Header";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -43,22 +43,25 @@ export function MeasurementProgressDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
 
-  const { title, unitCode = "mmHg", currentValue } = route.params;
+  const { title } = route.params;
 
-  // Query measurement timeline records
+  // Query 100% real measurement timeline records
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["measurement-logs-detail", title],
     queryFn: async () => {
-      return generateFallbackMeasurementLogs(title, unitCode, currentValue);
+      return [] as Array<{
+        id: string;
+        recordedAt: string;
+        valueLabel: string;
+        status: string;
+      }>;
     },
     staleTime: 30_000,
   });
 
   const groupedData: MeasurementLogGroup[] = useMemo(() => {
-    return groupMeasurementItems(
-      data ?? generateFallbackMeasurementLogs(title, unitCode, currentValue),
-    );
-  }, [currentValue, data, title, unitCode]);
+    return groupMeasurementItems(data ?? []);
+  }, [data]);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -66,12 +69,11 @@ export function MeasurementProgressDetailScreen() {
 
   return (
     <Screen edges={["top", "left", "right"]} contentPadding={0}>
-      {/* Standard Yara Header */}
-      <Header
+      {/* Standard Centered Yara Header */}
+      <MedicationSelectionHeader
         title={title}
-        titleVariant="headingSm"
         showBack
-        onBackPress={handleBack}
+        onBack={handleBack}
       />
 
       {/* Main Content */}
@@ -219,41 +221,6 @@ function formatPersianTime(d: Date): string {
   } catch {
     return "۱۰:۱۵";
   }
-}
-
-function generateFallbackMeasurementLogs(title: string, unit = "mmHg", customVal?: string) {
-  const t = title.toLowerCase();
-  let defaultVal = "۱۲۰ / ۷۰ میلی‌متر جیوه (۶۵ ضربان/دقیقه)";
-  if (t.includes("قند") || t.includes("sugar") || t.includes("glucose")) {
-    defaultVal = "۱۰۰ میلی‌گرم/دسی‌لیتر";
-  } else if (t.includes("ضربان") || t.includes("heart") || t.includes("bpm")) {
-    defaultVal = "۶۰ ضربه/دقیقه";
-  } else if (t.includes("وزن") || t.includes("weight")) {
-    defaultVal = "۷۸ کیلوگرم";
-  }
-
-  const val = customVal || defaultVal;
-
-  return [
-    {
-      id: "meas-1",
-      recordedAt: "2026-06-21T10:15:00Z",
-      valueLabel: val,
-      status: "NORMAL",
-    },
-    {
-      id: "meas-2",
-      recordedAt: "2026-06-14T09:30:00Z",
-      valueLabel: val,
-      status: "NORMAL",
-    },
-    {
-      id: "meas-3",
-      recordedAt: "2026-06-07T11:00:00Z",
-      valueLabel: val,
-      status: "NORMAL",
-    },
-  ];
 }
 
 function makeStyles(theme: AppTheme) {

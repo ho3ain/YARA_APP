@@ -27,10 +27,10 @@ type Props = {
 };
 
 /**
- * Standard Yara Screen Header:
+ * Standard Yara Screen Header with Transparent Background:
  * - Directly uses MedicationSelectionHeader for exact 1:1 visual match with Yara screens
  * - Clean icon-only share action on the right (no text, no pill background, no 3-dots)
- * - Profile selector sub-bar
+ * - Seamless transparent styling
  */
 export function ProgressScreenHeader({
   person,
@@ -109,7 +109,7 @@ export function ProgressScreenHeader({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      backgroundColor: theme.colors.background.surface,
+      backgroundColor: "transparent",
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
@@ -125,9 +125,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.sm,
-      backgroundColor: theme.colors.background.primary,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.border.secondary,
+      backgroundColor: "transparent",
     },
     profileLabelGroup: {
       flexDirection: "row-reverse",
