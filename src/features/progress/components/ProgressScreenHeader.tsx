@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { Header } from "@/src/components/layout/Header";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import type { ProgressPerson } from "@/src/lib/api/endpoints/progress";
@@ -27,9 +26,11 @@ type Props = {
 };
 
 /**
- * Progress Header matching Yara Design System:
- * - Uses standard Header component for title & back button + share action
- * - Profile selector row styled with Yara UI Kit tokens
+ * Standard Yara Screen Header matching MedicationSelectionHeader / Recipient Selection:
+ * - Physical Left: Back button (ChevronLeft)
+ * - Center: Title "گزارش پیشرفت و سلامت"
+ * - Physical Right: Icon-only Share button (Share2, no text, no background pill)
+ * - Profile Bar below: Person selector
  */
 export function ProgressScreenHeader({
   person,
@@ -49,34 +50,56 @@ export function ProgressScreenHeader({
   }, [person]);
 
   return (
-    <View style={styles.wrapper}>
-      {/* Standard Yara Header */}
-      <Header
-        title="گزارش پیشرفت و سلامت"
-        titleVariant="headingMd"
-        showBack={Boolean(onBack)}
-        onBackPress={onBack}
-        trailing={
+    <View style={styles.container}>
+      {/* Top Header Row matching MedicationSelectionHeader */}
+      <View style={styles.headerRow}>
+        {/* Left Side: Back Chevron */}
+        {onBack ? (
           <Pressable
-            onPress={onExport}
+            onPress={onBack}
             accessibilityRole="button"
-            accessibilityLabel="اشتراک‌گذاری و خروجی گزارش"
-            hitSlop={8}
-            style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+            accessibilityLabel="بازگشت"
+            hitSlop={12}
+            style={({ pressed }) => [styles.sideSlot, pressed && styles.pressed]}
           >
             <AppIcon
-              name="Share2"
-              size={theme.icons.sm}
-              color={theme.colors.action.primary}
+              name="ChevronLeft"
+              size={theme.icons.md}
+              color={theme.colors.text.primary}
             />
-            <AppText variant="labelMd" weight="bold" color="primary" style={styles.shareText}>
-              اشتراک‌گذاری
-            </AppText>
           </Pressable>
-        }
-      />
+        ) : (
+          <View style={styles.sideSlot} />
+        )}
 
-      {/* Select Profile Bar */}
+        {/* Center Title */}
+        <AppText
+          variant="headingSm"
+          weight="bold"
+          align="center"
+          accessibilityRole="header"
+          style={styles.title}
+        >
+          گزارش پیشرفت و سلامت
+        </AppText>
+
+        {/* Right Side: Clean Icon-only Share Button */}
+        <Pressable
+          onPress={onExport}
+          accessibilityRole="button"
+          accessibilityLabel="اشتراک‌گذاری گزارش"
+          hitSlop={12}
+          style={({ pressed }) => [styles.sideSlot, pressed && styles.pressed]}
+        >
+          <AppIcon
+            name="Share2"
+            size={theme.icons.md}
+            color={theme.colors.text.primary}
+          />
+        </Pressable>
+      </View>
+
+      {/* Select Profile Sub-Bar */}
       <View style={styles.profileBar}>
         <View style={styles.profileLabelGroup}>
           <AppIcon
@@ -111,22 +134,28 @@ export function ProgressScreenHeader({
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    wrapper: {
+    container: {
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
-    shareBtn: {
-      flexDirection: "row-reverse",
+    headerRow: {
+      direction: "ltr",
+      flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.sm,
-      borderRadius: theme.radius.pill,
-      backgroundColor: theme.colors.action.primarySoft,
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.md,
+      minHeight: theme.layout.header.height,
     },
-    shareText: {
-      color: theme.colors.action.primary,
+    sideSlot: {
+      width: theme.accessibility.touchTarget,
+      minHeight: theme.accessibility.touchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: {
+      flex: 1,
+      color: theme.colors.text.primary,
     },
     profileBar: {
       flexDirection: "row-reverse",

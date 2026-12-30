@@ -25,7 +25,7 @@ export interface MedicationWeeklyCardProps {
   appearanceColor?: string | null;
   displayMode?: "last_7_days" | "past_entries";
   days?: DayStatusPoint[];
-  lastEntryDate?: string; // e.g. "۳ آذر"
+  lastEntryDate?: string;
   lastEntryStatus?: "taken" | "missed" | "skipped" | "pending";
   onPress?: () => void;
   testID?: string;
@@ -54,7 +54,14 @@ export function MedicationWeeklyPerformanceCard({
     }
     const form = (dosageForm ?? "").toLowerCase();
     const n = name.toLowerCase();
-    if (form.includes("gel") || form.includes("cream") || form.includes("ointment") || n.includes("gel") || n.includes("cream") || n.includes("ژل")) {
+    if (
+      form.includes("gel") ||
+      form.includes("cream") ||
+      form.includes("ointment") ||
+      n.includes("gel") ||
+      n.includes("cream") ||
+      n.includes("ژل")
+    ) {
       return "Sparkles";
     }
     if (form.includes("drop") || n.includes("drop") || form.includes("eye") || form.includes("قطره")) {
@@ -71,6 +78,21 @@ export function MedicationWeeklyPerformanceCard({
 
   const hasDays = days.length > 0;
   const isSevenDaysView = displayMode === "last_7_days" && hasDays;
+
+  // Visual layout requirement:
+  // Today is on the FAR LEFT, 7 days ago is on the FAR RIGHT.
+  // With direction: 'ltr', array [Today, Day-1, Day-2, Day-3, Day-4, Day-5, Day-6]
+  // renders Today at index 0 (far left) and Day-6 at index 6 (far right).
+  const orderedDays = useMemo(() => {
+    if (!days.length) return [];
+    const todayIndex = days.findIndex((d) => d.isToday);
+    if (todayIndex !== -1) {
+      // If days array is [Day-6, Day-5, ..., Day-1, Today]
+      // Reversing gives [Today, Day-1, ..., Day-6] -> Today on Left, 7 days ago on Right
+      return [...days].reverse();
+    }
+    return days;
+  }, [days]);
 
   return (
     <Card style={styles.card} testID={testID}>
@@ -107,31 +129,26 @@ export function MedicationWeeklyPerformanceCard({
           />
         </View>
 
-        {/* Subtitle in Persian */}
-        <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          {isSevenDaysView ? "وضعیت ۷ روز اخیر" : "آخرین مصرف ثبت‌شده"}
-        </AppText>
-
-        {/* Bottom Section: 7-Day Matrix OR Past Entry Checkmark */}
+        {/* 7-Day Matrix with Today on FAR LEFT and 7 days ago on FAR RIGHT */}
         {isSevenDaysView ? (
           <View style={styles.daysContainer}>
             <View style={styles.daysRow}>
-              {days.map((item) => (
+              {orderedDays.map((item) => (
                 <View key={item.dayKey} style={styles.dayColumn}>
-                  {/* Day Label with Today Capsule */}
+                  {/* Day Label with Today Highlight */}
                   <View style={[styles.dayLabelBadge, item.isToday && styles.todayBadge]}>
                     <AppText
                       variant="captionSm"
                       weight={item.isToday ? "bold" : "medium"}
                       style={[styles.dayLabelText, item.isToday && styles.todayLabelText]}
                     >
-                      {item.dayLabel}
+                      {item.isToday ? "امروز" : item.dayLabel}
                     </AppText>
                   </View>
 
-                  {/* Status Indicator Dot / Checkmark */}
+                  {/* Prominent Large Status Indicator Circle */}
                   <View style={styles.dotContainer}>
-                    {renderDayStatusDot(item, theme, styles)}
+                    {renderLargeStatusIndicator(item, theme, styles)}
                   </View>
                 </View>
               ))}
@@ -153,7 +170,7 @@ export function MedicationWeeklyPerformanceCard({
             >
               <AppIcon
                 name={lastEntryStatus === "missed" ? "X" : "Check"}
-                size={theme.icons.sm}
+                size={theme.icons.md}
                 color="#FFFFFF"
               />
             </View>
@@ -164,32 +181,36 @@ export function MedicationWeeklyPerformanceCard({
   );
 }
 
-function renderDayStatusDot(item: DayStatusPoint, theme: AppTheme, styles: ReturnType<typeof makeStyles>) {
+function renderLargeStatusIndicator(
+  item: DayStatusPoint,
+  theme: AppTheme,
+  styles: ReturnType<typeof makeStyles>,
+) {
   if (item.status === "taken") {
     return (
-      <View style={[styles.statusDot, styles.dotTaken]}>
-        <AppIcon name="Check" size={10} color="#FFFFFF" />
+      <View style={[styles.statusCircle, styles.circleTaken]}>
+        <AppIcon name="Check" size={16} color="#FFFFFF" />
       </View>
     );
   }
 
   if (item.status === "missed") {
     return (
-      <View style={[styles.statusDot, styles.dotMissed]}>
-        <AppIcon name="X" size={10} color="#FFFFFF" />
+      <View style={[styles.statusCircle, styles.circleMissed]}>
+        <AppIcon name="X" size={16} color="#FFFFFF" />
       </View>
     );
   }
 
   if (item.isToday) {
     return (
-      <View style={[styles.statusDot, styles.dotTodayOuter]}>
-        <View style={styles.dotTodayInner} />
+      <View style={[styles.statusCircle, styles.circleToday]}>
+        <View style={styles.circleTodayInner} />
       </View>
     );
   }
 
-  return <View style={[styles.statusDot, styles.dotEmpty]} />;
+  return <View style={[styles.statusCircle, styles.circleEmpty]} />;
 }
 
 const ICONS_MAP: Record<string, IconName> = {
@@ -218,7 +239,7 @@ function makeStyles(theme: AppTheme) {
     },
     pressable: {
       padding: theme.spacing.lg,
-      gap: theme.spacing.sm,
+      gap: theme.spacing.md,
     },
     pressed: {
       opacity: theme.motion.pressed.opacity,
@@ -235,8 +256,8 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
     },
     iconWrap: {
-      width: 32,
-      height: 32,
+      width: 36,
+      height: 36,
       borderRadius: theme.radius.md,
       alignItems: "center",
       justifyContent: "center",
@@ -246,16 +267,12 @@ function makeStyles(theme: AppTheme) {
       textAlign: "right",
       color: theme.colors.text.primary,
     },
-    subtitle: {
-      textAlign: "right",
-      marginTop: -theme.spacing.xxs,
-      marginBottom: theme.spacing.xs,
-    },
     daysContainer: {
       marginTop: theme.spacing.xs,
     },
     daysRow: {
-      flexDirection: "row-reverse",
+      direction: "ltr",
+      flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
     },
@@ -265,58 +282,57 @@ function makeStyles(theme: AppTheme) {
       flex: 1,
     },
     dayLabelBadge: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 6,
       paddingVertical: 3,
       borderRadius: theme.radius.sm,
-      minWidth: 32,
+      minWidth: 28,
       alignItems: "center",
       justifyContent: "center",
     },
     todayBadge: {
       backgroundColor: theme.colors.action.primary,
-      borderRadius: theme.radius.sm,
+      paddingHorizontal: 8,
     },
     dayLabelText: {
       color: theme.colors.text.secondary,
+      fontSize: 12,
     },
     todayLabelText: {
       color: "#FFFFFF",
+      fontWeight: "bold",
     },
     dotContainer: {
-      height: 24,
+      height: 32,
       alignItems: "center",
       justifyContent: "center",
     },
-    statusDot: {
-      width: 14,
-      height: 14,
-      borderRadius: 7,
+    statusCircle: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
     },
-    dotEmpty: {
-      backgroundColor: theme.colors.border.secondary,
+    circleEmpty: {
+      borderWidth: 2,
+      borderColor: theme.colors.border.secondary,
+      backgroundColor: theme.colors.background.secondary,
     },
-    dotTaken: {
+    circleTaken: {
       backgroundColor: theme.colors.status.success,
     },
-    dotMissed: {
+    circleMissed: {
       backgroundColor: theme.colors.status.error,
     },
-    dotTodayOuter: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      borderWidth: 1.5,
+    circleToday: {
+      borderWidth: 2.5,
       borderColor: theme.colors.action.primary,
-      backgroundColor: "transparent",
-      alignItems: "center",
-      justifyContent: "center",
+      backgroundColor: theme.colors.action.primarySoft,
     },
-    dotTodayInner: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+    circleTodayInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
       backgroundColor: theme.colors.action.primary,
     },
     pastEntryContainer: {
@@ -330,9 +346,9 @@ function makeStyles(theme: AppTheme) {
       marginBottom: 2,
     },
     largeCheckBadge: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: theme.colors.status.success,
       alignItems: "center",
       justifyContent: "center",
