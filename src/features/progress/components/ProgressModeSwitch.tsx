@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import type { ProgressViewMode } from "@/src/lib/api/endpoints/progress";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -10,55 +9,41 @@ import type { AppTheme } from "@/src/theme/types";
 type Props = {
   mode: ProgressViewMode;
   onChange: (mode: ProgressViewMode) => void;
-  /** Shown while the saved layout is being written (disabled, not dead). */
   saving?: boolean;
 };
 
-const OPTIONS: { value: ProgressViewMode; label: string; icon: IconName }[] = [
-  { value: "list", label: "فهرست", icon: "List" },
-  { value: "charts", label: "نمودارها", icon: "ChartColumn" },
+const TABS: { value: ProgressViewMode; label: string }[] = [
+  { value: "charts", label: "CHARTS" },
+  { value: "list", label: "LIST" },
 ];
 
 /**
- * Per-tab List / Charts switch.
- *
- * The choice is the backend's `view_mode` (persisted per user+subject), so it is
- * reported upward rather than kept in local state; `saving` disables the
- * control without making it look unavailable.
+ * Top Segmented Tab Header: CHARTS | LIST matching Screenshot 1
  */
 export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
-      <View style={styles.segment} accessibilityRole="radiogroup">
-        {OPTIONS.map((option) => {
-          const selected = option.value === mode;
+    <View style={styles.container} accessibilityRole="tablist">
+      <View style={styles.tabsRow}>
+        {TABS.map((tab) => {
+          const selected = tab.value === mode;
           return (
             <Pressable
-              key={option.value}
-              onPress={() => !saving && onChange(option.value)}
-              accessibilityRole="radio"
-              accessibilityLabel={option.label}
+              key={tab.value}
+              onPress={() => !saving && onChange(tab.value)}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
               accessibilityState={{ selected, disabled: Boolean(saving) }}
-              style={({ pressed }) => [
-                styles.segmentItem,
-                selected && styles.segmentItemSelected,
-                pressed && styles.segmentItemPressed,
-              ]}
+              style={[styles.tabItem, selected && styles.tabItemSelected]}
             >
-              <AppIcon
-                name={option.icon}
-                size={theme.icons.sm}
-                color={selected ? theme.colors.action.primary : theme.colors.text.secondary}
-              />
               <AppText
-                variant="labelMd"
-                color={selected ? "primary" : "secondary"}
-                style={styles.segmentLabel}
+                variant="labelLg"
+                weight={selected ? "bold" : "medium"}
+                style={[styles.tabLabel, selected && styles.tabLabelSelected]}
               >
-                {option.label}
+                {tab.label}
               </AppText>
             </Pressable>
           );
@@ -71,32 +56,32 @@ export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      alignItems: "center",
-      marginVertical: theme.spacing.sm,
+      backgroundColor: theme.colors.background.primary,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
     },
-    segment: {
-      flexDirection: "row",
-      alignSelf: "center",
-      padding: 3,
-      borderRadius: theme.radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.border.primary,
-      backgroundColor: theme.colors.background.surface,
-      ...theme.shadows.sm,
-    },
-    segmentItem: {
+    tabsRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.lg,
-      paddingVertical: theme.spacing.sm + 2,
-      borderRadius: theme.radius.pill,
-      minHeight: 36,
+      justifyContent: "space-around",
     },
-    segmentItemSelected: {
-      backgroundColor: theme.colors.action.primarySoft,
+    tabItem: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: 2,
+      borderBottomColor: "transparent",
     },
-    segmentItemPressed: { opacity: theme.motion.pressed.opacity },
-    segmentLabel: { textAlign: "center" },
+    tabItemSelected: {
+      borderBottomColor: "#4A3B32", // Dark Espresso bottom indicator matching Screenshot 1
+    },
+    tabLabel: {
+      color: theme.colors.text.tertiary,
+      letterSpacing: 1,
+    },
+    tabLabelSelected: {
+      color: theme.colors.text.primary,
+    },
   });
 }

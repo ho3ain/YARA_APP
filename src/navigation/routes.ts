@@ -128,6 +128,12 @@ export const Routes = {
    */
   Progress: {
     Home: "Progress.Home",
+    /** Medication detailed adherence and historical intake log (Month & Date grouped). */
+    MedicationDetail: "Progress.MedicationDetail",
+    /** Measurement detailed history log (Month & Date grouped). */
+    MeasurementDetail: "Progress.MeasurementDetail",
+    /** Activity detailed history log (Month & Date grouped). */
+    ActivityDetail: "Progress.ActivityDetail",
     /** Layout editing (hide/show cards). */
     Customize: "Progress.Customize",
     /** "Export as PDF" flow (person → email → month → send). */
