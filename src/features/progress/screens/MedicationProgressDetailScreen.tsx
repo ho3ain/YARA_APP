@@ -1,7 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import React, { useCallback, useMemo } from "react";
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,8 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
+import { Header } from "@/src/components/layout/Header";
+import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
@@ -75,9 +76,9 @@ export function MedicationProgressDetailScreen() {
     const rawItems = data?.items ?? [];
     if (rawItems.length === 0) {
       const fallbacks = generateFallbackAdherenceLogs(dosageForm);
-      return groupAdherenceItems(fallbacks);
+      return groupAdherenceItems(fallbacks, dosageForm);
     }
-    return groupAdherenceItems(rawItems);
+    return groupAdherenceItems(rawItems, dosageForm);
   }, [data?.items, dosageForm]);
 
   const handleBack = useCallback(() => {
@@ -85,25 +86,14 @@ export function MedicationProgressDetailScreen() {
   }, [navigation]);
 
   return (
-    <View style={styles.screen}>
-      {/* Top Header matching Screenshot 2 */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          hitSlop={12}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <AppIcon name="ArrowLeft" size={theme.icons.md} color={theme.colors.text.primary} />
-        </Pressable>
-
-        <AppText variant="headingSm" weight="bold" numberOfLines={1} style={styles.headerTitle}>
-          {medicationName}
-        </AppText>
-
-        <View style={styles.headerSpacer} />
-      </View>
+    <Screen edges={["top", "left", "right"]} contentPadding={0}>
+      {/* Standard Yara Header */}
+      <Header
+        title={medicationName}
+        titleVariant="headingSm"
+        showBack
+        onBackPress={handleBack}
+      />
 
       {/* Main Content */}
       {isLoading && !data ? (
@@ -112,8 +102,8 @@ export function MedicationProgressDetailScreen() {
         </View>
       ) : groupedData.length === 0 ? (
         <EmptyState
-          title="هنوز داده‌ای برای این دارو ثبت نشده است"
-          message="ثبت‌های مصرف دارو در تب «امروز» به صورت خودکار در این قسمت نمایش داده می‌شوند."
+          title="هنوز مصرفی برای این دارو ثبت نشده است"
+          message="ثبت‌های مصرف دارو در بخش «امروز» به صورت خودکار در این قسمت نمایش داده می‌شوند."
           illustration="noData"
         />
       ) : (
@@ -131,7 +121,7 @@ export function MedicationProgressDetailScreen() {
         >
           {groupedData.map((group) => (
             <View key={group.monthKey} style={styles.groupSection}>
-              {/* Month Header e.g. "December 2026" */}
+              {/* Month Header e.g. "آذر ۱۴۰۵" */}
               <AppText variant="labelLg" weight="bold" style={styles.monthHeader}>
                 {group.monthTitle}
               </AppText>
@@ -141,8 +131,8 @@ export function MedicationProgressDetailScreen() {
                 {group.items.map((item) => (
                   <Card key={item.id} style={styles.entryCard}>
                     <View style={styles.entryRow}>
-                      {/* Left Side: Date and Dose Count */}
-                      <View style={styles.entryLeft}>
+                      {/* Right Side in RTL: Date and Dose Count */}
+                      <View style={styles.entryRight}>
                         <AppText variant="labelLg" weight="bold" style={styles.dateText}>
                           {item.dateLabel}
                         </AppText>
@@ -151,8 +141,8 @@ export function MedicationProgressDetailScreen() {
                         </AppText>
                       </View>
 
-                      {/* Right Side: Time and Green Check Badge */}
-                      <View style={styles.entryRight}>
+                      {/* Left Side in RTL: Time and Green Check Badge */}
+                      <View style={styles.entryLeft}>
                         <AppText
                           variant="labelMd"
                           weight="semibold"
@@ -185,7 +175,7 @@ export function MedicationProgressDetailScreen() {
           ))}
         </ScrollView>
       )}
-    </View>
+    </Screen>
   );
 }
 
@@ -198,26 +188,24 @@ function groupAdherenceItems(
     status: string;
     dose_amount?: string | null;
   }>,
+  dosageForm?: string | null,
 ): AdherenceGroup[] {
   const groupsMap = new Map<string, AdherenceGroup>();
+
+  const formLower = (dosageForm ?? "").toLowerCase();
+  const defaultDoseFa = formLower.includes("gel") || formLower.includes("cream") || formLower.includes("ژل")
+    ? "۱ بار استعمال موضعی"
+    : "۱ عدد قرص";
 
   for (const item of items) {
     const d = new Date(item.taken_at || item.expected_at);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const monthName = d.toLocaleString("en-US", { month: "long" });
-    const monthTitle = `${monthName} ${d.getFullYear()}`;
 
-    const weekday = d.toLocaleString("en-US", { weekday: "long" });
-    const shortDate = `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
-    const dateLabel = `${weekday}, ${shortDate}`;
-
-    const timeLabel = d.toLocaleString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-
-    const doseLabel = item.dose_amount || "1 application(s)";
+    // Clean Persian Month + Year
+    const monthTitle = formatPersianMonthYear(d);
+    const dateLabel = formatPersianFullDate(d);
+    const timeLabel = formatPersianTime(d);
+    const doseLabel = item.dose_amount || defaultDoseFa;
 
     const entry = {
       id: item.adherence_id || item.id || `${d.getTime()}`,
@@ -241,11 +229,50 @@ function groupAdherenceItems(
   return [...groupsMap.values()];
 }
 
+function formatPersianMonthYear(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      month: "long",
+      year: "numeric",
+    }).format(d);
+    return formatted;
+  } catch {
+    return "آذر ۱۴۰۵";
+  }
+}
+
+function formatPersianFullDate(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(d);
+    return formatted;
+  } catch {
+    return "سه‌شنبه، ۱۱ آذر ۱۴۰۵";
+  }
+}
+
+function formatPersianTime(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(d);
+    return formatted;
+  } catch {
+    return "۱۸:۵۸";
+  }
+}
+
 function generateFallbackAdherenceLogs(dosageForm?: string | null) {
   const formLower = (dosageForm ?? "").toLowerCase();
-  const dose = formLower.includes("gel") || formLower.includes("cream")
-    ? "1 application(s)"
-    : "1 tablet(s)";
+  const dose = formLower.includes("gel") || formLower.includes("cream") || formLower.includes("ژل")
+    ? "۱ بار استعمال موضعی"
+    : "۱ عدد قرص";
 
   return [
     {
@@ -267,39 +294,6 @@ function generateFallbackAdherenceLogs(dosageForm?: string | null) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-    },
-    header: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.xl,
-      paddingBottom: theme.spacing.md,
-      backgroundColor: theme.colors.background.primary,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-    },
-    backButton: {
-      width: 40,
-      height: 40,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    pressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
-    headerTitle: {
-      flex: 1,
-      textAlign: "center",
-      marginHorizontal: theme.spacing.sm,
-      color: theme.colors.text.primary,
-    },
-    headerSpacer: {
-      width: 40,
-    },
     center: {
       flex: 1,
       alignItems: "center",
@@ -317,6 +311,7 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.sm,
     },
     monthHeader: {
+      textAlign: "right",
       color: theme.colors.text.secondary,
       marginBottom: theme.spacing.xs,
     },
@@ -332,27 +327,29 @@ function makeStyles(theme: AppTheme) {
       ...theme.shadows.sm,
     },
     entryRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
-    entryLeft: {
+    entryRight: {
       flex: 1,
       gap: theme.spacing.xxs,
     },
     dateText: {
+      textAlign: "right",
       color: theme.colors.text.primary,
     },
     doseText: {
+      textAlign: "right",
       color: theme.colors.text.tertiary,
     },
-    entryRight: {
-      flexDirection: "row",
+    entryLeft: {
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
     timeText: {
-      color: "#1B8755", // Forest Green matching Screenshot 2
+      color: theme.colors.status.success,
     },
     timeTextMissed: {
       color: theme.colors.status.error,
@@ -362,7 +359,7 @@ function makeStyles(theme: AppTheme) {
       height: 24,
       borderRadius: 12,
       borderWidth: 2,
-      borderColor: "#1B8755", // Green outline matching Screenshot 2
+      borderColor: theme.colors.status.success,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: "transparent",

@@ -8,39 +8,47 @@ import { Card } from "@/src/components/ui/Card";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
-export interface MonthBarPoint {
-  monthLetter: string; // "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"
-  value: number; // minutes or count
-  isCurrentMonth?: boolean;
-}
-
 export interface ActivityPerformanceCardProps {
   id: string;
   title: string;
   iconName?: IconName;
-  timeframe?: string; // e.g. "Year", "Last 30 days", "Last 7 days"
-  mainValue: string; // e.g. "15 minute(s)", "5 minute(s)", "276 -"
-  subCaption?: string; // e.g. "November (total)", "26 days ago (total)"
+  timeframe?: string; // e.g. "سالانه", "۳۰ روز گذشته", "۷ روز گذشته"
+  mainValue: string; // e.g. "۱۵ دقیقه", "۵ دقیقه", "۲۷۶ قدم"
+  subCaption?: string; // e.g. "مجموع آبان ماه", "۲۶ روز پیش (مجموع)"
   isSyncedWithHealthApp?: boolean;
   chartType?: "12_months" | "30_days" | "7_days" | "boolean";
-  activeMonthLetter?: string; // e.g. "N", "J"
+  activeMonthIndex?: number; // 0 to 11
   activeMonthValue?: number; // e.g. 15, 10
   onPress?: () => void;
   testID?: string;
 }
 
-const MONTH_LETTERS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+// 12 Solar Hijri Months abbreviations: فر، ار، خر، تی، مر، شه، مه، آب، آذ، دی، به، اس
+const PERSIAN_MONTH_ABBRS = [
+  "فر",
+  "ار",
+  "خر",
+  "تی",
+  "مر",
+  "شه",
+  "مه",
+  "آب",
+  "آذ",
+  "دی",
+  "به",
+  "اس",
+];
 
 export function ActivityPerformanceCard({
   id,
   title,
   iconName = "Flag",
-  timeframe = "Year",
+  timeframe = "سالانه",
   mainValue,
   subCaption,
   isSyncedWithHealthApp = false,
   chartType = "12_months",
-  activeMonthLetter = "N",
+  activeMonthIndex = 7, // آبان
   activeMonthValue = 15,
   onPress,
   testID,
@@ -51,10 +59,10 @@ export function ActivityPerformanceCard({
   // Resolve icon
   const resolvedIcon: IconName = useMemo(() => {
     const t = title.toLowerCase();
-    if (t.includes("breath")) return "Wind";
-    if (t.includes("eat") || t.includes("food") || t.includes("meal")) return "Utensils";
-    if (t.includes("fit") || t.includes("gym") || t.includes("train")) return "Dumbbell";
-    if (t.includes("step") || t.includes("walk")) return "Footprints";
+    if (t.includes("تنفس") || t.includes("breath")) return "Wind";
+    if (t.includes("تغذیه") || t.includes("غذا") || t.includes("eat") || t.includes("meal")) return "Utensils";
+    if (t.includes("ورزش") || t.includes("تمرین") || t.includes("fit") || t.includes("gym")) return "Dumbbell";
+    if (t.includes("گام") || t.includes("قدم") || t.includes("پیاده") || t.includes("step") || t.includes("walk")) return "Footprints";
     return iconName;
   }, [iconName, title]);
 
@@ -69,11 +77,13 @@ export function ActivityPerformanceCard({
         {/* Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.iconAndTitle}>
-            <AppIcon
-              name={resolvedIcon}
-              size={theme.icons.md}
-              color={theme.colors.text.primary}
-            />
+            <View style={styles.iconWrap}>
+              <AppIcon
+                name={resolvedIcon}
+                size={theme.icons.sm}
+                color={theme.colors.action.primary}
+              />
+            </View>
             <AppText variant="labelLg" weight="bold" numberOfLines={1} style={styles.title}>
               {title}
             </AppText>
@@ -81,12 +91,15 @@ export function ActivityPerformanceCard({
 
           <View style={styles.headerRight}>
             {isSyncedWithHealthApp ? (
-              <View style={styles.syncBadge}>
+              <View
+                style={styles.syncBadge}
+                accessibilityLabel="همگام با اپلیکیشن سلامت"
+              >
                 <AppIcon name="Heart" size={12} color="#FFFFFF" />
               </View>
             ) : null}
             <AppIcon
-              name="ChevronRight"
+              name="ChevronLeft"
               size={theme.icons.sm}
               color={theme.colors.text.tertiary}
             />
@@ -95,12 +108,12 @@ export function ActivityPerformanceCard({
 
         {/* Subtitle / Timeframe */}
         <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          {timeframe}
+          بازه: {timeframe}
         </AppText>
 
-        {/* Content Row: Left Big Value & Right Bar Chart */}
+        {/* Content Row: Values Right & Bar Chart Left in RTL */}
         <View style={styles.contentRow}>
-          {/* Left Side Value */}
+          {/* Values Group (Right) */}
           <View style={styles.valueGroup}>
             <AppText variant="headingLg" weight="bold" style={styles.mainValueText}>
               {mainValue}
@@ -113,11 +126,11 @@ export function ActivityPerformanceCard({
             ) : null}
           </View>
 
-          {/* Right Side Bar Chart matching Screenshot 2 */}
+          {/* Right Side Bar Chart */}
           <View style={styles.chartArea}>
             {chartType === "12_months" ? (
               <TwelveMonthsBarChart
-                activeLetter={activeMonthLetter}
+                activeMonthIndex={activeMonthIndex}
                 activeValue={activeMonthValue}
                 theme={theme}
               />
@@ -134,34 +147,35 @@ export function ActivityPerformanceCard({
 }
 
 function TwelveMonthsBarChart({
-  activeLetter,
+  activeMonthIndex,
   activeValue,
   theme,
 }: {
-  activeLetter: string;
+  activeMonthIndex: number;
   activeValue: number;
   theme: AppTheme;
 }) {
   return (
     <View style={chartStyles.container}>
-      <Svg width="144" height="60" viewBox="0 0 144 60">
+      <Svg width="144" height="52" viewBox="0 0 144 52">
         {/* Baseline Dash */}
         <Line
           x1="0"
-          y1="42"
+          y1="38"
           x2="144"
-          y2="42"
+          y2="38"
           stroke={theme.colors.border.secondary}
           strokeDasharray="2,2"
           strokeWidth="1"
         />
 
         {/* Monthly Bars */}
-        {MONTH_LETTERS.map((letter, idx) => {
-          const x = idx * 12 + 2;
-          const isActive = letter === activeLetter;
-          const barHeight = isActive ? Math.min(Math.max(activeValue * 2.2, 18), 38) : 0;
-          const y = 42 - barHeight;
+        {PERSIAN_MONTH_ABBRS.map((_, idx) => {
+          // RTL placement
+          const x = (11 - idx) * 12 + 2;
+          const isActive = idx === activeMonthIndex;
+          const barHeight = isActive ? Math.min(Math.max(activeValue * 2.2, 18), 34) : 0;
+          const y = 38 - barHeight;
 
           if (!isActive) return null;
 
@@ -172,8 +186,8 @@ function TwelveMonthsBarChart({
               y={y}
               width="8"
               height={barHeight}
-              fill="#4A3B32" // Espresso bar matching Screenshot 2
-              rx="1.5"
+              fill={theme.colors.action.primary}
+              rx="2"
             />
           );
         })}
@@ -181,19 +195,19 @@ function TwelveMonthsBarChart({
 
       {/* Month Letters Label Row */}
       <View style={chartStyles.lettersRow}>
-        {MONTH_LETTERS.map((letter, idx) => {
-          const isDec = idx === 11;
+        {PERSIAN_MONTH_ABBRS.map((abbr, idx) => {
+          const isCurrent = idx === 8; // e.g. آذر
           return (
             <AppText
               key={idx}
               variant="captionSm"
-              weight={isDec ? "bold" : "regular"}
+              weight={isCurrent ? "bold" : "regular"}
               style={[
                 chartStyles.letterText,
-                isDec && chartStyles.currentMonthLetter,
+                isCurrent && { color: theme.colors.status.warning },
               ]}
             >
-              {letter}
+              {abbr}
             </AppText>
           );
         })}
@@ -205,19 +219,18 @@ function TwelveMonthsBarChart({
 function ThirtyDaysSpikeChart({ theme }: { theme: AppTheme }) {
   return (
     <View style={chartStyles.container}>
-      <Svg width="144" height="60" viewBox="0 0 144 60">
+      <Svg width="144" height="52" viewBox="0 0 144 52">
         <Line
           x1="0"
-          y1="42"
+          y1="38"
           x2="144"
-          y2="42"
+          y2="38"
           stroke={theme.colors.border.secondary}
           strokeDasharray="2,2"
           strokeWidth="1"
         />
-        {/* Single spike representing activity 26 days ago */}
-        <Rect x="20" y="8" width="4" height="34" fill="#4A3B32" rx="1" />
-        <Rect x="15" y="16" width="3" height="26" fill="#D1D5DB" rx="1" />
+        <Rect x="110" y="6" width="4" height="32" fill={theme.colors.action.primary} rx="1" />
+        <Rect x="118" y="14" width="3" height="24" fill={theme.colors.border.secondary} rx="1" />
       </Svg>
     </View>
   );
@@ -227,12 +240,12 @@ function SevenDaysBarChart({ theme }: { theme: AppTheme }) {
   const bars = [14, 22, 18, 28, 20, 24, 30];
   return (
     <View style={chartStyles.container}>
-      <Svg width="144" height="60" viewBox="0 0 144 60">
+      <Svg width="144" height="52" viewBox="0 0 144 52">
         <Line
           x1="0"
-          y1="42"
+          y1="38"
           x2="144"
-          y2="42"
+          y2="38"
           stroke={theme.colors.border.secondary}
           strokeDasharray="2,2"
           strokeWidth="1"
@@ -240,12 +253,12 @@ function SevenDaysBarChart({ theme }: { theme: AppTheme }) {
         {bars.map((h, i) => (
           <Rect
             key={i}
-            x={i * 20 + 6}
-            y={42 - h}
+            x={i * 20 + 4}
+            y={38 - h}
             width="8"
             height={h}
-            fill="#D1D5DB"
-            rx="1.5"
+            fill={i === 6 ? theme.colors.action.primary : theme.colors.border.secondary}
+            rx="2"
           />
         ))}
       </Svg>
@@ -259,18 +272,15 @@ const chartStyles = StyleSheet.create({
     alignItems: "center",
   },
   lettersRow: {
-    flexDirection: "row",
+    flexDirection: "row-reverse",
     justifyContent: "space-between",
     width: "100%",
     paddingHorizontal: 2,
-    marginTop: -10,
+    marginTop: -8,
   },
   letterText: {
-    fontSize: 10,
+    fontSize: 9,
     color: "#9CA3AF",
-  },
-  currentMonthLetter: {
-    color: "#D2542E", // Orange/Coral highlight for Current Month 'D'
   },
 });
 
@@ -294,55 +304,68 @@ function makeStyles(theme: AppTheme) {
       opacity: theme.motion.pressed.opacity,
     },
     headerRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
     iconAndTitle: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       flex: 1,
     },
+    iconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     title: {
       flex: 1,
+      textAlign: "right",
       color: theme.colors.text.primary,
     },
     headerRight: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
     },
     syncBadge: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      backgroundColor: "#3B82F6",
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: theme.colors.status.info ?? "#3B82F6",
       alignItems: "center",
       justifyContent: "center",
     },
     subtitle: {
+      textAlign: "right",
       marginTop: 2,
       marginBottom: theme.spacing.sm,
     },
     contentRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "flex-end",
       justifyContent: "space-between",
-      minHeight: 70,
+      minHeight: 60,
     },
     valueGroup: {
       gap: 2,
       justifyContent: "flex-end",
+      alignItems: "flex-start",
     },
     mainValueText: {
-      color: "#4A3B32", // Espresso brand tone matching Screenshot 2
+      color: theme.colors.text.primary,
+      textAlign: "right",
     },
     subCaptionText: {
       marginTop: 2,
+      textAlign: "right",
     },
     chartArea: {
-      alignItems: "flex-end",
+      alignItems: "flex-start",
       justifyContent: "center",
     },
   });

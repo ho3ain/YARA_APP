@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, Line, Polyline } from "react-native-svg";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -9,22 +9,21 @@ import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 
 export interface MeasurementTrendPoint {
-  x: number; // 0 to 100 percentage across timeline
-  y: number; // 0 to 100 percentage height (inverted in SVG)
+  x: number;
+  y: number;
 }
 
 export interface MeasurementCardValue {
-  label: string; // e.g. "120 sys", "70 dia", "65 bpm"
-  isPrimary?: boolean;
+  label: string; // e.g. "۱۲۰ سیستولیک", "۷۰ دیاستولیک"
 }
 
 export interface MeasurementPerformanceCardProps {
   id: string;
   title: string;
   iconName?: IconName;
-  timeframe?: string; // e.g. "Year", "Last 30 days"
+  timeframe?: string; // e.g. "سالانه", "ماهانه", "هفتگی"
   values: MeasurementCardValue[];
-  dateLabel?: string; // e.g. "6/21/26"
+  dateLabel: string; // e.g. "۳۱ خرداد ۱۴۰۵"
   isSyncedWithHealthApp?: boolean;
   trendPoints?: MeasurementTrendPoint[];
   onPress?: () => void;
@@ -35,8 +34,8 @@ export function MeasurementPerformanceCard({
   id,
   title,
   iconName = "Activity",
-  timeframe = "Year",
-  values,
+  timeframe = "سالانه",
+  values = [],
   dateLabel,
   isSyncedWithHealthApp = false,
   trendPoints = [],
@@ -46,13 +45,17 @@ export function MeasurementPerformanceCard({
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
-  // Generate SVG polyline string if points provided
-  const pointsString = useMemo(() => {
-    if (trendPoints.length < 2) return "";
-    return trendPoints
-      .map((p) => `${p.x * 1.2},${100 - p.y * 0.8}`)
-      .join(" ");
-  }, [trendPoints]);
+  // Resolve icon
+  const resolvedIcon: IconName = useMemo(() => {
+    const t = title.toLowerCase();
+    if (t.includes("فشار") || t.includes("blood pressure") || t.includes("pressure")) return "Activity";
+    if (t.includes("قند") || t.includes("sugar") || t.includes("glucose")) return "Droplet";
+    if (t.includes("ضربان") || t.includes("heart") || t.includes("pulse")) return "Heart";
+    if (t.includes("وزن") || t.includes("weight") || t.includes("bmi")) return "Scale";
+    if (t.includes("اکسیژن") || t.includes("oxygen") || t.includes("spo2")) return "Wind";
+    if (t.includes("دما") || t.includes("تب") || t.includes("temperature")) return "Thermometer";
+    return iconName;
+  }, [iconName, title]);
 
   return (
     <Card style={styles.card} testID={testID}>
@@ -65,11 +68,13 @@ export function MeasurementPerformanceCard({
         {/* Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.iconAndTitle}>
-            <AppIcon
-              name={iconName}
-              size={theme.icons.md}
-              color={theme.colors.text.primary}
-            />
+            <View style={styles.iconWrap}>
+              <AppIcon
+                name={resolvedIcon}
+                size={theme.icons.sm}
+                color={theme.colors.action.primary}
+              />
+            </View>
             <AppText variant="labelLg" weight="bold" numberOfLines={1} style={styles.title}>
               {title}
             </AppText>
@@ -77,31 +82,34 @@ export function MeasurementPerformanceCard({
 
           <View style={styles.headerRight}>
             {isSyncedWithHealthApp ? (
-              <View style={styles.syncBadge}>
+              <View
+                style={styles.syncBadge}
+                accessibilityLabel="همگام با اپلیکیشن سلامت"
+              >
                 <AppIcon name="Heart" size={12} color="#FFFFFF" />
               </View>
             ) : null}
             <AppIcon
-              name="ChevronRight"
+              name="ChevronLeft"
               size={theme.icons.sm}
               color={theme.colors.text.tertiary}
             />
           </View>
         </View>
 
-        {/* Subtitle / Timeframe */}
+        {/* Subtitle / Timeframe in Persian */}
         <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          {timeframe}
+          بازه: {timeframe}
         </AppText>
 
-        {/* Content Row: Left Values & Right Trend Chart */}
+        {/* Content Row: Left Trendline Chart & Right Value */}
         <View style={styles.contentRow}>
-          {/* Left Values List */}
-          <View style={styles.valuesList}>
-            {values.map((v, idx) => (
+          {/* Values Column (Right side in RTL) */}
+          <View style={styles.valuesGroup}>
+            {values.map((v, index) => (
               <AppText
-                key={idx}
-                variant={v.isPrimary !== false ? "headingMd" : "bodyMd"}
+                key={index}
+                variant={index === 0 ? "headingLg" : "labelLg"}
                 weight="bold"
                 style={styles.valueText}
               >
@@ -110,63 +118,94 @@ export function MeasurementPerformanceCard({
             ))}
 
             {dateLabel ? (
-              <AppText variant="captionSm" color="tertiary" style={styles.dateLabel}>
+              <AppText variant="captionSm" color="tertiary" style={styles.dateText}>
                 {dateLabel}
               </AppText>
             ) : null}
           </View>
 
-          {/* Right Trend Chart / Dots matching Screenshot 1 */}
-          <View style={styles.chartContainer}>
-            <Svg width="120" height="90" viewBox="0 0 120 90">
-              {/* Optional Subtle Grid Line */}
-              <Line
-                x1="0"
-                y1="80"
-                x2="120"
-                y2="80"
-                stroke={theme.colors.border.secondary}
-                strokeDasharray="3,3"
-                strokeWidth="1"
-              />
-
-              {/* Connecting Line if points exist */}
-              {pointsString ? (
-                <Polyline
-                  points={pointsString}
-                  fill="none"
-                  stroke="#4A3B32"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ) : null}
-
-              {/* Trend Dots */}
-              {trendPoints.length > 0 ? (
-                trendPoints.map((p, idx) => (
-                  <Circle
-                    key={idx}
-                    cx={p.x * 1.1 + 5}
-                    cy={80 - p.y * 0.7}
-                    r="4"
-                    fill="#4A3B32"
-                  />
-                ))
-              ) : (
-                <>
-                  <Circle cx="85" cy="28" r="3.5" fill="#4A3B32" />
-                  <Circle cx="85" cy="48" r="3.5" fill="#4A3B32" />
-                  <Circle cx="85" cy="74" r="3.5" fill="#4A3B32" />
-                </>
-              )}
-            </Svg>
+          {/* Trendline Chart Area (Left side in RTL) */}
+          <View style={styles.chartArea}>
+            <MeasurementMiniTrendChart points={trendPoints} theme={theme} />
           </View>
         </View>
       </Pressable>
     </Card>
   );
 }
+
+function MeasurementMiniTrendChart({
+  points,
+  theme,
+}: {
+  points: MeasurementTrendPoint[];
+  theme: AppTheme;
+}) {
+  const chartPoints = useMemo(() => {
+    if (points && points.length > 0) return points;
+    return [
+      { x: 15, y: 35 },
+      { x: 50, y: 22 },
+      { x: 85, y: 12 },
+    ];
+  }, [points]);
+
+  const pathD = useMemo(() => {
+    if (chartPoints.length < 2) return "";
+    return chartPoints.reduce((acc, pt, i) => {
+      return i === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
+    }, "");
+  }, [chartPoints]);
+
+  return (
+    <View style={chartStyles.container}>
+      <Svg width="120" height="50" viewBox="0 0 100 50">
+        {/* Baseline Dash */}
+        <Line
+          x1="0"
+          y1="46"
+          x2="100"
+          y2="46"
+          stroke={theme.colors.border.secondary}
+          strokeDasharray="2,2"
+          strokeWidth="1"
+        />
+
+        {/* Connected Trend Line */}
+        {pathD ? (
+          <Path
+            d={pathD}
+            fill="none"
+            stroke={theme.colors.action.primary}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+
+        {/* Trend Dots */}
+        {chartPoints.map((pt, idx) => (
+          <Circle
+            key={idx}
+            cx={pt.x}
+            cy={pt.y}
+            r="3.5"
+            fill={theme.colors.action.primary}
+          />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+const chartStyles = StyleSheet.create({
+  container: {
+    width: 120,
+    height: 50,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
@@ -188,57 +227,68 @@ function makeStyles(theme: AppTheme) {
       opacity: theme.motion.pressed.opacity,
     },
     headerRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
     iconAndTitle: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       flex: 1,
     },
+    iconWrap: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.action.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     title: {
       flex: 1,
+      textAlign: "right",
       color: theme.colors.text.primary,
     },
     headerRight: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
     },
     syncBadge: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      backgroundColor: "#3B82F6", // Blue Health sync badge
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: theme.colors.status.info ?? "#3B82F6",
       alignItems: "center",
       justifyContent: "center",
     },
     subtitle: {
+      textAlign: "right",
       marginTop: 2,
       marginBottom: theme.spacing.sm,
     },
     contentRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "flex-end",
       justifyContent: "space-between",
-      minHeight: 80,
+      minHeight: 60,
     },
-    valuesList: {
+    valuesGroup: {
       gap: 2,
       justifyContent: "flex-end",
+      alignItems: "flex-start",
     },
     valueText: {
-      color: "#4A3B32", // Espresso brand tone matching Screenshot 1
+      color: theme.colors.text.primary,
+      textAlign: "right",
     },
-    dateLabel: {
-      marginTop: 4,
+    dateText: {
+      marginTop: 2,
+      textAlign: "right",
     },
-    chartContainer: {
-      width: 120,
-      height: 90,
-      alignItems: "center",
+    chartArea: {
+      alignItems: "flex-start",
       justifyContent: "center",
     },
   });

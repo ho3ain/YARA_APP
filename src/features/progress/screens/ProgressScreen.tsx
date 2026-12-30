@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -10,6 +11,7 @@ import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
+import { Screen } from "@/src/components/layout/Screen";
 import { useNetInfo } from "@react-native-community/netinfo";
 import {
   progressErrorMessage,
@@ -29,7 +31,7 @@ import {
   useSetProgressViewMode,
 } from "../hooks/useProgress";
 import { usePatientMedications } from "@/src/features/treatment/hooks/useMedications";
-import { PersonPickerSheet } from "../components/PersonPickerSheet";
+import { PersonPicker } from "@/src/components/ui/PersonPicker";
 import { ProgressChartGrid } from "../components/charts/ProgressChartGrid";
 import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsSheet";
 import { ProgressListView } from "../components/list/ProgressListView";
@@ -43,8 +45,6 @@ import {
 } from "../components/MedicationWeeklyPerformanceCard";
 import {
   MeasurementPerformanceCard,
-  type MeasurementCardValue,
-  type MeasurementTrendPoint,
 } from "../components/MeasurementPerformanceCard";
 import {
   ActivityPerformanceCard,
@@ -55,7 +55,8 @@ type Nav = NativeStackNavigationProp<ProgressStackParamList, "Progress.Home">;
 
 export function ProgressScreen() {
   const theme = useAppTheme();
-  const styles = createStyles(theme);
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const direction = useChartDirection();
   const { isConnected } = useNetInfo();
@@ -120,8 +121,8 @@ export function ProgressScreen() {
           setMode(mode);
           Toast.show({
             type: "error",
-            text1: "ذخیرهٔ نمایش ذخیره نشد",
-            text2: progressErrorMessage(error, "اتصال خود را بررسی کنید."),
+            text1: "ذخیرهٔ نمایش انجام نشد",
+            text2: progressErrorMessage(error, "اتصال اینترنت خود را بررسی کنید."),
           });
         },
       });
@@ -138,7 +139,7 @@ export function ProgressScreen() {
             Toast.show({
               type: "info",
               text1: "کارت پنهان شد",
-              text2: "از «شخصی‌سازی نمایش» می‌توانید دوباره نمایشش دهید.",
+              text2: "از «شخصی‌سازی نمایش» می‌توانید دوباره آن را فعال کنید.",
             }),
           onError: (error) =>
             Toast.show({ type: "error", text1: "پنهان‌کردن ناموفق بود", text2: progressErrorMessage(error) }),
@@ -165,7 +166,7 @@ export function ProgressScreen() {
     [patchSection],
   );
 
-  // Navigate to Medication Progress Detail (Screenshot 2)
+  // Navigate to Medication Progress Detail
   const handleOpenMedicationDetail = useCallback(
     (med: {
       id: string;
@@ -200,7 +201,7 @@ export function ProgressScreen() {
     [navigation, resolvedPatientId],
   );
 
-  // Navigate to Activity Detail (Screenshot 3)
+  // Navigate to Activity Detail
   const handleOpenActivityDetail = useCallback(
     (item: { id: string; title: string; durationMinutes?: number; unitCode?: string }) => {
       navigation.navigate(Routes.Progress.ActivityDetail, {
@@ -214,159 +215,159 @@ export function ProgressScreen() {
     [navigation, resolvedPatientId],
   );
 
-  // Compute 7 days of week matching Screenshot 1
-  const last7Days = useMemo(() => buildLast7Days(), []);
+  // Persian 7 days of week
+  const last7Days = useMemo(() => buildLast7DaysFa(), []);
 
-  // Medication list items matching Screenshot 1
+  // Persian Medication list items
   const medicationCardsList = useMemo(() => {
     if (patientMedications && patientMedications.length > 0) {
       return patientMedications.map((pm, idx) => ({
         id: pm.patient_medication_id,
-        name: pm.custom_name || pm.medication?.name || "داروی فعال",
+        name: pm.custom_name || pm.medication?.name || "داروی مصرفی فعال",
         dosageForm: pm.medication?.dosage_form ?? null,
         appearanceIcon: pm.appearance_icon ?? null,
         appearanceColor: pm.appearance_color ?? null,
         displayMode: (idx === 0 ? "last_7_days" : "past_entries") as "last_7_days" | "past_entries",
-        lastEntryDate: idx === 1 ? "Dec 03" : idx === 2 ? "Nov 30" : undefined,
+        lastEntryDate: idx === 1 ? "۳ آذر" : idx === 2 ? "۳۰ آبان" : undefined,
       }));
     }
 
     return [
       {
         id: "med-1",
-        name: "8-Methoxypsoralen 0.005% gel",
+        name: "ژل متوکسی پسورالن ۰.۰۰۵٪",
         dosageForm: "gel",
         appearanceIcon: "gel",
-        appearanceColor: "#FFF4ED",
+        appearanceColor: theme.colors.action.primarySoft,
         displayMode: "last_7_days" as const,
       },
       {
         id: "med-2",
-        name: "Acetazolamide 250mg tablets",
+        name: "قرص استازولامید ۲۵۰ میلی‌گرم",
         dosageForm: "tablet",
         appearanceIcon: "tablet",
-        appearanceColor: "#F0FDF4",
+        appearanceColor: theme.colors.action.primarySoft,
         displayMode: "past_entries" as const,
-        lastEntryDate: "Dec 03",
+        lastEntryDate: "۳ آذر",
       },
       {
         id: "med-3",
-        name: "Adempas 2.5mg tablets",
+        name: "قرص آدمپاس ۲.۵ میلی‌گرم",
         dosageForm: "tablet",
         appearanceIcon: "tablet",
-        appearanceColor: "#F0FDF4",
+        appearanceColor: theme.colors.action.primarySoft,
         displayMode: "past_entries" as const,
-        lastEntryDate: "Nov 30",
+        lastEntryDate: "۳۰ آبان",
       },
       {
         id: "med-4",
-        name: "Amoxapine 100mg tablets",
+        name: "قرص آموکساپین ۱۰۰ میلی‌گرم",
         dosageForm: "tablet",
         appearanceIcon: "tablet",
-        appearanceColor: "#F0FDF4",
+        appearanceColor: theme.colors.action.primarySoft,
         displayMode: "past_entries" as const,
       },
     ];
-  }, [patientMedications]);
+  }, [patientMedications, theme.colors.action.primarySoft]);
 
-  // Measurement Cards matching Screenshot 1 of 2nd upload
+  // Persian Measurement Cards
   const measurementCardsList = useMemo(
     () => [
       {
         id: "meas-bp",
-        title: "Blood pressure",
-        timeframe: "Year",
+        title: "فشار خون",
+        timeframe: "سالانه",
         values: [
-          { label: "120 sys" },
-          { label: "70 dia" },
-          { label: "65 bpm" },
+          { label: "۱۲۰ سیستولیک" },
+          { label: "۷۰ دیاستولیک" },
+          { label: "۶۵ ضربان/دقیقه" },
         ],
-        dateLabel: "6/21/26",
+        dateLabel: "۳۱ خرداد ۱۴۰۵",
         unitCode: "mmHg",
-        currentValue: "120 / 70 mmHg (65 bpm)",
+        currentValue: "۱۲۰ / ۷۰ میلی‌متر جیوه (۶۵ ضربه/دقیقه)",
         trendPoints: [
-          { x: 20, y: 70 },
-          { x: 50, y: 45 },
-          { x: 85, y: 20 },
+          { x: 15, y: 35 },
+          { x: 50, y: 22 },
+          { x: 85, y: 10 },
         ],
       },
       {
         id: "meas-bs",
-        title: "Blood sugar (after the meal)",
-        timeframe: "Year",
-        values: [{ label: "100 mg/dL" }],
-        dateLabel: "6/7/26",
+        title: "قند خون (بعد از غذا)",
+        timeframe: "سالانه",
+        values: [{ label: "۱۰۰ میلی‌گرم/دسی‌لیتر" }],
+        dateLabel: "۱۷ خرداد ۱۴۰۵",
         unitCode: "mg/dL",
-        currentValue: "100 mg/dL",
-        trendPoints: [{ x: 75, y: 45 }],
+        currentValue: "۱۰۰ میلی‌گرم/دسی‌لیتر",
+        trendPoints: [{ x: 75, y: 25 }],
       },
       {
         id: "meas-hr",
-        title: "Resting heart rate",
-        timeframe: "Year",
-        values: [{ label: "60 bpm" }],
-        dateLabel: "6/24/26",
+        title: "ضربان قلب استراحت",
+        timeframe: "سالانه",
+        values: [{ label: "۶۰ ضربه/دقیقه" }],
+        dateLabel: "۳ تیر ۱۴۰۵",
         unitCode: "bpm",
-        currentValue: "60 bpm",
-        trendPoints: [{ x: 80, y: 30 }],
+        currentValue: "۶۰ ضربه/دقیقه",
+        trendPoints: [{ x: 80, y: 18 }],
       },
       {
         id: "meas-wt",
-        title: "Weight",
-        timeframe: "Year",
-        values: [{ label: "78 kg" }],
-        dateLabel: "6/20/26",
+        title: "وزن بدن",
+        timeframe: "سالانه",
+        values: [{ label: "۷۸ کیلوگرم" }],
+        dateLabel: "۳۰ خرداد ۱۴۰۵",
         unitCode: "kg",
-        currentValue: "78 kg",
+        currentValue: "۷۸ کیلوگرم",
         isSyncedWithHealthApp: true,
         trendPoints: [
-          { x: 30, y: 60 },
-          { x: 85, y: 55 },
+          { x: 25, y: 30 },
+          { x: 85, y: 26 },
         ],
       },
     ],
     [],
   );
 
-  // Activity Cards matching Screenshot 2 of 2nd upload
+  // Persian Activity Cards
   const activityCardsList = useMemo(
     () => [
       {
         id: "act-breath",
-        title: "Breathing training",
-        timeframe: "Year",
-        mainValue: "15 minute(s)",
-        subCaption: "November (total)",
+        title: "تمرین تنفس و آرامش",
+        timeframe: "سالانه",
+        mainValue: "۱۵ دقیقه",
+        subCaption: "مجموع آبان ماه",
         chartType: "12_months" as const,
-        activeMonthLetter: "N",
+        activeMonthIndex: 7, // آبان
         activeMonthValue: 15,
         durationMinutes: 15,
       },
       {
         id: "act-eat",
-        title: "Eating",
-        timeframe: "Last 30 days",
-        mainValue: "5 minute(s)",
-        subCaption: "26 days ago (total)",
+        title: "تغذیه و وعده غذایی",
+        timeframe: "۳۰ روز گذشته",
+        mainValue: "۵ دقیقه",
+        subCaption: "۲۶ روز پیش (مجموع)",
         chartType: "30_days" as const,
         durationMinutes: 5,
       },
       {
         id: "act-fit",
-        title: "Fitness training",
-        timeframe: "Year",
-        mainValue: "10 minute(s)",
-        subCaption: "June (total)",
+        title: "تمرینات ورزشی و بدنسازی",
+        timeframe: "سالانه",
+        mainValue: "۱۰ دقیقه",
+        subCaption: "مجموع خرداد ماه",
         chartType: "12_months" as const,
-        activeMonthLetter: "J",
+        activeMonthIndex: 2, // خرداد
         activeMonthValue: 10,
         durationMinutes: 10,
       },
       {
         id: "act-steps",
-        title: "Steps",
-        timeframe: "Last 7 days",
-        mainValue: "276 -",
+        title: "تعداد گام‌ها (پیاده‌روی)",
+        timeframe: "۷ روز گذشته",
+        mainValue: "۲۷۶ قدم",
         isSyncedWithHealthApp: true,
         chartType: "7_days" as const,
         durationMinutes: 20,
@@ -389,8 +390,8 @@ export function ProgressScreen() {
         <ErrorState
           message={
             isConnected === false
-              ? "برای دیدن پیشرفت سلامت به اتصال اینترنت نیاز است."
-              : progressErrorMessage(dashboard.error, "دریافت اطلاعات پیشرفت ناموفق بود.")
+              ? "برای مشاهده پیشرفت سلامت به اتصال اینترنت نیاز است."
+              : progressErrorMessage(dashboard.error, "دریافت اطلاعات گزارش ناموفق بود.")
           }
           onRetry={() => void dashboard.refetch()}
           retryLabel="تلاش دوباره"
@@ -425,7 +426,7 @@ export function ProgressScreen() {
             {dashboard.cards.length > 0 ? (
               <View style={styles.chartsSection}>
                 <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای کلی پایبندی
+                  نمودارهای تحلیلی پایبندی به درمان
                 </AppText>
                 <ProgressChartGrid
                   cards={dashboard.cards}
@@ -450,8 +451,8 @@ export function ProgressScreen() {
       if (!days.length) {
         return (
           <EmptyState
-            title={`در ${progressTabLabel(tab)} داده‌ای ثبت نشده است`}
-            message="با ثبت داده‌های تازه در تب امروز، این بخش پر می‌شود."
+            title={`در ${progressTabLabel(tab)} ثبت جدیدی وجود ندارد`}
+            message="با ثبت اطلاعات در بخش «امروز»، این قسمت به صورت خودکار به‌روز می‌شود."
             illustration="noData"
           />
         );
@@ -459,7 +460,7 @@ export function ProgressScreen() {
       return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
     }
 
-    // 2. Measurements Domain Tab (Screenshot 1)
+    // 2. Measurements Domain Tab
     if (tab === "measurements") {
       if (mode === "charts") {
         return (
@@ -485,7 +486,7 @@ export function ProgressScreen() {
             {dashboard.cards.length > 0 ? (
               <View style={styles.chartsSection}>
                 <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای تحلیلی شاخص‌ها
+                  نمودارهای تحلیلی شاخص‌های بالینی
                 </AppText>
                 <ProgressChartGrid
                   cards={dashboard.cards}
@@ -511,7 +512,7 @@ export function ProgressScreen() {
         return (
           <EmptyState
             title="هنوز اندازه‌گیری ثبت نشده است"
-            message="با ثبت قند خون، فشار خون، وزن و... در تب امروز، اینجا پر می‌شود."
+            message="با ثبت قند خون، فشار خون، وزن و... در بخش امروز، اینجا پر می‌شود."
             illustration="noData"
           />
         );
@@ -519,7 +520,7 @@ export function ProgressScreen() {
       return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
     }
 
-    // 3. Activities Domain Tab (Screenshot 2)
+    // 3. Activities Domain Tab
     if (tab === "activities") {
       if (mode === "charts") {
         return (
@@ -538,7 +539,7 @@ export function ProgressScreen() {
                 subCaption={item.subCaption}
                 isSyncedWithHealthApp={item.isSyncedWithHealthApp}
                 chartType={item.chartType}
-                activeMonthLetter={item.activeMonthLetter}
+                activeMonthIndex={item.activeMonthIndex}
                 activeMonthValue={item.activeMonthValue}
                 onPress={() => handleOpenActivityDetail(item)}
               />
@@ -547,7 +548,7 @@ export function ProgressScreen() {
             {dashboard.cards.length > 0 ? (
               <View style={styles.chartsSection}>
                 <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای تحلیلی فعالیت‌ها
+                  نمودارهای تحلیلی فعالیت‌های سلامت
                 </AppText>
                 <ProgressChartGrid
                   cards={dashboard.cards}
@@ -573,7 +574,7 @@ export function ProgressScreen() {
         return (
           <EmptyState
             title="هنوز فعالیتی ثبت نشده است"
-            message="با ثبت تمرین‌های ورزشی و تنفس، اینجا پر می‌شود."
+            message="با ثبت تمرین‌های ورزشی و تنفس در بخش امروز، اینجا پر می‌شود."
             illustration="noData"
           />
         );
@@ -605,7 +606,7 @@ export function ProgressScreen() {
       return (
         <EmptyState
           title={`در ${progressTabLabel(tab)} داده‌ای ثبت نشده است`}
-          message="با انتخاب بازهٔ زمانی بلندتر در کارت‌ها، یا ثبت داده‌های تازه، اینجا پر می‌شود."
+          message="با انتخاب بازهٔ زمانی بلندتر یا ثبت علائم در تب امروز، اطلاعات نمایش داده می‌شود."
           illustration="noData"
         />
       );
@@ -642,8 +643,40 @@ export function ProgressScreen() {
   ]);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background.primary }]}>
-      {/* Header with Title "Progress" + "Share" and Profile selector matching Screenshot 1 */}
+    <Screen
+      edges={["top", "left", "right"]}
+      contentPadding={0}
+      footer={
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: theme.colors.background.surface,
+              borderColor: theme.colors.border.secondary,
+              paddingBottom: Math.max(insets.bottom, theme.spacing.md),
+            },
+          ]}
+        >
+          <Button
+            title="شخصی‌سازی نمایش کارت‌ها"
+            variant="outline"
+            size="md"
+            leftIcon="SlidersHorizontal"
+            fullWidth
+            onPress={() => navigation.navigate(Routes.Progress.Customize)}
+          />
+          <AppText
+            variant="captionSm"
+            color="tertiary"
+            align="center"
+            style={styles.sourceNote}
+          >
+            داده‌های این گزارش بر پایه ثبت‌های شما در «یارا سلامت» تهیه شده است.
+          </AppText>
+        </View>
+      }
+    >
+      {/* Standardized Header */}
       <ProgressScreenHeader
         person={person}
         range={dashboard.data?.range}
@@ -653,7 +686,7 @@ export function ProgressScreen() {
         onBack={canReturnToCaller ? handleBack : undefined}
       />
 
-      {/* Top CHARTS | LIST Tabs */}
+      {/* Top Segmented Tabs: Charts vs List */}
       <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
 
       {/* Domain Category Filter Tabs: Medications | Measurements | Activities | Symptoms */}
@@ -669,27 +702,13 @@ export function ProgressScreen() {
       {isConnected === false ? (
         <View style={[styles.offline, { backgroundColor: theme.colors.status.warningSoft }]}>
           <AppIcon name="WifiOff" size={theme.icons.sm} color={theme.colors.status.warning} />
-          <AppText variant="captionMd" color="secondary" style={{ flex: 1 }}>
-            بدون اینترنت؛ آخرین دادهٔ دریافتی نمایش داده می‌شود.
+          <AppText variant="captionMd" color="secondary" style={{ flex: 1, textAlign: "right" }}>
+            اتصال اینترنت قطع است؛ آخرین اطلاعات ذخیره‌شده نمایش داده می‌شود.
           </AppText>
         </View>
       ) : null}
 
       <View style={styles.flex}>{content}</View>
-
-      <View style={[styles.footer, { borderColor: theme.colors.border.primary }]}>
-        <Button
-          title="شخصی‌سازی نمایش"
-          variant="outline"
-          size="sm"
-          leftIcon="SlidersHorizontal"
-          fullWidth
-          onPress={() => navigation.navigate(Routes.Progress.Customize)}
-        />
-        <AppText variant="captionSm" color="tertiary" align="center" style={styles.sourceNote}>
-          منبع داده‌های این بخش، ثبت‌های خود شما در «سلامت» است.
-        </AppText>
-      </View>
 
       <ProgressExportOptionsSheet
         visible={exportSheetOpen}
@@ -698,33 +717,42 @@ export function ProgressScreen() {
         onPickOnline={() => navigation.navigate(Routes.Progress.OnlineView)}
       />
 
-      <PersonPickerSheet
+      <PersonPicker
         visible={pickerOpen}
-        persons={persons.data}
-        selectedPatientId={resolvedPatientId}
+        persons={
+          persons.data?.map((p) => ({
+            id: p.patient_id,
+            name: p.is_self ? `${p.display_name} (من)` : p.display_name,
+            subtitle: p.relationship_label || "پرونده سلامت",
+          })) ?? null
+        }
+        selectedId={resolvedPatientId}
         isLoading={persons.isPending}
         errorMessage={persons.error ? progressErrorMessage(persons.error, "دریافت لیست افراد ناموفق بود.") : null}
         onRetry={() => void persons.refetch()}
         onClose={() => setPickerOpen(false)}
         onSelect={(next) => {
-          setPatient(next.patient_id);
+          setPatient(next.id);
           setPickerOpen(false);
         }}
       />
-    </View>
+    </Screen>
   );
 }
 
-function buildLast7Days(): DayStatusPoint[] {
+function buildLast7DaysFa(): DayStatusPoint[] {
   const points: DayStatusPoint[] = [];
   const now = new Date();
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const persianDayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
   for (let i = 6; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     const isToday = i === 0;
     const dayKey = d.toISOString().slice(0, 10);
-    const dayLabel = dayNames[d.getDay()];
+    // JS getDay(): 0 is Sunday. In Iran/Persian calendar: Saturday is 0 (شنبه), Sunday is 1 (یکشنبه)...
+    const jsDay = d.getDay();
+    const faDayIdx = (jsDay + 1) % 7;
+    const dayLabel = persianDayNames[faDayIdx];
 
     points.push({
       dayKey,
@@ -768,7 +796,6 @@ function ProgressSkeletonList({ theme }: { theme: AppTheme }) {
 
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    screen: { flex: 1 },
     flex: { flex: 1 },
     cardsListContent: {
       padding: theme.spacing.lg,
@@ -779,22 +806,22 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.md,
     },
     sectionHeader: {
+      textAlign: "right",
       color: theme.colors.text.secondary,
       marginBottom: theme.spacing.xs,
     },
     offline: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       marginHorizontal: theme.spacing.lg,
-      marginBottom: theme.spacing.sm,
-      padding: 10,
+      marginVertical: theme.spacing.sm,
+      padding: theme.spacing.sm,
       borderRadius: theme.radius.md,
     },
     footer: {
       paddingHorizontal: theme.spacing.lg,
-      paddingTop: 10,
-      paddingBottom: 14,
+      paddingTop: theme.spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
     },
     sourceNote: {

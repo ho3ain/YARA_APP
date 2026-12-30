@@ -9,8 +9,8 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 
 export interface DayStatusPoint {
   dayKey: string; // YYYY-MM-DD
-  dayLabel: string; // "Wed", "Thu" or "ش", "ی"
-  fullDateLabel?: string; // "Dec 03"
+  dayLabel: string; // e.g. "ش", "ی", "د"
+  fullDateLabel?: string;
   isToday: boolean;
   status: "taken" | "late" | "missed" | "skipped" | "pending" | "empty";
   takenCount?: number;
@@ -25,7 +25,7 @@ export interface MedicationWeeklyCardProps {
   appearanceColor?: string | null;
   displayMode?: "last_7_days" | "past_entries";
   days?: DayStatusPoint[];
-  lastEntryDate?: string; // e.g. "Dec 03"
+  lastEntryDate?: string; // e.g. "۳ آذر"
   lastEntryStatus?: "taken" | "missed" | "skipped" | "pending";
   onPress?: () => void;
   testID?: string;
@@ -54,16 +54,16 @@ export function MedicationWeeklyPerformanceCard({
     }
     const form = (dosageForm ?? "").toLowerCase();
     const n = name.toLowerCase();
-    if (form.includes("gel") || form.includes("cream") || form.includes("ointment") || n.includes("gel") || n.includes("cream")) {
-      return "Sparkles"; // or Tube-like icon
+    if (form.includes("gel") || form.includes("cream") || form.includes("ointment") || n.includes("gel") || n.includes("cream") || n.includes("ژل")) {
+      return "Sparkles";
     }
-    if (form.includes("drop") || n.includes("drop") || form.includes("eye") || form.includes("ear")) {
+    if (form.includes("drop") || n.includes("drop") || form.includes("eye") || form.includes("قطره")) {
       return "Droplet";
     }
-    if (form.includes("spray") || n.includes("spray") || form.includes("inhaler")) {
+    if (form.includes("spray") || n.includes("spray") || form.includes("اسپری")) {
       return "Wind";
     }
-    if (form.includes("inject") || form.includes("vial") || n.includes("ampoul") || n.includes("pen")) {
+    if (form.includes("inject") || form.includes("vial") || n.includes("آمپول") || n.includes("تزریق")) {
       return "Syringe";
     }
     return "Pill";
@@ -101,16 +101,15 @@ export function MedicationWeeklyPerformanceCard({
           </View>
 
           <AppIcon
-            name="ChevronRight"
+            name="ChevronLeft"
             size={theme.icons.sm}
             color={theme.colors.text.tertiary}
-            style={styles.chevron}
           />
         </View>
 
-        {/* Subtitle */}
+        {/* Subtitle in Persian */}
         <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          {isSevenDaysView ? "Last 7 days" : "Past entries"}
+          {isSevenDaysView ? "وضعیت ۷ روز اخیر" : "آخرین مصرف ثبت‌شده"}
         </AppText>
 
         {/* Bottom Section: 7-Day Matrix OR Past Entry Checkmark */}
@@ -225,12 +224,12 @@ function makeStyles(theme: AppTheme) {
       opacity: theme.motion.pressed.opacity,
     },
     headerRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
     iconAndTitle: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       flex: 1,
@@ -244,12 +243,11 @@ function makeStyles(theme: AppTheme) {
     },
     title: {
       flex: 1,
+      textAlign: "right",
       color: theme.colors.text.primary,
     },
-    chevron: {
-      transform: [{ scaleX: 1 }],
-    },
     subtitle: {
+      textAlign: "right",
       marginTop: -theme.spacing.xxs,
       marginBottom: theme.spacing.xs,
     },
@@ -257,7 +255,7 @@ function makeStyles(theme: AppTheme) {
       marginTop: theme.spacing.xs,
     },
     daysRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
@@ -275,7 +273,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     todayBadge: {
-      backgroundColor: "#4A3B32", // Dark Espresso Capsule matching Screenshot 1
+      backgroundColor: theme.colors.action.primary,
       borderRadius: theme.radius.sm,
     },
     dayLabelText: {
@@ -310,7 +308,7 @@ function makeStyles(theme: AppTheme) {
       height: 22,
       borderRadius: 11,
       borderWidth: 1.5,
-      borderColor: "#4A3B32",
+      borderColor: theme.colors.action.primary,
       backgroundColor: "transparent",
       alignItems: "center",
       justifyContent: "center",
@@ -319,7 +317,7 @@ function makeStyles(theme: AppTheme) {
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: "#4A3B32",
+      backgroundColor: theme.colors.action.primary,
     },
     pastEntryContainer: {
       alignItems: "center",

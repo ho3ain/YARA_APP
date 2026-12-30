@@ -13,12 +13,12 @@ type Props = {
 };
 
 const TABS: { value: ProgressViewMode; label: string }[] = [
-  { value: "charts", label: "CHARTS" },
-  { value: "list", label: "LIST" },
+  { value: "charts", label: "نمودار و روندها" },
+  { value: "list", label: "فهرست ثبت‌ها" },
 ];
 
 /**
- * Top Segmented Tab Header: CHARTS | LIST matching Screenshot 1
+ * Top Segmented Tab Header: Charts vs List matching Yara Design System & RTL
  */
 export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
   const theme = useAppTheme();
@@ -56,12 +56,12 @@ export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
-      backgroundColor: theme.colors.background.primary,
+      backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.colors.border.secondary,
     },
     tabsRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-around",
     },
@@ -70,18 +70,17 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: theme.spacing.md,
-      borderBottomWidth: 2,
+      borderBottomWidth: 2.5,
       borderBottomColor: "transparent",
     },
     tabItemSelected: {
-      borderBottomColor: "#4A3B32", // Dark Espresso bottom indicator matching Screenshot 1
+      borderBottomColor: theme.colors.action.primary,
     },
     tabLabel: {
       color: theme.colors.text.tertiary,
-      letterSpacing: 1,
     },
     tabLabelSelected: {
-      color: theme.colors.text.primary,
+      color: theme.colors.action.primary,
     },
   });
 }

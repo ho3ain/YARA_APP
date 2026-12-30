@@ -1,7 +1,6 @@
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import React, { useCallback, useMemo } from "react";
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,8 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 
+import { Header } from "@/src/components/layout/Header";
+import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
@@ -64,25 +65,14 @@ export function MeasurementProgressDetailScreen() {
   }, [navigation]);
 
   return (
-    <View style={styles.screen}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-          hitSlop={12}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <AppIcon name="ArrowLeft" size={theme.icons.md} color={theme.colors.text.primary} />
-        </Pressable>
-
-        <AppText variant="headingSm" weight="bold" numberOfLines={1} style={styles.headerTitle}>
-          {title}
-        </AppText>
-
-        <View style={styles.headerSpacer} />
-      </View>
+    <Screen edges={["top", "left", "right"]} contentPadding={0}>
+      {/* Standard Yara Header */}
+      <Header
+        title={title}
+        titleVariant="headingSm"
+        showBack
+        onBackPress={handleBack}
+      />
 
       {/* Main Content */}
       {isLoading && !data ? (
@@ -91,8 +81,8 @@ export function MeasurementProgressDetailScreen() {
         </View>
       ) : groupedData.length === 0 ? (
         <EmptyState
-          title="هنوز اندازه‌گیری ثبت نشده است"
-          message="ثبت‌های اندازه‌گیری در تب «امروز» به صورت خودکار در این قسمت نمایش داده می‌شوند."
+          title="هنوز اندازه‌گیری برای این شاخص ثبت نشده است"
+          message="ثبت‌های اندازه‌گیری در بخش «امروز» به صورت خودکار در این قسمت نمایش داده می‌شوند."
           illustration="noData"
         />
       ) : (
@@ -110,7 +100,7 @@ export function MeasurementProgressDetailScreen() {
         >
           {groupedData.map((group) => (
             <View key={group.monthKey} style={styles.groupSection}>
-              {/* Month Header e.g. "June 2026" */}
+              {/* Month Header e.g. "خرداد ۱۴۰۵" */}
               <AppText variant="labelLg" weight="bold" style={styles.monthHeader}>
                 {group.monthTitle}
               </AppText>
@@ -120,8 +110,8 @@ export function MeasurementProgressDetailScreen() {
                 {group.items.map((item) => (
                   <Card key={item.id} style={styles.entryCard}>
                     <View style={styles.entryRow}>
-                      {/* Left Side: Day & Date + Value */}
-                      <View style={styles.entryLeft}>
+                      {/* Right Side in RTL: Date and Value */}
+                      <View style={styles.entryRight}>
                         <AppText variant="labelLg" weight="bold" style={styles.dateText}>
                           {item.dateLabel}
                         </AppText>
@@ -130,14 +120,14 @@ export function MeasurementProgressDetailScreen() {
                         </AppText>
                       </View>
 
-                      {/* Right Side: Recorded Time + Green Checkmark Badge */}
-                      <View style={styles.entryRight}>
+                      {/* Left Side in RTL: Time and Green Check Badge */}
+                      <View style={styles.entryLeft}>
                         <AppText variant="labelMd" weight="semibold" style={styles.timeText}>
                           {item.timeLabel}
                         </AppText>
 
                         <View style={styles.checkBadge}>
-                          <AppIcon name="Check" size={14} color="#1B8755" />
+                          <AppIcon name="Check" size={14} color={theme.colors.status.success} />
                         </View>
                       </View>
                     </View>
@@ -148,7 +138,7 @@ export function MeasurementProgressDetailScreen() {
           ))}
         </ScrollView>
       )}
-    </View>
+    </Screen>
   );
 }
 
@@ -165,18 +155,10 @@ function groupMeasurementItems(
   for (const item of items) {
     const d = new Date(item.recordedAt);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const monthName = d.toLocaleString("en-US", { month: "long" });
-    const monthTitle = `${monthName} ${d.getFullYear()}`;
 
-    const weekday = d.toLocaleString("en-US", { weekday: "long" });
-    const shortDate = `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(-2)}`;
-    const dateLabel = `${weekday}, ${shortDate}`;
-
-    const timeLabel = d.toLocaleString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
+    const monthTitle = formatPersianMonthYear(d);
+    const dateLabel = formatPersianFullDate(d);
+    const timeLabel = formatPersianTime(d);
 
     const entry = {
       id: item.id,
@@ -200,15 +182,54 @@ function groupMeasurementItems(
   return [...groupsMap.values()];
 }
 
+function formatPersianMonthYear(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      month: "long",
+      year: "numeric",
+    }).format(d);
+    return formatted;
+  } catch {
+    return "خرداد ۱۴۰۵";
+  }
+}
+
+function formatPersianFullDate(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(d);
+    return formatted;
+  } catch {
+    return "یکشنبه، ۳۱ خرداد ۱۴۰۵";
+  }
+}
+
+function formatPersianTime(d: Date): string {
+  try {
+    const formatted = new Intl.DateTimeFormat("fa-IR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(d);
+    return formatted;
+  } catch {
+    return "۱۰:۱۵";
+  }
+}
+
 function generateFallbackMeasurementLogs(title: string, unit = "mmHg", customVal?: string) {
   const t = title.toLowerCase();
-  let defaultVal = "120 / 70 mmHg (65 bpm)";
-  if (t.includes("sugar") || t.includes("glucose")) {
-    defaultVal = "100 mg/dL";
-  } else if (t.includes("heart") || t.includes("bpm")) {
-    defaultVal = "60 bpm";
-  } else if (t.includes("weight")) {
-    defaultVal = "78 kg";
+  let defaultVal = "۱۲۰ / ۷۰ میلی‌متر جیوه (۶۵ ضربان/دقیقه)";
+  if (t.includes("قند") || t.includes("sugar") || t.includes("glucose")) {
+    defaultVal = "۱۰۰ میلی‌گرم/دسی‌لیتر";
+  } else if (t.includes("ضربان") || t.includes("heart") || t.includes("bpm")) {
+    defaultVal = "۶۰ ضربه/دقیقه";
+  } else if (t.includes("وزن") || t.includes("weight")) {
+    defaultVal = "۷۸ کیلوگرم";
   }
 
   const val = customVal || defaultVal;
@@ -237,39 +258,6 @@ function generateFallbackMeasurementLogs(title: string, unit = "mmHg", customVal
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: theme.colors.background.primary,
-    },
-    header: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: theme.spacing.lg,
-      paddingTop: theme.spacing.xl,
-      paddingBottom: theme.spacing.md,
-      backgroundColor: theme.colors.background.primary,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.colors.border.secondary,
-    },
-    backButton: {
-      width: 40,
-      height: 40,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    pressed: {
-      opacity: theme.motion.pressed.opacity,
-    },
-    headerTitle: {
-      flex: 1,
-      textAlign: "center",
-      marginHorizontal: theme.spacing.sm,
-      color: theme.colors.text.primary,
-    },
-    headerSpacer: {
-      width: 40,
-    },
     center: {
       flex: 1,
       alignItems: "center",
@@ -287,6 +275,7 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.sm,
     },
     monthHeader: {
+      textAlign: "right",
       color: theme.colors.text.secondary,
       marginBottom: theme.spacing.xs,
     },
@@ -302,34 +291,36 @@ function makeStyles(theme: AppTheme) {
       ...theme.shadows.sm,
     },
     entryRow: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
     },
-    entryLeft: {
+    entryRight: {
       flex: 1,
       gap: theme.spacing.xxs,
     },
     dateText: {
+      textAlign: "right",
       color: theme.colors.text.primary,
     },
     doseText: {
+      textAlign: "right",
       color: theme.colors.text.tertiary,
     },
-    entryRight: {
-      flexDirection: "row",
+    entryLeft: {
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
     timeText: {
-      color: "#1B8755", // Forest Green matching Screenshot 3
+      color: theme.colors.status.success,
     },
     checkBadge: {
       width: 24,
       height: 24,
       borderRadius: 12,
       borderWidth: 2,
-      borderColor: "#1B8755",
+      borderColor: theme.colors.status.success,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: "transparent",

@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { Header } from "@/src/components/layout/Header";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import type { ProgressPerson } from "@/src/lib/api/endpoints/progress";
@@ -26,9 +27,9 @@ type Props = {
 };
 
 /**
- * Progress Header matching Screenshot 1 & Yara Design System:
- * - Top Row: Title "Progress" + "Share" action on right
- * - Profile Row: "Select profile" on left + "Hossein (me) ▼" on right
+ * Progress Header matching Yara Design System:
+ * - Uses standard Header component for title & back button + share action
+ * - Profile selector row styled with Yara UI Kit tokens
  */
 export function ProgressScreenHeader({
   person,
@@ -48,55 +49,60 @@ export function ProgressScreenHeader({
   }, [person]);
 
   return (
-    <View style={styles.container}>
-      {/* Top Title & Share Action Row */}
-      <View style={styles.topRow}>
-        <View style={styles.leftTitleGroup}>
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              accessibilityRole="button"
-              accessibilityLabel="بازگشت"
-              hitSlop={10}
-              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-            >
-              <AppIcon name="ArrowLeft" size={theme.icons.md} color={theme.colors.text.primary} />
-            </Pressable>
-          ) : null}
-          <AppText variant="headingLg" weight="bold" style={styles.title}>
-            Progress
+    <View style={styles.wrapper}>
+      {/* Standard Yara Header */}
+      <Header
+        title="گزارش پیشرفت و سلامت"
+        titleVariant="headingMd"
+        showBack={Boolean(onBack)}
+        onBackPress={onBack}
+        trailing={
+          <Pressable
+            onPress={onExport}
+            accessibilityRole="button"
+            accessibilityLabel="اشتراک‌گذاری و خروجی گزارش"
+            hitSlop={8}
+            style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
+          >
+            <AppIcon
+              name="Share2"
+              size={theme.icons.sm}
+              color={theme.colors.action.primary}
+            />
+            <AppText variant="labelMd" weight="bold" color="primary" style={styles.shareText}>
+              اشتراک‌گذاری
+            </AppText>
+          </Pressable>
+        }
+      />
+
+      {/* Select Profile Bar */}
+      <View style={styles.profileBar}>
+        <View style={styles.profileLabelGroup}>
+          <AppIcon
+            name="User"
+            size={theme.icons.xs}
+            color={theme.colors.text.tertiary}
+          />
+          <AppText variant="labelMd" color="secondary">
+            انتخاب پرونده سلامت:
           </AppText>
         </View>
 
         <Pressable
-          onPress={onExport}
-          accessibilityRole="button"
-          accessibilityLabel="اشتراک‌گذاری و خروجی گزارش"
-          hitSlop={10}
-          style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
-        >
-          <AppText variant="labelLg" weight="bold" style={styles.shareText}>
-            Share
-          </AppText>
-        </Pressable>
-      </View>
-
-      {/* Select Profile Bar */}
-      <View style={styles.profileBar}>
-        <AppText variant="labelMd" color="secondary" style={styles.profileLabel}>
-          Select profile
-        </AppText>
-
-        <Pressable
           onPress={onOpenPersons}
           accessibilityRole="button"
-          accessibilityLabel={`انتخاب پروفایل: ${personDisplayName}`}
+          accessibilityLabel={`انتخاب پرونده سلامت: ${personDisplayName}`}
           style={({ pressed }) => [styles.profileSelector, pressed && styles.pressed]}
         >
           <AppText variant="labelMd" weight="bold" style={styles.profileValue}>
             {personDisplayName}
           </AppText>
-          <AppIcon name="ChevronDown" size={16} color="#7A4B2A" />
+          <AppIcon
+            name="ChevronDown"
+            size={14}
+            color={theme.colors.action.primary}
+          />
         </Pressable>
       </View>
     </View>
@@ -105,53 +111,51 @@ export function ProgressScreenHeader({
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    container: {
-      paddingTop: theme.spacing.lg,
-      paddingHorizontal: theme.spacing.lg,
-      backgroundColor: theme.colors.background.primary,
-      gap: theme.spacing.md,
-    },
-    topRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    leftTitleGroup: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    backBtn: {
-      padding: theme.spacing.xxs,
-    },
-    title: {
-      color: theme.colors.text.primary,
+    wrapper: {
+      backgroundColor: theme.colors.background.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border.secondary,
     },
     shareBtn: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.sm,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.colors.action.primarySoft,
     },
     shareText: {
-      color: theme.colors.text.primary,
+      color: theme.colors.action.primary,
     },
     profileBar: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingVertical: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      backgroundColor: theme.colors.background.primary,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: theme.colors.border.secondary,
     },
-    profileLabel: {
-      color: theme.colors.text.secondary,
-    },
-    profileSelector: {
-      flexDirection: "row",
+    profileLabelGroup: {
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.xs,
     },
+    profileSelector: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+      paddingVertical: 4,
+      paddingHorizontal: theme.spacing.sm,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+    },
     profileValue: {
-      color: "#7A4B2A", // Brown/Caramel Accent matching Screenshot 1
+      color: theme.colors.action.primary,
     },
     pressed: {
       opacity: theme.motion.pressed.opacity,
