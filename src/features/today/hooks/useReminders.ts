@@ -579,6 +579,7 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
         queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
   });
@@ -627,6 +628,7 @@ export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
         queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
   });

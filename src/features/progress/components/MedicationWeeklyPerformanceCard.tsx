@@ -67,7 +67,7 @@ export function MedicationWeeklyPerformanceCard({
     return days;
   }, [days]);
 
-  // Dynamic user-customized appearance color & ink
+  // Dynamic user-customized appearance color & ink from Database
   const iconBoxBg = useMemo(() => {
     if (appearanceColor) {
       return medicationAppearanceColor(theme, appearanceColor);
@@ -107,7 +107,7 @@ export function MedicationWeeklyPerformanceCard({
         {/* Top Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.iconAndTitle}>
-            {/* Custom User-Selected Appearance Glyph */}
+            {/* Custom User-Selected Appearance Glyph from Database */}
             <View style={[styles.iconWrap, { backgroundColor: iconBoxBg }]}>
               <MedicationAppearanceGlyph
                 icon={appearanceIcon}
@@ -119,7 +119,7 @@ export function MedicationWeeklyPerformanceCard({
               />
             </View>
 
-            {/* Larger Medication Name */}
+            {/* Prominent Large Medication Name */}
             <AppText
               variant="headingSm"
               weight="bold"
@@ -154,7 +154,7 @@ export function MedicationWeeklyPerformanceCard({
                     </AppText>
                   </View>
 
-                  {/* Solid Filled Circle Indicator (دایره توپر) */}
+                  {/* Solid Filled Circle Indicator */}
                   <View style={styles.dotContainer}>
                     {renderSolidCircleIndicator(item, theme, styles)}
                   </View>
@@ -194,8 +194,8 @@ function renderSolidCircleIndicator(
   theme: AppTheme,
   styles: ReturnType<typeof makeStyles>,
 ) {
+  // 1. If TAKEN: Solid Rich Green with White Checkmark (for any day, including today)
   if (item.status === "taken") {
-    // Solid Green Filled Circle with White Check
     return (
       <View style={[styles.solidCircle, styles.solidTaken]}>
         <AppIcon name="Check" size={16} color="#FFFFFF" />
@@ -203,25 +203,25 @@ function renderSolidCircleIndicator(
     );
   }
 
+  // 2. If MISSED (unconsumed): Softer Lighter Red with White X
   if (item.status === "missed") {
-    // Solid Red Filled Circle with White X
     return (
       <View style={[styles.solidCircle, styles.solidMissed]}>
-        <AppIcon name="X" size={16} color="#FFFFFF" />
+        <AppIcon name="X" size={14} color="#FFFFFF" />
       </View>
     );
   }
 
+  // 3. If TODAY (pending/unconsumed): Clean White Circle with Primary Ring (never green by default!)
   if (item.isToday) {
-    // Solid Primary Filled Circle for Today
     return (
-      <View style={[styles.solidCircle, styles.solidToday]}>
+      <View style={[styles.solidCircle, styles.solidTodayPending]}>
         <View style={styles.todayInnerDot} />
       </View>
     );
   }
 
-  // Solid Soft Circle for empty / unrecorded days
+  // 4. Default empty / unrecorded past day: Solid neutral soft circle
   return <View style={[styles.solidCircle, styles.solidEmpty]} />;
 }
 
@@ -307,9 +307,9 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     solidCircle: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -319,20 +319,20 @@ function makeStyles(theme: AppTheme) {
       borderColor: theme.colors.border.secondary,
     },
     solidTaken: {
-      backgroundColor: theme.colors.status.success,
+      backgroundColor: theme.colors.status.success, // Solid green
     },
     solidMissed: {
-      backgroundColor: theme.colors.status.error,
+      backgroundColor: "#F87171", // Softer lighter red matching user direction
     },
-    solidToday: {
-      backgroundColor: theme.colors.action.primarySoft,
-      borderWidth: 2.5,
+    solidTodayPending: {
+      backgroundColor: "#FFFFFF", // Clean white circle for today when pending
+      borderWidth: 2,
       borderColor: theme.colors.action.primary,
     },
     todayInnerDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
       backgroundColor: theme.colors.action.primary,
     },
     pastEntryContainer: {
@@ -354,7 +354,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     largeMissedBadge: {
-      backgroundColor: theme.colors.status.error,
+      backgroundColor: "#F87171",
     },
   });
 }

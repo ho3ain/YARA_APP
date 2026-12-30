@@ -31,6 +31,7 @@ import {
   useSetProgressViewMode,
 } from "../hooks/useProgress";
 import { usePatientMedications } from "@/src/features/treatment/hooks/useMedications";
+import { useTodayReminders } from "@/src/features/today/hooks/useReminders";
 import { PersonPicker } from "@/src/components/ui/PersonPicker";
 import { ProgressChartGrid } from "../components/charts/ProgressChartGrid";
 import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsSheet";
@@ -91,6 +92,10 @@ export function ProgressScreen() {
 
   const { data: patientMedications = [], isLoading: isLoadingMedications } =
     usePatientMedications(resolvedPatientId ?? undefined);
+
+  // Live Today's occurrences for instant reactive adherence updates
+  const todayRemindersQuery = useTodayReminders(resolvedPatientId ?? undefined);
+  const todayReminders = todayRemindersQuery.data ?? [];
 
   const patchSection = usePatchProgressSection(resolvedPatientId);
   const saveMode = useSetProgressViewMode(resolvedPatientId);
@@ -214,7 +219,7 @@ export function ProgressScreen() {
     [navigation, resolvedPatientId],
   );
 
-  // Compute 7 days status from real database adherence events
+  // Compute 7 days status from real database adherence events & live Today state
   const buildRealMedicationDays = useCallback(
     (pmId: string, pmName: string): DayStatusPoint[] => {
       const points: DayStatusPoint[] = [];
@@ -230,21 +235,54 @@ export function ProgressScreen() {
         const faDayIdx = (jsDay + 1) % 7;
         const dayLabel = persianDayNames[faDayIdx];
 
-        // Match real adherence event from database
-        const dayRecord = dayGroups.find((dg) => dg.day_key === dayKey);
         let status: DayStatusPoint["status"] = isToday ? "pending" : "empty";
 
-        if (dayRecord && dayRecord.events?.length) {
-          const matchedEvent = dayRecord.events.find(
-            (e) =>
-              e.id.includes(pmId) ||
-              e.title.toLowerCase().includes(pmName.toLowerCase()),
-          );
-          if (matchedEvent) {
-            if (matchedEvent.status?.code === "TAKEN" || matchedEvent.status?.tone === "positive") {
+        // 1. If Today: Check live today's reminder occurrences first
+        if (isToday && todayReminders.length > 0) {
+          const matchedToday = todayReminders.find((r) => {
+            const entId = r.reminder?.entity_id || r.reminder?.patient_medication?.patient_medication_id;
+            const rTitle = r.reminder?.title?.toLowerCase() || "";
+            const targetName = pmName.toLowerCase();
+            return (
+              entId === pmId ||
+              r.reminder_id === pmId ||
+              (targetName && rTitle.includes(targetName))
+            );
+          });
+
+          if (matchedToday) {
+            const s = matchedToday.status?.toUpperCase();
+            if (s === "COMPLETED" || s === "TAKEN") {
               status = "taken";
-            } else if (matchedEvent.status?.code === "MISSED" || matchedEvent.status?.tone === "danger") {
+            } else if (s === "SKIPPED" || s === "MISSED") {
               status = "missed";
+            }
+          }
+        }
+
+        // 2. If status not resolved or past day: Match real adherence event from database dashboard
+        if (status === (isToday ? "pending" : "empty")) {
+          const dayRecord = dayGroups.find((dg) => dg.day_key === dayKey);
+          if (dayRecord && dayRecord.events?.length) {
+            const matchedEvent = dayRecord.events.find(
+              (e) =>
+                e.id.includes(pmId) ||
+                (pmName && e.title.toLowerCase().includes(pmName.toLowerCase())),
+            );
+            if (matchedEvent) {
+              if (
+                matchedEvent.status?.code === "TAKEN" ||
+                matchedEvent.status?.code === "COMPLETED" ||
+                matchedEvent.status?.tone === "positive"
+              ) {
+                status = "taken";
+              } else if (
+                matchedEvent.status?.code === "MISSED" ||
+                matchedEvent.status?.code === "SKIPPED" ||
+                matchedEvent.status?.tone === "danger"
+              ) {
+                status = "missed";
+              }
             }
           }
         }
@@ -259,7 +297,7 @@ export function ProgressScreen() {
 
       return points;
     },
-    [dashboard.data?.tabs?.medications?.days],
+    [dashboard.data?.tabs?.medications?.days, todayReminders],
   );
 
   // Real Database Medications List
