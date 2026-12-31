@@ -36,10 +36,9 @@ export interface TodayAppointmentCardProps {
 
 export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
   booking,
-  doctorName = "دکتر سارا احمدی",
-  doctorSpecialty = "متخصص قلب و عروق",
+  doctorName = "پزشک",
+  doctorSpecialty,
   doctorAvatarUrl,
-  serviceTitle = "ویزیت حضوری مطب تخصصی",
   isOnline: isOnlineProp,
   onPress,
 }) => {
@@ -121,17 +120,25 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
       {/* ── Row 2 (Bottom Row): Doctor Profile Avatar + Doctor Name ── */}
       <View style={styles.doctorRow}>
         <Avatar
-          uri={doctorAvatarUrl}
-          name={doctorName}
-          size={36}
+          value={null}
+          photoUrl={doctorAvatarUrl}
+          fallbackName={doctorName}
+          size="md"
         />
         <View style={styles.doctorNameGroup}>
           <AppText variant="bodySm" weight="medium" color="secondary">
             {doctorName}
           </AppText>
-          <View style={styles.verifiedBadge}>
-            <AppIcon name="Check" size={9} color="#FFFFFF" strokeWidth={2.8} />
-          </View>
+          {Boolean(
+            (booking.pricing_snapshot as Record<string, unknown> | undefined)
+              ?.doctor_verified === true ||
+              (booking as any).doctor_verified === true ||
+              (booking as any).doctor?.is_verified === true,
+          ) ? (
+            <View style={styles.verifiedBadge} testID="appointment-verified-badge">
+              <AppIcon name="Check" size={9} color="#FFFFFF" strokeWidth={2.8} />
+            </View>
+          ) : null}
         </View>
       </View>
     </Pressable>

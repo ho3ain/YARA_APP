@@ -110,6 +110,8 @@ export interface ProgressEvent {
   day_key: string;
   /** Local "HH:mm". */
   time: string;
+  /** Present on medication dose events; never rendered as a user-facing field. */
+  patient_medication_id?: string | null;
   status?: { code: string; label: string; tone: ProgressFieldTone };
   fields: ProgressField[];
   note?: string | null;

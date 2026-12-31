@@ -25,6 +25,7 @@ import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toJalaali } from "@/src/shared/calendar/jalaliDate";
 import { toPersianDigits } from "@/src/lib/settings/format";
+import { dateFromDayKey } from "@/src/shared/calendar/localDate";
 
 /* -------------------------------------------------------------------------- */
 /* Constants                                                                  */
@@ -182,6 +183,12 @@ interface Props {
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
   onGoToToday: () => void;
+  /**
+   * The subject's timezone calendar day (`YYYY-MM-DD`). When supplied, the
+   * strip's "today" matches the backend's day bucketing even if the device's
+   * timezone is on the previous/next UTC day.
+   */
+  todayDayKey?: string;
 }
 
 type WeekPage = Date;
@@ -194,6 +201,7 @@ export function PersianWeekCalendar({
   selectedDate,
   onSelectDate,
   onGoToToday,
+  todayDayKey,
 }: Props) {
   const theme = useAppTheme();
 
@@ -206,14 +214,18 @@ export function PersianWeekCalendar({
   /* Today State                                                              */
   /* ------------------------------------------------------------------------ */
 
-  const [today, setToday] = useState<Date>(() =>
+  const [deviceToday, setDeviceToday] = useState<Date>(() =>
     normalizeDate(new Date()),
   );
+  // The subject's timezone day takes precedence when supplied; otherwise fall
+  // back to the device-local clock. Derived during render — no effect setState.
+  const today = todayDayKey
+    ? normalizeDate(dateFromDayKey(todayDayKey))
+    : deviceToday;
 
   const refreshToday = useCallback(() => {
     const currentToday = normalizeDate(new Date());
-
-    setToday((previousToday) =>
+    setDeviceToday((previousToday) =>
       sameDay(previousToday, currentToday)
         ? previousToday
         : currentToday,

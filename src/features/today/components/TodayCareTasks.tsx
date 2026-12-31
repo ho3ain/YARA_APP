@@ -16,6 +16,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { navigationRef, Routes } from "@/src/navigation";
 import { useAccountStore } from "@/src/app/state/accountStore";
+import { formatLocalDateKey, todayKeyInZone } from "@/src/shared/calendar/localDate";
 import { useCareTasks } from "@/src/features/connection/hooks/useCareTasks";
 import { CareTaskRow } from "@/src/features/connection/components/CareTaskRow";
 
@@ -33,23 +34,24 @@ export function TodayCareTasks({ selectedDate }: { selectedDate: Date }) {
   const selfPatient = useAccountStore((s) => s.selfPatient);
   const accountInfo = useAccountStore((s) => s.accountInfo);
   const patientId = selfPatient?.patient_id;
+  const todayDayKey = todayKeyInZone(selfPatient?.timezone);
 
   const tasks = useCareTasks({ patient_id: patientId, limit: 50 }, !!patientId);
 
   const dayTasks = useMemo(() => {
     const items = tasks.data?.items ?? [];
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const viewingToday = sameLocalDay(selectedDate, new Date());
+    const selectedKey = formatLocalDateKey(selectedDate);
+    const viewingToday = selectedKey === todayDayKey;
+    const startOfToday = new Date(`${todayDayKey}T00:00:00`);
     return items.filter((t) => {
       if (t.status === "cancelled" || t.status === "completed") return false;
       if (!t.due_at) return false;
       const due = new Date(t.due_at);
       if (sameLocalDay(due, selectedDate)) return true;
-      // Overdue open tasks stay visible on today's own view until resolved.
+      // Overdue open tasks stay visible on the subject's own today until resolved.
       return viewingToday && due.getTime() < startOfToday.getTime();
     });
-  }, [tasks.data, selectedDate]);
+  }, [tasks.data, selectedDate, todayDayKey]);
 
   if (!patientId || dayTasks.length === 0) return null;
 
@@ -57,6 +59,15 @@ export function TodayCareTasks({ selectedDate }: { selectedDate: Date }) {
     <View style={styles.section}>
       <AppText variant="labelSm" color="tertiary" align="right" accessibilityRole="header" style={styles.title}>
         وظایف مراقبتی
+      </AppText>
+      <AppText
+        variant="captionSm"
+        color="tertiary"
+        align="right"
+        style={styles.subtitle}
+        testID="today-care-tasks-explanation"
+      >
+        وظایفی که تیم مراقبت برای شما تعیین کرده است؛ جدا از یادآورهای دارو و اندازه‌گیری شماست.
       </AppText>
       {dayTasks.map((task) => (
         <CareTaskRow
@@ -78,6 +89,7 @@ export function TodayCareTasks({ selectedDate }: { selectedDate: Date }) {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     section: { marginTop: theme.spacing[24] },
-    title: { marginBottom: theme.spacing.sm },
+    title: { marginBottom: 2 },
+    subtitle: { marginBottom: theme.spacing.sm },
   });
 }

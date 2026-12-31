@@ -351,3 +351,34 @@ describe("PersianWeekCalendar Navigation & Bug Regressions", () => {
     addListenerSpy.mockRestore();
   });
 });
+
+describe("PersianWeekCalendar subject-timezone today (ف۵)", () => {
+  it("uses todayDayKey instead of the device date for today detection", () => {
+    const spy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockReturnValue({ remove: jest.fn() } as any);
+    const selected = new Date(2026, 4, 11, 9, 0, 0);
+    const { rerender } = render(
+      <PersianWeekCalendar
+        selectedDate={selected}
+        onSelectDate={jest.fn()}
+        onGoToToday={jest.fn()}
+        todayDayKey="2026-05-11"
+      />,
+    );
+    layOutStrip();
+    expect(screen.queryByTestId("today-week-return")).toBeNull();
+
+    rerender(
+      <PersianWeekCalendar
+        selectedDate={selected}
+        onSelectDate={jest.fn()}
+        onGoToToday={jest.fn()}
+        todayDayKey="2026-05-10"
+      />,
+    );
+    layOutStrip();
+    expect(screen.getByTestId("today-week-return")).toBeTruthy();
+    spy.mockRestore();
+  });
+});

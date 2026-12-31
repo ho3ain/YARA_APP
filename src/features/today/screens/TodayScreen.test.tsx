@@ -21,7 +21,18 @@ import { haptics } from "@/src/lib/haptics";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 
+const mockToastShow = jest.fn();
+const mockToastHide = jest.fn();
+jest.mock("react-native-toast-message", () => ({
+  __esModule: true,
+  default: {
+    show: (...args: unknown[]) => mockToastShow(...args),
+    hide: () => mockToastHide(),
+  },
+}));
+
 import { TodayScreen } from "./TodayScreen";
+import { todayKeyInZone } from "@/src/shared/calendar/localDate";
 
 // ---- controlled environment ---------------------------------------------
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
@@ -139,6 +150,12 @@ jest.mock("@/src/features/today/components/TodayCareTasks", () => ({
   TodayCareTasks: () => null,
 }));
 
+// Appointments are covered by their own suite; this screen's truth states must
+// not depend on the react-query booking poll mounted by the section.
+jest.mock("../components/TodayAppointmentsSection", () => ({
+  TodayAppointmentsSection: () => null,
+}));
+
 jest.mock("@/src/app/offline/useOfflineSync", () => ({
   useOfflineSync: () => ({
     processQueue: mockProcessQueue,
@@ -167,6 +184,24 @@ jest.mock("@/src/app/offline/offlineQueue", () => ({
 jest.mock("@/src/app/state/authStore", () => ({
   useAuthStore: (selector: (state: { user: { user_id: string } }) => unknown) =>
     selector({ user: { user_id: "user-1" } }),
+}));
+
+let mockSubjectTimezone: string | undefined = "Asia/Tehran";
+let mockLocalRecords: Record<string, unknown>[] = [];
+jest.mock("@/src/features/reminder/local/localMedicationReminderStore", () => {
+  const store = Object.assign(
+    (selector: (state: { records: Record<string, unknown>[] }) => unknown) =>
+      selector({ records: mockLocalRecords }),
+    {
+      getState: () => ({ hydrate: jest.fn(), records: mockLocalRecords }),
+    },
+  );
+  return { useLocalMedicationReminderStore: store };
+});
+jest.mock("@/src/app/state/accountStore", () => ({
+  useAccountStore: (
+    selector: (state: { selfPatient?: { timezone?: string } }) => unknown,
+  ) => selector({ selfPatient: { timezone: mockSubjectTimezone } }),
 }));
 
 jest.mock("../../notifications/hooks/useNotifications", () => ({
@@ -225,6 +260,8 @@ function renderToday() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsSyncing = false;
+  mockSubjectTimezone = "Asia/Tehran";
+  mockLocalRecords = [];
   lastTodayDate = undefined;
   mockNetInfo = { isConnected: true };
   global.fetch = jest
@@ -233,6 +270,8 @@ beforeEach(() => {
   mockQueue = [];
   mockStreak = {};
   mockCompleteMutate.mockReset();
+  mockToastShow.mockClear();
+  mockToastHide.mockClear();
   mockSkipMutate.mockReset();
   lastCompleteOptions = {};
   lastSkipOptions = {};
@@ -559,7 +598,7 @@ describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
     ).toBeTruthy();
   });
 
-  it("online + queued items show the syncing banner", () => {
+  it("online + queued items show a colored syncing banner with pure white text", () => {
     mockIsSyncing = true;
     mockReminders = { data: [occ("a", "COMPLETED")] };
     mockQueue = [
@@ -571,7 +610,38 @@ describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
       },
     ];
     renderToday();
-    expect(screen.getByText(/در حال همگام‌سازی/)).toBeTruthy();
+    const banner = screen.getByTestId("today-syncing-banner");
+    expect(banner).toBeTruthy();
+    const label = screen.getByText(/در حال همگام‌سازی/);
+    expect(label).toBeTruthy();
+    const styles = Array.isArray(label.props.style)
+      ? label.props.style.flat()
+      : [label.props.style];
+    expect(styles).toContainEqual(expect.objectContaining({ color: "#FFFFFF" }));
+    expect(lightTheme.colors.status.info).not.toBe("#FFFFFF");
+    expect(lightTheme.colors.status.info).not.toBe(lightTheme.colors.background.surface);
+    expect(JSON.stringify(banner.props.style)).toContain(lightTheme.colors.status.info);
+  });
+
+  it("online + queued items when idle show the pending-sync count in a colored banner", () => {
+    mockIsSyncing = false;
+    mockReminders = { data: [occ("a", "DUE")] };
+    mockQueue = [
+      {
+        ownerUserId: "user-1",
+        occurrenceId: "a",
+        action: "COMPLETE",
+        retryCount: 0,
+      },
+    ];
+    renderToday();
+    const banner = screen.getByTestId("today-pending-sync-banner");
+    expect(banner).toBeTruthy();
+    const label = screen.getByText(/۱ مورد در انتظار همگام‌سازی/);
+    const styles = Array.isArray(label.props.style)
+      ? label.props.style.flat()
+      : [label.props.style];
+    expect(styles).toContainEqual(expect.objectContaining({ color: "#FFFFFF" }));
   });
 
   it("failed syncs surface a warning banner whose press runs the real queue engine", () => {
@@ -585,9 +655,47 @@ describe("queue visibility (UX-029 / TS-TODAY-STATE-001)", () => {
       },
     ];
     renderToday();
-    expect(screen.getByText(/همگام‌سازی ۱ مورد ناموفق بود/)).toBeTruthy();
+    const label = screen.getByText(/همگام‌سازی ۱ مورد ناموفق بود/);
+    expect(label).toBeTruthy();
+    const styles = Array.isArray(label.props.style)
+      ? label.props.style.flat()
+      : [label.props.style];
+    expect(styles).toContainEqual(expect.objectContaining({ color: "#FFFFFF" }));
+    expect(lightTheme.colors.status.warning).not.toBe("#FFFFFF");
+    expect(screen.getByTestId("today-failed-sync-banner")).toBeTruthy();
+    expect(JSON.stringify(screen.getByTestId("today-failed-sync-banner").props.style)).toContain(
+      lightTheme.colors.status.warning,
+    );
     fireEvent.press(screen.getByLabelText(/همگام‌سازی ۱ مورد ناموفق بود/));
     expect(mockProcessQueue).toHaveBeenCalled();
+  });
+});
+
+describe("ف۱۰: success toast is server-confirmed", () => {
+  it("does not show success before the mutation succeeds and hides it on error", async () => {
+    mockCompleteMutate.mockImplementation(
+      (_vars: any, options: any) => options?.onSuccess?.(),
+    );
+    mockReminders = { data: [occ("a", "DUE")] };
+    renderToday();
+    fireEvent.press(screen.getByTestId("quick-action-circle-a"));
+    expect(mockToastShow).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "success" }),
+    );
+
+    // Simulate a server failure: the optimistic toast must be dismissed when
+    // the error banner appears.
+    mockToastShow.mockClear();
+    act(() => {
+      lastCompleteOptions.onActionError?.(
+        { ownerUserId: "user-1", occurrenceId: "a", action: "COMPLETE" },
+        new Error("409"),
+      );
+    });
+    expect(mockToastHide).toHaveBeenCalled();
+    expect(
+      screen.getByText("ثبت «انجام شد» ناموفق بود. دوباره تلاش کنید."),
+    ).toBeTruthy();
   });
 });
 
@@ -693,5 +801,184 @@ describe("symptom occurrence entry (Mood & Symptoms)", () => {
         metadata: { symptoms: [{ id: "s9", name: "تهوع" }] },
       }),
     );
+  });
+});
+
+
+describe("Today technical gap fixes (ف۱–ف۱۴)", () => {
+  it("ف۱/ف۳: SKIPPED and MISSED are not in the pending quick-complete list and show their real outcome", () => {
+    mockReminders = {
+      data: [occ("done-a", "DUE"), occ("skip-b", "SKIPPED"), occ("miss-c", "MISSED")],
+    };
+    renderToday();
+    expect(screen.getByTestId("quick-action-circle-done-a")).toBeTruthy();
+    expect(screen.queryByTestId("quick-action-circle-skip-b")).toBeNull();
+    expect(screen.queryByTestId("quick-action-circle-miss-c")).toBeNull();
+    expect(screen.getByTestId("today-unresolved-outcomes-section")).toBeTruthy();
+    expect(screen.getByText("رد شد")).toBeTruthy();
+    expect(screen.getByText("فراموش شد")).toBeTruthy();
+    // ف۱: inline skip control is wired to the skip modal
+    expect(screen.getByTestId("skip-action-done-a")).toBeTruthy();
+  });
+
+  it("ف۵: today comparison uses the subject timezone day key, not the device day", () => {
+    // No fake timers: the test sets the calendar selection explicitly through
+    // the mocked week calendar, so "today" is derived from the real clock.
+    // 2026-05-10T20:30Z is 2026-05-11 in Asia/Tehran but 2026-05-10 in UTC.
+    const tehranToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tehran",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    expect(tehranToday).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // The helper used by TodayScreen produces the same day key as the
+    // backend's Luxon `DateTime.now().setZone(patient.timezone)`.
+    expect(todayKeyInZone("Asia/Tehran")).toBe(tehranToday);
+    expect(todayKeyInZone("Asia/Tehran", new Date("2026-05-10T20:30:00.000Z"))).toBe(
+      "2026-05-11",
+    );
+    expect(todayKeyInZone("UTC", new Date("2026-05-10T20:30:00.000Z"))).toBe(
+      "2026-05-10",
+    );
+  });
+});
+
+
+describe("مدیریت محصول — PM gaps م۱–م۹", () => {
+  it("م۱: inline skip opens the real 6-reason modal and forwards the chosen reason", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    renderToday();
+    fireEvent.press(screen.getByTestId("skip-action-a"));
+    expect(screen.getByText("رد کردن نوبت دارو")).toBeTruthy();
+    expect(screen.getByText("فراموش کردم")).toBeTruthy();
+    expect(screen.getByText("سایر دلایل")).toBeTruthy();
+    fireEvent.press(screen.getByText("دارو را همراه نداشتم"));
+    fireEvent.press(screen.getByText("تأیید و رد کردن نوبت"));
+    expect(mockSkipMutate).toHaveBeenCalledWith({
+      id: "a",
+      reason: "دارو را همراه نداشتم",
+    });
+  });
+
+  it("م۲: skipped/missed outcomes are summarized in their own counted section", () => {
+    mockReminders = {
+      data: [occ("a", "DUE"), occ("s1", "SKIPPED"), occ("m1", "MISSED")],
+    };
+    renderToday();
+    expect(screen.getByText("رد یا فراموش‌شده (۲)")).toBeTruthy();
+    expect(screen.queryByTestId("quick-action-circle-s1")).toBeNull();
+    expect(screen.queryByTestId("quick-action-circle-m1")).toBeNull();
+  });
+
+  it("م۳: the health overview explains the flame vs daily-progress scope", () => {
+    mockReminders = { data: [occ("a", "DUE")] };
+    renderToday();
+    fireEvent.press(screen.getByLabelText("مشاهده وضعیت سلامت"));
+    expect(
+      screen.getByTestId("today-streak-definition-note"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/پیوستگی \(شعله\) بر اساس تکمیل یادآورها محاسبه می‌شود/),
+    ).toBeTruthy();
+  });
+
+  it("م۴/ب۷: an empty today offers real first-action CTAs without drug-only copy", () => {
+    mockReminders = { data: [] };
+    renderToday();
+    expect(screen.queryByText(/بدون داروی تجویزی/)).toBeNull();
+    expect(screen.getByText("رفتن به برنامه‌های درمان")).toBeTruthy();
+    fireEvent.press(screen.getByText("رفتن به برنامه‌های درمان"));
+    expect(navigationRef.navigate).toHaveBeenCalledWith(
+      "Tabs.Treatment",
+      expect.anything(),
+    );
+    fireEvent.press(screen.getByText("ثبت علائم"));
+    expect(mockNav.navigate).toHaveBeenCalledWith(
+      "Today.SymptomEntry",
+      expect.anything(),
+    );
+  });
+
+  it("م۵: non-medication direct completion shows a success toast only after server confirmation", () => {
+    const activityOcc = {
+      ...occ("act-1", "DUE"),
+      reminder: {
+        reminder_id: "r1",
+        entity_type: "activity_plan",
+        entity_id: "ap1",
+        metadata: { metric_type: "completion", title: "_FEATURE" },
+        schedule_config: { times: ["08:00"] },
+      },
+    };
+    mockReminders = { data: [activityOcc] };
+    mockCompleteMutate.mockImplementation(() => undefined);
+    renderToday();
+    fireEvent.press(screen.getByTestId("quick-action-circle-act-1"));
+    expect(mockToastShow).not.toHaveBeenCalled();
+    const mutateCall = mockCompleteMutate.mock.calls[0];
+    mutateCall[1].onSuccess();
+    expect(mockToastShow).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: "فعالیت با موفقیت ثبت شد 🎉" }),
+    );
+  });
+
+  it("م۶: time group headers distinguish upcoming, just-due and overdue doses", () => {
+    const at = (offsetMin: number) =>
+      new Date(Date.now() + offsetMin * 60_000).toISOString();
+    mockReminders = {
+      data: [
+        { ...occ("future", "DUE"), due_at: at(180) },
+        { ...occ("due", "DUE"), due_at: at(-10) },
+        { ...occ("late", "DUE"), due_at: at(-240) },
+      ],
+    };
+    renderToday();
+    const statuses = screen
+      .getAllByText(/پیش از سررسید|سررسید|تأخیر/)
+      .map((node) => node.props.children);
+    expect(statuses).toContain("پیش از سررسید");
+    expect(statuses).toContain("سررسید");
+    expect(statuses).toContain("تأخیر");
+  });
+
+  it("م۷: completion warns about low remaining stock", () => {
+    mockLocalRecords = [
+      {
+        localId: "mp1",
+        submission: {
+          inventory: { remaining_count: 3 },
+          schedule: { quantity_per_dose: "1" },
+        },
+      },
+    ];
+    mockCompleteMutate.mockImplementation(
+      (_vars: any, options: any) => options?.onSuccess?.(),
+    );
+    mockReminders = {
+      data: [
+        {
+          ...occ("a", "DUE"),
+          reminder: {
+            reminder_id: "r1",
+            entity_type: "medication_plan",
+            entity_id: "mp1",
+            metadata: { title: "متفورمین ۵۰۰" },
+            schedule_config: { times: ["08:00"] },
+          },
+        },
+      ],
+    };
+    try {
+      renderToday();
+      fireEvent.press(screen.getByTestId("quick-action-circle-a"));
+      expect(mockToastShow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          text2: expect.stringContaining("موجودی رو به اتمام است"),
+        }),
+      );
+    } finally {
+      mockLocalRecords = [];
+    }
   });
 });

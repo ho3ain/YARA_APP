@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -17,7 +17,14 @@ export interface OccurrenceNoteModalProps {
   onSave: (note: string) => void;
 }
 
-export function OccurrenceNoteModal({
+export function OccurrenceNoteModal(props: OccurrenceNoteModalProps) {
+  if (!props.visible) return null;
+  return (
+    <OccurrenceNoteModalContent key={props.initialNote ?? ""} {...props} />
+  );
+}
+
+function OccurrenceNoteModalContent({
   visible,
   title = "افزودن یادداشت شخصی",
   initialNote = "",
@@ -30,12 +37,6 @@ export function OccurrenceNoteModal({
   const theme = useAppTheme();
   const styles = React.useMemo(() => createStyles(theme), [theme]);
   const [draft, setDraft] = useState(initialNote);
-
-  useEffect(() => {
-    if (visible) {
-      setDraft(initialNote);
-    }
-  }, [visible, initialNote]);
 
   const handleConfirm = () => {
     onSave(draft.slice(0, maxLength));

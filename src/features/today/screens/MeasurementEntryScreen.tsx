@@ -33,7 +33,7 @@ import { ReminderSkipModal } from "@/src/features/today/components/ReminderSkipM
 import { SmoothWheelColumn as WheelColumn } from "@/src/features/today/components/SmoothWheelColumn";
 import { OccurrenceNoteModal } from "@/src/features/today/components/OccurrenceNoteModal";
 import { entryLogError } from "@/src/features/treatment/utils/planSubmitErrors";
-import { toLatinDigits, toPersianDigits, formatPersianTime } from "@/src/utils/digits";
+import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 
 const NOTE_MAX_LENGTH = 150;
 
@@ -118,7 +118,7 @@ export function MeasurementEntryScreen() {
   const [decimalFraction, setDecimalFraction] = useState(0);
 
   // Note state & dialog
-  const [note, setNote] = useState(occurrence?.note || "");
+  const [note, setNote] = useState(() => occurrence?.note ?? "");
   const [draftNote, setDraftNote] = useState("");
   const [noteModalVisible, setNoteModalVisible] = useState(false);
 
@@ -148,11 +148,8 @@ export function MeasurementEntryScreen() {
   const snoozeMutation = useSnoozeOccurrence();
   const undoMutation = useUndoOccurrence();
 
-  useEffect(() => {
-    if (occurrence?.note) {
-      setNote(occurrence.note);
-    }
-  }, [occurrence?.note]);
+  // Initialize the note draft from the occurrence; subsequent edits are local
+  // to this screen instance and must not be overwritten by an effect.
 
   const formattedTimeLabel = useMemo(() => {
     const { hour, minute } = timeValue;

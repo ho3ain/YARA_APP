@@ -81,7 +81,19 @@ interface InjectionSiteModalProps {
   onSave: (siteId: string | null) => void;
 }
 
-export function InjectionSiteModal({
+export function InjectionSiteModal(props: InjectionSiteModalProps) {
+  // Remounting on each open seeds the draft from the current prop without an
+  // effect that writes state after commit (react-hooks/set-state-in-effect).
+  if (!props.visible) return null;
+  return (
+    <InjectionSiteModalContent
+      key={props.selectedSiteId ?? "none"}
+      {...props}
+    />
+  );
+}
+
+function InjectionSiteModalContent({
   visible,
   selectedSiteId,
   onClose,
@@ -90,13 +102,6 @@ export function InjectionSiteModal({
   const theme = useAppTheme();
   const [tempSelectedId, setTempSelectedId] = useState<string | null>(selectedSiteId);
   const [showInfo, setShowInfo] = useState(false);
-
-  // Sync state on open
-  React.useEffect(() => {
-    if (visible) {
-      setTempSelectedId(selectedSiteId);
-    }
-  }, [visible, selectedSiteId]);
 
   const handleSelect = (id: string) => {
     setTempSelectedId((prev) => (prev === id ? null : id));

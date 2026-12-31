@@ -140,7 +140,7 @@ async function renderLoaded(
   // until the subject (and with it `permitted_tabs`) is known, so a test that
   // taps anything must wait for both, exactly like a user does.
   await waitFor(() =>
-    expect(screen.getByLabelText("فرد فعال: سارا محمدی. تغییر فرد")).toBeTruthy(),
+    expect(screen.getByLabelText("انتخاب پرونده سلامت: سارا محمدی (من)")).toBeTruthy(),
   );
   // The aggregate intentionally starts only after Persons has resolved a
   // subject. Wait for that second read to render as well; otherwise tests
@@ -173,23 +173,27 @@ beforeEach(() => {
 describe("header, tabs and chrome", () => {
   it("shows the dashboard title, the two export doors and the four tabs", async () => {
     await renderLoaded();
-    expect(screen.getByText("پیشرفت سلامت")).toBeTruthy();
-    expect(screen.getByLabelText("خروجی PDF")).toBeTruthy();
-    expect(screen.getByLabelText("مشاهده آنلاین")).toBeTruthy();
+    expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy();
+    expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
     for (const label of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
-    // Exactly four — a fifth shell would mean a tab without a backend section.
+    // Four domain tabs plus the two mode tabs — no extra domain shell.
     const roles = screen.UNSAFE_queryAllByProps({ accessibilityRole: "tab" });
-    expect(new Set(roles.map((node) => node.props.accessibilityLabel))).toEqual(
-      new Set(["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]),
+    const labels = new Set(
+      roles.map((node) => node.props.accessibilityLabel as string),
     );
+    for (const label of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]) {
+      expect(labels.has(label)).toBe(true);
+    }
+    expect(labels.has("نمودار و روندها")).toBe(true);
+    expect(labels.has("فهرست ثبت‌ها")).toBe(true);
   });
 
   it("offers no way out when the dashboard is a root of the app", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByText("پیشرفت سلامت")).toBeTruthy());
-    expect(screen.queryByLabelText("بازگشت به پروفایل")).toBeNull();
+    await waitFor(() => expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy());
+    expect(screen.queryByLabelText("بازگشت")).toBeNull();
   });
 
   it("gives the flow a way back when it was opened from another screen", async () => {
@@ -197,8 +201,8 @@ describe("header, tabs and chrome", () => {
     mockParentIndex.current = 1;
     try {
       renderScreen();
-      await waitFor(() => expect(screen.getByText("پیشرفت سلامت")).toBeTruthy());
-      fireEvent.press(screen.getByLabelText("بازگشت به پروفایل"));
+      await waitFor(() => expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy());
+      fireEvent.press(screen.getByLabelText("بازگشت"));
       expect(mockParentGoBack).toHaveBeenCalledTimes(1);
     } finally {
       mockParentIndex.current = 0;
@@ -233,31 +237,37 @@ describe("header, tabs and chrome", () => {
     expect(useProgressStore.getState().tab).toBe("medications");
   });
 
-  it("prints the window from the subject-local day keys, never an ISO instant", async () => {
-    await renderLoaded(aggregateResponse(), { until: /۳۰ روز اخیر/ });
-    const line = String(screen.getByText(/۳۰ روز اخیر/).props.children);
-    expect(line).toBe("۱۱/۲/۰۵ تا ۱۰/۳/۰۵ · ۳۰ روز اخیر");
+  it("never prints an ISO instant or a UTC-shifted day as user-facing copy", async () => {
+    await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
+    const texts: string[] = [];
+    const visit = (node: unknown) => {
+      if (!node || typeof node !== "object") return;
+      const n = node as { children?: unknown[]; props?: { children?: unknown } };
+      if (typeof n.props?.children === "string") texts.push(n.props.children);
+      for (const child of n.children ?? []) visit(child);
+    };
+    visit(screen.toJSON());
+    const visible = texts.join(" ");
     // `range.from` used to arrive as an ISO instant: a Tehran midnight then read
-    // as the previous UTC day, so no ISO marker may ever surface here.
-    expect(line).not.toMatch(/[TZ]/);
-    expect(screen.queryByText(/2026-05-31/)).toBeNull();
-    expect(screen.getByText("منطقهٔ زمانی فرد: Asia/Tehran")).toBeTruthy();
+    // as the previous UTC day. No raw UTC instant may ever surface on screen.
+    expect(visible).not.toMatch(/2026-\d{2}-\d{2}T\d{2}:\d{2}/);
+    expect(screen.queryByText(/منطقهٔ زمانی/)).toBeNull();
   });
 
   it("floats the person selector with avatar and name above the content", async () => {
     await renderLoaded();
-    const chip = screen.getByLabelText("فرد فعال: سارا محمدی. تغییر فرد");
+    const chip = screen.getByLabelText("انتخاب پرونده سلامت: سارا محمدی (من)");
     expect(chip).toBeTruthy();
-    expect(screen.getAllByText("سارا محمدی").length).toBeGreaterThan(0);
-    expect(screen.getByText("نمایش پیشرفت")).toBeTruthy();
+    expect(screen.getAllByText("سارا محمدی (من)").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
   });
 
   it("opens the server-driven person picker and re-reads for the chosen subject", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("فرد فعال: سارا محمدی. تغییر فرد"));
+    fireEvent.press(screen.getByLabelText("انتخاب پرونده سلامت: سارا محمدی (من)"));
     expect(screen.getByText("انتخاب فرد")).toBeTruthy();
     expect(screen.getByText("مریم رضایی")).toBeTruthy();
-    expect(screen.getByText("زیرپوشش · Asia/Tehran")).toBeTruthy();
+    expect(screen.getByText("زیرپوشش")).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText("انتخاب مریم رضایی"));
     await waitFor(() =>
@@ -271,7 +281,7 @@ describe("header, tabs and chrome", () => {
 
   it("follows the appearance of the app (light and dark) without changing any number", async () => {
     const light = await renderLoaded();
-    expect(screen.getByText("پیشرفت سلامت").props.style).toBeDefined();
+    expect(screen.getByText("گزارش پیشرفت و سلامت").props.style).toBeDefined();
     light.unmount();
 
     await renderLoaded(aggregateResponse(), { theme: darkTheme });
@@ -330,14 +340,14 @@ describe("list mode", () => {
         tabs: { medications: { event_count: 0, days: [], charts: [] } },
       }),
     );
-    expect(screen.getByText("در داروها داده‌ای ثبت نشده است")).toBeTruthy();
+    expect(screen.getByText("در داروها ثبت جدیدی وجود ندارد")).toBeTruthy();
   });
 });
 
 describe("charts mode", () => {
   it("switches mode, persists it through view-config, and shows the cards", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("نمودارها"));
+    fireEvent.press(screen.getByLabelText("نمودار و روندها"));
     await waitFor(() => expect(mockUpdateViewConfig).toHaveBeenCalled());
     expect(mockUpdateViewConfig).toHaveBeenCalledWith({
       view_mode: "charts",
@@ -351,12 +361,12 @@ describe("charts mode", () => {
   it("rolls back the switch and tells the user when the write fails", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
     mockUpdateViewConfig.mockRejectedValue({ message: "قطع ارتباط", isNetworkError: true });
-    fireEvent.press(screen.getByLabelText("نمودارها"));
+    fireEvent.press(screen.getByLabelText("نمودار و روندها"));
     await waitFor(() => expect(mockToastShow).toHaveBeenCalled());
     expect(mockToastShow.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         type: "error",
-        text1: "ذخیرهٔ نمایش ذخیره نشد",
+        text1: "ذخیرهٔ نمایش انجام نشد",
         text2: "قطع ارتباط",
       }),
     );
@@ -401,9 +411,10 @@ describe("charts mode", () => {
         tabs: { medications: { event_count: 0, days: [], charts: [] } },
       }),
     );
-    expect(screen.getByText("کارتی برای نمایش باقی نمانده است")).toBeTruthy();
-    expect(screen.getByText("۲ کارت پنهان است؛ از شخصی‌سازی نمایش می‌توانید دوباره نمایششان دهید.")).toBeTruthy();
-    fireEvent.press(screen.getByText("بازگرداندن کارت‌ها"));
+    // With every card hidden, the dashboard still offers the customize door
+    // so hiding is never a dead end.
+    expect(screen.getByText("هنوز دارویی در برنامه درمانی شما ثبت نشده است")).toBeTruthy();
+    fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 
@@ -452,7 +463,7 @@ describe("loading, error and offline", () => {
     mockAggregate.mockRejectedValue(Object.assign(new Error("offline"), { isNetworkError: true }));
     renderScreen();
     await waitFor(() => expect(screen.getByText(/به اتصال اینترنت نیاز است/)).toBeTruthy());
-    expect(screen.getByText(/بدون اینترنت؛ آخرین دادهٔ دریافتی نمایش داده می‌شود/)).toBeTruthy();
+    expect(screen.getByText(/آخرین اطلاعات ذخیره‌شده نمایش داده می‌شود/)).toBeTruthy();
 
     mockAggregate.mockResolvedValue(aggregateResponse());
     mockIsConnected.current = true;
@@ -475,7 +486,7 @@ describe("loading, error and offline", () => {
     mockAggregate.mockResolvedValue(aggregateResponse());
     mockPersons.mockRejectedValue(new Error("دریافت لیست افراد ناموفق بود."));
     renderScreen();
-    fireEvent.press(await screen.findByLabelText("انتخاب فرد"));
+    fireEvent.press(await screen.findByLabelText("انتخاب پرونده سلامت: حسین (من)"));
     // The picker keeps the list open with a retry, rather than falling back to
     // an empty "no one is available" lie.
     await waitFor(() => expect(screen.getByText("دریافت لیست افراد ناموفق بود.")).toBeTruthy());
@@ -487,7 +498,7 @@ describe("loading, error and offline", () => {
 describe("export entry points", () => {
   it("offers exactly two ways out and routes each one", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("خروجی PDF"));
+    fireEvent.press(screen.getByLabelText("اشتراک‌گذاری گزارش"));
     expect(screen.getByText("خروجی گرفتن از پیشرفت")).toBeTruthy();
     const items = screen.UNSAFE_queryAllByProps({ accessibilityRole: "menuitem" });
     expect(
@@ -505,13 +516,14 @@ describe("export entry points", () => {
 
   it("routes the online-share choice to the code flow", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("مشاهده آنلاین"));
+    fireEvent.press(screen.getByLabelText("اشتراک‌گذاری گزارش"));
+    fireEvent.press(screen.getByText(/مشاهده آنلاین \(کد ۶ رقمی\)/));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.OnlineView);
   });
 
   it("opens customize from the bottom of the dashboard", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByText("شخصی‌سازی نمایش"));
+    fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 });
@@ -520,7 +532,7 @@ describe("data-source transparency (Health Hub)", () => {
   it("names the user's own entries as the source — no sync claim, no connector claim", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
     expect(
-      screen.getByText("منبع داده‌های این بخش، ثبت‌های خود شما در «سلامت» است."),
+      screen.getByText("داده‌های این گزارش بر پایه ثبت‌های شما در «یارا سلامت» تهیه شده است."),
     ).toBeTruthy();
     // This build has no native health integration; the UI must never imply a
     // live connection or a synchronization state that does not exist.

@@ -21,6 +21,7 @@ export interface OfflineOperation {
   action:
     | "COMPLETE"
     | "SKIP"
+    | "UNDO"
     | "UPDATE"
     | "LOG_MEASUREMENT"
     | "LOG_ACTIVITY"

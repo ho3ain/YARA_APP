@@ -37,6 +37,24 @@ describe("DailyHealthOverviewCard", () => {
     ).toBeTruthy();
   });
 
+  it("ف۱۲: past and future day overviews do not claim the tasks are for today", () => {
+    const { rerender } = render(
+      <DailyHealthOverviewCard {...defaultProps} isToday={false} isPast={true} isFuture={false} />,
+    );
+    expect(screen.getByText("۲ کار تکمیل‌نشده در این روز")).toBeTruthy();
+    expect(screen.queryByText("۲ کار باقی‌مانده برای امروز")).toBeNull();
+    rerender(
+      <DailyHealthOverviewCard {...defaultProps} isToday={false} isPast={false} isFuture={true} />,
+    );
+    expect(screen.getByText("۲ کار برنامه‌ریزی‌شده")).toBeTruthy();
+  });
+
+  it("م۳: explains that the flame tracks reminders while progress counts all plans", () => {
+    render(<DailyHealthOverviewCard {...defaultProps} />);
+    expect(screen.getByTestId("today-streak-definition-note")).toBeTruthy();
+    expect(screen.getByText(/همهٔ برنامه‌های سلامت را شامل می‌شود/)).toBeTruthy();
+  });
+
   it("handles loading state cleanly with skeleton placeholder", () => {
     render(<DailyHealthOverviewCard {...defaultProps} isLoading={true} />);
 

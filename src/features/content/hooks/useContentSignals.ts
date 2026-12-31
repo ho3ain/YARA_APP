@@ -1,6 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { todayKeyInZone } from "@/src/shared/calendar/localDate";
+import { useAccountStore } from "@/src/app/state/accountStore";
 import { useAuthStore } from "@/src/app/state/authStore";
 import { contentApi } from "@/src/lib/api/endpoints/content";
 import type { ContentInteractionKind } from "@/src/lib/api/endpoints/content";
@@ -31,14 +33,17 @@ import type { ContentInteractionKind } from "@/src/lib/api/endpoints/content";
 export const CONTENT_READ_MIN_VISIBLE_MS = 5000;
 export const CONTENT_READ_MIN_SCROLL_PROGRESS = 0.35;
 
-function signalKey(userId: string, id: string): string {
-  const day = new Date().toISOString().slice(0, 10);
+function signalKey(userId: string, id: string, timeZone?: string): string {
+  // Subject-local calendar day, matching Today's day bucketing instead of a
+  // UTC date that flips the dedupe key in the middle of the patient's day.
+  const day = todayKeyInZone(timeZone);
   return `${userId}:${id}:${day}`;
 }
 
 /** `POST /content/articles/:id/impression` — "this card was actually seen". */
 export function useContentImpressions() {
   const userId = useAuthStore((state) => state.user?.user_id ?? null);
+  const subjectTimezone = useAccountStore((state) => state.selfPatient?.timezone);
   const sent = useRef<Set<string>>(new Set());
 
   const mutation = useMutation({
@@ -49,7 +54,7 @@ export function useContentImpressions() {
   const record = useCallback(
     (articleId: string | null | undefined) => {
       if (!userId || !articleId) return;
-      const key = signalKey(userId, articleId);
+      const key = signalKey(userId, articleId, subjectTimezone);
       if (sent.current.has(key)) return;
       sent.current.add(key);
       mutation.mutate(articleId);
@@ -57,7 +62,7 @@ export function useContentImpressions() {
     // `mutation.mutate` is stable across renders in v5; the identity that matters is
     // whose cache this is recording for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userId],
+    [userId, subjectTimezone],
   );
 
   /** Test seam, and the right thing to do when a flow is left mid-scroll. */

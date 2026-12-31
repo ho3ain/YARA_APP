@@ -84,6 +84,13 @@ export const reminderApi = {
       })
       .then((r) => r.data),
 
+  undoOccurrence: (id: string, idempotencyKey?: string) =>
+    apiClient
+      .post<ReminderOccurrence>(`${REMINDER_PREFIX}/occurrences/${id}/undo`, {}, {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+      })
+      .then((r) => r.data),
+
   updateOccurrence: (
     id: string,
     payload: { override_time?: string; override_dose?: string; note?: string },

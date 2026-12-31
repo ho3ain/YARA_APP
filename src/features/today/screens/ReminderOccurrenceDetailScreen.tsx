@@ -28,7 +28,6 @@ import type { AppTheme } from "@/src/theme/types";
 import {
   toPersianDigits,
   toLatinDigits,
-  formatPersianTime,
 } from "@/src/utils/digits";
 import { formatClockTime, deviceIs24Hour } from "@/src/lib/settings/format";
 import { formatTimeValue } from "@/src/features/treatment/utils/timePicker";
@@ -46,7 +45,6 @@ import { ReminderTimePickerModal } from "@/src/features/reminder/components/time
 import { ReminderDosePickerModal } from "@/src/features/reminder/components/dose-picker/ReminderDosePickerModal";
 import {
   useLocalMedicationReminderStore,
-  type LocalMedicationReminderRecord,
 } from "@/src/features/reminder/local/localMedicationReminderStore";
 import {
   getLocalMedicationManagement,
@@ -67,10 +65,7 @@ import {
   medicationAppearanceFallbackInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
-import {
-  isInjectableMedication,
-  type InjectionSite,
-} from "../types/injectionSite.types";
+import { isInjectableMedication } from "../types/injectionSite.types";
 import {
   InjectionSiteModal,
   getInjectionSiteLabel,
@@ -296,7 +291,7 @@ export function ReminderOccurrenceDetailScreen() {
         (pm) =>
           pm.custom_name?.trim().toLowerCase() === trimmed ||
           pm.medication?.name?.trim().toLowerCase() === trimmed ||
-          pm.medication?.name_fa?.trim().toLowerCase() === trimmed,
+          pm.medication?.name?.trim().toLowerCase() === trimmed,
       );
       if (byName) return byName;
     }
@@ -333,15 +328,10 @@ export function ReminderOccurrenceDetailScreen() {
     const candidates = [
       resolvedLocalRecord?.medicationName,
       resolvedLocalRecord?.draft?.medication?.medicationName,
-      resolvedLocalRecord?.draft?.brandName,
       resolvedLocalRecord?.submission?.patientMedication?.custom_name,
-      resolvedLocalRecord?.submission?.medication?.name_fa,
-      resolvedLocalRecord?.submission?.medication?.name,
       matchedPatientMedication?.custom_name,
-      matchedPatientMedication?.medication?.name_fa,
       matchedPatientMedication?.medication?.name,
       occurrence?.reminder?.entity?.custom_name,
-      occurrence?.reminder?.entity?.medication?.name_fa,
       occurrence?.reminder?.entity?.medication?.name,
       occurrence?.reminder?.entity?.name,
       occurrence?.reminder?.metadata?.custom_name,
@@ -352,7 +342,7 @@ export function ReminderOccurrenceDetailScreen() {
       occurrence?.reminder?.display_name,
       occurrence?.reminder?.title,
       matchedTreatmentPlan?.title,
-      resolvedLocalRecord?.draft?.genericName,
+      resolvedLocalRecord?.draft?.medication?.genericName,
       resolvedLocalRecord?.genericName,
     ];
     const found = candidates.find(
@@ -364,8 +354,7 @@ export function ReminderOccurrenceDetailScreen() {
   const genericName = useMemo(() => {
     const candidates = [
       resolvedLocalRecord?.genericName,
-      resolvedLocalRecord?.draft?.genericName,
-      resolvedLocalRecord?.submission?.medication?.generic_name,
+      resolvedLocalRecord?.draft?.medication?.genericName,
       matchedPatientMedication?.medication?.generic_name,
       occurrence?.reminder?.entity?.medication?.generic_name,
       occurrence?.reminder?.metadata?.generic_name,
@@ -381,8 +370,6 @@ export function ReminderOccurrenceDetailScreen() {
   const dosageForm = useMemo(() => {
     const candidates = [
       resolvedLocalRecord?.draft?.medication?.dosageForm,
-      resolvedLocalRecord?.submission?.medication?.dosage_form,
-      resolvedLocalRecord?.draft?.dosageForm,
       matchedPatientMedication?.medication?.dosage_form,
       occurrence?.reminder?.entity?.dosage_form,
       occurrence?.reminder?.metadata?.dosage_form,
@@ -401,11 +388,14 @@ export function ReminderOccurrenceDetailScreen() {
         genericName: genericName,
         dosageForm: dosageForm,
       }) ||
-      isInjectableMedication(
+      isInjectableMedication({
         dosageForm,
-        resolvedLocalRecord?.draft?.unitLabel ??
-          resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
-      ) ||
+        metadata: {
+          unit_label:
+            resolvedLocalRecord?.draft?.medication?.unitLabel ??
+            resolvedLocalRecord?.submission?.schedule?.quantity_per_dose,
+        },
+      }) ||
       dosageForm === "قلم تزریقی" ||
       dosageForm === "آمپول" ||
       dosageForm === "ویال" ||
@@ -427,15 +417,10 @@ export function ReminderOccurrenceDetailScreen() {
     const candidates = [
       resolvedManagement?.appearanceIcon,
       resolvedLocalRecord?.submission?.patientMedication?.appearance_icon,
-      resolvedLocalRecord?.submission?.appearance?.icon,
-      resolvedLocalRecord?.draft?.appearance?.icon,
       matchedPatientMedication?.appearance_icon,
       occurrence?.reminder?.entity?.appearance_icon,
       occurrence?.reminder?.metadata?.appearance_icon,
       occurrence?.reminder?.schedule_config?.metadata?.appearance_icon,
-      occurrence?.reminder?.entity?.appearance?.icon,
-      occurrence?.reminder?.metadata?.appearance?.icon,
-      occurrence?.reminder?.schedule_config?.metadata?.appearance?.icon,
     ];
     const found = candidates.find(
       (c) => typeof c === "string" && c.trim().length > 0,
@@ -448,15 +433,10 @@ export function ReminderOccurrenceDetailScreen() {
     const candidates = [
       resolvedManagement?.appearanceColor,
       resolvedLocalRecord?.submission?.patientMedication?.appearance_color,
-      resolvedLocalRecord?.submission?.appearance?.color,
-      resolvedLocalRecord?.draft?.appearance?.color,
       matchedPatientMedication?.appearance_color,
       occurrence?.reminder?.entity?.appearance_color,
       occurrence?.reminder?.metadata?.appearance_color,
       occurrence?.reminder?.schedule_config?.metadata?.appearance_color,
-      occurrence?.reminder?.entity?.appearance?.color,
-      occurrence?.reminder?.metadata?.appearance?.color,
-      occurrence?.reminder?.schedule_config?.metadata?.appearance?.color,
     ];
     const found = candidates.find(
       (c) => typeof c === "string" && c.trim().length > 0,
@@ -498,9 +478,9 @@ export function ReminderOccurrenceDetailScreen() {
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const clockFormat = useSettingsStore((s) => s.clockFormat);
+  const clockFormat = useSettingsStore((s) => s.server.clock_format);
 
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const pulseAnim = useMemo(() => new Animated.Value(1), []);
 
   useEffect(() => {
     const pulse = Animated.loop(
@@ -536,7 +516,12 @@ export function ReminderOccurrenceDetailScreen() {
   const isSkipped = occurrence?.status === "SKIPPED";
   const isMissed = occurrence?.status === "MISSED";
 
-  const now = new Date();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const now = new Date(nowMs);
   const occurrenceDate = new Date(
     occurrence?.override_time ?? occurrence?.due_at ?? (localOccurrence?.dueAt || now),
   );
@@ -544,25 +529,34 @@ export function ReminderOccurrenceDetailScreen() {
     !sameLocalDay(occurrenceDate, now) && occurrenceDate.getTime() < now.getTime();
   const isDueOrPast = occurrenceDate.getTime() <= now.getTime();
 
+  // Defer draft seeding until after commit so late-arriving query data never
+  // triggers a synchronous cascading render inside the effect.
   useEffect(() => {
-    if (occurrence) {
-      const fallbackDose =
-        resolvedLocalRecord?.submission?.schedule?.quantity_per_dose ?? "۱ عدد";
-      setDose(occurrence.override_dose || fallbackDose);
-      setNote(occurrence.note || "");
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (occurrence) {
+        const fallbackDose =
+          resolvedLocalRecord?.submission?.schedule?.quantity_per_dose ?? "۱ عدد";
+        setDose(occurrence.override_dose || fallbackDose);
+        setNote(occurrence.note || "");
 
-      const recordTime = occurrence.override_time ?? occurrence.due_at;
-      if (recordTime) {
-        const d = new Date(recordTime);
-        setTimeValue({ hour: d.getHours(), minute: d.getMinutes() });
+        const recordTime = occurrence.override_time ?? occurrence.due_at;
+        if (recordTime) {
+          const d = new Date(recordTime);
+          setTimeValue({ hour: d.getHours(), minute: d.getMinutes() });
+        }
+      } else if (localOccurrence) {
+        setDose("۱ عدد");
+        setTimeValue({
+          hour: localOccurrence.dueAt.getHours(),
+          minute: localOccurrence.dueAt.getMinutes(),
+        });
       }
-    } else if (localOccurrence) {
-      setDose("۱ عدد");
-      setTimeValue({
-        hour: localOccurrence.dueAt.getHours(),
-        minute: localOccurrence.dueAt.getMinutes(),
-      });
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [occurrence, localOccurrence, resolvedLocalRecord]);
 
   const handleConfirmTaken = async () => {
@@ -576,7 +570,7 @@ export function ReminderOccurrenceDetailScreen() {
       const doseQty = parseDoseQuantity(dose);
       const rem = Math.max(0, inventoryState.remainingCount - doseQty);
       const unit =
-        (resolvedLocalRecord?.draft as any)?.unitLabel ||
+        resolvedLocalRecord?.draft?.medication?.unitLabel ||
         dosageUnitWordFa(dosageForm) ||
         "عدد";
       remainingText = `موجودی باقیمانده: ${toPersianDigits(rem)} ${unit}`;

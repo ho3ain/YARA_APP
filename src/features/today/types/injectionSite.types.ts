@@ -445,7 +445,7 @@ export function isInjectableMedication(info: {
   genericName?: string | null;
   dosageForm?: string | null;
   route?: string | null;
-  metadata?: any;
+  metadata?: Record<string, unknown> | null;
 }): boolean {
   if (!info) return false;
 
@@ -461,7 +461,7 @@ export function isInjectableMedication(info: {
   }
 
   // 2. Normalize route
-  const rawRoute = (info.route || info.metadata?.route || "")
+  const rawRoute = String(info.route || info.metadata?.route || "")
     .trim()
     .toLowerCase();
   if (rawRoute) {
@@ -474,11 +474,11 @@ export function isInjectableMedication(info: {
   }
 
   // 3. Normalize dosage form
-  const rawForm = (
+  const rawForm = String(
     info.dosageForm ||
-    info.metadata?.dosage_form ||
-    info.metadata?.form ||
-    ""
+      info.metadata?.dosage_form ||
+      info.metadata?.form ||
+      "",
   )
     .trim()
     .toLowerCase();

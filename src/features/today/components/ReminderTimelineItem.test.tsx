@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ReminderTimelineItem } from "./ReminderTimelineItem";
 import type { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
@@ -209,3 +209,125 @@ describe("ReminderTimelineItem", () => {
   });
 });
 
+
+
+describe("ReminderTimelineItem inline skip action (ف۱)", () => {
+  const occurrence = (status: string) => ({
+    occurrence_id: "o1",
+    patient_id: "p1",
+    status,
+    due_at: new Date().toISOString(),
+    override_time: null,
+    override_dose: null,
+    actioned_at: null,
+    action_reason: null,
+    reminder: {
+      reminder_id: "r1",
+      entity_type: "medication_plan",
+      entity_id: "mp1",
+      title: "متفورمین ۵۰۰",
+      schedule_config: { times: ["08:00"] },
+      metadata: {},
+    },
+  });
+
+  it("fires onSkip when the inline skip button is pressed on a DUE row", () => {
+    const onSkip = jest.fn();
+    render(
+      <ReminderTimelineItem
+        item={occurrence("DUE") as any}
+        onPress={jest.fn()}
+        onSkip={onSkip}
+      />,
+    );
+    fireEvent.press(screen.getByTestId("skip-action-o1"));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not render skip or complete controls for SKIPPED or MISSED rows", () => {
+    const onSkip = jest.fn();
+    const onComplete = jest.fn();
+    const { rerender } = render(
+      <ReminderTimelineItem
+        item={occurrence("SKIPPED") as any}
+        onPress={jest.fn()}
+        onSkip={onSkip}
+        onComplete={onComplete}
+      />,
+    );
+    expect(screen.queryByTestId("skip-action-o1")).toBeNull();
+    expect(screen.queryByTestId("complete-action-o1")).toBeNull();
+    rerender(
+      <ReminderTimelineItem
+        item={occurrence("MISSED") as any}
+        onPress={jest.fn()}
+        onSkip={onSkip}
+        onComplete={onComplete}
+      />,
+    );
+    expect(screen.queryByTestId("skip-action-o1")).toBeNull();
+    expect(screen.queryByTestId("complete-action-o1")).toBeNull();
+  });
+});
+
+
+describe("ReminderTimelineItem — PM feedback م۷/م۸", () => {
+  const makeItem = (remainingCount?: number) =>
+    ({
+      occurrence_id: "o1",
+      patient_id: "p1",
+      status: "DUE",
+      due_at: new Date().toISOString(),
+      override_time: null,
+      override_dose: null,
+      actioned_at: null,
+      action_reason: null,
+      reminder: {
+        reminder_id: "r1",
+        entity_type: "medication_plan",
+        entity_id: "mp1",
+        title: "متفورمین ۵۰۰",
+        inventory:
+          remainingCount !== undefined
+            ? { remaining_count: remainingCount }
+            : undefined,
+        schedule_config: { times: ["08:00"] },
+        metadata: {},
+      },
+    }) as any;
+
+  it("م۷: shows a refill warning when remaining stock is at or below the threshold", () => {
+    render(
+      <ReminderTimelineItem
+        item={makeItem(2)}
+        onPress={jest.fn()}
+        onSkip={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId("today-low-stock-warning")).toBeTruthy();
+    expect(screen.getByText("موجودی رو به اتمام")).toBeTruthy();
+  });
+
+  it("م۷: does not warn when stock is healthy", () => {
+    render(
+      <ReminderTimelineItem
+        item={makeItem(20)}
+        onPress={jest.fn()}
+        onSkip={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("today-low-stock-warning")).toBeNull();
+  });
+
+  it("م۸: shows an explicit saving indicator while completion is in flight", () => {
+    render(
+      <ReminderTimelineItem
+        item={makeItem(20)}
+        onPress={jest.fn()}
+        isCompleting={true}
+      />,
+    );
+    expect(screen.getByTestId("today-saving-indicator")).toBeTruthy();
+    expect(screen.getByText("در حال ثبت...")).toBeTruthy();
+  });
+});

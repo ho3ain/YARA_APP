@@ -1,15 +1,13 @@
 import { ErrorState } from "@/src/components/feedback/ErrorState";
 import { OfflineBanner } from "@/src/components/feedback/OfflineBanner";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
-import { Illustration } from "@/src/components/illustration";
 import { ErrorBanner } from "@/src/components/feedback/ErrorBanner";
-import { Spinner } from "@/src/components/ui/Spinner";
 import { Skeleton } from "@/src/components/feedback/skeleton";
 import type { AppTheme } from "@/src/theme/types";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { celebrate } from "@/src/lib/celebration";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -17,8 +15,7 @@ import {
   RefreshControl,
   Pressable,
   LayoutAnimation,
-  Animated,
-  Easing,
+  ActivityIndicator,
 } from "react-native";
 
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
@@ -33,12 +30,11 @@ import { SECTION_ADD_ROUTES } from "@/src/features/treatment/constants/treatment
 import { TreatmentAddSheet } from "@/src/features/treatment/components/TreatmentAddSheet";
 import type { TreatmentSectionId } from "@/src/features/treatment/types/treatment.types";
 import { TodayHeader, type StreakState } from "../components/TodayHeader";
-import { DailyHealthOverviewCard } from "../components/DailyHealthOverviewCard";
 import { DailyHealthOverviewModal } from "../components/DailyHealthOverviewModal";
 import { TodayCareTasks } from "../components/TodayCareTasks";
-import { CompanionEntryCard } from "@/src/features/companion/components/CompanionEntryCard";
 import { PersianWeekCalendar } from "../components/PersianWeekCalendar";
 import {
+  LOW_STOCK_THRESHOLD,
   ReminderTimelineItem,
   type RowSyncState,
 } from "../components/ReminderTimelineItem";
@@ -73,7 +69,6 @@ import {
   useReminderStreak,
   useCompleteOccurrence,
   useSkipOccurrence,
-  useUndoOccurrence,
   type OccurrenceActionFailure,
 } from "../hooks/useReminders";
 import { ReminderSkipModal } from "../components/ReminderSkipModal";
@@ -85,7 +80,12 @@ import {
   toPersianDigits,
 } from "@/src/lib/settings/format";
 import { useSettingsStore } from "@/src/app/state/settingsStore";
-import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
+import {
+  dateFromDayKey,
+  formatLocalDateKey,
+  todayKeyInZone,
+} from "@/src/shared/calendar/localDate";
+import { useAccountStore } from "@/src/app/state/accountStore";
 
 /**
  * Truthful streak states (UX-015): a real 0 from the server renders as ۰;
@@ -100,6 +100,9 @@ function useStreakState(): StreakState {
   if (isError || data == null) return { state: "unavailable" };
   return { state: "ready", value: data.currentStreak };
 }
+
+/** م۶: a dose within 30 minutes of its slot is "سررسید", older is "تأخیر". */
+const DUE_WINDOW_MS = 30 * 60 * 1000;
 
 const COMPLETION_CELEBRATION_DURATION_MS =
   process.env.NODE_ENV === "test" ? 0 : 2000;
@@ -154,9 +157,20 @@ export function TodayScreen() {
     [storedQueue, ownerUserId],
   );
 
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const selfPatient = useAccountStore((state) => state.selfPatient);
+  const subjectTimezone = selfPatient?.timezone;
+  const initialTodayKey = todayKeyInZone(subjectTimezone);
+  const [selectedDate, setSelectedDate] = useState(() =>
+    dateFromDayKey(initialTodayKey),
+  );
+  // A single render-pure clock sample, refreshed periodically for due styling;
+  // `Date.now()` inside render/map makes the component impure.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const [showCompleted, setShowCompleted] = useState(false);
-  const chevronAnim = useRef(new Animated.Value(0)).current;
 
   const toggleCompleted = useCallback(() => {
     const nextState = !showCompleted;
@@ -171,14 +185,8 @@ export function TodayScreen() {
     } catch {
       // LayoutAnimation fallback
     }
-    Animated.timing(chevronAnim, {
-      toValue: nextState ? 1 : 0,
-      duration: 380,
-      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-      useNativeDriver: true,
-    }).start();
     setShowCompleted(nextState);
-  }, [showCompleted, chevronAnim]);
+  }, [showCompleted]);
 
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore(
@@ -232,6 +240,8 @@ export function TodayScreen() {
   const completingIdsRef = useRef<Set<string>>(new Set());
 
   const onActionError = useCallback((failure: OccurrenceActionFailure) => {
+    // The optimistic success toast must not remain visible next to the error.
+    Toast.hide();
     completingIdsRef.current.delete(failure.occurrenceId);
     setCompletingIds((prev) => {
       const next = { ...prev };
@@ -241,20 +251,18 @@ export function TodayScreen() {
     setActionFailure(failure);
   }, []);
 
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayDayKey = todayKeyInZone(subjectTimezone);
 
   const selectedStart = new Date(selectedDate);
   selectedStart.setHours(0, 0, 0, 0);
 
-  const isToday = selectedStart.getTime() === todayStart.getTime();
-  const isFuture = selectedStart.getTime() > todayStart.getTime();
-  const isPast = selectedStart.getTime() < todayStart.getTime();
-
-  // The week strip selects a device-local calendar day. Converting that
-  // local midnight through UTC would request the previous day in
-  // positive-offset timezones and could surface items under the wrong day.
+  // Compare ISO calendar day keys from the subject's timezone: the backend
+  // interprets `date` in `patient.timezone`, so a device in another timezone
+  // must not disagree about which day is "today".
   const dateParam = formatLocalDateKey(selectedStart);
+  const isToday = dateParam === todayDayKey;
+  const isFuture = dateParam > todayDayKey;
+  const isPast = dateParam < todayDayKey;
 
   const {
     data: reminders = [],
@@ -273,6 +281,20 @@ export function TodayScreen() {
       void useCustomMeasurementStore.getState().hydrate();
     }, []),
   );
+  // The 60-minute MISSED cutoff runs on the server; refresh while this screen
+  // is focused so an expired dose does not remain falsely "due" until a manual
+  // pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isConnected || isPast || isFuture) return undefined;
+      const timer = setInterval(() => {
+        void refetch();
+      }, 60_000);
+      void refetch();
+      return () => clearInterval(timer);
+    }, [isConnected, isPast, isFuture, refetch]),
+  );
+
   // The +7d scheduling window: tomorrow's reminders get their device-local
   // notifications today, and foreground edges (permission flips, timezone
   // moves) re-reconcile. Mounted here — Today is the authenticated surface
@@ -282,7 +304,6 @@ export function TodayScreen() {
 
   const completeMutation = useCompleteOccurrence({ onActionError });
   const skipMutation = useSkipOccurrence({ onActionError });
-  const undoMutation = useUndoOccurrence();
 
   const retryAction = useCallback(() => {
     if (!actionFailure) return;
@@ -424,6 +445,15 @@ export function TodayScreen() {
             completeMutation.mutate(
               { id },
               {
+                onSuccess: () => {
+                  Toast.show({
+                    type: "success",
+                    position: "bottom",
+                    text1: "فعالیت با موفقیت ثبت شد 🎉",
+                    visibilityTime: 3500,
+                    bottomOffset: 85,
+                  });
+                },
                 onSettled: () => {
                   completingIdsRef.current.delete(id);
                   setCompletingIds((prev) => {
@@ -434,11 +464,6 @@ export function TodayScreen() {
                 },
               },
             );
-            Animated.timing(chevronAnim, {
-              toValue: 1,
-              duration: 250,
-              useNativeDriver: true,
-            }).start();
             setShowCompleted(true);
           };
 
@@ -504,14 +529,27 @@ export function TodayScreen() {
         remainingText = `موجودی باقیمانده: ${toPersianDigits(rem)} ${unit}`;
       }
 
-      Toast.show({
-        type: "success",
-        position: "bottom",
-        text1: "تبریک! مصرف دارو با موفقیت ثبت شد 🎉",
-        text2: remainingText || "همراه در مسیر سلامت و تندرستی",
-        visibilityTime: 3500,
-        bottomOffset: 85,
-      });
+      const showSuccessToast = () => {
+        const isLowStock =
+          matchingRecord?.submission?.inventory?.remaining_count !== undefined &&
+          matchingRecord.submission.inventory.remaining_count -
+            parseDoseQuantity(
+              item.override_dose ??
+                matchingRecord.submission?.schedule?.quantity_per_dose ??
+                "1",
+            ) <=
+            LOW_STOCK_THRESHOLD;
+        Toast.show({
+          type: "success",
+          position: "bottom",
+          text1: "تبریک! مصرف دارو با موفقیت ثبت شد 🎉",
+          text2: isLowStock
+            ? `${remainingText ? `${remainingText} • ` : ""}موجودی رو به اتمام است؛ نسبت به شارژ مجدد اقدام کنید.`
+            : remainingText || "همراه در مسیر سلامت و تندرستی",
+          visibilityTime: 3500,
+          bottomOffset: 85,
+        });
+      };
 
       const executeDoseCompletion = () => {
         try {
@@ -524,6 +562,7 @@ export function TodayScreen() {
         completeMutation.mutate(
           { id },
           {
+            onSuccess: showSuccessToast,
             onSettled: () => {
               completingIdsRef.current.delete(id);
               setCompletingIds((prev) => {
@@ -534,11 +573,6 @@ export function TodayScreen() {
             },
           },
         );
-        Animated.timing(chevronAnim, {
-          toValue: 1,
-          duration: 250,
-          useNativeDriver: true,
-        }).start();
         setShowCompleted(true);
       };
 
@@ -548,28 +582,13 @@ export function TodayScreen() {
         setTimeout(executeDoseCompletion, COMPLETION_CELEBRATION_DURATION_MS);
       }
     },
-    [reminders, navigation, completeMutation],
+    [reminders, navigation, completeMutation, dateParam, isOccurrenceDone],
   );
 
-  const handleUndoComplete = useCallback(
-    (id: string) => {
-      try {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      } catch {
-        // LayoutAnimation fallback
-      }
-      undoMutation.mutate({ id });
-    },
-    [undoMutation],
-  );
   const handleOpenSkipModal = (id: string) => {
     setActionFailure(null);
     const item = reminders.find((r) => r.occurrence_id === id);
-    const name =
-      item?.reminder?.entity?.custom_name ||
-      item?.reminder?.entity?.medication?.name ||
-      item?.reminder?.metadata?.title ||
-      "نوبت دارو";
+    const name = item ? getOccurrenceTitle(item) : "نوبت دارو";
     setSkipTarget({ id, name });
   };
 
@@ -580,9 +599,19 @@ export function TodayScreen() {
     skipMutation.mutate({ id, reason });
   };
 
-  const pendingReminders = reminders.filter((r) => !isOccurrenceDone(r.status));
+  // SKIPPED and MISSED are resolved outcomes, not actionable pending doses.
+  // Leaving them in `pendingReminders` exposed an active quick-complete circle
+  // for statuses the backend CAS rejects with 409.
+  const unresolvedOutcomeReminders = reminders.filter(
+    (r) => r.status === "SKIPPED" || r.status === "MISSED",
+  );
+  const unresolvedIds = new Set(
+    unresolvedOutcomeReminders.map((r) => r.occurrence_id),
+  );
+  const pendingReminders = reminders.filter(
+    (r) => !isOccurrenceDone(r.status) && !unresolvedIds.has(r.occurrence_id),
+  );
   const completedReminders = reminders.filter((r) => isOccurrenceDone(r.status));
-  const allDoneToday = reminders.length > 0 && pendingReminders.length === 0;
 
   const groupedPendingReminders = useMemo(() => {
     const sorted = [...pendingReminders].sort((a, b) => {
@@ -727,7 +756,7 @@ export function TodayScreen() {
                 </View>
               </View>
             </View>
-            <View style={[styles.quickCircleBtn, styles.quickCircleSkeleton]} />
+            <View style={[styles.quickCircleBtn, styles.skeletonQuickCircle]} />
           </View>
         </View>
 
@@ -748,7 +777,7 @@ export function TodayScreen() {
                 </View>
               </View>
             </View>
-            <View style={[styles.quickCircleBtn, styles.quickCircleSkeleton]} />
+            <View style={[styles.quickCircleBtn, styles.skeletonQuickCircle]} />
           </View>
         </View>
       </View>
@@ -785,7 +814,7 @@ export function TodayScreen() {
               })
             }
             secondaryActionLabel="بازگشت به امروز"
-            onSecondaryAction={() => setSelectedDate(new Date())}
+            onSecondaryAction={() => setSelectedDate(dateFromDayKey(todayDayKey))}
           />
         );
       }
@@ -798,12 +827,25 @@ export function TodayScreen() {
         );
       }
       // UX-027: «nothing scheduled» must not claim «everything is done» —
-      // an empty day is simply an empty day.
+      // an empty day is simply an empty day. م۴/ب۷: invite the first health
+      // action without equating "health plan" with "prescription medication".
       return (
         <EmptyState
           illustration="welcome"
           title="برنامه‌ای برای امروز ندارید"
-          message="روز شما آرام و بدون داروی تجویزی است ✨"
+          message="روز شما آرام و بدون یادآوری ثبت‌شده است ✨"
+          actionLabel="رفتن به برنامه‌های درمان"
+          onAction={() =>
+            navigationRef.navigate(Routes.Tabs.Treatment, {
+              screen: Routes.Treatment.Home,
+            })
+          }
+          secondaryActionLabel="ثبت علائم"
+          onSecondaryAction={() =>
+            navigation.navigate(Routes.Today.SymptomEntry, {
+              patientId: selfPatient?.patient_id,
+            })
+          }
         />
       );
     }
@@ -833,45 +875,56 @@ export function TodayScreen() {
           queuedCount={isConnected ? undefined : queue.length}
         />
 
-        {isConnected && isSyncing && queue.length > 0 && failedSyncCount === 0 && (
+        {/* Sync status banner: solid status colour with pure-white text and
+            icon. Three truthful states: active sync, queued-and-waiting, and
+            retryable failures — never silent when work is pending. */}
+        {isConnected && queue.length > 0 && failedSyncCount === 0 && (
           <View
-            style={[
-              styles.offlineBanner,
-              { backgroundColor: theme.colors.status.info },
-            ]}
+            testID={
+              isSyncing ? "today-syncing-banner" : "today-pending-sync-banner"
+            }
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={
+              isSyncing
+                ? `در حال همگام‌سازی ${toPersianDigits(queue.length)} مورد`
+                : `${toPersianDigits(queue.length)} مورد در انتظار همگام‌سازی`
+            }
+            style={[styles.offlineBanner, styles.syncBanner]}
           >
+            {isSyncing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <AppIcon name="RefreshCw" size={theme.icons.sm} color="#FFFFFF" />
+            )}
             <AppText
               variant="captionMd"
-              color="inverse"
-              align="center"
+              style={styles.syncBannerText}
               weight="medium"
             >
-              در حال همگام‌سازی... ({queue.length})
+              {isSyncing
+                ? `در حال همگام‌سازی ${toPersianDigits(queue.length)} مورد...`
+                : `${toPersianDigits(queue.length)} مورد در انتظار همگام‌سازی`}
             </AppText>
           </View>
         )}
 
         {isConnected && failedSyncCount > 0 && (
           <Pressable
+            testID="today-failed-sync-banner"
             accessibilityRole="button"
             accessibilityLabel={`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره فعال کنید`}
             onPress={() => void processQueue({ retryBlocked: true })}
             style={[
               styles.offlineBanner,
               styles.failedSyncBanner,
-              { backgroundColor: theme.colors.status.warningSoft },
+              styles.syncBanner,
             ]}
           >
-            <AppIcon
-              name="RefreshCw"
-              size={theme.icons.sm}
-              color={theme.colors.status.warningText}
-            />
+            <AppIcon name="RefreshCw" size={theme.icons.sm} color="#FFFFFF" />
             <AppText
               variant="captionMd"
-              color="secondary"
+              style={styles.syncBannerText}
               weight="medium"
-              style={styles.failedSyncText}
             >
               {`همگام‌سازی ${toPersianDigits(failedSyncCount)} مورد ناموفق بود؛ برای تلاش دوباره انتخاب کنید.`}
             </AppText>
@@ -897,6 +950,7 @@ export function TodayScreen() {
         <View style={styles.calendarWrapper}>
           <PersianWeekCalendar
             selectedDate={selectedDate}
+            todayDayKey={todayDayKey}
             onSelectDate={selectDate}
             onGoToToday={() => selectDate(new Date())}
           />
@@ -956,23 +1010,42 @@ export function TodayScreen() {
               <>
                 {/* 1. Upcoming / Pending Task Groups */}
                 {groupedPendingReminders.map((group) => {
-                  const nowMs = Date.now();
                   const firstDueMs = new Date(
                     group.items[0]?.override_time ?? group.items[0]?.due_at,
                   ).getTime();
-                  const isGroupDueOrPast =
-                    !Number.isNaN(firstDueMs) && firstDueMs <= nowMs;
-                  const isGroupAlarmActive =
-                    !Number.isNaN(firstDueMs) &&
-                    nowMs >= firstDueMs &&
-                    nowMs <= firstDueMs + 10 * 60 * 1000;
+                  const hasDueTime = !Number.isNaN(firstDueMs);
+                  // م۶: separate "not yet due" / "just due" / "overdue" so a
+                  // near-future dose is not painted with an overdue alarm.
+                  const isOverdue =
+                    hasDueTime && firstDueMs <= nowMs - DUE_WINDOW_MS;
+                  const isJustDue =
+                    hasDueTime &&
+                    firstDueMs <= nowMs &&
+                    firstDueMs > nowMs - DUE_WINDOW_MS;
+                  const timeStatus = isOverdue
+                    ? "overdue"
+                    : isJustDue
+                      ? "due"
+                      : "upcoming";
+                  const timeStatusLabel =
+                    timeStatus === "overdue"
+                      ? "تأخیر"
+                      : timeStatus === "due"
+                        ? "سررسید"
+                        : "پیش از سررسید";
+                  const timeStatusColor =
+                    timeStatus === "overdue"
+                      ? theme.colors.status.error
+                      : timeStatus === "due"
+                        ? theme.colors.status.warningText
+                        : theme.colors.text.tertiary;
 
                   return (
                     <View
                       key={`time-group-${group.timeKey}`}
                       style={styles.timeGroup}
                     >
-                      {/* Time Section Label without Icon */}
+                      {/* Time Section Label + explicit due-state pill (م۶) */}
                       <View
                         style={styles.timeSectionHeader}
                         testID={`time-section-${group.timeKey}`}
@@ -982,12 +1055,20 @@ export function TodayScreen() {
                           weight="bold"
                           style={[
                             styles.timeLabelText,
-                            isGroupDueOrPast && {
-                              color: theme.colors.status.error,
+                            (isOverdue || isJustDue) && {
+                              color: timeStatusColor,
                             },
                           ]}
                         >
                           {group.timeLabel}
+                        </AppText>
+                        <AppText
+                          variant="captionSm"
+                          weight="medium"
+                          style={{ color: timeStatusColor }}
+                          testID={`time-status-${group.timeKey}`}
+                        >
+                          {timeStatusLabel}
                         </AppText>
                       </View>
 
@@ -997,13 +1078,6 @@ export function TodayScreen() {
                           completingIds[r.occurrence_id],
                         );
                         const isRowDone = isCompleted || isCompleting;
-                        const itemDueMs = new Date(
-                          r.override_time ?? r.due_at,
-                        ).getTime();
-                        const isItemDueOrPast =
-                          !isRowDone &&
-                          !Number.isNaN(itemDueMs) &&
-                          itemDueMs <= nowMs;
 
                         const row = (
                           <ReminderTimelineItem
@@ -1014,11 +1088,10 @@ export function TodayScreen() {
                             {...(isPast || isFuture
                               ? {}
                               : {
-                                  onComplete: () =>
-                                    handleComplete(r.occurrence_id),
                                   onSkip: () =>
                                     handleOpenSkipModal(r.occurrence_id),
                                 })}
+                            isCompleting={isCompleting}
                             isLoadingAction={
                               isCompleting ||
                               completeMutation.isPending ||
@@ -1080,6 +1153,61 @@ export function TodayScreen() {
                   );
                 })}
 
+                {/* 1b. Skipped / missed outcomes — visible with their real
+                    status, never offered a quick-complete button. */}
+                {unresolvedOutcomeReminders.length > 0 && (
+                  <View
+                    style={styles.unresolvedSection}
+                    testID="today-unresolved-outcomes-section"
+                  >
+                    <AppText
+                      variant="labelMd"
+                      weight="bold"
+                      color="secondary"
+                      style={styles.unresolvedTitle}
+                    >
+                      {`رد یا فراموش‌شده (${toPersianDigits(unresolvedOutcomeReminders.length)})`}
+                    </AppText>
+                    {unresolvedOutcomeReminders.map((r) => {
+                      const isMissed = r.status?.toUpperCase() === "MISSED";
+                      return (
+                        <Pressable
+                          key={`unresolved-${r.occurrence_id}`}
+                          onPress={() => handleNavigateToOccurrenceDetail(r)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`مشاهده جزئیات ${getOccurrenceTitle(r)}، ${isMissed ? "فراموش شد" : "رد شد"}`}
+                          style={styles.unresolvedRow}
+                        >
+                          <AppText
+                            variant="bodyMd"
+                            color="secondary"
+                            numberOfLines={1}
+                            style={styles.unresolvedRowText}
+                          >
+                            {getOccurrenceTitle(r)}
+                          </AppText>
+                          <AppIcon
+                            name={isMissed ? "TriangleAlert" : "CircleSlash"}
+                            size={theme.icons.sm}
+                            color={
+                              isMissed
+                                ? theme.colors.status.error
+                                : theme.colors.text.tertiary
+                            }
+                          />
+                          <AppText
+                            variant="captionMd"
+                            color={isMissed ? "error" : "tertiary"}
+                            weight="bold"
+                          >
+                            {isMissed ? "فراموش شد" : "رد شد"}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+
                 {/* 2. Resolved Tasks Accordion (Positioned beneath all upcoming task groups, or directly under date picker when all tasks are resolved) */}
                 {completedReminders.length > 0 && (
                   <View style={styles.completedSection} testID="today-resolved-tasks-section">
@@ -1106,15 +1234,10 @@ export function TodayScreen() {
                           </AppText>
                         </View>
                       </View>
-                      <Animated.View
+                      <View
                         style={{
                           transform: [
-                            {
-                              rotate: chevronAnim.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: ["0deg", "180deg"],
-                              }),
-                            },
+                            { rotate: showCompleted ? "180deg" : "0deg" },
                           ],
                         }}
                       >
@@ -1123,7 +1246,7 @@ export function TodayScreen() {
                           size={20}
                           color={theme.colors.text.secondary}
                         />
-                      </Animated.View>
+                      </View>
                     </Pressable>
 
                     {showCompleted && (
@@ -1425,6 +1548,7 @@ const createStyles = (theme: AppTheme) =>
     completedTitleText: {
       color: theme.colors.text.primary,
       textAlign: "right",
+      textDecorationLine: "line-through",
     },
     completedDoseText: {
       textAlign: "right",
@@ -1458,8 +1582,37 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
+      backgroundColor: theme.colors.status.warning,
     },
-    failedSyncText: { flex: 1, textAlign: "right" },
+    syncBanner: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.status.info,
+    },
+    syncBannerText: {
+      color: "#FFFFFF",
+      textAlign: "right",
+      flexShrink: 1,
+    },
+    unresolvedSection: {
+      marginBottom: theme.spacing.md,
+      gap: theme.spacing.xs,
+    },
+    unresolvedTitle: { marginBottom: 2 },
+    unresolvedRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      backgroundColor: theme.colors.background.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border.secondary,
+      borderRadius: theme.radius.lg,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
+    },
+    unresolvedRowText: { flex: 1 },
     timeGroup: {
       marginBottom: theme.spacing.md,
     },

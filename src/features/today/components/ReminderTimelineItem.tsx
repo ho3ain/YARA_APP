@@ -2,7 +2,7 @@ import { Button } from "@/src/components/ui/Button";
 import { Spinner } from "@/src/components/ui/Spinner";
 import type { AppTheme } from "@/src/theme/types";
 import { AppIcon } from "@/src/components/ui/AppIcon";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { View, StyleSheet, Pressable } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -40,6 +40,9 @@ import { isInjectableMedication } from "../types/injectionSite.types";
  */
 export type RowSyncState = "queued" | "failed";
 
+/** At or below this many units left, Today flags a refill warning (م۷). */
+export const LOW_STOCK_THRESHOLD = 3;
+
 interface Props {
   item: ReminderOccurrence;
   onPress: () => void;
@@ -66,6 +69,13 @@ export function ReminderTimelineItem({
 }: Props) {
   const theme = useAppTheme();
   const styles = createStyles(theme);
+  // Tick every 30s so alarm-window styling stays accurate without an impure
+  // Date.now() read during render.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
   const timePolicy = useSettingsStore(
     (state) => state.server.recorded_time_policy,
@@ -245,7 +255,6 @@ export function ReminderTimelineItem({
   const isMissed = normStatus === "MISSED";
 
   const dueTimeMs = new Date(item.override_time ?? item.due_at).getTime();
-  const nowMs = Date.now();
   const isDueOrPast =
     !isRowDone &&
     !isSkipped &&
@@ -439,8 +448,39 @@ export function ReminderTimelineItem({
           isCompleted ||
           isSkipped ||
           isMissed ||
-          isSnoozed) && (
+          isSnoozed ||
+          isCompleting ||
+          (remainingCount !== undefined &&
+            remainingCount <= LOW_STOCK_THRESHOLD)) && (
           <View style={styles.metaRow}>
+            {isCompleting && (
+              <View style={styles.statusPill} testID="today-saving-indicator">
+                <AppIcon
+                  name="LoaderCircle"
+                  size={theme.icons.sm}
+                  color={theme.colors.status.info}
+                />
+                <AppText variant="captionMd" color="info">
+                  در حال ثبت...
+                </AppText>
+              </View>
+            )}
+            {!isRowDone &&
+              !isSkipped &&
+              !isMissed &&
+              remainingCount !== undefined &&
+              remainingCount <= LOW_STOCK_THRESHOLD && (
+                <View style={styles.statusPill} testID="today-low-stock-warning">
+                  <AppIcon
+                    name="TriangleAlert"
+                    size={theme.icons.sm}
+                    color={theme.colors.status.warning}
+                  />
+                  <AppText variant="captionMd" color="warning">
+                    موجودی رو به اتمام
+                  </AppText>
+                </View>
+              )}
             {isCompleted && (
               <View style={styles.statusPill}>
                 <AppIcon
@@ -504,6 +544,38 @@ export function ReminderTimelineItem({
             )}
           </View>
         )}
+
+        {/* Inline actions for actionable rows only. TodayScreen supplies
+            `onSkip` here; the quick-complete circle outside the card owns
+            `onComplete`, so no duplicate completion control is rendered. */}
+        {!hideActions &&
+        !isRowDone &&
+        !isSkipped &&
+        !isMissed &&
+        (onSkip || onComplete) ? (
+          <View style={styles.actions}>
+            {onSkip ? (
+              <Button
+                title="رد کردن"
+                variant="ghost"
+                size="sm"
+                disabled={isLoadingAction}
+                onPress={onSkip}
+                testID={`skip-action-${item.occurrence_id}`}
+              />
+            ) : null}
+            {onComplete ? (
+              <Button
+                title="تأیید مصرف"
+                variant="outline"
+                size="sm"
+                disabled={isLoadingAction}
+                onPress={onComplete}
+                testID={`complete-action-${item.occurrence_id}`}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

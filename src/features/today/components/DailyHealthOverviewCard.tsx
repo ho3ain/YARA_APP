@@ -251,7 +251,11 @@ export function DailyHealthOverviewCard({
               color={theme.colors.text.tertiary}
             />
             <AppText variant="captionSm" color="tertiary">
-              {`${toPersianDigits(remainingTasks)} کار باقی‌مانده برای امروز`}
+              {isToday
+                ? `${toPersianDigits(remainingTasks)} کار باقی‌مانده برای امروز`
+                : isPast
+                  ? `${toPersianDigits(remainingTasks)} کار تکمیل‌نشده در این روز`
+                  : `${toPersianDigits(remainingTasks)} کار برنامه‌ریزی‌شده`}
             </AppText>
           </View>
         )}
@@ -276,6 +280,21 @@ export function DailyHealthOverviewCard({
           {motivational.text}
         </AppText>
       </View>
+
+      {/* م۳: the flame measures reminder-occurrence adherence, while the
+          daily progress bar counts every health plan (medication,
+          measurement, activity, symptoms). State both scopes plainly. */}
+      {isToday && (
+        <AppText
+          variant="captionSm"
+          color="tertiary"
+          align="right"
+          style={styles.streakNote}
+          testID="today-streak-definition-note"
+        >
+          پیوستگی (شعله) بر اساس تکمیل یادآورها محاسبه می‌شود؛ درصد بالا همهٔ برنامه‌های سلامت را شامل می‌شود.
+        </AppText>
+      )}
     </View>
   );
 }
@@ -369,6 +388,7 @@ function createStyles(theme: AppTheme) {
       textAlign: "right",
       color: theme.colors.text.secondary,
     },
+    streakNote: { marginTop: theme.spacing.xs, textAlign: "right" },
     // Skeletons
     skeletonTitle: {
       width: 120,

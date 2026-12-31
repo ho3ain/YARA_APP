@@ -3,7 +3,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -45,6 +46,14 @@ import {
   type DayStatusPoint,
 } from "../components/MedicationWeeklyPerformanceCard";
 import {
+  buildMedicationDays,
+  medicationDayKeys,
+} from "../utils/buildMedicationDays";
+import {
+  buildActivityCards,
+  buildMeasurementCards,
+} from "../utils/performanceCards";
+import {
   MeasurementPerformanceCard,
 } from "../components/MeasurementPerformanceCard";
 import {
@@ -57,7 +66,6 @@ type Nav = NativeStackNavigationProp<ProgressStackParamList, "Progress.Home">;
 export function ProgressScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const direction = useChartDirection();
   const { isConnected } = useNetInfo();
@@ -219,96 +227,44 @@ export function ProgressScreen() {
     [navigation, resolvedPatientId],
   );
 
+  // The subject-local day keys are owned by the backend range; never derive
+  // them from `new Date().toISOString()` (which shifts the day in Asia/Tehran).
+  const rangeToDayKey = dashboard.data?.range?.to_day_key;
+  const rangeFromDayKey = dashboard.data?.range?.from_day_key;
+  const todayDayKey = rangeToDayKey ?? formatLocalDateKey(new Date());
+  const medicationDayKeysWindow = useMemo(
+    () => medicationDayKeys(todayDayKey, 7, rangeFromDayKey),
+    [todayDayKey, rangeFromDayKey],
+  );
+
   // Compute 7 days status from real database adherence events & live Today state
   const buildRealMedicationDays = useCallback(
-    (pmId: string, pmName: string): DayStatusPoint[] => {
-      const points: DayStatusPoint[] = [];
-      const now = new Date();
-      const persianDayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
-      const dayGroups = dashboard.data?.tabs?.medications?.days ?? [];
-
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-        const isToday = i === 0;
-        const dayKey = d.toISOString().slice(0, 10);
-        const jsDay = d.getDay();
-        const faDayIdx = (jsDay + 1) % 7;
-        const dayLabel = persianDayNames[faDayIdx];
-
-        let status: DayStatusPoint["status"] = isToday ? "pending" : "empty";
-
-        // 1. If Today: Check live today's reminder occurrences first
-        if (isToday && todayReminders.length > 0) {
-          const matchedToday = todayReminders.find((r) => {
-            const entId = r.reminder?.entity_id || r.reminder?.patient_medication?.patient_medication_id;
-            const rTitle = r.reminder?.title?.toLowerCase() || "";
-            const targetName = pmName.toLowerCase();
-            return (
-              entId === pmId ||
-              r.reminder_id === pmId ||
-              (targetName && rTitle.includes(targetName))
-            );
-          });
-
-          if (matchedToday) {
-            const s = matchedToday.status?.toUpperCase();
-            if (s === "COMPLETED" || s === "TAKEN") {
-              status = "taken";
-            } else if (s === "SKIPPED" || s === "MISSED") {
-              status = "missed";
-            }
-          }
-        }
-
-        // 2. If status not resolved or past day: Match real adherence event from database dashboard
-        if (status === (isToday ? "pending" : "empty")) {
-          const dayRecord = dayGroups.find((dg) => dg.day_key === dayKey);
-          if (dayRecord && dayRecord.events?.length) {
-            const matchedEvent = dayRecord.events.find(
-              (e) =>
-                e.id.includes(pmId) ||
-                (pmName && e.title.toLowerCase().includes(pmName.toLowerCase())),
-            );
-            if (matchedEvent) {
-              if (
-                matchedEvent.status?.code === "TAKEN" ||
-                matchedEvent.status?.code === "COMPLETED" ||
-                matchedEvent.status?.tone === "positive"
-              ) {
-                status = "taken";
-              } else if (
-                matchedEvent.status?.code === "MISSED" ||
-                matchedEvent.status?.code === "SKIPPED" ||
-                matchedEvent.status?.tone === "danger"
-              ) {
-                status = "missed";
-              }
-            }
-          }
-        }
-
-        points.push({
-          dayKey,
-          dayLabel,
-          isToday,
-          status,
-        });
-      }
-
-      return points;
-    },
-    [dashboard.data?.tabs?.medications?.days, todayReminders],
+    (pmId: string, pmName: string): DayStatusPoint[] =>
+      buildMedicationDays({
+        dayKeys: medicationDayKeysWindow,
+        todayDayKey,
+        pmId,
+        pmName,
+        adherenceDays: dashboard.data?.tabs?.medications?.days ?? [],
+        todayOccurrences: todayReminders,
+      }),
+    [
+      medicationDayKeysWindow,
+      todayDayKey,
+      dashboard.data?.tabs?.medications?.days,
+      todayReminders,
+    ],
   );
 
   // Real Database Medications List
   const realMedicationCards = useMemo(() => {
-    return patientMedications.map((pm, idx) => ({
+    return patientMedications.map((pm) => ({
       id: pm.patient_medication_id,
       name: pm.custom_name || pm.medication?.name || "داروی فعال",
       dosageForm: pm.medication?.dosage_form ?? null,
       appearanceIcon: pm.appearance_icon ?? null,
       appearanceColor: pm.appearance_color ?? null,
-      displayMode: (idx === 0 ? "last_7_days" : "last_7_days") as "last_7_days" | "past_entries",
+      displayMode: "last_7_days" as const,
       days: buildRealMedicationDays(
         pm.patient_medication_id,
         pm.custom_name || pm.medication?.name || "",
@@ -316,76 +272,19 @@ export function ProgressScreen() {
     }));
   }, [buildRealMedicationDays, patientMedications]);
 
-  // Real Database Measurements List parsed from dashboard
-  const realMeasurementCards = useMemo(() => {
-    const cards: Array<{
-      id: string;
-      title: string;
-      timeframe: string;
-      values: Array<{ label: string }>;
-      dateLabel: string;
-      unitCode?: string;
-      currentValue?: string;
-      isSyncedWithHealthApp?: boolean;
-      trendPoints?: Array<{ x: number; y: number }>;
-    }> = [];
+  // Real Database Measurements List parsed from dashboard — one card per
+  // recorded metric, showing its latest real reading and real trend only.
+  const realMeasurementCards = useMemo(
+    () => buildMeasurementCards(dashboard.data?.tabs?.measurements?.days ?? []),
+    [dashboard.data?.tabs?.measurements?.days],
+  );
 
-    const dayGroups = dashboard.data?.tabs?.measurements?.days ?? [];
-    for (const dg of dayGroups) {
-      for (const ev of dg.events) {
-        if (!cards.some((c) => c.title === ev.title)) {
-          cards.push({
-            id: ev.id,
-            title: ev.title,
-            timeframe: "اخیر",
-            values: ev.fields?.map((f) => ({ label: `${f.value} ${f.label}` })) || [
-              { label: ev.title },
-            ],
-            dateLabel: dg.day_key,
-            currentValue: ev.fields?.map((f) => `${f.value} ${f.label}`).join(" - "),
-            trendPoints: [{ x: 50, y: 25 }],
-          });
-        }
-      }
-    }
-
-    return cards;
-  }, [dashboard.data?.tabs?.measurements?.days]);
-
-  // Real Database Activities List parsed from dashboard
-  const realActivityCards = useMemo(() => {
-    const cards: Array<{
-      id: string;
-      title: string;
-      timeframe: string;
-      mainValue: string;
-      subCaption?: string;
-      isSyncedWithHealthApp?: boolean;
-      chartType?: "12_months" | "30_days" | "7_days";
-      activeMonthIndex?: number;
-      activeMonthValue?: number;
-      durationMinutes?: number;
-    }> = [];
-
-    const dayGroups = dashboard.data?.tabs?.activities?.days ?? [];
-    for (const dg of dayGroups) {
-      for (const ev of dg.events) {
-        if (!cards.some((c) => c.title === ev.title)) {
-          cards.push({
-            id: ev.id,
-            title: ev.title,
-            timeframe: "اخیر",
-            mainValue: ev.fields?.[0]?.value || "ثبت‌شده",
-            subCaption: ev.time,
-            chartType: "12_months",
-            durationMinutes: 15,
-          });
-        }
-      }
-    }
-
-    return cards;
-  }, [dashboard.data?.tabs?.activities?.days]);
+  // Real Database Activities List parsed from dashboard — one card per
+  // recorded activity, with no fabricated bars or durations.
+  const realActivityCards = useMemo(
+    () => buildActivityCards(dashboard.data?.tabs?.activities?.days ?? []),
+    [dashboard.data?.tabs?.activities?.days],
+  );
 
   const content = useMemo(() => {
     if (
@@ -582,9 +481,6 @@ export function ProgressScreen() {
                 mainValue={item.mainValue}
                 subCaption={item.subCaption}
                 isSyncedWithHealthApp={item.isSyncedWithHealthApp}
-                chartType={item.chartType}
-                activeMonthIndex={item.activeMonthIndex}
-                activeMonthValue={item.activeMonthValue}
                 onPress={() => handleOpenActivityDetail(item)}
               />
             ))}
@@ -689,7 +585,7 @@ export function ProgressScreen() {
 
   return (
     <Screen
-      edges={["top", "left", "right"]}
+      edges={["top", "left", "right", "bottom"]}
       contentPadding={0}
       footer={
         <View
@@ -698,7 +594,6 @@ export function ProgressScreen() {
             {
               backgroundColor: theme.colors.background.surface,
               borderColor: theme.colors.border.secondary,
-              paddingBottom: Math.max(insets.bottom, theme.spacing.md),
             },
           ]}
         >
@@ -768,7 +663,7 @@ export function ProgressScreen() {
           persons.data?.map((p) => ({
             id: p.patient_id,
             name: p.is_self ? `${p.display_name} (من)` : p.display_name,
-            subtitle: p.relationship_label || "پرونده سلامت",
+            subtitle: p.is_self ? "پرونده سلامت شما" : "زیرپوشش",
           })) ?? null
         }
         selectedId={resolvedPatientId}

@@ -120,14 +120,20 @@ export type ProgressDashboardResult = {
   refetch: () => Promise<unknown>;
 };
 
+type WindowOverride = { range: ProgressTimeRange; from?: string; to?: string };
+
+function windowKey(entry: WindowOverride): string {
+  return `${entry.range}|${entry.from ?? ""}|${entry.to ?? ""}`;
+}
+
 function rangesOfInterest(
   response: ProgressAggregateResponse | undefined,
   tab: ProgressTab,
-): { range: ProgressTimeRange; from?: string; to?: string }[] {
+): WindowOverride[] {
   if (!response) return [];
   const screen = response.range.range as ProgressTimeRange;
   const settings = response.view?.section_settings ?? {};
-  const wanted = new Map<string, { range: ProgressTimeRange; from?: string; to?: string }>();
+  const wanted = new Map<string, WindowOverride>();
 
   for (const chart of response.tabs?.[tab]?.charts ?? []) {
     const setting = settings[chart.section_id];
@@ -135,11 +141,17 @@ function rangesOfInterest(
     if (setting.range === screen) continue;
     if (setting.range === "custom") {
       if (!setting.from || !setting.to) continue;
-      wanted.set("custom", { range: "custom", from: setting.from, to: setting.to });
+      const entry: WindowOverride = {
+        range: "custom",
+        from: setting.from,
+        to: setting.to,
+      };
+      wanted.set(windowKey(entry), entry);
       continue;
     }
     if (setting.range === "month") continue; // aggregate-level only on the backend
-    wanted.set(setting.range, { range: setting.range });
+    const entry: WindowOverride = { range: setting.range };
+    wanted.set(windowKey(entry), entry);
   }
 
   return [...wanted.values()];
@@ -170,7 +182,13 @@ export function useProgressDashboard(input: {
 
   const extras = useQueries({
     queries: extraRanges.map((entry) => ({
-      queryKey: progressKeys.aggregate(patientId, tab, entry.range === "custom" ? "last_12_months" : entry.range),
+      // Custom windows must not collide with `last_12_months` or with another
+      // card's custom from/to; the query key carries the exact requested window.
+      queryKey: [
+        ...progressKeys.aggregate(patientId, tab, entry.range),
+        entry.from ?? null,
+        entry.to ?? null,
+      ] as const,
       queryFn: () =>
         progressApi.aggregate({
           patient_id: patientId ?? undefined,
@@ -196,7 +214,14 @@ export function useProgressDashboard(input: {
       const wantsRange = setting && setting.range !== screen ? setting.range : null;
       if (!wantsRange) return { chart, sectionId: chart.section_id, range: screen, pending: false, failed: false };
 
-      const index = extraRanges.findIndex((entry) => entry.range === wantsRange);
+      const wantedKey = windowKey({
+        range: wantsRange,
+        from: wantsRange === "custom" ? (setting?.from ?? undefined) : undefined,
+        to: wantsRange === "custom" ? (setting?.to ?? undefined) : undefined,
+      });
+      const index = extraRanges.findIndex(
+        (entry) => windowKey(entry) === wantedKey,
+      );
       const result = extras[index];
       if (!result || result.isPending) {
         return { chart, sectionId: chart.section_id, range: wantsRange, setting, pending: true, failed: false };

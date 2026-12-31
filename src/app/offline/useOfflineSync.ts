@@ -137,6 +137,16 @@ export function useOfflineSync() {
             op.payload?.reason,
             op.idempotencyKey,
           );
+        } else if (op.action === "UNDO") {
+          if (isLocalOccurrenceId(op.occurrenceId as string)) {
+            removeOperation(op.operationId);
+            successCount++;
+            continue;
+          }
+          await reminderApi.undoOccurrence(
+            op.occurrenceId as string,
+            op.idempotencyKey,
+          );
         } else if (op.action === "UPDATE") {
           if (isLocalOccurrenceId(op.occurrenceId as string)) {
             removeOperation(op.operationId);
@@ -285,11 +295,17 @@ export function useOfflineSync() {
     }
   }, [isConnected, queryClient]);
 
-  // Trigger Sync on Network Reconnect
+  // Trigger Sync on Network Reconnect. Defer one macrotask so setState triggered
+  // inside processQueue never runs synchronously in the effect body.
   useEffect(() => {
-    if (isConnected) {
-      processQueue();
-    }
+    if (!isConnected) return undefined;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void processQueue();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isConnected, processQueue]);
 
   // Trigger Sync on App Resume / Launch

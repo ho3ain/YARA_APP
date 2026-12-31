@@ -141,14 +141,10 @@ function MeasurementMiniTrendChart({
   points: MeasurementTrendPoint[];
   theme: AppTheme;
 }) {
-  const chartPoints = useMemo(() => {
-    if (points && points.length > 0) return points;
-    return [
-      { x: 15, y: 35 },
-      { x: 50, y: 22 },
-      { x: 85, y: 12 },
-    ];
-  }, [points]);
+  const chartPoints = useMemo(
+    () => (points && points.length > 0 ? points : []),
+    [points],
+  );
 
   const pathD = useMemo(() => {
     if (chartPoints.length < 2) return "";
@@ -156,6 +152,26 @@ function MeasurementMiniTrendChart({
       return i === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
     }, "");
   }, [chartPoints]);
+
+  // No real readings → no fabricated trend line. The baseline stays to keep
+  // the card's visual rhythm honest.
+  if (chartPoints.length < 2) {
+    return (
+      <View style={chartStyles.container}>
+        <Svg width="120" height="50" viewBox="0 0 100 50">
+          <Line
+            x1="0"
+            y1="46"
+            x2="100"
+            y2="46"
+            stroke={theme.colors.border.secondary}
+            strokeDasharray="2,2"
+            strokeWidth="1"
+          />
+        </Svg>
+      </View>
+    );
+  }
 
   return (
     <View style={chartStyles.container}>

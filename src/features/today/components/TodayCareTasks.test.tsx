@@ -91,6 +91,8 @@ it("shows today's open companion-created task and opens its detail", async () =>
 
   await waitFor(() => expect(screen.getByText("نوار قلب همراه بیمار باشد")).toBeTruthy());
   expect(screen.getByText("وظایف مراقبتی")).toBeTruthy();
+  expect(screen.getByTestId("today-care-tasks-explanation")).toBeTruthy();
+  expect(screen.getByText(/جدا از یادآورهای دارو و اندازه‌گیری/)).toBeTruthy();
   expect(screen.queryByText("انجام‌شده")).toBeNull();
   expect(screen.queryByText("لغوشده")).toBeNull();
   expect(screen.queryByText("هفتهٔ بعد")).toBeNull();

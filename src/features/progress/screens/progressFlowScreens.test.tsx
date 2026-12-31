@@ -578,14 +578,14 @@ describe("granted (read-only) view", () => {
     expect(screen.getByText("مشاهدهٔ فقط‌خواندنیِ پیشرفت سارا محمدی")).toBeTruthy();
     expect(screen.getByText(/این صفحه با کد ۶ رقمی باز شده و چیزی در آن تغییر نمی‌کند/)).toBeTruthy();
     expect(screen.getByText("۱ بار")).toBeTruthy();
-    fireEvent.press(screen.getByLabelText("نمودارها"));
+    fireEvent.press(screen.getByLabelText("نمودار و روندها"));
     expect(mockUpdateViewConfig).not.toHaveBeenCalled();
     expect(mockPatchSection).not.toHaveBeenCalled();
   });
 
   it("gives the reader no card menu and no customize entry", async () => {
     await openGranted();
-    fireEvent.press(screen.getByLabelText("نمودارها"));
+    fireEvent.press(screen.getByLabelText("نمودار و روندها"));
     expect(screen.queryByLabelText(/گزینه‌های کارت/)).toBeNull();
     expect(screen.queryByText("شخصی‌سازی نمایش")).toBeNull();
     // The reader's layout is the issuer's saved one, not a mutable copy.

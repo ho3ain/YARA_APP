@@ -20,6 +20,7 @@ import {
   useReminderStreak,
   useSkipOccurrence,
   useTodayReminders,
+  useUndoOccurrence,
 } from "./useReminders";
 
 // ---- controlled environment ---------------------------------------------
@@ -44,6 +45,7 @@ jest.mock("@/src/lib/api/endpoints/reminder", () => ({
     completeOccurrence: jest.fn(),
     skipOccurrence: jest.fn(),
     updateOccurrence: jest.fn(),
+    undoOccurrence: jest.fn(),
     getStreak: jest.fn(),
     getPerformance: jest.fn(),
   },
@@ -271,3 +273,39 @@ describe("useTodayReminders with date parameter", () => {
   });
 });
 
+
+
+describe("useUndoOccurrence (ف۴)", () => {
+  it("calls the server-side undo endpoint when online instead of an empty PATCH", async () => {
+    (reminderApi.undoOccurrence as jest.Mock).mockResolvedValue({
+      occurrence_id: "occ-1",
+      status: "DUE",
+    });
+    const { result } = renderHook(() => useUndoOccurrence(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ id: "occ-1" });
+    });
+    expect(reminderApi.undoOccurrence).toHaveBeenCalledWith(
+      "occ-1",
+      "test-idempotency-key",
+    );
+    expect(reminderApi.updateOccurrence).not.toHaveBeenCalled();
+    expect(mockAddOperation).not.toHaveBeenCalled();
+  });
+
+  it("queues an UNDO operation when offline for replay with the same endpoint", async () => {
+    mockNetInfo = { isConnected: false };
+    const { result } = renderHook(() => useUndoOccurrence(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ id: "occ-1" });
+    });
+    expect(reminderApi.undoOccurrence).not.toHaveBeenCalled();
+    expect(mockAddOperation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        occurrenceId: "occ-1",
+        action: "UNDO",
+        idempotencyKey: "test-idempotency-key",
+      }),
+    );
+  });
+});

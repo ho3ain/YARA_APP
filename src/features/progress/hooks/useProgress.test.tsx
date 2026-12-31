@@ -266,6 +266,66 @@ describe("dashboard read model", () => {
     expect(result.current.cards[0].failed).toBe(false);
   });
 
+  it("keeps distinct custom windows and last_12_months in distinct query keys", async () => {
+    const base = aggregateResponse({
+      view: {
+        view_mode: "charts",
+        sections: [],
+        hidden_sections: [],
+        section_settings: {
+          medication_adherence_progress: {
+            hidden: false,
+            range: "custom",
+            from: "2026-01-01",
+            to: "2026-01-31",
+          },
+          medication_daily_status: {
+            hidden: false,
+            range: "custom",
+            from: "2026-03-01",
+            to: "2026-03-31",
+          },
+        },
+      },
+    });
+
+    const withValue = (value: number) =>
+      aggregateResponse({
+        tabs: {
+          ...base.tabs,
+          medications: {
+            ...base.tabs.medications!,
+            charts: base.tabs.medications!.charts!.map((chart) => ({
+              ...chart,
+              summary: { label: "رویداد", value },
+            })),
+          },
+        },
+      });
+
+    mockAggregate.mockImplementation(
+      (query: { range?: string; from?: string; to?: string }) => {
+        if (query?.from === "2026-01-01") return Promise.resolve(withValue(11));
+        if (query?.from === "2026-03-01") return Promise.resolve(withValue(33));
+        return Promise.resolve(base);
+      },
+    );
+
+    const { result } = renderHook(
+      () => useProgressDashboard({ patientId: SELF.patient_id, tab: "medications" }),
+      { wrapper },
+    );
+
+    await waitFor(() =>
+      expect(
+        result.current.cards.length === 2 &&
+          result.current.cards.every((card) => !card.pending),
+      ).toBe(true),
+    );
+    expect(result.current.cards[0].chart.summary.value).toBe(11);
+    expect(result.current.cards[1].chart.summary.value).toBe(33);
+  });
+
   it("marks a card failed when only its own window could not be read", async () => {
     const base = aggregateResponse({
       view: {

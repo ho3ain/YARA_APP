@@ -14,6 +14,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { AppIcon } from "@/src/components/ui/AppIcon";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -42,29 +43,30 @@ function sameLocalDay(a: Date, b: Date): boolean {
 
 export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> = ({
   selectedDate = new Date(),
+  onNavigateToBooking,
+  onNavigateToWallet,
 }) => {
   const theme = useAppTheme();
   const clockFormat = useSettingsStore((state) => state.server.clock_format);
 
   // Fetch user's confirmed bookings with safe fallback & fast live polling
-  const { data: rawBookings = [], isLoading } = useQuery({
+  const { data: rawBookings = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["booking-mine"],
     queryFn: async () => {
-      try {
-        const res = await bookingApi.listMine();
-        if (Array.isArray(res)) return res;
-        if (res && Array.isArray((res as any).data)) return (res as any).data;
-        if (res && Array.isArray((res as any).items)) return (res as any).items;
-        return [];
-      } catch {
-        return [];
-      }
+      const res = await bookingApi.listMine();
+      if (Array.isArray(res)) return res;
+      if (res && Array.isArray((res as any).data)) return (res as any).data;
+      if (res && Array.isArray((res as any).items)) return (res as any).items;
+      return [];
     },
-    staleTime: 0,
+    staleTime: 30_000,
     gcTime: 300000,
-    refetchInterval: 10000,
+    // Booking status changes are rare; focus/mount refetch replaces the old
+    // 10-second background poll that ran even while offline or bookable-empty.
+    refetchInterval: false,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
+    retry: 1,
   });
 
   const bookingsList: BookingDto[] = useMemo(() => {
@@ -78,18 +80,19 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   const dayBookings = useMemo(() => {
     return bookingsList.filter((b) => {
       if (!b || typeof b !== "object") return false;
+      // Only real, paid/confirmed bookings belong on the Today schedule.
+      // HELD (unpaid reservation) and PENDING_CONFIRMATION are checkout states;
+      // showing them here turns a stale cart hold into a fake appointment.
       const isStatusActive =
         b.status === "CONFIRMED" ||
         b.status === "IN_PROGRESS" ||
-        b.status === "RESCHEDULED" ||
-        b.status === "HELD";
+        b.status === "RESCHEDULED";
 
       if (!isStatusActive) return false;
 
       const startsAtIso =
         (b.pricing_snapshot?.starts_at as string) ||
-        b.confirmed_at ||
-        b.created_at;
+        b.confirmed_at;
 
       if (!startsAtIso) return false;
       const apptDate = new Date(startsAtIso);
@@ -103,10 +106,10 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   const groupedBookings = useMemo(() => {
     const sorted = [...dayBookings].sort((a, b) => {
       const timeA = new Date(
-        (a.pricing_snapshot?.starts_at as string) || a.confirmed_at || a.created_at,
+        String((a.pricing_snapshot?.starts_at as string) || a.confirmed_at || ""),
       ).getTime();
       const timeB = new Date(
-        (b.pricing_snapshot?.starts_at as string) || b.confirmed_at || b.created_at,
+        String((b.pricing_snapshot?.starts_at as string) || b.confirmed_at || ""),
       ).getTime();
       return timeA - timeB;
     });
@@ -115,9 +118,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
 
     for (const b of sorted) {
       const startsAtIso =
-        (b.pricing_snapshot?.starts_at as string) ||
-        b.confirmed_at ||
-        b.created_at;
+        String((b.pricing_snapshot?.starts_at as string) || b.confirmed_at || "");
 
       const { time, period } = formatClockTime(startsAtIso, {
         clockFormat,
@@ -144,6 +145,53 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
     return null;
   }
 
+  // A failed read is not "no appointments": surface the error and the real
+  // booking/wallet entry points passed from Today instead of a silent blank.
+  if (isError && dayBookings.length === 0) {
+    return (
+      <View style={styles(theme).errorContainer} testID="today-appointments-error">
+        <AppIcon name="CalendarX2" size={theme.icons.sm} color={theme.colors.status.error} />
+        <AppText variant="captionMd" color="secondary" align="right" style={styles(theme).errorText}>
+          دریافت قرار ملاقات ناموفق بود.
+        </AppText>
+        <AppText
+          variant="captionSm"
+          color="primary"
+          weight="bold"
+          onPress={() => void refetch()}
+          accessibilityRole="button"
+          accessibilityLabel="تلاش دوباره برای دریافت قرار ملاقات"
+        >
+          تلاش دوباره
+        </AppText>
+        {onNavigateToBooking ? (
+          <AppText
+            variant="captionSm"
+            color="primary"
+            weight="bold"
+            onPress={() => onNavigateToBooking("")}
+            accessibilityRole="button"
+            accessibilityLabel="رزرو نوبت جدید"
+          >
+            رزرو نوبت
+          </AppText>
+        ) : null}
+        {onNavigateToWallet ? (
+          <AppText
+            variant="captionSm"
+            color="primary"
+            weight="bold"
+            onPress={onNavigateToWallet}
+            accessibilityRole="button"
+            accessibilityLabel="رفتن به کیف پول"
+          >
+            کیف پول
+          </AppText>
+        ) : null}
+      </View>
+    );
+  }
+
   if (dayBookings.length === 0) {
     return null;
   }
@@ -152,15 +200,15 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
     const docName =
       (b.pricing_snapshot?.doctor_name as string) ||
       (b as any).doctor_name ||
-      "دکتر سارا احمدی";
+      "پزشک";
     const docSpecialty =
       (b.pricing_snapshot?.doctor_specialty as string) ||
       (b as any).doctor_specialty ||
-      "متخصص قلب و عروق";
+      "";
     const clinicName =
       (b.pricing_snapshot?.clinic_name as string) ||
       (b as any).clinic_name ||
-      "کلینیک تخصصی سلامت یارا";
+      "";
     const docAvatar =
       (b.pricing_snapshot?.doctor_avatar_url as string) ||
       (b as any).doctor_avatar_url ||
@@ -180,10 +228,10 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
       (b as any).subject_display_name ||
       "خودم (بیمار اصلی)";
     const locationAddress = isOnline
-      ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
+      ? "ویزیت آنلاین"
       : (b.pricing_snapshot?.location_address as string) ||
         (b as any).location_address ||
-        "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
+        "";
 
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.AppointmentDetail,
@@ -203,11 +251,11 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles(theme).container}>
       {groupedBookings.map((group) => (
-        <View key={`appt-time-group-${group.timeKey}`} style={styles.timeGroup}>
-          <View style={styles.timeSectionHeader} testID={`appt-time-section-${group.timeKey}`}>
-            <AppText variant="labelMd" weight="bold" style={styles.timeLabelText}>
+        <View key={`appt-time-group-${group.timeKey}`} style={styles(theme).timeGroup}>
+          <View style={styles(theme).timeSectionHeader} testID={`appt-time-section-${group.timeKey}`}>
+            <AppText variant="labelMd" weight="bold" style={styles(theme).timeLabelText}>
               {group.timeLabel}
             </AppText>
           </View>
@@ -216,15 +264,15 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
             const docName =
               (booking.pricing_snapshot?.doctor_name as string) ||
               (booking as any).doctor_name ||
-              "دکتر سارا احمدی";
+              "پزشک";
             const docSpecialty =
               (booking.pricing_snapshot?.doctor_specialty as string) ||
               (booking as any).doctor_specialty ||
-              "متخصص قلب و عروق";
+              "";
             const clinicName =
               (booking.pricing_snapshot?.clinic_name as string) ||
               (booking as any).clinic_name ||
-              "کلینیک تخصصی سلامت یارا";
+              "";
             const docAvatar =
               (booking.pricing_snapshot?.doctor_avatar_url as string) ||
               (booking as any).doctor_avatar_url ||
@@ -263,7 +311,7 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   );
 };
 
-const styles = StyleSheet.create({
+const styles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.create({
   container: {
     marginVertical: 2,
     width: "100%",
@@ -283,4 +331,18 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontWeight: "bold",
   },
+  errorContainer: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.background.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border.secondary,
+  },
+  errorText: { flex: 1, textAlign: "right" },
 });
+

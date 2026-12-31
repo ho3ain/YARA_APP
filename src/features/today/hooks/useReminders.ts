@@ -369,7 +369,13 @@ export function useTodayReminders(patientId?: string, date?: string) {
       // useNotificationWindowSync owns the authoritative pruning pass.
       try {
         await reconcileLocalNotifications(
-          suppressStaleServerOccurrences(data, localRecords),
+          filterStaleTreatmentServerOccurrences(
+            suppressStaleServerOccurrences(data, localRecords),
+            treatmentPlans,
+            customMeasurements,
+            deletedPlanIds,
+            deletedPlanTitles,
+          ),
           { pruneUnlisted: false },
         );
       } catch (e) {
@@ -579,6 +585,7 @@ export function useCompleteOccurrence(options: OccurrenceActionOptions = {}) {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
         queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.performances() });
         queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
@@ -628,6 +635,7 @@ export function useSkipOccurrence(options: OccurrenceActionOptions = {}) {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
         queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.performances() });
         queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
@@ -689,6 +697,7 @@ export function useUpdateOccurrence() {
     onSettled: () => {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
   });
@@ -790,22 +799,17 @@ export function useUndoOccurrence() {
         return;
       }
       const idempotencyKey = uuidv4();
-      const payload = {
-        override_time: undefined,
-        override_dose: undefined,
-        note: undefined,
-      };
       if (!isConnected) {
         addOperation({
           ownerUserId: useAuthStore.getState().user?.user_id,
           occurrenceId: id,
-          action: "UPDATE",
-          payload,
+          action: "UNDO",
+          payload: {},
           idempotencyKey,
         });
         return;
       }
-      return reminderApi.updateOccurrence(id, payload, idempotencyKey);
+      return reminderApi.undoOccurrence(id, idempotencyKey);
     },
     onMutate: async ({ id }) => {
       await queryClient.cancelQueries({ queryKey: reminderKeys.todays() });
@@ -841,6 +845,8 @@ export function useUndoOccurrence() {
       if (isConnected) {
         queryClient.invalidateQueries({ queryKey: reminderKeys.todays() });
         queryClient.invalidateQueries({ queryKey: reminderKeys.streaks() });
+        queryClient.invalidateQueries({ queryKey: reminderKeys.performances() });
+        queryClient.invalidateQueries({ queryKey: ["progress"] });
       }
     },
   });
