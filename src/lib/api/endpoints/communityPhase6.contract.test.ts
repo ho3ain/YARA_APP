@@ -191,13 +191,13 @@ describe('Phase 6 Community Contract Tests', () => {
     });
 
     it('pins post and locks comments', async () => {
-      await communityApi.pinPost('00000000-0000-0000-0000-000000000001', { pinned: true });
+      await communityApi.pinPost('00000000-0000-0000-0000-000000000001', true);
       expect(mockPost).toHaveBeenCalledWith(
         '/community/posts/00000000-0000-0000-0000-000000000001/pin',
         { pinned: true },
       );
 
-      await communityApi.lockComments('00000000-0000-0000-0000-000000000001', { locked: true });
+      await communityApi.lockComments('00000000-0000-0000-0000-000000000001', true);
       expect(mockPost).toHaveBeenCalledWith(
         '/community/posts/00000000-0000-0000-0000-000000000001/lock-comments',
         { locked: true },

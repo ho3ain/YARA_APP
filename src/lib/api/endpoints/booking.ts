@@ -8,12 +8,17 @@ import { apiClient } from "../client";
 
 export type BookingStatus =
   | "HELD"
+  | "PENDING_CONFIRMATION"
   | "CONFIRMED"
   | "IN_PROGRESS"
   | "COMPLETED"
   | "CANCELLED"
   | "EXPIRED"
-  | "RESCHEDULED";
+  | "RESCHEDULED"
+  | "REJECTED"
+  | "NO_SHOW";
+
+export type BookingSubjectMode = "self" | "circle" | "new";
 
 export interface BookingDto {
   booking_id: string;
@@ -31,6 +36,43 @@ export interface BookingDto {
   confirmed_at: string | null;
   created_at: string;
   version: number;
+  /** Server-owned authz and subject metadata; never inferred in the client. */
+  created_by_user_id?: string | null;
+  payer_user_id?: string | null;
+  subject_mode?: BookingSubjectMode | null;
+  care_circle_connection_id?: string | null;
+  new_patient_details?: Record<string, unknown> | null;
+  subject_display_name?: string | null;
+  /** Optional embedded slot used by older navigation callers. */
+  slot?: AvailabilitySlotDto | null;
+  /** Current server-owned appointment presentation fields. */
+  starts_at?: string | null;
+  ends_at?: string | null;
+  slot_starts_at?: string | null;
+  slot_ends_at?: string | null;
+  slot_modality?: string | null;
+  slot_service_type_key?: string | null;
+  slot_location_id?: string | null;
+  location_id?: string | null;
+  provider_timezone?: string | null;
+  duration_minutes?: number | null;
+  doctor_name?: string | null;
+  doctor_avatar_url?: string | null;
+  service_title?: string | null;
+  patient_name?: string | null;
+  clinic_name?: string | null;
+  location_address?: string | null;
+}
+
+export interface ProviderServiceDto {
+  service_type_key: string;
+  title: string;
+  duration_minutes: number | null;
+  buffer_after_minutes: number | null;
+  price_amount_minor: number | null;
+  currency: string | null;
+  hold_ttl_minutes: number | null;
+  modality: string | null;
 }
 
 export interface AvailabilitySlotDto {
@@ -46,11 +88,16 @@ export interface AvailabilitySlotDto {
   display_starts_at: string;
   display_ends_at: string;
   display_timezone: string;
-  modality?: string;
-  base_price_minor?: number;
-  original_price_minor?: number;
-  final_price_minor?: number;
-  discount_amount_minor?: number;
+  modality?: string | null;
+  service_type_key?: string | null;
+  location_id?: string | null;
+  location_title?: string | null;
+  location_address?: string | null;
+  duration_minutes?: number | null;
+  base_price_minor?: number | null;
+  original_price_minor?: number | null;
+  final_price_minor?: number | null;
+  discount_amount_minor?: number | null;
   discount_percent?: number | null;
   discount_badge?: string | null;
   discount_type?: string | null;
@@ -70,16 +117,17 @@ export interface PaymentInitiateResultDto {
 export interface CreateBookingHoldPayload {
   provider_user_id: string;
   slot_id: string;
-  service_type_key?: string;
+  service_type_key: string;
   idempotency_key?: string;
-  subject_mode?: "self" | "circle" | "new";
+  subject_mode?: BookingSubjectMode;
   patient_user_id?: string;
   care_circle_connection_id?: string;
   new_patient_details?: {
     full_name: string;
-    national_id: string;
+    national_id?: string;
     guardian_relationship: string;
     legal_representation_acknowledged: boolean;
+    client_recipient_ref?: string;
   };
 }
 
@@ -251,30 +299,21 @@ export const bookingApi = {
     return Array.isArray(data) ? data : [];
   },
 
-  async getProviderServices(providerUserId: string): Promise<Array<{
-    service_type_key: string;
-    title: string;
-    duration_minutes: number;
-    buffer_after_minutes: number;
-    price_amount_minor: number;
-    currency: string;
-    hold_ttl_minutes: number;
-    modality: string;
-  }>> {
+  async getProviderServices(providerUserId: string): Promise<ProviderServiceDto[]> {
     const { data } = await apiClient.get<any>(
       `/booking/providers/${providerUserId}/services`,
     );
     return Array.isArray(data) ? data : [];
   },
 
-  async listProviderLocations(providerUserId: string): Promise<Array<{
+  async listProviderLocations(providerUserId: string): Promise<{
     location_id: string;
     title: string;
     address: string;
     city: string;
     phone?: string;
     timezone: string;
-  }>> {
+  }[]> {
     const { data } = await apiClient.get<any>(
       `/booking/providers/${providerUserId}/locations`,
     );

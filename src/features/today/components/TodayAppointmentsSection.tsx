@@ -21,6 +21,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import { AppText } from "@/src/components/ui/AppText";
 import { toPersianDigits } from "@/src/utils/digits";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
+import { getServerBookingPresentation } from "@/src/features/consultation/utils/bookingPresentation";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { Routes } from "@/src/navigation/routes";
 import { TodayAppointmentCard } from "./TodayAppointmentCard";
@@ -39,6 +40,45 @@ function sameLocalDay(a: Date, b: Date): boolean {
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate()
   );
+}
+
+function snapshotText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * The Today list supports legacy bookings whose only display metadata is in
+ * their pricing snapshot. Detail screens always use the strict server
+ * presentation helper; snapshot metadata is a list-only fallback and is never
+ * used to reconstruct a missing linked slot or its identity.
+ */
+function getTodayBookingPresentation(booking: BookingDto) {
+  const presentation = getServerBookingPresentation(booking);
+  const row = booking as BookingDto & Record<string, unknown>;
+  const hasLinkedSlot = Boolean(snapshotText(row.slot_id));
+  const snapshot = !hasLinkedSlot
+    ? (booking.pricing_snapshot as Record<string, unknown> | null | undefined)
+    : undefined;
+  const fallback = (current: string, value: unknown) =>
+    current === "—" ? snapshotText(value) ?? current : current;
+
+  return {
+    ...presentation,
+    doctorName: fallback(presentation.doctorName, snapshot?.doctor_name),
+    doctorSpecialty: fallback(
+      presentation.doctorSpecialty,
+      snapshot?.doctor_specialty,
+    ),
+    doctorAvatarUrl:
+      presentation.doctorAvatarUrl ?? snapshotText(snapshot?.doctor_avatar_url),
+    clinicName: fallback(presentation.clinicName, snapshot?.clinic_name),
+    serviceTitle: fallback(presentation.serviceTitle, snapshot?.service_title),
+    patientName: fallback(presentation.patientName, snapshot?.patient_name),
+    locationAddress: fallback(
+      presentation.locationAddress,
+      snapshot?.location_address,
+    ),
+  };
 }
 
 export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> = ({
@@ -197,56 +237,9 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
   }
 
   const handleOpenDetails = (b: BookingDto) => {
-    const docName =
-      (b.pricing_snapshot?.doctor_name as string) ||
-      (b as any).doctor_name ||
-      "پزشک";
-    const docSpecialty =
-      (b.pricing_snapshot?.doctor_specialty as string) ||
-      (b as any).doctor_specialty ||
-      "";
-    const clinicName =
-      (b.pricing_snapshot?.clinic_name as string) ||
-      (b as any).clinic_name ||
-      "";
-    const docAvatar =
-      (b.pricing_snapshot?.doctor_avatar_url as string) ||
-      (b as any).doctor_avatar_url ||
-      (b as any).doctor?.avatar_url;
-    const isOnline = Boolean(
-      b.service_type_key === "online_video_consultation" ||
-        b.service_type_key === "text_consultation" ||
-        b.service_type_key?.includes("online"),
-    );
-    const serviceTitle =
-      (b.pricing_snapshot?.service_title as string) ||
-      (b as any).service_title ||
-      (isOnline ? "مشاوره آنلاین تصویری یارا" : "ویزیت حضوری مطب تخصصی");
-    const patientName =
-      (b.pricing_snapshot?.patient_name as string) ||
-      (b as any).patient_name ||
-      (b as any).subject_display_name ||
-      "خودم (بیمار اصلی)";
-    const locationAddress = isOnline
-      ? "ویزیت آنلاین"
-      : (b.pricing_snapshot?.location_address as string) ||
-        (b as any).location_address ||
-        "";
-
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.AppointmentDetail,
-      params: {
-        bookingId: b.booking_id,
-        booking: b,
-        doctorName: docName,
-        doctorSpecialty: docSpecialty,
-        doctorAvatarUrl: docAvatar,
-        clinicName,
-        serviceTitle,
-        patientName,
-        locationAddress,
-        isOnline,
-      },
+      params: { bookingId: b.booking_id },
     });
   };
 
@@ -261,46 +254,19 @@ export const TodayAppointmentsSection: React.FC<TodayAppointmentsSectionProps> =
           </View>
 
           {group.items.map((booking) => {
-            const docName =
-              (booking.pricing_snapshot?.doctor_name as string) ||
-              (booking as any).doctor_name ||
-              "پزشک";
-            const docSpecialty =
-              (booking.pricing_snapshot?.doctor_specialty as string) ||
-              (booking as any).doctor_specialty ||
-              "";
-            const clinicName =
-              (booking.pricing_snapshot?.clinic_name as string) ||
-              (booking as any).clinic_name ||
-              "";
-            const docAvatar =
-              (booking.pricing_snapshot?.doctor_avatar_url as string) ||
-              (booking as any).doctor_avatar_url ||
-              (booking as any).doctor?.avatar_url;
-            const isOnline = Boolean(
-              booking.service_type_key === "online_video_consultation" ||
-                booking.service_type_key === "text_consultation" ||
-                booking.service_type_key?.includes("online"),
-            );
-            const serviceTitle =
-              (booking.pricing_snapshot?.service_title as string) ||
-              (booking as any).service_title ||
-              (isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی");
-            const locationTitle =
-              (booking.pricing_snapshot?.location_address as string) ||
-              (booking as any).location_address;
+            const presentation = getTodayBookingPresentation(booking);
 
             return (
               <TodayAppointmentCard
                 key={booking.booking_id}
                 booking={booking}
-                doctorName={docName}
-                doctorSpecialty={docSpecialty}
-                clinicOrInstituteName={clinicName}
-                doctorAvatarUrl={docAvatar}
-                serviceTitle={serviceTitle}
-                locationTitle={locationTitle}
-                isOnline={isOnline}
+                doctorName={presentation.doctorName}
+                doctorSpecialty={presentation.doctorSpecialty}
+                clinicOrInstituteName={presentation.clinicName}
+                doctorAvatarUrl={presentation.doctorAvatarUrl}
+                serviceTitle={presentation.serviceTitle}
+                locationTitle={presentation.locationAddress}
+                isOnline={presentation.isOnline}
                 onPress={() => handleOpenDetails(booking)}
               />
             );

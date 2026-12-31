@@ -36,6 +36,7 @@ export type AppTextColor =
   | "tertiary"
   | "inverse"
   | "disabled"
+  | "action"
   | "success"
   | "warning"
   | "error"
@@ -118,6 +119,7 @@ export function AppText({
     tertiary: theme.colors.text.tertiary,
     inverse: theme.colors.text.inverse,
     disabled: theme.colors.text.disabled,
+    action: theme.colors.action.primaryDark,
     // Text renders use the text-safe semantic pairs (AA on surfaces); the
     // 500-scale tokens remain for icons/fills/borders.
     success: theme.colors.status.successText,

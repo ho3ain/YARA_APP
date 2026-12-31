@@ -39,6 +39,7 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
   doctorName = "پزشک",
   doctorSpecialty,
   doctorAvatarUrl,
+  serviceTitle,
   isOnline: isOnlineProp,
   onPress,
 }) => {
@@ -52,18 +53,21 @@ export const TodayAppointmentCard: React.FC<TodayAppointmentCardProps> = ({
 
   // Format the Specialty Header Title (e.g. "ویزیت متخصص قلب و عروق" / "ویزیت فوق تخصص مغز و اعصاب")
   const specialtyTitle = useMemo(() => {
-    if (!doctorSpecialty) return "ویزیت پزشک متخصص";
-    const clean = doctorSpecialty.trim();
-    if (
-      clean.startsWith("متخصص") ||
-      clean.startsWith("فوق تخصص") ||
-      clean.startsWith("پزشک") ||
-      clean.startsWith("دکتر")
-    ) {
-      return `ویزیت ${clean}`;
+    if (doctorSpecialty && doctorSpecialty !== "—") {
+      const clean = doctorSpecialty.trim();
+      if (
+        clean.startsWith("متخصص") ||
+        clean.startsWith("فوق تخصص") ||
+        clean.startsWith("پزشک") ||
+        clean.startsWith("دکتر")
+      ) {
+        return `ویزیت ${clean}`;
+      }
+      return `ویزیت متخصص ${clean}`;
     }
-    return `ویزیت متخصص ${clean}`;
-  }, [doctorSpecialty]);
+    if (serviceTitle && serviceTitle !== "—") return serviceTitle;
+    return "ویزیت پزشک متخصص";
+  }, [doctorSpecialty, serviceTitle]);
 
   // Format Modality Label (e.g. "نوبت حضوری" / "نوبت آنلاین")
   const modalityLabel = isOnline ? "نوبت آنلاین" : "نوبت حضوری";

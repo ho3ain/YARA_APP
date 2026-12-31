@@ -89,6 +89,7 @@ export type ConnectionPermission =
   | "MANAGE_ROUTINES"
   | "MANAGE_REMINDERS"
   | "MANAGE_CARE_TASKS"
+  | "BOOK_APPOINTMENTS"
   | "MANAGE_CAREGIVERS"
   | "VIEW_ADHERENCE"
   | "VIEW_REPORTS"
@@ -128,6 +129,7 @@ export const CONNECTION_PERMISSIONS: {
   { id: "MANAGE_ROUTINES", label: "مدیریت روتین‌ها", category: "routine" },
   { id: "MANAGE_REMINDERS", label: "مدیریت یادآورها", category: "reminder" },
   { id: "MANAGE_CARE_TASKS", label: "مدیریت وظایف مراقبتی", category: "tasks" },
+  { id: "BOOK_APPOINTMENTS", label: "رزرو نوبت", category: "tasks" },
   { id: "MANAGE_CAREGIVERS", label: "مدیریت همراهان", category: "profile" },
   { id: "VIEW_ADHERENCE", label: "مشاهدهٔ نظم درمان", category: "insights" },
   { id: "VIEW_REPORTS", label: "مشاهدهٔ گزارش‌ها", category: "insights" },

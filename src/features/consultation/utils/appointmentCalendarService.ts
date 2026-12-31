@@ -1,8 +1,6 @@
 /**
- * Phase 4 & 5 Appointment Calendar Integration Service for YARA_APP.
- *
- * Provides standard iCalendar (.ics) generation, Apple/Google Calendar intents,
- * and dynamic calendar updates when appointments are rescheduled or cancelled.
+ * Calendar intents for server-backed appointments. Invalid dates are rejected
+ * and the server status is preserved in the event description/ICS status.
  */
 
 import { Linking, Platform } from "react-native";
@@ -15,47 +13,57 @@ export interface CalendarEventPayload {
   specialty?: string;
   serviceTitle: string;
   location: string;
-  startsAt: string; // ISO date string
-  endsAt: string; // ISO date string
+  startsAt: string;
+  endsAt: string;
   isOnline?: boolean;
   meetingUrl?: string;
-  status?: "CONFIRMED" | "RESCHEDULED" | "CANCELLED";
+  status?: string;
 }
 
-/**
- * Formats an ISO date string to UTC iCalendar format (YYYYMMDDTHHMMSSZ).
- */
+/** Formats an ISO date string to UTC iCalendar format without inventing a date. */
 export function formatIcsDate(isoString: string): string {
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) {
-    return new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const date = new Date(isoString);
+  if (!isoString || Number.isNaN(date.getTime())) {
+    throw new Error("INVALID_APPOINTMENT_DATE");
   }
-  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
-/**
- * Builds standard iCalendar (.ics) string content with RFC 5545 compliance.
- */
+function icsStatus(status: string | undefined): "CONFIRMED" | "CANCELLED" | "TENTATIVE" {
+  if (["CANCELLED", "EXPIRED", "REJECTED", "NO_SHOW"].includes(status || "")) {
+    return "CANCELLED";
+  }
+  if (["CONFIRMED", "RESCHEDULED", "IN_PROGRESS", "COMPLETED"].includes(status || "")) {
+    return "CONFIRMED";
+  }
+  return "TENTATIVE";
+}
+
+function safeStatus(status: string | undefined): string {
+  return (status || "نامشخص").replace(/[\r\n]/g, " ");
+}
+
+/** Builds an RFC 5545 calendar string from validated server data. */
 export function generateIcsContent(event: CalendarEventPayload): string {
   const dtStamp = formatIcsDate(new Date().toISOString());
   const dtStart = formatIcsDate(event.startsAt);
   const dtEnd = formatIcsDate(event.endsAt);
+  if (dtEnd <= dtStart) throw new Error("INVALID_APPOINTMENT_DATE_RANGE");
   const uid = `yara-booking-${event.bookingId}@yara.health`;
   const summary = `نوبت ویزیت با ${event.doctorName}${event.specialty ? ` (${event.specialty})` : ""}`;
   const description = [
-    `سامانه جامع سلامت یارا`,
+    "سامانه جامع سلامت یارا",
     `خدمت: ${event.serviceTitle}`,
     `پزشک معالج: ${event.doctorName}`,
     `کد پیگیری نوبت: ${event.bookingNumber}`,
+    `وضعیت سرور: ${safeStatus(event.status)}`,
     event.isOnline
-      ? `نحوه ویزیت: مشاوره آنلاین تصویری یارا`
+      ? "نحوه ویزیت: مشاوره آنلاین تصویری یارا"
       : `محل مراجعه: ${event.location}`,
     event.meetingUrl ? `لینک ورود به اتاق ویزیت: ${event.meetingUrl}` : "",
   ]
     .filter(Boolean)
     .join("\\n");
-
-  const icsStatus = event.status === "CANCELLED" ? "CANCELLED" : "CONFIRMED";
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -71,7 +79,8 @@ export function generateIcsContent(event: CalendarEventPayload): string {
     `SUMMARY:${summary}`,
     `DESCRIPTION:${description}`,
     `LOCATION:${event.isOnline ? "اتاق ویزیت آنلاین یارا" : event.location}`,
-    `STATUS:${icsStatus}`,
+    `STATUS:${icsStatus(event.status)}`,
+    `X-YARA-BOOKING-STATUS:${safeStatus(event.status)}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
     "DESCRIPTION:یادآوری نوبت ویزیت سلامت یارا",
@@ -84,26 +93,29 @@ export function generateIcsContent(event: CalendarEventPayload): string {
   return lines.join("\r\n");
 }
 
-/**
- * Generates Google Calendar web intent URL.
- */
+/** Generates a Google Calendar web intent with the actual server status. */
 export function generateGoogleCalendarUrl(event: CalendarEventPayload): string {
   const dtStart = formatIcsDate(event.startsAt);
   const dtEnd = formatIcsDate(event.endsAt);
+  if (dtEnd <= dtStart) throw new Error("INVALID_APPOINTMENT_DATE_RANGE");
   const title = `نوبت ویزیت با ${event.doctorName}`;
-  const details = `نوبت ویزیت در سامانه جامع سلامت یارا\nخدمت: ${event.serviceTitle}\nکد پیگیری: ${event.bookingNumber}\n${event.isOnline ? "مشاوره آنلاین تصویری" : `آدرس: ${event.location}`}`;
-  const loc = event.isOnline ? "اتاق ویزیت آنلاین یارا" : event.location;
+  const details = [
+    `نوبت ویزیت در سامانه جامع سلامت یارا`,
+    `خدمت: ${event.serviceTitle}`,
+    `کد پیگیری: ${event.bookingNumber}`,
+    `وضعیت سرور: ${safeStatus(event.status)}`,
+    event.isOnline ? "مشاوره آنلاین تصویری" : `آدرس: ${event.location}`,
+  ].join("\n");
+  const location = event.isOnline ? "اتاق ویزیت آنلاین یارا" : event.location;
 
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
     title,
   )}&dates=${dtStart}/${dtEnd}&details=${encodeURIComponent(
     details,
-  )}&location=${encodeURIComponent(loc)}`;
+  )}&location=${encodeURIComponent(location)}`;
 }
 
-/**
- * Adds or updates an appointment in the phone's native calendar.
- */
+/** Opens a calendar intent; the user confirms the final calendar entry. */
 export async function addAppointmentToCalendar(
   event: CalendarEventPayload,
 ): Promise<{ ok: boolean; type: "native" | "web" | "ics" }> {
@@ -113,46 +125,44 @@ export async function addAppointmentToCalendar(
     if (Platform.OS === "web") {
       await Linking.openURL(googleUrl);
       Toast.show({
-        type: "success",
-        text1: "افزودن به تقویم",
-        text2: "صفحه تقویم برای ثبت نوبت باز شد.",
+        type: "info",
+        text1: "صفحه تقویم باز شد",
+        text2: "برای ثبت نهایی نوبت، ورود تقویم را تأیید کنید.",
         position: "bottom",
         bottomOffset: 85,
       });
       return { ok: true, type: "web" };
     }
 
-    // Mobile intent: attempt Google Calendar or standard Web Calendar Link
     const canOpen = await Linking.canOpenURL(googleUrl);
     if (canOpen) {
       await Linking.openURL(googleUrl);
       Toast.show({
-        type: "success",
-        text1: "افزودن به تقویم گوشی",
-        text2: "نوبت ویزیت با موفقیت به تقویم افزوده شد.",
+        type: "info",
+        text1: "صفحه تقویم باز شد",
+        text2: "برای ثبت نهایی نوبت، ورود تقویم را تأیید کنید.",
         position: "bottom",
         bottomOffset: 85,
       });
       return { ok: true, type: "native" };
     }
 
-    // Fallback data URI
     const icsContent = generateIcsContent(event);
     const dataUri = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsContent)}`;
     await Linking.openURL(dataUri);
     Toast.show({
-      type: "success",
-      text1: "افزودن به تقویم",
-      text2: "فایل تقویم ایجاد و آماده ثبت در گوشی شد.",
+      type: "info",
+      text1: "فایل تقویم ایجاد شد",
+      text2: "برای ثبت نهایی نوبت، فایل تقویم را باز و تأیید کنید.",
       position: "bottom",
       bottomOffset: 85,
     });
     return { ok: true, type: "ics" };
-  } catch (err) {
+  } catch {
     Toast.show({
       type: "error",
       text1: "خطا در تقویم",
-      text2: "امکان باز کردن تقویم میسر نشد.",
+      text2: "تاریخ معتبر نیست یا امکان باز کردن تقویم میسر نشد.",
       position: "bottom",
       bottomOffset: 85,
     });

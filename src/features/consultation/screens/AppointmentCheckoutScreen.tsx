@@ -15,7 +15,6 @@ import {
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -32,9 +31,11 @@ import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints";
 import { apiClient } from "@/src/lib/api/client";
 import { scheduleBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
-import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
-import { generateNumericBookingNumber, generateNumericTrackingCode } from "@/src/utils/bookingIdentifiers";
 import Toast from "react-native-toast-message";
+import { resolveWalletPaymentAttempt } from "@/src/features/consultation/utils/bookingPayment";
+import { getServerBookingPresentation } from "@/src/features/consultation/utils/bookingPresentation";
+import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
+import { navigationRef } from "@/src/navigation/navigationRef";
 
 type Props = NativeStackScreenProps<
   ConsultationStackParamList,
@@ -57,85 +58,109 @@ const toPersianDigits = (str: string | number): string => {
   return String(str).replace(/[0-9]/g, (w) => map[w] || w);
 };
 
-const formatPriceTomans = (amountTomans: number): string => {
+const formatPriceTomans = (amountTomans: number | null): string => {
+  if (amountTomans === null || !Number.isFinite(amountTomans)) return "—";
   return toPersianDigits(Math.round(amountTomans).toLocaleString("fa-IR"));
 };
 
-const numberToPersianWords = (num: number): string => {
-  if (isNaN(num) || num <= 0) return "صفر تومان";
-
-  const units = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"];
-  const teens = ["ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده"];
-  const tens = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"];
-  const hundreds = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"];
-
-  function convertGroup(n: number): string {
-    const parts: string[] = [];
-    const h = Math.floor(n / 100);
-    const rem = n % 100;
-    if (h > 0) parts.push(hundreds[h]);
-
-    if (rem >= 10 && rem < 20) {
-      parts.push(teens[rem - 10]);
-    } else {
-      const t = Math.floor(rem / 10);
-      const u = rem % 10;
-      if (t > 0) parts.push(tens[t]);
-      if (u > 0) parts.push(units[u]);
-    }
-    return parts.join(" و ");
-  }
-
-  const billions = Math.floor(num / 1000000000);
-  const millions = Math.floor((num % 1000000000) / 1000000);
-  const thousands = Math.floor((num % 1000000) / 1000);
-  const rem = num % 1000;
-
-  const result: string[] = [];
-  if (billions > 0) result.push(`${convertGroup(billions)} میلیارد`);
-  if (millions > 0) result.push(`${convertGroup(millions)} میلیون`);
-  if (thousands > 0) result.push(`${convertGroup(thousands)} هزار`);
-  if (rem > 0) result.push(convertGroup(rem));
-
-  if (result.length === 0) return "صفر تومان";
-  return `${result.join(" و ")} تومان`;
+const minorToTomans = (value: unknown): number | null => {
+  if (value === undefined || value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.floor(parsed / 10) : null;
 };
 
-const newIdempotencyKey = () => `chk_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+const newIdempotencyKey = () =>
+  `chk_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 
 export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(theme, insets), [theme, insets]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const queryClient = useQueryClient();
 
+  const params: ConsultationStackParamList[typeof Routes.Consultation.Checkout] =
+    route.params ?? { bookingId: "" };
   const {
     bookingId,
     booking: initialBooking,
     slot,
-    doctorName = "دکتر مهدی کریمی",
-    doctorSpecialty = "متخصص بیماری‌های قلب و عروق",
-    doctorAvatarUrl = null,
-    recipientName = "خودم",
-    recipientRelationship = "بیمار اصلی",
-    locationName = "تهران، خیابان ولیعصر، بالاتر از توانیر، کوچه بخشایش، ساختمان پزشکان دی، طبقه ۳، واحد ۱۲",
+    doctorName: routeDoctorName,
+    doctorSpecialty: routeDoctorSpecialty,
+    doctorAvatarUrl: routeDoctorAvatarUrl = null,
+    recipientName: routeRecipientName,
+    recipientRelationship: routeRecipientRelationship,
+    locationName: routeLocationName,
     solarDateString,
     timeString,
-  } = (route.params || {}) as any;
+    providerUserId: routeProviderUserId,
+    provider_user_id: legacyProviderUserId,
+  } = params;
+
+  // ── Booking Query ──
+  const bookingQuery = useQuery({
+    queryKey: ["booking-detail", bookingId],
+    queryFn: () => bookingApi.getBooking(bookingId),
+    enabled: Boolean(bookingId),
+    refetchInterval: 15000,
+  });
+
+  const activeBooking: BookingDto | null = bookingQuery.data || null;
+  const isRescheduledCheckout = activeBooking?.status === "RESCHEDULED";
+  const refetchBooking = bookingQuery.refetch;
+  const presentationBooking = activeBooking || initialBooking || null;
+  const serverPresentation = getServerBookingPresentation(presentationBooking);
 
   const providerUserId =
-    route.params?.booking?.provider_user_id ||
-    (route.params as any)?.provider_user_id ||
-    "doc-karimi";
+    activeBooking?.provider_user_id ||
+    initialBooking?.provider_user_id ||
+    legacyProviderUserId ||
+    routeProviderUserId ||
+    "";
 
-  const selectedSlot = slot || initialBooking?.slot || null;
-  const isOnlineSession = Boolean(
-    initialBooking?.service_type_key?.includes("online") ||
-      (route.params as any)?.serviceTypeKey?.includes("online"),
+  const selectedSlot = activeBooking?.slot || slot || initialBooking?.slot || null;
+  const initialSnapshot = (initialBooking?.pricing_snapshot || {}) as Record<string, any>;
+  const slotMatchesBooking = Boolean(
+    !presentationBooking?.slot_id ||
+      !selectedSlot?.slot_id ||
+      selectedSlot.slot_id === presentationBooking.slot_id,
   );
-  const displayDate = solarDateString || "دوشنبه ۲۶ آذر ۱۴۰۵";
-  const sessionDurationMinutes = (route.params as any)?.sessionDurationMinutes || 30;
-
+  const hasPresentationBooking = Boolean(presentationBooking);
+  const hasUnresolvedLinkedSlot = Boolean(
+    presentationBooking?.slot_id && !serverPresentation.startsAt,
+  );
+  const currentSlot =
+    slotMatchesBooking && !hasUnresolvedLinkedSlot ? selectedSlot : null;
+  const doctorName = serverPresentation.doctorName !== "—"
+    ? serverPresentation.doctorName
+    : routeDoctorName || (!hasPresentationBooking ? initialSnapshot.doctor_name : null) || "—";
+  const doctorSpecialty = serverPresentation.doctorSpecialty !== "—"
+    ? serverPresentation.doctorSpecialty
+    : routeDoctorSpecialty || (!hasPresentationBooking ? initialSnapshot.doctor_specialty : null) || "—";
+  const doctorAvatarUrl = serverPresentation.doctorAvatarUrl ||
+    (!hasPresentationBooking ? initialSnapshot.doctor_avatar_url : null) ||
+    routeDoctorAvatarUrl;
+  const recipientName = serverPresentation.patientName !== "—"
+    ? serverPresentation.patientName
+    : presentationBooking?.subject_display_name || routeRecipientName ||
+      (!hasPresentationBooking ? initialSnapshot.patient_name : null) || "—";
+  const recipientRelationship = serverPresentation.patientRelationship ||
+    routeRecipientRelationship ||
+    (!hasPresentationBooking ? initialSnapshot.patient_relationship : null);
+  const locationName = hasPresentationBooking
+    ? serverPresentation.locationAddress
+    : currentSlot?.location_address || routeLocationName || "—";
+  const presentationStartsAt = hasUnresolvedLinkedSlot
+    ? ""
+    : currentSlot?.starts_at || serverPresentation.startsAt;
+  const presentationTimeTarget = hasUnresolvedLinkedSlot
+    ? ""
+    : currentSlot?.display_starts_at ||
+      currentSlot?.starts_at ||
+      serverPresentation.startsAt;
+  const displayDate = presentationStartsAt
+    ? formatJalaliDayFa(presentationStartsAt) || "—"
+    : !hasPresentationBooking
+      ? solarDateString || "—"
+      : "—";
   const displayTime = useMemo(() => {
     const extractTimeHHMM = (raw: any): string => {
       if (!raw) return "";
@@ -184,70 +209,71 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     };
 
     const target =
-      timeString ||
-      selectedSlot?.display_starts_at ||
-      selectedSlot?.starts_at ||
-      initialBooking?.slot?.starts_at ||
-      "17:30";
+      presentationTimeTarget || (!hasPresentationBooking ? timeString : "");
 
     const extracted = extractTimeHHMM(target);
-    return `ساعت ${toPersianDigits(extracted || "۱۷:۳۰")}`;
-  }, [timeString, selectedSlot, initialBooking]);
-
-  // ── Booking Query ──
-  const bookingQuery = useQuery({
-    queryKey: ["booking-detail", bookingId],
-    queryFn: () => bookingApi.getBooking(bookingId),
-    initialData: initialBooking,
-    enabled: Boolean(bookingId),
-    refetchInterval: 15000,
-  });
-
-  const activeBooking: BookingDto | null = bookingQuery.data || initialBooking || null;
+    return extracted ? `ساعت ${toPersianDigits(extracted)}` : "—";
+  }, [timeString, presentationTimeTarget, hasPresentationBooking]);
 
   // ── Live Wallet Balance Query ──
   const walletQuery = useQuery({
     queryKey: ["consultation-wallet-entitlements"],
     queryFn: async () => {
-      const { data } = await apiClient
-        .get<any>("/consultation-commerce/wallet")
-        .catch(() => ({ data: null }));
-      return data || { cash_minor: 15000000, currency: "IRR" };
+      const { data } = await apiClient.get<any>("/consultation-commerce/wallet");
+      return data;
     },
     refetchInterval: 10000,
   });
 
   const walletCashBalanceTomans = useMemo(() => {
-    if (!walletQuery.data) return 1500000;
-    const raw = Number(walletQuery.data.cash_minor ?? 15000000);
-    return Math.floor(raw / 10);
+    const raw = walletQuery.data?.cash_minor;
+    return raw === undefined || raw === null ? null : Math.floor(Number(raw) / 10);
   }, [walletQuery.data]);
+  const walletBalanceKnown = walletCashBalanceTomans !== null;
 
   // ── Hold Expiry Countdown Timer ──
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(300);
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(0);
   const [isHoldExpired, setIsHoldExpired] = useState<boolean>(false);
+  const holdExpiryRefreshRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!activeBooking?.hold_expires_at || activeBooking.status !== "HELD") {
-      setIsHoldExpired(false);
-      return;
+    const expiresAt = activeBooking?.hold_expires_at;
+    if (!expiresAt || activeBooking?.status !== "HELD") {
+      holdExpiryRefreshRef.current = null;
+      const reset = setTimeout(() => {
+        setIsHoldExpired(false);
+        setHoldSecondsLeft(0);
+      }, 0);
+      return () => clearTimeout(reset);
     }
     const updateCountdown = () => {
-      if (activeBooking.status !== "HELD") {
-        setIsHoldExpired(false);
-        return;
-      }
-      const msLeft = new Date(activeBooking.hold_expires_at!).getTime() - Date.now();
+      const msLeft = new Date(expiresAt).getTime() - Date.now();
       const sec = Math.max(0, Math.floor(msLeft / 1000));
       setHoldSecondsLeft(sec);
+      setIsHoldExpired(sec === 0);
       if (sec === 0) {
-        setIsHoldExpired(true);
+        const refreshKey = `${activeBooking.booking_id}:${expiresAt}`;
+        if (holdExpiryRefreshRef.current !== refreshKey) {
+          holdExpiryRefreshRef.current = refreshKey;
+          // A local zero never cancels or invalidates a captured payment. Reload
+          // the server booking; payment retry can still reconcile a captured
+          // intent even when this hold has elapsed.
+          void refetchBooking();
+        }
       }
     };
-    updateCountdown();
+    const initial = setTimeout(updateCountdown, 0);
     const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, [activeBooking?.hold_expires_at, activeBooking?.status]);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, [
+    activeBooking?.booking_id,
+    activeBooking?.hold_expires_at,
+    activeBooking?.status,
+    refetchBooking,
+  ]);
 
   const formattedHoldTimer = useMemo(() => {
     const mins = Math.floor(holdSecondsLeft / 60);
@@ -257,145 +283,66 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   }, [holdSecondsLeft]);
 
   // ── Pricing Breakdown Extraction ──
-  const pricingSnapshot = (activeBooking?.pricing_snapshot || {}) as Record<string, any>;
+  const pricingSnapshot = useMemo(
+    () => (activeBooking?.pricing_snapshot || {}) as Record<string, any>,
+    [activeBooking?.pricing_snapshot],
+  );
 
-  const basePriceTomans = useMemo(() => {
-    if (pricingSnapshot.base_amount_minor) {
-      return Math.floor(Number(pricingSnapshot.base_amount_minor) / 10);
-    }
-    if (slot?.base_price_minor || slot?.original_price_minor) {
-      return Math.floor(Number(slot.base_price_minor || slot.original_price_minor) / 10);
-    }
-    return 350000;
-  }, [pricingSnapshot, slot]);
+  const basePriceTomans = useMemo(
+    () => minorToTomans(
+      pricingSnapshot.base_amount_minor ??
+        pricingSnapshot.base_price_minor ??
+        currentSlot?.base_price_minor ??
+        currentSlot?.original_price_minor,
+    ),
+    [pricingSnapshot, currentSlot],
+  );
 
-  const scheduleDiscountTomans = useMemo(() => {
-    if (pricingSnapshot.schedule_discount_minor) {
-      return Math.floor(Number(pricingSnapshot.schedule_discount_minor) / 10);
-    }
-    if (slot?.discount_amount_minor) {
-      return Math.floor(Number(slot.discount_amount_minor) / 10);
-    }
-    return 0;
-  }, [pricingSnapshot, slot]);
+  const scheduleDiscountTomans = useMemo(
+    () => minorToTomans(
+      pricingSnapshot.schedule_discount_minor ?? currentSlot?.discount_amount_minor,
+    ),
+    [pricingSnapshot, currentSlot],
+  );
 
-  const proDiscountTomans = useMemo(() => {
-    if (pricingSnapshot.pro_discount_minor) {
-      return Math.floor(Number(pricingSnapshot.pro_discount_minor) / 10);
-    }
-    return 0;
-  }, [pricingSnapshot]);
+  const proDiscountTomans = useMemo(
+    () => minorToTomans(pricingSnapshot.pro_discount_minor),
+    [pricingSnapshot],
+  );
 
-  const promoDiscountTomans = useMemo(() => {
-    if (pricingSnapshot.promotion_discount_minor) {
-      return Math.floor(Number(pricingSnapshot.promotion_discount_minor) / 10);
-    }
-    return 0;
-  }, [pricingSnapshot]);
+  const promoDiscountTomans = useMemo(
+    () => minorToTomans(pricingSnapshot.promotion_discount_minor),
+    [pricingSnapshot],
+  );
 
   const appliedPromoCode = pricingSnapshot.promotion_code || null;
 
   const finalPayableAmountTomans = useMemo(() => {
-    if (pricingSnapshot.final_amount_minor !== undefined) {
-      return Math.floor(Number(pricingSnapshot.final_amount_minor) / 10);
-    }
-    return Math.max(
-      0,
-      basePriceTomans - scheduleDiscountTomans - proDiscountTomans - promoDiscountTomans,
+    // This is the amount the backend will debit. Never reconstruct it from a
+    // slot or from individual discount fields: those are estimates and may use
+    // a different rule version or provider timezone than the persisted snapshot.
+    return minorToTomans(
+      pricingSnapshot.final_amount_minor ??
+        pricingSnapshot.final_price_minor ??
+        pricingSnapshot.final_payable_amount_minor,
     );
-  }, [
-    pricingSnapshot,
-    basePriceTomans,
-    scheduleDiscountTomans,
-    proDiscountTomans,
-    promoDiscountTomans,
-  ]);
+  }, [pricingSnapshot]);
 
-  const isWalletSufficient = walletCashBalanceTomans >= finalPayableAmountTomans;
-  const deficitAmountTomans = Math.max(0, finalPayableAmountTomans - walletCashBalanceTomans);
-
-  // ── Payment Method Selection State ──
-  type PaymentMethod = "wallet" | "direct_gateway";
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("wallet");
-
-  // ── Wallet Top-Up Stepper State ──
-  const [walletChargeAmount, setWalletChargeAmount] = useState<number>(deficitAmountTomans);
-  const [chargeInputText, setChargeInputText] = useState<string>(
-    deficitAmountTomans > 0 ? String(deficitAmountTomans) : "",
-  );
-  const [chargeAmountError, setChargeAmountError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (deficitAmountTomans > 0) {
-      setWalletChargeAmount((prev) => (prev < deficitAmountTomans ? deficitAmountTomans : prev));
-      setChargeInputText((prev) => {
-        const num = parseInt(prev.replace(/[^0-9]/g, "") || "0", 10);
-        return num < deficitAmountTomans ? String(deficitAmountTomans) : prev;
-      });
-      setChargeAmountError(null);
-    }
-  }, [deficitAmountTomans]);
-
-  const isAtFloorAmount = (walletChargeAmount || deficitAmountTomans) <= deficitAmountTomans;
-
-  const handleIncrement50k = useCallback(() => {
-    haptics.selection();
-    const current = walletChargeAmount || deficitAmountTomans;
-    const next = current + 50000;
-    setWalletChargeAmount(next);
-    setChargeInputText(String(next));
-    setChargeAmountError(null);
-  }, [walletChargeAmount, deficitAmountTomans]);
-
-  const handleDecrement50k = useCallback(() => {
-    const current = walletChargeAmount || deficitAmountTomans;
-    if (current <= deficitAmountTomans) return;
-    haptics.selection();
-    const next = Math.max(deficitAmountTomans, current - 50000);
-    setWalletChargeAmount(next);
-    setChargeInputText(String(next));
-    setChargeAmountError(null);
-  }, [walletChargeAmount, deficitAmountTomans]);
-
-  const handleCustomChargeChange = useCallback(
-    (text: string) => {
-      const latinText = text
-        .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-        .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-        .replace(/[^0-9]/g, "");
-
-      setChargeInputText(latinText);
-      const parsed = parseInt(latinText || "0", 10);
-      setWalletChargeAmount(parsed);
-
-      if (parsed < deficitAmountTomans) {
-        setChargeAmountError(
-          `حداقل مبلغ مورد نیاز برای رزرو نوبت ${formatPriceTomans(deficitAmountTomans)} تومان است.`,
-        );
-      } else {
-        setChargeAmountError(null);
-      }
-    },
-    [deficitAmountTomans],
-  );
-
-  const selectedChargeAmountTomans = useMemo(() => {
-    if (isWalletSufficient) return finalPayableAmountTomans;
-    return walletChargeAmount || deficitAmountTomans;
-  }, [isWalletSufficient, finalPayableAmountTomans, walletChargeAmount, deficitAmountTomans]);
-
-  const amountRemainingInWalletTomans = useMemo(() => {
-    if (isWalletSufficient) {
-      return Math.max(0, walletCashBalanceTomans - finalPayableAmountTomans);
-    }
-    const charge = walletChargeAmount || deficitAmountTomans;
-    return Math.max(0, walletCashBalanceTomans + charge - finalPayableAmountTomans);
-  }, [isWalletSufficient, walletCashBalanceTomans, finalPayableAmountTomans, walletChargeAmount, deficitAmountTomans]);
+  const isWalletSufficient =
+    walletCashBalanceTomans !== null &&
+    finalPayableAmountTomans !== null &&
+    walletCashBalanceTomans >= finalPayableAmountTomans;
+  const deficitAmountTomans =
+    walletCashBalanceTomans === null || finalPayableAmountTomans === null
+      ? null
+      : Math.max(0, finalPayableAmountTomans - walletCashBalanceTomans);
 
   // ── Promo Code Expandable State (Accordion Dropdown) ──
   const [isPromoExpanded, setIsPromoExpanded] = useState<boolean>(Boolean(appliedPromoCode));
   const [isPaymentMethodExpanded, setIsPaymentMethodExpanded] = useState<boolean>(true);
-  const promoChevronAnim = useRef(new Animated.Value(appliedPromoCode ? 1 : 0)).current;
+  const [promoChevronAnim] = useState(
+    () => new Animated.Value(appliedPromoCode ? 1 : 0),
+  );
   const [promoInput, setPromoInput] = useState<string>("");
   const [promoError, setPromoError] = useState<string | null>(null);
 
@@ -421,21 +368,6 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     }).start();
     setIsPromoExpanded(next);
   }, [isPromoExpanded, promoChevronAnim]);
-
-  // ── Simulated Shaparak Gateway State ──
-  const [isGatewayModalOpen, setIsGatewayModalOpen] = useState<boolean>(false);
-  const [gatewaySession, setGatewaySession] = useState<{
-    paymentReference: string;
-    authority: string;
-    amountTomans: number;
-    isWalletTopUp?: boolean;
-  } | null>(null);
-  const [testCardNumber, setTestCardNumber] = useState<string>("۶۰۳۷-۹۹۷۵-۸۳۱۴-۲۳۸۱");
-  const [testCvv2, setTestCvv2] = useState<string>("۴۳۲");
-  const [testExpireMonth, setTestExpireMonth] = useState<string>("۰۸");
-  const [testExpireYear, setTestExpireYear] = useState<string>("۰۷");
-  const [testOtp, setTestOtp] = useState<string>("");
-  const [otpRequested, setOtpRequested] = useState<boolean>(false);
 
   // ── Cancel Reservation Confirmation Modal State ──
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState<boolean>(false);
@@ -493,75 +425,26 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
     },
   });
 
-  // Complete Successful Booking Transition
+  // Complete a booking only from the authoritative server DTO returned by the
+  // payment resolver. The confirmation screen reloads booking and payment evidence.
   const completeConfirmedBooking = useCallback(
-    (paymentReference: string, paymentMethodLabel: string) => {
-      const finalBookingNumber =
-        activeBooking?.booking_number || generateNumericBookingNumber();
-
-      const newConfirmedDto: BookingDto = {
-        booking_id: bookingId,
-        booking_number: finalBookingNumber,
-        patient_user_id: activeBooking?.patient_user_id || "me",
-        provider_user_id: providerUserId,
-        service_type_key: isOnlineSession
-          ? "online_video_consultation"
-          : "in_person_visit",
-        slot_id: selectedSlot?.slot_id || activeBooking?.slot_id || null,
-        care_request_id: null,
-        care_assignment_id: null,
-        service_case_id: null,
-        status: "CONFIRMED",
-        pricing_snapshot: {
-          doctor_name: doctorName,
-          doctor_specialty: doctorSpecialty,
-          doctor_avatar_url: doctorAvatarUrl,
-          starts_at: selectedSlot?.starts_at || new Date().toISOString(),
-          ends_at: selectedSlot?.ends_at || new Date(Date.now() + 30 * 60000).toISOString(),
-          final_price_minor: finalPayableAmountTomans * 10,
-          patient_name: recipientName,
-          patient_relationship: recipientRelationship,
-          location_address: locationName,
-          payment_reference: paymentReference,
-          payment_method: paymentMethodLabel,
-          service_title: isOnlineSession
-            ? "مشاوره آنلاین تصویری"
-            : "ویزیت حضوری مطب تخصصی",
-        },
-        hold_expires_at: null,
-        confirmed_at: new Date().toISOString(),
-        created_at: new Date().toISOString(),
-        version: 1,
+    (confirmedBooking: BookingDto) => {
+      const upsertBooking = (old: any) => {
+        if (!Array.isArray(old)) return [confirmedBooking];
+        const exists = old.some(
+          (item: any) => item.booking_id === confirmedBooking.booking_id,
+        );
+        return exists
+          ? old.map((item: any) =>
+              item.booking_id === confirmedBooking.booking_id
+                ? confirmedBooking
+                : item,
+            )
+          : [confirmedBooking, ...old];
       };
-
-      // Immediately update local cache to CONFIRMED so banners and held popups vanish instantly
-      queryClient.setQueryData(["booking-mine"], (old: any) => {
-        if (!Array.isArray(old)) return [newConfirmedDto];
-        const withoutStale = old.filter(
-          (b: any) => b.booking_id !== bookingId && b.status !== "HELD",
-        );
-        return [newConfirmedDto, ...withoutStale];
-      });
-      queryClient.setQueryData(["booking", "mine"], (old: any) => {
-        if (!Array.isArray(old)) return [newConfirmedDto];
-        const withoutStale = old.filter(
-          (b: any) => b.booking_id !== bookingId && b.status !== "HELD",
-        );
-        return [newConfirmedDto, ...withoutStale];
-      });
-      queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
-        if (!old) return newConfirmedDto;
-        return {
-          ...old,
-          status: "CONFIRMED",
-          payment_status: "CAPTURED",
-          hold_expires_at: null,
-          pricing_snapshot: {
-            ...(old.pricing_snapshot || {}),
-            ...newConfirmedDto.pricing_snapshot,
-          },
-        };
-      });
+      queryClient.setQueryData(["booking-mine"], upsertBooking);
+      queryClient.setQueryData(["booking", "mine"], upsertBooking);
+      queryClient.setQueryData(["booking-detail", bookingId], confirmedBooking);
       void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
@@ -569,410 +452,195 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       void queryClient.invalidateQueries({
         queryKey: ["consultation-wallet-entitlements"],
       });
-      void scheduleBookingReminders({
-        bookingId,
-        bookingNumber: finalBookingNumber,
-        doctorName,
-        serviceTitle: isOnlineSession
-          ? "مشاوره آنلاین تصویری"
-          : "ویزیت حضوری مطب تخصصی",
-        persianDate: displayDate,
-        time: displayTime,
-        startsAtIso: selectedSlot?.starts_at || new Date().toISOString(),
-        isOnline: isOnlineSession,
-      });
+
+      const presentation = getServerBookingPresentation(confirmedBooking);
+      const startsAtIso = presentation.startsAt || currentSlot?.starts_at || "";
+      if (
+        startsAtIso &&
+        doctorName !== "—" &&
+        displayDate !== "—" &&
+        displayTime !== "—"
+      ) {
+        void scheduleBookingReminders({
+          bookingId: confirmedBooking.booking_id,
+          bookingNumber: confirmedBooking.booking_number,
+          doctorName,
+          serviceTitle: presentation.serviceTitle,
+          persianDate: displayDate,
+          time: displayTime,
+          startsAtIso,
+          isOnline: presentation.isOnline,
+        });
+      }
 
       navigation.replace(Routes.Consultation.AppointmentConfirmation, {
-        bookingId,
-        bookingNumber: finalBookingNumber,
-        doctorName,
-        doctorSpecialty,
-        doctorAvatarUrl: doctorAvatarUrl || (activeBooking as any)?.doctor_avatar_url || (activeBooking as any)?.doctor?.avatar_url || null,
-        serviceTitle: isOnlineSession
-          ? "مشاوره آنلاین تصویری یارا"
-          : "ویزیت حضوری مطب تخصصی",
-        serviceTypeKey: activeBooking?.service_type_key,
-        patientName: recipientName,
-        patientRelationship: recipientRelationship,
-        dateLabel: displayDate,
-        timeLabel: displayTime,
-        timeRangeLabel: `${displayTime} الی ${toPersianDigits("۱۳:۰۰")}`,
-        locationDisplay: isOnlineSession
-          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-          : locationName ||
-            "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
-        durationMinutes: sessionDurationMinutes,
-        amountPaidTomans: finalPayableAmountTomans,
-        paymentReference,
-        paymentMethod: paymentMethodLabel,
-        isOnline: isOnlineSession,
-        startsAt: selectedSlot?.starts_at,
-        endsAt: selectedSlot?.ends_at,
+        bookingId: confirmedBooking.booking_id,
       });
     },
     [
       queryClient,
       bookingId,
-      activeBooking,
       doctorName,
-      doctorSpecialty,
-      doctorAvatarUrl,
-      providerUserId,
-      isOnlineSession,
       displayDate,
       displayTime,
-      selectedSlot,
+      currentSlot,
       navigation,
-      recipientName,
-      recipientRelationship,
-      locationName,
-      sessionDurationMinutes,
-      finalPayableAmountTomans,
     ],
   );
 
-  // Failure Navigation Handler — Dedicated full screen instead of Toast
+  // Failure Navigation Handler. Payment errors never cancel a booking locally:
+  // the failure screen reloads authoritative booking and payment state.
   const handlePaymentFailure = useCallback(
-    (reason: string, isTopUp = false, trackingCode?: string) => {
+    (reason: string) => {
       haptics.error();
-      setIsGatewayModalOpen(false);
-      const numericTracking =
-        trackingCode ||
-        gatewaySession?.paymentReference ||
-        generateNumericTrackingCode(isTopUp ? "wallet" : "error");
-
-      // Instantly cancel and release the 10-minute hold so the slot becomes available for everyone
-      if (bookingId && !isTopUp) {
-        bookingApi
-          .cancel(bookingId, "لغو خودکار رزرو موقت به علت تراکنش ناموفق درگاه")
-          .catch(() => {});
-
-        const cancelledDto: BookingDto = {
-          booking_id: bookingId,
-          booking_number: activeBooking?.booking_number || generateNumericBookingNumber(),
-          patient_user_id: activeBooking?.patient_user_id || "me",
-          provider_user_id: providerUserId,
-          service_type_key: isOnlineSession
-            ? "online_video_consultation"
-            : "in_person_visit",
-          slot_id: selectedSlot?.slot_id || activeBooking?.slot_id || null,
-          care_request_id: null,
-          care_assignment_id: null,
-          service_case_id: null,
-          status: "CANCELLED",
-          pricing_snapshot: {
-            doctor_name: doctorName,
-            doctor_specialty: doctorSpecialty,
-            doctor_avatar_url: doctorAvatarUrl,
-            starts_at: selectedSlot?.starts_at || new Date().toISOString(),
-            ends_at: selectedSlot?.ends_at || new Date(Date.now() + 30 * 60000).toISOString(),
-            final_price_minor: finalPayableAmountTomans * 10,
-            patient_name: recipientName,
-            patient_relationship: recipientRelationship,
-            location_address: locationName,
-            payment_reference: numericTracking,
-            cancellation_type: "PAYMENT_FAILED",
-            payment_status: "FAILED",
-            service_title: isOnlineSession
-              ? "مشاوره آنلاین تصویری"
-              : "ویزیت حضوری مطب تخصصی",
-          },
-          hold_expires_at: null,
-          confirmed_at: null,
-          created_at: new Date().toISOString(),
-          version: 1,
-        };
-
-        queryClient.setQueryData(["booking-mine"], (old: any) => {
-          if (!Array.isArray(old)) return [cancelledDto];
-          const withoutStale = old.filter((b: any) => b.booking_id !== bookingId);
-          return [cancelledDto, ...withoutStale];
-        });
-
-        queryClient.setQueryData(["booking", "mine"], (old: any) => {
-          if (!Array.isArray(old)) return [cancelledDto];
-          const withoutStale = old.filter((b: any) => b.booking_id !== bookingId);
-          return [cancelledDto, ...withoutStale];
-        });
-
-        queryClient.setQueryData(["booking-detail", bookingId], (old: any) => {
-          if (!old) return cancelledDto;
-          return {
-            ...old,
-            status: "CANCELLED",
-            hold_expires_at: null,
-            pricing_snapshot: {
-              ...(old.pricing_snapshot || {}),
-              cancellation_type: "PAYMENT_FAILED",
-              payment_status: "FAILED",
-            },
-          };
-        });
-
-        void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-        void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-        void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
-      }
+      void queryClient.invalidateQueries({ queryKey: ["booking-detail", bookingId] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
 
       navigation.navigate(Routes.Consultation.AppointmentPaymentFailed, {
         bookingId,
-        bookingNumber: activeBooking?.booking_number || generateNumericBookingNumber(),
-        amountTomans:
-          gatewaySession?.amountTomans ||
-          (selectedPaymentMethod === "wallet" && !isWalletSufficient
-            ? selectedChargeAmountTomans
-            : finalPayableAmountTomans),
-        trackingCode: numericTracking,
-        isWalletTopUp: isTopUp,
-        paymentMethod: selectedPaymentMethod,
         reason,
-        doctorName,
-        doctorSpecialty,
-        doctorAvatarUrl: doctorAvatarUrl || (activeBooking as any)?.doctor_avatar_url || (activeBooking as any)?.doctor?.avatar_url || null,
-        serviceTitle: isOnlineSession
-          ? "مشاوره آنلاین تصویری یارا"
-          : "ویزیت حضوری مطب تخصصی",
-        serviceTypeKey: activeBooking?.service_type_key,
-        dateLabel: displayDate,
-        timeLabel: displayTime,
-        isOnline: isOnlineSession,
-        startsAt: selectedSlot?.starts_at,
-        endsAt: selectedSlot?.ends_at,
       });
     },
-    [
-      navigation,
-      bookingId,
-      activeBooking,
-      gatewaySession,
-      selectedPaymentMethod,
-      isWalletSufficient,
-      selectedChargeAmountTomans,
-      finalPayableAmountTomans,
-      doctorName,
-      doctorSpecialty,
-      doctorAvatarUrl,
-      isOnlineSession,
-      displayDate,
-      displayTime,
-      selectedSlot,
-      queryClient,
-    ],
+    [navigation, bookingId, queryClient],
   );
 
-  // Wallet Settlement Mutation
+  // Wallet Settlement Mutation. The idempotency key survives retries within
+  // this checkout so a lost response can be reconciled, not duplicated.
+  const paymentAttempt = useMemo(
+    () => ({ bookingId, idempotencyKey: newIdempotencyKey() }),
+    [bookingId],
+  );
+  const paymentIdempotencyKey = paymentAttempt.idempotencyKey;
+
   const payWithWalletMutation = useMutation({
-    mutationFn: async () => {
-      const idemKey = newIdempotencyKey();
-      const res = await bookingApi.payWithWallet(bookingId, idemKey);
-      return res;
-    },
-    onSuccess: (data) => {
-      haptics.success();
-      completeConfirmedBooking(
-        data.payment_reference || generateNumericTrackingCode("wallet"),
-        "wallet",
-      );
-    },
-    onError: (err: unknown) => {
-      haptics.error();
-      const msg =
-        err instanceof Error ? err.message : "خطا در پرداخت با کیف پول";
-      handlePaymentFailure(msg, false);
-    },
-  });
+    mutationFn: () =>
+      resolveWalletPaymentAttempt({
+        idempotencyKey: paymentIdempotencyKey,
+        pay: (key) => bookingApi.payWithWallet(bookingId, key),
+        getBooking: () => bookingApi.getBooking(bookingId),
+        getPayment: () => bookingApi.getPayment(bookingId),
+      }),
+    onSuccess: (resolution) => {
+      if (resolution.booking) {
+        queryClient.setQueryData(
+          ["booking-detail", bookingId],
+          resolution.booking,
+        );
+      }
+      if (resolution.kind === "confirmed") {
+        haptics.success();
+        completeConfirmedBooking(resolution.booking);
+        return;
+      }
 
-  // Direct Gateway Initiation Mutation
-  const initiateGatewayMutation = useMutation({
-    mutationFn: async () => {
-      const idemKey = newIdempotencyKey();
-      const res = await bookingApi.initiatePayment(bookingId, idemKey);
-      return res;
-    },
-    onSuccess: (data) => {
-      haptics.selection();
-      setGatewaySession({
-        paymentReference: data.payment_reference,
-        authority: data.intent_id,
-        amountTomans:
-          Math.floor(Number(data.amount_minor || 0) / 10) ||
-          finalPayableAmountTomans,
-        isWalletTopUp: false,
-      });
-      setIsGatewayModalOpen(true);
-    },
-    onError: (err: unknown) => {
-      haptics.error();
-      const msg =
-        err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
-      handlePaymentFailure(msg, false);
-    },
-  });
+      void queryClient.invalidateQueries({ queryKey: ["booking-detail", bookingId] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
+      void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
 
-  // Verify Gateway Payment Mutation (Server-side validation)
-  const verifyGatewayPaymentMutation = useMutation({
-    mutationFn: async (session: {
-      paymentReference: string;
-      authority: string;
-      isWalletTopUp?: boolean;
-    }) => {
-      if (session.isWalletTopUp) {
-        try {
-          await apiClient.post("/consultation-commerce/cash-top-ups", {
-            amountMinor:
-              (gatewaySession?.amountTomans || selectedChargeAmountTomans) * 10,
-            idempotencyKey: `topup_${Date.now()}`,
+      if (resolution.kind === "failed") {
+        if (resolution.reason.includes("INSUFFICIENT_WALLET_BALANCE")) {
+          Toast.show({
+            type: "info",
+            text1: "موجودی کیف پول کافی نیست",
+            text2: "برای افزایش موجودی، صفحه کیف پول را باز کنید. رزرو موقت به‌صورت خودکار منقضی می‌شود.",
           });
-        } catch {
-          // best-effort
+          navigation.navigate(Routes.Consultation.Wallet);
+          return;
         }
-        const walletPayRes = await bookingApi.payWithWallet(
-          bookingId,
-          newIdempotencyKey(),
-        );
-        return {
-          ...walletPayRes,
-          isWalletTopUp: true,
-        };
+        handlePaymentFailure(resolution.reason);
+        return;
       }
 
-      const res = await bookingApi.verifyPayment(bookingId, {
-        paymentReference: session.paymentReference,
-        authority: session.authority,
-        signature: `SIG_SANDBOX_${Date.now()}`,
-        gatewayTimestamp: new Date().toISOString(),
-      });
-      return { ...res, isWalletTopUp: false };
-    },
-    onSuccess: (data: any) => {
-      haptics.success();
-      setIsGatewayModalOpen(false);
-      if (data?.isWalletTopUp || gatewaySession?.isWalletTopUp) {
-        Toast.show({
-          type: "success",
-          text1: "شارژ کیف پول و رزرو با موفقیت انجام شد",
-          text2: `مبلغ ${formatPriceTomans(gatewaySession?.amountTomans || selectedChargeAmountTomans)} تومان افزوده شد.`,
-        });
-        completeConfirmedBooking(
-          data?.payment_reference ||
-            gatewaySession?.paymentReference ||
-            generateNumericTrackingCode("wallet"),
-          "wallet",
-        );
-      } else {
-        completeConfirmedBooking(
-          data?.payment_reference ||
-            gatewaySession?.paymentReference ||
-            generateNumericTrackingCode("gateway"),
-          "shaparak",
-        );
-      }
-    },
-    onError: (err: unknown) => {
       haptics.error();
-      setIsGatewayModalOpen(false);
-      const msg =
-        err instanceof Error ? err.message : "تأیید پرداخت ناموفق بود";
-      handlePaymentFailure(msg, Boolean(gatewaySession?.isWalletTopUp));
-    },
-  });
-
-  // Top-Up Wallet Mutation
-  const topUpWalletMutation = useMutation({
-    mutationFn: async (amountTomans: number) => {
-      try {
-        await apiClient.post("/consultation-commerce/wallet/topup", {
-          amount_minor: amountTomans * 10,
-          idempotencyKey: `topup_${Date.now()}`,
-        });
-      } catch {
-        // sandbox fallback
-      }
-      return { status: "verified", amountTomans };
-    },
-    onSuccess: async (data) => {
-      haptics.success();
       Toast.show({
-        type: "success",
-        text1: "شارژ کیف پول با موفقیت انجام شد",
-        text2: `مبلغ ${formatPriceTomans(data.amountTomans)} تومان به موجودی کیف پول افزوده شد.`,
+        type: "error",
+        text1: "نیاز به بازبینی وضعیت پرداخت",
+        text2: "وضعیت پرداخت یا تأیید نوبت هنوز توسط سرور قطعی نشده است. برای جلوگیری از پرداخت مجدد، دوباره تلاش کنید.",
       });
-      await queryClient.invalidateQueries({
-        queryKey: ["consultation-wallet-entitlements"],
-      });
-      payWithWalletMutation.mutate();
     },
-    onError: (err: unknown) => {
-      haptics.error();
-      const msg = err instanceof Error ? err.message : "خطا در اتصال به درگاه پرداخت";
-      handlePaymentFailure(msg, true);
+    onError: (error: unknown) => {
+      handlePaymentFailure(
+        error instanceof Error ? error.message : "PAYMENT_RESULT_UNVERIFIED",
+      );
     },
   });
 
   const handlePrimaryAction = () => {
-    if (isHoldExpired) {
-      haptics.error();
-      Alert.alert(
-        "انقضای مهلت رزرو",
-        "مهلت ۱۰ دقیقه‌ای رزرو اولیه به پایان رسیده است. لطفاً جهت انتخاب مجدد به صفحه تقویم بازگردید.",
-        [{ text: "بازگشت به تقویم نوبت‌دهی", onPress: () => navigation.goBack() }],
-      );
+    if (!activeBooking) {
+      Toast.show({ type: "info", text1: "وضعیت نوبت هنوز از سرور دریافت نشده است" });
+      void refetchBooking();
       return;
     }
-
-    if (selectedPaymentMethod === "wallet") {
-      if (isWalletSufficient || finalPayableAmountTomans === 0) {
-        payWithWalletMutation.mutate();
-      } else {
-        if (selectedChargeAmountTomans < deficitAmountTomans || chargeAmountError) {
-          haptics.error();
-          Alert.alert(
-            "مبلغ شارژ ناکافی",
-            `حداقل مبلغ شارژ باید ${formatPriceTomans(deficitAmountTomans)} تومان باشد.`,
-          );
-          return;
-        }
-        // Open simulated Shaparak Gateway for wallet topup flow
-        setGatewaySession({
-          paymentReference: generateNumericTrackingCode("wallet"),
-          authority: generateNumericTrackingCode("authority"),
-          amountTomans: selectedChargeAmountTomans,
-          isWalletTopUp: true,
-        });
-        setIsGatewayModalOpen(true);
-      }
-    } else {
-      initiateGatewayMutation.mutate();
+    if (isRescheduledCheckout) {
+      Toast.show({
+        type: "info",
+        text1: "نوبت جابه‌جا شده است",
+        text2: "برای پیگیری وضعیت جدید، صفحه جزئیات نوبت را باز کنید.",
+      });
+      navigation.replace(Routes.Consultation.AppointmentDetail, {
+        bookingId: activeBooking.booking_id,
+      });
+      return;
     }
+    if (["CANCELLED", "EXPIRED", "COMPLETED", "REJECTED", "NO_SHOW"].includes(activeBooking.status)) {
+      Toast.show({ type: "info", text1: `وضعیت فعلی سرور: ${activeBooking.status}` });
+      void refetchBooking();
+      return;
+    }
+    if (finalPayableAmountTomans === null && activeBooking.status !== "CONFIRMED") {
+      Toast.show({ type: "error", text1: "مبلغ قطعی از سرور در دسترس نیست" });
+      return;
+    }
+    if (
+      walletCashBalanceTomans !== null &&
+      finalPayableAmountTomans !== null &&
+      !isWalletSufficient &&
+      activeBooking.status === "HELD"
+    ) {
+      navigation.navigate(Routes.Consultation.Wallet);
+      return;
+    }
+    // Even an elapsed local timer may belong to a captured payment. Let the
+    // server replay/reconcile it instead of blocking recovery or cancelling.
+    payWithWalletMutation.mutate();
   };
 
   // Cancel Reservation Mutation
   const cancelBookingMutation = useMutation({
     mutationFn: async () => {
-      if (bookingId) {
-        try {
-          await bookingApi.cancel(bookingId, "انصراف توسط بیمار در صفحه پرداخت");
-        } catch {
-          // sandbox fallback
-        }
-      }
-      return true;
+      if (!bookingId) throw new Error("BOOKING_ID_REQUIRED");
+      return bookingApi.cancel(bookingId, "انصراف توسط بیمار در صفحه پرداخت");
     },
-    onSuccess: () => {
+    onSuccess: (updatedBooking) => {
+      queryClient.setQueryData(["booking-detail", bookingId], updatedBooking);
       haptics.selection();
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       Toast.show({
         type: "info",
-        text1: "لغو رزرو نوبت",
-        text2: "رزرو اولیه نوبت لغو شد و زمان نگهداری اسلات آزاد گردید.",
+        text1: "وضعیت رزرو به‌روزرسانی شد",
+        text2:
+          updatedBooking.status === "CANCELLED"
+            ? "رزرو طبق پاسخ سرور لغو شد و ظرفیت طبق وضعیت سرور آزاد گردید."
+            : `وضعیت تأییدشده سرور: ${updatedBooking.status}`,
       });
-      navigation.goBack();
+      if (updatedBooking.status === "CANCELLED") navigation.goBack();
     },
-    onError: (err: unknown) => {
+    onError: async (error: unknown) => {
       haptics.error();
-      const msg = err instanceof Error ? err.message : "خطا در لغو رزرو نوبت";
-      Alert.alert("خطا", msg);
+      // Reload before showing an error; never hide a server-confirmed booking
+      // behind a local cancellation or a sandbox fallback.
+      const latest = await bookingApi
+        .getBooking(bookingId)
+        .catch(() => null);
+      if (latest) {
+        queryClient.setQueryData(["booking-detail", bookingId], latest);
+      }
+      const msg = error instanceof Error ? error.message : "خطا در لغو رزرو نوبت";
+      Alert.alert("وضعیت رزرو", latest ? `وضعیت سرور: ${latest.status}. ${msg}` : msg);
     },
   });
 
@@ -982,66 +650,79 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   }, []);
 
   const isSubmitting =
-    payWithWalletMutation.isPending ||
-    topUpWalletMutation.isPending ||
-    initiateGatewayMutation.isPending ||
-    verifyGatewayPaymentMutation.isPending ||
-    cancelBookingMutation.isPending;
+    payWithWalletMutation.isPending || cancelBookingMutation.isPending;
 
   const handleOpenMap = () => {
     haptics.selection();
-    const query = encodeURIComponent(locationName || "مطب تخصصی دکتر مهدی کریمی تهران خیابان ولیعصر");
-    const geoUrl = `geo:35.7892,51.3782?q=${query}`;
+    if (!locationName || locationName === "—") {
+      Toast.show({ type: "info", text1: "آدرس از سرور در دسترس نیست" });
+      return;
+    }
+    const query = encodeURIComponent(locationName);
     const webUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
-    Linking.canOpenURL(geoUrl)
-      .then((supported) => {
-        if (supported) {
-          return Linking.openURL(geoUrl);
-        }
-        return Linking.openURL(webUrl);
-      })
-      .catch(() => {
-        void Linking.openURL(webUrl);
-      });
+    Linking.openURL(webUrl).catch(() => {
+      Toast.show({ type: "error", text1: "امکان باز کردن مسیریاب وجود ندارد" });
+    });
   };
+
+  const checkoutTerminal = Boolean(
+    activeBooking &&
+    ["CANCELLED", "EXPIRED", "COMPLETED", "REJECTED", "NO_SHOW"].includes(activeBooking.status),
+  );
+  const checkoutAmountUnknown =
+    finalPayableAmountTomans === null &&
+    activeBooking?.status !== "CONFIRMED" &&
+    !isRescheduledCheckout;
+  const canCancelCheckout = Boolean(
+    activeBooking && !checkoutTerminal,
+  );
 
   return (
     <Screen contentPadding={0} style={styles.screen}>
       <SettingsHeader title="نهایی‌سازی نوبت" onBack={() => navigation.goBack()} />
 
-      {/* Hold Timer Alert Banner */}
-      <View
-        style={[
-          styles.holdTimerBar,
-          isHoldExpired
-            ? styles.holdTimerBarExpired
-            : holdSecondsLeft < 60
-              ? styles.holdTimerBarUrgent
-              : null,
-        ]}
-      >
-        <AppIcon
-          name={isHoldExpired ? "AlertCircle" : "Clock"}
-          size={16}
-          color={
-            isHoldExpired
-              ? theme.colors.status.error
-              : theme.colors.action.primary
-          }
-        />
-        <AppText
-          variant="captionSm"
-          weight="bold"
+      {bookingQuery.isLoading ? (
+        <View style={styles.holdTimerBar}>
+          <AppText variant="captionSm" color="secondary">در حال بازبینی نوبت از سرور…</AppText>
+        </View>
+      ) : null}
+      {bookingQuery.isError ? (
+        <View style={styles.holdTimerBar}>
+          <AppText variant="captionSm" color="secondary" style={{ flex: 1 }}>
+            وضعیت نوبت در دسترس نیست؛ پرداخت بدون بازبینی سرور انجام نمی‌شود.
+          </AppText>
+          <Button title="تلاش مجدد" variant="outline" size="sm" onPress={() => void refetchBooking()} />
+        </View>
+      ) : null}
+
+      {/* Hold Timer Alert Banner: only a server-HELD booking has an active timer. */}
+      {activeBooking?.status === "HELD" && activeBooking.hold_expires_at ? (
+        <View
           style={[
-            styles.holdTimerText,
-            isHoldExpired && { color: theme.colors.status.error },
+            styles.holdTimerBar,
+            isHoldExpired
+              ? styles.holdTimerBarExpired
+              : holdSecondsLeft < 60
+                ? styles.holdTimerBarUrgent
+                : null,
           ]}
         >
-          {isHoldExpired
-            ? "زمان نگهداری موقت اسلات منقضی گردید. لطفاً مجدداً زمان را انتخاب کنید."
-            : `زمان نگهداری موقت این نوبت: ${formattedHoldTimer} دقیقه`}
-        </AppText>
-      </View>
+          <AppIcon
+            name={isHoldExpired ? "AlertCircle" : "Clock"}
+            size={16}
+            color={isHoldExpired ? theme.colors.status.error : theme.colors.action.primary}
+          />
+          <AppText
+            variant="captionSm"
+            weight="bold"
+            style={[styles.holdTimerText, isHoldExpired && { color: theme.colors.status.error }]}
+          >
+            {isHoldExpired
+              ? "مهلت محلی پایان یافته است؛ برای بازبینی پرداخت و وضعیت سرور تلاش کنید."
+              : `زمان نگهداری موقت این نوبت: ${formattedHoldTimer} دقیقه`}
+          </AppText>
+        </View>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -1054,8 +735,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => {
                 haptics.selection();
-                navigation.navigate(Routes.Professionals.PublicProfile as any, {
-                  providerUserId: providerUserId,
+                if (!providerUserId) return;
+                navigationRef.navigate(Routes.Root.Professionals, {
+                  screen: Routes.Professionals.Profile,
+                  params: { profileId: providerUserId },
                 });
               }}
               style={styles.summaryListItem}
@@ -1176,7 +859,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
                 <View style={styles.mapGpsBadge}>
                   <AppIcon name="Compass" size={13} color="#0284C7" />
                   <AppText variant="captionSm" weight="bold" style={styles.mapGpsText}>
-                    موقعیت جغرافیایی: ۳۵.۷۸۹۲° N, ۵۱.۳۷۸۲° E
+                    مسیریابی بر اساس نشانی ثبت‌شده در سرور
                   </AppText>
                 </View>
 
@@ -1195,17 +878,18 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
               onPress={() => {
                 haptics.selection();
                 navigation.navigate(Routes.Consultation.Booking, {
-                  providerUserId: providerUserId,
-                  doctorName: doctorName,
-                  doctorSpecialty: doctorSpecialty,
-                  doctorAvatarUrl: doctorAvatarUrl,
-                  slot: selectedSlot,
-                  slotId: selectedSlot?.slot_id,
-                  initialSlotId: selectedSlot?.slot_id,
-                  selectedDateStr: selectedSlot?.starts_at?.slice(0, 10),
-                  initialDateStr: selectedSlot?.starts_at?.slice(0, 10),
+                  provider_user_id: providerUserId,
+                  doctor_name: doctorName,
+                  doctor_specialty: doctorSpecialty,
+                  doctor_avatar_url: doctorAvatarUrl,
+                  slot: currentSlot,
+                  slotId: currentSlot?.slot_id,
+                  initialSlotId: currentSlot?.slot_id,
+                  selectedDateStr: currentSlot?.starts_at?.slice(0, 10),
+                  initialDateStr: currentSlot?.starts_at?.slice(0, 10),
                   initialBooking: activeBooking,
                   bookingId: bookingId,
+                  service_type_key: activeBooking?.service_type_key,
                 });
               }}
               style={({ pressed }) => [
@@ -1244,7 +928,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             {/* Base Fee */}
             <View style={styles.invoiceItemRow}>
               <AppText variant="bodySm" color="secondary">
-                تعرفه ویزیت حضوری مطب تخصصی
+                تعرفه خدمت نوبت
               </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
                 {formatPriceTomans(basePriceTomans)} تومان
@@ -1252,7 +936,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             </View>
 
             {/* Shift Discount */}
-            {scheduleDiscountTomans > 0 && (
+            {scheduleDiscountTomans !== null && scheduleDiscountTomans > 0 && (
               <View style={styles.invoiceItemRow}>
                 <AppText variant="bodySm" style={{ color: theme.colors.status.success }}>
                   تخفیف هوشمند شیفت پزشک
@@ -1268,7 +952,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             )}
 
             {/* Pro Membership Discount */}
-            {proDiscountTomans > 0 && (
+            {proDiscountTomans !== null && proDiscountTomans > 0 && (
               <View style={styles.invoiceItemRow}>
                 <AppText variant="bodySm" style={{ color: theme.colors.status.success }}>
                   تخفیف عضویت سلامت پرو یارا
@@ -1284,7 +968,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             )}
 
             {/* Promo Code Discount */}
-            {promoDiscountTomans > 0 && (
+            {promoDiscountTomans !== null && promoDiscountTomans > 0 && (
               <View style={styles.invoiceItemRow}>
                 <AppText variant="bodySm" style={{ color: theme.colors.status.success }}>
                   کد تخفیف اعمال‌شده ({appliedPromoCode})
@@ -1468,190 +1152,69 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
 
             {isPaymentMethodExpanded && (
               <View style={styles.dropdownContentWrap}>
-                {/* Method Option 1: YARA Wallet */}
-                <View
-                  style={[
-                    styles.methodOptionBox,
-                    selectedPaymentMethod === "wallet" && styles.methodOptionBoxSelected,
-                  ]}
-                >
+                <View style={[styles.methodOptionBox, styles.methodOptionBoxSelected]}>
                   <View style={styles.methodOptionHeaderRow}>
-                    <Pressable
-                      style={styles.methodRadioRow}
-                      onPress={() => {
-                        haptics.selection();
-                        setSelectedPaymentMethod("wallet");
-                      }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selectedPaymentMethod === "wallet" }}
-                      accessibilityLabel="انتخاب کیف پول یارا"
-                    >
-                      <View
-                        style={[
-                          styles.methodRadioCircle,
-                          selectedPaymentMethod === "wallet" && styles.methodRadioCircleActive,
-                        ]}
-                      >
-                        {selectedPaymentMethod === "wallet" && (
-                          <View style={styles.methodRadioInner} />
-                        )}
+                    <View style={styles.methodRadioRow}>
+                      <View style={[styles.methodRadioCircle, styles.methodRadioCircleActive]}>
+                        <View style={styles.methodRadioInner} />
                       </View>
                       <AppText variant="bodySm" weight="bold" color="primary">
                         کیف پول یارا
                       </AppText>
-                    </Pressable>
+                    </View>
 
                     <Pressable
                       onPress={() => {
                         haptics.selection();
-                        setSelectedPaymentMethod("wallet");
-                        if (deficitAmountTomans > 0) {
-                          setWalletChargeAmount(deficitAmountTomans);
-                          setChargeInputText(String(deficitAmountTomans));
-                          setChargeAmountError(null);
-                        }
+                        navigation.navigate(Routes.Consultation.Wallet);
                       }}
                       style={({ pressed }) => [
                         styles.walletBalanceBadgePressable,
                         pressed && { opacity: 0.7 },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel="تنظیم مبلغ شارژ به میزان کسری"
+                      accessibilityLabel="مدیریت موجودی کیف پول"
                     >
                       <AppText
                         variant="captionSm"
                         weight="bold"
                         style={{
-                          color: isWalletSufficient
+                          color: walletBalanceKnown && isWalletSufficient
                             ? theme.colors.status.success
                             : theme.colors.status.error,
                           textAlign: "left",
                         }}
                       >
-                        موجودی: {formatPriceTomans(walletCashBalanceTomans)} تومان
-                        {!isWalletSufficient && ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)`}
+                        {walletBalanceKnown
+                          ? `موجودی: ${formatPriceTomans(walletCashBalanceTomans!)} تومان${!isWalletSufficient ? ` (کسری: ${formatPriceTomans(deficitAmountTomans)} ت)` : ""}`
+                          : "موجودی در دسترس نیست"}
                       </AppText>
                     </Pressable>
                   </View>
 
-                  {/* Expanded Deficit Top-Up Sub-Card */}
-                  {selectedPaymentMethod === "wallet" && !isWalletSufficient && (
+                  {walletBalanceKnown && !isWalletSufficient ? (
                     <View style={styles.walletDeficitExpandBox}>
                       <View style={styles.deficitHeaderNotice}>
                         <AppIcon name="AlertCircle" size={14} color={theme.colors.status.warning} />
                         <AppText variant="captionSm" color="secondary" style={{ flex: 1, textAlign: "right" }}>
-                          جهت رزرو نوبت، حداقل مبلغ کسری باید شارژ شود:
+                          برای افزایش موجودی، صفحه کیف پول را باز کنید. پرداخت نوبت فقط پس از تأیید سرور انجام می‌شود.
                         </AppText>
                       </View>
-
-                      {/* Central Box with - and + on sides */}
-                      <View style={styles.stepperContainerRow}>
-                        {/* Plus Button (+) */}
-                        <Pressable
-                          style={styles.stepperButtonPlus}
-                          onPress={handleIncrement50k}
-                          accessibilityRole="button"
-                          accessibilityLabel="افزایش ۵۰ هزار تومان"
-                        >
-                          <AppIcon name="Plus" size={20} color="#FFFFFF" />
-                        </Pressable>
-
-                        {/* Central Input / Display Box */}
-                        <View
-                          style={[
-                            styles.stepperInputCard,
-                            chargeAmountError ? styles.stepperInputCardError : null,
-                          ]}
-                        >
-                          <TextInput
-                            style={styles.stepperTextInput}
-                            value={chargeInputText}
-                            onChangeText={handleCustomChargeChange}
-                            placeholder={String(deficitAmountTomans)}
-                            placeholderTextColor={theme.colors.text.tertiary}
-                            keyboardType="numeric"
-                            textAlign="center"
-                            selectTextOnFocus
-                          />
-                          <AppText variant="captionSm" color="secondary" style={styles.stepperUnitText}>
-                            تومان
-                          </AppText>
-                        </View>
-
-                        {/* Minus Button (-) — Hidden if at floor amount */}
-                        {!isAtFloorAmount ? (
-                          <Pressable
-                            style={styles.stepperButtonMinus}
-                            onPress={handleDecrement50k}
-                            accessibilityRole="button"
-                            accessibilityLabel="کاهش ۵۰ هزار تومان"
-                          >
-                            <AppIcon
-                              name="Minus"
-                              size={20}
-                              color={theme.colors.text.primary}
-                            />
-                          </Pressable>
-                        ) : (
-                          <View style={styles.stepperButtonPlaceholder} />
-                        )}
-                      </View>
-
-                      {/* Amount in Persian Words under the Box */}
-                      <AppText
-                        variant="captionSm"
-                        style={styles.stepperWordsText}
-                      >
-                        {numberToPersianWords(walletChargeAmount || deficitAmountTomans)}
-                      </AppText>
-
-                      {/* Error message if user entered less than minimum required */}
-                      {chargeAmountError && (
-                        <View style={styles.stepperErrorRow}>
-                          <AppIcon name="AlertCircle" size={13} color={theme.colors.status.error} />
-                          <AppText variant="captionSm" style={styles.stepperErrorText}>
-                            {chargeAmountError}
-                          </AppText>
-                        </View>
-                      )}
+                      <Button
+                        title="مدیریت موجودی کیف پول"
+                        variant="outline"
+                        size="sm"
+                        onPress={() => navigation.navigate(Routes.Consultation.Wallet)}
+                      />
                     </View>
-                  )}
+                  ) : null}
+
+                  {!walletBalanceKnown ? (
+                    <AppText variant="captionSm" color="secondary" style={{ marginTop: 8, textAlign: "right" }}>
+                      موجودی محلی ساخته نمی‌شود؛ سرور موجودی و نتیجه پرداخت را کنترل می‌کند.
+                    </AppText>
+                  ) : null}
                 </View>
-
-                {/* Method Option 2: Direct Gateway — No subtitle, RTL right aligned */}
-                <Pressable
-                  style={[
-                    styles.methodOptionBox,
-                    selectedPaymentMethod === "direct_gateway" && styles.methodOptionBoxSelected,
-                  ]}
-                  onPress={() => {
-                    haptics.selection();
-                    setSelectedPaymentMethod("direct_gateway");
-                  }}
-                >
-                  <View style={styles.directGatewayRow}>
-                    <View style={styles.methodRadioRow}>
-                      <View
-                        style={[
-                          styles.methodRadioCircle,
-                          selectedPaymentMethod === "direct_gateway" && styles.methodRadioCircleActive,
-                        ]}
-                      >
-                        {selectedPaymentMethod === "direct_gateway" && (
-                          <View style={styles.methodRadioInner} />
-                        )}
-                      </View>
-                      <AppText
-                        variant="bodySm"
-                        weight="bold"
-                        color="primary"
-                        style={styles.gatewayTitleText}
-                      >
-                        پرداخت اینترنتی با کلیه کارت‌های عضو شتاب (شاپرک)
-                      </AppText>
-                    </View>
-                  </View>
-                </Pressable>
               </View>
             )}
           </View>
@@ -1670,27 +1233,28 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             <View style={styles.bodyPolicyItem}>
               <View style={styles.bodyPolicyDot} />
               <AppText variant="captionSm" color="secondary" style={styles.bodyPolicyItemText}>
-                امکان لغو رایگان نوبت تا ۲۴ ساعت پیش از موعد ویزیت با بازگشت ۱۰۰٪ وجه به کیف پول یارا
+                امکان لغو و استرداد فقط طبق وضعیت نوبت و تراکنش در سرور تعیین می‌شود
               </AppText>
             </View>
 
             <View style={styles.bodyPolicyItem}>
               <View style={styles.bodyPolicyDot} />
               <AppText variant="captionSm" color="secondary" style={styles.bodyPolicyItemText}>
-                تضمین بازگشت کامل وجه در صورت لغو یا عدم حضور پزشک معالج در ساعت مقرر
+                در صورت وجود پرداخت قطعی، لغو بدون تکمیل فرایند استرداد طبق پاسخ سرور انجام نمی‌شود
               </AppText>
             </View>
 
             <View style={styles.bodyPolicyItem}>
               <View style={styles.bodyPolicyDot} />
               <AppText variant="captionSm" color="secondary" style={styles.bodyPolicyItemText}>
-                صدور و ثبت خودکار رسید الکترونیکی و یادآورهای نوبت در تقویم بلافاصله پس از پرداخت
+                رسید پس از بازبینی سرور نمایش داده می‌شود؛ ثبت یادآور تقویم با تأیید کاربر انجام می‌شود
               </AppText>
             </View>
           </View>
         </View>
 
         {/* ── Section 4: Cancel Reservation Red Text Button ── */}
+        {canCancelCheckout ? (
         <View style={styles.cancelReservationWrap}>
           <Pressable
             style={({ pressed }) => [
@@ -1710,6 +1274,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             </AppText>
           </Pressable>
         </View>
+        ) : null}
 
         <View style={{ height: 16 }} />
       </ScrollView>
@@ -1719,38 +1284,27 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
         <View style={styles.stickyBottomBar}>
           <View style={styles.bottomBarPriceCol}>
             <AppText variant="captionSm" color="tertiary">
-              {selectedPaymentMethod === "wallet" && !isWalletSufficient
-                ? "مبلغ پرداختی (شارژ کیف پول):"
-                : "مبلغ قابل پرداخت:"}
+              مبلغ قابل پرداخت:
             </AppText>
             <View style={styles.priceRowHighlight}>
               <AppText variant="headingSm" weight="bold" style={styles.highlightCtaPrice}>
-                {formatPriceTomans(
-                  selectedPaymentMethod === "wallet" && !isWalletSufficient
-                    ? selectedChargeAmountTomans
-                    : finalPayableAmountTomans,
-                )}
+                {formatPriceTomans(finalPayableAmountTomans)}
               </AppText>
               <AppText variant="captionSm" weight="bold" color="secondary">
                 تومان
               </AppText>
             </View>
-            {selectedPaymentMethod === "wallet" && amountRemainingInWalletTomans > 0 && (
-              <AppText variant="captionSm" style={styles.walletRemainingCtaText}>
-                {formatPriceTomans(amountRemainingInWalletTomans)} ت در کیف پول شما باقی می‌ماند
-              </AppText>
-            )}
           </View>
 
           <Button
             title={
               isSubmitting
                 ? "در حال پردازش..."
-                : selectedPaymentMethod === "wallet" && !isWalletSufficient
-                  ? "شارژ کیف پول و پرداخت"
-                  : selectedPaymentMethod === "wallet"
-                    ? "پرداخت با کیف پول"
-                    : "اتصال به درگاه بانکی شاپرک"
+                : isRescheduledCheckout
+                  ? "مشاهده وضعیت نوبت"
+                  : isHoldExpired
+                    ? "بازبینی وضعیت رزرو و پرداخت"
+                    : "پرداخت با کیف پول"
             }
             loading={isSubmitting}
             variant="primary"
@@ -1758,199 +1312,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
             style={styles.primaryCtaBtnStretched}
             textStyle={styles.primaryCtaText}
             onPress={handlePrimaryAction}
-            disabled={isSubmitting || isHoldExpired || Boolean(chargeAmountError)}
+            disabled={isSubmitting || checkoutAmountUnknown}
           />
         </View>
       </View>
-
-      {/* ── Simulated Shaparak Gateway Modal ── */}
-      <Modal
-        visible={isGatewayModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsGatewayModalOpen(false)}
-      >
-        <View style={styles.gatewayModalBackdrop}>
-          <View style={styles.gatewayModalCard}>
-            <View style={styles.gatewayHeader}>
-              <View style={styles.gatewayHeaderTop}>
-                <View style={styles.shaparakBadge}>
-                  <AppIcon name="Shield" size={14} color="#1E40AF" />
-                  <AppText variant="captionSm" weight="bold" style={{ color: "#1E40AF" }}>
-                    درگاه پرداخت اینترنتی شاپرک
-                  </AppText>
-                </View>
-                <View style={styles.sandboxIndicator}>
-                  <AppText variant="captionSm" weight="bold" style={{ color: "#92400E" }}>
-                    محیط شبیه‌ساز امن (SandBox)
-                  </AppText>
-                </View>
-              </View>
-
-              <View style={styles.gatewayMerchantInfo}>
-                <AppText variant="captionSm" color="secondary">
-                  پذیرنده: سامانه جامع سلامت یارا
-                </AppText>
-                <AppText variant="captionSm" color="tertiary">
-                  شناسه مرجع تراکنش: {gatewaySession?.paymentReference || "REF-9842"}
-                </AppText>
-              </View>
-
-              <View style={styles.gatewayAmountBox}>
-                <AppText variant="captionSm" color="secondary">
-                  مبلغ قابل پرداخت:
-                </AppText>
-                <AppText variant="labelLg" weight="bold" color="primary">
-                  {formatPriceTomans(gatewaySession?.amountTomans || finalPayableAmountTomans)} تومان
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.gatewayFormWrap}>
-              {/* Card Number Input */}
-              <View style={styles.gatewayInputGroup}>
-                <AppText variant="captionSm" color="secondary">
-                  شماره کارت ۱۶ رقمی شتاب
-                </AppText>
-                <View style={styles.gatewayCardInputBox}>
-                  <AppIcon name="CreditCard" size={16} color={theme.colors.text.tertiary} />
-                  <TextInput
-                    style={styles.gatewayTextInput}
-                    value={testCardNumber}
-                    onChangeText={setTestCardNumber}
-                    keyboardType="numeric"
-                    textAlign="center"
-                  />
-                </View>
-              </View>
-
-              {/* CVV2 and Expiry */}
-              <View style={styles.gatewayRowTwoCols}>
-                <View style={styles.gatewayColItem}>
-                  <AppText variant="captionSm" color="secondary">
-                    کد CVV2
-                  </AppText>
-                  <TextInput
-                    style={[styles.gatewaySmallInput, { textAlign: "center" }]}
-                    value={testCvv2}
-                    onChangeText={setTestCvv2}
-                    keyboardType="numeric"
-                    maxLength={4}
-                  />
-                </View>
-
-                <View style={styles.gatewayColItem}>
-                  <AppText variant="captionSm" color="secondary">
-                    تاریخ انقضا (ماه / سال)
-                  </AppText>
-                  <View style={styles.gatewayExpireRow}>
-                    <TextInput
-                      style={styles.gatewayTinyInput}
-                      value={testExpireYear}
-                      onChangeText={setTestExpireYear}
-                      keyboardType="numeric"
-                      maxLength={2}
-                    />
-                    <AppText variant="bodySm" color="tertiary">
-                      /
-                    </AppText>
-                    <TextInput
-                      style={styles.gatewayTinyInput}
-                      value={testExpireMonth}
-                      onChangeText={setTestExpireMonth}
-                      keyboardType="numeric"
-                      maxLength={2}
-                    />
-                  </View>
-                </View>
-              </View>
-
-              {/* Dynamic OTP Code */}
-              <View style={styles.gatewayInputGroup}>
-                <AppText variant="captionSm" color="secondary">
-                  رمز دوم پویا (OTP)
-                </AppText>
-                <View style={styles.gatewayOtpRow}>
-                  <TextInput
-                    style={[
-                      styles.gatewayCardInputBox,
-                      { flex: 1, textAlign: "center" },
-                    ]}
-                    placeholder="رمز دریافتی پیامکی"
-                    placeholderTextColor={theme.colors.text.tertiary}
-                    value={testOtp}
-                    onChangeText={setTestOtp}
-                    keyboardType="numeric"
-                  />
-                  <Pressable
-                    style={styles.gatewayOtpButton}
-                    onPress={() => {
-                      haptics.selection();
-                      setOtpRequested(true);
-                      setTestOtp("۵۸۲۹۱");
-                      Toast.show({
-                        type: "info",
-                        text1: "پیامک رمز پویا ارسال شد",
-                        text2: "کد رمز دوم ۵۸۲۹۱ به‌صورت خودکار درج شد.",
-                      });
-                    }}
-                  >
-                    <AppText variant="captionSm" weight="bold" color="action">
-                      {otpRequested ? "ارسال مجدد" : "دریافت رمز پویا"}
-                    </AppText>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.gatewayActionsCol}>
-              <Button
-                title={
-                  verifyGatewayPaymentMutation.isPending
-                    ? "در حال تایید تراکنش در شاپرک..."
-                    : "تأیید و پرداخت آنلاین (موفق)"
-                }
-                loading={verifyGatewayPaymentMutation.isPending}
-                variant="primary"
-                size="lg"
-                fullWidth
-                onPress={() => {
-                  if (!gatewaySession) return;
-                  verifyGatewayPaymentMutation.mutate({
-                    paymentReference: gatewaySession.paymentReference,
-                    authority: gatewaySession.authority,
-                    isWalletTopUp: gatewaySession.isWalletTopUp,
-                  });
-                }}
-              />
-              <Button
-                title="شبیه‌سازی تراکنش ناموفق (تست سناریو خطا)"
-                variant="outline"
-                size="sm"
-                fullWidth
-                onPress={() => {
-                  handlePaymentFailure(
-                    "تراکنش توسط کاربر یا بانک صادرکننده لغو گردید (شبیه‌سازی خطا)",
-                    Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
-                  );
-                }}
-              />
-              <Button
-                title="انصراف و بازگشت به فاکتور"
-                variant="ghost"
-                size="sm"
-                fullWidth
-                onPress={() => {
-                  handlePaymentFailure(
-                    "انصراف کاربر از پرداخت در درگاه بانکی",
-                    Boolean(gatewaySession?.isWalletTopUp || (selectedPaymentMethod === "wallet" && !isWalletSufficient)),
-                  );
-                }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* ── Cancel Reservation Confirmation Modal (RTL, No Description Body) ── */}
       <Modal
@@ -2020,7 +1385,7 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   );
 }
 
-function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) {
+function createStyles(theme: AppTheme) {
   const fontRegular = resolveFontFamily("persian", "400") || "Vazirmatn";
   const fontBold = resolveFontFamily("persian", "700") || "Vazirmatn-Bold";
 
@@ -2673,7 +2038,7 @@ function createStyles(theme: AppTheme, insets: { bottom: number; top: number }) 
       justifyContent: "space-between",
       paddingHorizontal: 20,
       paddingTop: 12,
-      paddingBottom: Math.max(insets.bottom, 14),
+      paddingBottom: 14,
       gap: 14,
     },
     bottomBarPriceCol: {

@@ -16,7 +16,7 @@
  *   8. ورود به اتاق ویزیت تصویری (Online video room with 15-minute active window gate)
  */
 
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -42,13 +42,13 @@ import { Button } from "@/src/components/ui/Button";
 import { Routes } from "@/src/navigation/routes";
 import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
-import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
-import { formatJalaliDayFa } from "@/src/shared/calendar/jalaliDate";
-import { generateNumericBookingNumber } from "@/src/utils/bookingIdentifiers";
+import { toPersianDigits } from "@/src/utils/digits";
+import {
+  getServerBookingPresentation,
+} from "@/src/features/consultation/utils/bookingPresentation";
 import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
-import { cancelBookingReminders } from "@/src/features/consultation/services/appointmentNotificationService";
 
 type Props = NativeStackScreenProps<
   ConsultationStackParamList,
@@ -61,13 +61,14 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 }) => {
   const theme = useAppTheme();
   const queryClient = useQueryClient();
-  const params = route.params;
+  const bookingId = route.params?.bookingId || "";
 
   const [receiptModalVisible, setReceiptModalVisible] = useState(false);
   const [guideModalVisible, setGuideModalVisible] = useState(false);
   const [directionsModalVisible, setDirectionsModalVisible] = useState(false);
   const [manageModalVisible, setManageModalVisible] = useState(false);
   const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
+  const [currentTime, setCurrentTime] = useState<number>(() => Date.now());
 
   // Safe navigation back to Appointment Management Hub («نوبت‌های من»)
   const handleBackPress = useCallback(() => {
@@ -82,6 +83,11 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
   }, [navigation]);
 
   useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(Date.now()), 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     const onBack = () => {
       handleBackPress();
       return true;
@@ -90,122 +96,95 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
     return () => sub.remove();
   }, [handleBackPress]);
 
-  // Fetch or retrieve current booking
-  const { data: serverBooking } = useQuery({
-    queryKey: ["booking-detail", params.bookingId],
-    queryFn: () => bookingApi.getBooking(params.bookingId),
-    initialData: params.booking as BookingDto | undefined,
-    enabled: Boolean(params.bookingId),
+  // The server response is authoritative. Navigation metadata may supplement
+  // display text, but it is never used to invent a booking or payment state.
+  const {
+    data: serverBooking,
+    isLoading: bookingLoading,
+    isError: bookingError,
+    refetch: refetchBooking,
+  } = useQuery({
+    queryKey: ["booking-detail", bookingId],
+    queryFn: () => bookingApi.getBooking(bookingId),
+    enabled: Boolean(bookingId),
   });
+  const hasServerBooking = Boolean(serverBooking);
+  const canReschedule = ["HELD", "CONFIRMED"].includes(serverBooking?.status || "");
+  const canCancel = !["COMPLETED", "EXPIRED", "CANCELLED"].includes(serverBooking?.status || "");
+  const canExportCalendar = ["CONFIRMED", "RESCHEDULED", "IN_PROGRESS", "COMPLETED"].includes(serverBooking?.status || "");
+  const canManage = canReschedule || canCancel;
+  const statusColor = ["CONFIRMED", "RESCHEDULED", "IN_PROGRESS", "COMPLETED"].includes(serverBooking?.status || "")
+    ? "#15803D"
+    : ["HELD", "PENDING_CONFIRMATION", "PENDING_PAYMENT"].includes(serverBooking?.status || "")
+      ? "#B45309"
+      : "#B91C1C";
+  const booking = (serverBooking || {}) as BookingDto;
 
-  const booking = serverBooking || params.booking || {
-    booking_id: params.bookingId,
-    booking_number: generateNumericBookingNumber(),
-    status: "CONFIRMED",
-    service_type_key: params.isOnline ? "online_video_consultation" : "in_person_clinic",
-    provider_user_id: "doc-sara-12",
-    pricing_snapshot: {
-      final_price_minor: (params.amountPaidTomans || 250000) * 10,
-      starts_at: params.startsAt || new Date().toISOString(),
-      endsAt: params.endsAt || new Date(Date.now() + 30 * 60000).toISOString(),
-    },
-  };
+  const paymentQuery = useQuery({
+    queryKey: ["booking-payment", bookingId],
+    queryFn: () => bookingApi.getPayment(bookingId),
+    enabled: Boolean(bookingId && hasServerBooking),
+  });
+  const presentation = getServerBookingPresentation(serverBooking, paymentQuery.data);
+  const hasCapturedPayment = Boolean(presentation.capturedPayment);
 
-  const isOnline =
-    params.isOnline ||
-    booking.service_type_key === "online_video_consultation" ||
-    booking.service_type_key === "text_consultation" ||
-    booking.service_type_key?.includes("online");
+  const {
+    doctorName,
+    doctorSpecialty,
+    doctorAvatarUrl,
+    clinicName,
+    locationAddress,
+    patientName,
+    patientRelationship,
+    serviceTitle,
+    dateLabel,
+    timeRangeLabel,
+    timeLabel,
+    isOnline,
+  } = presentation;
+  const appointmentStartIso = presentation.startsAt;
+  const appointmentEndIso = presentation.endsAt;
+  const formattedPricePaidTomans = presentation.formattedAmount;
 
-  const doctorName = params.doctorName || "دکتر مهدی کریمی";
-  const doctorSpecialty = params.doctorSpecialty || "متخصص بیماری‌های قلب و عروق";
-  const doctorAvatarUrl = params.doctorAvatarUrl;
-  const clinicName = params.clinicName || "کلینیک تخصصی قلب و عروق نوربریج";
-  const locationAddress =
-    params.locationAddress ||
-    (isOnline
-      ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-      : "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴");
-  const patientName = params.patientName || "خودم (بیمار اصلی)";
-  const patientRelationship = params.patientRelationship;
-  const serviceTitle =
-    params.serviceTitle ||
-    (isOnline ? "مشاوره آنلاین تصویری یارا" : "ویزیت حضوری مطب تخصصی");
+  // Active window for teleconsultation room (15 min prior). Invalid or missing
+  // server dates never open the room.
+  const appointmentStartMs = appointmentStartIso ? new Date(appointmentStartIso).getTime() : NaN;
+  const appointmentEndMs = appointmentEndIso ? new Date(appointmentEndIso).getTime() : NaN;
+  const isOnlineRoomActive = Boolean(
+    isOnline &&
+    Number.isFinite(appointmentStartMs) &&
+    Number.isFinite(appointmentEndMs) &&
+    currentTime >= appointmentStartMs - 15 * 60 * 1000 &&
+    currentTime <= appointmentEndMs,
+  );
 
-  const appointmentStartIso =
-    params.startsAt ||
-    (booking.pricing_snapshot?.starts_at as string) ||
-    booking.confirmed_at ||
-    booking.created_at ||
-    new Date().toISOString();
-
-  const appointmentEndIso =
-    params.endsAt ||
-    (booking.pricing_snapshot?.ends_at as string) ||
-    new Date(new Date(appointmentStartIso).getTime() + 30 * 60000).toISOString();
-
-  const { dateLabel, timeRangeLabel, timeLabel } = useMemo(() => {
-    try {
-      const dStart = new Date(appointmentStartIso);
-      const dEnd = new Date(appointmentEndIso);
-      const jalali = formatJalaliDayFa(appointmentStartIso) || "دوشنبه ۲۶ آذر ۱۴۰۵";
-      const startH = dStart.getHours().toString().padStart(2, "0");
-      const startM = dStart.getMinutes().toString().padStart(2, "0");
-      const endH = dEnd.getHours().toString().padStart(2, "0");
-      const endM = dEnd.getMinutes().toString().padStart(2, "0");
-
-      return {
-        dateLabel: jalali,
-        timeLabel: `${toPersianDigits(startH)}:${toPersianDigits(startM)}`,
-        timeRangeLabel: `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`,
-      };
-    } catch {
-      return {
-        dateLabel: "دوشنبه ۲۶ آذر ۱۴۰۵",
-        timeLabel: "۱۱:۰۰",
-        timeRangeLabel: "۱۱:۰۰ الی ۱۳:۰۰",
-      };
-    }
-  }, [appointmentStartIso, appointmentEndIso]);
-
-  const pricePaidTomans = params.amountPaidTomans
-    ? params.amountPaidTomans
-    : booking.pricing_snapshot?.final_price_minor
-      ? Math.round(Number(booking.pricing_snapshot.final_price_minor) / 10)
-      : 250000;
-
-  // Active window for teleconsultation room (15 min prior)
-  const isOnlineRoomActive = useMemo(() => {
-    if (!isOnline) return false;
-    const now = Date.now();
-    const startMs = new Date(appointmentStartIso).getTime();
-    const endMs = new Date(appointmentEndIso).getTime();
-    const activeWindowStartMs = startMs - 15 * 60 * 1000;
-    return now >= activeWindowStartMs && now <= endMs;
-  }, [isOnline, appointmentStartIso, appointmentEndIso]);
-
-  // Cancel booking mutation
+  // Cancel booking mutation. The server decides whether cancellation is
+  // allowed and whether any refund workflow is required.
   const cancelMutation = useMutation({
     mutationFn: async () => {
-      return await bookingApi.cancel(booking.booking_id, "درخواست لغو توسط کاربر");
+      if (!hasServerBooking) throw new Error("BOOKING_UNAVAILABLE");
+      return bookingApi.cancel(booking.booking_id, "درخواست لغو توسط کاربر");
     },
-    onSuccess: async () => {
-      await cancelBookingReminders(booking.booking_id);
+    onSuccess: async (updatedBooking) => {
+      queryClient.setQueryData(["booking-detail", updatedBooking.booking_id], updatedBooking);
       queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-detail", booking.booking_id] });
-      queryClient.invalidateQueries({ queryKey: ["consultation", "wallet"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-detail", updatedBooking.booking_id] });
+      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       setCancelConfirmVisible(false);
       setManageModalVisible(false);
 
       Toast.show({
-        type: "success",
-        text1: "لغو نوبت با موفقیت انجام شد",
-        text2: "مبلغ پرداختی ۱۰۰٪ به کیف پول سلامت عودت داده شد.",
+        type: "info",
+        text1: "وضعیت نوبت به‌روزرسانی شد",
+        text2: updatedBooking.status === "CANCELLED"
+          ? "لغو طبق پاسخ سرور ثبت شد؛ استرداد وجه جداگانه انجام می‌شود."
+          : `وضعیت فعلی سرور: ${updatedBooking.status}`,
         position: "bottom",
         bottomOffset: 85,
         visibilityTime: 4000,
       });
-      handleBackPress();
+      if (updatedBooking.status === "CANCELLED") handleBackPress();
     },
     onError: (err: any) => {
       Toast.show({
@@ -220,6 +199,11 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
   const handleCalendarExport = async () => {
     haptics.buttonPress();
+    if (!hasServerBooking || !appointmentStartIso || !appointmentEndIso) return;
+    if (!canExportCalendar) {
+      Toast.show({ type: "info", text1: "این وضعیت برای افزودن به تقویم مناسب نیست" });
+      return;
+    }
     await addAppointmentToCalendar({
       bookingId: booking.booking_id,
       bookingNumber: booking.booking_number,
@@ -230,30 +214,47 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
       startsAt: appointmentStartIso,
       endsAt: appointmentEndIso,
       isOnline,
-      status: booking.status === "RESCHEDULED" ? "RESCHEDULED" : "CONFIRMED",
+      status: booking.status,
     });
   };
 
   const handleOpenMapRouting = (appType: "neshan" | "balad" | "google" | "apple") => {
     haptics.buttonPress();
     setDirectionsModalVisible(false);
-    const lat = "35.7512";
-    const lng = "51.4116";
-    const addressEnc = encodeURIComponent("خیابان ولیعصر پلاک ۱۲۴");
-
-    let url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-    if (appType === "neshan") {
-      url = `neshan://route?origin=current&destination=${lat},${lng}`;
-    } else if (appType === "balad") {
-      url = `balad://route?lat=${lat}&lon=${lng}`;
-    } else if (appType === "apple") {
-      url = `maps://?q=${addressEnc}&ll=${lat},${lng}`;
+    if (!locationAddress || locationAddress === "—") {
+      Toast.show({ type: "info", text1: "آدرس در دسترس نیست" });
+      return;
     }
-
+    const addressEnc = encodeURIComponent(locationAddress);
+    let url = `https://www.google.com/maps/search/?api=1&query=${addressEnc}`;
+    if (appType === "neshan") url = `neshan://route?destination=${addressEnc}`;
+    else if (appType === "balad") url = `balad://route?destination=${addressEnc}`;
+    else if (appType === "apple") url = `maps://?q=${addressEnc}`;
     Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
+      Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${addressEnc}`);
     });
   };
+
+  if (!hasServerBooking) {
+    return (
+      <Screen contentPadding={0} edges={["top", "bottom"]}>
+        <SettingsHeader title="مشخصات و مدیریت نوبت" onBack={handleBackPress} />
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
+          <AppText variant="headingSm" weight="bold" color="primary" align="center">
+            {bookingLoading
+              ? "در حال بارگذاری نوبت از سرور…"
+              : bookingError
+                ? "وضعیت نوبت در دسترس نیست"
+                : "نوبت از سرور دریافت نشد"}
+          </AppText>
+          <AppText variant="captionMd" color="secondary" align="center">
+            برای جلوگیری از نمایش وضعیت ساختگی، اطلاعات پرداخت و تأیید نمایش داده نمی‌شود.
+          </AppText>
+          <Button title="تلاش مجدد" variant="outline" onPress={() => void refetchBooking()} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -276,9 +277,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
         <Card variant="default" padding="md" style={styles.mainCard}>
           <View style={styles.doctorHeaderRow}>
             <Avatar
-              uri={doctorAvatarUrl}
-              name={doctorName}
-              size={54}
+              value={null}
+              photoUrl={doctorAvatarUrl}
+              fallbackName={doctorName}
+              size="lg"
             />
             <View style={styles.doctorTextWrap}>
               <View style={styles.doctorNameRow}>
@@ -317,10 +319,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
               </AppText>
             </View>
 
-            <View style={styles.statusPillActive}>
-              <View style={styles.statusDot} />
-              <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
-                تأییدشده
+            <View style={[styles.statusPillActive, { backgroundColor: `${statusColor}18` }]}>
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+              <AppText variant="captionSm" weight="bold" style={{ color: statusColor }}>
+                {booking.status || "وضعیت در دسترس نیست"}
               </AppText>
             </View>
           </View>
@@ -394,7 +396,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 </AppText>
               </View>
               <AppText variant="bodySm" color="primary" weight="medium">
-                {toPersianDigits(30)} دقیقه
+                {presentation.durationMinutes === null ? "—" : toPersianDigits(presentation.durationMinutes)} دقیقه
               </AppText>
             </View>
           </View>
@@ -554,6 +556,14 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             accessibilityLabel="مشاهده رسید الکترونیک"
             onPress={() => {
               haptics.buttonPress();
+              if (!hasCapturedPayment) {
+                Toast.show({
+                  type: "info",
+                  text1: "رسید پرداخت در دسترس نیست",
+                  text2: "وضعیت پرداخت هنوز توسط سرور تأیید نشده است.",
+                });
+                return;
+              }
               setReceiptModalVisible(true);
             }}
             style={({ pressed }) => [
@@ -573,7 +583,9 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 مشاهده رسید الکترونیک پرداخت
               </AppText>
               <AppText variant="captionSm" color="secondary">
-                مبلغ {formatPersianNumber(pricePaidTomans)} تومان (تسویه‌شده)
+                {hasCapturedPayment
+                  ? `مبلغ ${formattedPricePaidTomans} تومان (پرداخت ثبت‌شده)`
+                  : "وضعیت پرداخت از سرور بازبینی می‌شود"}
               </AppText>
             </View>
             <AppIcon name="ChevronLeft" size={16} color={theme.colors.text.tertiary} />
@@ -619,6 +631,8 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
           </Pressable>
 
           {/* Action F: مدیریت یا لغو نوبت */}
+          {canManage && (
+          <>
           <Pressable
             testID="btn-action-manage-reschedule-cancel"
             accessibilityRole="button"
@@ -641,11 +655,13 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 مدیریت نوبت (تغییر زمان یا لغو)
               </AppText>
               <AppText variant="captionSm" style={{ color: "#EF4444" }}>
-                ضمانت عودت ۱۰۰٪ وجه به کیف پول سلامت
+                مدیریت لغو و استرداد طبق وضعیت سرور
               </AppText>
             </View>
             <AppIcon name="ChevronLeft" size={16} color="#DC2626" />
           </Pressable>
+          </>
+          )}
         </View>
       </ScrollView>
 
@@ -842,7 +858,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
       {/* ── Modal 3: Itemized Receipt Sheet ── */}
       <Modal
-        visible={receiptModalVisible}
+        visible={receiptModalVisible && hasCapturedPayment}
         transparent
         animationType="slide"
         onRequestClose={() => setReceiptModalVisible(false)}
@@ -884,7 +900,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                   خدمت ویزیت تخصصی:
                 </AppText>
                 <AppText variant="bodySm" weight="bold" color="primary">
-                  {formatPersianNumber(pricePaidTomans)} تومان
+                  {formattedPricePaidTomans} تومان
                 </AppText>
               </View>
 
@@ -906,10 +922,10 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
               <View style={styles.receiptLineRow}>
                 <AppText variant="bodySm" weight="bold" color="primary">
-                  مجموع پرداخت قطعی:
+                  مجموع پرداخت ثبت‌شده:
                 </AppText>
                 <AppText variant="headingSm" weight="bold" style={{ color: "#16A34A" }}>
-                  {formatPersianNumber(pricePaidTomans)} تومان
+                  {formattedPricePaidTomans} تومان
                 </AppText>
               </View>
 
@@ -919,7 +935,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 </AppText>
                 <View style={styles.paidBadgePill}>
                   <AppText variant="captionSm" weight="bold" style={{ color: "#15803D" }}>
-                    موفق و تسویه‌شده (شاپرک / کیف پول)
+                    پرداخت ثبت‌شده توسط سرور
                   </AppText>
                 </View>
               </View>
@@ -938,7 +954,7 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
 
       {/* ── Modal 4: Manage Appointment Dialog ── */}
       <Modal
-        visible={manageModalVisible}
+        visible={manageModalVisible && canManage}
         transparent
         animationType="fade"
         onRequestClose={() => setManageModalVisible(false)}
@@ -969,12 +985,16 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
             </View>
 
             <View style={{ gap: 10, marginTop: 8 }}>
+              {canReschedule && (
               <Pressable
                 onPress={() => {
                   haptics.buttonPress();
                   setManageModalVisible(false);
                   navigation.navigate(Routes.Consultation.Booking, {
                     provider_user_id: booking.provider_user_id,
+                    service_type_key: booking.service_type_key,
+                    initialBooking: booking,
+                    bookingId: booking.booking_id,
                   });
                 }}
                 style={styles.manageDialogBtn}
@@ -985,14 +1005,17 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                     تغییر زمان نوبت (انتخاب ساعت یا روز دیگر)
                   </AppText>
                   <AppText variant="captionSm" style={{ color: "#3B82F6" }}>
-                    جابجایی نوبت بدون پرداخت هزینه مجدد
+                    جابجایی فقط پس از تأیید و ثبت وضعیت جدید در سرور
                   </AppText>
                 </View>
               </Pressable>
 
+              )}
+
+              {canCancel && (
               <Pressable
                 onPress={() => {
-                  haptics.warning();
+                  haptics.selection();
                   setCancelConfirmVisible(true);
                 }}
                 style={[styles.manageDialogBtn, { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }]}
@@ -1000,13 +1023,14 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                 <AppIcon name="RotateCcw" size={20} color="#DC2626" />
                 <View style={{ flex: 1, alignItems: "flex-end" }}>
                   <AppText variant="bodySm" weight="bold" style={{ color: "#B91C1C" }}>
-                    لغو نوبت و عودت ۱۰۰٪ وجه
+                    لغو نوبت (استرداد جداگانه)
                   </AppText>
                   <AppText variant="captionSm" style={{ color: "#EF4444" }}>
-                    شارژ آنی مبلغ به کیف پول سلامت یارا
+                    استرداد وجه جداگانه و طبق وضعیت سرور
                   </AppText>
                 </View>
               </Pressable>
+              )}
             </View>
 
             {cancelConfirmVisible && (
@@ -1015,12 +1039,12 @@ export const AppointmentDetailScreen: React.FC<Props> = ({
                   آیا از لغو نوبت اطمینان دارید؟
                 </AppText>
                 <AppText variant="captionSm" style={{ color: "#B91C1C", marginTop: 4 }}>
-                  با لغو، مبلغ {formatPersianNumber(pricePaidTomans)} تومان بلافاصله به موجودی کیف پول سلامت شما افزوده می‌شود.
+                  لغو فقط پس از پاسخ سرور ثبت می‌شود؛ هر فرایند استرداد جداگانه و طبق وضعیت پرداخت انجام می‌شود.
                 </AppText>
 
                 <View style={styles.cancelAlertActions}>
                   <Pressable
-                    disabled={cancelMutation.isPending}
+                    disabled={!canCancel || cancelMutation.isPending}
                     onPress={() => cancelMutation.mutate()}
                     style={styles.confirmRedBtn}
                   >

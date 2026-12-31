@@ -37,9 +37,9 @@ test('YARA APP: API Contracts & Payload Conformance Suite', async (t) => {
     reactPost: (postId, reactionType) => mockClient.post(`/community/posts/${postId}/react`, { reaction_type: reactionType }),
     bookmarkPost: (postId) => mockClient.post(`/community/posts/${postId}/bookmark`, {}),
     votePoll: (postId, data) => mockClient.post(`/community/posts/${postId}/poll/vote`, data),
-    submitReport: (postId, data) => mockClient.post(`/community/posts/${postId}/report`, data),
-    hideAuthor: (authorUserId) => mockClient.post(`/community/feed/hide-author/${authorUserId}`, {}),
-    markNotInterested: (postId) => mockClient.post(`/community/feed/not-interested/${postId}`, {}),
+    submitReport: (communityId, data) => mockClient.post(`/community/${communityId}/reports`, data),
+    hideContent: (postId) => mockClient.post(`/community/content/${postId}/hide`, {}),
+    notInterested: (postId) => mockClient.post(`/community/content/${postId}/not-interested`, {}),
   };
 
   await t.test('Feed retrieval with pagination & tabs', async () => {
@@ -91,15 +91,20 @@ test('YARA APP: API Contracts & Payload Conformance Suite', async (t) => {
     assert.equal(calls[0].body.scientific_references[0].evidence_type, 'META_ANALYSIS');
   });
 
-  await t.test('User Negative Signal Controls & Report Triage', async () => {
+  await t.test('Content Negative Signal Controls & Report Triage', async () => {
     calls.length = 0;
-    await communityApi.hideAuthor('author-99');
-    await communityApi.markNotInterested('post-44');
-    await communityApi.submitReport('post-44', { reason: 'MEDICAL_MISINFORMATION', details: 'Unproven dosage claim' });
+    await communityApi.hideContent('post-44');
+    await communityApi.notInterested('post-44');
+    await communityApi.submitReport('community-1', {
+      target_type: 'POST',
+      target_id: 'post-44',
+      violation_category: 'HEALTH_MISINFORMATION',
+      description: 'Unproven dosage claim',
+    });
 
-    assert.equal(calls[0].url, '/community/feed/hide-author/author-99');
-    assert.equal(calls[1].url, '/community/feed/not-interested/post-44');
-    assert.equal(calls[2].url, '/community/posts/post-44/report');
-    assert.equal(calls[2].body.reason, 'MEDICAL_MISINFORMATION');
+    assert.equal(calls[0].url, '/community/content/post-44/hide');
+    assert.equal(calls[1].url, '/community/content/post-44/not-interested');
+    assert.equal(calls[2].url, '/community/community-1/reports');
+    assert.equal(calls[2].body.violation_category, 'HEALTH_MISINFORMATION');
   });
 });

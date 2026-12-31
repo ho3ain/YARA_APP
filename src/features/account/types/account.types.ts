@@ -38,6 +38,8 @@ export type PatientProfile = {
   preferred_language?: string;
   timezone?: string;
   nickname?: string;
+  /** Present only when the server profile exposes the identifier. */
+  national_id?: string;
   avatar_color?: string;
   avatar_icon?: string;
 };

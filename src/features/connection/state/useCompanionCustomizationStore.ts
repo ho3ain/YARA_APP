@@ -31,7 +31,11 @@ interface CompanionCustomizationState {
   clearCustomizations: () => void;
 }
 
-const secureStorage = serializeStorage(SecureStore);
+const secureStorage = serializeStorage({
+  getItem: SecureStore.getItemAsync,
+  setItem: SecureStore.setItemAsync,
+  removeItem: SecureStore.deleteItemAsync,
+});
 
 export const useCompanionCustomizationStore =
   create<CompanionCustomizationState>()(

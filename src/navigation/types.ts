@@ -4,6 +4,14 @@ import type { NavigatorScreenParams } from "@react-navigation/native";
 import { TreatmentSectionId } from "../features/treatment/types/treatment.types";
 import { Routes } from "./routes";
 import type { CareRecipient } from "../features/treatment/components/CareRecipientSelector";
+import type {
+  AvailabilitySlotDto,
+  BookingDto,
+} from "../lib/api/endpoints/booking";
+
+export type BookingNavigationSlot = AvailabilitySlotDto & {
+  location_address?: string | null;
+};
 
 export type MedicationType =
   "pill" | "capsule" | "syrup" | "injection" | "drop" | "cream" | "other";
@@ -543,6 +551,15 @@ export type ConsultationStackParamList = {
         service_type_key?: string;
         location_id?: string;
         newRecipient?: CareRecipient;
+        /** Optional server state when returning to edit an existing hold. */
+        booking?: BookingDto | null;
+        initialBooking?: BookingDto | null;
+        bookingId?: string;
+        slot?: BookingNavigationSlot | null;
+        slotId?: string | null;
+        initialSlotId?: string;
+        selectedDateStr?: string;
+        initialDateStr?: string;
       }
     | undefined;
   [Routes.Treatment.AddCareRecipient]?: {
@@ -562,8 +579,13 @@ export type ConsultationStackParamList = {
   };
   [Routes.Consultation.Checkout]: {
     bookingId: string;
-    booking?: any;
-    slot?: any;
+    booking?: BookingDto | null;
+    slot?: BookingNavigationSlot | null;
+    slotId?: string | null;
+    providerUserId?: string;
+    /** Legacy alias accepted by the checkout screen. */
+    provider_user_id?: string;
+    initialHoldExpiresAt?: string | null;
     doctorName?: string;
     doctorSpecialty?: string;
     doctorAvatarUrl?: string | null;
@@ -578,60 +600,13 @@ export type ConsultationStackParamList = {
   };
   [Routes.Consultation.AppointmentConfirmation]: {
     bookingId: string;
-    bookingNumber?: string;
-    doctorName?: string;
-    doctorSpecialty?: string;
-    doctorAvatarUrl?: string | null;
-    serviceTitle?: string;
-    serviceTypeKey?: string;
-    patientName?: string;
-    patientRelationship?: string;
-    dateLabel?: string;
-    timeLabel?: string;
-    timeRangeLabel?: string;
-    locationDisplay?: string;
-    durationMinutes?: number;
-    amountPaidTomans?: number;
-    paymentReference?: string;
-    paymentMethod?: "wallet" | "direct_gateway";
-    isOnline?: boolean;
-    startsAt?: string;
-    endsAt?: string;
   };
   [Routes.Consultation.AppointmentPaymentFailed]: {
     bookingId: string;
-    bookingNumber?: string;
-    amountTomans: number;
-    trackingCode: string;
-    isWalletTopUp: boolean;
-    paymentMethod: "wallet" | "direct_gateway" | "shaparak";
     reason?: string;
-    doctorName?: string;
-    doctorSpecialty?: string;
-    doctorAvatarUrl?: string | null;
-    serviceTitle?: string;
-    serviceTypeKey?: string;
-    dateLabel?: string;
-    timeLabel?: string;
-    isOnline?: boolean;
-    startsAt?: string;
-    endsAt?: string;
   };
   [Routes.Consultation.AppointmentDetail]: {
     bookingId: string;
-    booking?: any;
-    doctorName?: string;
-    doctorSpecialty?: string;
-    doctorAvatarUrl?: string | null;
-    clinicName?: string;
-    locationAddress?: string;
-    serviceTitle?: string;
-    patientName?: string;
-    patientRelationship?: string;
-    startsAt?: string;
-    endsAt?: string;
-    amountPaidTomans?: number;
-    isOnline?: boolean;
   };
   [Routes.Consultation.DataSharingCenter]: undefined;
   [Routes.Consultation.Cases]: undefined;

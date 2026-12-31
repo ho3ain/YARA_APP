@@ -68,6 +68,8 @@ export type Connection = {
   acceptor_account_id: string;
   acceptor_person_id: string;
   target_person_id: string;
+  /** Canonical auth.users.user_id of the patient subject, projected by the server. */
+  target_user_id?: string | null;
   connection_type: ConnectionType;
   permissions: ConnectionPermission[];
   status: ConnectionStatus;

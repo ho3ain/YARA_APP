@@ -57,9 +57,8 @@ import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import { haptics } from "@/src/lib/haptics";
 import { bookingApi, type BookingDto } from "@/src/lib/api/endpoints/booking";
-import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
+import { toPersianDigits } from "@/src/utils/digits";
 import {
-  formatJalaliDayFa,
   getTodayJalaliDate,
   buildJalaliMonthGrid,
   getJalaliMonthLabel,
@@ -69,6 +68,7 @@ import {
   type CalendarDateValue,
 } from "@/src/shared/calendar/jalaliDate";
 import { addAppointmentToCalendar } from "@/src/features/consultation/utils/appointmentCalendarService";
+import { getServerBookingPresentation } from "@/src/features/consultation/utils/bookingPresentation";
 
 type TabKey = "upcoming" | "pending" | "completed" | "cancelled";
 type ViewMode = "list" | "calendar";
@@ -98,11 +98,12 @@ interface EnrichedAppointment {
   dateLabel: string;
   timeLabel: string;
   timeRangeLabel: string;
-  durationMinutes: number;
-  amountPaidTomans: number;
+  durationMinutes: number | null;
+  amountPaidTomans: number | null;
   paymentReference: string;
   paymentMethod: string;
   isOnline: boolean;
+  subjectMode: string | null;
   status: BookingDto["status"];
   isPrepared: boolean;
   cancellationType: CancellationReasonType;
@@ -142,19 +143,16 @@ export function AppointmentManagementHubScreen() {
   const [cancelTargetBooking, setCancelTargetBooking] = useState<EnrichedAppointment | null>(null);
 
   // Query User Bookings
-  const { data: rawBookings = [], isLoading, isRefetching, refetch } = useQuery({
+  const {
+    data: rawBookings = [],
+    isLoading,
+    isRefetching,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["booking-mine"],
-    queryFn: async () => {
-      try {
-        const res = await bookingApi.listMine();
-        if (Array.isArray(res)) return res;
-        if (res && Array.isArray((res as any).data)) return (res as any).data;
-        if (res && Array.isArray((res as any).items)) return (res as any).items;
-        return [];
-      } catch {
-        return [];
-      }
-    },
+    queryFn: () => bookingApi.listMine(),
     staleTime: 0,
     gcTime: 300000,
     refetchInterval: 10000,
@@ -167,16 +165,19 @@ export function AppointmentManagementHubScreen() {
     mutationFn: async ({ bookingId, reason }: { bookingId: string; reason: string }) => {
       return bookingApi.cancel(bookingId, reason);
     },
-    onSuccess: () => {
-      haptics.success();
+    onSuccess: (updatedBooking) => {
+      haptics.selection();
       setCancelTargetBooking(null);
+      queryClient.setQueryData(["booking-detail", updatedBooking.booking_id], updatedBooking);
       queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking", "mine"] });
       queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       Toast.show({
-        type: "success",
-        text1: "نوبت با موفقیت لغو شد",
-        text2: "مبلغ نوبت به کیف پول شما بازگردانده شد و اسلات آزاد گردید.",
+        type: "info",
+        text1: "وضعیت نوبت به‌روزرسانی شد",
+        text2: updatedBooking.status === "CANCELLED"
+          ? "لغو طبق پاسخ سرور ثبت شد؛ وضعیت ظرفیت از سرور بازبینی می‌شود."
+          : `وضعیت فعلی سرور: ${updatedBooking.status}`,
       });
     },
     onError: (err: any) => {
@@ -189,372 +190,63 @@ export function AppointmentManagementHubScreen() {
     },
   });
 
-  // Enrich bookings with realistic demo fallbacks if empty or real data
+  // Enrich only server-returned bookings; missing metadata remains unknown.
   const enrichedList: EnrichedAppointment[] = useMemo(() => {
-    if (rawBookings.length > 0) {
-      return rawBookings.map((b: any, idx: number) => {
-        const isOnline =
-          b.service_type_key === "online_video_consultation" ||
-          b.service_type_key === "text_consultation" ||
-          Boolean(b.service_type_key?.includes("online"));
+    if (rawBookings.length === 0) return [];
 
-        const startsAt =
-          (b.pricing_snapshot?.starts_at as string) ||
-          b.confirmed_at ||
-          b.created_at ||
-          new Date().toISOString();
+    return rawBookings.map((b: BookingDto) => {
+      const snapshot = (b.pricing_snapshot || {}) as Record<string, any>;
+      const presentation = getServerBookingPresentation(b);
 
-        const endsAt =
-          (b.pricing_snapshot?.ends_at as string) ||
-          new Date(new Date(startsAt).getTime() + 30 * 60000).toISOString();
+      let cancellationType: CancellationReasonType = "NONE";
+      if (
+        b.status === "EXPIRED" ||
+        snapshot.cancellation_type === "UNPAID_EXPIRED"
+      ) {
+        cancellationType = "UNPAID_EXPIRED";
+      } else if (
+        snapshot.cancellation_type === "PAYMENT_FAILED" ||
+        snapshot.payment_status === "FAILED" ||
+        (b as any).payment_status === "FAILED"
+      ) {
+        cancellationType = "PAYMENT_FAILED";
+      } else if (b.status === "NO_SHOW") {
+        cancellationType = "NO_SHOW";
+      } else if (b.status === "CANCELLED" || b.status === "REJECTED") {
+        cancellationType =
+          snapshot.cancelled_by === "provider" || b.status === "REJECTED"
+            ? "CANCELLED_BY_DOCTOR"
+            : "CANCELLED_BY_PATIENT";
+      }
 
-        const dStart = new Date(startsAt);
-        const dEnd = new Date(endsAt);
-        const startH = isNaN(dStart.getTime()) ? "۱۷" : dStart.getHours().toString().padStart(2, "0");
-        const startM = isNaN(dStart.getTime()) ? "۳۰" : dStart.getMinutes().toString().padStart(2, "0");
-        const endH = isNaN(dEnd.getTime()) ? "۱۸" : dEnd.getHours().toString().padStart(2, "0");
-        const endM = isNaN(dEnd.getTime()) ? "۰۰" : dEnd.getMinutes().toString().padStart(2, "0");
-
-        const dateLabel = formatJalaliDayFa(startsAt) || "دوشنبه ۸ دی ۱۴۰۵";
-        const timeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)}`;
-        const timeRangeLabel = `${toPersianDigits(startH)}:${toPersianDigits(startM)} الی ${toPersianDigits(endH)}:${toPersianDigits(endM)}`;
-
-        const doctorName =
-          (b.pricing_snapshot?.doctor_name as string) ||
-          (b as any).doctor_name ||
-          (idx % 2 === 0 ? "دکتر سارا احمدی" : "دکتر محمدرضا شریفی");
-
-        const doctorSpecialty =
-          (b.pricing_snapshot?.doctor_specialty as string) ||
-          (b as any).doctor_specialty ||
-          (idx % 2 === 0 ? "متخصص قلب و عروق" : "فوق تخصص مغز و اعصاب");
-
-        const doctorAvatarUrl =
-          (b.pricing_snapshot?.doctor_avatar_url as string) ||
-          (b as any).doctor_avatar_url ||
-          (b as any).doctor?.avatar_url ||
-          undefined;
-
-        const clinicName =
-          (b.pricing_snapshot?.clinic_name as string) ||
-          (b as any).clinic_name ||
-          "کلینیک تخصصی سلامت یارا";
-
-        const serviceTitle =
-          (b.pricing_snapshot?.service_title as string) ||
-          (b as any).service_title ||
-          (isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی");
-
-        const patientName =
-          (b.pricing_snapshot?.patient_name as string) ||
-          (b as any).patient_name ||
-          b.subject_display_name ||
-          "خودم (بیمار اصلی)";
-
-        const patientRelationship =
-          (b.pricing_snapshot?.patient_relationship as string) ||
-          (b as any).patient_relationship ||
-          (b.subject_mode === "self" ? "بیمار اصلی" : "همراه درمان");
-
-        const locationAddress = isOnline
-          ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-          : (b.pricing_snapshot?.location_address as string) ||
-            (b as any).location_address ||
-            "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴";
-
-        const amountPaidTomans = Math.floor(
-          Number(
-            b.pricing_snapshot?.final_price_minor ||
-              b.pricing_snapshot?.final_payable_amount_minor ||
-              (b as any).final_price_minor ||
-              2500000,
-          ) / 10,
-        );
-        const paymentReference =
-          (b.pricing_snapshot?.payment_reference as string) ||
-          (b as any).payment_reference ||
-          b.booking_number ||
-          "۸۴۹۳۸۲۷۱";
-        const paymentMethod =
-          (b.pricing_snapshot?.payment_method as string) ||
-          (b as any).payment_method ||
-          "wallet";
-
-        let cancellationType: CancellationReasonType = "NONE";
-        if (
-          b.status === "EXPIRED" ||
-          b.pricing_snapshot?.cancellation_type === "UNPAID_EXPIRED"
-        ) {
-          cancellationType = "UNPAID_EXPIRED";
-        } else if (
-          b.pricing_snapshot?.cancellation_type === "PAYMENT_FAILED" ||
-          b.pricing_snapshot?.payment_status === "FAILED" ||
-          (b as any).payment_status === "FAILED"
-        ) {
-          cancellationType = "PAYMENT_FAILED";
-        } else if (b.status === "NO_SHOW") {
-          cancellationType = "NO_SHOW";
-        } else if (b.status === "CANCELLED" || b.status === ("REJECTED" as any)) {
-          if (
-            b.pricing_snapshot?.cancelled_by === "provider" ||
-            b.status === ("REJECTED" as any)
-          ) {
-            cancellationType = "CANCELLED_BY_DOCTOR";
-          } else {
-            cancellationType = "CANCELLED_BY_PATIENT";
-          }
-        }
-
-        return {
-          booking: b,
-          bookingId: b.booking_id,
-          bookingNumber: b.booking_number || b.booking_id.slice(0, 8),
-          doctorName,
-          doctorSpecialty,
-          doctorAvatarUrl,
-          clinicName,
-          serviceTitle,
-          patientName,
-          patientRelationship,
-          locationAddress,
-          startsAt,
-          endsAt,
-          dateLabel,
-          timeLabel,
-          timeRangeLabel,
-          durationMinutes: 30,
-          amountPaidTomans,
-          paymentReference,
-          paymentMethod,
-          isOnline,
-          status: b.status,
-          isPrepared: true,
-          cancellationType,
-        };
-      });
-    }
-
-    // Default rich test dataset covering all 4 tabs and distinct cancellation types
-    const now = new Date();
-    const dTomorrow = new Date(now.getTime() + 24 * 3600 * 1000);
-    const dNextWeek = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
-    const dPast = new Date(now.getTime() - 5 * 24 * 3600 * 1000);
-    const dCancelledUnpaid = new Date(now.getTime() - 2 * 24 * 3600 * 1000);
-    const dCancelledFailed = new Date(now.getTime() - 3 * 24 * 3600 * 1000);
-    const dCancelledUser = new Date(now.getTime() - 4 * 24 * 3600 * 1000);
-
-    const makeDto = (
-      id: string,
-      num: string,
-      status: BookingDto["status"],
-      starts: Date,
-      extraSnapshot: Record<string, any> = {},
-    ): BookingDto => ({
-      booking_id: id,
-      booking_number: num,
-      patient_user_id: "pat-me",
-      provider_user_id: "doc-sara-12",
-      service_type_key: "online_video_consultation",
-      slot_id: "slot-1",
-      care_request_id: null,
-      care_assignment_id: null,
-      service_case_id: null,
-      status,
-      pricing_snapshot: { starts_at: starts.toISOString(), ...extraSnapshot },
-      hold_expires_at: null,
-      confirmed_at: starts.toISOString(),
-      created_at: now.toISOString(),
-      version: 1,
+      return {
+        booking: b,
+        bookingId: b.booking_id,
+        bookingNumber: presentation.bookingNumber,
+        doctorName: presentation.doctorName,
+        doctorSpecialty: presentation.doctorSpecialty,
+        doctorAvatarUrl: presentation.doctorAvatarUrl,
+        clinicName: presentation.clinicName,
+        serviceTitle: presentation.serviceTitle,
+        patientName: presentation.patientName,
+        patientRelationship: presentation.patientRelationship || undefined,
+        locationAddress: presentation.locationAddress,
+        startsAt: presentation.startsAt,
+        endsAt: presentation.endsAt,
+        dateLabel: presentation.dateLabel,
+        timeLabel: presentation.timeLabel,
+        timeRangeLabel: presentation.timeRangeLabel,
+        durationMinutes: presentation.durationMinutes,
+        amountPaidTomans: presentation.amountPaidTomans,
+        paymentReference: presentation.paymentReference,
+        paymentMethod: presentation.paymentMethod,
+        isOnline: presentation.isOnline,
+        subjectMode: presentation.subjectMode,
+        status: b.status,
+        isPrepared: (b as any).is_prepared === true,
+        cancellationType,
+      };
     });
-
-    return [
-      {
-        booking: makeDto("bk-101", "YR-948271", "CONFIRMED", dTomorrow),
-        bookingId: "bk-101",
-        bookingNumber: "YR-948271",
-        doctorName: "دکتر سارا احمدی",
-        doctorSpecialty: "متخصص قلب و عروق",
-        clinicName: "مرکز مشاوره تخصصی قلب یارا",
-        serviceTitle: "مشاوره آنلاین تصویری",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
-        startsAt: dTomorrow.toISOString(),
-        endsAt: new Date(dTomorrow.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dTomorrow.toISOString()) || "فردا",
-        timeLabel: "۱۷:۳۰",
-        timeRangeLabel: "۱۷:۳۰ الی ۱۸:۰۰",
-        durationMinutes: 30,
-        amountPaidTomans: 280000,
-        paymentReference: "YR-948271",
-        paymentMethod: "wallet",
-        isOnline: true,
-        status: "CONFIRMED",
-        isPrepared: true,
-        cancellationType: "NONE",
-      },
-      {
-        booking: makeDto("bk-102", "YR-553190", "CONFIRMED", dNextWeek),
-        bookingId: "bk-102",
-        bookingNumber: "YR-553190",
-        doctorName: "دکتر محمدرضا شریفی",
-        doctorSpecialty: "فوق تخصص مغز و اعصاب",
-        clinicName: "کلینیک تخصصی توانیر",
-        serviceTitle: "ویزیت حضوری مطب تخصصی",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴",
-        startsAt: dNextWeek.toISOString(),
-        endsAt: new Date(dNextWeek.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dNextWeek.toISOString()) || "هفته آینده",
-        timeLabel: "۱۰:۰۰",
-        timeRangeLabel: "۱۰:۰۰ الی ۱۰:۳۰",
-        durationMinutes: 30,
-        amountPaidTomans: 350000,
-        paymentReference: "YR-553190",
-        paymentMethod: "gateway",
-        isOnline: false,
-        status: "CONFIRMED",
-        isPrepared: true,
-        cancellationType: "NONE",
-      },
-      {
-        booking: makeDto("bk-103", "YR-102948", "CONFIRMED", dNextWeek),
-        bookingId: "bk-103",
-        bookingNumber: "YR-102948",
-        doctorName: "دکتر مریم کاظمی",
-        doctorSpecialty: "متخصص زنان و زایمان",
-        clinicName: "مرکز سلامت خانواده یارا",
-        serviceTitle: "مشاوره آنلاین تصویری",
-        patientName: "مریم حسینی (مادر)",
-        patientRelationship: "مادر",
-        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
-        startsAt: dNextWeek.toISOString(),
-        endsAt: new Date(dNextWeek.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dNextWeek.toISOString()) || "هفته آینده",
-        timeLabel: "۱۴:۱۵",
-        timeRangeLabel: "۱۴:۱۵ الی ۱۴:۴۵",
-        durationMinutes: 30,
-        amountPaidTomans: 260000,
-        paymentReference: "YR-102948",
-        paymentMethod: "wallet",
-        isOnline: true,
-        status: "CONFIRMED",
-        isPrepared: true,
-        cancellationType: "NONE",
-      },
-      {
-        booking: makeDto("bk-104", "YR-771234", "COMPLETED", dPast),
-        bookingId: "bk-104",
-        bookingNumber: "YR-771234",
-        doctorName: "دکتر علی رضایی",
-        doctorSpecialty: "متخصص داخلی و گوارش",
-        clinicName: "درمانگاه مرکزی ایران",
-        serviceTitle: "ویزیت حضوری مطب تخصصی",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "تهران، میدان ونک، خیابان ملاصدرا، پلاک ۵۰",
-        startsAt: dPast.toISOString(),
-        endsAt: new Date(dPast.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dPast.toISOString()) || "هفته گذشته",
-        timeLabel: "۱۶:۰۰",
-        timeRangeLabel: "۱۶:۰۰ الی ۱۶:۳۰",
-        durationMinutes: 30,
-        amountPaidTomans: 220000,
-        paymentReference: "YR-771234",
-        paymentMethod: "wallet",
-        isOnline: false,
-        status: "COMPLETED",
-        isPrepared: true,
-        cancellationType: "NONE",
-      },
-      // 1. Cancelled: Unpaid hold expired (رزرو اولیه بدون پرداخت)
-      {
-        booking: makeDto("bk-105", "YR-339812", "EXPIRED", dCancelledUnpaid, {
-          cancellation_type: "UNPAID_EXPIRED",
-        }),
-        bookingId: "bk-105",
-        bookingNumber: "YR-339812",
-        doctorName: "دکتر فاطمه نوری",
-        doctorSpecialty: "متخصص پوست و مو",
-        clinicName: "کلینیک تخصصی پوست یارا",
-        serviceTitle: "مشاوره آنلاین تصویری",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
-        startsAt: dCancelledUnpaid.toISOString(),
-        endsAt: new Date(dCancelledUnpaid.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dCancelledUnpaid.toISOString()) || "چند روز پیش",
-        timeLabel: "۱۱:۰۰",
-        timeRangeLabel: "۱۱:۰۰ الی ۱۱:۳۰",
-        durationMinutes: 30,
-        amountPaidTomans: 240000,
-        paymentReference: "YR-339812",
-        paymentMethod: "none",
-        isOnline: true,
-        status: "EXPIRED",
-        isPrepared: false,
-        cancellationType: "UNPAID_EXPIRED",
-      },
-      // 2. Cancelled: Failed payment transaction (پرداخت ناموفق بانکی)
-      {
-        booking: makeDto("bk-106", "YR-882104", "CANCELLED", dCancelledFailed, {
-          cancellation_type: "PAYMENT_FAILED",
-          payment_status: "FAILED",
-        }),
-        bookingId: "bk-106",
-        bookingNumber: "YR-882104",
-        doctorName: "دکتر کامران پارسا",
-        doctorSpecialty: "متخصص ارتوپدی و مفاصل",
-        clinicName: "مرکز تخصصی ارتوپدی سینا",
-        serviceTitle: "ویزیت حضوری مطب تخصصی",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "تهران، خیابان شریعتی، بالاتر از پل رومی",
-        startsAt: dCancelledFailed.toISOString(),
-        endsAt: new Date(dCancelledFailed.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dCancelledFailed.toISOString()) || "۴ روز پیش",
-        timeLabel: "۱۸:۴۵",
-        timeRangeLabel: "۱۸:۴۵ الی ۱۹:۱۵",
-        durationMinutes: 30,
-        amountPaidTomans: 310000,
-        paymentReference: "YR-882104",
-        paymentMethod: "gateway",
-        isOnline: false,
-        status: "CANCELLED",
-        isPrepared: false,
-        cancellationType: "PAYMENT_FAILED",
-      },
-      // 3. Cancelled: Patient cancelled (لغوشده توسط بیمار)
-      {
-        booking: makeDto("bk-107", "YR-619402", "CANCELLED", dCancelledUser, {
-          cancellation_type: "CANCELLED_BY_PATIENT",
-          cancelled_by: "patient",
-        }),
-        bookingId: "bk-107",
-        bookingNumber: "YR-619402",
-        doctorName: "دکتر پژمان ناصری",
-        doctorSpecialty: "متخصص چشم و بینایی",
-        clinicName: "کلینیک چشم پزشکی نگاه",
-        serviceTitle: "مشاوره آنلاین تصویری",
-        patientName: "خودم (سارا حسینی)",
-        patientRelationship: "بیمار اصلی",
-        locationAddress: "اتاق اختصاصی ویزیت تصویری سلامت یارا",
-        startsAt: dCancelledUser.toISOString(),
-        endsAt: new Date(dCancelledUser.getTime() + 30 * 60000).toISOString(),
-        dateLabel: formatJalaliDayFa(dCancelledUser.toISOString()) || "۵ روز پیش",
-        timeLabel: "۰۹:۳۰",
-        timeRangeLabel: "۰۹:۳۰ الی ۱۰:۰۰",
-        durationMinutes: 30,
-        amountPaidTomans: 270000,
-        paymentReference: "YR-619402",
-        paymentMethod: "wallet",
-        isOnline: true,
-        status: "CANCELLED",
-        isPrepared: true,
-        cancellationType: "CANCELLED_BY_PATIENT",
-      },
-    ];
   }, [rawBookings]);
 
   // Tab Counts
@@ -592,8 +284,12 @@ export function AppointmentManagementHubScreen() {
       if (selectedModalityFilter === "in_person" && item.isOnline) return false;
 
       // 3. Recipient / Patient Filter
-      if (selectedRecipientFilter === "self" && !item.patientName.includes("خودم")) return false;
-      if (selectedRecipientFilter === "family" && item.patientName.includes("خودم")) return false;
+      if (selectedRecipientFilter === "self" && item.subjectMode !== "self") return false;
+      if (
+        selectedRecipientFilter === "family" &&
+        item.subjectMode !== "circle" &&
+        item.subjectMode !== "new"
+      ) return false;
 
       // 4. Multi-field Search Query
       if (searchQuery.trim()) {
@@ -647,6 +343,7 @@ export function AppointmentManagementHubScreen() {
   const monthAppointmentDays = useMemo(() => {
     const daysSet = new Set<number>();
     enrichedList.forEach((item) => {
+      if (!item.startsAt) return;
       try {
         const j = isoDateToCalendarDate(item.startsAt.slice(0, 10));
         if (j.year === calendarYear && j.month === calendarMonth) {
@@ -662,6 +359,7 @@ export function AppointmentManagementHubScreen() {
   // Filter appointments for the selected calendar day
   const calendarDayAppointments = useMemo(() => {
     return enrichedList.filter((item) => {
+      if (!item.startsAt) return false;
       try {
         const j = isoDateToCalendarDate(item.startsAt.slice(0, 10));
         const dateMatch = isSameJalaliDate(j, selectedCalendarDate);
@@ -709,22 +407,7 @@ export function AppointmentManagementHubScreen() {
     haptics.selection();
     navigationRef.navigate(Routes.Root.Consultation as any, {
       screen: Routes.Consultation.AppointmentDetail,
-      params: {
-        bookingId: item.bookingId,
-        booking: item.booking,
-        doctorName: item.doctorName,
-        doctorSpecialty: item.doctorSpecialty,
-        doctorAvatarUrl: item.doctorAvatarUrl,
-        clinicName: item.clinicName,
-        locationAddress: item.locationAddress,
-        serviceTitle: item.serviceTitle,
-        patientName: item.patientName,
-        patientRelationship: item.patientRelationship,
-        startsAt: item.startsAt,
-        endsAt: item.endsAt,
-        amountPaidTomans: item.amountPaidTomans,
-        isOnline: item.isOnline,
-      },
+      params: { bookingId: item.bookingId },
     });
   }, []);
 
@@ -733,10 +416,11 @@ export function AppointmentManagementHubScreen() {
     navigationRef.navigate(Routes.Root.Consultation as any, {
       screen: Routes.Consultation.Booking,
       params: {
-        providerUserId: item.booking.provider_user_id || "doc-sara-12",
-        doctorName: item.doctorName,
-        doctorSpecialty: item.doctorSpecialty,
-        doctorAvatarUrl: item.doctorAvatarUrl,
+        provider_user_id: item.booking.provider_user_id || "",
+        doctor_name: item.doctorName,
+        doctor_specialty: item.doctorSpecialty,
+        doctor_avatar_url: item.doctorAvatarUrl,
+        service_type_key: item.booking.service_type_key,
       },
     });
   }, []);
@@ -762,14 +446,17 @@ export function AppointmentManagementHubScreen() {
       startsAt: item.startsAt,
       endsAt: item.endsAt,
       isOnline: item.isOnline,
-      status: item.status === "RESCHEDULED" ? "RESCHEDULED" : "CONFIRMED",
+      status: item.status,
     });
   }, []);
 
   const handleShareAppointment = useCallback(async (item: EnrichedAppointment) => {
     haptics.selection();
+    const payment = await bookingApi.getPayment(item.bookingId).catch(() => null);
+    const presentation = getServerBookingPresentation(item.booking, payment);
+    const hasCapturedPayment = Boolean(presentation.capturedPayment);
     const shareText = [
-      "🏥 رسید نوبت سلامت یارا",
+      hasCapturedPayment ? "🏥 رسید نوبت سلامت یارا" : "🏥 مشخصات نوبت سلامت یارا",
       "━━━━━━━━━━━━━━━━━━━━━━",
       `📌 کد پیگیری: ${toPersianDigits(item.bookingNumber)}`,
       `👨‍⚕️ پزشک: ${item.doctorName} (${item.doctorSpecialty})`,
@@ -777,13 +464,23 @@ export function AppointmentManagementHubScreen() {
       `🩺 خدمت: ${item.serviceTitle}`,
       `👤 بیمار: ${item.patientName}`,
       `📍 محل مراجعه: ${item.locationAddress}`,
-      `💳 مبلغ: ${formatPersianNumber(item.amountPaidTomans)} تومان`,
+    ];
+    if (hasCapturedPayment) {
+      shareText.push(
+        `💳 مبلغ پرداخت‌شده: ${presentation.formattedAmount} تومان`,
+        `🔢 مرجع پرداخت: ${toPersianDigits(presentation.paymentReference)} (${presentation.paymentMethod})`,
+      );
+    }
+    shareText.push(
       "━━━━━━━━━━━━━━━━━━━━━━",
       "سامانه جامع سلامت و مشاوره تخصصی یارا",
-    ].join("\n");
+    );
 
     try {
-      await Share.share({ message: shareText, title: "رسید نوبت یارا" });
+      await Share.share({
+        message: shareText.join("\n"),
+        title: hasCapturedPayment ? "رسید نوبت یارا" : "مشخصات نوبت یارا",
+      });
     } catch {
       // Ignored
     }
@@ -821,6 +518,7 @@ export function AppointmentManagementHubScreen() {
 
   // Empty state title resolver (No subtitle, single clean title)
   const emptyTitle = useMemo(() => {
+    if (isError) return "وضعیت نوبت‌ها در دسترس نیست";
     if (searchQuery.trim() || isFilterActive) {
       return "نتیجه‌ای یافت نشد";
     }
@@ -836,7 +534,7 @@ export function AppointmentManagementHubScreen() {
       default:
         return "نوبتی در این بخش وجود ندارد";
     }
-  }, [activeTab, searchQuery, isFilterActive]);
+  }, [activeTab, searchQuery, isFilterActive, isError]);
 
   return (
     <Screen contentPadding={0} edges={["top", "bottom"]}>
@@ -901,6 +599,24 @@ export function AppointmentManagementHubScreen() {
             </Pressable>
           </View>
         </View>
+
+        {(isLoading || isError) ? (
+          <View style={{ marginHorizontal: 16, marginTop: 8, padding: 12, gap: 8 }}>
+            <AppText variant="captionMd" color={isError ? "error" : "secondary"}>
+              {isError
+                ? `وضعیت نوبت‌ها در دسترس نیست. ${error instanceof Error ? error.message : "خطای سرور"}`
+                : "در حال بارگذاری نوبت‌ها از سرور…"}
+            </AppText>
+            {isError ? (
+              <Button
+                title="تلاش مجدد"
+                variant="outline"
+                size="sm"
+                onPress={() => void refetch()}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {/* ── 2. Search & Filter Bar ── */}
         <View style={styles.searchFilterRow}>
@@ -1303,19 +1019,25 @@ export function AppointmentManagementHubScreen() {
                         weight="bold"
                         style={{ color: theme.colors.status.successText }}
                       >
-                        تأیید شده
+                        {nextUpcomingHero.status === "IN_PROGRESS"
+                          ? "در حال ویزیت"
+                          : nextUpcomingHero.status === "RESCHEDULED"
+                            ? "زمان‌بندی مجدد"
+                            : "تأیید شده"}
                       </AppText>
                     </View>
-                    <View style={styles.statusPillPrepared}>
-                      <AppIcon name="Sparkles" size={12} color={theme.colors.action.primaryDark} />
-                      <AppText
-                        variant="captionSm"
-                        weight="medium"
-                        style={{ color: theme.colors.action.primaryDark }}
-                      >
-                        اطلاعات تکمیل شده
-                      </AppText>
-                    </View>
+                    {nextUpcomingHero.isPrepared ? (
+                      <View style={styles.statusPillPrepared}>
+                        <AppIcon name="Sparkles" size={12} color={theme.colors.action.primaryDark} />
+                        <AppText
+                          variant="captionSm"
+                          weight="medium"
+                          style={{ color: theme.colors.action.primaryDark }}
+                        >
+                          اطلاعات تکمیل شده
+                        </AppText>
+                      </View>
+                    ) : null}
                   </View>
 
                   {/* Main CTA Action Buttons (Call / Room & Details) */}
@@ -1335,7 +1057,7 @@ export function AppointmentManagementHubScreen() {
                         color="#FFFFFF"
                       />
                       <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
-                        {nextUpcomingHero.isOnline ? "ورود به اتاق ویزیت آنلاین" : "مسیریابی مطب"}
+                        {nextUpcomingHero.isOnline ? "جزئیات ویزیت آنلاین" : "جزئیات نوبت"}
                       </AppText>
                     </Pressable>
 
@@ -1377,7 +1099,7 @@ export function AppointmentManagementHubScreen() {
                     >
                       <AppIcon name="Share2" size={13} color={theme.colors.text.secondary} />
                       <AppText variant="captionSm" color="secondary">
-                        اشتراک رسید
+                        اشتراک
                       </AppText>
                     </Pressable>
 
@@ -1562,7 +1284,7 @@ export function AppointmentManagementHubScreen() {
               </AppText>
 
               <AppText variant="captionMd" color="secondary" align="center" style={styles.cancelNoticeText}>
-                با لغو این نوبت، ۱۰۰٪ مبلغ پرداختی بلافاصله به کیف پول سلامت شما واریز شده و اسلات برای سایر بیماران آزاد خواهد شد.
+                لغو فقط پس از پاسخ سرور ثبت می‌شود. برای نوبت پرداخت‌شده، استرداد وجه باید جداگانه انجام شود و ظرفیت طبق وضعیت سرور به‌روزرسانی می‌گردد.
               </AppText>
 
               <View style={styles.cancelModalActions}>
@@ -1619,8 +1341,10 @@ function AppointmentTimelineCard({
   onCalendar: () => void;
   onShare: () => void;
 }) {
-  const isPastOrFinished = ["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"].includes(item.status);
+  const isPastOrFinished = ["COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW", "REJECTED"].includes(item.status);
   const isPending = ["HELD", "PENDING_CONFIRMATION", "PENDING_PAYMENT" as any].includes(item.status);
+  const canExportCalendar = ["CONFIRMED", "RESCHEDULED", "IN_PROGRESS", "COMPLETED"].includes(item.status);
+  const canCancel = ["HELD", "PENDING_CONFIRMATION", "PENDING_PAYMENT", "CONFIRMED", "RESCHEDULED", "IN_PROGRESS"].includes(item.status);
 
   // Status badge config with clear distinction for cancellation types
   const getBadgeConfig = () => {
@@ -1634,13 +1358,15 @@ function AppointmentTimelineCard({
     }
     if (isPending) {
       return {
-        label: "در انتظار پرداخت",
+        label: item.status === "PENDING_CONFIRMATION"
+          ? "در انتظار تأیید"
+          : "در انتظار پرداخت",
         bg: theme.colors.status.warningSoft,
         border: theme.colors.status.warningSoft,
         fg: theme.colors.status.warningText,
       };
     }
-    if (item.status === "CANCELLED" || item.status === "EXPIRED" || item.status === "NO_SHOW") {
+    if (["CANCELLED", "EXPIRED", "NO_SHOW", "REJECTED"].includes(item.status)) {
       if (item.cancellationType === "UNPAID_EXPIRED") {
         return {
           label: "انقضای مهلت",
@@ -1681,7 +1407,11 @@ function AppointmentTimelineCard({
       };
     }
     return {
-      label: "تأییدشده",
+      label: item.status === "IN_PROGRESS"
+        ? "در حال ویزیت"
+        : item.status === "RESCHEDULED"
+          ? "زمان‌بندی مجدد"
+          : "تأییدشده",
       bg: theme.colors.action.primarySoft,
       border: "rgba(23, 74, 70, 0.15)",
       fg: theme.colors.action.primaryDark,
@@ -1693,11 +1423,11 @@ function AppointmentTimelineCard({
       case "UNPAID_EXPIRED":
         return "رزرو اولیه • عدم پرداخت در مهلت";
       case "PAYMENT_FAILED":
-        return "خطای درگاه بانکی • کسر نشدن وجه";
+        return "خطای پرداخت • وضعیت وجه از سرور بازبینی شود";
       case "CANCELLED_BY_PATIENT":
-        return "لغو توسط شما • استرداد به کیف پول";
+        return "لغو توسط شما • استرداد وجه طبق وضعیت سرور";
       case "CANCELLED_BY_DOCTOR":
-        return "لغو توسط پزشک • استرداد کامل وجه";
+        return "لغو توسط پزشک • استرداد وجه طبق وضعیت سرور";
       case "NO_SHOW":
         return "عدم مراجعه به مطب";
       default:
@@ -1813,7 +1543,7 @@ function AppointmentTimelineCard({
               رزرو مجدد با این پزشک
             </AppText>
           </Pressable>
-        ) : !isPastOrFinished ? (
+        ) : canExportCalendar ? (
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
@@ -1841,12 +1571,12 @@ function AppointmentTimelineCard({
               onShare();
             }}
             style={styles.footerMicroBtn}
-            accessibilityLabel="اشتراک‌گذاری رسید"
+            accessibilityLabel="اشتراک‌گذاری مشخصات نوبت"
           >
             <AppIcon name="Share2" size={14} color={theme.colors.text.secondary} />
           </Pressable>
 
-          {!isPastOrFinished && (
+          {canCancel && (
             <Pressable
               onPress={(e) => {
                 e.stopPropagation();

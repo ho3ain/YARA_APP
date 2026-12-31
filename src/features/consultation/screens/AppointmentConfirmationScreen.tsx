@@ -28,6 +28,7 @@ import {
   Share,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useQuery } from "@tanstack/react-query";
 
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { Screen } from "@/src/components/layout/Screen";
@@ -38,10 +39,15 @@ import { Button } from "@/src/components/ui/Button";
 import { Routes } from "@/src/navigation/routes";
 import type { ConsultationStackParamList } from "@/src/navigation/types";
 import { navigationRef } from "@/src/navigation/navigationRef";
-import { toPersianDigits, formatPersianNumber } from "@/src/utils/digits";
-import { generateNumericBookingNumber, generateNumericTrackingCode } from "@/src/utils/bookingIdentifiers";
+import { toPersianDigits } from "@/src/utils/digits";
 import { haptics } from "@/src/lib/haptics";
 import { celebrate } from "@/src/lib/celebration";
+import { bookingApi } from "@/src/lib/api/endpoints";
+import { isConfirmedBookingStatus } from "../utils/bookingPayment";
+import {
+  getCapturedPayment,
+  getServerBookingPresentation,
+} from "../utils/bookingPresentation";
 
 type Props = NativeStackScreenProps<
   ConsultationStackParamList,
@@ -53,35 +59,48 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
   navigation,
 }) => {
   const theme = useAppTheme();
-  const params = route.params || { bookingId: "bk-default" };
-
-  const bookingId = params.bookingId;
-  const bookingNumber = params.bookingNumber || generateNumericBookingNumber();
-  const doctorName = params.doctorName || "دکتر مهدی کریمی";
-  const doctorSpecialty = params.doctorSpecialty || "متخصص بیماری‌های قلب و عروق";
-  const doctorAvatarUrl = params.doctorAvatarUrl;
-  const serviceTitle =
-    params.serviceTitle ||
-    (params.isOnline ? "مشاوره آنلاین تصویری" : "ویزیت حضوری مطب تخصصی");
-  const patientName = params.patientName || "خودم (بیمار اصلی)";
-  const patientRelationship = params.patientRelationship;
-  const dateLabel = params.dateLabel || "دوشنبه ۲۶ آذر ۱۴۰۵";
-  const timeRangeLabel = params.timeRangeLabel || params.timeLabel || "۱۱:۰۰ الی ۱۳:۰۰";
-  const locationDisplay =
-    params.locationDisplay ||
-    (params.isOnline
-      ? "اتاق اختصاصی ویزیت تصویری سلامت یارا"
-      : "تهران، خیابان ولیعصر، نبش توانیر، ساختمان پزشکان، پلاک ۱۲۴");
-  const durationMinutes = params.durationMinutes || 30;
-  const amountPaidTomans = params.amountPaidTomans ?? 250000;
-  const paymentReference = params.paymentReference || generateNumericTrackingCode("wallet");
-  const paymentMethod = params.paymentMethod || "wallet";
-  const isOnline = params.isOnline ?? false;
+  const bookingId = route.params?.bookingId || "";
+  const bookingQuery = useQuery({
+    queryKey: ["booking-detail", bookingId],
+    queryFn: () => bookingApi.getBooking(bookingId),
+    enabled: Boolean(bookingId),
+  });
+  const serverBooking = bookingQuery.data;
+  const paymentQuery = useQuery({
+    queryKey: ["booking-payment", bookingId],
+    queryFn: () => bookingApi.getPayment(bookingId),
+    enabled: Boolean(bookingId && serverBooking),
+  });
+  const capturedPayment = getCapturedPayment(paymentQuery.data, serverBooking);
+  const serverConfirmed = Boolean(
+    serverBooking &&
+      isConfirmedBookingStatus(serverBooking.status) &&
+      capturedPayment,
+  );
+  const presentation = getServerBookingPresentation(serverBooking, paymentQuery.data);
+  const {
+    bookingNumber,
+    doctorName,
+    doctorSpecialty,
+    doctorAvatarUrl,
+    serviceTitle,
+    patientName,
+    patientRelationship,
+    dateLabel,
+    timeRangeLabel,
+    durationMinutes,
+    formattedAmount,
+    paymentReference,
+    paymentMethod,
+    isOnline,
+  } = presentation;
+  const locationDisplay = presentation.locationAddress;
 
   useEffect(() => {
+    if (!serverConfirmed) return;
     celebrate("occurrenceCompleted");
     haptics.success();
-  }, []);
+  }, [serverConfirmed]);
 
   const handleShareAppointment = async () => {
     haptics.selection();
@@ -94,8 +113,9 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
       `🩺 نوع ویزیت: ${serviceTitle}`,
       `👤 دریافت‌کننده خدمت: ${patientName}${patientRelationship ? ` (${patientRelationship})` : ""}`,
       `📍 محل مراجعه / بستر: ${locationDisplay}`,
-      `💳 مبلغ پرداخت‌شده: ${formatPersianNumber(amountPaidTomans)} تومان (پرداخت قطعی)`,
+      `💳 مبلغ پرداخت‌شده: ${formattedAmount} تومان (پرداخت قطعی)`,
       `🔢 شناسه مرجع پرداخت: ${toPersianDigits(paymentReference)}`,
+      `🔐 روش پرداخت: ${paymentMethod}`,
       "━━━━━━━━━━━━━━━━━━━━━━",
       "سامانه سلامت و مشاوره پزشکی یارا",
     ].join("\n");
@@ -112,21 +132,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
 
   const handleGoToAppointmentDetail = () => {
     haptics.buttonPress();
-    navigation.replace(Routes.Consultation.AppointmentDetail, {
-      bookingId,
-      doctorName,
-      doctorSpecialty,
-      doctorAvatarUrl,
-      clinicName: "کلینیک تخصصی سلامت یارا",
-      locationAddress: locationDisplay,
-      serviceTitle,
-      patientName,
-      patientRelationship,
-      startsAt: params.startsAt,
-      endsAt: params.endsAt,
-      amountPaidTomans,
-      isOnline,
-    });
+    navigation.replace(Routes.Consultation.AppointmentDetail, { bookingId });
   };
 
   const handleGoToTodayTab = () => {
@@ -138,6 +144,30 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
       },
     });
   };
+
+  if (!serverConfirmed) {
+    const loading = bookingQuery.isLoading || (serverBooking && paymentQuery.isLoading);
+    return (
+      <Screen contentPadding={0} edges={["top", "bottom"]}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
+          <AppText variant="headingSm" weight="bold" color="primary" align="center">
+            {loading ? "در حال بازبینی وضعیت پرداخت و نوبت…" : "تأیید قطعی نوبت هنوز در دسترس نیست"}
+          </AppText>
+          <AppText variant="captionMd" color="secondary" align="center">
+            برای جلوگیری از نمایش رسید ساختگی، وضعیت سرور بازبینی می‌شود. در صورت پرداخت ثبت‌شده، بازبینی مجدد می‌تواند تأیید را کامل کند.
+          </AppText>
+          <Button
+            title="بازبینی مجدد"
+            variant="outline"
+            onPress={() => {
+              void bookingQuery.refetch();
+              if (serverBooking) void paymentQuery.refetch();
+            }}
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -159,7 +189,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
           </AppText>
 
           <AppText variant="captionMd" color="secondary" style={styles.heroSubtitle}>
-            نوبت شما با موفقیت قطعی شد و در پرونده سلامت شما ثبت گردید. پیامک جزئیات نوبت نیز برای شما ارسال شد.
+            وضعیت قطعی نوبت و پرداخت آن از سرور تأیید شده است.
           </AppText>
         </View>
 
@@ -176,9 +206,10 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
           {/* Table Header: Doctor Profile Cell with Avatar & Verified Badge */}
           <View style={styles.tableHeaderRow}>
             <Avatar
-              uri={doctorAvatarUrl}
-              name={doctorName}
-              size={48}
+              value={null}
+              photoUrl={doctorAvatarUrl}
+              fallbackName={doctorName}
+              size="lg"
             />
             <View style={styles.doctorInfoCol}>
               <View style={styles.doctorNameRow}>
@@ -273,7 +304,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
                   weight="medium"
                   style={styles.locationText}
                 >
-                  {locationDisplay} ({toPersianDigits(durationMinutes)} دقیقه)
+                  {locationDisplay} ({durationMinutes === null ? "—" : toPersianDigits(durationMinutes)} دقیقه)
                 </AppText>
               </View>
             </View>
@@ -288,7 +319,7 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
               </View>
               <View style={styles.amountGroup}>
                 <AppText variant="bodyMd" weight="bold" style={{ color: "#16A34A" }}>
-                  {formatPersianNumber(amountPaidTomans)} تومان
+                  {formattedAmount} تومان
                 </AppText>
                 <View style={styles.paidPill}>
                   <AppIcon name="CheckCircle2" size={12} color="#15803D" />
@@ -297,6 +328,18 @@ export const AppointmentConfirmationScreen: React.FC<Props> = ({
                   </AppText>
                 </View>
               </View>
+            </View>
+
+            <View style={styles.tableRow}>
+              <View style={styles.rowLabelGroup}>
+                <AppIcon name="FileText" size={15} color="#64748B" />
+                <AppText variant="bodySm" color="secondary" weight="medium">
+                  مرجع و روش پرداخت:
+                </AppText>
+              </View>
+              <AppText variant="bodySm" weight="bold" color="primary">
+                {toPersianDigits(paymentReference)} ({paymentMethod})
+              </AppText>
             </View>
           </View>
         </View>

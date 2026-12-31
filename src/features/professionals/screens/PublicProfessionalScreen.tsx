@@ -504,7 +504,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
         doctor_name: query.data?.display_name,
         doctor_specialty: query.data?.specialties?.[0] || query.data?.headline || "پزشک متخصص بالینی",
         doctor_avatar_url: query.data?.avatar_url,
-        service_type_key: serviceType || "in_person_visit",
+        service_type_key: serviceType || undefined,
         location_id: query.data?.locations?.[0]?.id,
       },
     });

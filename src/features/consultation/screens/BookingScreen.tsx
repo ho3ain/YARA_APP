@@ -2,32 +2,27 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Alert,
   Animated,
-  FlatList,
   Image,
   LayoutAnimation,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNetInfo } from "@react-native-community/netinfo";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
+import { Checkbox } from "@/src/components/ui/Checkbox";
 import { Card } from "@/src/components/ui/Card";
 import { Sheet } from "@/src/components/ui/Sheet";
 import { Screen } from "@/src/components/layout/Screen";
 import { SettingsHeader } from "@/src/features/settings/components/SettingsHeader";
-import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
@@ -41,15 +36,21 @@ import {
 } from "@/src/lib/api/endpoints";
 import { newIdempotencyKey } from "@/src/lib/api/endpoints/support";
 import { professionalMediaUri } from "@/src/features/professionals/api";
+import { buildNewPatientDetails } from "../utils/bookingHoldPayload";
+import {
+  canBookForCompanion,
+  connectionForBooking,
+  connectionPatientUserId,
+  isLocalBookingRecipient,
+  isSelfBookingSubject,
+  localRecipientRefForBooking,
+} from "../utils/bookingAccess";
 import { toPersianDigits } from "@/src/utils/digits";
 import { useAccountStore } from "@/src/app/state/accountStore";
 import { useConnections } from "@/src/features/connection/hooks/useConnections";
 import { useCompanionCustomizationStore } from "@/src/features/connection/state/useCompanionCustomizationStore";
-import { useProStore } from "@/src/features/pro/state/proStore";
-import { ProgressAvatar } from "@/src/features/progress/components/ProgressAvatar";
 import { CareAvatarIllustration } from "@/src/features/treatment/components/CareAvatarIllustration";
 import type { CareAvatarId } from "@/src/features/treatment/avatar/careAvatar";
-import type { CareRecipient } from "@/src/features/treatment/components/CareRecipientSelector";
 import Toast from "react-native-toast-message";
 import { apiClient } from "@/src/lib/api/client";
 
@@ -149,7 +150,26 @@ const extractSlotTimeHHMM = (raw: any): string => {
  */
 const formatSlotTimeHelper = (slot: AvailabilitySlotDto | any): string => {
   const time = extractSlotTimeHHMM(slot);
-  return time ? toPersianDigits(time) : "۱۷:۳۰";
+  return time ? toPersianDigits(time) : "—";
+};
+
+const formatTomans = (value: number | null): string =>
+  value === null || !Number.isFinite(value)
+    ? "—"
+    : toPersianDigits(value.toLocaleString("fa-IR"));
+
+const formatTomansWithCurrency = (value: number | null): string =>
+  value === null || !Number.isFinite(value) ? "قیمت در دسترس نیست" : `${formatTomans(value)} تومان`;
+
+const formatSolarDateHelper = (value?: string): string => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  try {
+    return new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "full" }).format(date);
+  } catch {
+    return "—";
+  }
 };
 
 /**
@@ -206,58 +226,6 @@ const isSlotExpiredOrTooSoon = (
   return false;
 };
 
-/**
- * Checks if a companion connection has granted permission to book appointments.
- * If permission is not granted (e.g. view-only without care/booking permissions), returns false.
- */
-const canBookForCompanion = (c: any): boolean => {
-  if (!c) return false;
-  if (c.status && c.status !== "active") return false;
-  if (c.can_book === false || c.can_book_appointments === false || c.allow_booking === false) {
-    return false;
-  }
-  const permissions: string[] = Array.isArray(c.permissions)
-    ? c.permissions.map((p: string) => String(p).trim().toUpperCase())
-    : [];
-
-  if (permissions.length > 0) {
-    const hasBookingPermission =
-      permissions.includes("MANAGE_CARE_TASKS") ||
-      permissions.includes("MANAGE_CAREGIVERS") ||
-      permissions.includes("EDIT_PROFILE") ||
-      permissions.includes("MANAGE_ROUTINES") ||
-      permissions.includes("BOOK_APPOINTMENTS") ||
-      permissions.includes("MANAGE_APPOINTMENTS") ||
-      permissions.includes("MANAGE_MEDICATION_PLAN") ||
-      permissions.includes("LOG_ACTIVITIES") ||
-      permissions.includes("MANAGE_ACTIVITY_PLAN") ||
-      permissions.some((p) => p.includes("MANAGE") || p.includes("BOOK") || p.includes("EDIT"));
-
-    const isViewOnly = permissions.every(
-      (p) => p.startsWith("VIEW_") || p.startsWith("RECEIVE_"),
-    );
-    if (isViewOnly && !hasBookingPermission) {
-      return false;
-    }
-    return hasBookingPermission;
-  }
-
-  return true;
-};
-
-const STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  HELD: { label: "رزرو موقت (در انتظار پرداخت)", color: "#D97706", bg: "#FEF3C7" },
-  PENDING_CONFIRMATION: { label: "در انتظار تأیید پزشک", color: "#2563EB", bg: "#DBEAFE" },
-  CONFIRMED: { label: "تأیید شده", color: "#16A34A", bg: "#DCFCE7" },
-  IN_PROGRESS: { label: "در حال انجام ویزیت", color: "#9333EA", bg: "#F3E8FF" },
-  COMPLETED: { label: "تکمیل شده", color: "#059669", bg: "#D1FAE5" },
-  CANCELLED: { label: "لغو شده", color: "#DC2626", bg: "#FEE2E2" },
-  EXPIRED: { label: "منقضی شده", color: "#64748B", bg: "#F1F5F9" },
-  RESCHEDULED: { label: "جابه‌جا شده", color: "#0284C7", bg: "#E0F2FE" },
-  REJECTED: { label: "رد شده", color: "#E11D48", bg: "#FFE4E6" },
-  NO_SHOW: { label: "عدم مراجعه بیمار", color: "#94A3B8", bg: "#F8FAFC" },
-};
-
 function formatTimer(sec: number): string {
   const mins = Math.floor(sec / 60);
   const secs = sec % 60;
@@ -277,8 +245,6 @@ function AnimatedSlotRowCard({
   onPress,
   onHeldPress,
   onConfirmedPress,
-  baseVisitPrice,
-  baseOriginalPrice,
   theme,
   styles,
 }: {
@@ -291,12 +257,10 @@ function AnimatedSlotRowCard({
   onPress: () => void;
   onHeldPress?: () => void;
   onConfirmedPress?: () => void;
-  baseVisitPrice: number;
-  baseOriginalPrice: number;
   theme: AppTheme;
   styles: ReturnType<typeof makeStyles>;
 }) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(1));
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
@@ -317,22 +281,28 @@ function AnimatedSlotRowCard({
   };
 
   const timeLabel = formatSlotTimeHelper(slot);
-  const slotBaseTomans = Math.floor(
-    (slot.base_price_minor ?? baseVisitPrice * 10) / 10,
-  );
-  const slotOriginalTomans = Math.floor(
-    (slot.original_price_minor ??
-      (slot.has_discount ? baseOriginalPrice * 10 : slotBaseTomans * 10)) /
-      10,
-  );
-  const slotFinalTomans = Math.floor(
-    (slot.final_price_minor ??
-      (slot.has_discount ? slotBaseTomans * 0.9 : slotBaseTomans)) /
-      10,
-  );
+  const slotBaseTomans = slot.base_price_minor ?? slot.original_price_minor;
+  const slotBasePrice = slotBaseTomans === undefined || slotBaseTomans === null || !Number.isFinite(Number(slotBaseTomans))
+    ? null
+    : Math.floor(Number(slotBaseTomans) / 10);
+  const slotOriginalPrice = slot.original_price_minor === undefined || slot.original_price_minor === null
+    ? null
+    : Math.floor(Number(slot.original_price_minor) / 10);
+  const slotFinalPrice = slot.final_price_minor !== undefined && slot.final_price_minor !== null && Number.isFinite(Number(slot.final_price_minor))
+    ? Math.floor(Number(slot.final_price_minor) / 10)
+    : slotBasePrice === null
+      ? null
+      : slot.discount_amount_minor !== undefined && slot.discount_amount_minor !== null && Number.isFinite(Number(slot.discount_amount_minor))
+        ? Math.max(0, slotBasePrice - Math.floor(Number(slot.discount_amount_minor) / 10))
+        : slot.has_discount === true
+          ? null
+          : slotBasePrice;
   const isSlotDiscounted = Boolean(
     slot.has_discount && (slot.discount_amount_minor || 0) > 0,
   );
+  const slotLocationLabel = slot.location_title || slot.location_address || null;
+  const showUnknownLocation =
+    !slotLocationLabel && String(slot.modality || "").toLowerCase() === "in_person";
 
   const isInteractive = isConfirmedByMe || isHeldByMe || (isAvailable && !isPastSlot);
 
@@ -423,6 +393,15 @@ function AnimatedSlotRowCard({
               </AppText>
             </View>
           ) : null}
+          {slotLocationLabel ? (
+            <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+              {slotLocationLabel}
+            </AppText>
+          ) : showUnknownLocation ? (
+            <AppText variant="captionSm" color="secondary" numberOfLines={1}>
+              محل مراجعه نامشخص
+            </AppText>
+          ) : null}
         </View>
 
         {/* Left Column (RTL): Price / Action Callout / Past or Sold Out badge */}
@@ -466,10 +445,10 @@ function AnimatedSlotRowCard({
                     color="tertiary"
                     style={styles.originalPriceText}
                   >
-                    {toPersianDigits(slotOriginalTomans.toLocaleString("fa-IR"))}
+                    {formatTomans(slotOriginalPrice)}
                   </AppText>
                   <AppText variant="bodyMd" weight="bold" color="action">
-                    {toPersianDigits(slotFinalTomans.toLocaleString("fa-IR"))} تومان
+                    {formatTomansWithCurrency(slotFinalPrice)}
                   </AppText>
                 </>
               ) : (
@@ -482,7 +461,7 @@ function AnimatedSlotRowCard({
                       : theme.colors.text.primary,
                   }}
                 >
-                  {toPersianDigits(slotBaseTomans.toLocaleString("fa-IR"))} تومان
+                  {formatTomansWithCurrency(slotBasePrice)}
                 </AppText>
               )}
             </View>
@@ -504,22 +483,74 @@ function AnimatedSlotRowCard({
 export function BookingScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
-  const netInfo = useNetInfo();
   const queryClient = useQueryClient();
 
   // Navigation Parameters from Doctor Profile
   const params = route.params || {};
-  const providerUserId = params.provider_user_id || "doc_sample_1";
-  const doctorName = params.doctor_name || "دکتر مهدی کریمی";
-  const doctorSpecialty = params.doctor_specialty || "متخصص بیماری‌های قلب و عروق";
+  const routeBookingFromParams = params.booking || params.initialBooking || null;
+  const providerUserId =
+    params.provider_user_id ||
+    params.booking?.provider_user_id ||
+    params.initialBooking?.provider_user_id ||
+    "";
+  const doctorName = params.doctor_name || "—";
+  const doctorSpecialty = params.doctor_specialty || "—";
   const doctorAvatarUrl = params.doctor_avatar_url || null;
+
+  // The service key is part of the booking identity, not a display preference.
+  // Preserve it when editing/rebooking; for a new booking, resolve it from the
+  // provider's approved catalog instead of assuming an in-person visit.
+  const requestedServiceTypeKey = (
+    params.service_type_key ||
+    params.booking?.service_type_key ||
+    params.initialBooking?.service_type_key ||
+    ""
+  ).trim();
+  const [serviceTypeKey, setServiceTypeKey] = useState(requestedServiceTypeKey);
+  const providerServicesQuery = useQuery({
+    queryKey: ["booking-services", providerUserId],
+    queryFn: () => bookingApi.getProviderServices(providerUserId),
+    enabled: Boolean(providerUserId),
+  });
+  const providerServices = useMemo(
+    () =>
+      (Array.isArray(providerServicesQuery.data)
+        ? providerServicesQuery.data
+        : []
+      ).filter(
+        (service) =>
+          typeof service.service_type_key === "string" &&
+          service.service_type_key.trim().length > 0,
+      ),
+    [providerServicesQuery.data],
+  );
+  const serviceKeyAuthorized = providerServices.some(
+    (service) => service.service_type_key === serviceTypeKey,
+  );
+  const selectedProviderService = providerServices.find(
+    (service) => service.service_type_key === serviceTypeKey,
+  );
+
+  useEffect(() => {
+    if (requestedServiceTypeKey) {
+      setServiceTypeKey(requestedServiceTypeKey);
+      return;
+    }
+    setServiceTypeKey((current) => {
+      if (providerServices.some((service) => service.service_type_key === current)) {
+        return current;
+      }
+      return providerServices.length === 1
+        ? providerServices[0].service_type_key
+        : "";
+    });
+  }, [requestedServiceTypeKey, providerServices]);
 
   // Account & Connections & Customizations
   const selfPatient = useAccountStore((s) => s.selfPatient);
-  const activePerson = useAccountStore((s) => s.activePerson);
+  const accountUserId = useAccountStore((s) => s.accountInfo?.userId);
   const connectionsQuery = useConnections({ status: "active" });
   const customizationStore = useCompanionCustomizationStore();
-  const isPro = useProStore((s) => s.entitlement.status === "active");
 
   const connections = useMemo(() => {
     if (Array.isArray(connectionsQuery.data)) {
@@ -536,6 +567,45 @@ export function BookingScreen({ route, navigation }: Props) {
   // Attendee Selection States (Self vs Connected Caregivers vs Local Profiles)
   const [attendeeCategory, setAttendeeCategory] = useState<AttendeeCategory>("self");
   const [selectedRecipientId, setSelectedRecipientId] = useState<string>("me");
+  const [legalRepresentationAcknowledged, setLegalRepresentationAcknowledged] = useState(false);
+  const selectRecipient = (recipientId: string) => {
+    setSelectedRecipientId(recipientId);
+    setLegalRepresentationAcknowledged(false);
+  };
+
+  const selectedConnection = useMemo(
+    () =>
+      attendeeCategory === "circle"
+        ? connections.find((c: any) => c.id === selectedRecipientId)
+        : undefined,
+    [attendeeCategory, connections, selectedRecipientId],
+  );
+  const bookingMatchesSelectedRecipient = useCallback(
+    (booking: BookingDto) => {
+      if (attendeeCategory === "self") {
+        return isSelfBookingSubject(booking, accountUserId);
+      }
+      if (attendeeCategory === "local") {
+        return isLocalBookingRecipient(booking, selectedRecipientId);
+      }
+      if (attendeeCategory !== "circle" || !selectedConnection) return false;
+      if (booking.care_circle_connection_id) {
+        return booking.care_circle_connection_id === selectedConnection.id;
+      }
+      // Legacy circle rows have no connection id; use only the canonical
+      // auth user id projected by the connections API.
+      const subjectUserId = connectionPatientUserId(selectedConnection);
+      return Boolean(
+        subjectUserId && booking.patient_user_id === subjectUserId,
+      );
+    },
+    [
+      accountUserId,
+      attendeeCategory,
+      selectedConnection,
+      selectedRecipientId,
+    ],
+  );
 
   const triggerSmoothAnimation = () => {
     LayoutAnimation.configureNext({
@@ -553,20 +623,12 @@ export function BookingScreen({ route, navigation }: Props) {
       },
     });
   };
-  const [localProfiles, setLocalProfiles] = useState<LocalCareProfile[]>([
-    {
-      id: "local_1",
-      name: "امیرعلی (فرزند)",
-      relationship: "فرزند صغیر",
-      avatarIcon: "User",
-      avatarColor: theme.colors.avatar.mint,
-      avatarPersona: "boy",
-    },
-  ]);
+  const [localProfiles, setLocalProfiles] = useState<LocalCareProfile[]>([]);
 
-  const newRecipientParam = (route.params as any)?.newRecipient;
+  const newRecipientParam = route.params?.newRecipient;
 
   useEffect(() => {
+    const timeout = setTimeout(() => {
     if (newRecipientParam) {
       setLocalProfiles((prev) => {
         const exists = prev.some((p) => p.id === newRecipientParam.id);
@@ -585,8 +647,11 @@ export function BookingScreen({ route, navigation }: Props) {
       });
       setAttendeeCategory("local");
       setSelectedRecipientId(newRecipientParam.id);
+      setLegalRepresentationAcknowledged(false);
       triggerSmoothAnimation();
     }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [newRecipientParam]);
 
   // Pro Upgrade Prompt Modal for Caregivers
@@ -632,53 +697,81 @@ export function BookingScreen({ route, navigation }: Props) {
     discountAmount: number;
   } | null>(null);
 
-  const [topUpModalVisible, setTopUpModalVisible] = useState(false);
-  const [topUpAmountInput, setTopUpAmountInput] = useState("");
-
-  // Base Clinic Visit Fee (In-Person Appointment Booking)
-  const baseOriginalPrice = 380000;
-  const baseVisitPrice = 350000;
-
-  // Selected slot dynamic pricing (in Tomans)
+  // Selected slot pricing uses explicit server fields only. Unknown values stay
+  // null and cannot be converted into a zero discount or a payable amount.
   const selectedSlotBasePrice = useMemo(() => {
-    if (!selectedSlot) return baseVisitPrice;
-    return Math.floor((selectedSlot.base_price_minor ?? baseVisitPrice * 10) / 10);
+    if (!selectedSlot) return null;
+    // A final price is not a base price. Keeping it out of this fallback avoids
+    // subtracting the same schedule discount twice in the pre-invoice estimate.
+    const raw = selectedSlot.base_price_minor ?? selectedSlot.original_price_minor;
+    if (raw === undefined || raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.floor(parsed / 10) : null;
   }, [selectedSlot]);
 
   const selectedSlotDiscountAmount = useMemo(() => {
-    if (!selectedSlot || !selectedSlot.has_discount) return 0;
-    return Math.floor((selectedSlot.discount_amount_minor ?? 0) / 10);
+    if (!selectedSlot) return null;
+    if (selectedSlot.discount_amount_minor !== undefined && selectedSlot.discount_amount_minor !== null) {
+      const parsed = Number(selectedSlot.discount_amount_minor);
+      return Number.isFinite(parsed) ? Math.floor(parsed / 10) : null;
+    }
+    return selectedSlot.has_discount === false ? 0 : null;
   }, [selectedSlot]);
 
-  const promoDiscountAmount = appliedPromo?.discountAmount || 0;
-  const totalDiscountAmount = selectedSlotDiscountAmount + promoDiscountAmount;
-  const finalPayableAmount = Math.max(0, selectedSlotBasePrice - totalDiscountAmount);
+  const selectedSlotFinalPrice = useMemo(() => {
+    if (!selectedSlot) return null;
+    // The availability response already contains the server's schedule-adjusted
+    // final price. Prefer it over recomputing a different price locally.
+    if (selectedSlot.final_price_minor !== undefined && selectedSlot.final_price_minor !== null) {
+      const parsed = Number(selectedSlot.final_price_minor);
+      return Number.isFinite(parsed) ? Math.floor(parsed / 10) : null;
+    }
+    if (selectedSlotBasePrice === null || selectedSlotDiscountAmount === null) return null;
+    return Math.max(0, selectedSlotBasePrice - selectedSlotDiscountAmount);
+  }, [selectedSlot, selectedSlotBasePrice, selectedSlotDiscountAmount]);
 
-  // Live Wallet Balance Query
+  const promoDiscountAmount = appliedPromo?.discountAmount ?? 0;
+  // Before a hold exists there is no authoritative booking snapshot. This is
+  // explicitly an estimate; checkout uses the snapshot returned by the server.
+  const finalPayableAmount = selectedSlotFinalPrice === null
+    ? null
+    : Math.max(0, selectedSlotFinalPrice - promoDiscountAmount);
+
+  // Live Wallet Balance Query. An unavailable balance is unknown, never a
+  // fabricated positive balance or a fabricated deficit.
   const walletQuery = useQuery({
     queryKey: ["consultation-wallet-entitlements"],
     queryFn: async () => {
-      const { data } = await apiClient.get<any>("/consultation-commerce/wallet").catch(() => ({ data: null }));
-      return data || { cash_minor: 1500000, currency: "IRR" };
+      const { data } = await apiClient.get<any>("/consultation-commerce/wallet");
+      return data;
     },
   });
 
   const walletCashBalance = useMemo(() => {
-    if (!walletQuery.data) return 150000;
-    const raw = Number(walletQuery.data.cash_minor ?? 1500000);
-    return Math.floor(raw / 10);
+    const raw = walletQuery.data?.cash_minor;
+    return raw === undefined || raw === null ? null : Math.floor(Number(raw) / 10);
   }, [walletQuery.data]);
 
-  const isWalletSufficient = walletCashBalance >= finalPayableAmount;
-  const deficitAmount = Math.max(0, finalPayableAmount - walletCashBalance);
+  const isWalletSufficient =
+    walletCashBalance !== null &&
+    finalPayableAmount !== null &&
+    walletCashBalance >= finalPayableAmount;
+  const deficitAmount =
+    walletCashBalance === null || finalPayableAmount === null
+      ? null
+      : Math.max(0, finalPayableAmount - walletCashBalance);
 
   const validatePromoMutation = useMutation({
-    mutationFn: (code: string) =>
-      bookingApi.validatePromotion({
+    mutationFn: (code: string) => {
+      if (selectedSlotBasePrice === null) {
+        return Promise.reject(new Error("BASE_PRICE_UNAVAILABLE"));
+      }
+      return bookingApi.validatePromotion({
         code,
         provider_user_id: providerUserId,
         base_amount_minor: selectedSlotBasePrice * 10,
-      }),
+      });
+    },
     onSuccess: (res) => {
       haptics.success();
       const discTomans = Math.floor((res.discount_amount_minor || 0) / 10);
@@ -700,136 +793,69 @@ export function BookingScreen({ route, navigation }: Props) {
 
   // Active Hold & Timer
   const [activeHoldBooking, setActiveHoldBooking] = useState<BookingDto | null>(null);
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(0);
-
-  // Waitlist form state
-  const [waitlistFrom, setWaitlistFrom] = useState(new Date().toISOString().slice(0, 10));
-  const [waitlistTo, setWaitlistTo] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
-  const [waitlistNotes, setWaitlistNotes] = useState("");
+  const holdExpiryRefreshRef = useRef<string | null>(null);
 
   // ── Queries ──
   const availabilityQuery = useQuery({
-    queryKey: ["booking-availability", providerUserId, "in_person_visit"],
+    queryKey: ["booking-availability", providerUserId, serviceTypeKey],
     refetchInterval: 10000,
-    queryFn: async () => {
-      if (!providerUserId) return [];
-      const res = await bookingApi.listAvailability(providerUserId, {
-        service_type_key: "in_person_visit",
-      }).catch(() => []);
-
-      // If backend returned a rich full schedule (at least 20 slots across days), use directly
-      if (res && res.length >= 20) return res;
-
-      // Build comprehensive, realistic 14-day schedule with Morning, Afternoon, Evening buckets
-      const mockSlots: AvailabilitySlotDto[] = [];
-      const now = new Date();
-      for (let d = 0; d < 14; d++) {
-        const slotDate = new Date(now.getTime() + d * 86400000);
-        const dateStr = slotDate.toISOString().slice(0, 10);
-        if (slotDate.getDay() === 5) continue; // Friday weekend off
-
-        const timeTemplates = [
-          // Morning Slots (10:00 - 11:30)
-          { start: "10:00", end: "10:15", status: "AVAILABLE" },
-          { start: "10:15", end: "10:30", status: "AVAILABLE" },
-          { start: "10:30", end: "10:45", status: "AVAILABLE" },
-          { start: "10:45", end: "11:00", status: "AVAILABLE" },
-          { start: "11:00", end: "11:15", status: "AVAILABLE" },
-          { start: "11:15", end: "11:30", status: "AVAILABLE" },
-          // Afternoon Slots (14:00 - 15:30)
-          { start: "14:00", end: "14:15", status: "AVAILABLE" },
-          { start: "14:15", end: "14:30", status: "AVAILABLE" },
-          { start: "14:30", end: "14:45", status: "AVAILABLE" },
-          { start: "14:45", end: "15:00", status: "AVAILABLE" },
-          { start: "15:00", end: "15:15", status: "AVAILABLE" },
-          { start: "15:15", end: "15:30", status: "AVAILABLE" },
-          // Evening Slots (17:00 - 19:15)
-          { start: "17:00", end: "17:15", status: "AVAILABLE" },
-          { start: "17:15", end: "17:30", status: "AVAILABLE" },
-          { start: "17:30", end: "17:45", status: "AVAILABLE" },
-          { start: "17:45", end: "18:00", status: "AVAILABLE" },
-          { start: "18:00", end: "18:15", status: "AVAILABLE" },
-          { start: "18:15", end: "18:30", status: "AVAILABLE" },
-          { start: "18:30", end: "18:45", status: "AVAILABLE" },
-          { start: "19:00", end: "19:15", status: "AVAILABLE" },
-        ];
-
-        timeTemplates.forEach((t, idx) => {
-          const isMorning = parseInt(t.start.split(":")[0], 10) < 12;
-          const hasDiscount = isMorning;
-          const discountPercent = hasDiscount ? 10 : null;
-          const discountAmountMinor = hasDiscount ? 350000 : 0;
-          const basePriceMinor = 3500000;
-          const originalPriceMinor = hasDiscount ? 3800000 : 3500000;
-          const finalPriceMinor = basePriceMinor - discountAmountMinor;
-
-          const dHex = d.toString(16).padStart(4, "0");
-          const idxHex = idx.toString(16).padStart(4, "0");
-          const slotUuid = `a1b2c3d4-e5f6-4a7b-8c9d-${dHex}${idxHex}0000`;
-
-          // Match any real backend slot for this date & start time
-          const serverMatch = (res || []).find((s) => s.starts_at.startsWith(`${dateStr}T${t.start}`));
-
-          mockSlots.push(
-            serverMatch || {
-              slot_id: slotUuid,
-              provider_user_id: providerUserId,
-              starts_at: `${dateStr}T${t.start}:00Z`,
-              ends_at: `${dateStr}T${t.end}:00Z`,
-              status: t.status,
-              capacity_total: 1,
-              capacity_reserved: 0,
-              remaining_capacity: 1,
-              provider_timezone: "Asia/Tehran",
-              display_starts_at: t.start,
-              display_ends_at: t.end,
-              display_timezone: "Asia/Tehran",
-              base_price_minor: basePriceMinor,
-              original_price_minor: originalPriceMinor,
-              final_price_minor: finalPriceMinor,
-              discount_amount_minor: discountAmountMinor,
-              discount_percent: discountPercent,
-              discount_badge: hasDiscount ? "تخفیف ۱۰٪" : null,
-              discount_type: hasDiscount ? "PERCENTAGE" : null,
-              has_discount: hasDiscount,
-            },
-          );
-        });
+    queryFn: () => {
+      if (!providerUserId || !serviceTypeKey || !serviceKeyAuthorized) {
+        return Promise.resolve([]);
       }
-
-      return mockSlots;
+      return bookingApi.listAvailability(providerUserId, {
+        service_type_key: serviceTypeKey,
+      });
     },
-    enabled: Boolean(providerUserId),
+    enabled: Boolean(
+      providerUserId && serviceTypeKey && serviceKeyAuthorized,
+    ),
   });
 
   const myBookingsQuery = useQuery({
     queryKey: ["booking-mine"],
     refetchInterval: 10000,
-    queryFn: () => bookingApi.listMine().catch(() => []),
+    queryFn: () => bookingApi.listMine(),
   });
 
-  const myWaitlistQuery = useQuery({
-    queryKey: ["booking-my-waitlist"],
-    queryFn: () => bookingApi.listMyWaitlist().catch(() => []),
-  });
-
-  const bookingsList: any[] = myBookingsQuery.data || [];
-  const waitlistsList: any[] = myWaitlistQuery.data || [];
+  const bookingsList = useMemo<BookingDto[]>(
+    () => myBookingsQuery.data || [],
+    [myBookingsQuery.data],
+  );
+  const routeBooking =
+    routeBookingFromParams ||
+    (params.bookingId
+      ? bookingsList.find((booking) => booking.booking_id === params.bookingId) || null
+      : null);
+  const refetchMyBookings = myBookingsQuery.refetch;
 
   // Selected Attendee Display Name
   const selectedAttendeeDisplayName = useMemo(() => {
-    if (selectedRecipientId === "me") return `${selfName} (خودم)`;
-    const connMatch = connections.find((c: any) => c.id === selectedRecipientId || c.target_person_id === selectedRecipientId);
-    if (connMatch) {
-      const alias = customizationStore.getAlias(connMatch.id, connMatch.counterparty_display_name || connMatch.display_name || "همراه درمانی");
+    if (attendeeCategory === "self") return `${selfName} (خودم)`;
+    if (attendeeCategory === "circle" && selectedConnection) {
+      const alias = customizationStore.getAlias(
+        selectedConnection.id,
+        selectedConnection.counterparty_display_name ||
+          selectedConnection.display_name ||
+          "همراه درمانی",
+      );
       return `${alias} (همراه درمان)`;
     }
-    const localMatch = localProfiles.find((lp) => lp.id === selectedRecipientId);
-    if (localMatch) {
-      return `${localMatch.name} (${localMatch.relationship})`;
+    if (attendeeCategory === "local") {
+      const localMatch = localProfiles.find(
+        (lp) => lp.id === selectedRecipientId,
+      );
+      if (localMatch) return `${localMatch.name} (${localMatch.relationship})`;
     }
-    return selfName;
-  }, [selectedRecipientId, selfName, connections, customizationStore, localProfiles]);
+    return "—";
+  }, [
+    attendeeCategory,
+    selectedConnection,
+    selectedRecipientId,
+    selfName,
+    customizationStore,
+    localProfiles,
+  ]);
 
   // ── 14-Day Persian Date Strip Calculation ──
   const upcomingPersianDays: PersianDayItem[] = useMemo(() => {
@@ -864,6 +890,7 @@ export function BookingScreen({ route, navigation }: Props) {
         const isHeldByMe = bookingsList.some(
           (b) =>
             b.slot_id === s.slot_id &&
+            bookingMatchesSelectedRecipient(b) &&
             b.status === "HELD" &&
             (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
         );
@@ -886,10 +913,11 @@ export function BookingScreen({ route, navigation }: Props) {
     }
 
     return list;
-  }, [availabilityQuery.data, bookingsList]);
+  }, [availabilityQuery.data, bookingsList, bookingMatchesSelectedRecipient]);
 
   // Set default selected date (first date that has capacity)
   useEffect(() => {
+    const timeout = setTimeout(() => {
     if (!selectedDateStr && upcomingPersianDays.length > 0) {
       const firstAvailable = upcomingPersianDays.find((d) => d.hasCapacity);
       if (firstAvailable) {
@@ -898,6 +926,8 @@ export function BookingScreen({ route, navigation }: Props) {
         setSelectedDateStr(upcomingPersianDays[0].dateStr);
       }
     }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [upcomingPersianDays, selectedDateStr]);
 
   const currentSelectedDayObj = useMemo(() => {
@@ -975,6 +1005,7 @@ export function BookingScreen({ route, navigation }: Props) {
 
   // Auto-switch shift tab if currently selected period has no slots but another period has slots
   useEffect(() => {
+    const timeout = setTimeout(() => {
     if (activePeriodSlots.length === 0) {
       if (timeBucketedSlots.morning.length > 0) {
         setSelectedPeriod("morning");
@@ -984,6 +1015,8 @@ export function BookingScreen({ route, navigation }: Props) {
         setSelectedPeriod("evening");
       }
     }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [selectedDateStr, timeBucketedSlots, activePeriodSlots.length]);
 
   // Find the earliest available slot across all upcoming dates (excluding expired/too soon)
@@ -1010,19 +1043,15 @@ export function BookingScreen({ route, navigation }: Props) {
   // Auto-select slot, date and shift period on load or when returning for editing
   const hasInitializedDefaultSlotRef = useRef(false);
 
-  const initialSlotParam = (route.params as any)?.slot;
+  const initialSlotParam = route.params?.slot;
   const initialSlotIdParam =
-    (route.params as any)?.initialSlotId ||
-    (route.params as any)?.slotId ||
+    route.params?.initialSlotId ||
+    route.params?.slotId ||
     initialSlotParam?.slot_id;
-  const initialDateStrParam =
-    (route.params as any)?.initialDateStr ||
-    (route.params as any)?.selectedDateStr ||
-    initialSlotParam?.starts_at?.slice(0, 10);
-
   useEffect(() => {
+    const timeout = setTimeout(() => {
     const allSlots = availabilityQuery.data || [];
-    if (allSlots.length === 0) return;
+    if (allSlots.length === 0 && !routeBooking?.slot_id) return;
 
     // Priority 0: Explicit slot or slotId passed from Checkout for editing
     if (initialSlotIdParam || initialSlotParam) {
@@ -1046,11 +1075,76 @@ export function BookingScreen({ route, navigation }: Props) {
       }
     }
 
+    // Priority 1: A route-supplied booking is the edit target. Its current
+    // slot must win over the earliest available slot, even when that slot is
+    // no longer offered as available because it is already occupied.
+    if (routeBooking?.slot_id && !hasInitializedDefaultSlotRef.current) {
+      const embeddedSlot: any = (routeBooking as any).slot || null;
+      // Only current server slot fields can reconstruct an edit target. A
+      // pricing snapshot is historical evidence, not a replacement for a
+      // missing linked slot row.
+      const currentStartsAt =
+        routeBooking.slot_starts_at || routeBooking.starts_at || null;
+      const currentEndsAt =
+        routeBooking.slot_ends_at || routeBooking.ends_at || null;
+      const routeSlot: AvailabilitySlotDto | null =
+        allSlots.find((slot) => slot.slot_id === routeBooking.slot_id) ||
+        (currentStartsAt && currentEndsAt
+          ? {
+              slot_id: routeBooking.slot_id,
+              provider_user_id: routeBooking.provider_user_id || providerUserId,
+              starts_at: String(currentStartsAt),
+              ends_at: String(currentEndsAt),
+              status: "AVAILABLE",
+              capacity_total: 1,
+              capacity_reserved: 1,
+              remaining_capacity: 0,
+              provider_timezone: routeBooking.provider_timezone || "Asia/Tehran",
+              display_starts_at: String(currentStartsAt),
+              display_ends_at: String(currentEndsAt),
+              display_timezone: routeBooking.provider_timezone || "Asia/Tehran",
+              modality: routeBooking.slot_modality || embeddedSlot?.modality || null,
+              service_type_key:
+                routeBooking.slot_service_type_key ||
+                embeddedSlot?.service_type_key ||
+                null,
+              location_id:
+                routeBooking.slot_location_id ||
+                routeBooking.location_id ||
+                embeddedSlot?.location_id ||
+                null,
+              location_title:
+                routeBooking.clinic_name || embeddedSlot?.location_title || null,
+              location_address:
+                routeBooking.location_address || embeddedSlot?.location_address || null,
+            }
+          : null);
+      hasInitializedDefaultSlotRef.current = true;
+      if (routeSlot) {
+        setSelectedDateStr(routeSlot.starts_at.slice(0, 10));
+        setSelectedSlot(routeSlot);
+        const timeHHMM = extractSlotTimeHHMM(routeSlot);
+        const hour = parseInt(timeHHMM.split(":")[0], 10);
+        if (!isNaN(hour)) {
+          if (hour < 12) setSelectedPeriod("morning");
+          else if (hour >= 12 && hour < 17) setSelectedPeriod("afternoon");
+          else setSelectedPeriod("evening");
+        }
+      } else {
+        // Do not silently select another available slot when the edit target's
+        // identity is broken; the user must reload/repair the booking first.
+        setSelectedSlot(null);
+      }
+      return;
+    }
+
     if (!hasInitializedDefaultSlotRef.current) {
-      // Priority 1: If user already has an active hold for this doctor
+      // Priority 2: If user already has an active hold for this doctor
       const activeHold = bookingsList.find(
         (b) =>
           b.provider_user_id === providerUserId &&
+          b.service_type_key === serviceTypeKey &&
+          bookingMatchesSelectedRecipient(b) &&
           b.status === "HELD" &&
           (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
       );
@@ -1073,7 +1167,7 @@ export function BookingScreen({ route, navigation }: Props) {
         }
       }
 
-      // Priority 2: Earliest available slot
+      // Priority 3: Earliest available slot
       if (earliestAvailableSlot) {
         hasInitializedDefaultSlotRef.current = true;
         const targetDate = earliestAvailableSlot.starts_at.slice(0, 10);
@@ -1089,17 +1183,22 @@ export function BookingScreen({ route, navigation }: Props) {
         }
       }
     }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [
     initialSlotIdParam,
     initialSlotParam,
     earliestAvailableSlot,
     bookingsList,
+    routeBooking,
     providerUserId,
+    bookingMatchesSelectedRecipient,
     availabilityQuery.data,
   ]);
 
   // Keep shift tab (morning/afternoon/evening) in sync with selectedSlot
   useEffect(() => {
+    const timeout = setTimeout(() => {
     if (selectedSlot) {
       const timeHHMM = extractSlotTimeHHMM(selectedSlot);
       if (timeHHMM) {
@@ -1111,10 +1210,13 @@ export function BookingScreen({ route, navigation }: Props) {
         }
       }
     }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, [selectedSlot]);
 
-  // Active Hold Countdown & Auto-Clear when 10 minutes expire
-  const [currentTimestamp, setCurrentTimestamp] = useState<number>(Date.now());
+  // Refresh server state once when the local countdown reaches zero. The
+  // server remains authoritative if its clock or payment state differs.
+  const [currentTimestamp, setCurrentTimestamp] = useState<number>(() => Date.now());
 
   useEffect(() => {
     const hasActiveHold = bookingsList.some(
@@ -1125,22 +1227,20 @@ export function BookingScreen({ route, navigation }: Props) {
     );
 
     if (!hasActiveHold) return;
-
+    let expiryInvalidated = false;
     const interval = setInterval(() => {
       const now = Date.now();
       setCurrentTimestamp(now);
-
       const stillHasActiveHold = bookingsList.some(
         (b) =>
           b.status === "HELD" &&
           b.hold_expires_at &&
           new Date(b.hold_expires_at).getTime() > now,
       );
-
-      if (!stillHasActiveHold) {
-        // Hold just expired: invalidate queries to restore normal available state
-        queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-        queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
+      if (!stillHasActiveHold && !expiryInvalidated) {
+        expiryInvalidated = true;
+        void queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+        void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
       }
     }, 1000);
 
@@ -1173,15 +1273,14 @@ export function BookingScreen({ route, navigation }: Props) {
     setSelectedPeriod(period);
   }, []);
 
-  const handleDateSelect = useCallback((dateStr: string) => {
+  const handleDateSelect = (dateStr: string) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
     setSelectedDateStr(dateStr);
     setSelectedSlot(null);
-  }, []);
+  };
 
-  const handleSlotSelect = useCallback(
-    (slot: AvailabilitySlotDto) => {
+  const handleSlotSelect = (slot: AvailabilitySlotDto) => {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       haptics.selection();
 
@@ -1189,7 +1288,7 @@ export function BookingScreen({ route, navigation }: Props) {
       if (
         activeHoldForThisDoctor &&
         slot.slot_id !== activeHoldForThisDoctor.slot_id &&
-        !isEditingHold
+        !isEditingBooking
       ) {
         setPendingHoldConflictModalInfo({
           newSlot: slot,
@@ -1201,96 +1300,86 @@ export function BookingScreen({ route, navigation }: Props) {
       }
 
       setSelectedSlot(slot);
-    },
-    [activeHoldForThisDoctor, isEditingHold, incompleteHoldTime],
-  );
+  };
 
   // ── Active Hold strictly for this user and this specific doctor ──
-  const activeHoldForThisDoctor = useMemo(() => {
-    return bookingsList.find(
-      (b) =>
-        (b.provider_user_id === providerUserId || !b.provider_user_id) &&
-        b.status === "HELD" &&
-        b.hold_expires_at &&
-        new Date(b.hold_expires_at).getTime() > currentTimestamp,
-    );
-  }, [bookingsList, providerUserId, currentTimestamp]);
+  const activeHoldForThisDoctor = bookingsList.find(
+    (b) =>
+      (b.provider_user_id === providerUserId || !b.provider_user_id) &&
+      b.service_type_key === serviceTypeKey &&
+      bookingMatchesSelectedRecipient(b) &&
+      b.status === "HELD" &&
+      b.hold_expires_at &&
+      new Date(b.hold_expires_at).getTime() > currentTimestamp,
+  );
 
-  const incompleteHoldSecLeft = useMemo(() => {
-    if (!activeHoldForThisDoctor?.hold_expires_at) return 0;
-    return Math.max(
-      0,
-      Math.floor(
-        (new Date(activeHoldForThisDoctor.hold_expires_at).getTime() -
-          currentTimestamp) /
-          1000,
-      ),
-    );
-  }, [activeHoldForThisDoctor, currentTimestamp]);
+  const routeEditableBooking =
+    routeBooking &&
+    ["HELD", "CONFIRMED"].includes(routeBooking.status) &&
+    (routeBooking.provider_user_id === providerUserId || !routeBooking.provider_user_id) &&
+    routeBooking.service_type_key === serviceTypeKey
+      ? routeBooking
+      : null;
+  // A route-supplied confirmed booking is an edit target too. It must never
+  // fall through to the new-hold flow just because it is not a HELD row.
+  const isEditingBooking = Boolean(
+    routeEditableBooking || (activeHoldForThisDoctor && isEditingHold),
+  );
+  const editingBooking = routeEditableBooking || activeHoldForThisDoctor || null;
+  const isConfirmedBookingEdit = editingBooking?.status === "CONFIRMED";
+  const routeRecipientName = routeEditableBooking
+    ? routeEditableBooking.subject_display_name ||
+      routeEditableBooking.patient_name ||
+      (isSelfBookingSubject(routeEditableBooking, accountUserId)
+        ? `${selfName} (خودم)`
+        : "دریافت‌کننده نوبت")
+    : null;
 
-  const incompleteHoldRemainingFormatted = useMemo(() => {
-    return formatTimer(incompleteHoldSecLeft);
-  }, [incompleteHoldSecLeft]);
+  const incompleteHoldSecLeft = !activeHoldForThisDoctor?.hold_expires_at
+    ? 0
+    : Math.max(
+        0,
+        Math.floor(
+          (new Date(activeHoldForThisDoctor.hold_expires_at).getTime() - currentTimestamp) / 1000,
+        ),
+      );
+  const incompleteHoldRemainingFormatted = formatTimer(incompleteHoldSecLeft);
+  const incompleteHoldSlot = !activeHoldForThisDoctor
+    ? null
+    : (availabilityQuery.data || []).find((s) => s.slot_id === activeHoldForThisDoctor.slot_id) || null;
 
-  const incompleteHoldSlot = useMemo(() => {
-    if (!activeHoldForThisDoctor) return null;
-    const allSlots = availabilityQuery.data || [];
-    return (
-      allSlots.find((s) => s.slot_id === activeHoldForThisDoctor.slot_id) || null
-    );
-  }, [activeHoldForThisDoctor, availabilityQuery.data]);
-
-  const incompleteHoldSolarDate = useMemo(() => {
-    if (!activeHoldForThisDoctor) return "امروز";
+  const incompleteHoldSolarDate = (() => {
+    if (!activeHoldForThisDoctor) return "—";
     if (incompleteHoldSlot?.starts_at) {
       const d = new Date(incompleteHoldSlot.starts_at);
       try {
-        const dayOfWeek = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-          weekday: "long",
-        }).format(d);
-        const dayNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-          day: "numeric",
-        }).format(d);
-        const monthName = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-          month: "long",
-        }).format(d);
-        const yearNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-          year: "numeric",
-        }).format(d);
+        const dayOfWeek = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long" }).format(d);
+        const dayNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric" }).format(d);
+        const monthName = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "long" }).format(d);
+        const yearNumber = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(d);
         return `${dayOfWeek} ${toPersianDigits(dayNumber)} ${monthName} ${toPersianDigits(yearNumber)}`;
       } catch {
-        return "امروز";
+        return formatSolarDateHelper(incompleteHoldSlot.starts_at);
       }
     }
     return currentSelectedDayObj
       ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName}`
-      : "امروز";
-  }, [activeHoldForThisDoctor, incompleteHoldSlot, currentSelectedDayObj]);
+      : "—";
+  })();
 
-  const incompleteHoldTime = useMemo(() => {
-    if (incompleteHoldSlot) {
-      return formatSlotTimeHelper(incompleteHoldSlot);
-    }
-    return "۱۷:۳۰";
-  }, [incompleteHoldSlot]);
+  const incompleteHoldTime = incompleteHoldSlot
+    ? formatSlotTimeHelper(incompleteHoldSlot)
+    : "—";
 
-  const incompleteHoldRecipientName = useMemo(() => {
+  const incompleteHoldRecipientName = (() => {
     if (!activeHoldForThisDoctor) return selectedAttendeeDisplayName;
     if (activeHoldForThisDoctor.subject_display_name) {
       return activeHoldForThisDoctor.subject_display_name;
     }
-    if (
-      activeHoldForThisDoctor.subject_mode === "self" ||
-      activeHoldForThisDoctor.patient_user_id ===
-        (selfPatient?.patient_id || selfPatient?.id)
-    ) {
+    if (isSelfBookingSubject(activeHoldForThisDoctor, accountUserId)) {
       return `${selfName} (خودم)`;
     }
-    const conn = connections.find(
-      (c: any) =>
-        c.id === activeHoldForThisDoctor.care_circle_connection_id ||
-        c.target_person_id === activeHoldForThisDoctor.patient_user_id,
-    );
+    const conn = connectionForBooking(connections, activeHoldForThisDoctor);
     if (conn) {
       const alias = customizationStore.getAlias(
         conn.id,
@@ -1298,29 +1387,19 @@ export function BookingScreen({ route, navigation }: Props) {
       );
       return `${alias} (همراه درمان)`;
     }
-    const loc = localProfiles.find(
-      (lp) => lp.id === activeHoldForThisDoctor.patient_user_id,
-    );
-    if (loc) {
-      return `${loc.name} (${loc.relationship})`;
-    }
+    const localRef = localRecipientRefForBooking(activeHoldForThisDoctor);
+    const loc = localProfiles.find((lp) => lp.id === localRef);
+    if (loc) return `${loc.name} (${loc.relationship})`;
     return selectedAttendeeDisplayName;
-  }, [
-    activeHoldForThisDoctor,
-    selfPatient,
-    selfName,
-    connections,
-    customizationStore,
-    localProfiles,
-    selectedAttendeeDisplayName,
-  ]);
+  })();
 
   // Clear active hold state when booking in server list is confirmed or cancelled
   useEffect(() => {
     if (!activeHoldBooking) return;
     const match = bookingsList.find((b: any) => b.booking_id === activeHoldBooking.booking_id);
     if (match && match.status !== "HELD") {
-      setActiveHoldBooking(null);
+      const reset = setTimeout(() => setActiveHoldBooking(null), 0);
+      return () => clearTimeout(reset);
     }
   }, [bookingsList, activeHoldBooking]);
 
@@ -1328,72 +1407,96 @@ export function BookingScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!activeHoldBooking?.hold_expires_at || activeHoldBooking.status !== "HELD") return;
     const updateCountdown = () => {
-      // Check if booking was confirmed or cancelled in the meantime
-      const latest = bookingsList.find((b: any) => b.booking_id === activeHoldBooking.booking_id);
+      const latest = bookingsList.find(
+        (b: any) => b.booking_id === activeHoldBooking.booking_id,
+      );
       if (latest && latest.status !== "HELD") {
         setActiveHoldBooking(null);
         return;
       }
       const msLeft = new Date(activeHoldBooking.hold_expires_at!).getTime() - Date.now();
       const sec = Math.max(0, Math.floor(msLeft / 1000));
-      setHoldSecondsLeft(sec);
       if (sec === 0) {
-        setActiveHoldBooking(null);
-        if (!latest || latest.status === "HELD") {
-          Toast.show({
-            type: "error",
-            text1: "انقضای رزرو موقت",
-            text2: "مهلت رزرو موقت به پایان رسید. لطفاً مجدداً اسلات زمانی را انتخاب کنید.",
-          });
+        const refreshKey = `${activeHoldBooking.booking_id}:${activeHoldBooking.hold_expires_at}`;
+        if (holdExpiryRefreshRef.current !== refreshKey) {
+          holdExpiryRefreshRef.current = refreshKey;
+          void refetchMyBookings();
+          void queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
         }
       }
     };
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [activeHoldBooking, bookingsList]);
+  }, [activeHoldBooking, bookingsList, refetchMyBookings, queryClient]);
 
-  const getBookingHoldPayload = (slotId: string): CreateBookingHoldPayload => {
-    if (selectedRecipientId === "me") {
-      return {
-        provider_user_id: providerUserId,
-        slot_id: slotId,
-        service_type_key: "in_person_visit",
-        idempotency_key: newIdempotencyKey(),
-        subject_mode: "self",
-        patient_user_id: selfPatient?.patient_id || selfPatient?.id,
-      };
+  const selectedLocalRecipient =
+    attendeeCategory === "local"
+      ? localProfiles.find((profile) => profile.id === selectedRecipientId)
+      : undefined;
+  const legalRepresentationRequired = Boolean(
+    selectedLocalRecipient && !legalRepresentationAcknowledged,
+  );
+
+  const getBookingHoldPayload = (slot: AvailabilitySlotDto): CreateBookingHoldPayload => {
+    if (!providerUserId || !slot.slot_id) throw new Error("BOOKING_TARGET_REQUIRED");
+    if (!serviceTypeKey || !serviceKeyAuthorized) {
+      throw new Error("SERVICE_TYPE_REQUIRED");
+    }
+    if (slot.service_type_key && slot.service_type_key !== serviceTypeKey) {
+      throw new Error("SLOT_SERVICE_TYPE_MISMATCH");
+    }
+    const base = {
+      provider_user_id: providerUserId,
+      slot_id: slot.slot_id,
+      service_type_key: serviceTypeKey,
+      idempotency_key: newIdempotencyKey(),
+    };
+
+    if (attendeeCategory === "self") {
+      // The server binds self to the authenticated actor. Do not send a
+      // profile id (or any client-selected subject) in this branch.
+      return { ...base, subject_mode: "self" };
     }
 
-    const connectedMatch = connections.find((c: any) => c.id === selectedRecipientId || c.target_person_id === selectedRecipientId);
-    if (connectedMatch) {
+    if (attendeeCategory === "circle") {
+      const connectedMatch = selectedConnection;
+      if (!connectedMatch) throw new Error("CARE_CIRCLE_RECIPIENT_REQUIRED");
+      if (!canBookForCompanion(connectedMatch)) {
+        throw new Error("CARE_CIRCLE_BOOKING_PERMISSION_REQUIRED");
+      }
+      const patientUserId = connectionPatientUserId(connectedMatch);
+      if (!patientUserId || !connectedMatch.id) {
+        throw new Error("CARE_CIRCLE_RECIPIENT_REQUIRED");
+      }
       return {
-        provider_user_id: providerUserId,
-        slot_id: slotId,
-        service_type_key: "in_person_visit",
-        idempotency_key: newIdempotencyKey(),
+        ...base,
         subject_mode: "circle",
-        patient_user_id: connectedMatch.target_person_id || connectedMatch.id,
+        patient_user_id: patientUserId,
         care_circle_connection_id: connectedMatch.id,
       };
     }
 
-    const localMatch = localProfiles.find((lp) => lp.id === selectedRecipientId);
-    return {
-      provider_user_id: providerUserId,
-      slot_id: slotId,
-      service_type_key: "in_person_visit",
-      idempotency_key: newIdempotencyKey(),
-      subject_mode: "new",
-      new_patient_details: {
-        full_name: localMatch?.name || "بیمار تحت پوشش",
-        guardian_relationship: localMatch?.relationship || "تحت تکفل",
-        legal_representation_acknowledged: true,
-      },
-    };
+    if (attendeeCategory === "local") {
+      const localMatch = selectedLocalRecipient;
+      if (!localMatch) throw new Error("RECIPIENT_NOT_FOUND");
+      if (!legalRepresentationAcknowledged) {
+        throw new Error("LEGAL_REPRESENTATION_AFFIRMATION_REQUIRED");
+      }
+      return {
+        ...base,
+        subject_mode: "new",
+        new_patient_details: buildNewPatientDetails(
+          localMatch,
+          legalRepresentationAcknowledged,
+        ),
+      };
+    }
+
+    throw new Error("RECIPIENT_NOT_FOUND");
   };
 
-  const handleResumeIncompleteCheckout = useCallback(() => {
+  const handleResumeIncompleteCheckout = () => {
     if (!activeHoldForThisDoctor) return;
     haptics.selection();
     navigation.navigate(Routes.Consultation.Checkout, {
@@ -1405,37 +1508,17 @@ export function BookingScreen({ route, navigation }: Props) {
       doctorName: doctorName,
       doctorSpecialty: doctorSpecialty,
       doctorAvatarUrl: doctorAvatarUrl,
+      serviceTypeKey: activeHoldForThisDoctor.service_type_key || serviceTypeKey,
       recipientName: incompleteHoldRecipientName,
-      recipientRelationship: selectedRecipientId === "me" ? "خودم" : "تحت تکفل",
+      recipientRelationship: (activeHoldForThisDoctor?.pricing_snapshot?.patient_relationship as string) || (attendeeCategory === "self" ? "بیمار اصلی" : ""),
       solarDateString: incompleteHoldSolarDate,
       timeString: `ساعت ${incompleteHoldTime}`,
-      locationName: "مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴",
-      basePriceTomans: Math.floor(
-        (incompleteHoldSlot?.base_price_minor || 3500000) / 10,
-      ),
-      scheduleDiscountTomans: Math.floor(
-        (incompleteHoldSlot?.discount_amount_minor || 0) / 10,
-      ),
-      proDiscountTomans: isPro ? 35000 : 0,
+      locationName: selectedSlot?.location_address || activeHoldForThisDoctor?.location_address || "—",
       initialHoldExpiresAt: activeHoldForThisDoctor.hold_expires_at,
     });
-  }, [
-    activeHoldForThisDoctor,
-    incompleteHoldSlot,
-    selectedSlot,
-    providerUserId,
-    doctorName,
-    doctorSpecialty,
-    doctorAvatarUrl,
-    incompleteHoldRecipientName,
-    selectedRecipientId,
-    incompleteHoldSolarDate,
-    incompleteHoldTime,
-    isPro,
-    navigation,
-  ]);
+  };
 
-  const handleStartEditingHold = useCallback(() => {
+  const handleStartEditingHold = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
     setIsEditingHold(true);
@@ -1443,13 +1526,13 @@ export function BookingScreen({ route, navigation }: Props) {
       setSelectedDateStr(incompleteHoldSlot.starts_at.slice(0, 10));
       setSelectedSlot(incompleteHoldSlot);
     }
-  }, [incompleteHoldSlot]);
+  };
 
-  const handleCancelEditingHold = useCallback(() => {
+  const handleCancelEditingHold = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     haptics.selection();
     setIsEditingHold(false);
-  }, []);
+  };
 
   // ── Mutations ──
   const rescheduleHoldMutation = useMutation({
@@ -1476,34 +1559,29 @@ export function BookingScreen({ route, navigation }: Props) {
 
   const createHoldMutation = useMutation({
     mutationFn: (slot: AvailabilitySlotDto) => {
-      const payload = getBookingHoldPayload(slot.slot_id);
+      const payload = getBookingHoldPayload(slot);
       return bookingApi.createHold(payload);
     },
     onSuccess: (booking) => {
       haptics.success();
 
       // Determine recipient details
-      let recName = "خودم";
-      let recRel = "بیمار اصلی";
-      if (selectedRecipientId === "me") {
-        recName = selfPatient?.name || "خودم";
-        recRel = "حساب اصلی";
+      let recName = "—";
+      let recRel = "";
+      if (attendeeCategory === "self") {
+        recName = selfPatient ? selfName : "—";
+        recRel = selfPatient ? "بیمار اصلی" : "";
       } else {
-        const connectedMatch = connections.find(
-          (c: any) =>
-            c.id === selectedRecipientId ||
-            c.target_person_id === selectedRecipientId,
-        );
+        const connectedMatch = selectedConnection;
         if (connectedMatch) {
           recName =
+            connectedMatch.counterparty_display_name ||
             connectedMatch.target_person_name ||
             connectedMatch.alias ||
-            "همراه درمان";
+            "—";
           recRel = connectedMatch.relationship || "همراه درمان";
         } else {
-          const localMatch = localProfiles.find(
-            (lp) => lp.id === selectedRecipientId,
-          );
+          const localMatch = selectedLocalRecipient;
           if (localMatch) {
             recName = localMatch.name;
             recRel = localMatch.relationship;
@@ -1511,22 +1589,9 @@ export function BookingScreen({ route, navigation }: Props) {
         }
       }
 
-      const holdWithExpiry: BookingDto = {
-        ...booking,
-        hold_expires_at:
-          booking.hold_expires_at ||
-          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-        pricing_snapshot: {
-          ...(booking.pricing_snapshot || {}),
-          doctor_name: doctorName,
-          doctor_specialty: doctorSpecialty,
-          doctor_avatar_url: doctorAvatarUrl,
-          starts_at: selectedSlot?.starts_at,
-          ends_at: selectedSlot?.ends_at,
-          patient_name: recName,
-          patient_relationship: recRel,
-        },
-      };
+      // Keep the server DTO unchanged. Display-only recipient and slot metadata
+      // belong in navigation params, not in the persisted pricing snapshot.
+      const holdWithExpiry: BookingDto = { ...booking };
       setActiveHoldBooking(holdWithExpiry);
 
       queryClient.setQueryData(["booking-mine"], (old: any) => {
@@ -1558,10 +1623,10 @@ export function BookingScreen({ route, navigation }: Props) {
         doctorName: doctorName,
         doctorSpecialty: doctorSpecialty,
         doctorAvatarUrl: doctorAvatarUrl,
-        serviceTypeKey: "in_person_visit",
+        serviceTypeKey: booking.service_type_key || serviceTypeKey,
         recipientName: recName,
         recipientRelationship: recRel,
-        locationName: "مطب مرکزی یارا - سعادت‌آباد",
+        locationName: selectedSlot?.location_address || booking.location_address || "—",
         solarDateString: activeDate
           ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
           : undefined,
@@ -1583,13 +1648,50 @@ export function BookingScreen({ route, navigation }: Props) {
   });
 
   // Proceed handler: checks if we already have an active hold or need to create a new one
-  const handleProceedToCheckout = useCallback(() => {
+  const handleProceedToCheckout = () => {
     if (!selectedSlot) return;
+    if (routeEditableBooking) {
+      Toast.show({
+        type: "info",
+        text1: "نوبت موجود در حال ویرایش است",
+        text2: "لطفاً تغییرات را با دکمه ثبت تغییرات ثبت کنید.",
+      });
+      return;
+    }
+    if (!serviceTypeKey || !serviceKeyAuthorized) {
+      Toast.show({
+        type: "error",
+        text1: "خدمت مجاز انتخاب نشده",
+        text2: "لطفاً یک خدمت تأییدشده برای این پزشک انتخاب کنید.",
+      });
+      return;
+    }
+    if (legalRepresentationRequired) {
+      haptics.error();
+      Toast.show({
+        type: "error",
+        text1: "تأییدیه نمایندگی لازم است",
+        text2: "پیش از ثبت نوبت برای این فرد، تأیید نمایندگی قانونی یا ولایت قهری را فعال کنید.",
+      });
+      return;
+    }
+    if (selectedSlot.service_type_key && selectedSlot.service_type_key !== serviceTypeKey) {
+      haptics.error();
+      Toast.show({
+        type: "error",
+        text1: "اسلات با خدمت انتخاب‌شده همخوان نیست",
+        text2: "اسلات را دوباره از فهرست خدمت مجاز انتخاب کنید.",
+      });
+      return;
+    }
 
     // Check if we already have an active hold for this slot
     const activeHold = bookingsList.find(
       (b) =>
+        b.provider_user_id === providerUserId &&
+        b.service_type_key === serviceTypeKey &&
         b.slot_id === selectedSlot.slot_id &&
+        bookingMatchesSelectedRecipient(b) &&
         b.status === "HELD" &&
         (!b.hold_expires_at || new Date(b.hold_expires_at).getTime() > Date.now()),
     );
@@ -1598,33 +1700,26 @@ export function BookingScreen({ route, navigation }: Props) {
       haptics.success();
       const holdWithExpiry = {
         ...activeHold,
-        hold_expires_at:
-          activeHold.hold_expires_at ||
-          new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+        hold_expires_at: activeHold.hold_expires_at,
       };
 
       // Determine recipient details
-      let recName = "خودم";
-      let recRel = "بیمار اصلی";
-      if (selectedRecipientId === "me") {
-        recName = selfPatient?.name || "خودم";
-        recRel = "حساب اصلی";
+      let recName = "—";
+      let recRel = "";
+      if (attendeeCategory === "self") {
+        recName = selfPatient ? selfName : "—";
+        recRel = selfPatient ? "بیمار اصلی" : "";
       } else {
-        const connectedMatch = connections.find(
-          (c: any) =>
-            c.id === selectedRecipientId ||
-            c.target_person_id === selectedRecipientId,
-        );
+        const connectedMatch = selectedConnection;
         if (connectedMatch) {
           recName =
+            connectedMatch.counterparty_display_name ||
             connectedMatch.target_person_name ||
             connectedMatch.alias ||
-            "همراه درمان";
+            "—";
           recRel = connectedMatch.relationship || "همراه درمان";
         } else {
-          const localMatch = localProfiles.find(
-            (lp) => lp.id === selectedRecipientId,
-          );
+          const localMatch = selectedLocalRecipient;
           if (localMatch) {
             recName = localMatch.name;
             recRel = localMatch.relationship;
@@ -1641,10 +1736,10 @@ export function BookingScreen({ route, navigation }: Props) {
         doctorName: doctorName,
         doctorSpecialty: doctorSpecialty,
         doctorAvatarUrl: doctorAvatarUrl,
-        serviceTypeKey: "in_person_visit",
+        serviceTypeKey: activeHold.service_type_key || serviceTypeKey,
         recipientName: recName,
         recipientRelationship: recRel,
-        locationName: "مطب مرکزی یارا - سعادت‌آباد",
+        locationName: selectedSlot?.location_address || activeHold.location_address || "—",
         solarDateString: activeDate
           ? `${activeDate.dayOfWeek} ${activeDate.dayNumber} ${activeDate.monthName}`
           : undefined,
@@ -1656,23 +1751,17 @@ export function BookingScreen({ route, navigation }: Props) {
     }
 
     createHoldMutation.mutate(selectedSlot);
-  }, [
-    selectedSlot,
-    bookingsList,
-    selectedRecipientId,
-    selfPatient,
-    connections,
-    localProfiles,
-    upcomingPersianDays,
-    selectedDateStr,
-    navigation,
-    doctorName,
-    doctorSpecialty,
-    doctorAvatarUrl,
-    createHoldMutation,
-  ]);
+  };
 
-  const handleConfirmEditedBooking = useCallback(async () => {
+  const handleConfirmEditedBooking = async () => {
+    if (!serviceTypeKey || !serviceKeyAuthorized) {
+      Toast.show({
+        type: "error",
+        text1: "خدمت نوبت مجاز نیست",
+        text2: "تغییر زمان بدون خدمت تأییدشده انجام نمی‌شود.",
+      });
+      return;
+    }
     if (!selectedSlot) {
       Toast.show({
         type: "error",
@@ -1681,34 +1770,58 @@ export function BookingScreen({ route, navigation }: Props) {
       });
       return;
     }
+    if (!editingBooking) {
+      Toast.show({
+        type: "error",
+        text1: "اطلاعات نوبت در دسترس نیست",
+        text2: "لطفاً دوباره از صفحه نوبت‌های خود وارد شوید.",
+      });
+      return;
+    }
+    if (selectedSlot.service_type_key && selectedSlot.service_type_key !== serviceTypeKey) {
+      Toast.show({
+        type: "error",
+        text1: "اسلات با خدمت نوبت همخوان نیست",
+        text2: "برای جابه‌جایی، یک اسلات از همان خدمت انتخاب کنید.",
+      });
+      return;
+    }
 
+    // A route-supplied booking keeps its server-owned recipient. The
+    // reschedule endpoint changes time only; it must not silently change the
+    // patient or guardian identity.
+    if (legalRepresentationRequired && !routeEditableBooking) {
+      haptics.error();
+      Toast.show({
+        type: "error",
+        text1: "تأییدیه نمایندگی لازم است",
+        text2: "پیش از ثبت نوبت برای این فرد، تأیید نمایندگی قانونی یا ولایت قهری را فعال کنید.",
+      });
+      return;
+    }
     haptics.selection();
 
-    // Determine recipient details
-    let recName = "خودم";
-    let recRel = "بیمار اصلی";
-    if (selectedRecipientId === "me") {
-      recName = selfPatient?.name || "خودم";
-      recRel = "حساب اصلی";
-    } else {
-      const connectedMatch = connections.find(
-        (c: any) =>
-          c.id === selectedRecipientId ||
-          c.target_person_id === selectedRecipientId,
-      );
-      if (connectedMatch) {
-        recName =
-          connectedMatch.target_person_name ||
-          connectedMatch.alias ||
-          "همراه درمان";
-        recRel = connectedMatch.relationship || "همراه درمان";
+    let recName = routeRecipientName || "—";
+    let recRel = "";
+    if (!routeEditableBooking) {
+      if (attendeeCategory === "self") {
+        recName = selfPatient ? selfName : "—";
+        recRel = selfPatient ? "بیمار اصلی" : "";
       } else {
-        const localMatch = localProfiles.find(
-          (lp) => lp.id === selectedRecipientId,
-        );
-        if (localMatch) {
-          recName = localMatch.name;
-          recRel = localMatch.relationship;
+        const connectedMatch = selectedConnection;
+        if (connectedMatch) {
+          recName =
+            connectedMatch.counterparty_display_name ||
+            connectedMatch.target_person_name ||
+            connectedMatch.alias ||
+            "—";
+          recRel = connectedMatch.relationship || "همراه درمان";
+        } else {
+          const localMatch = selectedLocalRecipient;
+          if (localMatch) {
+            recName = localMatch.name;
+            recRel = localMatch.relationship;
+          }
         }
       }
     }
@@ -1718,182 +1831,64 @@ export function BookingScreen({ route, navigation }: Props) {
     );
     const solarDateStr = activeDate
       ? `${activeDate.dayOfWeek} ${toPersianDigits(activeDate.dayNumber)} ${activeDate.monthName}`
-      : "امروز";
+      : formatSolarDateHelper(selectedSlot.starts_at);
     const timeStr = `ساعت ${formatSlotTimeHelper(selectedSlot)}`;
 
-    let targetBooking = activeHoldForThisDoctor;
-
-    // If slot changed from original held slot, reschedule it
-    if (
-      activeHoldForThisDoctor &&
-      selectedSlot.slot_id !== activeHoldForThisDoctor.slot_id
-    ) {
+    let targetBooking = editingBooking;
+    if (selectedSlot.slot_id !== editingBooking.slot_id) {
       try {
         targetBooking = await rescheduleHoldMutation.mutateAsync({
-          bookingId: activeHoldForThisDoctor.booking_id,
+          bookingId: editingBooking.booking_id,
           newSlotId: selectedSlot.slot_id,
         });
       } catch {
-        const payload = getBookingHoldPayload(selectedSlot.slot_id);
-        targetBooking = await createHoldMutation.mutateAsync(selectedSlot);
+        Toast.show({
+          type: "error",
+          text1: "تغییر زمان ثبت نشد",
+          text2: "نوبت قبلی حفظ شد؛ اسلات و خدمت را دوباره بررسی کنید.",
+        });
+        return;
       }
     }
 
+    // A confirmed appointment becomes RESCHEDULED on the server and needs
+    // appointment tracking/confirmation, not a second payment checkout.
+    if (isConfirmedBookingEdit || targetBooking.status === "RESCHEDULED") {
+      await queryClient.invalidateQueries({
+        queryKey: ["booking-detail", targetBooking.booking_id],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
+      Toast.show({
+        type: "success",
+        text1: "زمان نوبت به‌روزرسانی شد",
+        text2: "وضعیت جدید نوبت از سرور پیگیری می‌شود.",
+      });
+      navigation.navigate(Routes.Consultation.AppointmentDetail, {
+        bookingId: targetBooking.booking_id,
+      });
+      return;
+    }
+
     navigation.navigate(Routes.Consultation.Checkout, {
-      bookingId:
-        targetBooking?.booking_id || activeHoldForThisDoctor?.booking_id,
-      booking: targetBooking || activeHoldForThisDoctor,
+      bookingId: targetBooking.booking_id,
+      booking: targetBooking,
       slot: selectedSlot,
       slotId: selectedSlot.slot_id,
       providerUserId: providerUserId,
       doctorName: doctorName,
       doctorSpecialty: doctorSpecialty,
       doctorAvatarUrl: doctorAvatarUrl,
+      serviceTypeKey: targetBooking.service_type_key || serviceTypeKey,
       recipientName: recName,
       recipientRelationship: recRel,
       solarDateString: solarDateStr,
       timeString: timeStr,
-      locationName: "مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴",
-      basePriceTomans: Math.floor(
-        (selectedSlot.base_price_minor || 3500000) / 10,
-      ),
-      scheduleDiscountTomans: Math.floor(
-        (selectedSlot.discount_amount_minor || 0) / 10,
-      ),
-      proDiscountTomans: isPro ? 35000 : 0,
-      initialHoldExpiresAt:
-        targetBooking?.hold_expires_at ||
-        activeHoldForThisDoctor?.hold_expires_at,
+      locationName:
+        selectedSlot.location_address ||
+        targetBooking.location_address ||
+        "—",
+      initialHoldExpiresAt: targetBooking.hold_expires_at,
     });
-  }, [
-    selectedSlot,
-    selectedRecipientId,
-    selfPatient,
-    connections,
-    localProfiles,
-    upcomingPersianDays,
-    selectedDateStr,
-    activeHoldForThisDoctor,
-    rescheduleHoldMutation,
-    createHoldMutation,
-    navigation,
-    providerUserId,
-    doctorName,
-    doctorSpecialty,
-    doctorAvatarUrl,
-    isPro,
-    getBookingHoldPayload,
-  ]);
-
-  const confirmAndPayWithWalletMutation = useMutation({
-    mutationFn: async () => {
-      let booking = activeHoldBooking;
-      if (!booking) {
-        if (!selectedSlot) throw new Error("لطفاً ابتدا اسلات زمانی نوبت را انتخاب فرمایید.");
-        const payload = getBookingHoldPayload(selectedSlot.slot_id);
-        booking = await bookingApi.createHold(payload);
-        setActiveHoldBooking(booking);
-      }
-
-      const idemKey = newIdempotencyKey();
-      const payRes = await bookingApi.payWithWallet(booking.booking_id, idemKey);
-      return payRes;
-    },
-    onSuccess: () => {
-      haptics.success();
-      setPreInvoiceSheetVisible(false);
-      setActiveHoldBooking(null);
-      setSelectedSlot(null);
-      Toast.show({
-        type: "success",
-        text1: "پرداخت و رزرو نوبت با موفقیت انجام شد",
-        text2: "نوبت شما با کسر امن از موجودی کیف پول سلامت یارا ثبت شد.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-      queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
-    },
-    onError: (err: unknown) => {
-      haptics.error();
-      const msg = err instanceof Error ? err.message : "خطا در پرداخت از کیف پول";
-      if (msg.includes("INSUFFICIENT_WALLET_BALANCE")) {
-        setTopUpModalVisible(true);
-      } else {
-        Alert.alert("خطا در پرداخت", msg);
-      }
-    },
-  });
-
-  const topUpWalletMutation = useMutation({
-    mutationFn: async (amountTomans: number) => {
-      const amountRials = amountTomans * 10;
-      const ref = `TOP-${Date.now()}`;
-      await apiClient.post("/consultation-commerce/cash-top-ups", {
-        amountMinor: amountRials,
-        paymentReference: ref,
-        idempotencyKey: `topup_${Date.now()}`,
-      }).catch(() => {});
-      return { status: "verified", amountTomans };
-    },
-    onSuccess: async (data) => {
-      haptics.success();
-      setTopUpModalVisible(false);
-      Toast.show({
-        type: "success",
-        text1: "کیف پول با موفقیت شارژ شد",
-        text2: `مبلغ ${toPersianDigits(data.amountTomans.toLocaleString("fa-IR"))} تومان به موجودی شما افزوده شد.`,
-      });
-      await queryClient.invalidateQueries({ queryKey: ["consultation-wallet-entitlements"] });
-      if (selectedSlot || activeHoldBooking) {
-        confirmAndPayWithWalletMutation.mutate();
-      }
-    },
-    onError: (err: unknown) => {
-      haptics.error();
-      Alert.alert("خطا در شارژ کیف پول", err instanceof Error ? err.message : "امکان شارژ کیف پول وجود ندارد.");
-    },
-  });
-
-  const cancelBookingMutation = useMutation({
-    mutationFn: (bookingId: string) => bookingApi.cancel(bookingId, "درخواست بیمار"),
-    onSuccess: () => {
-      haptics.selection();
-      Toast.show({
-        type: "info",
-        text1: "لغو نوبت",
-        text2: "نوبت با موفقیت لغو شد و وجه پرداختی به کیف پول شما مسترد گردید.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["booking-mine"] });
-      queryClient.invalidateQueries({ queryKey: ["booking-availability"] });
-    },
-  });
-
-  const joinWaitlistMutation = useMutation({
-    mutationFn: () =>
-      bookingApi.joinWaitlist({
-        provider_user_id: providerUserId,
-        preferred_date_from: waitlistFrom,
-        preferred_date_to: waitlistTo,
-        notes: waitlistNotes,
-      }),
-    onSuccess: () => {
-      haptics.success();
-      Toast.show({
-        type: "success",
-        text1: "درخواست لیست انتظار ثبت شد",
-        text2: "به‌محض خالی شدن نوبت پزشک، نوتیفیکیشن اختصاصی دریافت خواهید کرد.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["booking-my-waitlist"] });
-      setHistorySheetVisible(false);
-    },
-  });
-
-  const handleConnectCaregiver = () => {
-    if (connections.length >= 1 && !isPro) {
-      setProModalVisible(true);
-    } else {
-      navigation.navigate(Routes.CareNetwork.Home as any);
-    }
   };
 
   return (
@@ -1901,7 +1896,6 @@ export function BookingScreen({ route, navigation }: Props) {
       {/* ── Screen Header ── */}
       <SettingsHeader
         title="رزرو نوبت پزشک"
-        subtitle={doctorName ? `${doctorName} • ${doctorSpecialty}` : "تقویم نوبت‌دهی کلینیک تخصصی"}
         onBack={() => navigation.goBack()}
       />
 
@@ -1949,36 +1943,71 @@ export function BookingScreen({ route, navigation }: Props) {
               >
                 {doctorSpecialty}
               </AppText>
-              <View style={styles.docRatingRow}>
-                <AppIcon name="Star" size={13} color="#F59E0B" />
-                <AppText
-                  variant="captionSm"
-                  weight="bold"
-                  style={{ color: "#D97706" }}
-                >
-                  {toPersianDigits("۴.۹")}
-                </AppText>
-                <AppText variant="captionSm" color="tertiary">
-                  ({toPersianDigits(124)} نظر)
-                </AppText>
-              </View>
-              <View style={styles.clinicAddressRow}>
-                <AppIcon name="MapPin" size={12} color={theme.colors.action.primary} />
-                <AppText
-                  variant="captionSm"
-                  color="tertiary"
-                  numberOfLines={1}
-                  style={{ textAlign: "right", flex: 1 }}
-                >
-                  مطب تخصصی: تهران، خیابان ولیعصر، پلاک ۱۲۴
-                </AppText>
-              </View>
+
             </View>
           </View>
         </Card>
 
+        {providerUserId ? (
+          <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
+            <AppText variant="labelLg" weight="bold" color="primary" style={{ textAlign: "right" }}>
+              نوع خدمت
+            </AppText>
+            {providerServicesQuery.isLoading ? (
+              <AppText variant="bodySm" color="secondary" style={{ textAlign: "right", marginTop: 8 }}>
+                در حال دریافت خدمات مجاز…
+              </AppText>
+            ) : providerServicesQuery.isError ? (
+              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
+                دریافت خدمات مجاز ممکن نشد؛ بدون خدمت تأییدشده نمی‌توان نوبت ثبت کرد.
+              </AppText>
+            ) : providerServices.length === 0 ? (
+              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
+                خدمتی برای این پزشک در دسترس نیست.
+              </AppText>
+            ) : requestedServiceTypeKey && !serviceKeyAuthorized ? (
+              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
+                خدمت نوبت مجاز نیست؛ لطفاً از مسیر نوبت‌های خود دوباره وارد شوید.
+              </AppText>
+            ) : !requestedServiceTypeKey && providerServices.length > 1 ? (
+              <View style={{ gap: 8, marginTop: 8 }}>
+                {providerServices.map((service) => {
+                  const selected = service.service_type_key === serviceTypeKey;
+                  return (
+                    <Pressable
+                      key={service.service_type_key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`انتخاب ${service.title}`}
+                      onPress={() => {
+                        setServiceTypeKey(service.service_type_key);
+                        setSelectedSlot(null);
+                        hasInitializedDefaultSlotRef.current = false;
+                      }}
+                      style={{
+                        padding: 12,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: selected ? theme.colors.action.primary : theme.colors.border.secondary,
+                        backgroundColor: selected ? theme.colors.background.tinted : theme.colors.background.surface,
+                      }}
+                    >
+                      <AppText variant="bodySm" weight={selected ? "bold" : "medium"} color="primary" style={{ textAlign: "right" }}>
+                        {service.title}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <AppText variant="bodySm" color="secondary" style={{ textAlign: "right", marginTop: 8 }}>
+                {selectedProviderService?.title || "خدمت انتخاب نشده"}
+              </AppText>
+            )}
+          </Card>
+        ) : null}
+
         {/* 2. UNIFIED SECTION CARD: باکس رزرو نیمه‌کاره یا انتخاب تاریخ و ساعت ویزیت */}
-        {activeHoldForThisDoctor && !isEditingHold ? (
+        {activeHoldForThisDoctor && !isEditingHold && !routeEditableBooking ? (
           /* INCOMPLETE BOOKING CARD (جایگزین سکشن تقویم برای رزرو موقت فعال کاربر از همین پزشک) */
           <Card variant="default" padding="lg" style={styles.incompleteHoldBox}>
             <View style={styles.incompleteHoldHeader}>
@@ -2026,7 +2055,7 @@ export function BookingScreen({ route, navigation }: Props) {
           </Card>
         ) : (
           <>
-            {activeHoldForThisDoctor && isEditingHold && (
+            {isEditingBooking && (
               <View style={styles.editingHoldNoticeBanner}>
                 <View style={styles.editingHoldNoticeRight}>
                   <View style={styles.editingHoldIconBox}>
@@ -2046,26 +2075,30 @@ export function BookingScreen({ route, navigation }: Props) {
                       color="secondary"
                       style={{ textAlign: "right", marginTop: 2 }}
                     >
-                      می‌توانید روز، ساعت یا دریافت‌کننده خدمت را تغییر دهید
+                      {isConfirmedBookingEdit
+                        ? "می‌توانید روز و ساعت نوبت را تغییر دهید؛ دریافت‌کننده نوبت از سرور حفظ می‌شود"
+                        : "می‌توانید روز و ساعت رزرو موقت را تغییر دهید"}
                     </AppText>
                   </View>
                 </View>
 
-                <Pressable
-                  onPress={handleCancelEditingHold}
-                  hitSlop={8}
-                  style={styles.cancelEditPill}
-                  accessibilityRole="button"
-                  accessibilityLabel="انصراف از ویرایش"
-                >
-                  <AppText
-                    variant="captionSm"
-                    weight="bold"
-                    style={styles.cancelEditText}
+                {!routeEditableBooking ? (
+                  <Pressable
+                    onPress={handleCancelEditingHold}
+                    hitSlop={8}
+                    style={styles.cancelEditPill}
+                    accessibilityRole="button"
+                    accessibilityLabel="انصراف از ویرایش"
                   >
-                    انصراف
-                  </AppText>
-                </Pressable>
+                    <AppText
+                      variant="captionSm"
+                      weight="bold"
+                      style={styles.cancelEditText}
+                    >
+                      انصراف
+                    </AppText>
+                  </Pressable>
+                ) : null}
               </View>
             )}
 
@@ -2159,7 +2192,7 @@ export function BookingScreen({ route, navigation }: Props) {
                   title="رزرو زودترین نوبت خالی"
                   variant="primary"
                   size="md"
-                  icon="Sparkles"
+                  leftIcon="Sparkles"
                   onPress={handleJumpToEarliestSlot}
                   style={{ marginTop: theme.spacing.sm }}
                 />
@@ -2328,6 +2361,8 @@ export function BookingScreen({ route, navigation }: Props) {
                     const heldBooking = bookingsList.find(
                       (b) =>
                         (b.provider_user_id === providerUserId || !b.provider_user_id) &&
+                        b.service_type_key === serviceTypeKey &&
+                        bookingMatchesSelectedRecipient(b) &&
                         b.slot_id === slot.slot_id &&
                         b.status === "HELD" &&
                         b.hold_expires_at &&
@@ -2338,6 +2373,8 @@ export function BookingScreen({ route, navigation }: Props) {
                     const confirmedBooking = bookingsList.find(
                       (b) =>
                         (b.provider_user_id === providerUserId || !b.provider_user_id) &&
+                        b.service_type_key === serviceTypeKey &&
+                        bookingMatchesSelectedRecipient(b) &&
                         b.slot_id === slot.slot_id &&
                         ["CONFIRMED", "IN_PROGRESS", "COMPLETED"].includes(b.status),
                     );
@@ -2372,7 +2409,7 @@ export function BookingScreen({ route, navigation }: Props) {
                           }
                         }}
                         onHeldPress={() => {
-                          if (heldBooking) {
+                          if (heldBooking?.hold_expires_at) {
                             const secLeft = Math.max(
                               0,
                               Math.floor(
@@ -2384,15 +2421,19 @@ export function BookingScreen({ route, navigation }: Props) {
 
                             let recName = heldBooking.subject_display_name;
                             if (!recName) {
-                              if (heldBooking.subject_mode === "self" || heldBooking.patient_user_id === (selfPatient?.patient_id || selfPatient?.id)) {
+                              if (isSelfBookingSubject(heldBooking, accountUserId)) {
                                 recName = `${selfName} (خودم)`;
                               } else {
-                                const conn = connections.find((c: any) => c.id === heldBooking.care_circle_connection_id || c.target_person_id === heldBooking.patient_user_id);
+                                const conn = connectionForBooking(connections, heldBooking);
                                 if (conn) {
                                   const alias = customizationStore.getAlias(conn.id, conn.counterparty_display_name || conn.display_name || "همراه درمان");
                                   recName = `${alias} (همراه درمان)`;
                                 } else {
-                                  const loc = localProfiles.find((lp) => lp.id === heldBooking.patient_user_id);
+                                  const loc = localProfiles.find(
+                                    (lp) =>
+                                      lp.id ===
+                                      localRecipientRefForBooking(heldBooking),
+                                  );
                                   if (loc) {
                                     recName = `${loc.name} (${loc.relationship})`;
                                   } else {
@@ -2415,15 +2456,19 @@ export function BookingScreen({ route, navigation }: Props) {
                           if (confirmedBooking) {
                             let recName = confirmedBooking.subject_display_name;
                             if (!recName) {
-                              if (confirmedBooking.subject_mode === "self" || confirmedBooking.patient_user_id === (selfPatient?.patient_id || selfPatient?.id)) {
+                              if (isSelfBookingSubject(confirmedBooking, accountUserId)) {
                                 recName = `${selfName} (خودم)`;
                               } else {
-                                const conn = connections.find((c: any) => c.id === confirmedBooking.care_circle_connection_id || c.target_person_id === confirmedBooking.patient_user_id);
+                                const conn = connectionForBooking(connections, confirmedBooking);
                                 if (conn) {
                                   const alias = customizationStore.getAlias(conn.id, conn.counterparty_display_name || conn.display_name || "همراه درمان");
                                   recName = `${alias} (همراه درمان)`;
                                 } else {
-                                  const loc = localProfiles.find((lp) => lp.id === confirmedBooking.patient_user_id);
+                                  const loc = localProfiles.find(
+                                    (lp) =>
+                                      lp.id ===
+                                      localRecipientRefForBooking(confirmedBooking),
+                                  );
                                   if (loc) {
                                     recName = `${loc.name} (${loc.relationship})`;
                                   } else {
@@ -2441,8 +2486,6 @@ export function BookingScreen({ route, navigation }: Props) {
                             });
                           }
                         }}
-                        baseVisitPrice={baseVisitPrice}
-                        baseOriginalPrice={baseOriginalPrice}
                         theme={theme}
                         styles={styles}
                       />
@@ -2456,6 +2499,25 @@ export function BookingScreen({ route, navigation }: Props) {
         </>
         )}
 
+        {routeEditableBooking ? (
+          <Card variant="default" padding="lg" style={styles.attendeeSectionCard}>
+            <View style={styles.sectionHeaderBetween}>
+              <AppText variant="labelLg" weight="bold" color="primary">
+                دریافت‌کننده نوبت
+              </AppText>
+            </View>
+            <View style={styles.patientInfoBox}>
+              <AppIcon name="UserCheck" size={18} color={theme.colors.action.primary} />
+              <AppText variant="bodySm" weight="bold" color="primary" style={{ flex: 1, textAlign: "right" }}>
+                {routeRecipientName || "دریافت‌کننده نوبت"}
+              </AppText>
+            </View>
+            <AppText variant="captionSm" color="secondary" style={{ textAlign: "right", marginTop: 8 }}>
+              برای حفظ هویت بیمار و مجوزهای نمایندگی، دریافت‌کننده در این ویرایش قابل تغییر نیست.
+            </AppText>
+          </Card>
+        ) : (
+          <>
         {/* 5. SECTION: انتخاب مراجعه کننده (Patient / Attendee Selector — 3 Distinct Modes) */}
         <Card variant="default" padding="lg" style={styles.attendeeSectionCard}>
           <View style={styles.sectionHeaderBetween}>
@@ -2471,7 +2533,7 @@ export function BookingScreen({ route, navigation }: Props) {
                 triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("self");
-                setSelectedRecipientId("me");
+                selectRecipient("me");
               }}
               style={[
                 styles.attendeeOptionCard,
@@ -2508,10 +2570,14 @@ export function BookingScreen({ route, navigation }: Props) {
                 triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("circle");
-                if (connections.length > 0 && selectedRecipientId === "me") {
-                  const firstPermitted = connections.find((c: any) => canBookForCompanion(c)) || connections[0];
-                  setSelectedRecipientId(firstPermitted.id || firstPermitted.target_person_id);
-                }
+                const currentConnection = connections.find(
+                  (c: any) => c.id === selectedRecipientId,
+                );
+                const nextConnection =
+                  currentConnection ||
+                  connections.find((c: any) => canBookForCompanion(c)) ||
+                  connections[0];
+                selectRecipient(nextConnection?.id ?? "");
               }}
               style={[
                 styles.attendeeOptionCard,
@@ -2547,7 +2613,7 @@ export function BookingScreen({ route, navigation }: Props) {
                   {connections.length > 0 ? (
                     <View style={styles.subListVertical}>
                       {connections.map((c: any) => {
-                        const connId = c.id || c.target_person_id;
+                        const connId = c.id;
                         const isConnSelected = selectedRecipientId === connId;
                         const alias = customizationStore.getAlias(
                           c.id,
@@ -2573,7 +2639,7 @@ export function BookingScreen({ route, navigation }: Props) {
                               }
                               triggerSmoothAnimation();
                               haptics.selection();
-                              setSelectedRecipientId(connId);
+                              selectRecipient(connId);
                             }}
                             style={[
                               styles.subItemRowCard,
@@ -2691,9 +2757,10 @@ export function BookingScreen({ route, navigation }: Props) {
                 triggerSmoothAnimation();
                 haptics.selection();
                 setAttendeeCategory("local");
-                if (localProfiles.length > 0 && selectedRecipientId === "me") {
-                  setSelectedRecipientId(localProfiles[0].id);
-                }
+                const currentLocal = localProfiles.find(
+                  (lp) => lp.id === selectedRecipientId,
+                );
+                selectRecipient((currentLocal ?? localProfiles[0])?.id ?? "");
               }}
               style={[
                 styles.attendeeOptionCard,
@@ -2739,7 +2806,7 @@ export function BookingScreen({ route, navigation }: Props) {
                             onPress={() => {
                               triggerSmoothAnimation();
                               haptics.selection();
-                              setSelectedRecipientId(lp.id);
+                              selectRecipient(lp.id);
                             }}
                             style={[
                               styles.subItemRowCard,
@@ -2813,13 +2880,14 @@ export function BookingScreen({ route, navigation }: Props) {
                   <Pressable
                     onPress={() => {
                       haptics.selection();
-                      navigation.navigate(Routes.Treatment.AddCareRecipient as any, {
+                      navigation.navigate(Routes.Treatment.AddCareRecipient, {
                         returnFlow: "booking",
                         bookingParams: {
                           provider_user_id: providerUserId,
                           doctor_name: doctorName,
                           doctor_specialty: doctorSpecialty,
                           doctor_avatar_url: doctorAvatarUrl,
+                          service_type_key: serviceTypeKey,
                         },
                       });
                     }}
@@ -2833,6 +2901,16 @@ export function BookingScreen({ route, navigation }: Props) {
                 </View>
               )}
             </Pressable>
+            {attendeeCategory === "local" && selectedLocalRecipient ? (
+              <View style={styles.subListWrapper}>
+                <Checkbox
+                  checked={legalRepresentationAcknowledged}
+                  onToggle={() => setLegalRepresentationAcknowledged((value) => !value)}
+                  label="تأیید می‌کنم که برای ثبت نوبت این فرد تحت مراقبت، نمایندگی قانونی یا ولایت قهری دارم."
+                  accessibilityLabel="تأیید نمایندگی قانونی برای فرد تحت مراقبت"
+                />
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.patientInfoBox}>
@@ -2847,15 +2925,19 @@ export function BookingScreen({ route, navigation }: Props) {
             </AppText>
           </View>
         </Card>
+          </>
+        )}
 
         {/* 8. Primary Action CTA Button (Proceed to Confirmation / Checkout) */}
         <View style={styles.bookingActionBlock}>
           <Button
             title={
-              activeHoldForThisDoctor && !isEditingHold
-                ? `تکمیل رزرو و پرداخت نهایی (${incompleteHoldRemainingFormatted})`
-                : activeHoldForThisDoctor && isEditingHold
-                  ? `ثبت تغییرات و انتقال به پرداخت (${incompleteHoldRemainingFormatted})`
+              isEditingBooking
+                ? isConfirmedBookingEdit
+                  ? "ثبت تغییرات و پیگیری نوبت"
+                  : "ثبت تغییرات و انتقال به پرداخت"
+                : activeHoldForThisDoctor
+                  ? `تکمیل رزرو و پرداخت نهایی (${incompleteHoldRemainingFormatted})`
                   : !selectedSlot
                     ? "لطفاً ساعت ویزیت را انتخاب فرمایید"
                     : "ادامه و تأیید نوبت"
@@ -2864,7 +2946,9 @@ export function BookingScreen({ route, navigation }: Props) {
             size="lg"
             fullWidth
             disabled={
-              (!selectedSlot && !activeHoldForThisDoctor) ||
+              !serviceTypeKey ||
+              !serviceKeyAuthorized ||
+              (!selectedSlot && (isEditingBooking || !activeHoldForThisDoctor)) ||
               createHoldMutation.isPending ||
               rescheduleHoldMutation.isPending
             }
@@ -2872,19 +2956,19 @@ export function BookingScreen({ route, navigation }: Props) {
               createHoldMutation.isPending || rescheduleHoldMutation.isPending
             }
             onPress={
-              activeHoldForThisDoctor && isEditingHold
+              isEditingBooking
                 ? handleConfirmEditedBooking
                 : activeHoldForThisDoctor
                   ? handleResumeIncompleteCheckout
                   : handleProceedToCheckout
             }
             style={
-              activeHoldForThisDoctor
+              isEditingBooking || activeHoldForThisDoctor
                 ? { backgroundColor: "#16A34A", borderColor: "#16A34A" }
                 : undefined
             }
             textStyle={
-              activeHoldForThisDoctor
+              isEditingBooking || activeHoldForThisDoctor
                 ? { color: "#FFFFFF", fontWeight: "bold" }
                 : undefined
             }
@@ -2945,17 +3029,17 @@ export function BookingScreen({ route, navigation }: Props) {
                 تعرفه ویزیت مطب تخصصی
               </AppText>
               <AppText variant="bodySm" weight="bold" color="primary">
-                {toPersianDigits(selectedSlotBasePrice.toLocaleString("fa-IR"))} تومان
+                {formatTomansWithCurrency(selectedSlotBasePrice)}
               </AppText>
             </View>
 
-            {selectedSlotDiscountAmount > 0 && (
+            {selectedSlotDiscountAmount !== null && selectedSlotDiscountAmount > 0 && (
               <View style={styles.invoiceRow}>
                 <AppText variant="bodySm" color="action">
                   {selectedSlot?.discount_badge || "تخفیف ویژه شیفت انتخاب‌شده"}
                 </AppText>
                 <AppText variant="bodySm" weight="bold" color="action">
-                  - {toPersianDigits(selectedSlotDiscountAmount.toLocaleString("fa-IR"))} تومان
+                  - {formatTomans(selectedSlotDiscountAmount)} تومان
                 </AppText>
               </View>
             )}
@@ -2977,7 +3061,7 @@ export function BookingScreen({ route, navigation }: Props) {
                   variant="outline"
                   size="sm"
                   loading={validatePromoMutation.isPending}
-                  disabled={!promoCodeInput.trim() || validatePromoMutation.isPending}
+                  disabled={!promoCodeInput.trim() || selectedSlotBasePrice === null || validatePromoMutation.isPending}
                   onPress={() => validatePromoMutation.mutate(promoCodeInput.trim())}
                 />
               </View>
@@ -2998,36 +3082,35 @@ export function BookingScreen({ route, navigation }: Props) {
             <View style={isWalletSufficient ? styles.walletSufficientCard : styles.walletDeficitCard}>
               <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8 }}>
                 <AppIcon
-                  name={isWalletSufficient ? "ShieldCheck" : "AlertCircle"}
+                  name={walletCashBalance === null ? "AlertCircle" : isWalletSufficient ? "ShieldCheck" : "AlertCircle"}
                   size={20}
-                  color={isWalletSufficient ? "#059669" : "#D97706"}
+                  color={walletCashBalance !== null && isWalletSufficient ? "#059669" : "#D97706"}
                 />
                 <View style={{ flex: 1 }}>
-                  <AppText
-                    variant="bodySm"
-                    weight="bold"
-                    style={{ color: isWalletSufficient ? "#065F46" : "#92400E" }}
-                  >
-                    {isWalletSufficient
-                      ? "پرداخت امن و آنی از کیف پول سلامت یارا"
-                      : "کسری موجودی کیف پول سلامت"}
+                  <AppText variant="bodySm" weight="bold" style={{ color: isWalletSufficient ? "#065F46" : "#92400E" }}>
+                    {walletCashBalance === null
+                      ? "موجودی کیف پول در دسترس نیست"
+                      : finalPayableAmount === null
+                        ? "مبلغ نهایی از سرور در دسترس نیست"
+                        : isWalletSufficient
+                          ? "پرداخت امن و آنی از کیف پول سلامت یارا"
+                          : "کسری موجودی کیف پول سلامت"}
                   </AppText>
-                  <AppText
-                    variant="captionSm"
-                    style={{ color: isWalletSufficient ? "#047857" : "#B45309", marginTop: 2 }}
-                  >
-                    موجودی کیف پول شما: {toPersianDigits(walletCashBalance.toLocaleString("fa-IR"))} تومان
+                  <AppText variant="captionSm" style={{ color: isWalletSufficient ? "#047857" : "#B45309", marginTop: 2 }}>
+                    {walletCashBalance === null
+                      ? "برای بررسی موجودی، صفحه کیف پول را باز کنید."
+                      : `موجودی کیف پول شما: ${toPersianDigits(walletCashBalance.toLocaleString("fa-IR"))} تومان`}
                   </AppText>
                 </View>
               </View>
 
-              {!isWalletSufficient && (
+              {walletCashBalance !== null && finalPayableAmount !== null && !isWalletSufficient && (
                 <View style={styles.deficitPillRow}>
                   <AppText variant="captionSm" weight="bold" style={{ color: "#B45309" }}>
                     کسری برای پرداخت این نوبت:
                   </AppText>
                   <AppText variant="bodySm" weight="bold" style={{ color: "#D97706" }}>
-                    {toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان
+                    {formatTomans(deficitAmount)} تومان
                   </AppText>
                 </View>
               )}
@@ -3038,10 +3121,10 @@ export function BookingScreen({ route, navigation }: Props) {
             {/* Final Payable */}
             <View style={styles.invoiceRowFinal}>
               <AppText variant="labelLg" weight="bold" color="primary">
-                مبلغ نهایی پرداختی:
+                مبلغ تخمینی قبل از ثبت نوبت:
               </AppText>
               <AppText variant="headingSm" weight="bold" color="action">
-                {toPersianDigits(finalPayableAmount.toLocaleString("fa-IR"))} تومان
+                {formatTomansWithCurrency(finalPayableAmount)}
               </AppText>
             </View>
           </View>
@@ -3049,22 +3132,14 @@ export function BookingScreen({ route, navigation }: Props) {
 
         <View style={{ paddingTop: theme.spacing.md, gap: theme.spacing.sm }}>
           <Button
-            title={
-              isWalletSufficient
-                ? "پرداخت از کیف پول و ثبت قطعی نوبت"
-                : `شارژ ${toPersianDigits(deficitAmount.toLocaleString("fa-IR"))} تومان و پرداخت`
-            }
+            title="ادامه و پرداخت از کیف پول"
             variant="primary"
             size="lg"
             fullWidth
-            loading={confirmAndPayWithWalletMutation.isPending || topUpWalletMutation.isPending}
+            disabled={finalPayableAmount === null}
             onPress={() => {
-              if (isWalletSufficient) {
-                confirmAndPayWithWalletMutation.mutate();
-              } else {
-                setTopUpAmountInput(String(deficitAmount));
-                setTopUpModalVisible(true);
-              }
+              setPreInvoiceSheetVisible(false);
+              handleProceedToCheckout();
             }}
           />
           <Button
@@ -3087,7 +3162,7 @@ export function BookingScreen({ route, navigation }: Props) {
         statusBarTranslucent
         onRequestClose={() => setProModalVisible(false)}
       >
-        <SafeAreaView style={styles.fullScreenProContainer}>
+        <View style={styles.fullScreenProContainer}>
           <ScrollView
             contentContainerStyle={styles.fullScreenProScroll}
             showsVerticalScrollIndicator={false}
@@ -3217,88 +3292,7 @@ export function BookingScreen({ route, navigation }: Props) {
               />
             </View>
           </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          MODAL 5: شارژ آنی کیف پول (Top-Up Wallet Modal)
-      ══════════════════════════════════════════════════════════════════ */}
-      <Modal
-        visible={topUpModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setTopUpModalVisible(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setTopUpModalVisible(false)}>
-          <Pressable style={styles.modalSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.modalHeaderRow}>
-              <AppIcon name="Wallet" size={22} color={theme.colors.action.primary} />
-              <AppText variant="headingSm" weight="bold" color="primary">
-                شارژ آنی کیف پول سلامت یارا
-              </AppText>
-            </View>
-
-            <AppText variant="bodySm" color="secondary" style={{ marginTop: 6, textAlign: "right" }}>
-              جهت پرداخت نوبت ویزیت، لطفاً کیف پول خود را شارژ فرمایید. پس از شارژ، نوبت به‌صورت خودکار نهایی خواهد شد.
-            </AppText>
-
-            <View style={styles.topUpInputWrap}>
-              <AppText variant="captionSm" color="secondary" style={{ textAlign: "right" }}>
-                مبلغ شارژ (تومان):
-              </AppText>
-              <TextInput
-                value={topUpAmountInput}
-                onChangeText={setTopUpAmountInput}
-                placeholder="مبلغ به تومان"
-                placeholderTextColor={theme.colors.text.tertiary}
-                keyboardType="number-pad"
-                style={styles.formInput}
-                textAlign="right"
-              />
-            </View>
-
-            <View style={styles.quickTopUpRow}>
-              {[50000, 100000, 200000, 500000].map((amt) => (
-                <Pressable
-                  key={amt}
-                  onPress={() => {
-                    haptics.selection();
-                    setTopUpAmountInput(String(amt));
-                  }}
-                  style={styles.quickTopUpChip}
-                >
-                  <AppText variant="captionSm" weight="bold" color="action">
-                    +{toPersianDigits((amt / 1000).toLocaleString("fa-IR"))} هزار
-                  </AppText>
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.lg }}>
-              <Button
-                title="پرداخت از درگاه بانکی و تکمیل نوبت"
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={topUpWalletMutation.isPending}
-                disabled={!topUpAmountInput || topUpWalletMutation.isPending}
-                onPress={() => {
-                  const val = Number(topUpAmountInput);
-                  if (val > 0) {
-                    topUpWalletMutation.mutate(val);
-                  }
-                }}
-              />
-              <Button
-                title="انصراف"
-                variant="ghost"
-                size="md"
-                fullWidth
-                onPress={() => setTopUpModalVisible(false)}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
+        </View>
       </Modal>
 
       {/* ── Top Popup for Held Slot (حالت ۱: پاپ‌آپ از بالا برای نوبت پیش‌رزرو شده با دکمه نهایی‌سازی) ── */}
@@ -3370,9 +3364,7 @@ export function BookingScreen({ route, navigation }: Props) {
               onPress={() => {
                 const booking = topHeldPopupInfo?.booking;
                 const slot = topHeldPopupInfo?.slot;
-                const solarDate = currentSelectedDayObj
-                  ? `${currentSelectedDayObj.dayOfWeek} ${toPersianDigits(currentSelectedDayObj.dayNumber)} ${currentSelectedDayObj.monthName} ${toPersianDigits(currentSelectedDayObj.yearNumber)}`
-                  : "دوشنبه ۲۶ آذر ۱۴۰۵";
+                const solarDate = formatSolarDateHelper(slot?.starts_at);
                 setTopHeldPopupInfo(null);
                 if (slot) {
                   navigation.navigate(Routes.Consultation.Checkout, {
@@ -3383,13 +3375,10 @@ export function BookingScreen({ route, navigation }: Props) {
                     doctorSpecialty: doctorSpecialty,
                     doctorAvatarUrl: doctorAvatarUrl,
                     recipientName: topHeldPopupInfo?.recipientName || selectedAttendeeDisplayName,
-                    recipientRelationship: selectedRecipientId === "me" ? "خودم" : "تحت تکفل",
+                    recipientRelationship: (booking?.pricing_snapshot?.patient_relationship as string) || (attendeeCategory === "self" ? "بیمار اصلی" : ""),
                     solarDateString: solarDate,
                     timeString: `ساعت ${toPersianDigits(topHeldPopupInfo?.timeLabel || "")}`,
-                    locationName: "تهران، میدان ونک، خیابان ولیعصر، پلاک ۲۴، کلینیک تخصصی یارا",
-                    basePriceTomans: Math.floor((slot.base_price_minor || 3500000) / 10),
-                    scheduleDiscountTomans: Math.floor((slot.discount_amount_minor || 0) / 10),
-                    proDiscountTomans: isPro ? 35000 : 0,
+                    locationName: slot?.location_address || booking?.location_address || "—",
                     initialHoldExpiresAt: booking?.hold_expires_at,
                   });
                 }
@@ -3422,10 +3411,10 @@ export function BookingScreen({ route, navigation }: Props) {
               </View>
               <View style={{ alignItems: "flex-end", flex: 1 }}>
                 <AppText variant="labelLg" weight="bold" color="primary">
-                  نوبت قطعی و پرداخت‌شده شما
+                  جزئیات نوبت قطعی شما
                 </AppText>
                 <AppText variant="captionSm" color="secondary">
-                  کد رهگیری: #{confirmedAppointmentModalInfo?.booking?.booking_id?.slice(-6) || "YR-2026"}
+                  کد رهگیری: {confirmedAppointmentModalInfo?.booking?.booking_number || confirmedAppointmentModalInfo?.booking?.booking_id || "—"}
                 </AppText>
               </View>
               <Pressable
@@ -3467,11 +3456,11 @@ export function BookingScreen({ route, navigation }: Props) {
 
               <View style={styles.confirmedDetailRow}>
                 <AppText variant="captionSm" color="tertiary">
-                  وضعیت پرداخت:
+                  وضعیت نوبت:
                 </AppText>
                 <View style={styles.paidBadgePill}>
                   <AppText variant="captionSm" weight="bold" style={{ color: "#059669", fontSize: 11 }}>
-                    پرداخت موفق و ثبت قطعی
+                    {confirmedAppointmentModalInfo?.booking?.status || "—"}
                   </AppText>
                 </View>
               </View>
@@ -4136,19 +4125,6 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: 3,
       borderRadius: 8,
     },
-    selectedCheckBadge: {
-      marginRight: 2,
-    },
-    slotInlineBadgePill: {
-      backgroundColor: "#FEF2F2",
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: theme.radius.pill,
-    },
-    slotInlineBadgeText: {
-      color: "#DC2626",
-      fontSize: 11,
-    },
     slotRowPriceCol: {
       alignItems: "flex-start",
     },
@@ -4633,8 +4609,8 @@ function makeStyles(theme: AppTheme) {
     },
     modalSheet: {
       backgroundColor: theme.colors.background.surface,
-      borderTopLeftRadius: theme.radius.xxl,
-      borderTopRightRadius: theme.radius.xxl,
+      borderTopLeftRadius: theme.radius["2xl"],
+      borderTopRightRadius: theme.radius["2xl"],
       padding: theme.spacing.xl,
       gap: theme.spacing.md,
     },

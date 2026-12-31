@@ -386,6 +386,12 @@ export interface ProviderFollow {
   };
 }
 
+export interface MyFollowsResponse {
+  items: ProviderFollow[];
+  /** Retained for clients that only need provider ids. */
+  followed_publisher_ids?: string[];
+}
+
 export interface UniversalSearchFacets {
   total: number;
   posts: number;
@@ -664,7 +670,7 @@ export const communityApi = {
     apiClient.delete(`/community/follow/${providerUserId}`),
 
   getMyFollows: () =>
-    apiClient.get<{ items: ProviderFollow[] }>('/community/my/follows'),
+    apiClient.get<MyFollowsResponse>('/community/my/follows'),
 
   // ── Posts & Interactions ───────────────────────────────────────────
   createPost: (communityId: string, data: {
@@ -728,9 +734,6 @@ export const communityApi = {
   createInvitation: (communityId: string, data: { invitee_user_id?: string; expires_in_days?: number; [key: string]: any }) =>
     apiClient.post(`/community/${communityId}/invitations`, data),
 
-  getMyFollows: () =>
-    apiClient.get<{ items: ProviderFollow[] }>('/community/my/follows'),
-
   createComment: (postId: string, data: { body: string; parent_comment_id?: string }) =>
     apiClient.post<CommunityComment>(`/community/posts/${postId}/comments`, data),
 
@@ -738,12 +741,12 @@ export const communityApi = {
     apiClient.get<{ items: CommunityComment[]; total: number }>(`/community/posts/${postId}/comments`, { params }),
 
   pinPost: (postId: string, isPinnedOrData: boolean | { pinned: boolean }) => {
-    const payload = typeof isPinnedOrData === 'object' ? isPinnedOrData : { is_pinned: isPinnedOrData };
+    const payload = typeof isPinnedOrData === 'object' ? isPinnedOrData : { pinned: isPinnedOrData };
     return apiClient.post(`/community/posts/${postId}/pin`, payload);
   },
 
   lockComments: (postId: string, areLockedOrData: boolean | { locked: boolean }) => {
-    const payload = typeof areLockedOrData === 'object' ? areLockedOrData : { are_comments_locked: areLockedOrData };
+    const payload = typeof areLockedOrData === 'object' ? areLockedOrData : { locked: areLockedOrData };
     return apiClient.post(`/community/posts/${postId}/lock-comments`, payload);
   },
 
@@ -763,12 +766,6 @@ export const communityApi = {
   submitAppeal: (actionId: string, data: { reason: string }) =>
     apiClient.post(`/community/moderation/actions/${actionId}/appeal`, data),
 
-  hideAuthor: (authorUserId: string, reason?: string) =>
-    apiClient.post('/community/user/hide-author', { author_user_id: authorUserId, reason }),
-
-  markNotInterested: (postId: string, reason?: string) =>
-    apiClient.post('/community/user/not-interested', { post_id: postId, reason }),
-
   getNotificationPreferences: (communityId?: string) =>
     apiClient.get<CommunityNotificationPreferences>(communityId ? `/community/${communityId}/notifications/preferences` : '/community/notifications/preferences'),
 
@@ -787,6 +784,8 @@ export const communityApi = {
   getMyPublisherStatus: () =>
     apiClient.get('/community/publishers/status'),
 
+  // Author-level hiding is not a Backend operation. Do not map an author id to
+  // a content id; use the content-scoped feedback operations below instead.
   hideContent: (contentId: string, reason?: string) =>
     apiClient.post(`/community/content/${contentId}/hide`, { reason }),
 
@@ -795,12 +794,6 @@ export const communityApi = {
 
   votePoll: (postId: string, data: { option_id: string }) =>
     apiClient.post<{ success: boolean; poll_data: PollData }>(`/community/posts/${postId}/poll/vote`, data),
-
-  hideAuthor: (authorUserId: string, reason?: string) =>
-    apiClient.post('/community/user/hide-author', { author_user_id: authorUserId, reason }),
-
-  markNotInterested: (postId: string, reason?: string) =>
-    apiClient.post('/community/user/not-interested', { post_id: postId, reason }),
 
   // ── Topic Taxonomy Endpoints ───────────────────────────────────────
   getTopics: (params?: { parent_id?: string; featured_only?: boolean; show_in_onboarding?: boolean; search?: string }) =>
