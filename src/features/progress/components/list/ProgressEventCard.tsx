@@ -7,6 +7,7 @@ import { Card } from "@/src/components/ui/Card";
 import type { ProgressChart, ProgressEvent } from "@/src/lib/api/endpoints/progress";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import { toPersianDigits } from "@/src/utils/digits";
 import { formatPersianClock, toneToStatusKey } from "../../utils/progressFormat";
 import { toneColor, toneSoftColor } from "../../utils/progressPalette";
 
@@ -28,15 +29,18 @@ function iconFor(event: ProgressEvent): IconName {
   return KIND_ICON[event.kind] ?? "CircleDot";
 }
 
+function valueWithPersianDigits(value: string): string {
+  return toPersianDigits(value);
+}
+
 /**
- * One record inside a day group.
+ * One recorded item inside a day group.
  *
- * The card stays thin on purpose: title, typed icon, the status badge and the
- * `fields` the backend decided are worth showing (dose + scheduled time for a
- * medication, component values for a measurement, duration/distance/steps for an
- * activity, symptom + severity and mood for a symptom log). Nothing is derived
- * client-side — "۲۵ دقیقه تأخیر" arrives pre-formatted, so the screen and the
- * emailed PDF can never disagree.
+ * Always shows the five facts the user asked for: icon, item name, recorded
+ * clock time («ساعت ثبت»), outcome badge («مصرف شد» / «مصرف نشد» / «انجام شد»),
+ * the recorded amount («2 قرص» / «5 دقیقه» / «120 / 80 mmHg»), plus the note
+ * when the patient wrote one for that dose/record. Nothing is fabricated
+ * client-side: every string comes from the backend read model.
  */
 export function ProgressEventCard({ event, reference }: Props) {
   const theme = useAppTheme();
@@ -46,10 +50,20 @@ export function ProgressEventCard({ event, reference }: Props) {
   const chipColor = toneColor(theme, toneKey);
   const chipSoft = toneSoftColor(theme, toneKey);
   const icon = iconFor(event);
+  const recordedClock = formatPersianClock(event.recorded_time || event.time);
+  const primaryValue = event.primary_value?.trim() || event.fields[0]?.value || null;
+  const otherFields = event.fields.filter(
+    (field) => field.value !== primaryValue,
+  );
 
   return (
-    <Card padding="none" style={styles.card}>
-      <View style={[styles.accent, { backgroundColor: event.status ? chipColor : theme.colors.border.primary }]} />
+    <Card padding="none" style={styles.card} testID={`progress-event-${event.id}`}>
+      <View
+        style={[
+          styles.accent,
+          { backgroundColor: event.status ? chipColor : theme.colors.border.primary },
+        ]}
+      />
 
       <View style={styles.body}>
         <View style={styles.headRow}>
@@ -58,13 +72,13 @@ export function ProgressEventCard({ event, reference }: Props) {
           </View>
 
           <View style={styles.titleBox}>
-            <AppText variant="bodyMd" numberOfLines={2}>
+            <AppText variant="bodyMd" weight="bold" numberOfLines={2}>
               {event.title}
             </AppText>
             <View style={styles.metaRow}>
               <AppIcon name="Clock" size={12} color={theme.colors.text.tertiary} />
               <AppText variant="captionMd" color="tertiary">
-                {formatPersianClock(event.time)}
+                {`ساعت ثبت: ${recordedClock}`}
               </AppText>
             </View>
           </View>
@@ -81,36 +95,38 @@ export function ProgressEventCard({ event, reference }: Props) {
           ) : null}
         </View>
 
-        {event.fields.length ? (
-          <View style={styles.fields}>
-            {event.fields.map((field) => (
-              <View key={field.key} style={styles.field}>
-                <AppText variant="captionMd" color="tertiary">
-                  {field.label}
-                </AppText>
-                <AppText
-                  variant="labelMd"
-                  style={
-                    field.tone && field.tone !== "neutral"
-                      ? { color: toneColor(theme, toneToStatusKey(field.tone)) }
-                      : undefined
-                  }
-                >
-                  {field.value}
-                </AppText>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <AppText variant="captionMd" color="tertiary">
-            بدون جزئیات ثبت‌شده
-          </AppText>
-        )}
+        <View style={styles.detailsRow}>
+          {primaryValue ? (
+            <View style={styles.valuePill} accessibilityLabel={`مقدار: ${valueWithPersianDigits(primaryValue)}`}>
+              <AppText variant="labelMd" style={{ color: chipColor }}>
+                {valueWithPersianDigits(primaryValue)}
+              </AppText>
+            </View>
+          ) : null}
+
+          {otherFields.map((field) => (
+            <View key={field.key} style={styles.field}>
+              <AppText variant="captionSm" color="tertiary">
+                {field.label}
+              </AppText>
+              <AppText
+                variant="captionMd"
+                style={
+                  field.tone && field.tone !== "neutral"
+                    ? { color: toneColor(theme, toneToStatusKey(field.tone)) }
+                    : undefined
+                }
+              >
+                {valueWithPersianDigits(field.value)}
+              </AppText>
+            </View>
+          ))}
+        </View>
 
         {event.note ? (
           <View style={styles.note}>
             <AppText variant="captionMd" color="secondary">
-              {event.note}
+              {`یادداشت: ${event.note}`}
             </AppText>
           </View>
         ) : null}
@@ -152,7 +168,7 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    titleBox: { flex: 1, gap: 1 },
+    titleBox: { flex: 1, gap: 2 },
     metaRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
     chip: {
       paddingHorizontal: theme.spacing.sm,
@@ -160,14 +176,21 @@ function makeStyles(theme: AppTheme) {
       borderRadius: theme.radius.pill,
       borderWidth: 1,
     },
-    fields: {
+    detailsRow: {
       flexDirection: "row",
       flexWrap: "wrap",
+      alignItems: "center",
       gap: theme.spacing.sm,
     },
+    valuePill: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.background.secondary,
+    },
     field: {
-      minWidth: 72,
-      padding: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xxs,
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.background.secondary,
       gap: 1,

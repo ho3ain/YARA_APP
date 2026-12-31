@@ -20,6 +20,9 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
+import type { ProgressFilter } from "../components/ProgressFilterButton";
+import { PROGRESS_TAB_ORDER } from "../components/progressTabLabels";
+
 import { withSelfPatientProfileLearning } from "@/src/app/state/accountStore";
 import {
   progressApi,
@@ -27,6 +30,8 @@ import {
   type AggregateQuery,
   type ProgressAggregateResponse,
   type ProgressChart,
+  type ProgressDayGroup,
+  type ProgressEvent,
   type ProgressPerson,
   type ProgressSectionSetting,
   type ProgressTab,
@@ -43,7 +48,7 @@ export const progressKeys = {
   persons: () => [...progressKeys.all, "persons"] as const,
   aggregate: (
     patientId: string | null,
-    tab: ProgressTab,
+    tab: ProgressFilter,
     range?: ProgressTimeRange,
   ) => [...progressKeys.all, "aggregate", patientId ?? "self", tab, range ?? "default"] as const,
   viewConfig: (patientId: string | null) =>
@@ -157,18 +162,65 @@ function rangesOfInterest(
   return [...wanted.values()];
 }
 
+/** Merge all permitted tabs into one chronological history for «همه ثبت‌ها». */
+export function mergeAllTabDays(data: ProgressAggregateResponse | undefined): {
+  days: ProgressDayGroup[];
+  totalEvents: number;
+  charts: ProgressChart[];
+} {
+  if (!data) return { days: [], totalEvents: 0, charts: [] };
+  const byDay = new Map<
+    string,
+    { events: ProgressEvent[]; eventCount: number }
+  >();
+  let totalEvents = 0;
+  const charts: ProgressChart[] = [];
+
+  for (const tab of PROGRESS_TAB_ORDER) {
+    const domain = data.tabs?.[tab];
+    if (!domain) continue;
+    totalEvents += domain.event_count ?? 0;
+    charts.push(...(domain.charts ?? []));
+    for (const group of domain.days ?? []) {
+      const entry = byDay.get(group.day_key) ?? { events: [], eventCount: 0 };
+      entry.events.push(...(group.events ?? []));
+      entry.eventCount += group.event_count ?? group.events?.length ?? 0;
+      byDay.set(group.day_key, entry);
+    }
+  }
+
+  const days = [...byDay.entries()]
+    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
+    .map(([day_key, entry]) => {
+      const sorted = [...entry.events].sort((a, b) => {
+        const left = a.recorded_time || a.time;
+        const right = b.recorded_time || b.time;
+        return left < right ? 1 : left > right ? -1 : 0;
+      });
+      return {
+        day_key,
+        event_count: entry.eventCount,
+        events: sorted.slice(0, 200),
+      };
+    });
+
+  return { days, totalEvents, charts };
+}
+
 export function useProgressDashboard(input: {
   patientId: string | null;
-  tab: ProgressTab;
+  tab: ProgressFilter;
   enabled?: boolean;
 }): ProgressDashboardResult {
   const { patientId, tab, enabled = true } = input;
   const queryClient = useQueryClient();
+  const isAll = tab === "all";
+  const queryTab: ProgressTab | undefined = isAll ? undefined : tab;
 
   const base = useQuery({
-    queryKey: progressKeys.aggregate(patientId, tab),
+    queryKey: progressKeys.aggregate(patientId, isAll ? "all" : tab),
     queryFn: () =>
-      progressApi.aggregate({ patient_id: patientId ?? undefined, tab } satisfies AggregateQuery),
+      progressApi.aggregate({ patient_id: patientId ?? undefined, tab: queryTab } satisfies AggregateQuery),
     enabled,
     staleTime: 20_000,
     refetchOnReconnect: true,
@@ -176,8 +228,8 @@ export function useProgressDashboard(input: {
   });
 
   const extraRanges = useMemo(
-    () => rangesOfInterest(base.data, tab),
-    [base.data, tab],
+    () => (queryTab ? rangesOfInterest(base.data, queryTab) : []),
+    [base.data, queryTab],
   );
 
   const extras = useQueries({
@@ -192,7 +244,7 @@ export function useProgressDashboard(input: {
       queryFn: () =>
         progressApi.aggregate({
           patient_id: patientId ?? undefined,
-          tab,
+          tab: queryTab,
           range: entry.range,
           from: entry.from,
           to: entry.to,
@@ -203,12 +255,23 @@ export function useProgressDashboard(input: {
     })),
   });
 
+  const merged = useMemo(() => mergeAllTabDays(base.data), [base.data]);
+
   const cards = useMemo<ProgressCardState[]>(() => {
-    const charts = base.data?.tabs?.[tab]?.charts ?? [];
+    const charts = isAll ? merged.charts : base.data?.tabs?.[tab]?.charts ?? [];
     if (!base.data) return [];
     const screen = base.data.range.range as ProgressTimeRange;
     const settings = base.data.view?.section_settings ?? {};
 
+    if (isAll) {
+      return charts.map((chart) => ({
+        chart,
+        sectionId: chart.section_id,
+        range: screen,
+        pending: false,
+        failed: false,
+      }));
+    }
     return charts.map((chart) => {
       const setting = settings[chart.section_id];
       const wantsRange = setting && setting.range !== screen ? setting.range : null;
@@ -241,7 +304,7 @@ export function useProgressDashboard(input: {
         failed: false,
       };
     });
-  }, [base.data, extras, extraRanges, tab]);
+  }, [base.data, extras, extraRanges, isAll, merged.charts, tab]);
 
   const refetch = useCallback(async () => {
     const results = await Promise.all([
@@ -262,7 +325,9 @@ export function useProgressDashboard(input: {
     isFetching: base.isFetching,
     error: base.error,
     cards,
-    totalEvents: base.data?.tabs?.[tab]?.event_count ?? 0,
+    totalEvents: isAll
+      ? merged.totalEvents
+      : base.data?.tabs?.[tab]?.event_count ?? 0,
     refetch,
   };
 }

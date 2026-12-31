@@ -52,6 +52,17 @@ const mockParentGoBack = jest.fn();
 // pushed over something (the Profile hub), so the dashboard owes a way out.
 const mockParentIndex = { current: 0 };
 const mockIsConnected = { current: true };
+const mockPatientMedications = { current: [] as {
+  patient_medication_id: string;
+  custom_name: string | null;
+  medication: { name: string; dosage_form: string | null } | null;
+  appearance_icon: string | null;
+  appearance_color: string | null;
+}[] };
+
+jest.mock("@/src/features/treatment/hooks/useMedications", () => ({
+  usePatientMedications: () => ({ data: mockPatientMedications.current, isLoading: false }),
+}));
 
 let mockTheme = lightTheme;
 
@@ -159,6 +170,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockTheme = lightTheme;
   mockIsConnected.current = true;
+  mockPatientMedications.current = [];
   useProgressStore.setState({ patientId: null, tab: "medications", mode: null, shareCode: null });
   mockPersons.mockResolvedValue(PERSONS);
   mockMonths.mockResolvedValue({
@@ -171,23 +183,19 @@ beforeEach(() => {
 });
 
 describe("header, tabs and chrome", () => {
-  it("shows the dashboard title, the two export doors and the four tabs", async () => {
+  it("shows the dashboard title, the two export doors and one filter button", async () => {
     await renderLoaded();
     expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy();
     expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
-    for (const label of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]) {
-      expect(screen.getByLabelText(label)).toBeTruthy();
-    }
-    // Four domain tabs plus the two mode tabs — no extra domain shell.
+    expect(screen.getByLabelText("فیلتر گزارش: مصرف دارو")).toBeTruthy();
+    // The four old category tabs are gone; only the two mode tabs remain.
     const roles = screen.UNSAFE_queryAllByProps({ accessibilityRole: "tab" });
     const labels = new Set(
       roles.map((node) => node.props.accessibilityLabel as string),
     );
-    for (const label of ["داروها", "اندازه‌گیری‌ها", "فعالیت‌ها", "علائم و حال"]) {
-      expect(labels.has(label)).toBe(true);
-    }
     expect(labels.has("نمودار و روندها")).toBe(true);
     expect(labels.has("فهرست ثبت‌ها")).toBe(true);
+    expect(labels.size).toBe(2);
   });
 
   it("offers no way out when the dashboard is a root of the app", async () => {
@@ -209,19 +217,22 @@ describe("header, tabs and chrome", () => {
     }
   });
 
-  it("marks the active tab and re-reads when another one is tapped", async () => {
+  it("opens the single filter sheet and re-reads when a category is selected", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    expect(screen.getByLabelText("داروها").props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: true }),
-    );
-    fireEvent.press(screen.getByLabelText("فعالیت‌ها"));
+    fireEvent.press(screen.getByLabelText("فیلتر گزارش: مصرف دارو"));
+    expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
+    for (const label of ["همه ثبت‌ها", "مصرف دارو", "اندازه‌گیری", "فعالیت و ورزش", "علائم و حال"]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    fireEvent.press(screen.getByLabelText("فعالیت و ورزش"));
     await waitFor(() =>
       expect(mockAggregate).toHaveBeenCalledWith(expect.objectContaining({ tab: "activities" })),
     );
     expect(useProgressStore.getState().tab).toBe("activities");
+    expect(screen.getByLabelText("فیلتر گزارش: فعالیت و ورزش")).toBeTruthy();
   });
 
-  it("keeps a tab the actor may not read visible but disabled", async () => {
+  it("keeps a category the actor may not read visible but disabled in the filter sheet", async () => {
     await renderLoaded(
       aggregateResponse({
         subject: {
@@ -230,6 +241,7 @@ describe("header, tabs and chrome", () => {
         },
       }),
     );
+    fireEvent.press(screen.getByLabelText("فیلتر گزارش: مصرف دارو"));
     expect(screen.getByLabelText("علائم و حال").props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
@@ -293,8 +305,7 @@ describe("header, tabs and chrome", () => {
 describe("list mode", () => {
   it("groups records under a Jalali day heading with the real count", async () => {
     await renderLoaded(aggregateResponse(), { until: /یکشنبه/ });
-    expect(screen.getByText("یکشنبه")).toBeTruthy();
-    expect(screen.getByText("۲۰/۲/۰۵")).toBeTruthy();
+    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
     expect(
       screen.getByLabelText("یکشنبه ۲۰ اردیبهشت ۱۴۰۵، ۳ مورد"),
     ).toBeTruthy();
@@ -340,7 +351,7 @@ describe("list mode", () => {
         tabs: { medications: { event_count: 0, days: [], charts: [] } },
       }),
     );
-    expect(screen.getByText("در داروها ثبت جدیدی وجود ندارد")).toBeTruthy();
+    expect(screen.getByText("در مصرف دارو ثبت جدیدی وجود ندارد")).toBeTruthy();
   });
 });
 
@@ -413,7 +424,7 @@ describe("charts mode", () => {
     );
     // With every card hidden, the dashboard still offers the customize door
     // so hiding is never a dead end.
-    expect(screen.getByText("هنوز دارویی در برنامه درمانی شما ثبت نشده است")).toBeTruthy();
+    expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy();
     fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
@@ -467,6 +478,7 @@ describe("loading, error and offline", () => {
 
     mockAggregate.mockResolvedValue(aggregateResponse());
     mockIsConnected.current = true;
+  mockPatientMedications.current = [];
     fireEvent.press(screen.getByText("تلاش دوباره"));
     await waitFor(() => expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy());
   });
@@ -537,5 +549,180 @@ describe("data-source transparency (Health Hub)", () => {
     // This build has no native health integration; the UI must never imply a
     // live connection or a synchronization state that does not exist.
     expect(screen.queryByText(/همگام‌سازی|متصل است|آخرین همگام/)).toBeNull();
+  });
+});
+
+describe("report list requirements", () => {
+  it("merges all recorded categories chronologically under «همه ثبت‌ها»", async () => {
+    const base = aggregateResponse();
+    useProgressStore.setState({ tab: "all", mode: "list" });
+    await renderLoaded(base, { until: /متفورمین ۵۰۰/ });
+
+    expect(mockAggregate).toHaveBeenCalledWith(
+      expect.not.objectContaining({ tab: expect.anything() }),
+    );
+    expect(screen.getByLabelText("فیلتر گزارش: همه ثبت‌ها")).toBeTruthy();
+    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    // Medication, measurement and activity records all appear in the day list.
+    expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
+    expect(screen.getByText("فشار خون")).toBeTruthy();
+  });
+
+  it("shows recorded clock, status, amount and note on each list row", async () => {
+    const base = aggregateResponse();
+    useProgressStore.setState({ tab: "medications", mode: "list" });
+    await renderLoaded(
+      aggregateResponse({
+        ...base,
+        tabs: {
+          ...base.tabs,
+          medications: {
+            event_count: 1,
+            charts: [],
+            days: [
+              {
+                day_key: "2026-05-10",
+                event_count: 1,
+                events: [
+                  {
+                    id: "rec-1",
+                    tab: "medications",
+                    kind: "medication_dose",
+                    title: "متفورمین",
+                    at: "2026-05-10T05:37:00.000Z",
+                    day_key: "2026-05-10",
+                    time: "09:07",
+                    recorded_at: "2026-05-10T05:37:00.000Z",
+                    recorded_time: "09:07",
+                    primary_value: "2 قرص",
+                    status: { code: "taken", label: "مصرف شد", tone: "positive" },
+                    fields: [
+                      { key: "dose", label: "دوز", value: "2 قرص" },
+                      { key: "scheduled", label: "ساعت مقرر", value: "09:00" },
+                    ],
+                    note: "با شام خوردم",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+      { until: /با شام خوردم/ },
+    );
+
+    expect(screen.getByText("ساعت ثبت: ۰۹:۰۷")).toBeTruthy();
+    expect(screen.getByLabelText("وضعیت: مصرف شد")).toBeTruthy();
+    expect(screen.getByLabelText("مقدار: ۲ قرص")).toBeTruthy();
+    expect(screen.getByText("یادداشت: با شام خوردم")).toBeTruthy();
+  });
+
+  it("shows only the last recorded date and outcome for a medication recorded once, and no box for unrecorded drugs", async () => {
+    useProgressStore.setState({ tab: "medications", mode: "charts" });
+    mockPatientMedications.current = [
+      {
+        patient_medication_id: "pm-1",
+        custom_name: "متفورمین",
+        medication: { name: "متفورمین", dosage_form: "قرص" },
+        appearance_icon: null,
+        appearance_color: null,
+      },
+      {
+        patient_medication_id: "pm-2",
+        custom_name: "لوزارتان",
+        medication: { name: "لوزارتان", dosage_form: "قرص" },
+        appearance_icon: null,
+        appearance_color: null,
+      },
+    ];
+    const base = aggregateResponse();
+    await renderLoaded(
+      aggregateResponse({
+        ...base,
+        view: { ...base.view, view_mode: "charts", section_settings: {} },
+        tabs: {
+          ...base.tabs,
+          medications: {
+            event_count: 1,
+            charts: [],
+            days: [
+              {
+                day_key: "2026-05-10",
+                event_count: 1,
+                events: [
+                  {
+                    id: "rec-once",
+                    tab: "medications",
+                    kind: "medication_dose",
+                    title: "متفورمین",
+                    at: "2026-05-10T05:37:00.000Z",
+                    day_key: "2026-05-10",
+                    time: "09:07",
+                    recorded_time: "09:07",
+                    patient_medication_id: "pm-1",
+                    primary_value: "2 قرص",
+                    status: { code: "taken", label: "مصرف شد", tone: "positive" },
+                    fields: [],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+      { until: /مصرف کردم/ },
+    );
+
+    expect(screen.getByText("آخرین ثبت: یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByText("مصرف کردم")).toBeTruthy();
+    expect(screen.getByText("متفورمین")).toBeTruthy();
+    // «لوزارتان» has no recorded action → no card at all.
+    expect(screen.queryByText("لوزارتان")).toBeNull();
+    // No 7-day weekday strip for a single recorded entry.
+    expect(screen.queryByText("امروز")).toBeNull();
+  });
+
+  it("shows activity and measurement history with real amount and Jalali date", async () => {
+    const base = aggregateResponse();
+    useProgressStore.setState({ tab: "activities", mode: "list" });
+    await renderLoaded(
+      aggregateResponse({
+        ...base,
+        tabs: {
+          ...base.tabs,
+          activities: {
+            event_count: 1,
+            charts: [],
+            days: [
+              {
+                day_key: "2026-05-10",
+                event_count: 1,
+                events: [
+                  {
+                    id: "act-1",
+                    tab: "activities",
+                    kind: "activity_log",
+                    title: "پیاده‌روی",
+                    at: "2026-05-10T07:00:00.000Z",
+                    day_key: "2026-05-10",
+                    time: "10:30",
+                    recorded_time: "10:30",
+                    primary_value: "5 دقیقه",
+                    status: { code: "done", label: "انجام شد", tone: "positive" },
+                    fields: [{ key: "amount", label: "مدت", value: "5 دقیقه" }],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+      { until: /پیاده‌روی/ },
+    );
+
+    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByText("ساعت ثبت: ۱۰:۳۰")).toBeTruthy();
+    expect(screen.getByLabelText("وضعیت: انجام شد")).toBeTruthy();
+    expect(screen.getByLabelText("مقدار: ۵ دقیقه")).toBeTruthy();
   });
 });

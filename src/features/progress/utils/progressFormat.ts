@@ -26,8 +26,10 @@ export type ToneKey = "success" | "error" | "warning" | "info" | "neutral";
 export type DayHeading = {
   /** e.g. «شنبه» */
   weekday: string;
-  /** e.g. «۸/۷/۰۵» — day/month/two-digit year, Persian digits. */
+  /** e.g. «۱۲/۲/۱۳۹۹» — day/month/full Jalali year, Persian digits. */
   date: string;
+  /** e.g. «شنبه ۱۲/۲/۱۳۹۹» — one-line day label for the history list. */
+  fullLabel: string;
   /** Full Jalali date for accessibility labels: «شنبه ۸ مرداد ۱۴۰۵». */
   accessible: string;
   /** «امروز» / «دیروز» / «فردا», null for any other day. */
@@ -71,7 +73,7 @@ export function buildDayHeading(dayKey: string): DayHeading {
   // and the PDF header do the same); the raw latin key stays available as
   // `day_key` for anything that needs to round-trip to the API.
   const date = `${toPersianDigits(parts.day)}/${toPersianDigits(parts.month)}/${toPersianDigits(
-    String(parts.year).slice(-2),
+    parts.year,
   )}`;
   const accessible = `${parts.weekday} ${toPersianDigits(parts.day)} ${parts.monthName} ${toPersianDigits(
     parts.year,
@@ -83,7 +85,14 @@ export function buildDayHeading(dayKey: string): DayHeading {
   else if (dayKey === localDayKey(-1)) relative = "دیروز";
   else if (dayKey === localDayKey(1)) relative = "فردا";
 
-  return { weekday: parts.weekday, date, accessible, relative, isToday: dayKey === today };
+  return {
+    weekday: parts.weekday,
+    date,
+    fullLabel: `${parts.weekday} ${date}`,
+    accessible,
+    relative,
+    isToday: dayKey === today,
+  };
 }
 
 /** «۰۸:۳۰» from the backend's local "HH:mm". Invalid input renders as-is. */

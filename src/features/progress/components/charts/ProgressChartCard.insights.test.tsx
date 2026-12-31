@@ -117,8 +117,8 @@ describe("ProgressChartCard — TS-PROG-A11Y-001 (chart summaries)", () => {
   it("the blood-pressure chart's summary names the window it really covers", async () => {
     renderCard(BP_CHART);
     const plot = (await screen.findAllByLabelText(/فشار خون؛/))[0];
-    expect(plot.props.accessibilityLabel).toContain("۱۹/۲/۰۵");
-    expect(plot.props.accessibilityLabel).toContain("۲۰/۲/۰۵");
+    expect(plot.props.accessibilityLabel).toContain("۱۹/۲/۱۴۰۵");
+    expect(plot.props.accessibilityLabel).toContain("۲۰/۲/۱۴۰۵");
   });
 });
 

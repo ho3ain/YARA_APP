@@ -47,19 +47,20 @@ describe("jalali day headings", () => {
     // Nowruz 1405 = 2026-03-21, a Saturday.
     const nowruz = buildDayHeading("2026-03-21");
     expect(nowruz.weekday).toBe("شنبه");
-    expect(nowruz.date).toBe("۱/۱/۰۵");
+    expect(nowruz.date).toBe("۱/۱/۱۴۰۵");
+    expect(nowruz.fullLabel).toBe("شنبه ۱/۱/۱۴۰۵");
     expect(nowruz.accessible).toBe("شنبه ۱ فروردین ۱۴۰۵");
     expect(nowruz.isToday).toBe(false);
   });
 
   it("is one day ahead on the next gregorian day, not two (no UTC shift)", () => {
     const next = buildDayHeading("2026-03-22");
-    expect(next.date).toBe("۲/۱/۰۵");
+    expect(next.date).toBe("۲/۱/۱۴۰۵");
     expect(next.weekday).toBe("یکشنبه");
   });
 
   it("labels 2026-05-10 as Ordibehesht 20, 1405 (Sunday)", () => {
-    expect(buildDayHeading("2026-05-10").date).toBe("۲۰/۲/۰۵");
+    expect(buildDayHeading("2026-05-10").date).toBe("۲۰/۲/۱۴۰۵");
     expect(buildDayHeading("2026-05-10").accessible).toBe("یکشنبه ۲۰ اردیبهشت ۱۴۰۵");
     expect(buildDayHeading("2026-05-10").weekday).toBe("یکشنبه");
   });
@@ -142,8 +143,8 @@ describe("range labels", () => {
   });
 
   it("describes the window a chart really covers from its own points", () => {
-    expect(buildWindowLabel(BP_CHART)).toBe("۱۹/۲/۰۵ تا ۲۰/۲/۰۵");
-    expect(buildWindowLabel(DAILY_STATUS_CHART)).toBe("۱۹/۲/۰۵ تا ۲۱/۲/۰۵");
+    expect(buildWindowLabel(BP_CHART)).toBe("۱۹/۲/۱۴۰۵ تا ۲۰/۲/۱۴۰۵");
+    expect(buildWindowLabel(DAILY_STATUS_CHART)).toBe("۱۹/۲/۱۴۰۵ تا ۲۱/۲/۱۴۰۵");
     expect(buildWindowLabel(EMPTY_CHART)).toBe("");
   });
 });

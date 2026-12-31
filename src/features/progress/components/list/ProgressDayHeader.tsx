@@ -29,9 +29,8 @@ export function ProgressDayHeader({ dayKey, eventCount }: Props) {
       accessibilityLabel={`${heading.accessible}${heading.relative ? `، ${heading.relative}` : ""}، ${toFa(eventCount)} مورد`}
     >
       <View style={styles.textRow}>
-        <AppText variant="labelLg">{heading.weekday}</AppText>
-        <AppText variant="bodySm" color="secondary">
-          {heading.date}
+        <AppText variant="labelLg" style={styles.dateLabel}>
+          {heading.fullLabel}
         </AppText>
         {heading.relative ? (
           <View style={styles.relative}>
@@ -65,7 +64,8 @@ function makeStyles(theme: AppTheme) {
       marginBottom: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xs,
     },
-    textRow: { flexDirection: "row", alignItems: "baseline", gap: theme.spacing.sm },
+    textRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.sm },
+    dateLabel: { color: theme.colors.text.primary },
     relative: {
       backgroundColor: theme.colors.action.primary,
       borderRadius: theme.radius.pill,

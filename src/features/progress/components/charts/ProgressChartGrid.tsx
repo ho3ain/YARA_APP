@@ -3,13 +3,13 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
-import type { ProgressChart, ProgressTab, ProgressTimeRange } from "@/src/lib/api/endpoints/progress";
+import type { ProgressChart, ProgressTimeRange } from "@/src/lib/api/endpoints/progress";
+import { PROGRESS_FILTER_LABELS_FA, progressTabLabel } from "../progressTabLabels";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import type { ChartDirection } from "../../utils/progressChartModel";
 import type { ProgressCardState } from "../../hooks/useProgress";
 import { ProgressChartCard } from "./ProgressChartCard";
-import { progressTabLabel } from "../progressTabLabels";
 
 /** Persian digits, like every other number the user reads. */
 function toFa(value: number): string {
@@ -18,7 +18,7 @@ function toFa(value: number): string {
 
 type Props = {
   cards: ProgressCardState[];
-  tab: ProgressTab;
+  tab: import("../ProgressFilterButton").ProgressFilter;
   direction: ChartDirection;
   hiddenCount: number;
   patchPending: boolean;
@@ -68,7 +68,7 @@ export function ProgressChartGrid({
           message={
             hiddenCount
               ? `${toFa(hiddenCount)} کارت پنهان است؛ از شخصی‌سازی نمایش می‌توانید دوباره نمایششان دهید.`
-              : `در این بازه برای «${tab}» شاخص قابل‌نموداری محاسبه نشده است.`
+              : `در این بازه برای «${PROGRESS_FILTER_LABELS_FA[tab]}» شاخص قابل‌نموداری محاسبه نشده است.`
           }
           icon="ChartNoAxesCombined"
           actionLabel={hiddenCount ? "بازگرداندن کارت‌ها" : undefined}

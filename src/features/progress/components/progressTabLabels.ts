@@ -42,3 +42,20 @@ export function formatEventCountFa(count: number, days: number): string {
     String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
   return `${fa(count)} رویداد در ${fa(days)} روز`;
 }
+
+/** Clear, human-facing labels for the single report filter button. */
+export const PROGRESS_FILTER_LABELS_FA: Record<"all" | ProgressTab, string> = {
+  all: "همه ثبت‌ها",
+  medications: "مصرف دارو",
+  measurements: "اندازه‌گیری",
+  activities: "فعالیت و ورزش",
+  symptoms: "علائم و حال",
+};
+
+export const PROGRESS_FILTER_ICONS: Record<"all" | ProgressTab, IconName> = {
+  all: "List",
+  medications: "Pill",
+  measurements: "Ruler",
+  activities: "Activity",
+  symptoms: "HeartPulse",
+};

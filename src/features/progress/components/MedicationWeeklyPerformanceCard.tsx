@@ -34,6 +34,8 @@ export interface MedicationWeeklyCardProps {
   days?: DayStatusPoint[];
   lastEntryDate?: string;
   lastEntryStatus?: "taken" | "missed" | "skipped" | "pending";
+  /** Explicit recorded outcome, e.g. «مصرف کردم» / «مصرف نکردم». */
+  lastEntryLabel?: string;
   onPress?: () => void;
   testID?: string;
 }
@@ -48,6 +50,7 @@ export function MedicationWeeklyPerformanceCard({
   days = [],
   lastEntryDate,
   lastEntryStatus = "taken",
+  lastEntryLabel,
   onPress,
   testID,
 }: MedicationWeeklyCardProps) {
@@ -170,17 +173,42 @@ export function MedicationWeeklyPerformanceCard({
               </AppText>
             ) : null}
 
-            <View
-              style={[
-                styles.largeCheckBadge,
-                lastEntryStatus === "missed" && styles.largeMissedBadge,
-              ]}
-            >
-              <AppIcon
-                name={lastEntryStatus === "missed" ? "X" : "Check"}
-                size={theme.icons.md}
-                color="#FFFFFF"
-              />
+            <View style={styles.pastEntryStatusRow}>
+              <View
+                style={[
+                  styles.largeCheckBadge,
+                  (lastEntryStatus === "missed" || lastEntryStatus === "skipped") &&
+                    styles.largeMissedBadge,
+                ]}
+              >
+                <AppIcon
+                  name={
+                    lastEntryStatus === "missed" || lastEntryStatus === "skipped"
+                      ? "X"
+                      : "Check"
+                  }
+                  size={theme.icons.md}
+                  color="#FFFFFF"
+                />
+              </View>
+              <AppText
+                variant="labelMd"
+                weight="bold"
+                style={[
+                  styles.pastEntryStatusLabel,
+                  {
+                    color:
+                      lastEntryStatus === "missed" || lastEntryStatus === "skipped"
+                        ? "#F87171"
+                        : theme.colors.status.success,
+                  },
+                ]}
+              >
+                {lastEntryLabel ??
+                  (lastEntryStatus === "missed" || lastEntryStatus === "skipped"
+                    ? "مصرف نکردم"
+                    : "مصرف کردم")}
+              </AppText>
             </View>
           </View>
         )}
@@ -343,7 +371,15 @@ function makeStyles(theme: AppTheme) {
     },
     pastEntryDate: {
       textAlign: "center",
-      marginBottom: 2,
+    },
+    pastEntryStatusRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.spacing.sm,
+    },
+    pastEntryStatusLabel: {
+      textAlign: "right",
     },
     largeCheckBadge: {
       width: 36,

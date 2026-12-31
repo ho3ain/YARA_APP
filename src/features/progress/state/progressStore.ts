@@ -10,12 +10,13 @@
  */
 
 import { create } from "zustand";
-import type { ProgressTab, ProgressViewMode } from "@/src/lib/api/endpoints/progress";
+import type { ProgressViewMode } from "@/src/lib/api/endpoints/progress";
+import type { ProgressFilter } from "../components/ProgressFilterButton";
 
 export type ProgressSelectionState = {
   /** Health subject driving every query. `null` = the account's own profile. */
   patientId: string | null;
-  tab: ProgressTab;
+  tab: ProgressFilter;
   /**
    * `null` means "follow the server layout" (`view.view_mode`). The segmented
    * control sets it optimistically and PUTs the same value to `view-config`.
@@ -25,7 +26,7 @@ export type ProgressSelectionState = {
   shareCode: string | null;
 
   setPatient: (patientId: string | null) => void;
-  setTab: (tab: ProgressTab) => void;
+  setTab: (tab: ProgressFilter) => void;
   setMode: (mode: ProgressViewMode) => void;
   resetMode: () => void;
   setShareCode: (code: string | null) => void;
@@ -33,7 +34,7 @@ export type ProgressSelectionState = {
 
 export const useProgressStore = create<ProgressSelectionState>((set) => ({
   patientId: null,
-  tab: "medications",
+  tab: "all",
   mode: null,
   shareCode: null,
 

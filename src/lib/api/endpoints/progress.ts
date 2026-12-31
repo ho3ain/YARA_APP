@@ -104,12 +104,18 @@ export interface ProgressEvent {
   tab: string;
   kind: string;
   title: string;
-  /** UTC instant. */
+  /** UTC instant of the recorded action (not the scheduled time). */
   at: string;
-  /** Subject-local `YYYY-MM-DD`. */
+  /** Subject-local `YYYY-MM-DD` of the recorded action. */
   day_key: string;
-  /** Local "HH:mm". */
+  /** Local "HH:mm" of the recorded action. */
   time: string;
+  /** UTC instant of the recorded action; mirrors `at`. */
+  recorded_at?: string | null;
+  /** Local "HH:mm" of the recorded action; mirrors `time`. */
+  recorded_time?: string | null;
+  /** Primary displayed amount, e.g. «2 قرص» / «5 دقیقه» / «120 / 80 mmHg». */
+  primary_value?: string | null;
   /** Present on medication dose events; never rendered as a user-facing field. */
   patient_medication_id?: string | null;
   status?: { code: string; label: string; tone: ProgressFieldTone };

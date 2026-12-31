@@ -39,16 +39,23 @@ import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsS
 import { ProgressListView } from "../components/list/ProgressListView";
 import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
 import { ProgressScreenHeader } from "../components/ProgressScreenHeader";
-import { ProgressTabs } from "../components/ProgressTabs";
-import { progressTabLabel } from "../components/progressTabLabels";
+import {
+  ProgressFilterButton,
+  type ProgressFilter,
+} from "../components/ProgressFilterButton";
+import { PROGRESS_FILTER_LABELS_FA } from "../components/progressTabLabels";
 import {
   MedicationWeeklyPerformanceCard,
   type DayStatusPoint,
 } from "../components/MedicationWeeklyPerformanceCard";
 import {
+  adherenceToDotStatus,
   buildMedicationDays,
+  matchesMedicationEvent,
   medicationDayKeys,
 } from "../utils/buildMedicationDays";
+import { buildDayHeading } from "../utils/progressFormat";
+import { mergeAllTabDays } from "../hooks/useProgress";
 import {
   buildActivityCards,
   buildMeasurementCards,
@@ -123,6 +130,24 @@ export function ProgressScreen() {
 
   const mode = localMode ?? dashboard.data?.view?.view_mode ?? "charts";
   const hiddenCount = dashboard.data?.view?.hidden_sections?.length ?? 0;
+
+  const filterCounts = useMemo(() => {
+    if (!dashboard.data) return undefined;
+    const result: Partial<Record<ProgressFilter, number>> = {};
+    let all = 0;
+    for (const key of ["medications", "measurements", "activities", "symptoms"] as const) {
+      const count = dashboard.data.tabs?.[key]?.event_count ?? 0;
+      result[key] = count;
+      all += count;
+    }
+    result.all = all;
+    return result;
+  }, [dashboard.data]);
+
+  const listDays = useMemo(() => {
+    if (tab === "all") return mergeAllTabDays(dashboard.data).days;
+    return dashboard.data?.tabs?.[tab]?.days ?? [];
+  }, [dashboard.data, tab]);
 
   const handleModeChange = useCallback(
     (next: "list" | "charts") => {
@@ -256,21 +281,65 @@ export function ProgressScreen() {
     ],
   );
 
-  // Real Database Medications List
+  // Only medications with at least one recorded action get a card. A drug
+  // recorded once shows just its last recorded date + outcome («مصرف کردم» /
+  // «مصرف نکردم»); a drug with multiple records keeps the 7-day strip.
   const realMedicationCards = useMemo(() => {
-    return patientMedications.map((pm) => ({
-      id: pm.patient_medication_id,
-      name: pm.custom_name || pm.medication?.name || "داروی فعال",
-      dosageForm: pm.medication?.dosage_form ?? null,
-      appearanceIcon: pm.appearance_icon ?? null,
-      appearanceColor: pm.appearance_color ?? null,
-      displayMode: "last_7_days" as const,
-      days: buildRealMedicationDays(
-        pm.patient_medication_id,
-        pm.custom_name || pm.medication?.name || "",
-      ),
-    }));
-  }, [buildRealMedicationDays, patientMedications]);
+    const recordedEvents =
+      dashboard.data?.tabs?.medications?.days?.flatMap((day) => day.events) ??
+      [];
+    type MedicationCardItem = {
+      id: string;
+      name: string;
+      dosageForm: string | null;
+      appearanceIcon: string | null;
+      appearanceColor: string | null;
+      displayMode: "last_7_days" | "past_entries";
+      days?: DayStatusPoint[];
+      lastEntryDate?: string;
+      lastEntryStatus?: "taken" | "missed";
+      lastEntryLabel?: string;
+    };
+    return patientMedications.flatMap((pm): MedicationCardItem[] => {
+      const name = pm.custom_name || pm.medication?.name || "داروی فعال";
+      const matched = recordedEvents.filter(
+        (event) =>
+          matchesMedicationEvent(event, pm.patient_medication_id, name) &&
+          adherenceToDotStatus(event.status) !== null,
+      );
+      if (matched.length === 0) return [];
+
+      const base = {
+        id: pm.patient_medication_id,
+        name,
+        dosageForm: pm.medication?.dosage_form ?? null,
+        appearanceIcon: pm.appearance_icon ?? null,
+        appearanceColor: pm.appearance_color ?? null,
+      };
+      if (matched.length === 1) {
+        const recorded = matched[0];
+        const taken = adherenceToDotStatus(recorded.status) === "taken";
+        const heading = buildDayHeading(recorded.day_key);
+        return [
+          {
+            ...base,
+            displayMode: "past_entries" as const,
+            days: undefined,
+            lastEntryDate: `آخرین ثبت: ${heading.relative ?? heading.fullLabel}`,
+            lastEntryStatus: (taken ? "taken" : "missed") as "taken" | "missed",
+            lastEntryLabel: taken ? "مصرف کردم" : "مصرف نکردم",
+          },
+        ];
+      }
+      return [
+        {
+          ...base,
+          displayMode: "last_7_days" as const,
+          days: buildRealMedicationDays(pm.patient_medication_id, name),
+        },
+      ];
+    });
+  }, [buildRealMedicationDays, dashboard.data?.tabs?.medications?.days, patientMedications]);
 
   // Real Database Measurements List parsed from dashboard — one card per
   // recorded metric, showing its latest real reading and real trend only.
@@ -285,6 +354,33 @@ export function ProgressScreen() {
     () => buildActivityCards(dashboard.data?.tabs?.activities?.days ?? []),
     [dashboard.data?.tabs?.activities?.days],
   );
+
+  const chartCards = useMemo(() => (
+    <ProgressChartGrid
+      cards={dashboard.cards}
+      tab={tab}
+      direction={direction}
+      hiddenCount={hiddenCount}
+      patchPending={patchSection.isPending}
+      onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
+      onRequestHide={handleHideCard}
+      onRequestRangeChange={handleRangeChange}
+      openMenuSection={openMenuSection}
+      setOpenMenuSection={setOpenMenuSection}
+      onRetry={() => void dashboard.refetch()}
+    />
+  ), [
+    dashboard.cards,
+    dashboard.refetch,
+    direction,
+    handleHideCard,
+    handleRangeChange,
+    hiddenCount,
+    navigation,
+    openMenuSection,
+    patchSection.isPending,
+    tab,
+  ]);
 
   const content = useMemo(() => {
     if (
@@ -313,263 +409,165 @@ export function ProgressScreen() {
       );
     }
 
-    // 1. Medications Domain Tab (100% Real Database Items)
-    if (tab === "medications") {
-      if (mode === "charts") {
-        if (realMedicationCards.length === 0 && dashboard.cards.length === 0) {
-          return (
-            <EmptyState
-              title="هنوز دارویی در برنامه درمانی شما ثبت نشده است"
-              message="با افزودن داروها در تب «درمان»، کارت‌ها و گزارش‌های پایبندی در این بخش نمایش داده می‌شوند."
-              illustration="noData"
-            />
-          );
-        }
-
-        return (
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.cardsListContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {realMedicationCards.map((item) => (
-              <MedicationWeeklyPerformanceCard
-                key={item.id}
-                id={item.id}
-                name={item.name}
-                dosageForm={item.dosageForm}
-                appearanceIcon={item.appearanceIcon}
-                appearanceColor={item.appearanceColor}
-                displayMode={item.displayMode}
-                days={item.days}
-                onPress={() => handleOpenMedicationDetail(item)}
-              />
-            ))}
-
-            {dashboard.cards.length > 0 ? (
-              <View style={styles.chartsSection}>
-                <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای تحلیلی پایبندی به درمان
-                </AppText>
-                <ProgressChartGrid
-                  cards={dashboard.cards}
-                  tab={tab}
-                  direction={direction}
-                  hiddenCount={hiddenCount}
-                  patchPending={patchSection.isPending}
-                  onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
-                  onRequestHide={handleHideCard}
-                  onRequestRangeChange={handleRangeChange}
-                  openMenuSection={openMenuSection}
-                  setOpenMenuSection={setOpenMenuSection}
-                  onRetry={() => void dashboard.refetch()}
-                />
-              </View>
-            ) : null}
-          </ScrollView>
-        );
-      }
-
-      const days = dashboard.data?.tabs?.[tab]?.days ?? [];
-      if (!days.length) {
+    // Report list: date header + every recorded item of that day, for the
+    // selected filter (or all categories merged chronologically).
+    if (mode === "list") {
+      if (!listDays.length) {
         return (
           <EmptyState
-            title={`در ${progressTabLabel(tab)} ثبت جدیدی وجود ندارد`}
-            message="با ثبت مصرف داروها در بخش «امروز»، این قسمت به صورت خودکار به‌روز می‌شود."
+            title={`در ${PROGRESS_FILTER_LABELS_FA[tab]} ثبت جدیدی وجود ندارد`}
+            message="فقط مواردی که مصرف یا عدم مصرفشان ثبت شده است در اینجا نمایش داده می‌شوند."
             illustration="noData"
           />
         );
       }
-      return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
+      return <ProgressListView days={listDays} totalEvents={dashboard.totalEvents} />;
     }
 
-    // 2. Measurements Domain Tab (100% Real Database Items)
-    if (tab === "measurements") {
-      if (mode === "charts") {
-        if (realMeasurementCards.length === 0 && dashboard.cards.length === 0) {
-          return (
-            <EmptyState
-              title="هنوز اندازه‌گیری ثبت نشده است"
-              message="با ثبت قند خون، فشار خون، وزن و... در بخش امروز، اطلاعات و نمودارها اینجا نمایش داده می‌شوند."
-              illustration="noData"
-            />
-          );
-        }
-
+    // Charts mode: per-category performance cards + analytic charts.
+    if (tab === "medications") {
+      if (realMedicationCards.length === 0 && dashboard.cards.length === 0) {
         return (
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.cardsListContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {realMeasurementCards.map((item) => (
-              <MeasurementPerformanceCard
-                key={item.id}
-                id={item.id}
-                title={item.title}
-                timeframe={item.timeframe}
-                values={item.values}
-                dateLabel={item.dateLabel}
-                isSyncedWithHealthApp={item.isSyncedWithHealthApp}
-                trendPoints={item.trendPoints}
-                onPress={() => handleOpenMeasurementDetail(item)}
-              />
-            ))}
-
-            {dashboard.cards.length > 0 ? (
-              <View style={styles.chartsSection}>
-                <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای تحلیلی شاخص‌های بالینی
-                </AppText>
-                <ProgressChartGrid
-                  cards={dashboard.cards}
-                  tab={tab}
-                  direction={direction}
-                  hiddenCount={hiddenCount}
-                  patchPending={patchSection.isPending}
-                  onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
-                  onRequestHide={handleHideCard}
-                  onRequestRangeChange={handleRangeChange}
-                  openMenuSection={openMenuSection}
-                  setOpenMenuSection={setOpenMenuSection}
-                  onRetry={() => void dashboard.refetch()}
-                />
-              </View>
-            ) : null}
-          </ScrollView>
+          <EmptyState
+            title="هنوز مصرف دارویی ثبت نشده است"
+            message="با ثبت مصرف یا عدم مصرف داروها در بخش «امروز»، کارت‌ها و گزارش‌ها در اینجا نمایش داده می‌شوند."
+            illustration="noData"
+          />
         );
       }
+      return (
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.cardsListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {realMedicationCards.map((item) => (
+            <MedicationWeeklyPerformanceCard
+              key={item.id}
+              id={item.id}
+              name={item.name}
+              dosageForm={item.dosageForm}
+              appearanceIcon={item.appearanceIcon}
+              appearanceColor={item.appearanceColor}
+              displayMode={item.displayMode}
+              days={item.days}
+              lastEntryDate={item.lastEntryDate}
+              lastEntryStatus={item.lastEntryStatus}
+              lastEntryLabel={item.lastEntryLabel}
+              onPress={() => handleOpenMedicationDetail(item)}
+            />
+          ))}
+          {dashboard.cards.length > 0 ? (
+            <View style={styles.chartsSection}>
+              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
+                نمودارهای تحلیلی پایبندی به درمان
+              </AppText>
+              {chartCards}
+            </View>
+          ) : null}
+        </ScrollView>
+      );
+    }
 
-      const days = dashboard.data?.tabs?.[tab]?.days ?? [];
-      if (!days.length) {
+    if (tab === "measurements") {
+      if (realMeasurementCards.length === 0 && dashboard.cards.length === 0) {
         return (
           <EmptyState
             title="هنوز اندازه‌گیری ثبت نشده است"
-            message="با ثبت قند خون، فشار خون، وزن و... در بخش امروز، اینجا پر می‌شود."
+            message="با ثبت قند خون، فشار خون، وزن و... در بخش امروز، اطلاعات و نمودارها اینجا نمایش داده می‌شوند."
             illustration="noData"
           />
         );
       }
-      return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
+      return (
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.cardsListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {realMeasurementCards.map((item) => (
+            <MeasurementPerformanceCard
+              key={item.id}
+              id={item.id}
+              title={item.title}
+              timeframe={item.timeframe}
+              values={item.values}
+              dateLabel={item.dateLabel}
+              isSyncedWithHealthApp={item.isSyncedWithHealthApp}
+              trendPoints={item.trendPoints}
+              onPress={() => handleOpenMeasurementDetail(item)}
+            />
+          ))}
+          {dashboard.cards.length > 0 ? (
+            <View style={styles.chartsSection}>
+              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
+                نمودارهای تحلیلی شاخص‌های بالینی
+              </AppText>
+              {chartCards}
+            </View>
+          ) : null}
+        </ScrollView>
+      );
     }
 
-    // 3. Activities Domain Tab (100% Real Database Items)
     if (tab === "activities") {
-      if (mode === "charts") {
-        if (realActivityCards.length === 0 && dashboard.cards.length === 0) {
-          return (
-            <EmptyState
-              title="هنوز فعالیتی ثبت نشده است"
-              message="با ثبت تمرین‌های ورزشی و تنفس در بخش امروز، نمودارها در این بخش نمایش داده می‌شوند."
-              illustration="noData"
-            />
-          );
-        }
-
-        return (
-          <ScrollView
-            style={styles.flex}
-            contentContainerStyle={styles.cardsListContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {realActivityCards.map((item) => (
-              <ActivityPerformanceCard
-                key={item.id}
-                id={item.id}
-                title={item.title}
-                timeframe={item.timeframe}
-                mainValue={item.mainValue}
-                subCaption={item.subCaption}
-                isSyncedWithHealthApp={item.isSyncedWithHealthApp}
-                onPress={() => handleOpenActivityDetail(item)}
-              />
-            ))}
-
-            {dashboard.cards.length > 0 ? (
-              <View style={styles.chartsSection}>
-                <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                  نمودارهای تحلیلی فعالیت‌های سلامت
-                </AppText>
-                <ProgressChartGrid
-                  cards={dashboard.cards}
-                  tab={tab}
-                  direction={direction}
-                  hiddenCount={hiddenCount}
-                  patchPending={patchSection.isPending}
-                  onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
-                  onRequestHide={handleHideCard}
-                  onRequestRangeChange={handleRangeChange}
-                  openMenuSection={openMenuSection}
-                  setOpenMenuSection={setOpenMenuSection}
-                  onRetry={() => void dashboard.refetch()}
-                />
-              </View>
-            ) : null}
-          </ScrollView>
-        );
-      }
-
-      const days = dashboard.data?.tabs?.[tab]?.days ?? [];
-      if (!days.length) {
+      if (realActivityCards.length === 0 && dashboard.cards.length === 0) {
         return (
           <EmptyState
             title="هنوز فعالیتی ثبت نشده است"
-            message="با ثبت تمرین‌های ورزشی و تنفس در بخش امروز، اینجا پر می‌شود."
+            message="با ثبت تمرین‌های ورزشی و تنفس در بخش امروز، نمودارها در این بخش نمایش داده می‌شوند."
             illustration="noData"
           />
         );
       }
-      return <ProgressListView days={days} totalEvents={dashboard.totalEvents} />;
-    }
-
-    // 4. Symptoms / Mood Domain Tab
-    if (mode === "charts") {
       return (
-        <ProgressChartGrid
-          cards={dashboard.cards}
-          tab={tab}
-          direction={direction}
-          hiddenCount={hiddenCount}
-          patchPending={patchSection.isPending}
-          onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
-          onRequestHide={handleHideCard}
-          onRequestRangeChange={handleRangeChange}
-          openMenuSection={openMenuSection}
-          setOpenMenuSection={setOpenMenuSection}
-          onRetry={() => void dashboard.refetch()}
-        />
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.cardsListContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {realActivityCards.map((item) => (
+            <ActivityPerformanceCard
+              key={item.id}
+              id={item.id}
+              title={item.title}
+              timeframe={item.timeframe}
+              mainValue={item.mainValue}
+              subCaption={item.subCaption}
+              isSyncedWithHealthApp={item.isSyncedWithHealthApp}
+              onPress={() => handleOpenActivityDetail(item)}
+            />
+          ))}
+          {dashboard.cards.length > 0 ? (
+            <View style={styles.chartsSection}>
+              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
+                نمودارهای تحلیلی فعالیت‌های سلامت
+              </AppText>
+              {chartCards}
+            </View>
+          ) : null}
+        </ScrollView>
       );
     }
 
-    const days = dashboard.data?.tabs?.[tab]?.days ?? [];
-    if (!days.length) {
-      return (
-        <EmptyState
-          title={`در ${progressTabLabel(tab)} داده‌ای ثبت نشده است`}
-          message="با انتخاب بازهٔ زمانی بلندتر یا ثبت علائم در تب امروز، اطلاعات نمایش داده می‌شود."
-          illustration="noData"
-        />
-      );
-    }
-
-    return (
-      <ProgressListView days={days} totalEvents={dashboard.totalEvents} />
-    );
+    return chartCards;
   }, [
-    dashboard,
-    direction,
+    chartCards,
+    dashboard.cards,
+    dashboard.data,
+    dashboard.error,
+    dashboard.isLoading,
+    dashboard.refetch,
+    dashboard.totalEvents,
     handleHideCard,
     handleOpenActivityDetail,
     handleOpenMeasurementDetail,
     handleOpenMedicationDetail,
     handleRangeChange,
-    hiddenCount,
     isConnected,
     isLoadingMedications,
+    listDays,
     mode,
-    navigation,
-    openMenuSection,
-    patchSection.isPending,
     patientMedications.length,
     persons.isLoading,
     realActivityCards,
@@ -629,12 +627,12 @@ export function ProgressScreen() {
       {/* Top Segmented Tabs: Charts vs List */}
       <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
 
-      {/* Domain Category Filter Tabs: Medications | Measurements | Activities | Symptoms */}
-      <ProgressTabs
+      {/* Single filter button for all report categories */}
+      <ProgressFilterButton
         active={tab}
         permitted={permittedTabs}
-        counts={dashboard.data ? { [tab]: dashboard.totalEvents } : undefined}
-        onChange={setTab}
+        counts={filterCounts}
+        onSelect={setTab}
       />
 
       {dashboard.isFetching && !dashboard.isLoading ? <StaleIndicator /> : null}
