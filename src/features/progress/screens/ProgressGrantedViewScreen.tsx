@@ -141,7 +141,7 @@ export function ProgressGrantedViewScreen() {
           </View>
         ) : null}
 
-        {mode === "charts" ? (
+        {mode === "charts" && tab !== "medications" ? (
           <ProgressChartGrid
             cards={cards}
             tab={tab}

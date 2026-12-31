@@ -25,6 +25,7 @@ import type { AppTheme } from "@/src/theme/types";
 
 import { useChartDirection } from "../hooks/useChartDirection";
 import {
+  mergeAllTabDays,
   usePatchProgressSection,
   useProgressDashboard,
   useProgressPersons,
@@ -39,10 +40,7 @@ import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsS
 import { ProgressListView } from "../components/list/ProgressListView";
 import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
 import { ProgressScreenHeader } from "../components/ProgressScreenHeader";
-import {
-  ProgressFilterButton,
-  type ProgressFilter,
-} from "../components/ProgressFilterButton";
+import { ProgressFilterButton } from "../components/ProgressFilterButton";
 import { PROGRESS_FILTER_LABELS_FA } from "../components/progressTabLabels";
 import {
   MedicationWeeklyPerformanceCard,
@@ -55,7 +53,6 @@ import {
   medicationDayKeys,
 } from "../utils/buildMedicationDays";
 import { buildDayHeading } from "../utils/progressFormat";
-import { mergeAllTabDays } from "../hooks/useProgress";
 import {
   buildActivityCards,
   buildMeasurementCards,
@@ -78,10 +75,11 @@ export function ProgressScreen() {
   const { isConnected } = useNetInfo();
 
   const patientId = useProgressStore((state) => state.patientId);
+  const filters = useProgressStore((state) => state.filters);
   const tab = useProgressStore((state) => state.tab);
   const localMode = useProgressStore((state) => state.mode);
   const setPatient = useProgressStore((state) => state.setPatient);
-  const setTab = useProgressStore((state) => state.setTab);
+  const toggleFilter = useProgressStore((state) => state.toggleFilter);
   const setMode = useProgressStore((state) => state.setMode);
 
   const canReturnToCaller = (navigation.getParent()?.getState()?.index ?? 0) > 0;
@@ -131,23 +129,15 @@ export function ProgressScreen() {
   const mode = localMode ?? dashboard.data?.view?.view_mode ?? "charts";
   const hiddenCount = dashboard.data?.view?.hidden_sections?.length ?? 0;
 
-  const filterCounts = useMemo(() => {
-    if (!dashboard.data) return undefined;
-    const result: Partial<Record<ProgressFilter, number>> = {};
-    let all = 0;
-    for (const key of ["medications", "measurements", "activities", "symptoms"] as const) {
-      const count = dashboard.data.tabs?.[key]?.event_count ?? 0;
-      result[key] = count;
-      all += count;
-    }
-    result.all = all;
-    return result;
-  }, [dashboard.data]);
+  const selectedFilters = useMemo(() => filters ?? [tab], [filters, tab]);
+  const multiFilter = selectedFilters.length > 1 && !selectedFilters.includes("all");
 
   const listDays = useMemo(() => {
-    if (tab === "all") return mergeAllTabDays(dashboard.data).days;
+    if (tab === "all" || multiFilter) {
+      return mergeAllTabDays(dashboard.data, selectedFilters).days;
+    }
     return dashboard.data?.tabs?.[tab]?.days ?? [];
-  }, [dashboard.data, tab]);
+  }, [dashboard.data, multiFilter, selectedFilters, tab]);
 
   const handleModeChange = useCallback(
     (next: "list" | "charts") => {
@@ -426,7 +416,7 @@ export function ProgressScreen() {
 
     // Charts mode: per-category performance cards + analytic charts.
     if (tab === "medications") {
-      if (realMedicationCards.length === 0 && dashboard.cards.length === 0) {
+      if (realMedicationCards.length === 0) {
         return (
           <EmptyState
             title="هنوز مصرف دارویی ثبت نشده است"
@@ -457,14 +447,6 @@ export function ProgressScreen() {
               onPress={() => handleOpenMedicationDetail(item)}
             />
           ))}
-          {dashboard.cards.length > 0 ? (
-            <View style={styles.chartsSection}>
-              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                نمودارهای تحلیلی پایبندی به درمان
-              </AppText>
-              {chartCards}
-            </View>
-          ) : null}
         </ScrollView>
       );
     }
@@ -627,12 +609,12 @@ export function ProgressScreen() {
       {/* Top Segmented Tabs: Charts vs List */}
       <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
 
-      {/* Single filter button for all report categories */}
+      {/* Floating top-left funnel with multi-select categories */}
       <ProgressFilterButton
-        active={tab}
+        selected={selectedFilters}
         permitted={permittedTabs}
-        counts={filterCounts}
-        onSelect={setTab}
+        topOffset={canReturnToCaller ? theme.layout.header.height + theme.spacing.xs : theme.spacing.sm}
+        onToggle={toggleFilter}
       />
 
       {dashboard.isFetching && !dashboard.isLoading ? <StaleIndicator /> : null}

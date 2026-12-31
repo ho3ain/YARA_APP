@@ -468,6 +468,8 @@ describe("customize the view", () => {
   it("lists the server's sections with a switch per card and no tab bar", async () => {
     await openCustomize();
     expect(screen.getByText("شخصی‌سازی نمایش")).toBeTruthy();
+    expect(screen.getByTestId("medication-selection-header")).toBeTruthy();
+    expect(screen.queryByText("چیدمان همین‌جا ذخیره می‌شود و در گزارش PDF هم اعمال می‌گردد.")).toBeNull();
     expect(screen.getByText("وضعیت روزانهٔ داروها")).toBeTruthy();
     expect(screen.getByLabelText("پنهان کردن درصد مصرف داروها")).toBeTruthy();
     expect(screen.getByLabelText("پنهان کردن وضعیت روزانهٔ داروها")).toBeTruthy();
@@ -512,12 +514,12 @@ describe("customize the view", () => {
   it("cancels without writing anything, after asking", async () => {
     await openCustomize();
     toggleSwitch("پنهان کردن درصد مصرف داروها");
-    fireEvent.press(screen.getByLabelText("خروج بدون ذخیره"));
+    fireEvent.press(screen.getByLabelText("بازگشت"));
     expect(screen.getByText("خروج بدون ذخیره؟")).toBeTruthy();
     fireEvent.press(screen.getByText("ماندن"));
     expect(mockUpdateViewConfig).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByLabelText("خروج بدون ذخیره"));
+    fireEvent.press(screen.getByLabelText("بازگشت"));
     fireEvent.press(screen.getByText("خروج"));
     expect(mockUpdateViewConfig).not.toHaveBeenCalled();
     expect(mockGoBack).toHaveBeenCalled();

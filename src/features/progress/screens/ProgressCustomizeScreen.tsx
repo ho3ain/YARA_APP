@@ -1,4 +1,5 @@
 import { Dialog } from "@/src/components/ui/Dialog";
+import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
@@ -21,7 +22,6 @@ import type { ProgressStackParamList } from "@/src/navigation/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
-import { ProgressFlowHeader } from "../components/ProgressFlowHeader";
 import { RangePickerSheet } from "../components/RangePickerSheet";
 import { PROGRESS_TAB_LABELS_FA } from "../components/progressTabLabels";
 import {
@@ -220,7 +220,11 @@ export function ProgressCustomizeScreen() {
   ) {
     return (
       <Screen contentPadding={0}>
-        <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={handleClose} />
+        <MedicationSelectionHeader
+          title="شخصی‌سازی نمایش"
+          showBack
+          onBack={handleClose}
+        />
         <LoadingState message="در حال خواندن چیدمان ذخیره‌شده…" />
       </Screen>
     );
@@ -229,7 +233,11 @@ export function ProgressCustomizeScreen() {
   if ((persons.error || config.error || layout.error || !person) && !draft) {
     return (
       <Screen contentPadding={0}>
-        <ProgressFlowHeader title="شخصی‌سازی نمایش" onClose={() => navigation.goBack()} closeLabel="بازگشت" />
+        <MedicationSelectionHeader
+          title="شخصی‌سازی نمایش"
+          showBack
+          onBack={() => navigation.goBack()}
+        />
         <ErrorState
           message={progressErrorMessage(
             persons.error ?? config.error ?? layout.error,
@@ -250,14 +258,30 @@ export function ProgressCustomizeScreen() {
 
   return (
     <Screen contentPadding={0}>
-      <ProgressFlowHeader
+      <MedicationSelectionHeader
         title="شخصی‌سازی نمایش"
-        subtitle="چیدمان همین‌جا ذخیره می‌شود و در گزارش PDF هم اعمال می‌گردد."
-        hint={dirty ? "تغییر ذخیره‌نشده دارید" : "تغییری انجام نشده است"}
-        onClose={handleClose}
-        onConfirm={handleSave}
-        confirmDisabled={!dirty || save.isPending}
-        confirming={save.isPending}
+        showBack
+        onBack={handleClose}
+        rightAction={
+          <Pressable
+            onPress={handleSave}
+            disabled={!dirty || save.isPending}
+            accessibilityRole="button"
+            accessibilityLabel="ذخیره"
+            accessibilityState={{ disabled: !dirty || save.isPending }}
+            style={({ pressed }) => [
+              styles.confirmAction,
+              (!dirty || save.isPending) && styles.confirmDisabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppIcon
+              name="Check"
+              size={theme.icons.md}
+              color={theme.colors.text.inverse}
+            />
+          </Pressable>
+        }
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -278,7 +302,7 @@ export function ProgressCustomizeScreen() {
 
         {grouped.map(({ tab, items }) => (
           <View key={tab} style={styles.group}>
-            <AppText variant="labelLg">{PROGRESS_TAB_LABELS_FA[tab]}</AppText>
+            <AppText variant="labelLg" style={styles.groupTitle}>{PROGRESS_TAB_LABELS_FA[tab]}</AppText>
             {items.map((id, index) => {
               const section = byId.get(id);
               if (!section) return null;
@@ -305,7 +329,7 @@ export function ProgressCustomizeScreen() {
                   </View>
 
                   <View style={styles.rowText}>
-                    <AppText variant="bodyMd" numberOfLines={2}>
+                    <AppText variant="bodyMd" numberOfLines={2} style={styles.sectionTitle}>
                       {section.title}
                     </AppText>
                     <Pressable
@@ -471,10 +495,11 @@ function toFa(value: number): string {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
 
-    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing["6xl"], gap: theme.spacing.xl },
+    content: { padding: theme.spacing.lg, paddingBottom: theme.spacing["6xl"], gap: theme.spacing.xl, direction: "rtl" },
     group: { gap: theme.spacing.sm },
+    groupTitle: { textAlign: "right" },
     row: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
@@ -486,9 +511,10 @@ function makeStyles(theme: AppTheme) {
     rowHidden: { opacity: 0.55 },
     order: { gap: 3 },
     rowText: { flex: 1, gap: theme.spacing.xxs },
-    rangeButton: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs, alignSelf: "flex-start" },
+    sectionTitle: { textAlign: "right" },
+    rangeButton: { flexDirection: "row-reverse", alignItems: "center", gap: theme.spacing.xs, alignSelf: "flex-start" },
     warning: {
-      flexDirection: "row",
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
@@ -496,6 +522,16 @@ function makeStyles(theme: AppTheme) {
       backgroundColor: theme.colors.status.warningSoft,
     },
 
-    confirmActions: { flexDirection: "row", gap: theme.spacing.md, justifyContent: "flex-end" },
+    confirmActions: { flexDirection: "row-reverse", gap: theme.spacing.md, justifyContent: "flex-start" },
+    confirmAction: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.full,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.action.primary,
+    },
+    confirmDisabled: { opacity: 0.4 },
+    pressed: { opacity: theme.motion.pressed.opacity },
   });
 }

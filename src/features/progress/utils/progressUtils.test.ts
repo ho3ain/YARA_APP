@@ -16,6 +16,7 @@ import {
   formatCountdownFa,
   formatMonthLabelFa,
   formatPersianClock,
+  formatPersianDoseFa,
   formatSummaryValue,
   progressRangeLabel,
   toneToStatusKey,
@@ -102,6 +103,17 @@ describe("clock text", () => {
     expect(formatPersianClock("")).toBe("");
     expect(formatPersianClock(undefined as unknown as string)).toBe("");
     expect(formatPersianClock("—")).toBe("—");
+  });
+});
+
+describe("Persian dose and injection amounts", () => {
+  it("uses Persian digits and the app's Persian unit words", () => {
+    expect(formatPersianDoseFa("2 قرص")).toBe("۲ قرص");
+    expect(formatPersianDoseFa("10", "قلم تزریقی")).toBe("۱۰ قلم تزریقی");
+    expect(formatPersianDoseFa("20 IU")).toBe("۲۰ واحد بین‌المللی");
+    expect(formatPersianDoseFa("5 ml")).toBe("۵ میلی‌لیتر");
+    expect(formatPersianDoseFa("2", "TABLET")).toBe("۲ قرص");
+    expect(formatPersianDoseFa(null)).toBeNull();
   });
 });
 

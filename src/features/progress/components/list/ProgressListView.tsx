@@ -7,16 +7,15 @@ import { EmptyState } from "@/src/components/feedback/EmptyState";
 import type {
   ProgressDayGroup,
   ProgressEvent,
-  ProgressTab,
 } from "@/src/lib/api/endpoints/progress";
 import { useAppTheme } from "@/src/theme/useAppTheme";
+import { toPersianDigits } from "@/src/utils/digits";
 import type { AppTheme } from "@/src/theme/types";
-import { formatEventCountFa } from "../progressTabLabels";
 import { ProgressDayHeader } from "./ProgressDayHeader";
 import { ProgressEventCard } from "./ProgressEventCard";
 
 type Row =
-  | { type: "header"; key: string; dayKey: string; eventCount: number }
+  | { type: "header"; key: string; dayKey: string }
   | { type: "event"; key: string; event: ProgressEvent; clippedFrom: number | null }
   | { type: "clipped"; key: string; hiddenCount: number };
 
@@ -34,7 +33,6 @@ function toRows(days: ProgressDayGroup[]): Row[] {
       type: "header",
       key: `h-${day.day_key}`,
       dayKey: day.day_key,
-      eventCount: day.event_count,
     });
     for (const event of day.events) {
       rows.push({ type: "event", key: event.id, event, clippedFrom: null });
@@ -54,7 +52,7 @@ function toRows(days: ProgressDayGroup[]): Row[] {
  * truth, so the clipped rows are announced instead of a silently truncated
  * day — a missing dose must never look like it did not exist.
  */
-export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
+export function ProgressListView({ days, onEndReached }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const rows = useMemo(() => toRows(days), [days]);
@@ -63,7 +61,6 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
   // (React Navigation's blessed wiring; native behavior, no custom code).
   const listRef = React.useRef<FlatList>(null);
   useScrollToTop(listRef);
-
 
   if (!rows.length) {
     return (
@@ -86,30 +83,22 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
     <FlatList
       ref={listRef}
       stickyHeaderIndices={stickyIndexes}
-
-      ListHeaderComponent={
-        <View style={styles.summary}>
-          <AppText variant="captionMd" color="tertiary">
-            {formatEventCountFa(totalEvents, days.length)}
-          </AppText>
-        </View>
-      }
       data={rows}
       keyExtractor={(row) => row.key}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
-      accessibilityLabel={`فهرست پیشرفت، ${toFa(totalEvents)} رویداد`}
+      accessibilityLabel="فهرست پیشرفت"
       renderItem={({ item }) => {
         if (item.type === "header") {
-          return <ProgressDayHeader dayKey={item.dayKey} eventCount={item.eventCount} />;
+          return <ProgressDayHeader dayKey={item.dayKey} />;
         }
         if (item.type === "clipped") {
           return (
             <View style={styles.clipped}>
               <AppText variant="captionMd" color="tertiary">
-                {`${toFa(item.hiddenCount)} مورد دیگر در همین روز ثبت شده است`}
+                {`${toPersianDigits(item.hiddenCount)} مورد دیگر در همین روز ثبت شده است`}
               </AppText>
             </View>
           );
@@ -120,20 +109,12 @@ export function ProgressListView({ days, totalEvents, onEndReached }: Props) {
   );
 }
 
-function toFa(value: number): string {
-  return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-}
-
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     content: {
       paddingHorizontal: theme.spacing.md,
       paddingBottom: theme.spacing["6xl"],
       gap: theme.spacing.sm,
-    },
-    summary: {
-      paddingVertical: theme.spacing.xs,
-      paddingHorizontal: theme.spacing.xs,
     },
     clipped: {
       paddingHorizontal: theme.spacing.md,

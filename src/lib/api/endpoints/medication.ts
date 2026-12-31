@@ -459,9 +459,14 @@ export const medicationApi = {
           patient_medication_id: string;
           expected_at: string;
           taken_at: string | null;
-          status: "TAKEN" | "LATE" | "MISSED" | "SKIPPED" | "PENDING";
+          recorded_at?: string | null;
+          status: string;
           delay_minutes?: number | null;
           dose_amount?: string | null;
+          dose_taken?: number | null;
+          note?: string | null;
+          appearance_icon?: string | null;
+          appearance_color?: string | null;
           created_at: string;
         }>;
         meta: {

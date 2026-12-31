@@ -171,7 +171,7 @@ beforeEach(() => {
   mockTheme = lightTheme;
   mockIsConnected.current = true;
   mockPatientMedications.current = [];
-  useProgressStore.setState({ patientId: null, tab: "medications", mode: null, shareCode: null });
+  useProgressStore.setState({ patientId: null, filters: ["medications"], tab: "medications", mode: null, shareCode: null });
   mockPersons.mockResolvedValue(PERSONS);
   mockMonths.mockResolvedValue({
     subject: { patient_id: SELF.patient_id, display_name: SELF.display_name, timezone: "Asia/Tehran" },
@@ -187,7 +187,11 @@ describe("header, tabs and chrome", () => {
     await renderLoaded();
     expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy();
     expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
-    expect(screen.getByLabelText("فیلتر گزارش: مصرف دارو")).toBeTruthy();
+    const funnel = screen.getByLabelText("فیلتر گزارش");
+    expect(funnel).toBeTruthy();
+    expect(StyleSheet.flatten(funnel.props.style)).toEqual(
+      expect.objectContaining({ position: "absolute", left: expect.any(Number) }),
+    );
     // The four old category tabs are gone; only the two mode tabs remain.
     const roles = screen.UNSAFE_queryAllByProps({ accessibilityRole: "tab" });
     const labels = new Set(
@@ -217,19 +221,35 @@ describe("header, tabs and chrome", () => {
     }
   });
 
-  it("opens the single filter sheet and re-reads when a category is selected", async () => {
+  it("opens the funnel sheet with a centered title, no close button, no subtitle, no borders or counts, and supports multi-select", async () => {
+    useProgressStore.setState({ filters: ["all"], tab: "all" });
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("فیلتر گزارش: مصرف دارو"));
+    fireEvent.press(screen.getByLabelText("فیلتر گزارش"));
     expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
+    expect(screen.queryByTestId("sheet-close")).toBeNull();
+    expect(screen.queryByText("دسته‌ای از ثبت‌ها را برای نمایش انتخاب کنید.")).toBeNull();
     for (const label of ["همه ثبت‌ها", "مصرف دارو", "اندازه‌گیری", "فعالیت و ورزش", "علائم و حال"]) {
-      expect(screen.getByLabelText(label)).toBeTruthy();
+      const option = screen.getByLabelText(label);
+      expect(option).toBeTruthy();
+      expect(StyleSheet.flatten(option.props.style)).not.toHaveProperty("borderWidth");
+      expect(screen.queryByText(/^\d+$/)).toBeNull();
     }
-    fireEvent.press(screen.getByLabelText("فعالیت و ورزش"));
-    await waitFor(() =>
-      expect(mockAggregate).toHaveBeenCalledWith(expect.objectContaining({ tab: "activities" })),
+    fireEvent.press(screen.getByLabelText("مصرف دارو"));
+    fireEvent.press(screen.getByLabelText("اندازه‌گیری"));
+    // The sheet stays open for further selections.
+    expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
+    expect(useProgressStore.getState().filters).toEqual(["medications", "measurements"]);
+    expect(screen.getByLabelText("مصرف دارو").props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
     );
-    expect(useProgressStore.getState().tab).toBe("activities");
-    expect(screen.getByLabelText("فیلتر گزارش: فعالیت و ورزش")).toBeTruthy();
+    expect(screen.getByLabelText("اندازه‌گیری").props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+    await waitFor(() =>
+      expect(mockAggregate).toHaveBeenCalledWith(expect.not.objectContaining({ tab: expect.anything() })),
+    );
+    fireEvent.press(screen.getByLabelText("همه ثبت‌ها"));
+    expect(useProgressStore.getState().filters).toEqual(["all"]);
   });
 
   it("keeps a category the actor may not read visible but disabled in the filter sheet", async () => {
@@ -241,12 +261,12 @@ describe("header, tabs and chrome", () => {
         },
       }),
     );
-    fireEvent.press(screen.getByLabelText("فیلتر گزارش: مصرف دارو"));
+    fireEvent.press(screen.getByLabelText("فیلتر گزارش"));
     expect(screen.getByLabelText("علائم و حال").props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
     fireEvent.press(screen.getByLabelText("علائم و حال"));
-    expect(useProgressStore.getState().tab).toBe("medications");
+    expect(useProgressStore.getState().filters).toEqual(["medications"]);
   });
 
   it("never prints an ISO instant or a UTC-shifted day as user-facing copy", async () => {
@@ -298,7 +318,7 @@ describe("header, tabs and chrome", () => {
 
     await renderLoaded(aggregateResponse(), { theme: darkTheme });
     expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
-    expect(screen.getByText(/۳ رویداد در ۱ روز/)).toBeTruthy();
+    expect(screen.queryByText(/رویداد در/)).toBeNull();
   });
 });
 
@@ -306,28 +326,26 @@ describe("list mode", () => {
   it("groups records under a Jalali day heading with the real count", async () => {
     await renderLoaded(aggregateResponse(), { until: /یکشنبه/ });
     expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
-    expect(
-      screen.getByLabelText("یکشنبه ۲۰ اردیبهشت ۱۴۰۵، ۳ مورد"),
-    ).toBeTruthy();
+    expect(screen.getByLabelText("یکشنبه ۲۰ اردیبهشت ۱۴۰۵")).toBeTruthy();
+    expect(screen.queryByText(/رویداد در/)).toBeNull();
   });
 
-  it("renders each record with its icon, title, dose detail and actual time", async () => {
+  it("renders each record in one RTL row with icon, title, Persian dose and time only", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
     expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
-    expect(screen.getByText("ساعت مقرر")).toBeTruthy();
-    expect(screen.getByText("۰۹:۰۷")).toBeTruthy();
+    expect(screen.queryByText("ساعت مقرر")).toBeNull();
+    expect(screen.queryByText("ساعت ثبت")).toBeNull();
+    expect(screen.getByText("۰۹:۰۰")).toBeTruthy();
     expect(screen.getAllByText("۱ قرص").length).toBeGreaterThan(0);
   });
 
-  it("gives completed, missed and pending doses three distinct visuals", async () => {
-    await renderLoaded(aggregateResponse(), { until: /مصرف شد/ });
-    const colors = ["مصرف شد", "فراموش شد", "در انتظار"].map((label) => {
-      const chip = screen.getByLabelText(`وضعیت: ${label}`);
-      const flat = StyleSheet.flatten(chip.props.style) as { backgroundColor?: string };
-      return flat.backgroundColor;
-    });
-    expect(new Set(colors).size).toBe(3);
-    expect(colors.every((color) => typeof color === "string")).toBe(true);
+  it("shows a check/cross status badge instead of a status label", async () => {
+    await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
+    const badge = screen.getByLabelText("وضعیت: مصرف شد");
+    const flat = StyleSheet.flatten(badge.props.style) as { backgroundColor?: string };
+    expect(typeof flat.backgroundColor).toBe("string");
+    expect(screen.queryByText("مصرف شد")).toBeNull();
+    expect(screen.getByLabelText("وضعیت: فراموش شد")).toBeTruthy();
   });
 
   it("announces a clipped day instead of pretending it was empty", async () => {
@@ -356,7 +374,7 @@ describe("list mode", () => {
 });
 
 describe("charts mode", () => {
-  it("switches mode, persists it through view-config, and shows the cards", async () => {
+  it("switches mode, persists it through view-config, and hides adherence analytics charts", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
     fireEvent.press(screen.getByLabelText("نمودار و روندها"));
     await waitFor(() => expect(mockUpdateViewConfig).toHaveBeenCalled());
@@ -364,9 +382,10 @@ describe("charts mode", () => {
       view_mode: "charts",
       patient_id: SELF.patient_id,
     });
-    expect(screen.getByText("درصد مصرف داروها")).toBeTruthy();
-    expect(screen.getByText("وضعیت روزانهٔ داروها")).toBeTruthy();
-    expect(screen.getByText("۶۷ ٪")).toBeTruthy();
+    expect(screen.queryByText("نمودارهای تحلیلی پایبندی به درمان")).toBeNull();
+    expect(screen.queryByText("درصد مصرف داروها")).toBeNull();
+    expect(screen.queryByText("وضعیت روزانهٔ داروها")).toBeNull();
+    expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy();
   });
 
   it("rolls back the switch and tells the user when the write fails", async () => {
@@ -385,26 +404,28 @@ describe("charts mode", () => {
     await waitFor(() => expect(useProgressStore.getState().mode).toBe("list"));
   });
 
-  it("hides a card from its three-dot menu and points at the restore path", async () => {
+  it("hides a clinical card from its three-dot menu and points at the restore path", async () => {
+    useProgressStore.setState({ filters: ["measurements"], tab: "measurements", mode: "charts" });
     await renderLoaded(aggregateResponse({ view: { ...aggregateResponse().view, view_mode: "charts" } }));
-    fireEvent.press(screen.getByLabelText("گزینه‌های کارت درصد مصرف داروها"));
+    fireEvent.press(screen.getByLabelText("گزینه‌های کارت فشار خون"));
     expect(screen.getByText("پنهان کردن این کارت")).toBeTruthy();
     fireEvent.press(screen.getByText("پنهان کردن این کارت"));
     await waitFor(() => expect(mockPatchSection).toHaveBeenCalled());
     expect(mockPatchSection.mock.calls[0]).toEqual([
-      "medication_adherence_progress",
+      "bp_trend",
       expect.objectContaining({ hidden: true, patient_id: SELF.patient_id }),
     ]);
     await waitFor(() => expect(mockToastShow).toHaveBeenCalled());
     expect(mockToastShow.mock.calls[0][0].text1).toBe("کارت پنهان شد");
   });
 
-  it("lets the reader change a card's window without touching the others", async () => {
+  it("lets the reader change a clinical card's window without touching the others", async () => {
+    useProgressStore.setState({ filters: ["measurements"], tab: "measurements", mode: "charts" });
     await renderLoaded(aggregateResponse({ view: { ...aggregateResponse().view, view_mode: "charts" } }));
-    fireEvent.press(screen.getByLabelText("گزینه‌های کارت وضعیت روزانهٔ داروها"));
+    fireEvent.press(screen.getByLabelText("گزینه‌های کارت فشار خون"));
     fireEvent.press(screen.getByText("۷ روز اخیر"));
     await waitFor(() => expect(mockPatchSection).toHaveBeenCalled());
-    expect(mockPatchSection.mock.calls[0][0]).toBe("medication_daily_status");
+    expect(mockPatchSection.mock.calls[0][0]).toBe("bp_trend");
     expect(mockPatchSection.mock.calls[0][1]).toEqual(
       expect.objectContaining({ range: "last_7_days", patient_id: SELF.patient_id }),
     );
@@ -430,11 +451,13 @@ describe("charts mode", () => {
   });
 
   it("shows the summary instead of an empty frame for a metric that has no chart", async () => {
+    useProgressStore.setState({ filters: ["measurements"], tab: "measurements", mode: "charts" });
     await renderLoaded(
       aggregateResponse({
         view: { ...aggregateResponse().view, view_mode: "charts" },
         tabs: {
-          medications: {
+          ...aggregateResponse().tabs,
+          measurements: {
             event_count: 1,
             days: [],
             charts: [
@@ -555,13 +578,14 @@ describe("data-source transparency (Health Hub)", () => {
 describe("report list requirements", () => {
   it("merges all recorded categories chronologically under «همه ثبت‌ها»", async () => {
     const base = aggregateResponse();
-    useProgressStore.setState({ tab: "all", mode: "list" });
+    useProgressStore.setState({ filters: ["all"], tab: "all", mode: "list" });
     await renderLoaded(base, { until: /متفورمین ۵۰۰/ });
 
     expect(mockAggregate).toHaveBeenCalledWith(
       expect.not.objectContaining({ tab: expect.anything() }),
     );
-    expect(screen.getByLabelText("فیلتر گزارش: همه ثبت‌ها")).toBeTruthy();
+    expect(useProgressStore.getState().filters).toEqual(["all"]);
+    expect(screen.getByLabelText("فیلتر گزارش")).toBeTruthy();
     expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
     // Medication, measurement and activity records all appear in the day list.
     expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
@@ -570,7 +594,7 @@ describe("report list requirements", () => {
 
   it("shows recorded clock, status, amount and note on each list row", async () => {
     const base = aggregateResponse();
-    useProgressStore.setState({ tab: "medications", mode: "list" });
+    useProgressStore.setState({ filters: ["medications"], tab: "medications", mode: "list" });
     await renderLoaded(
       aggregateResponse({
         ...base,
@@ -611,14 +635,15 @@ describe("report list requirements", () => {
       { until: /با شام خوردم/ },
     );
 
-    expect(screen.getByText("ساعت ثبت: ۰۹:۰۷")).toBeTruthy();
+    expect(screen.queryByText("ساعت ثبت: ۰۹:۰۷")).toBeNull();
+    expect(screen.getByText("۰۹:۰۷")).toBeTruthy();
     expect(screen.getByLabelText("وضعیت: مصرف شد")).toBeTruthy();
-    expect(screen.getByLabelText("مقدار: ۲ قرص")).toBeTruthy();
+    expect(screen.getByText("۲ قرص")).toBeTruthy();
     expect(screen.getByText("یادداشت: با شام خوردم")).toBeTruthy();
   });
 
   it("shows only the last recorded date and outcome for a medication recorded once, and no box for unrecorded drugs", async () => {
-    useProgressStore.setState({ tab: "medications", mode: "charts" });
+    useProgressStore.setState({ filters: ["medications"], tab: "medications", mode: "charts" });
     mockPatientMedications.current = [
       {
         patient_medication_id: "pm-1",
@@ -684,7 +709,7 @@ describe("report list requirements", () => {
 
   it("shows activity and measurement history with real amount and Jalali date", async () => {
     const base = aggregateResponse();
-    useProgressStore.setState({ tab: "activities", mode: "list" });
+    useProgressStore.setState({ filters: ["activities"], tab: "activities", mode: "list" });
     await renderLoaded(
       aggregateResponse({
         ...base,
@@ -721,8 +746,9 @@ describe("report list requirements", () => {
     );
 
     expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
-    expect(screen.getByText("ساعت ثبت: ۱۰:۳۰")).toBeTruthy();
+    expect(screen.queryByText("ساعت ثبت")).toBeNull();
+    expect(screen.getByText("۱۰:۳۰")).toBeTruthy();
     expect(screen.getByLabelText("وضعیت: انجام شد")).toBeTruthy();
-    expect(screen.getByLabelText("مقدار: ۵ دقیقه")).toBeTruthy();
+    expect(screen.getByText("۵ دقیقه")).toBeTruthy();
   });
 });

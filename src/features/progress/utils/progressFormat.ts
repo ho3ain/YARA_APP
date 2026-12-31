@@ -102,6 +102,77 @@ export function formatPersianClock(time: string): string {
   return `${padPersian(Number(match[1]))}:${padPersian(Number(match[2]))}`;
 }
 
+const PERSIAN_UNIT_WORDS: Record<string, string> = {
+  tablet: "قرص",
+  tablets: "قرص",
+  capsule: "کپسول",
+  capsules: "کپسول",
+  sachet: "ساشه",
+  drop: "قطره",
+  drops: "قطره",
+  ml: "میلی‌لیتر",
+  cc: "میلی‌لیتر",
+  mg: "میلی‌گرم",
+  mcg: "میکروگرم",
+  g: "گرم",
+  iu: "واحد بین‌المللی",
+  suppository: "شیاف",
+  puff: "پاف",
+  spray: "اسپری",
+  ampoule: "آمپول",
+  vial: "ویال",
+  gel: "ژل",
+  cream: "کرم",
+  ointment: "پماد",
+  patch: "پچ",
+  unit: "واحد",
+  units: "واحد",
+};
+
+/** Persian form word matching the treatment hub's unit vocabulary. */
+export function persianDosageFormWord(form?: string | null): string | null {
+  const raw = (form ?? "").trim();
+  if (!raw) return null;
+  const key = raw.toLowerCase();
+  if (PERSIAN_UNIT_WORDS[key]) return PERSIAN_UNIT_WORDS[key];
+  if (/[آ-ی]/.test(raw)) return raw;
+  if (key.includes("inject") || key.includes("vial") || key.includes("ampoule")) {
+    return "ویال";
+  }
+  if (key.includes("tablet")) return "قرص";
+  if (key.includes("capsule")) return "کپسول";
+  if (key.includes("drop")) return "قطره";
+  if (key.includes("syrup") || key.includes("suspension")) return "میلی‌لیتر";
+  return null;
+}
+
+/**
+ * Dose / injection amount in the same Persian wording as the treatment hub:
+ * Persian digits, Persian unit names, and a unit word when the backend only
+ * returned a bare amount. Never invents an amount when the value is missing.
+ */
+export function formatPersianDoseFa(
+  value?: string | null,
+  dosageForm?: string | null,
+): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  const formWord = persianDosageFormWord(dosageForm);
+
+  // Replace standalone Latin unit codes (`10 ml`, `20 IU`, `2 tablet`).
+  const withPersianUnits = raw.replace(
+    /\b(\d+(?:\.\d+)?)\s*(tablets?|capsules?|sachet|drops?|ml|cc|mg|mcg|g|iu|suppository|puff|spray|ampoule|vial|gel|cream|ointment|patch|units?)\b/gi,
+    (_match, amount: string, unit: string) =>
+      `${toPersianDigits(amount)} ${PERSIAN_UNIT_WORDS[unit.toLowerCase()] ?? unit}`,
+  );
+
+  const persian = toPersianDigits(withPersianUnits);
+  if (/^[\d۰-۹]+(?:\.[\d۰-۹]+)?$/.test(persian)) {
+    return formWord ? `${persian} ${formWord}` : `${persian} واحد`;
+  }
+  return persian;
+}
+
 /**
  * Persian/Jalali label for a gregorian `YYYY-MM` month key, using the same rule
  * as the backend PDF title (`formatMonthLabel`), so the export picker and the

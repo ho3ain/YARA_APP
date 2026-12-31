@@ -118,6 +118,10 @@ export interface ProgressEvent {
   primary_value?: string | null;
   /** Present on medication dose events; never rendered as a user-facing field. */
   patient_medication_id?: string | null;
+  /** User-chosen medication appearance (stable icon/color identifiers). */
+  appearance_icon?: string | null;
+  appearance_color?: string | null;
+  dosage_form?: string | null;
   status?: { code: string; label: string; tone: ProgressFieldTone };
   fields: ProgressField[];
   note?: string | null;

@@ -9,6 +9,13 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFill,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -20,22 +27,34 @@ import type { ProgressStackParamList } from "@/src/navigation/types";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import {
+  formatPersianClock,
+  formatPersianDoseFa,
+  persianDosageFormWord,
+} from "../utils/progressFormat";
 
 type RouteProps = RouteProp<
   ProgressStackParamList,
   typeof Routes.Progress.MedicationDetail
 >;
 
+type TimelineItem = Awaited<
+  ReturnType<typeof medicationApi.getMedicationAdherenceTimeline>
+>["items"][number];
+
 interface AdherenceGroup {
   monthKey: string;
   monthTitle: string;
-  items: Array<{
+  items: {
     id: string;
     dateLabel: string;
-    doseLabel: string;
+    doseLabel: string | null;
     timeLabel: string;
     status: "TAKEN" | "LATE" | "MISSED" | "SKIPPED" | "PENDING";
-  }>;
+    note: string | null;
+    appearanceIcon: string | null;
+    appearanceColor: string | null;
+  }[];
 }
 
 export function MedicationProgressDetailScreen() {
@@ -48,18 +67,19 @@ export function MedicationProgressDetailScreen() {
     patientMedicationId,
     medicationName,
     dosageForm,
+    appearanceIcon,
+    appearanceColor,
   } = route.params;
 
-  // Query 100% real medication timeline logs from API & Database
+  // Authoritative user-recorded intake logs (same source as the Progress report).
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["medication-adherence-timeline", patientMedicationId],
     queryFn: async () => {
       try {
-        const res = await medicationApi.getMedicationAdherenceTimeline(
+        return await medicationApi.getMedicationAdherenceTimeline(
           patientMedicationId,
           { limit: 100 },
         );
-        return res;
       } catch {
         return {
           items: [],
@@ -70,12 +90,15 @@ export function MedicationProgressDetailScreen() {
     staleTime: 30_000,
   });
 
-  // Group real database items by Month / Year
   const groupedData: AdherenceGroup[] = useMemo(() => {
     const rawItems = data?.items ?? [];
     if (rawItems.length === 0) return [];
-    return groupAdherenceItems(rawItems, dosageForm);
-  }, [data?.items, dosageForm]);
+    return groupAdherenceItems(rawItems, {
+      dosageForm,
+      appearanceIcon,
+      appearanceColor,
+    });
+  }, [data?.items, dosageForm, appearanceIcon, appearanceColor]);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -83,14 +106,12 @@ export function MedicationProgressDetailScreen() {
 
   return (
     <Screen edges={["top", "left", "right"]} contentPadding={0}>
-      {/* Standard Centered Yara Header */}
       <MedicationSelectionHeader
         title={medicationName}
         showBack
         onBack={handleBack}
       />
 
-      {/* Main Content */}
       {isLoading && !data ? (
         <View style={styles.center}>
           <Spinner size="large" />
@@ -116,55 +137,82 @@ export function MedicationProgressDetailScreen() {
         >
           {groupedData.map((group) => (
             <View key={group.monthKey} style={styles.groupSection}>
-              {/* Month Header e.g. "آذر ۱۴۰۵" */}
               <AppText variant="labelLg" weight="bold" style={styles.monthHeader}>
                 {group.monthTitle}
               </AppText>
 
-              {/* Month Intake Logs */}
               <View style={styles.itemsList}>
-                {group.items.map((item) => (
-                  <Card key={item.id} style={styles.entryCard}>
-                    <View style={styles.entryRow}>
-                      {/* Right Side in RTL: Date and Dose Count */}
-                      <View style={styles.entryRight}>
-                        <AppText variant="labelLg" weight="bold" style={styles.dateText}>
-                          {item.dateLabel}
-                        </AppText>
-                        <AppText variant="captionMd" color="tertiary" style={styles.doseText}>
-                          {item.doseLabel}
-                        </AppText>
-                      </View>
+                {group.items.map((item) => {
+                  const taken = item.status === "TAKEN" || item.status === "LATE";
+                  const iconBg = item.appearanceColor
+                    ? medicationAppearanceColor(theme, item.appearanceColor)
+                    : theme.colors.background.secondary;
+                  const iconInk = item.appearanceColor
+                    ? medicationAppearanceInk(theme, item.appearanceColor)
+                    : taken
+                      ? theme.colors.status.success
+                      : theme.colors.status.error;
+                  const iconFill = item.appearanceColor
+                    ? medicationAppearanceFill(theme, item.appearanceColor)
+                    : undefined;
+                  const iconFallbackInk = item.appearanceColor
+                    ? medicationAppearanceFallbackInk(theme, item.appearanceColor)
+                    : iconInk;
 
-                      {/* Left Side in RTL: Time and Green Check Badge */}
-                      <View style={styles.entryLeft}>
-                        <AppText
-                          variant="labelMd"
-                          weight="semibold"
-                          style={[
-                            styles.timeText,
-                            item.status === "MISSED" && styles.timeTextMissed,
-                          ]}
-                        >
-                          {item.timeLabel}
-                        </AppText>
+                  return (
+                    <Card key={item.id} style={styles.entryCard} testID={`progress-detail-${item.id}`}>
+                      <View style={styles.entryRow}>
+                        <View style={[styles.iconBox, { backgroundColor: iconBg }]}>
+                          <MedicationAppearanceGlyph
+                            icon={item.appearanceIcon}
+                            dosageForm={dosageForm ?? null}
+                            size={20}
+                            color={iconInk}
+                            fill={iconFill}
+                            fallbackColor={iconFallbackInk}
+                          />
+                        </View>
+
+                        <View style={styles.entryMain}>
+                          <View style={styles.entryMetaRow}>
+                            {item.doseLabel ? (
+                              <AppText variant="labelMd" weight="bold" style={styles.doseText}>
+                                {item.doseLabel}
+                              </AppText>
+                            ) : null}
+                            <AppText variant="captionMd" color="secondary" style={styles.timeText}>
+                              {item.timeLabel}
+                            </AppText>
+                          </View>
+                          <AppText variant="captionSm" color="tertiary" style={styles.dateText}>
+                            {item.dateLabel}
+                          </AppText>
+                        </View>
 
                         <View
                           style={[
                             styles.checkBadge,
-                            item.status === "MISSED" && styles.missedBadge,
+                            { backgroundColor: taken ? theme.colors.status.success : theme.colors.status.error },
                           ]}
+                          accessibilityLabel={`وضعیت: ${taken ? "مصرف شد" : "مصرف نشد"}`}
+                          accessibilityRole="image"
                         >
                           <AppIcon
-                            name={item.status === "MISSED" ? "X" : "Check"}
+                            name={taken ? "Check" : "X"}
                             size={14}
-                            color={item.status === "MISSED" ? theme.colors.status.error : theme.colors.status.success}
+                            color="#FFFFFF"
                           />
                         </View>
                       </View>
-                    </View>
-                  </Card>
-                ))}
+
+                      {item.note ? (
+                        <AppText variant="captionMd" color="secondary" style={styles.noteText}>
+                          {`یادداشت: ${item.note}`}
+                        </AppText>
+                      ) : null}
+                    </Card>
+                  );
+                })}
               </View>
             </View>
           ))}
@@ -175,49 +223,59 @@ export function MedicationProgressDetailScreen() {
 }
 
 function groupAdherenceItems(
-  items: Array<{
-    adherence_id?: string;
-    id?: string;
-    expected_at: string;
-    taken_at: string | null;
-    status: string;
-    dose_amount?: string | null;
-  }>,
-  dosageForm?: string | null,
+  items: TimelineItem[],
+  fallback: {
+    dosageForm?: string | null;
+    appearanceIcon?: string | null;
+    appearanceColor?: string | null;
+  },
 ): AdherenceGroup[] {
   const groupsMap = new Map<string, AdherenceGroup>();
 
-  const formLower = (dosageForm ?? "").toLowerCase();
-  const defaultDoseFa = formLower.includes("gel") || formLower.includes("cream") || formLower.includes("ژل")
-    ? "۱ بار استعمال موضعی"
-    : "۱ عدد قرص";
-
   for (const item of items) {
-    const d = new Date(item.taken_at || item.expected_at);
+    const instant =
+      item.recorded_at || item.taken_at || item.created_at || item.expected_at;
+    const d = new Date(instant);
+    if (Number.isNaN(d.getTime())) continue;
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-
     const monthTitle = formatPersianMonthYear(d);
     const dateLabel = formatPersianFullDate(d);
-    const timeLabel = formatPersianTime(d);
-    const doseLabel = item.dose_amount || defaultDoseFa;
+    const timeLabel = formatPersianClock(
+      new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "Asia/Tehran",
+      }).format(d),
+    );
+    const doseLabel =
+      formatPersianDoseFa(
+        item.dose_taken != null
+          ? String(item.dose_taken)
+          : item.dose_amount ?? null,
+        fallback.dosageForm,
+      ) ??
+      (persianDosageFormWord(fallback.dosageForm)
+        ? `۱ ${persianDosageFormWord(fallback.dosageForm)}`
+        : null);
+    const status = String(item.status ?? "")
+      .trim()
+      .toUpperCase() as AdherenceGroup["items"][number]["status"];
 
     const entry = {
-      id: item.adherence_id || item.id || `${d.getTime()}`,
+      id: item.adherence_id || `${d.getTime()}`,
       dateLabel,
       doseLabel,
       timeLabel,
-      status: (item.status as any) || "TAKEN",
+      status,
+      note: item.note?.trim() || null,
+      appearanceIcon: item.appearance_icon ?? fallback.appearanceIcon ?? null,
+      appearanceColor: item.appearance_color ?? fallback.appearanceColor ?? null,
     };
 
-    if (!groupsMap.has(monthKey)) {
-      groupsMap.set(monthKey, {
-        monthKey,
-        monthTitle,
-        items: [entry],
-      });
-    } else {
-      groupsMap.get(monthKey)!.items.push(entry);
-    }
+    const group = groupsMap.get(monthKey);
+    if (group) group.items.push(entry);
+    else groupsMap.set(monthKey, { monthKey, monthTitle, items: [entry] });
   }
 
   return [...groupsMap.values()];
@@ -225,11 +283,11 @@ function groupAdherenceItems(
 
 function formatPersianMonthYear(d: Date): string {
   try {
-    const formatted = new Intl.DateTimeFormat("fa-IR", {
+    return new Intl.DateTimeFormat("fa-IR", {
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Tehran",
     }).format(d);
-    return formatted;
   } catch {
     return "آذر ۱۴۰۵";
   }
@@ -237,28 +295,15 @@ function formatPersianMonthYear(d: Date): string {
 
 function formatPersianFullDate(d: Date): string {
   try {
-    const formatted = new Intl.DateTimeFormat("fa-IR", {
+    return new Intl.DateTimeFormat("fa-IR", {
       weekday: "long",
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Asia/Tehran",
     }).format(d);
-    return formatted;
   } catch {
     return "سه‌شنبه، ۱۱ آذر ۱۴۰۵";
-  }
-}
-
-function formatPersianTime(d: Date): string {
-  try {
-    const formatted = new Intl.DateTimeFormat("fa-IR", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(d);
-    return formatted;
-  } catch {
-    return "۱۸:۵۸";
   }
 }
 
@@ -269,73 +314,62 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    scroll: {
-      flex: 1,
-    },
+    scroll: { flex: 1 },
     scrollContent: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["4xl"],
       gap: theme.spacing.xl,
+      direction: "rtl",
     },
-    groupSection: {
-      gap: theme.spacing.sm,
-    },
+    groupSection: { gap: theme.spacing.sm },
     monthHeader: {
       textAlign: "right",
       color: theme.colors.text.secondary,
       marginBottom: theme.spacing.xs,
     },
-    itemsList: {
-      gap: theme.spacing.md,
-    },
+    itemsList: { gap: theme.spacing.sm },
     entryCard: {
-      padding: theme.spacing.lg,
+      padding: theme.spacing.md,
       borderRadius: theme.radius.xl,
       backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
       borderColor: theme.colors.border.secondary,
-      ...theme.shadows.sm,
+      direction: "rtl",
     },
     entryRow: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "space-between",
+      gap: theme.spacing.sm,
     },
-    entryRight: {
-      flex: 1,
-      gap: theme.spacing.xxs,
+    iconBox: {
+      width: 34,
+      height: 34,
+      borderRadius: theme.radius.md,
+      alignItems: "center",
+      justifyContent: "center",
     },
-    dateText: {
-      textAlign: "right",
-      color: theme.colors.text.primary,
+    entryMain: { flex: 1, gap: 2 },
+    entryMetaRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
     },
     doseText: {
       textAlign: "right",
-      color: theme.colors.text.tertiary,
+      color: theme.colors.text.primary,
     },
-    entryLeft: {
-      flexDirection: "row-reverse",
-      alignItems: "center",
-      gap: theme.spacing.sm,
-    },
-    timeText: {
-      color: theme.colors.status.success,
-    },
-    timeTextMissed: {
-      color: theme.colors.status.error,
-    },
+    timeText: { textAlign: "right" },
+    dateText: { textAlign: "right" },
     checkBadge: {
       width: 24,
       height: 24,
       borderRadius: 12,
-      borderWidth: 2,
-      borderColor: theme.colors.status.success,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: "transparent",
     },
-    missedBadge: {
-      borderColor: theme.colors.status.error,
+    noteText: {
+      marginTop: theme.spacing.xs,
+      textAlign: "right",
     },
   });
 }

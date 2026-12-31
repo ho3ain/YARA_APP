@@ -163,7 +163,10 @@ function rangesOfInterest(
 }
 
 /** Merge all permitted tabs into one chronological history for «همه ثبت‌ها». */
-export function mergeAllTabDays(data: ProgressAggregateResponse | undefined): {
+export function mergeAllTabDays(
+  data: ProgressAggregateResponse | undefined,
+  filters?: ProgressFilter[],
+): {
   days: ProgressDayGroup[];
   totalEvents: number;
   charts: ProgressChart[];
@@ -175,8 +178,12 @@ export function mergeAllTabDays(data: ProgressAggregateResponse | undefined): {
   >();
   let totalEvents = 0;
   const charts: ProgressChart[] = [];
+  const selectedTabs =
+    !filters || filters.length === 0 || filters.includes("all")
+      ? PROGRESS_TAB_ORDER
+      : PROGRESS_TAB_ORDER.filter((tab) => filters.includes(tab));
 
-  for (const tab of PROGRESS_TAB_ORDER) {
+  for (const tab of selectedTabs) {
     const domain = data.tabs?.[tab];
     if (!domain) continue;
     totalEvents += domain.event_count ?? 0;

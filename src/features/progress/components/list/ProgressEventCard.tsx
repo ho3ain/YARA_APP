@@ -4,17 +4,26 @@ import { StyleSheet, View } from "react-native";
 import { AppIcon, type IconName } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
-import type { ProgressChart, ProgressEvent } from "@/src/lib/api/endpoints/progress";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import {
+  medicationAppearanceColor,
+  medicationAppearanceFill,
+  medicationAppearanceFallbackInk,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import type { ProgressEvent } from "@/src/lib/api/endpoints/progress";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { toPersianDigits } from "@/src/utils/digits";
-import { formatPersianClock, toneToStatusKey } from "../../utils/progressFormat";
-import { toneColor, toneSoftColor } from "../../utils/progressPalette";
+import {
+  formatPersianClock,
+  formatPersianDoseFa,
+  toneToStatusKey,
+} from "../../utils/progressFormat";
+import { toneColor } from "../../utils/progressPalette";
 
 type Props = {
   event: ProgressEvent;
-  /** Reference band of this record's chart, when the backend published one. */
-  reference?: ProgressChart["axis"] | null;
 };
 
 const KIND_ICON: Record<string, IconName> = {
@@ -29,135 +38,138 @@ function iconFor(event: ProgressEvent): IconName {
   return KIND_ICON[event.kind] ?? "CircleDot";
 }
 
-function valueWithPersianDigits(value: string): string {
-  return toPersianDigits(value);
+function statusIconFor(code: string | undefined): IconName {
+  if (!code) return "Check";
+  const normalized = code.toLowerCase();
+  if (normalized === "taken" || normalized === "late" || normalized === "done") {
+    return "Check";
+  }
+  return "X";
 }
 
 /**
- * One recorded item inside a day group.
+ * One compact RTL row inside a day group.
  *
- * Always shows the five facts the user asked for: icon, item name, recorded
- * clock time («ساعت ثبت»), outcome badge («مصرف شد» / «مصرف نشد» / «انجام شد»),
- * the recorded amount («2 قرص» / «5 دقیقه» / «120 / 80 mmHg»), plus the note
- * when the patient wrote one for that dose/record. Nothing is fabricated
- * client-side: every string comes from the backend read model.
+ * Shows only the user's recorded facts in a single line where possible:
+ * user-selected medication glyph + background color, item name, recorded
+ * clock time (no «ساعت ثبت» label or clock icon), Persian dose / injection
+ * amount, and a status check/cross icon instead of a status text label.
+ * Scheduled times are never shown; notes appear underneath only when written.
  */
-export function ProgressEventCard({ event, reference }: Props) {
+export function ProgressEventCard({ event }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   const toneKey = toneToStatusKey(event.status?.tone);
   const chipColor = toneColor(theme, toneKey);
-  const chipSoft = toneSoftColor(theme, toneKey);
-  const icon = iconFor(event);
+  const isMedication = event.kind === "medication_dose";
   const recordedClock = formatPersianClock(event.recorded_time || event.time);
-  const primaryValue = event.primary_value?.trim() || event.fields[0]?.value || null;
-  const otherFields = event.fields.filter(
-    (field) => field.value !== primaryValue,
+  const doseValue = formatPersianDoseFa(
+    event.primary_value?.trim() || event.fields[0]?.value || null,
+    event.dosage_form,
   );
+
+  // Medication appearance follows the icon and color the user selected when
+  // adding the drug, never the generic status tone.
+  const appearanceBg = event.appearance_color
+    ? medicationAppearanceColor(theme, event.appearance_color)
+    : toneKey === "neutral"
+      ? theme.colors.background.secondary
+      : undefined;
+  const appearanceInk = event.appearance_color
+    ? medicationAppearanceInk(theme, event.appearance_color)
+    : chipColor;
+  const appearanceFill = event.appearance_color
+    ? medicationAppearanceFill(theme, event.appearance_color)
+    : undefined;
+  const appearanceFallbackInk = event.appearance_color
+    ? medicationAppearanceFallbackInk(theme, event.appearance_color)
+    : appearanceInk;
 
   return (
     <Card padding="none" style={styles.card} testID={`progress-event-${event.id}`}>
-      <View
-        style={[
-          styles.accent,
-          { backgroundColor: event.status ? chipColor : theme.colors.border.primary },
-        ]}
-      />
-
-      <View style={styles.body}>
-        <View style={styles.headRow}>
-          <View style={[styles.iconBox, { backgroundColor: chipSoft }]}>
-            <AppIcon name={icon} size={theme.icons.sm} color={chipColor} />
-          </View>
-
-          <View style={styles.titleBox}>
-            <AppText variant="bodyMd" weight="bold" numberOfLines={2}>
-              {event.title}
-            </AppText>
-            <View style={styles.metaRow}>
-              <AppIcon name="Clock" size={12} color={theme.colors.text.tertiary} />
-              <AppText variant="captionMd" color="tertiary">
-                {`ساعت ثبت: ${recordedClock}`}
-              </AppText>
-            </View>
-          </View>
-
-          {event.status ? (
-            <View
-              style={[styles.chip, { backgroundColor: chipSoft, borderColor: chipColor }]}
-              accessibilityLabel={`وضعیت: ${event.status.label}`}
-            >
-              <AppText variant="captionMd" style={{ color: chipColor }}>
-                {event.status.label}
-              </AppText>
-            </View>
-          ) : null}
+      <View style={styles.row}>
+        {/* Right side (RTL start): user-selected medication glyph or category icon */}
+        <View
+          style={[
+            styles.iconBox,
+            { backgroundColor: appearanceBg ?? theme.colors.background.secondary },
+          ]}
+        >
+          {isMedication ? (
+            <MedicationAppearanceGlyph
+              icon={event.appearance_icon ?? null}
+              dosageForm={event.dosage_form ?? null}
+              size={20}
+              color={appearanceInk}
+              fill={appearanceFill}
+              fallbackColor={appearanceFallbackInk}
+            />
+          ) : (
+            <AppIcon name={iconFor(event)} size={theme.icons.sm} color={chipColor} />
+          )}
         </View>
 
-        <View style={styles.detailsRow}>
-          {primaryValue ? (
-            <View style={styles.valuePill} accessibilityLabel={`مقدار: ${valueWithPersianDigits(primaryValue)}`}>
-              <AppText variant="labelMd" style={{ color: chipColor }}>
-                {valueWithPersianDigits(primaryValue)}
-              </AppText>
-            </View>
-          ) : null}
-
-          {otherFields.map((field) => (
-            <View key={field.key} style={styles.field}>
-              <AppText variant="captionSm" color="tertiary">
-                {field.label}
-              </AppText>
-              <AppText
-                variant="captionMd"
-                style={
-                  field.tone && field.tone !== "neutral"
-                    ? { color: toneColor(theme, toneToStatusKey(field.tone)) }
-                    : undefined
-                }
-              >
-                {valueWithPersianDigits(field.value)}
-              </AppText>
-            </View>
-          ))}
-        </View>
-
-        {event.note ? (
-          <View style={styles.note}>
-            <AppText variant="captionMd" color="secondary">
-              {`یادداشت: ${event.note}`}
-            </AppText>
-          </View>
-        ) : null}
-
-        {reference?.reference ? (
-          <AppText variant="captionSm" color="tertiary">
-            {`محدودهٔ مرجع: ${reference.reference.label}`}
+        <View style={styles.main}>
+          <AppText variant="bodyMd" weight="bold" numberOfLines={1} style={styles.title}>
+            {event.title}
           </AppText>
+          <View style={styles.metaRow}>
+            {doseValue ? (
+              <AppText variant="captionMd" weight="semibold" style={styles.doseText}>
+                {doseValue}
+              </AppText>
+            ) : null}
+            {doseValue && recordedClock ? (
+              <AppText variant="captionSm" color="tertiary">
+                {"·"}
+              </AppText>
+            ) : null}
+            {recordedClock ? (
+              <AppText variant="captionMd" color="secondary">
+                {formatPersianDigitsClock(recordedClock)}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {event.status ? (
+          <View
+            style={[styles.statusIcon, { backgroundColor: chipColor }]}
+            accessibilityLabel={`وضعیت: ${event.status.label}`}
+            accessibilityRole="image"
+          >
+            <AppIcon name={statusIconFor(event.status.code)} size={14} color="#FFFFFF" />
+          </View>
         ) : null}
       </View>
+
+      {event.note ? (
+        <View style={styles.note}>
+          <AppText variant="captionMd" color="secondary">
+            {`یادداشت: ${event.note}`}
+          </AppText>
+        </View>
+      ) : null}
     </Card>
   );
+}
+
+function formatPersianDigitsClock(clock: string): string {
+  return toPersianDigits(clock);
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     card: {
-      flexDirection: "row",
-      overflow: "hidden",
-      padding: 0,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
       backgroundColor: theme.colors.background.surface,
       borderColor: theme.colors.border.secondary,
+      direction: "rtl",
     },
-    accent: { width: 3, alignSelf: "stretch" },
-    body: {
-      flex: 1,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-    },
-    headRow: {
-      flexDirection: "row",
+    row: {
+      flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.sm,
     },
@@ -168,34 +180,24 @@ function makeStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    titleBox: { flex: 1, gap: 2 },
-    metaRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing.xs },
-    chip: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-      borderRadius: theme.radius.pill,
-      borderWidth: 1,
-    },
-    detailsRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
+    main: { flex: 1, gap: 2 },
+    title: { textAlign: "right" },
+    metaRow: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      gap: theme.spacing.sm,
+      flexWrap: "wrap",
+      gap: theme.spacing.xs,
     },
-    valuePill: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.secondary,
-    },
-    field: {
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xxs,
-      borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.secondary,
-      gap: 1,
+    doseText: { color: theme.colors.text.primary },
+    statusIcon: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
     },
     note: {
+      marginTop: theme.spacing.xs,
       padding: theme.spacing.sm,
       borderRadius: theme.radius.md,
       backgroundColor: theme.colors.background.secondary,
