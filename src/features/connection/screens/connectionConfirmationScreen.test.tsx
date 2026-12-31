@@ -29,6 +29,12 @@ jest.mock("@/src/theme/useAppTheme", () => ({
   useAppTheme: () => mockTheme,
 }));
 
+jest.mock("react-native-toast-message", () => ({
+  __esModule: true,
+  default: { show: jest.fn() },
+  show: jest.fn(),
+}));
+
 jest.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({
     isReady: () => true,

@@ -280,7 +280,7 @@ export function EditConnectionPermissionsScreen() {
       case "limited":
         return { label: "سطح دسترسی: محدود", bg: theme.colors.status.warningSoft, fg: theme.colors.status.warning };
       case "view_only":
-        return { label: "سطح دسترسی: فقط مشاهده", bg: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint, fg: theme.colors.text.secondary };
+        return { label: "سطح دسترسی: فقط مشاهده", bg: theme.colors.action.primaryFaint, fg: theme.colors.text.secondary };
       default:
         return { label: "بدون دسترسی", bg: theme.colors.status.errorSoft, fg: theme.colors.status.error };
     }
@@ -319,7 +319,7 @@ export function EditConnectionPermissionsScreen() {
 
           {(addedPermissions.length > 0 || removedPermissions.length > 0) ? (
             <>
-              <Spacer size={10} />
+              <Spacer size={8} />
               <View style={styles.diffRow}>
                 {addedPermissions.length > 0 ? (
                   <View style={styles.diffPillAdd}>
@@ -360,9 +360,7 @@ export function EditConnectionPermissionsScreen() {
                     idx < activeRegistry.length - 1 && styles.permDivider,
                     pressed && styles.permRowPressed,
                   ]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: true }}
-                  accessibilityLabel={`${perm.label}، فعال`}
+                  accessible={false}
                 >
                   <AnimatedSwitch
                     value={true}
@@ -414,9 +412,7 @@ export function EditConnectionPermissionsScreen() {
                     idx < inactiveRegistry.length - 1 && styles.permDivider,
                     pressed && styles.permRowPressed,
                   ]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: false }}
-                  accessibilityLabel={`${perm.label}، غیرفعال`}
+                  accessible={false}
                 >
                   <AnimatedSwitch
                     value={false}
@@ -669,7 +665,7 @@ const makeStyles = (theme: AppTheme, bottomInset: number) =>
     },
     sensitiveListGroup: {
       width: "100%",
-      backgroundColor: theme.colors.background.surfaceAlt ?? theme.colors.action.primaryFaint,
+      backgroundColor: theme.colors.action.primaryFaint,
       borderRadius: theme.radius.lg,
       padding: theme.spacing[12],
     },

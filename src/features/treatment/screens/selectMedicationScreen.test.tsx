@@ -16,7 +16,10 @@ const mockItems = [
   { medication_id: "b", name: "زینک", dosage_form: "OINTMENT", strength: "10%", generic_name: "ZINC OXIDE" },
 ];
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
-jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }) }));
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
+  useRoute: () => ({ params: {} }),
+}));
 jest.mock("../hooks/useMedications", () => ({ useMedicationCatalog: () => mockState }));
 jest.mock("@/src/components/ui/AppIcon", () => {
   const R = require("react"); const { Text } = require("react-native");

@@ -12,11 +12,9 @@ import { SalamatError } from "@/src/lib/api/errors";
 import {
   canEditApplication,
   dimensions,
-  HEALTHCARE_PROFESSIONS,
   providerRegistrationApi,
   withEvidence,
   type Dimension,
-  type HealthcareProfessionCode,
   type ProviderApplication,
   type ProviderDraft,
 } from "./providerRegistrationApi";
@@ -47,7 +45,7 @@ export function ProviderRegistrationScreen() {
   if (!userId || (role !== "doctor" && role !== "pharmacist" && role !== "admin")) {
     return (
       <Screen>
-        <AppText>این بخش برای ثبت‌نام و ارزیابی مدارک کادر درمان و ارائه‌دهندگان سلامت در دسترس است.</AppText>
+        <AppText>این بخش فقط برای ثبت‌نام و ارزیابی مدارک کادر درمان و ارائه‌دهندگان سلامت در دسترس است.</AppText>
       </Screen>
     );
   }
@@ -104,11 +102,7 @@ function RegistrationForm({ userId }: { userId: string }) {
     if (owner !== activeSession.current || token !== generation.current) return;
     setLoadedOwner(owner);
     setApplication(next);
-    setDraft({
-      profession_code: "PR-MED",
-      issuing_authority: "سازمان نظام پزشکی جمهوری اسلامی ایران",
-      ...next.draft,
-    });
+    setDraft(next.draft);
     setDirty(false);
     setUncertain(false);
   }
@@ -160,7 +154,7 @@ function RegistrationForm({ userId }: { userId: string }) {
     const token = generation.current;
     await run(async () => {
       apply(await providerRegistrationApi.save(application.version, draft), owner, token);
-      setNotice("پیش‌نویس پرونده در سرور ذخیره شد.");
+      setNotice("پیش‌نویس در سرور ذخیره شد.");
     }, true);
   }
 
@@ -169,7 +163,7 @@ function RegistrationForm({ userId }: { userId: string }) {
     Alert.alert("تأیید ارسال نهایی", "آیا مایلید مدارک و ادعاهای حرفه‌ای برای ممیزی هیئت بالینی ارسال شوند؟", [
       { text: "انصراف", style: "cancel" },
       {
-        text: "ارسال پرونده",
+        text: "ارسال",
         onPress: () => {
           const owner = userId;
           const token = generation.current;
@@ -217,7 +211,7 @@ function RegistrationForm({ userId }: { userId: string }) {
             {`وضعیت: ${states[application.state] ?? "در حال بررسی"} | نسخه ${application.version} | ارسال ${application.revision}`}
           </AppText>
           <View style={styles.steps}>
-            {["رده حرفه‌ای و پروانه", "ادعاها و مدارک بالینی", "بازبینی و ارسال"].map((title, index) => (
+            {["اطلاعات هویتی و پروانه", "ادعاها و مدارک بالینی", "بازبینی و وضعیت"].map((title, index) => (
               <Button
                 key={title}
                 title={title}
@@ -230,24 +224,6 @@ function RegistrationForm({ userId }: { userId: string }) {
 
           {step === 0 ? (
             <View style={styles.section}>
-              <AppText variant="labelLg">انتخاب رده حرفه‌ای نظام سلامت:</AppText>
-              <View style={styles.professionsGrid}>
-                {HEALTHCARE_PROFESSIONS.map((prof) => (
-                  <Button
-                    key={prof.code}
-                    title={`${prof.label_fa} (${prof.code})`}
-                    size="sm"
-                    variant={draft.profession_code === prof.code ? "primary" : "outline"}
-                    disabled={!editable}
-                    onPress={() =>
-                      change({
-                        profession_code: prof.code as HealthcareProfessionCode,
-                        issuing_authority: prof.reg,
-                      })
-                    }
-                  />
-                ))}
-              </View>
               <Input
                 label="نام"
                 maxLength={100}
@@ -268,14 +244,7 @@ function RegistrationForm({ userId }: { userId: string }) {
                 value={draft.license_number}
                 editable={!!editable}
                 onChangeText={(license_number) => change({ license_number })}
-                helperText="شماره درج‌شده در پروانه رسمی نظام پزشکی/پرستاری/روان‌شناسی"
-              />
-              <Input
-                label="مرجع صادرکننده پروانه"
-                maxLength={200}
-                value={draft.issuing_authority}
-                editable={!!editable}
-                onChangeText={(issuing_authority) => change({ issuing_authority })}
+                hint="شماره درج‌شده در پروانه رسمی نظام پزشکی/پرستاری/روان‌شناسی"
               />
             </View>
           ) : null}
@@ -373,9 +342,12 @@ function RegistrationForm({ userId }: { userId: string }) {
           {step === 2 ? (
             <View style={styles.section}>
               <AppText variant="labelLg">{`${draft.first_name} ${draft.last_name}`}</AppText>
-              <AppText>{`رده حرفه‌ای: ${draft.profession_code}`}</AppText>
               <AppText>{`شماره پروانه: ${draft.license_number}`}</AppText>
-              <AppText>{`مرجع: ${draft.issuing_authority}`}</AppText>
+              {application.reviews?.map((review) => (
+                <AppText key={review.review_id} color="error">
+                  {review.reason}
+                </AppText>
+              ))}
               {draft.claims.map((c, index) => (
                 <AppText key={`${c.dimension}-${index}`}>
                   {`${labels[c.dimension]}: ${c.value} — ${c.document_ids.length} مدرک پیوست`}
@@ -384,7 +356,7 @@ function RegistrationForm({ userId }: { userId: string }) {
               <Button
                 title={
                   application.state === "NEEDS_CORRECTION"
-                    ? "ارسال مجدد برای ممیزی بالینی"
+                    ? "ارسال مجدد برای بررسی"
                     : "ارسال نهایی برای بررسی هیئت نظارت"
                 }
                 disabled={!editable || dirty}

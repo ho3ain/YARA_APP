@@ -257,7 +257,11 @@ export function ConnectionPermissionsScreen() {
           ]}
         >
           {/* ================= STEP 1: چه کسی را دعوت می‌کنید؟ ================= */}
-          <View style={styles.stepPage}>
+          <View
+            style={styles.stepPage}
+            accessibilityElementsHidden={step !== 1}
+            importantForAccessibility={step === 1 ? "auto" : "no-hide-descendants"}
+          >
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
@@ -357,7 +361,11 @@ export function ConnectionPermissionsScreen() {
           </View>
 
           {/* ================= STEP 2: تعیین دسترسی‌ها ================= */}
-          <View style={styles.stepPage}>
+          <View
+            style={styles.stepPage}
+            accessibilityElementsHidden={step !== 2}
+            importantForAccessibility={step === 2 ? "auto" : "no-hide-descendants"}
+          >
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
@@ -482,7 +490,7 @@ export function ConnectionPermissionsScreen() {
                   مدت اعتبار این اتصال
                 </AppText>
 
-                <Spacer size={14} />
+                <Spacer size={12} />
 
                 {/* 3 Modern Equal-Width Segmented Cards */}
                 <View style={styles.durationSegmentedRow}>
@@ -542,7 +550,7 @@ export function ConnectionPermissionsScreen() {
                 انتخاب دسترسی‌های مجاز
               </AppText>
 
-              <Spacer size={14} />
+              <Spacer size={12} />
 
               <PermissionChecklist
                 selected={permissions}
@@ -577,7 +585,7 @@ export function ConnectionPermissionsScreen() {
                 disabled={createRequest.isPending || permissions.length === 0}
                 fullWidth
                 size="lg"
-                accessibilityLabel="صدور نهایی کد ۶ رقمی و دعوت‌نامه"
+                accessibilityLabel="ایجاد کد و دعوت‌نامه"
               />
             </View>
           </View>
@@ -585,8 +593,9 @@ export function ConnectionPermissionsScreen() {
       </View>
 
       {/* Role Selection Sheet */}
-      <Sheet
-        visible={isRoleSheetVisible}
+      {isRoleSheetVisible ? (
+        <Sheet
+          visible={isRoleSheetVisible}
         onClose={() => setIsRoleSheetVisible(false)}
         title="نسبت یا نقش همراه را انتخاب کنید"
         footer={
@@ -684,7 +693,8 @@ export function ConnectionPermissionsScreen() {
             );
           })}
         </View>
-      </Sheet>
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }

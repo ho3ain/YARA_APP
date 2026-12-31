@@ -15,6 +15,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
 import { Button } from "@/src/components/ui/Button";
+import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { QRScannerView } from "../components/QRScannerView";
 import { useConnectionRequestLookup } from "../hooks/useConnections";
@@ -62,6 +63,9 @@ export function ScanConnectionQRScreen() {
       <MedicationSelectionHeader title="اسکن QR" onBack={() => navigation.goBack()} />
       {error ? (
         <ScrollView style={styles.errorArea} contentContainerStyle={styles.errorContent}>
+          <AppText variant="bodySm" color="error" align="center" accessibilityRole="alert">
+            {error}
+          </AppText>
           <Button
             title="اسکن دوباره"
             onPress={() => {
@@ -103,7 +107,7 @@ export function translateLookupError(err: unknown): string {
   if (err instanceof SalamatError) {
     switch (err.code) {
       case "NOT_FOUND":
-        return "این بارکد (QR) معتبر نیست یا یافت نشد.";
+        return "این QR معتبر نیست یا منقضی شده.";
       case "CONNECTION_REQUEST_EXPIRED":
         return "مهلت زمانی این بارکد (۱۰ دقیقه) به پایان رسیده است.";
       case "CONNECTION_REQUEST_ALREADY_ACCEPTED":
@@ -115,7 +119,7 @@ export function translateLookupError(err: unknown): string {
       case "CANNOT_CONNECT_TO_SELF":
         return "شما نمی‌توانید به حساب کاربری خودتان متصل شوید.";
       case "FORBIDDEN":
-        return "شما اجازهٔ اتصال به این درخواست را ندارید.";
+        return "شما نمی‌توانید به این درخواست متصل شوید.";
       case "RATE_LIMITED":
         return "تعداد تلاش‌ها زیاد است. لطفاً کمی صبر کنید.";
       default:

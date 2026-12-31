@@ -8,6 +8,7 @@
  * retry, and the Education Gateway mounted below the day's actions.
  */
 import React from "react";
+import { LayoutAnimation } from "react-native";
 import {
   act,
   fireEvent,
@@ -49,7 +50,12 @@ jest.mock("@/src/lib/haptics", () => ({
 
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
-  useFocusEffect: (callback: () => void) => callback(),
+  useFocusEffect: (callback: () => void | (() => void)) => {
+    // Preserve the real focus-effect cleanup contract. The previous mock
+    // discarded the returned cleanup and leaked TodayScreen's refresh timer.
+    const ReactActual = jest.requireActual("react");
+    ReactActual.useEffect(callback, [callback]);
+  },
 }));
 
 // The week calendar is replaced by a double: the real one is date-math against
@@ -259,6 +265,9 @@ function renderToday() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // LayoutAnimation schedules a native timeout in the completion tests; it is
+  // not behavior under test and otherwise remains open after the suite ends.
+  jest.spyOn(LayoutAnimation, "configureNext").mockImplementation(() => {});
   mockIsSyncing = false;
   mockSubjectTimezone = "Asia/Tehran";
   mockLocalRecords = [];

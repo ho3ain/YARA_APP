@@ -24,7 +24,7 @@ export function TreatmentProgressBanner(props: Props) {
     <View testID="treatment-progress-banner" style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="مشاهده صفحه گزارش عملکرد و وضعیت درمان"
+        accessibilityLabel="نمایش جزئیات وضعیت درمان"
         onPress={props.onOpen}
         style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
       >
@@ -57,7 +57,7 @@ export function TreatmentProgressBanner(props: Props) {
             <View style={styles.linkRow}>
               <View style={styles.link}>
                 <AppText variant="labelMd" weight="semibold" style={styles.title}>
-                  مشاهده کامل گزارش
+                  مشاهده جزئیات
                 </AppText>
                 <AppIcon
                   name="ChevronLeft"
@@ -68,11 +68,13 @@ export function TreatmentProgressBanner(props: Props) {
 
               <Pressable
                 onPress={(e) => {
-                  e.stopPropagation();
+                  e?.stopPropagation?.();
                   setExpanded((v) => !v);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="نمایش خلاصه سریع"
+                accessibilityLabel={expanded ? "بستن خلاصه سریع" : "نمایش خلاصه سریع"}
+                accessibilityState={{ expanded }}
+                testID="treatment-progress-summary-toggle"
                 hitSlop={8}
                 style={styles.expandToggle}
               >

@@ -78,6 +78,9 @@ jest.mock("@/src/features/account/screens", () => {
     CreatePatientProfileScreen: Empty,
     EditCaregiverProfileScreen: Empty,
     EditPatientProfileScreen: Empty,
+    FollowedItemsScreen: Empty,
+    AppointmentManagementHubScreen: Empty,
+    MedicalRecordsAndDocumentsScreen: Empty,
     OnboardingScreen: Empty,
   };
 });

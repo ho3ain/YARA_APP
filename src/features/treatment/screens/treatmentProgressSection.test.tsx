@@ -145,7 +145,7 @@ function renderHub(queryClient = new QueryClient({
       <TreatmentHomeScreen />
     </QueryClientProvider>,
   );
-  if (expand) fireEvent.press(screen.getByLabelText("نمایش جزئیات وضعیت درمان"));
+  if (expand) fireEvent.press(screen.getByTestId("treatment-progress-summary-toggle"));
   return { queryClient, ...tree };
 }
 
@@ -171,7 +171,7 @@ beforeEach(() => {
 });
 
 describe("the treatment summary", () => {
-  it("places the banner after all plan sections and keeps details collapsed until tapped", async () => {
+  it("places the banner after all plan sections and keeps details collapsed until the summary toggle is tapped", async () => {
     mockAggregate.mockResolvedValue(aggregateResponse());
     const tree = renderHub(undefined, false);
     const ids: string[] = [];
@@ -182,8 +182,21 @@ describe("the treatment summary", () => {
     visit(tree.toJSON());
     expect(ids.indexOf("treatment-progress-banner")).toBeGreaterThan(ids.indexOf("treatment-section-mood"));
     expect(screen.queryByText("مشاهده وضعیت کامل درمان")).toBeNull();
-    fireEvent.press(screen.getByLabelText("نمایش جزئیات وضعیت درمان"));
+    fireEvent.press(screen.getByTestId("treatment-progress-summary-toggle"));
     await waitFor(() => expect(screen.getByText("مشاهده وضعیت کامل درمان")).toBeTruthy());
+    expect(mockRefNavigate).not.toHaveBeenCalled();
+  });
+
+  it("opens Progress from the banner details action without expanding the summary", () => {
+    mockAggregate.mockResolvedValue(aggregateResponse());
+    renderHub(undefined, false);
+
+    fireEvent.press(screen.getByLabelText("نمایش جزئیات وضعیت درمان"));
+
+    expect(mockRefNavigate).toHaveBeenCalledWith(Routes.Root.Progress, {
+      screen: Routes.Progress.Home,
+    });
+    expect(screen.queryByText("مشاهده وضعیت کامل درمان")).toBeNull();
   });
 
   it("draws the published adherence card with the app's own gauge, not a copy", async () => {

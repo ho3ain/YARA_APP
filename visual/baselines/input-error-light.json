@@ -26,9 +26,15 @@
             "color": "#174A46",
             "fontFamily": "Vazirmatn-Medium"
           },
-          {
-            "marginBottom": 8
-          }
+          [
+            {
+              "marginBottom": 8,
+              "textAlign": "right",
+              "alignSelf": "flex-end",
+              "width": "100%"
+            },
+            null
+          ]
         ]
       },
       "children": [

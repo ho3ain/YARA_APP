@@ -678,7 +678,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: "bold",
     },
     countBadge: {
-      backgroundColor: theme.colors.background.main,
+      backgroundColor: theme.colors.background.primary,
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: theme.radius.full,

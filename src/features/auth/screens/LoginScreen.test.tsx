@@ -41,6 +41,10 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNav,
 }));
 
+jest.mock("@react-native-community/netinfo", () => ({
+  useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
+}));
+
 jest.mock("react-native-toast-message", () => ({
   __esModule: true,
   default: { show: jest.fn() },

@@ -171,6 +171,14 @@ describe("professional profile surface", () => {
       expect(
         screen.queryByText(/دنبال‌کننده|امتیاز کاربران|رزرو نوبت پزشک/),
       ).toBeNull();
+      for (const text of [
+        "خدمات و مشاوره‌های تخصصی",
+        "نظرات مراجعین",
+        "سؤالات متداول پیش از ویزیت",
+        "Heartstone_",
+        "دریافت نوبت ویزیت",
+      ])
+        expect(screen.queryByText(text)).toBeNull();
       fireEvent.press(screen.getByLabelText("متخصصان حوزهٔ قلب"));
       expect(mockPush).toHaveBeenCalledWith("قلب");
     },
@@ -231,6 +239,18 @@ describe("professional profile surface", () => {
     render(<ProfessionalDirectoryScreen {...directoryProps()} />);
     fireEvent.press(screen.getByText("نمایش بیشتر"));
     expect(mockFetchNextPage).toHaveBeenCalled();
+  });
+  it("does not invent community posts, metrics, or booking actions", () => {
+    render(<PublicProfessionalScreen {...profileProps()} />);
+    expect(screen.getByText(PROFILE.display_name)).toBeTruthy();
+    expect(screen.queryByText("راهنمای جامع مدیریت و کنترل پرفشاری خون در منزل")).toBeNull();
+    expect(screen.queryByText("دکتر مریم صادقی")).toBeNull();
+    expect(screen.queryByText("دریافت نوبت ویزیت")).toBeNull();
+    expect(screen.queryByText("۱۴۲۰")).toBeNull();
+
+    fireEvent.press(screen.getByLabelText("تب انجمن تخصصی"));
+    expect(screen.getByText("مطالب این متخصص در دسترس نیست.")).toBeTruthy();
+    expect(screen.queryByText("Heartstone_")).toBeNull();
   });
   it("hides revoked cached detail after a 404 instead of leaking stale content", () => {
     mockDetail = { ...mockDetail, isError: true, error: { status: 404 } };

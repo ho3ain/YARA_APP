@@ -44,9 +44,7 @@ export type ProviderClaim = {
 export type ProviderDraft = {
   first_name: string;
   last_name: string;
-  profession_code: HealthcareProfessionCode;
   license_number: string;
-  issuing_authority: string;
   claims: ProviderClaim[];
 };
 

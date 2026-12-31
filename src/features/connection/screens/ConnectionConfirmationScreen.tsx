@@ -31,6 +31,7 @@ import { CONNECTION_TYPE_LABELS } from "../constants/connectionTypes";
 import { useAcceptConnection, useRejectConnection } from "../hooks/useConnections";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { connectionErrorToMessage } from "../utils/connectionErrors";
+import { SalamatError } from "@/src/lib/api/errors";
 import type { ConnectionRequestLookupResponse } from "../types/connection.types";
 import type { CareNetworkStackParamList } from "@/src/navigation/types";
 

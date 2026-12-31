@@ -10,6 +10,7 @@ const mockTheme = lightTheme;
 const mockNavigate = jest.fn();
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useRoute: () => ({ params: {} }),
 }));
 
 jest.mock("../hooks/useMeasurements", () => ({

@@ -282,6 +282,11 @@ export function ConnectionCodeScreen() {
         onBack={() => navigation.goBack()}
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {error ? (
+          <AppText variant="bodySm" color="error" align="center" accessibilityRole="alert">
+            {error}
+          </AppText>
+        ) : null}
         {/* Top Step Title (Centered) & LTR 3-Step ProgressBar */}
         <View style={styles.stepTitleContainer}>
           <AppText
@@ -306,7 +311,7 @@ export function ConnectionCodeScreen() {
             </View>
             <View style={styles.statusBannerTextCol}>
               <AppText variant="bodyMd" weight="bold" color="inverse" style={styles.rightAlign}>
-                در انتظار اتصال و تأیید همراه
+                {connectionStateLabel("pending") ?? "در انتظار تأیید"}
               </AppText>
               <AppText variant="captionSm" color="inverse" style={styles.statusSubtext}>
                 {alias ? `برای اتصال به ${alias}، ` : ""}کد ۶ رقمی یا بارکد زیر را ارسال کنید.

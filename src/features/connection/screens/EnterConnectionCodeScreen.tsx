@@ -56,12 +56,7 @@ export function EnterConnectionCodeScreen() {
 
   React.useEffect(() => {
     if (enabled && lookup.isError && lookup.error) {
-      const msg = translateLookupError(lookup.error);
-      Toast.show({
-        type: "error",
-        text1: msg,
-        position: "top",
-      });
+      setError(translateLookupError(lookup.error));
     }
   }, [enabled, lookup.isError, lookup.error]);
 
@@ -102,6 +97,12 @@ export function EnterConnectionCodeScreen() {
           disabled={lookup.isFetching}
         />
 
+        {error ? (
+          <AppText variant="bodySm" color="error" align="center" accessibilityRole="alert">
+            {error}
+          </AppText>
+        ) : null}
+
         <Spacer size={24} />
 
         <Button
@@ -139,7 +140,7 @@ export function translateLookupError(err: unknown): string {
   if (err instanceof SalamatError) {
     switch (err.code) {
       case "NOT_FOUND":
-        return "کد نامعتبر است یا چنین درخواستی یافت نشد.";
+        return "کد نامعتبر است. لطفاً دوباره بررسی کنید.";
       case "CONNECTION_REQUEST_EXPIRED":
         return "مهلت زمانی این کد (۱۰ دقیقه) به پایان رسیده است.";
       case "CONNECTION_REQUEST_ALREADY_ACCEPTED":

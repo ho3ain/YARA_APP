@@ -5,7 +5,10 @@ import { Routes } from "@/src/navigation/routes";
 import { SelectActivityScreen } from "./SelectActivityScreen";
 const mockTheme = lightTheme; const mockNavigate = jest.fn(); const mockBack = jest.fn(); const mockCatalog = jest.fn();
 jest.mock("@/src/theme/useAppTheme", () => ({ useAppTheme: () => mockTheme }));
-jest.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }) }));
+jest.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
+  useRoute: () => ({ params: {} }),
+}));
 jest.mock("../hooks/useActivities", () => ({ useActivityTemplates: (...args: unknown[]) => mockCatalog(...args) }));
 beforeEach(() => { jest.clearAllMocks(); mockCatalog.mockReturnValue({ data: [ { id: "a", key: "walk", name: "پیاده‌روی", category: "فعالیت بدنی", metric_type: "duration", default_unit: "دقیقه" }, { id: "b", key: "water", name: "نوشیدن آب", category: "تغذیه و نوشیدنی", metric_type: "volume", default_unit: "لیوان" } ], isLoading: false, isError: false }); });
 it("lists the full catalog, filters locally and selects its actual id", () => {
