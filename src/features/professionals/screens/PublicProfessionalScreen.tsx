@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { useAuthStore } from "@/src/app/state/authStore";
@@ -13,7 +13,18 @@ import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
 import { Routes } from "@/src/navigation/routes";
 import { navigationRef } from "@/src/navigation/navigationRef";
 import type { ProfessionalsStackParamList } from "@/src/navigation/types";
-import { usePublicProfessional } from "../hooks";
+import { AppIcon } from "@/src/components/ui/AppIcon";
+import {
+  useProviderAvailability,
+  useProviderServices,
+  usePublicProfessional,
+} from "../hooks";
+import {
+  backendErrorMessage,
+  filterBookableServices,
+  formatFirstFreeSlotLabel,
+  pickFirstFreeSlot,
+} from "../bookingProfile";
 import { ProfessionalProfileView } from "../components/ProfessionalProfileView";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -49,14 +60,31 @@ export function formatPersianRelativeTime(dateInput: string | Date | number): st
 }
 
 /**
- * Public professional details use only the verified public-professional API.
- * The old hard-coded feed, reviews and booking CTAs are intentionally not
- * recreated here: the public contract does not provide those data or actions.
+ * Public professional details use the verified public-professional API.
+ * FEAT-003 B-01 additionally restores the booking entry points (services
+ * section, booking action, floating CTA, first free slot) from the real
+ * booking endpoints only. The old hard-coded feed and reviews are NOT
+ * recreated: no contract provides those data.
  */
 export function PublicProfessionalScreen({ route, navigation }: Props) {
   const theme = useAppTheme();
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const query = usePublicProfessional(route.params.profileId);
+  const servicesQuery = useProviderServices(route.params.profileId);
+  const bookableServices = useMemo(
+    () => filterBookableServices(servicesQuery.data),
+    [servicesQuery.data],
+  );
+  const firstServiceKey = bookableServices[0]?.service_type_key;
+  const availabilityQuery = useProviderAvailability(
+    route.params.profileId,
+    firstServiceKey,
+  );
+  const firstFreeSlot = useMemo(
+    () => pickFirstFreeSlot(availabilityQuery.data),
+    [availabilityQuery.data],
+  );
+  const firstFreeSlotLabel = formatFirstFreeSlotLabel(firstFreeSlot);
   const refetchProfile = () => {
     void query.refetch();
   };
@@ -73,6 +101,23 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
   const handleConsultTeam = () => {
     navigationRef.navigate(Routes.Root.Consultation, {
       screen: Routes.Consultation.NewCase,
+    });
+  };
+
+  // B-01 booking actions open the existing booking flow (B-03). Identity
+  // fields come from the public profile; the service key and any location
+  // are resolved inside BookingScreen from the booking endpoints.
+  const handleBookAppointment = (serviceTypeKey?: string) => {
+    if (!query.data) return;
+    navigationRef.navigate(Routes.Root.Consultation, {
+      screen: Routes.Consultation.Booking,
+      params: {
+        provider_user_id: query.data.id,
+        doctor_name: query.data.display_name,
+        doctor_specialty: query.data.specialties?.[0] || query.data.headline,
+        doctor_avatar_url: query.data.avatar_url,
+        service_type_key: serviceTypeKey,
+      },
     });
   };
 
@@ -121,6 +166,7 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
           />
         </View>
       ) : query.data ? (
+        <View style={styles.screenContainer}>
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContentContainer}
@@ -152,8 +198,39 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
               })
             }
             onConsultTeam={handleConsultTeam}
+            services={bookableServices}
+            servicesErrorMessage={
+              servicesQuery.isError
+                ? backendErrorMessage(
+                    servicesQuery.error,
+                    "خدمات این متخصص دریافت نشد.",
+                  )
+                : undefined
+            }
+            firstFreeSlotLabel={firstFreeSlotLabel}
+            onBookAppointment={handleBookAppointment}
           />
         </ScrollView>
+        {bookableServices.length > 0 ? (
+          <View style={styles.floatingDarkPillBar}>
+            <Pressable
+              testID="professional-floating-book-cta"
+              onPress={() => handleBookAppointment()}
+              style={({ pressed }) => [
+                styles.darkPillItem,
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="دریافت نوبت ویزیت"
+            >
+              <AppIcon name="CalendarClock" size={19} color="#FFFFFF" />
+              <AppText variant="bodySm" weight="bold" style={{ color: "#FFFFFF" }}>
+                دریافت نوبت ویزیت
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+        </View>
       ) : (
         <View style={styles.errorContainer}>
           <ErrorState message="پروفایل دریافت نشد." onRetry={refetchProfile} />
@@ -164,6 +241,35 @@ export function PublicProfessionalScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  screenContainer: { flex: 1, position: "relative" },
+  // Floating dark capsule bar (pre-bb7cdee design), booking item only.
+  floatingDarkPillBar: {
+    position: "absolute",
+    bottom: 12,
+    alignSelf: "center",
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    backgroundColor: "#0F172A",
+    borderRadius: 32,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    gap: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    elevation: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    zIndex: 99,
+  },
+  darkPillItem: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 7,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
   scrollView: { flex: 1 },
   scrollContentContainer: { flexGrow: 1 },
   centered: { flex: 1, minHeight: 480, justifyContent: "center", alignItems: "center" },

@@ -14,6 +14,10 @@ import { ProfessionalProfileView } from "./components/ProfessionalProfileView";
 import { ProfessionalDirectoryScreen } from "./screens/ProfessionalDirectoryScreen";
 import { PublicProfessionalScreen } from "./screens/PublicProfessionalScreen";
 import type { PublicProfessional } from "./types";
+import type {
+  AvailabilitySlotDto,
+  ProviderServiceDto,
+} from "@/src/lib/api/endpoints/booking";
 
 jest.mock("@/src/lib/api/client", () => ({
   apiClient: {
@@ -28,13 +32,21 @@ const mockRefetch = jest.fn();
 const mockFetchNextPage = jest.fn();
 let mockDirectory: Record<string, unknown>;
 let mockDetail: Record<string, unknown>;
+let mockServices: Record<string, unknown>;
+let mockAvailability: Record<string, unknown>;
 const mockDirectoryHook = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock("./hooks", () => ({
   useProfessionalDirectory: (filters: unknown) => {
     mockDirectoryHook(filters);
     return mockDirectory;
   },
   usePublicProfessional: () => mockDetail,
+  useProviderServices: () => mockServices,
+  useProviderAvailability: () => mockAvailability,
+}));
+jest.mock("@/src/navigation/navigationRef", () => ({
+  navigationRef: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
 const PROFILE: PublicProfessional = {
   id: "f1760f33-27ef-4213-8b74-d4a3fe0d3e00",
@@ -74,6 +86,33 @@ const PROFILE: PublicProfessional = {
     provider_selection_enabled: false,
   },
 };
+const BOOKABLE_SERVICE: ProviderServiceDto = {
+  service_type_key: "in_person_visit",
+  title: "نوبت ویزیت حضوری",
+  duration_minutes: 30,
+  buffer_after_minutes: null,
+  price_amount_minor: 3500000,
+  currency: null,
+  hold_ttl_minutes: 15,
+  modality: "in_person",
+};
+const availabilitySlot = (
+  overrides: Partial<AvailabilitySlotDto> = {},
+): AvailabilitySlotDto => ({
+  slot_id: "slot-1",
+  provider_user_id: PROFILE.id,
+  starts_at: "2099-01-03T09:00:00.000+03:30",
+  ends_at: "2099-01-03T09:30:00.000+03:30",
+  status: "AVAILABLE",
+  capacity_total: 1,
+  capacity_reserved: 0,
+  remaining_capacity: 1,
+  provider_timezone: "Asia/Tehran",
+  display_starts_at: "2099-01-03T09:00:00.000+03:30",
+  display_ends_at: "2099-01-03T09:30:00.000+03:30",
+  display_timezone: "Asia/Tehran",
+  ...overrides,
+});
 const directoryProps = () =>
   ({
     route: { params: { role: "doctor" } },
@@ -104,6 +143,8 @@ beforeEach(() => {
     error: null,
     refetch: mockRefetch,
   };
+  mockServices = { data: [], isPending: false, isError: false, error: null };
+  mockAvailability = { data: [], isPending: false, isError: false, error: null };
 });
 
 describe("professional public contract", () => {
@@ -251,6 +292,107 @@ describe("professional profile surface", () => {
     fireEvent.press(screen.getByLabelText("تب انجمن تخصصی"));
     expect(screen.getByText("مطالب این متخصص در دسترس نیست.")).toBeTruthy();
     expect(screen.queryByText("Heartstone_")).toBeNull();
+  });
+  it("B-01: renders the services section only from returned services and books on press", () => {
+    const onBookAppointment = jest.fn();
+    render(
+      <ProfessionalProfileView
+        profile={PROFILE}
+        onBrowseArea={mockPush}
+        services={[BOOKABLE_SERVICE]}
+        firstFreeSlotLabel="۱۲ دی ۱۴۰۵، ساعت ۰۹:۰۰"
+        onBookAppointment={onBookAppointment}
+      />,
+    );
+    expect(screen.getByText("خدمات و مشاوره‌های تخصصی")).toBeTruthy();
+    expect(screen.getByText("نوبت ویزیت حضوری")).toBeTruthy();
+    expect(screen.getByText(/مدت ویزیت: ۳۰ دقیقه/)).toBeTruthy();
+    // Nothing from the removed invented quadrants may come back.
+    for (const invented of [
+      "مشاوره متنی آنلاین",
+      "مشاوره تلفنی مستقیم",
+      "تحلیل آزمایش و تصویر",
+      "ارزیابی تداخلات دارویی",
+      "تحویل نسخه داروخانه",
+      "راهنمای مکمل و ویتامین",
+      "مشاوره موفق",
+      "میانگین پاسخ",
+      "شاخص رضایت",
+    ])
+      expect(screen.queryByText(invented)).toBeNull();
+    expect(screen.getByTestId("professional-first-free-slot")).toBeTruthy();
+    expect(screen.getByText("اولین نوبت آزاد")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("professional-service-in_person_visit"));
+    expect(onBookAppointment).toHaveBeenCalledWith("in_person_visit");
+  });
+  it("B-01: shows no services section, first slot or booking CTA when the backend returns none", () => {
+    render(<PublicProfessionalScreen {...profileProps()} />);
+    expect(screen.queryByText("خدمات و مشاوره‌های تخصصی")).toBeNull();
+    expect(screen.queryByTestId("professional-first-free-slot")).toBeNull();
+    expect(screen.queryByTestId("professional-floating-book-cta")).toBeNull();
+    expect(screen.queryByLabelText("دریافت نوبت ویزیت")).toBeNull();
+  });
+  it("B-01: floating CTA and service card open the booking flow with profile identity", () => {
+    mockServices = {
+      data: [BOOKABLE_SERVICE],
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    mockAvailability = {
+      data: [
+        availabilitySlot({ slot_id: "later", starts_at: "2099-01-05T10:00:00.000+03:30" }),
+        availabilitySlot({ slot_id: "full", remaining_capacity: 0 }),
+        availabilitySlot({ slot_id: "earliest" }),
+      ],
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    render(<PublicProfessionalScreen {...profileProps()} />);
+
+    expect(screen.getByTestId("professional-first-free-slot")).toBeTruthy();
+    expect(screen.getByText(/۰۹:۰۰/)).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("professional-floating-book-cta"));
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    const [routeName, args] = mockNavigate.mock.calls[0] as [
+      string,
+      { screen: string; params: Record<string, unknown> },
+    ];
+    expect(routeName).toBe(Routes.Root.Consultation);
+    expect(args.screen).toBe(Routes.Consultation.Booking);
+    expect(args.params).toMatchObject({
+      provider_user_id: PROFILE.id,
+      doctor_name: PROFILE.display_name,
+      doctor_specialty: "قلب",
+      doctor_avatar_url: null,
+    });
+    expect(args.params.service_type_key).toBeUndefined();
+
+    fireEvent.press(screen.getByTestId("professional-service-in_person_visit"));
+    const [, serviceArgs] = mockNavigate.mock.calls[1] as [
+      string,
+      { screen: string; params: Record<string, unknown> },
+    ];
+    expect(serviceArgs.params.service_type_key).toBe("in_person_visit");
+  });
+  it("B-01: surfaces the real backend services error and hides booking entry points", () => {
+    const backendError = Object.assign(new Error("سرویس نوبت‌دهی موقتاً در دسترس نیست"), {
+      isSalamatError: true,
+    });
+    mockServices = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: backendError,
+    };
+    render(<PublicProfessionalScreen {...profileProps()} />);
+    expect(screen.getByTestId("professional-services-error")).toBeTruthy();
+    expect(screen.getByText("سرویس نوبت‌دهی موقتاً در دسترس نیست")).toBeTruthy();
+    expect(screen.queryByTestId("professional-floating-book-cta")).toBeNull();
+    expect(screen.queryByTestId("professional-service-in_person_visit")).toBeNull();
   });
   it("hides revoked cached detail after a 404 instead of leaking stale content", () => {
     mockDetail = { ...mockDetail, isError: true, error: { status: 404 } };

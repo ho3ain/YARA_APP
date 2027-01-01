@@ -7,7 +7,9 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Button } from "@/src/components/ui/Button";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
+import type { ProviderServiceDto } from "@/src/lib/api/endpoints/booking";
 import { professionalMediaUri } from "../api";
+import { filterBookableServices } from "../bookingProfile";
 import type { PublicProfessional } from "../types";
 import { ProfessionalAvatar } from "./ProfessionalAvatar";
 import { toPersianDigits } from "@/src/utils/digits";
@@ -20,6 +22,14 @@ export interface ProfessionalProfileViewProps {
   onConsultTeam?: () => void;
   onBrowseArea: (specialty: string) => void;
   onBack?: () => void;
+  /** FEAT-003 B-01: services returned by GET /booking/providers/{id}/services. */
+  services?: ProviderServiceDto[];
+  /** Real backend error for the services request, when it failed. */
+  servicesErrorMessage?: string;
+  /** Formatted earliest free slot from the availability endpoint, if any. */
+  firstFreeSlotLabel?: string | null;
+  /** Opens the booking flow (B-03) for the given returned service type. */
+  onBookAppointment?: (serviceTypeKey?: string) => void;
 }
 
 function useSafeInsets() {
@@ -82,9 +92,11 @@ function ProfileTabs({
 
 /**
  * The public professional surface is deliberately limited to the allowlisted
- * public contract. In particular, the API does not provide reviews, a personal
- * feed, availability, or direct-booking flags; this component never invents
- * those things to make the screen look complete.
+ * public contract plus, for FEAT-003 B-01, the booking services/availability
+ * payloads passed in as props. Reviews and a personal feed are not provided
+ * by any contract and are never invented here. Note the public profile's
+ * `consultation.direct_booking_enabled` stays false by contract; that flag
+ * describes profile discovery, not the separate booking endpoints.
  */
 export function ProfessionalProfileView({
   profile,
@@ -94,6 +106,10 @@ export function ProfessionalProfileView({
   onConsultTeam,
   onBrowseArea,
   onBack,
+  services,
+  servicesErrorMessage,
+  firstFreeSlotLabel,
+  onBookAppointment,
 }: ProfessionalProfileViewProps) {
   const theme = useAppTheme();
   const insets = useSafeInsets();
@@ -110,6 +126,9 @@ export function ProfessionalProfileView({
   const aboutText = profile.about ?? "";
   const hasCredentials = experiences.length > 0 || education.length > 0;
   const hasSkills = specialties.length > 0 || skills.length > 0;
+  const bookableServices = filterBookableServices(services);
+  const hasServicesSection =
+    bookableServices.length > 0 || Boolean(servicesErrorMessage);
 
   return (
     <View style={styles.container} testID="professional-public-profile">
@@ -243,13 +262,84 @@ export function ProfessionalProfileView({
                 />
               </View>
             </View>
-          ) : (
+          ) : null}
+
+          {hasServicesSection ? (
             <View style={styles.sectionWrap}>
-              <AppText variant="captionMd" color="secondary" align="right">
-                نوبت‌دهی مستقیم و انتخاب این متخصص در نسخهٔ فعلی فعال نیست.
-              </AppText>
+              <View style={styles.sectionHeaderRow}>
+                <AppText variant="headingSm" weight="bold" align="right" color="primary">
+                  خدمات و مشاوره‌های تخصصی
+                </AppText>
+              </View>
+              {servicesErrorMessage ? (
+                <AppText
+                  variant="bodySm"
+                  color="error"
+                  align="right"
+                  testID="professional-services-error"
+                >
+                  {servicesErrorMessage}
+                </AppText>
+              ) : null}
+              {firstFreeSlotLabel ? (
+                <View
+                  style={[
+                    styles.firstFreeSlotRow,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                  ]}
+                  testID="professional-first-free-slot"
+                >
+                  <AppIcon name="CalendarClock" size={18} color="#0284C7" />
+                  <AppText variant="bodySm" weight="bold" color="primary" align="right">
+                    اولین نوبت آزاد
+                  </AppText>
+                  <AppText variant="bodySm" color="secondary" align="right">
+                    {firstFreeSlotLabel}
+                  </AppText>
+                </View>
+              ) : null}
+              {bookableServices.map((service) => (
+                <Pressable
+                  key={service.service_type_key}
+                  testID={`professional-service-${service.service_type_key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`دریافت نوبت ${service.title}`}
+                  disabled={!onBookAppointment}
+                  onPress={() => onBookAppointment?.(service.service_type_key)}
+                  style={({ pressed }) => [
+                    styles.serviceCard,
+                    {
+                      backgroundColor: theme.colors.background.surface,
+                      borderColor: theme.colors.border.secondary,
+                      ...theme.shadows.xs,
+                    },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={styles.serviceIconWrap}>
+                    <AppIcon name="CalendarClock" size={20} color={theme.colors.action.primary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="bodyMd" weight="bold" color="primary" align="right">
+                      {service.title}
+                    </AppText>
+                    {service.duration_minutes != null &&
+                    Number.isFinite(service.duration_minutes) &&
+                    service.duration_minutes > 0 ? (
+                      <AppText variant="captionSm" color="secondary" align="right">
+                        مدت ویزیت: {toPersianDigits(service.duration_minutes)} دقیقه
+                      </AppText>
+                    ) : null}
+                  </View>
+                  <AppIcon name="ChevronLeft" size={18} color={theme.colors.text.secondary} />
+                </Pressable>
+              ))}
             </View>
-          )}
+          ) : null}
 
           {hasCredentials ? (
             <View style={styles.sectionWrap}>
@@ -536,6 +626,30 @@ const makeStyles = (theme: AppTheme) =>
       padding: theme.spacing.lg,
       borderRadius: theme.radius.lg,
       borderWidth: 1,
+    },
+    firstFreeSlotRow: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+    },
+    serviceCard: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.md,
+      padding: theme.spacing.md,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1,
+    },
+    serviceIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: theme.colors.action.primaryFaint,
     },
     communityEmptyState: { margin: theme.spacing.lg, padding: theme.spacing.xl, alignItems: "center" },
   });
