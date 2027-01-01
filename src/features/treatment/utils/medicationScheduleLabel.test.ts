@@ -105,13 +105,15 @@ describe("dosage units and remaining counts", () => {
     expect(dosageUnitWordFa("CAPSULE, GELATIN COATED")).toBe("کپسول");
     expect(dosageUnitWordFa("INJECTION, SUSPENSION")).toBe("ویال");
     expect(dosageUnitWordFa("DROPS")).toBe("قطره");
-    expect(dosageUnitWordFa(null)).toBe("واحد");
-    expect(dosageUnitWordFa("SOMETHING ELSE")).toBe("واحد");
+    expect(dosageUnitWordFa(null)).toBeNull();
+    expect(dosageUnitWordFa("SOMETHING ELSE")).toBeNull();
+    expect(dosageUnitWordFa("CREAM")).toBe("کرم");
+    expect(dosageUnitWordFa("OINTMENT")).toBe("پماد");
   });
 
   it("prints the remaining stock with Persian digits and the real unit", () => {
     expect(formatRemainingCountFa(29, "TABLET")).toBe("۲۹ قرص باقی‌مانده");
     expect(formatRemainingCountFa(0, "CAPSULE")).toBe("۰ کپسول باقی‌مانده");
-    expect(formatRemainingCountFa(7, null)).toBe("۷ واحد باقی‌مانده");
+    expect(formatRemainingCountFa(7, null)).toBe("۷ باقی‌مانده");
   });
 });

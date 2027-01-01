@@ -101,20 +101,22 @@ export function formatMedicationPlanScheduleFa(
 
 /**
  * Persian counting word for a dosage form, taken from the catalog string.
- * Falls back to «واحد» — never to a made-up form.
+ * Returns null when the form is missing or unknown — callers then show NO
+ * unit word instead of inventing one («واحد» is never fabricated).
  */
-export function dosageUnitWordFa(dosageForm?: string | null): string {
+export function dosageUnitWordFa(dosageForm?: string | null): string | null {
   const form = (dosageForm ?? "").toUpperCase();
-  if (!form) return "واحد";
+  if (!form) return null;
   if (form.includes("CAPSULE")) return "کپسول";
   if (form.includes("TABLET")) return "قرص";
   if (form.includes("INJECTION") || form.includes("VIAL")) return "ویال";
   if (form.includes("DROP")) return "قطره";
   if (form.includes("SYRUP") || form.includes("SUSPENSION")) return "میلی‌لیتر";
   if (form.includes("SPRAY")) return "اسپری";
-  if (form.includes("CREAM") || form.includes("OINTMENT")) return "واحد";
+  if (form.includes("CREAM")) return "کرم";
+  if (form.includes("OINTMENT")) return "پماد";
   if (form.includes("SUPPOSITORY")) return "شیاف";
-  return "واحد";
+  return null;
 }
 
 /** «۲۹ قرص باقی‌مانده» — the inventory line on the medication card. */
@@ -123,5 +125,7 @@ export function formatRemainingCountFa(
   dosageForm?: string | null,
 ): string {
   const unit = dosageUnitWordFa(dosageForm);
-  return `${toPersianDigits(remainingCount)} ${unit} باقی‌مانده`;
+  return unit
+    ? `${toPersianDigits(remainingCount)} ${unit} باقی‌مانده`
+    : `${toPersianDigits(remainingCount)} باقی‌مانده`;
 }

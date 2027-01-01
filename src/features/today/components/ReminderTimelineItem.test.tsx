@@ -406,7 +406,7 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
   });
 
-  it("owner direction: null appearance icon falls back to the dosage-form glyph", () => {
+  it("FEAT-003 fix2: null appearance icon and color render nothing (no fallback glyph)", () => {
     render(
       <ReminderTimelineItem
         item={serverItem(
@@ -428,15 +428,46 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
         onPress={jest.fn()}
       />,
     );
-    // The icon slot is always rendered, and the glyph falls back to the
-    // tablet shape from the dosage form instead of disappearing.
-    expect(screen.getByTestId("medication-icon-circle-occ-feat002-1")).toBeTruthy();
+    // No appearance chosen on the treatment record → no icon slot at all:
+    // never a dosage-form fallback glyph, never a colored circle. The real
+    // medication name still renders.
+    expect(screen.queryByTestId("medication-icon-circle-occ-feat002-1")).toBeNull();
     expect(
-      screen.getByTestId("medication-glyph-tablet_capsule", {
+      screen.queryByTestId("medication-glyph-tablet_capsule", {
         includeHiddenElements: true,
       }),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+  });
+
+  it("FEAT-003 fix2: scheduled quantity shows with no invented unit word", () => {
+    // serverItem() carries quantity_per_dose "2" and no dosage form in its
+    // server payload: the amount shows, but never an invented «واحد».
+    render(<ReminderTimelineItem item={serverItem()} onPress={jest.fn()} />);
+    expect(screen.getByText(/۲/)).toBeTruthy();
+    expect(screen.queryByText(/۲ واحد/)).toBeNull();
+    expect(screen.queryByText(/واحد/)).toBeNull();
+  });
+
+  it("FEAT-003 fix2: dose string already carrying its form is never duplicated", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem(
+          {},
+          {
+            schedule_config: { quantity_per_dose: "2 tablets" },
+            entity: {
+              custom_name: "لوزارتان شبانه",
+              medication: { name: "لوزارتان", dosage_form: "TABLET" },
+            },
+          },
+        )}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("۲ قرص")).toBeTruthy();
+    expect(screen.queryByText(/قرص قرص/)).toBeNull();
+    expect(screen.queryByText(/واحد/)).toBeNull();
   });
 
   it("owner direction: dose quantity from the local record shows when the server carries none", () => {

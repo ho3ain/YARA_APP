@@ -1105,11 +1105,13 @@ export function ReminderOccurrenceDetailScreen() {
           const raw = parseDoseQuantity(dose);
           return raw > 0 ? raw : 1;
         })()}
-        unitLabel={dosageUnitWordFa(dosageForm)}
+        unitLabel={dosageUnitWordFa(dosageForm) ?? undefined}
         onCancel={() => setDosePickerVisible(false)}
         onConfirm={(val) => {
           const unit = dosageUnitWordFa(dosageForm);
-          setDose(`${toPersianDigits(val)} ${unit}`);
+          setDose(
+            unit ? `${toPersianDigits(val)} ${unit}` : toPersianDigits(val),
+          );
           setDosePickerVisible(false);
         }}
       />

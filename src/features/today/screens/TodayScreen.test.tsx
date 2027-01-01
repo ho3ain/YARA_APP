@@ -1022,16 +1022,17 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
     };
     renderToday();
 
-    // Time label above the overdue boxes: red BACKGROUND, white text.
+    // Time label above the overdue boxes: SOFT red background, dark text.
     const pill = screen.getByTestId(/time-label-/);
     const pillStyle = StyleSheet.flatten(pill.props.style as never) as unknown as Record<string, unknown>;
-    expect(pillStyle.backgroundColor).toBe(lightTheme.colors.status.error);
+    expect(pillStyle.backgroundColor).toBe(lightTheme.colors.status.errorSoft);
     const pillText = StyleSheet.flatten(
       within(pill).getByText(/.+/).props.style as never,
     ) as unknown as Record<string, unknown>;
-    expect(pillText.color).toBe("#FFFFFF");
+    expect(pillText.color).toBe(lightTheme.colors.status.errorText);
 
-    // Facing quick-action circle of the overdue row is solid red…
+    // Facing quick-action circle of the overdue row: SOFT red fill, with
+    // the stronger (darker) border signalling the passed time…
     const circleStyleOf = (testID: string) => {
       const node = screen.getByTestId(testID);
       const raw = node.props.style as (state: { pressed: boolean }) => unknown;
@@ -1040,6 +1041,9 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
       ) as unknown as Record<string, unknown>;
     };
     expect(circleStyleOf("quick-action-circle-late1").backgroundColor).toBe(
+      lightTheme.colors.status.errorSoft,
+    );
+    expect(circleStyleOf("quick-action-circle-late1").borderColor).toBe(
       lightTheme.colors.status.error,
     );
     // …while the upcoming row's circle stays unpainted.
@@ -1204,9 +1208,14 @@ describe("TodayScreen — FEAT-002 T-08/T-11/T-12, R-07", () => {
     fireEvent.press(screen.getByText("کارهای انجام‌شده"));
     expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
-    // Dose renders with its unit word, like pending rows (no dosage form
-    // on this fixture → the neutral «واحد»).
-    expect(screen.getByText("۲ واحد")).toBeTruthy();
+    // No dosage form anywhere on this fixture: the bare scheduled quantity
+    // renders as digits only — never an invented «واحد» unit word.
+    const row = screen.getByLabelText(/مشاهده جزئیات لوزارتان شبانه/);
+    expect(within(row).getByText(/۲/)).toBeTruthy();
+    expect(screen.queryByText(/۲ واحد/)).toBeNull();
+    expect(screen.queryByText(/واحد/)).toBeNull();
+    // No appearance chosen on the treatment record → no glyph at all.
+    expect(screen.queryByTestId(/medication-glyph-/)).toBeNull();
   });
 
   it("owner direction: completed dose falls back to the local record quantity + unit", () => {

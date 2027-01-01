@@ -113,6 +113,12 @@ describe("Persian dose and injection amounts", () => {
     expect(formatPersianDoseFa("20 IU")).toBe("۲۰ واحد بین‌المللی");
     expect(formatPersianDoseFa("5 ml")).toBe("۵ میلی‌لیتر");
     expect(formatPersianDoseFa("2", "TABLET")).toBe("۲ قرص");
+    // Bare amount, no form anywhere: digits only — never an invented «واحد».
+    expect(formatPersianDoseFa("2")).toBe("۲");
+    expect(formatPersianDoseFa("2", null)).toBe("۲");
+    // An amount already carrying its form is shown as-is, not duplicated.
+    expect(formatPersianDoseFa("2 قرص", "TABLET")).toBe("۲ قرص");
+    expect(formatPersianDoseFa("2 tablets", "TABLET")).toBe("۲ قرص");
     expect(formatPersianDoseFa(null)).toBeNull();
   });
 });
