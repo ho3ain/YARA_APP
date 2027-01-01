@@ -554,7 +554,11 @@ describe("completion trust (UX-008)", () => {
     expect(screen.queryByTestId("undo-action-circle-b")).toBeNull();
     // Open the completed accordion
     fireEvent.press(screen.getByText("کارهای انجام‌شده"));
-    expect(screen.getByText("یادآور b")).toBeTruthy();
+    const name = screen.getByText("یادآور b");
+    expect(name).toBeTruthy();
+    // Owner direction: ONLY the completed task's name gets a strikethrough.
+    const flat = StyleSheet.flatten(name.props.style as never) as unknown as Record<string, unknown>;
+    expect(flat.textDecorationLine).toBe("line-through");
   });
 
   it("a failed action surfaces a visible Persian banner with an in-place retry", () => {

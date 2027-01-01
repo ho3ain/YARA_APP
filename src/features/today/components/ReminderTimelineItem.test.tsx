@@ -477,6 +477,19 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.getByText(/۲/)).toBeTruthy();
   });
 
+  it("owner direction: a completed row's name — and only the name — is struck through", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem({ status: "COMPLETED" })}
+        onPress={jest.fn()}
+      />,
+    );
+    const flat = StyleSheet.flatten(
+      screen.getByText("لوزارتان شبانه").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    expect(flat.textDecorationLine).toBe("line-through");
+  });
+
   it("overdue/due card is never painted red as a whole box (owner direction)", () => {
     // serverItem() is due in the past relative to the test clock, so the
     // row is due/overdue: the card background must stay the normal surface

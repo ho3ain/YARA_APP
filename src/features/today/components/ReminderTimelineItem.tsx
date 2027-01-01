@@ -592,7 +592,7 @@ const createStyles = (theme: AppTheme) =>
       flexShrink: 1,
     },
     titleTextDone: {
-      textDecorationLine: "none",
+      textDecorationLine: "line-through",
       opacity: 0.85,
     },
     timeTag: {

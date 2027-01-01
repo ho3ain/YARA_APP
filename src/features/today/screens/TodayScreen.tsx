@@ -1814,7 +1814,9 @@ const createStyles = (theme: AppTheme) =>
     completedTitleText: {
       color: theme.colors.text.primary,
       textAlign: "right",
-      // T-08: the completed medication name is real text, never struck through.
+      // Owner direction: the completed task's NAME carries a strikethrough
+      // line — nothing else in this section changes.
+      textDecorationLine: "line-through",
     },
     completedDoseText: {
       textAlign: "right",
