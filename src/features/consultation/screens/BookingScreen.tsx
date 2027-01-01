@@ -301,6 +301,9 @@ function AnimatedSlotRowCard({
     slot.has_discount && (slot.discount_amount_minor || 0) > 0,
   );
   const slotLocationLabel = slot.location_title || slot.location_address || null;
+  // The location title (e.g. «مطب دکتر X») is intentionally not rendered on
+  // the slot card; only the unknown-location hint remains for in-person
+  // slots that carry no location data at all.
   const showUnknownLocation =
     !slotLocationLabel && String(slot.modality || "").toLowerCase() === "in_person";
 
@@ -393,11 +396,7 @@ function AnimatedSlotRowCard({
               </AppText>
             </View>
           ) : null}
-          {slotLocationLabel ? (
-            <AppText variant="captionSm" color="secondary" numberOfLines={1}>
-              {slotLocationLabel}
-            </AppText>
-          ) : showUnknownLocation ? (
+          {showUnknownLocation ? (
             <AppText variant="captionSm" color="secondary" numberOfLines={1}>
               محل مراجعه نامشخص
             </AppText>
@@ -527,10 +526,6 @@ export function BookingScreen({ route, navigation }: Props) {
   const serviceKeyAuthorized = providerServices.some(
     (service) => service.service_type_key === serviceTypeKey,
   );
-  const selectedProviderService = providerServices.find(
-    (service) => service.service_type_key === serviceTypeKey,
-  );
-
   useEffect(() => {
     if (requestedServiceTypeKey) {
       setServiceTypeKey(requestedServiceTypeKey);
@@ -540,7 +535,10 @@ export function BookingScreen({ route, navigation }: Props) {
       if (providerServices.some((service) => service.service_type_key === current)) {
         return current;
       }
-      return providerServices.length === 1
+      // No service-type selector on this screen: when the caller did not
+      // pass a key, fall back to the first service the backend returned
+      // for this provider.
+      return providerServices.length > 0
         ? providerServices[0].service_type_key
         : "";
     });
@@ -1948,61 +1946,23 @@ export function BookingScreen({ route, navigation }: Props) {
           </View>
         </Card>
 
-        {providerUserId ? (
+        {providerUserId && providerServicesQuery.isError ? (
           <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
-            <AppText variant="labelLg" weight="bold" color="primary" style={{ textAlign: "right" }}>
-              نوع خدمت
+            <AppText variant="bodySm" color="error" style={{ textAlign: "right" }}>
+              دریافت خدمات مجاز ممکن نشد؛ بدون خدمت تأییدشده نمی‌توان نوبت ثبت کرد.
             </AppText>
-            {providerServicesQuery.isLoading ? (
-              <AppText variant="bodySm" color="secondary" style={{ textAlign: "right", marginTop: 8 }}>
-                در حال دریافت خدمات مجاز…
-              </AppText>
-            ) : providerServicesQuery.isError ? (
-              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
-                دریافت خدمات مجاز ممکن نشد؛ بدون خدمت تأییدشده نمی‌توان نوبت ثبت کرد.
-              </AppText>
-            ) : providerServices.length === 0 ? (
-              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
-                خدمتی برای این پزشک در دسترس نیست.
-              </AppText>
-            ) : requestedServiceTypeKey && !serviceKeyAuthorized ? (
-              <AppText variant="bodySm" color="error" style={{ textAlign: "right", marginTop: 8 }}>
-                خدمت نوبت مجاز نیست؛ لطفاً از مسیر نوبت‌های خود دوباره وارد شوید.
-              </AppText>
-            ) : !requestedServiceTypeKey && providerServices.length > 1 ? (
-              <View style={{ gap: 8, marginTop: 8 }}>
-                {providerServices.map((service) => {
-                  const selected = service.service_type_key === serviceTypeKey;
-                  return (
-                    <Pressable
-                      key={service.service_type_key}
-                      accessibilityRole="button"
-                      accessibilityLabel={`انتخاب ${service.title}`}
-                      onPress={() => {
-                        setServiceTypeKey(service.service_type_key);
-                        setSelectedSlot(null);
-                        hasInitializedDefaultSlotRef.current = false;
-                      }}
-                      style={{
-                        padding: 12,
-                        borderRadius: 10,
-                        borderWidth: 1,
-                        borderColor: selected ? theme.colors.action.primary : theme.colors.border.secondary,
-                        backgroundColor: selected ? theme.colors.background.tinted : theme.colors.background.surface,
-                      }}
-                    >
-                      <AppText variant="bodySm" weight={selected ? "bold" : "medium"} color="primary" style={{ textAlign: "right" }}>
-                        {service.title}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <AppText variant="bodySm" color="secondary" style={{ textAlign: "right", marginTop: 8 }}>
-                {selectedProviderService?.title || "خدمت انتخاب نشده"}
-              </AppText>
-            )}
+          </Card>
+        ) : providerUserId && providerServicesQuery.isSuccess && providerServices.length === 0 ? (
+          <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
+            <AppText variant="bodySm" color="error" style={{ textAlign: "right" }}>
+              خدمتی برای این پزشک در دسترس نیست.
+            </AppText>
+          </Card>
+        ) : providerUserId && requestedServiceTypeKey && providerServicesQuery.isSuccess && !serviceKeyAuthorized ? (
+          <Card variant="default" padding="md" style={styles.doctorHeaderCard}>
+            <AppText variant="bodySm" color="error" style={{ textAlign: "right" }}>
+              خدمت نوبت مجاز نیست؛ لطفاً از مسیر نوبت‌های خود دوباره وارد شوید.
+            </AppText>
           </Card>
         ) : null}
 
