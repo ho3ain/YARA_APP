@@ -265,11 +265,20 @@ export function PersianWeekCalendar({
     normalizeDate(selectedDate),
   );
 
+  // T-04: an animated "back to today" scroll is in flight. While it is, the
+  // selected-date effect must not snap the strip straight to today's week —
+  // the momentum commit lands the week change and only then selects today.
+  const goToTodayPendingRef = useRef(false);
+
   useEffect(() => {
     const previousSelectedDate = lastSelectedDateRef.current;
     const currentSelectedDate = normalizeDate(selectedDate);
 
     lastSelectedDateRef.current = currentSelectedDate;
+
+    if (goToTodayPendingRef.current) {
+      return;
+    }
 
     if (
       !sameDay(
@@ -331,6 +340,7 @@ export function PersianWeekCalendar({
     // Watchdog failsafe: automatically clears transition lock if platform drops momentum
     transitionTimeoutRef.current = setTimeout(() => {
       isCommittingRef.current = false;
+      goToTodayPendingRef.current = false;
       clearTransitionLock();
     }, TRANSITION_WATCHDOG_TIMEOUT);
   }, [clearTransitionLock]);
@@ -485,6 +495,10 @@ export function PersianWeekCalendar({
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, -DAYS_IN_WEEK),
         );
+        if (goToTodayPendingRef.current) {
+          goToTodayPendingRef.current = false;
+          onGoToToday();
+        }
         return;
       }
 
@@ -494,13 +508,18 @@ export function PersianWeekCalendar({
         setViewingWeekStart((previousWeek) =>
           addDays(previousWeek, DAYS_IN_WEEK),
         );
+        if (goToTodayPendingRef.current) {
+          goToTodayPendingRef.current = false;
+          onGoToToday();
+        }
         return;
       }
 
       // Page 1: User settled back on the current center week without changing
+      goToTodayPendingRef.current = false;
       clearTransitionLock();
     },
-    [width, clearTransitionLock],
+    [width, clearTransitionLock, onGoToToday],
   );
 
   const handleScrollBeginDrag = useCallback(() => {
@@ -527,12 +546,47 @@ export function PersianWeekCalendar({
     } catch {
       // fallback
     }
-    setViewingWeekStart(startOfWeek(today));
+
+    const todayWeekStart = startOfWeek(today);
+    const weekDiff = Math.round(
+      (todayWeekStart.getTime() - viewingWeekStart.getTime()) /
+        (DAYS_IN_WEEK * 24 * 60 * 60 * 1000),
+    );
+
+    // T-04: when today's week is one pager page away, ride the carousel
+    // there with the same eased scroll the arrows use; the momentum commit
+    // then selects today (see handleMomentumEnd). Weeks further away are not
+    // on a pager page, so the strip moves directly (still LayoutAnimated).
+    if (
+      (weekDiff === -1 || weekDiff === 1) &&
+      width > 0 &&
+      listRef.current &&
+      !isTransitioningRef.current &&
+      !isCommittingRef.current
+    ) {
+      setTransitionLock();
+      goToTodayPendingRef.current = true;
+      listRef.current.scrollToOffset({
+        offset: weekDiff < 0 ? 0 : width * 2,
+        animated: true,
+      });
+      return;
+    }
+
+    goToTodayPendingRef.current = false;
+    setViewingWeekStart(todayWeekStart);
     clearTransitionLock();
     isCommittingRef.current = false;
 
     onGoToToday();
-  }, [today, onGoToToday, clearTransitionLock]);
+  }, [
+    today,
+    viewingWeekStart,
+    width,
+    onGoToToday,
+    clearTransitionLock,
+    setTransitionLock,
+  ]);
 
   /* ------------------------------------------------------------------------ */
   /* Date Header                                                              */
@@ -607,6 +661,19 @@ export function PersianWeekCalendar({
               MONTHS[jalali.jm - 1] ?? "";
 
             const handleSelect = () => {
+              // T-03: selection morphs with the standard easing (200–300ms
+              // window) instead of snapping between day states.
+              try {
+                LayoutAnimation.configureNext(
+                  LayoutAnimation.create(
+                    250,
+                    LayoutAnimation.Types.easeInEaseOut,
+                    LayoutAnimation.Properties.opacity,
+                  ),
+                );
+              } catch {
+                // LayoutAnimation is best-effort (unsupported in some test envs).
+              }
               onSelectDate(normalizeDate(date));
             };
 
@@ -733,7 +800,6 @@ export function PersianWeekCalendar({
       {/* Date Header with Chevrons */}
 
       <View style={styles.headerRow}>
-        <View style={styles.headerCenterWrap}>
           <Pressable
             onPress={goNextWeek}
             style={({ pressed }) => [
@@ -790,7 +856,6 @@ export function PersianWeekCalendar({
               color={theme.colors.text.secondary}
             />
           </Pressable>
-        </View>
       </View>
 
       {/* Week Strip */}
@@ -809,6 +874,13 @@ export function PersianWeekCalendar({
             data={pages}
             horizontal
             pagingEnabled
+            // T-01: first paint opens on the centre page (the week containing
+            // the selected/today date), never on a neighbouring week.
+            initialScrollIndex={CENTRE_PAGE}
+            // T-06: exactly one week per swipe at the native level — the snap
+            // interval is one page wide, so a fast flick cannot skip a week.
+            snapToInterval={width > 0 ? width : undefined}
+            snapToAlignment="start"
             disableIntervalMomentum={true}
             bounces={false}
             overScrollMode="never"
@@ -901,17 +973,14 @@ const createStyles = (theme: AppTheme) =>
       ...theme.shadows.xs,
     },
 
+    // T-05: prev/next arrows anchored to the far left/right edges of the
+    // component; the date label sits centered (flex: 1) between them.
     headerRow: {
-      alignItems: "center",
-      justifyContent: "center",
-      paddingBottom: 2,
-    },
-
-    headerCenterWrap: {
       flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
-      gap: theme.spacing.md,
+      justifyContent: "space-between",
+      width: "100%",
+      paddingBottom: 2,
     },
 
     headerArrow: {
@@ -924,6 +993,8 @@ const createStyles = (theme: AppTheme) =>
     },
 
     headerDateText: {
+      flex: 1,
+      textAlign: "center",
       color: theme.colors.text.primary,
     },
 
@@ -998,11 +1069,13 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: "center",
     },
 
+    // T-02: clean filled circle — no shadow, no square behind it. Today
+    // (unselected) keeps its ring (dayNumberBoxToday), so the two states
+    // stay distinct without any elevation.
     dayNumberBoxSelected: {
       backgroundColor:
         theme.colors.action.primary,
       borderRadius: 19,
-      ...theme.shadows.xs,
     },
 
     dayNumberBoxToday: {

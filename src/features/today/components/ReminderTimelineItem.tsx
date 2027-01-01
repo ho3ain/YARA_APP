@@ -52,6 +52,19 @@ export const LOW_STOCK_THRESHOLD = 3;
 interface Props {
   item: ReminderOccurrence;
   onPress: () => void;
+  /**
+   * T-09 (FEAT-002): the screen's time-group already decided this row is
+   * overdue past the due window. The card answers with a soft red
+   * BACKGROUND only — text colors never change for overdue.
+   */
+  overdue?: boolean;
+  /**
+   * R-07 (FEAT-002): server inventory for this medication from
+   * `GET /medication/my/inventory/{patientMedicationId}`.
+   * `undefined` = not applicable/loading (local sources may still apply);
+   * `null` = the server has no inventory record — show no inventory label.
+   */
+  serverRemainingCount?: number | null;
   /** Omitted on read-only (past) days — the buttons are simply not rendered. */
   onComplete?: () => void;
   onSkip?: () => void;
@@ -65,6 +78,8 @@ interface Props {
 export function ReminderTimelineItem({
   item,
   onPress,
+  overdue = false,
+  serverRemainingCount,
   onComplete,
   onSkip,
   isLoadingAction,
@@ -113,16 +128,22 @@ export function ReminderTimelineItem({
   const management = localRecord
     ? getLocalMedicationManagement(localRecord)
     : undefined;
+  // R-07: a settled server answer wins — a count shows it, `null` (404)
+  // hides the label entirely. Only rows the server inventory query does not
+  // apply to (no server patient-medication id / still loading) fall back to
+  // the device-local counts.
   const remainingCount =
-    typeof management?.inventory?.remainingCount === "number"
-      ? management.inventory.remainingCount
-      : typeof item.reminder?.inventory?.remaining_count === "number"
-        ? item.reminder.inventory.remaining_count
-        : typeof localRecord?.submission?.inventory?.remaining_count === "number"
-          ? localRecord.submission.inventory.remaining_count
-          : typeof localRecord?.draft?.inventory?.currentQuantity === "number"
-            ? localRecord.draft.inventory.currentQuantity
-            : undefined;
+    serverRemainingCount !== undefined
+      ? (serverRemainingCount ?? undefined)
+      : typeof management?.inventory?.remainingCount === "number"
+        ? management.inventory.remainingCount
+        : typeof item.reminder?.inventory?.remaining_count === "number"
+          ? item.reminder.inventory.remaining_count
+          : typeof localRecord?.submission?.inventory?.remaining_count === "number"
+            ? localRecord.submission.inventory.remaining_count
+            : typeof localRecord?.draft?.inventory?.currentQuantity === "number"
+              ? localRecord.draft.inventory.currentQuantity
+              : undefined;
 
   const recordTime =
     selectRecordedAt(
@@ -157,12 +178,16 @@ export function ReminderTimelineItem({
     localRecord?.draft?.medication?.dosageForm;
 
   const dosageUnit = dosageUnitWordFa(dosageForm);
+  // T-08 (FEAT-002, decision 2): the amount is the dose override when the
+  // server carries one, else the plan's scheduled quantity. When neither
+  // exists, NO amount is shown — the old hardcoded "1" fabricated «۱ واحد».
   const rawDose =
     item.override_dose ||
     item.reminder?.schedule_config?.quantity_per_dose ||
-    localRecord?.submission?.schedule?.quantity_per_dose ||
-    "1";
-  const formattedDose = `${toPersianDigits(rawDose)} ${dosageUnit}`;
+    "";
+  const formattedDose = rawDose
+    ? `${toPersianDigits(String(rawDose))} ${dosageUnit}`
+    : "";
 
   const isInjectable =
     !isMeasurement &&
@@ -243,7 +268,9 @@ export function ReminderTimelineItem({
         {
           backgroundColor: isRowDone
             ? theme.colors.background.secondary
-            : theme.colors.background.surface,
+            : overdue
+              ? theme.colors.status.errorSoft
+              : theme.colors.background.surface,
           borderColor: theme.colors.border.secondary,
           borderWidth: 1,
           ...theme.shadows.xs,
@@ -253,49 +280,59 @@ export function ReminderTimelineItem({
     >
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
-          {/* Medication Icon */}
-          <View
-            style={[
-              styles.iconCircle,
-              appearanceColor && !isMeasurement && !isActivity && !isSymptom
-                ? {
-                    backgroundColor: medicationAppearanceColor(
-                      theme,
-                      appearanceColor,
-                    ),
+          {/* Medication Icon — T-08 (decision 3): a medication row with no
+              resolved icon shows nothing at all (no fallback glyph, no empty
+              circle). Measurement/activity/symptom rows keep category icons. */}
+          {!isMeasurement &&
+          !isActivity &&
+          !isSymptom &&
+          !appearanceIcon ? null : (
+            <View
+              style={[
+                styles.iconCircle,
+                appearanceColor &&
+                !isMeasurement &&
+                !isActivity &&
+                !isSymptom
+                  ? {
+                      backgroundColor: medicationAppearanceColor(
+                        theme,
+                        appearanceColor,
+                      ),
+                    }
+                  : null,
+              ]}
+            >
+              {isMeasurement || isActivity || isSymptom ? (
+                <AppIcon
+                  name={entityIcon}
+                  size={20}
+                  color={theme.colors.action.primary}
+                />
+              ) : (
+                <MedicationAppearanceGlyph
+                  icon={appearanceIcon}
+                  dosageForm={dosageForm}
+                  size={20}
+                  color={
+                    appearanceColor
+                      ? medicationAppearanceInk(theme, appearanceColor)
+                      : theme.colors.action.primary
                   }
-                : null,
-            ]}
-          >
-            {isMeasurement || isActivity || isSymptom ? (
-              <AppIcon
-                name={entityIcon}
-                size={20}
-                color={theme.colors.action.primary}
-              />
-            ) : (
-              <MedicationAppearanceGlyph
-                icon={appearanceIcon}
-                dosageForm={dosageForm}
-                size={20}
-                color={
-                  appearanceColor
-                    ? medicationAppearanceInk(theme, appearanceColor)
-                    : theme.colors.action.primary
-                }
-                fill={
-                  appearanceColor
-                    ? medicationAppearanceFill(theme, appearanceColor)
-                    : undefined
-                }
-                fallbackColor={
-                  appearanceColor
-                    ? medicationAppearanceFallbackInk(theme, appearanceColor)
-                    : theme.colors.action.primary
-                }
-              />
-            )}
-          </View>
+                  fill={
+                    appearanceColor
+                      ? medicationAppearanceFill(theme, appearanceColor)
+                      : undefined
+                  }
+                  fallbackColor={
+                    appearanceColor
+                      ? medicationAppearanceFallbackInk(theme, appearanceColor)
+                      : theme.colors.action.primary
+                  }
+                />
+              )}
+            </View>
+          )}
 
           {/* Medication Name & Dose/Unit underneath */}
           <View style={styles.textContainer}>
@@ -350,16 +387,17 @@ export function ReminderTimelineItem({
 
             {/* Dose and Unit or Inventory placed underneath the name */}
             {!isMeasurement && !isActivity && !isSymptom ? (
+              formattedDose || remainingCount !== undefined ? (
               <View style={styles.doseRow}>
-                <AppText
-                  variant="captionMd"
-                  color="secondary"
-                  align="right"
-                >
-                  {isRowDone
-                    ? `داروی تجویزی${formattedDose ? ` • ${formattedDose}` : ""}`
-                    : formattedDose}
-                </AppText>
+                {formattedDose ? (
+                  <AppText
+                    variant="captionMd"
+                    color="secondary"
+                    align="right"
+                  >
+                    {formattedDose}
+                  </AppText>
+                ) : null}
                 {remainingCount !== undefined ? (
                   <View style={styles.inventoryBadge}>
                     <AppIcon
@@ -377,6 +415,7 @@ export function ReminderTimelineItem({
                   </View>
                 ) : null}
               </View>
+              ) : null
             ) : isMeasurement ? (
               item.reminder?.schedule_config?.unit ||
               item.reminder?.metadata?.unit ? (

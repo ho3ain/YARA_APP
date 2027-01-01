@@ -9,7 +9,7 @@
  */
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, LayoutAnimation, StyleSheet } from "react-native";
 
 import {
   PersianWeekCalendar,
@@ -380,5 +380,124 @@ describe("PersianWeekCalendar subject-timezone today (ف۵)", () => {
     layOutStrip();
     expect(screen.getByTestId("today-week-return")).toBeTruthy();
     spy.mockRestore();
+  });
+});
+
+describe("PersianWeekCalendar — FEAT-002 T-01..T-06", () => {
+  let appStateSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    // The subject-timezone suite above restores its AppState spy, after
+    // which the RN mock returns no subscription; re-stub it for cleanup.
+    appStateSpy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockReturnValue({ remove: jest.fn() } as never);
+  });
+
+  afterEach(() => {
+    appStateSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it("T-01: first render opens on the centre page (the selected/current week)", () => {
+    renderStrip();
+    const strip = screen.getByTestId("today-week-strip");
+    expect(strip.props.initialScrollIndex).toBe(1);
+    // Centre page (index 1) is the week containing the selected day (Jan 10).
+    expect(((strip.props.data as Date[])[1]).getDate()).toBe(10);
+  });
+
+  it("T-05: prev/next arrows are anchored to the component edges, date centered", () => {
+    renderStrip();
+    const picker = screen.getByTestId("today-day-picker");
+    const headerRow = picker.props.children[0] as unknown as {
+      props: { style: unknown };
+    };
+    const flat = StyleSheet.flatten(headerRow.props.style as never) as {
+      justifyContent?: string;
+      flexDirection?: string;
+      width?: string;
+    };
+    expect(flat.justifyContent).toBe("space-between");
+    expect(flat.flexDirection).toBe("row-reverse");
+    expect(flat.width).toBe("100%");
+    // Both arrow buttons still exist with their original identities.
+    expect(screen.getByTestId("today-week-next")).toBeTruthy();
+    expect(screen.getByTestId("today-week-prev")).toBeTruthy();
+    expect(screen.getByTestId("today-date-label")).toBeTruthy();
+  });
+
+  it("T-06: the pager snaps exactly one week per swipe (snap interval = page width)", () => {
+    renderStrip();
+    layOutStrip(320);
+    const strip = screen.getByTestId("today-week-strip");
+    expect(strip.props.snapToInterval).toBe(320);
+    expect(strip.props.snapToAlignment).toBe("start");
+  });
+
+  it("T-02: the selected day circle carries no shadow/elevation", () => {
+    renderStrip();
+    const dayText = screen.getByText("۲۰");
+    const circle = dayText.parent as unknown as {
+      props: { style: unknown };
+    };
+    const flat = StyleSheet.flatten(circle.props.style as never) as Record<
+      string,
+      unknown
+    >;
+    expect(flat.shadowOpacity).toBeUndefined();
+    expect(flat.shadowColor).toBeUndefined();
+    expect(flat.elevation).toBeUndefined();
+  });
+
+  it("T-03: selecting a day animates with the 250ms easeInEaseOut layout animation", () => {
+    const configureSpy = jest.spyOn(LayoutAnimation, "configureNext");
+    const { onSelectDate } = renderStrip();
+    fireEvent.press(screen.getByText("۲۱"));
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+    expect(configureSpy).toHaveBeenCalled();
+    const config = (configureSpy.mock.calls[0] as unknown[])[0] as {
+      duration?: number;
+    };
+    expect(config?.duration).toBe(250);
+    configureSpy.mockRestore();
+  });
+
+  it("T-04: 'رفتن به امروز' rides the carousel animated when today is one week away", () => {
+    const nextWeek = addDays(new Date(), 7);
+    nextWeek.setHours(10, 0, 0, 0);
+    const { onGoToToday } = renderStrip({ selectedDate: nextWeek });
+    layOutStrip(320);
+
+    fireEvent.press(screen.getByLabelText("رفتن به امروز"));
+    // Animated path: today is NOT selected yet — selection lands when the
+    // momentum commit arrives at today's week page.
+    expect(onGoToToday).not.toHaveBeenCalled();
+
+    act(() => {
+      fireEvent(screen.getByTestId("today-week-strip"), "momentumScrollEnd", {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          layoutMeasurement: { width: 320, height: 72 },
+        },
+      });
+    });
+
+    expect(onGoToToday).toHaveBeenCalledTimes(1);
+    const strip = screen.getByTestId("today-week-strip");
+    expect(((strip.props.data as Date[])[1]).getTime()).toBe(
+      startOfWeek(new Date()).getTime(),
+    );
+  });
+
+  it("T-04: a today several weeks away still returns (direct move fallback)", () => {
+    const farWeek = addDays(new Date(), 21);
+    farWeek.setHours(10, 0, 0, 0);
+    const { onGoToToday } = renderStrip({ selectedDate: farWeek });
+    layOutStrip(320);
+
+    fireEvent.press(screen.getByLabelText("رفتن به امروز"));
+    expect(onGoToToday).toHaveBeenCalledTimes(1);
   });
 });

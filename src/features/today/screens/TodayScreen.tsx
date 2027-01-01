@@ -77,10 +77,20 @@ import {
   useNotificationWindowSync,
   useTodayReminders,
   useReminderStreak,
+  useReminderPerformance,
   useCompleteOccurrence,
   useSkipOccurrence,
   type OccurrenceActionFailure,
 } from "../hooks/useReminders";
+import { useMedicationInventories } from "@/src/features/treatment/hooks/useMedications";
+import { bookingApi } from "@/src/lib/api/endpoints/booking";
+import { TodayCalendarSheet } from "../components/TodayCalendarSheet";
+import {
+  appointmentDayKeys,
+  runoutDayKeyFor,
+  successfulDayKeys,
+} from "../components/todayCalendarData";
+import { resolveDayStatus } from "../components/dayStatus";
 import { Routes } from "@/src/navigation";
 import {
   deviceIs24Hour,
@@ -115,6 +125,33 @@ const DUE_WINDOW_MS = 30 * 60 * 1000;
 
 const COMPLETION_CELEBRATION_DURATION_MS =
   process.env.NODE_ENV === "test" ? 0 : 2000;
+
+// R-07 (FEAT-002): the server patient-medication id a row belongs to, from
+// the hydration paths the backend populates on today/history rows.
+function patientMedicationIdOf(r: ReminderOccurrence): string | undefined {
+  const reminder = r.reminder as
+    | {
+        patient_medication?: { patient_medication_id?: unknown };
+        entity?: {
+          patient_medication_id?: unknown;
+          patient_medication?: { patient_medication_id?: unknown };
+        };
+        metadata?: { patient_medication_id?: unknown };
+      }
+    | undefined;
+  const candidates = [
+    reminder?.patient_medication?.patient_medication_id,
+    reminder?.metadata?.patient_medication_id,
+    reminder?.entity?.patient_medication_id,
+    reminder?.entity?.patient_medication?.patient_medication_id,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.length > 0) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
 
 function getOccurrenceTitle(
   r: ReminderOccurrence,
@@ -194,6 +231,16 @@ export function TodayScreen() {
     useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [overviewModalVisible, setOverviewModalVisible] = useState(false);
+  // T-12 (FEAT-002): header calendar sheet + the visible-month range its
+  // streak markers are fetched for.
+  const [calendarSheetVisible, setCalendarSheetVisible] = useState(false);
+  const [calendarRange, setCalendarRange] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+  const [calendarAppointmentKeys, setCalendarAppointmentKeys] = useState<
+    ReadonlySet<string>
+  >(new Set());
 
   /**
    * Which way the day changed. The body enters from that side, so a swap reads
@@ -220,6 +267,15 @@ export function TodayScreen() {
    * lands on the same real creation routes — reached through the Treatment tab
    * because that is where those flows live. No second creation system.
    */
+  // Stable identity + same-range bail-out: the sheet reports its visible
+  // month on mount and on every month change; without this, a fresh range
+  // object per render would retrigger its effect forever.
+  const handleCalendarMonthChange = useCallback((from: string, to: string) => {
+    setCalendarRange((prev) =>
+      prev?.from === from && prev?.to === to ? prev : { from, to },
+    );
+  }, []);
+
   const openAddFlow = useCallback((sectionId: TreatmentSectionId) => {
     setAddSheetVisible(false);
     navigationRef.navigate(Routes.Tabs.Treatment, {
@@ -264,6 +320,99 @@ export function TodayScreen() {
     isRefetching,
     hasPatientContext,
   } = useTodayReminders(undefined, dateParam);
+
+  // R-07 (FEAT-002): current server inventory per distinct medication on
+  // this day — one bounded read per medication through the shared cache;
+  // a 404 (no inventory record) settles to `null` and hides the label.
+  const dayPatientMedicationIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const r of reminders) {
+      const pmId = patientMedicationIdOf(r);
+      if (pmId && !ids.includes(pmId)) ids.push(pmId);
+    }
+    return ids;
+  }, [reminders]);
+
+  const dayInventories = useMedicationInventories(
+    undefined,
+    dayPatientMedicationIds,
+    { enabled: dayPatientMedicationIds.length > 0 },
+  );
+
+  const serverInventoryByPmId = useMemo(() => {
+    const map = new Map<string, number | null>();
+    dayPatientMedicationIds.forEach((pmId, index) => {
+      const result = dayInventories[index];
+      if (result?.isSuccess) {
+        map.set(pmId, result.data?.remaining_count ?? null);
+      }
+    });
+    return map;
+  }, [dayInventories, dayPatientMedicationIds]);
+
+  // T-12 (FEAT-002): streak markers for the calendar sheet's visible month,
+  // fetched only while the sheet is open.
+  const calendarPerformance = useReminderPerformance(
+    undefined,
+    calendarRange?.from,
+    calendarRange?.to,
+    { enabled: calendarSheetVisible && Boolean(calendarRange) },
+  );
+  const calendarStreakKeys = useMemo(
+    () => successfulDayKeys(calendarPerformance.data ?? []),
+    [calendarPerformance.data],
+  );
+
+  // T-12: appointment markers from the same `/booking/mine` read the
+  // appointments section uses.
+  useEffect(() => {
+    if (!calendarSheetVisible) return;
+    let cancelled = false;
+    bookingApi
+      .listMine()
+      .then((bookings) => {
+        if (!cancelled) setCalendarAppointmentKeys(appointmentDayKeys(bookings));
+      })
+      .catch(() => {
+        // Markers are decoration over the calendar; a failed read simply
+        // leaves the month without appointment dots.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarSheetVisible]);
+
+  // T-12: run-out markers from today's server inventories and the day's
+  // dose frequency per medication.
+  const calendarRunoutKeys = useMemo(() => {
+    const keys = new Set<string>();
+    const from = dateFromDayKey(todayDayKey);
+    for (const pmId of dayPatientMedicationIds) {
+      const remaining = serverInventoryByPmId.get(pmId);
+      if (typeof remaining !== "number") continue;
+      const dosesPerDay = reminders.filter(
+        (r) => patientMedicationIdOf(r) === pmId,
+      ).length;
+      keys.add(runoutDayKeyFor(remaining, dosesPerDay, from));
+    }
+    return keys;
+  }, [dayPatientMedicationIds, reminders, serverInventoryByPmId, todayDayKey]);
+
+  // T-11 (FEAT-002): the day-status vocabulary for the full-screen popup,
+  // from the real occurrence statuses (missed counts included).
+  const dayStatus = useMemo(
+    () =>
+      resolveDayStatus({
+        total: reminders.length,
+        completed: reminders.filter(
+          (r) => r.status?.toUpperCase() === "COMPLETED",
+        ).length,
+        missed: reminders.filter(
+          (r) => r.status?.toUpperCase() === "MISSED",
+        ).length,
+      }),
+    [reminders],
+  );
 
   // Auto-sync local store when Today screen regains focus
   useFocusEffect(
@@ -839,7 +988,7 @@ export function TodayScreen() {
       <View style={styles.root}>
         <TodayHeader
           streak={streakState}
-          onPressCalendar={() => navigation.navigate(Routes.Today.Calendar)}
+          onPressCalendar={() => setCalendarSheetVisible(true)}
           onPressMessages={() => navigation.navigate(Routes.Today.Messages)}
           onPressWallet={() =>
             navigationRef.navigate(Routes.Root.Consultation, {
@@ -946,7 +1095,9 @@ export function TodayScreen() {
             direction={revealDirection}
             style={styles.reveal}
           >
-            {/* Overview Circular Trigger Button beneath calendar on the right */}
+            {/* Overview Circular Trigger Button beneath calendar on the right.
+                T-11 (FEAT-002): shown ONLY when Today is the selected day. */}
+            {isToday ? (
             <View style={styles.overviewTriggerRow}>
               <Pressable
                 testID="today-overview-trigger"
@@ -965,6 +1116,7 @@ export function TodayScreen() {
                 />
               </Pressable>
             </View>
+            ) : null}
 
             {/* Direct Confirmed Appointments on Today Tab */}
             <TodayAppointmentsSection
@@ -1005,12 +1157,15 @@ export function TodayScreen() {
                     : isJustDue
                       ? "due"
                       : "upcoming";
+                  // T-09 (FEAT-002): overdue groups carry NO "تأخیر" label —
+                  // the soft red card background and the red-tinted quick
+                  // circle below say it instead. Text color never changes.
                   const timeStatusLabel =
-                    timeStatus === "overdue"
-                      ? "تأخیر"
-                      : timeStatus === "due"
-                        ? "سررسید"
-                        : "پیش از سررسید";
+                    timeStatus === "due"
+                      ? "سررسید"
+                      : timeStatus === "upcoming"
+                        ? "پیش از سررسید"
+                        : null;
                   const timeStatusColor =
                     timeStatus === "overdue"
                       ? theme.colors.status.error
@@ -1033,21 +1188,23 @@ export function TodayScreen() {
                           weight="bold"
                           style={[
                             styles.timeLabelText,
-                            (isOverdue || isJustDue) && {
+                            isJustDue && {
                               color: timeStatusColor,
                             },
                           ]}
                         >
                           {group.timeLabel}
                         </AppText>
-                        <AppText
-                          variant="captionSm"
-                          weight="medium"
-                          style={{ color: timeStatusColor }}
-                          testID={`time-status-${group.timeKey}`}
-                        >
-                          {timeStatusLabel}
-                        </AppText>
+                        {timeStatusLabel ? (
+                          <AppText
+                            variant="captionSm"
+                            weight="medium"
+                            style={{ color: timeStatusColor }}
+                            testID={`time-status-${group.timeKey}`}
+                          >
+                            {timeStatusLabel}
+                          </AppText>
+                        ) : null}
                       </View>
 
                       {group.items.map((r) => {
@@ -1057,9 +1214,16 @@ export function TodayScreen() {
                         );
                         const isRowDone = isCompleted || isCompleting;
 
+                        const rowPmId = patientMedicationIdOf(r);
                         const row = (
                           <ReminderTimelineItem
                             item={r}
+                            overdue={isOverdue}
+                            serverRemainingCount={
+                              rowPmId
+                                ? (serverInventoryByPmId.get(rowPmId) ?? undefined)
+                                : undefined
+                            }
                             hideTime={true}
                             onPress={() => handleNavigateToOccurrenceDetail(r)}
                             syncState={syncStateFor(r.occurrence_id)}
@@ -1102,6 +1266,9 @@ export function TodayScreen() {
                                   isRowDone
                                     ? styles.quickCircleCompleted
                                     : styles.quickCirclePending,
+                                  !isRowDone &&
+                                    isOverdue &&
+                                    styles.quickCircleOverdue,
                                   pressed &&
                                     !isRowDone && {
                                       opacity: 0.7,
@@ -1286,6 +1453,9 @@ export function TodayScreen() {
                                     ? "Smile"
                                     : "Pill";
 
+                              // T-08 (FEAT-002): same amount rule as pending
+                              // rows — override, else scheduled quantity,
+                              // else nothing (never a placeholder dose).
                               const dose =
                                 r.override_dose ||
                                 r.reminder?.schedule_config?.quantity_per_dose ||
@@ -1307,29 +1477,38 @@ export function TodayScreen() {
                                 >
                                   {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
-                                    <View style={styles.completedIconCircle}>
-                                      {isMeasurement || isActivity || isSymptom ? (
-                                        <AppIcon
-                                          name={entityIcon}
-                                          size={18}
-                                          color={theme.colors.text.tertiary}
-                                        />
-                                      ) : (
-                                        <MedicationAppearanceGlyph
-                                          icon={completedAppearance.icon}
-                                          dosageForm={resolveOccurrenceDosageForm(r)}
-                                          size={18}
-                                          color={
-                                            completedAppearance.color
-                                              ? medicationAppearanceInk(
-                                                  theme,
-                                                  completedAppearance.color,
-                                                )
-                                              : theme.colors.text.tertiary
-                                          }
-                                        />
-                                      )}
-                                    </View>
+                                    {/* T-08 (decision 3): no icon substance
+                                        when the resolved icon is null. */}
+                                    {isMeasurement ||
+                                    isActivity ||
+                                    isSymptom ||
+                                    completedAppearance.icon ? (
+                                      <View style={styles.completedIconCircle}>
+                                        {isMeasurement ||
+                                        isActivity ||
+                                        isSymptom ? (
+                                          <AppIcon
+                                            name={entityIcon}
+                                            size={18}
+                                            color={theme.colors.text.tertiary}
+                                          />
+                                        ) : (
+                                          <MedicationAppearanceGlyph
+                                            icon={completedAppearance.icon}
+                                            dosageForm={resolveOccurrenceDosageForm(r)}
+                                            size={18}
+                                            color={
+                                              completedAppearance.color
+                                                ? medicationAppearanceInk(
+                                                    theme,
+                                                    completedAppearance.color,
+                                                  )
+                                                : theme.colors.text.tertiary
+                                            }
+                                          />
+                                        )}
+                                      </View>
+                                    ) : null}
                                     <View style={styles.completedTextContainer}>
                                       <AppText
                                         variant="bodyMd"
@@ -1339,15 +1518,15 @@ export function TodayScreen() {
                                       >
                                         {title}
                                       </AppText>
-                                      <AppText
-                                        variant="captionSm"
-                                        color="secondary"
-                                        style={styles.completedDoseText}
-                                      >
-                                        {dose
-                                          ? `داروی تجویزی • ${toPersianDigits(dose)}`
-                                          : "داروی تجویزی"}
-                                      </AppText>
+                                      {dose ? (
+                                        <AppText
+                                          variant="captionSm"
+                                          color="secondary"
+                                          style={styles.completedDoseText}
+                                        >
+                                          {toPersianDigits(dose)}
+                                        </AppText>
+                                      ) : null}
                                     </View>
                                   </View>
 
@@ -1394,6 +1573,7 @@ export function TodayScreen() {
 
       <DailyHealthOverviewModal
         visible={overviewModalVisible}
+        dayStatus={dayStatus}
         onClose={() => setOverviewModalVisible(false)}
         totalTasks={totalEligibleTasks}
         completedTasks={completedEligibleTasks}
@@ -1405,6 +1585,23 @@ export function TodayScreen() {
         isFuture={isFuture}
         selectedDate={selectedDate}
         isLoading={isLoading}
+      />
+
+      <TodayCalendarSheet
+        key={`today-calendar-${calendarSheetVisible}-${dateParam}`}
+        visible={calendarSheetVisible}
+        onClose={() => setCalendarSheetVisible(false)}
+        selectedDate={selectedDate}
+        todayDayKey={todayDayKey}
+        streakState={streakState}
+        streakDayKeys={calendarStreakKeys}
+        appointmentDayKeys={calendarAppointmentKeys}
+        runoutDayKeys={calendarRunoutKeys}
+        onSelectDay={(date) => {
+          selectDate(date);
+          setCalendarSheetVisible(false);
+        }}
+        onMonthChange={handleCalendarMonthChange}
       />
 
       <TreatmentAddSheet
@@ -1537,7 +1734,7 @@ const createStyles = (theme: AppTheme) =>
     completedTitleText: {
       color: theme.colors.text.primary,
       textAlign: "right",
-      textDecorationLine: "line-through",
+      // T-08: the completed medication name is real text, never struck through.
     },
     completedDoseText: {
       textAlign: "right",
@@ -1639,6 +1836,11 @@ const createStyles = (theme: AppTheme) =>
     quickCirclePending: {
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
+    },
+    // T-09: overdue pending rows get a slightly red-tinted circle.
+    quickCircleOverdue: {
+      borderColor: theme.colors.status.error,
+      backgroundColor: theme.colors.status.errorSoft,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,

@@ -159,10 +159,10 @@ export function resolveOccurrenceTitle(
   if (entityType === "symptom_plan" || entityType === "symptom") {
     return "بررسی علائم";
   }
-  // A medication row whose name could not be resolved from either the
-  // server hydration or the local record is still a prescribed dose —
-  // never present it as an unknown medicine.
-  return "داروی تجویزی";
+  // T-08 (FEAT-002): a medication row whose name could not be resolved
+  // from server hydration or the local record shows NO placeholder —
+  // callers render an empty title instead of a generic label.
+  return "";
 }
 
 /** Chosen appearance (icon/color) for a medication row, local twin first. */

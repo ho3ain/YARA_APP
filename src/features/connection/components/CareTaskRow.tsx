@@ -9,7 +9,13 @@
  */
 
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -40,10 +46,13 @@ export function CareTaskRow({
   task,
   viewerUserId,
   onPress,
+  style,
 }: {
   task: CareTask;
   viewerUserId?: string;
   onPress: () => void;
+  /** T-10 (FEAT-002): host-page chrome (e.g. Today's medication-card look). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const theme = useAppTheme();
   const styles = makeStyles(theme);
@@ -66,7 +75,7 @@ export function CareTaskRow({
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, style, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`وظیفه: ${task.title}، وضعیت: ${status.label}`}
@@ -108,6 +117,7 @@ export function CareTaskRow({
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     row: {
+      direction: "rtl",
       backgroundColor: theme.colors.background.surface,
       borderWidth: 1,
       borderColor: theme.colors.border.primary,

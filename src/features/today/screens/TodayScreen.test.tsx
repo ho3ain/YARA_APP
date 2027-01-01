@@ -33,7 +33,10 @@ jest.mock("react-native-toast-message", () => ({
 }));
 
 import { TodayScreen } from "./TodayScreen";
-import { todayKeyInZone } from "@/src/shared/calendar/localDate";
+import {
+  formatLocalDateKey,
+  todayKeyInZone,
+} from "@/src/shared/calendar/localDate";
 
 // ---- controlled environment ---------------------------------------------
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
@@ -61,11 +64,33 @@ jest.mock("@react-navigation/native", () => ({
 // The week calendar is replaced by a double: the real one is date-math against
 // «now» plus a gesture strip, neither of which belongs in this screen's test.
 jest.mock("../components/PersianWeekCalendar", () => ({
-  PersianWeekCalendar: () => {
-    const { View } = jest.requireActual(
+  PersianWeekCalendar: (props: {
+    onSelectDate?: (date: Date) => void;
+    selectedDate?: Date;
+  }) => {
+    const { View, Pressable, Text } = jest.requireActual(
       "react-native",
     ) as typeof import("react-native");
-    return <View testID="week-calendar" />;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return (
+      <View testID="week-calendar">
+        <Pressable
+          testID="mock-select-tomorrow"
+          onPress={() => props.onSelectDate?.(tomorrow)}
+        >
+          <Text>mock tomorrow</Text>
+        </Pressable>
+        <Pressable
+          testID="mock-select-today"
+          onPress={() => props.onSelectDate?.(today)}
+        >
+          <Text>mock today</Text>
+        </Pressable>
+      </View>
+    );
   },
 }));
 
@@ -75,6 +100,36 @@ jest.mock("@/src/features/content/components/TodayContentSection", () => ({
       "react-native",
     ) as typeof import("react-native");
     return <View testID="today-content-section" />;
+  },
+}));
+
+let mockPerformanceData: {
+  date: string;
+  total: number;
+  completed: number;
+  skipped: number;
+  missed: number;
+  pending: number;
+  completionRate: number;
+}[] = [];
+let mockInventoryByPmId: Record<string, number | null> = {};
+let mockBookings: unknown[] = [];
+jest.mock("@/src/features/treatment/hooks/useMedications", () => ({
+  useMedicationInventories: (
+    _patientId: string | undefined,
+    ids: string[],
+  ) =>
+    ids.map((id) => ({
+      isSuccess: true,
+      data:
+        id in mockInventoryByPmId
+          ? { remaining_count: mockInventoryByPmId[id] }
+          : null,
+    })),
+}));
+jest.mock("@/src/lib/api/endpoints/booking", () => ({
+  bookingApi: {
+    listMine: () => Promise.resolve(mockBookings),
   },
 }));
 
@@ -103,6 +158,7 @@ jest.mock("../hooks/useReminders", () => {
     },
     useNotificationWindowSync: () => ({ data: [] }),
     useReminderStreak: () => mockStreak,
+    useReminderPerformance: () => ({ data: mockPerformanceData }),
     useCompleteOccurrence: (options?: {
       onActionError?: (f: unknown, e: unknown) => void;
     }) => {
@@ -927,7 +983,7 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
     );
   });
 
-  it("م۶: time group headers distinguish upcoming, just-due and overdue doses", () => {
+  it("T-09/م۶: time group headers distinguish upcoming and just-due; overdue has NO تأخیر label", () => {
     const at = (offsetMin: number) =>
       new Date(Date.now() + offsetMin * 60_000).toISOString();
     mockReminders = {
@@ -943,7 +999,11 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
       .map((node) => node.props.children);
     expect(statuses).toContain("پیش از سررسید");
     expect(statuses).toContain("سررسید");
-    expect(statuses).toContain("تأخیر");
+    // T-09 (FEAT-002): the overdue group shows no تاخیر text — its cards
+    // carry the soft red background instead (asserted in the timeline-item
+    // suite via the `overdue` prop).
+    expect(statuses).not.toContain("تأخیر");
+    expect(screen.queryByText("تأخیر")).toBeNull();
   });
 
   it("م۷: completion warns about low remaining stock", () => {
@@ -984,5 +1044,121 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
     } finally {
       mockLocalRecords = [];
     }
+  });
+});
+
+describe("TodayScreen — FEAT-002 T-08/T-11/T-12, R-07", () => {
+  beforeEach(() => {
+    mockInventoryByPmId = {};
+    mockBookings = [];
+    mockPerformanceData = [];
+  });
+
+  it("T-11: the day-status button shows only when Today is selected", () => {
+    mockReminders = { data: [occ("t11-1", "DUE")] };
+    renderToday();
+    expect(screen.getByTestId("today-overview-trigger")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("mock-select-tomorrow"));
+    expect(screen.queryByTestId("today-overview-trigger")).toBeNull();
+
+    fireEvent.press(screen.getByTestId("mock-select-today"));
+    expect(screen.getByTestId("today-overview-trigger")).toBeTruthy();
+  });
+
+  it("T-12: header calendar button opens the sheet; picking a day leaves Today", () => {
+    mockReminders = { data: [occ("t12-1", "DUE")] };
+    renderToday();
+
+    fireEvent.press(screen.getByTestId("today-calendar-button"));
+    expect(screen.getByTestId("today-calendar-grid")).toBeTruthy();
+    expect(screen.getByTestId("today-calendar-month-label")).toBeTruthy();
+
+    const todayKey = todayKeyInZone("Asia/Tehran");
+    const target = screen
+      .getAllByTestId(/today-calendar-day-/)
+      .find((cell) => !String(cell.props.testID).endsWith(todayKey));
+    expect(target).toBeTruthy();
+    fireEvent.press(target as never);
+
+    // The picked day is not today, so the T-11 status button disappears.
+    expect(screen.queryByTestId("today-overview-trigger")).toBeNull();
+  });
+
+  it("R-07: server inventory count renders on the medication card", () => {
+    mockInventoryByPmId = { "pm-1": 12 };
+    mockReminders = {
+      data: [
+        {
+          ...occ("inv-1", "DUE"),
+          reminder: {
+            entity_type: "medication_plan",
+            entity: { custom_name: "داروی الف" },
+            patient_medication: {
+              patient_medication_id: "pm-1",
+              custom_name: "داروی الف",
+              appearance_icon: "tablet_capsule",
+              appearance_color: "teal",
+            },
+            metadata: {},
+            schedule_config: { quantity_per_dose: "1" },
+          },
+        },
+      ],
+    };
+    renderToday();
+    expect(screen.getByText(/موجودی: ۱۲/)).toBeTruthy();
+  });
+
+  it("R-07: a 404 inventory (null) shows no inventory label", () => {
+    mockInventoryByPmId = { "pm-1": null };
+    mockReminders = {
+      data: [
+        {
+          ...occ("inv-2", "DUE"),
+          reminder: {
+            entity_type: "medication_plan",
+            entity: { custom_name: "داروی الف" },
+            patient_medication: {
+              patient_medication_id: "pm-1",
+              custom_name: "داروی الف",
+              appearance_icon: "tablet_capsule",
+              appearance_color: "teal",
+            },
+            metadata: {},
+            schedule_config: { quantity_per_dose: "1" },
+          },
+        },
+      ],
+    };
+    renderToday();
+    expect(screen.queryByText(/موجودی:/)).toBeNull();
+  });
+
+  it("T-08: completed rows show the real name+dose and no generic label", () => {
+    mockReminders = {
+      data: [
+        {
+          ...occ("done-1", "COMPLETED"),
+          reminder: {
+            entity_type: "medication_plan",
+            entity: { custom_name: "لوزارتان شبانه" },
+            metadata: { medication_name: "لوزارتان شبانه" },
+            schedule_config: { quantity_per_dose: "2" },
+          },
+        },
+      ],
+    };
+    renderToday();
+    fireEvent.press(screen.getByText("کارهای انجام‌شده"));
+    expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+    expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
+    expect(screen.getAllByText("۲").length).toBeGreaterThan(0);
+  });
+
+  it("T-12: tomorrow's day key format sanity (local helper)", () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(formatLocalDateKey(tomorrow)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
