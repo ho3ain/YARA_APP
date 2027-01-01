@@ -4,6 +4,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
 import { Sheet } from "@/src/components/ui/Sheet";
+import {
+  DirectionalReveal,
+  type RevealDirection,
+} from "@/src/components/motion/DirectionalReveal";
 import type { AppTheme } from "@/src/theme/types";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import { toPersianDigits } from "@/src/lib/settings/format";
@@ -97,6 +101,10 @@ export function TodayCalendarSheet({
     month: selectedJalali.month,
   }));
   const [streakHelpOpen, setStreakHelpOpen] = useState(false);
+  // Owner direction: prev/next month transitions slide smoothly in the
+  // direction of travel instead of swapping abruptly.
+  const [revealDirection, setRevealDirection] =
+    useState<RevealDirection>("next");
 
   // The month/help state intentionally initializes from the selected day
   // and the parent remounts the sheet (key change) on every open, so an
@@ -126,6 +134,7 @@ export function TodayCalendarSheet({
   const monthLabel = `${getJalaliMonthLabel(month.month)} ${toPersianDigits(month.year)}`;
 
   const goMonth = (delta: number) => {
+    setRevealDirection(delta > 0 ? "next" : "prev");
     setMonth((prev) => shiftMonth(prev.year, prev.month, delta));
   };
 
@@ -141,8 +150,7 @@ export function TodayCalendarSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="تقویم سلامت"
-      titleAlign="center"
+      showGrabber
       maxHeight="expanded"
       scrollable
     >
@@ -179,7 +187,12 @@ export function TodayCalendarSheet({
         </Pressable>
       </View>
 
-      {/* Row 2: month grid with markers */}
+      {/* Row 2: month grid with markers — slides in the direction of
+          month travel (keyed remount replays the entrance). */}
+      <DirectionalReveal
+        key={`${month.year}-${month.month}`}
+        direction={revealDirection}
+      >
       <View style={styles.weekdayRow}>
         {WEEKDAY_LETTERS.map((letter) => (
           <AppText
@@ -267,6 +280,8 @@ export function TodayCalendarSheet({
           );
         })}
       </View>
+
+      </DirectionalReveal>
 
       {/* Monthly report slot — supplied only after API-002 (T-12). */}
       {monthlyReport ?? null}
@@ -403,6 +418,10 @@ const createStyles = (theme: AppTheme) =>
     },
     streakBlock: {
       marginTop: theme.spacing.lg,
+      // Owner direction: the adherence (پیوستگی) section is the last block
+      // of this bottom sheet — keep a generous bottom margin so it never
+      // slides under the Android navigation buttons.
+      marginBottom: theme.spacing["4xl"],
       borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,
       paddingTop: theme.spacing.md,

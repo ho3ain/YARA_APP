@@ -8,13 +8,14 @@
  * retry, and the Education Gateway mounted below the day's actions.
  */
 import React from "react";
-import { LayoutAnimation } from "react-native";
+import { LayoutAnimation, StyleSheet } from "react-native";
 import {
   act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 
 import { lightTheme } from "@/src/theme/light";
@@ -553,7 +554,11 @@ describe("completion trust (UX-008)", () => {
     expect(screen.queryByTestId("undo-action-circle-b")).toBeNull();
     // Open the completed accordion
     fireEvent.press(screen.getByText("کارهای انجام‌شده"));
-    expect(screen.getByText("یادآور b")).toBeTruthy();
+    const name = screen.getByText("یادآور b");
+    expect(name).toBeTruthy();
+    // Owner direction: ONLY the completed task's name gets a strikethrough.
+    const flat = StyleSheet.flatten(name.props.style as never) as unknown as Record<string, unknown>;
+    expect(flat.textDecorationLine).toBe("line-through");
   });
 
   it("a failed action surfaces a visible Persian banner with an in-place retry", () => {
@@ -1006,6 +1011,52 @@ describe("مدیریت محصول — PM gaps م۱–م۹", () => {
     expect(screen.queryByText("تأخیر")).toBeNull();
   });
 
+  it("overdue: only the time-label background and the quick circle turn red; card text/icon stay readable", () => {
+    const at = (offsetMin: number) =>
+      new Date(Date.now() + offsetMin * 60_000).toISOString();
+    mockReminders = {
+      data: [
+        { ...occ("future1", "DUE"), due_at: at(180) },
+        { ...occ("late1", "DUE"), due_at: at(-240) },
+      ],
+    };
+    renderToday();
+
+    // Time label above the overdue boxes: red BACKGROUND, white text.
+    const pill = screen.getByTestId(/time-label-/);
+    const pillStyle = StyleSheet.flatten(pill.props.style as never) as unknown as Record<string, unknown>;
+    expect(pillStyle.backgroundColor).toBe(lightTheme.colors.status.error);
+    const pillText = StyleSheet.flatten(
+      within(pill).getByText(/.+/).props.style as never,
+    ) as unknown as Record<string, unknown>;
+    expect(pillText.color).toBe("#FFFFFF");
+
+    // Facing quick-action circle of the overdue row is solid red…
+    const circleStyleOf = (testID: string) => {
+      const node = screen.getByTestId(testID);
+      const raw = node.props.style as (state: { pressed: boolean }) => unknown;
+      return StyleSheet.flatten(
+        (typeof raw === "function" ? raw({ pressed: false }) : raw) as never,
+      ) as unknown as Record<string, unknown>;
+    };
+    expect(circleStyleOf("quick-action-circle-late1").backgroundColor).toBe(
+      lightTheme.colors.status.error,
+    );
+    // …while the upcoming row's circle stays unpainted.
+    expect(circleStyleOf("quick-action-circle-future1").backgroundColor).toBe(
+      lightTheme.colors.background.surface,
+    );
+
+    // The overdue card itself keeps its normal chrome and readable text.
+    expect(screen.getByText("یادآور late1")).toBeTruthy();
+    const card = screen.getByLabelText(/مشاهده جزئیات یادآور late1/);
+    const rawCard = card.props.style as (state: { pressed: boolean }) => unknown;
+    const cardStyle = StyleSheet.flatten(
+      (typeof rawCard === "function" ? rawCard({ pressed: false }) : rawCard) as never,
+    ) as unknown as Record<string, unknown>;
+    expect(cardStyle.backgroundColor).toBe(lightTheme.colors.background.surface);
+  });
+
   it("م۷: completion warns about low remaining stock", () => {
     mockLocalRecords = [
       {
@@ -1153,7 +1204,41 @@ describe("TodayScreen — FEAT-002 T-08/T-11/T-12, R-07", () => {
     fireEvent.press(screen.getByText("کارهای انجام‌شده"));
     expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
-    expect(screen.getAllByText("۲").length).toBeGreaterThan(0);
+    // Dose renders with its unit word, like pending rows (no dosage form
+    // on this fixture → the neutral «واحد»).
+    expect(screen.getByText("۲ واحد")).toBeTruthy();
+  });
+
+  it("owner direction: completed dose falls back to the local record quantity + unit", () => {
+    mockLocalRecords = [
+      {
+        localId: "mp-done",
+        submission: { schedule: { quantity_per_dose: "3" } },
+        draft: { medication: { dosageForm: "TABLET" } },
+      },
+    ];
+    mockReminders = {
+      data: [
+        {
+          ...occ("done-local", "COMPLETED"),
+          reminder: {
+            entity_type: "medication_plan",
+            entity_id: "mp-done",
+            entity: { custom_name: "متفورمین ۵۰۰" },
+            metadata: { medication_name: "متفورمین ۵۰۰" },
+            schedule_config: {},
+          },
+        },
+      ],
+    };
+    try {
+      renderToday();
+      fireEvent.press(screen.getByText("کارهای انجام‌شده"));
+      expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
+      expect(screen.getByText("۳ قرص")).toBeTruthy();
+    } finally {
+      mockLocalRecords = [];
+    }
   });
 
   it("T-12: tomorrow's day key format sanity (local helper)", () => {

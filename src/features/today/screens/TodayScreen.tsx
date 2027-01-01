@@ -57,7 +57,13 @@ import {
   type LocalMedicationByKey,
 } from "../medicationPresentation";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
-import { medicationAppearanceInk } from "@/src/features/treatment/utils/medicationAppearance";
+import {
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
+import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 import {
   activityCategoryIcon,
   measurementCategoryIcon,
@@ -1157,9 +1163,9 @@ export function TodayScreen() {
                     : isJustDue
                       ? "due"
                       : "upcoming";
-                  // T-09 (FEAT-002): overdue groups carry NO "تأخیر" label —
-                  // the soft red card background and the red-tinted quick
-                  // circle below say it instead. Text color never changes.
+                  // Overdue groups carry NO "تأخیر" label and NO red text:
+                  // only the time label's BACKGROUND and the quick-action
+                  // circle beside each card turn red (owner direction).
                   const timeStatusLabel =
                     timeStatus === "due"
                       ? "سررسید"
@@ -1167,11 +1173,9 @@ export function TodayScreen() {
                         ? "پیش از سررسید"
                         : null;
                   const timeStatusColor =
-                    timeStatus === "overdue"
-                      ? theme.colors.status.error
-                      : timeStatus === "due"
-                        ? theme.colors.status.warningText
-                        : theme.colors.text.tertiary;
+                    timeStatus === "due"
+                      ? theme.colors.status.warningText
+                      : theme.colors.text.tertiary;
 
                   return (
                     <View
@@ -1183,18 +1187,39 @@ export function TodayScreen() {
                         style={styles.timeSectionHeader}
                         testID={`time-section-${group.timeKey}`}
                       >
-                        <AppText
-                          variant="labelMd"
-                          weight="bold"
-                          style={[
-                            styles.timeLabelText,
-                            isJustDue && {
-                              color: timeStatusColor,
-                            },
-                          ]}
-                        >
-                          {group.timeLabel}
-                        </AppText>
+                        {isOverdue ? (
+                          <View
+                            style={[
+                              styles.timeLabelPill,
+                              {
+                                backgroundColor:
+                                  theme.colors.status.error,
+                              },
+                            ]}
+                            testID={`time-label-${group.timeKey}`}
+                          >
+                            <AppText
+                              variant="labelMd"
+                              weight="bold"
+                              style={styles.timeLabelTextOnRed}
+                            >
+                              {group.timeLabel}
+                            </AppText>
+                          </View>
+                        ) : (
+                          <AppText
+                            variant="labelMd"
+                            weight="bold"
+                            style={[
+                              styles.timeLabelText,
+                              isJustDue && {
+                                color: timeStatusColor,
+                              },
+                            ]}
+                          >
+                            {group.timeLabel}
+                          </AppText>
+                        )}
                         {timeStatusLabel ? (
                           <AppText
                             variant="captionSm"
@@ -1218,7 +1243,6 @@ export function TodayScreen() {
                         const row = (
                           <ReminderTimelineItem
                             item={r}
-                            overdue={isOverdue}
                             serverRemainingCount={
                               rowPmId
                                 ? (serverInventoryByPmId.get(rowPmId) ?? undefined)
@@ -1453,13 +1477,56 @@ export function TodayScreen() {
                                     ? "Smile"
                                     : "Pill";
 
-                              // T-08 (FEAT-002): same amount rule as pending
-                              // rows — override, else scheduled quantity,
-                              // else nothing (never a placeholder dose).
-                              const dose =
+                              // Same amount rule as pending rows — override,
+                              // else scheduled quantity, else the quantity
+                              // on the local medication record; else nothing
+                              // (never a placeholder dose). The unit word
+                              // comes from the dosage form, like pending rows.
+                              const completedLocalOccurrence =
+                                parseLocalOccurrenceId(r.occurrence_id);
+                              const completedLocalRecord = (
+                                localMedicationRecords ?? []
+                              ).find((record) => {
+                                if (
+                                  completedLocalOccurrence &&
+                                  record.localId ===
+                                    completedLocalOccurrence.localId
+                                ) {
+                                  return true;
+                                }
+                                const entityId = r.reminder?.entity_id;
+                                if (
+                                  entityId &&
+                                  (record.localId === entityId ||
+                                    record.server?.planId === entityId)
+                                ) {
+                                  return true;
+                                }
+                                const pmId =
+                                  r.reminder?.patient_medication_id ??
+                                  r.reminder?.entity
+                                    ?.patient_medication_id ??
+                                  r.reminder?.metadata
+                                    ?.patient_medication_id;
+                                return (
+                                  !!pmId &&
+                                  record.server?.patientMedicationId === pmId
+                                );
+                              });
+                              const doseRaw =
                                 r.override_dose ||
-                                r.reminder?.schedule_config?.quantity_per_dose ||
+                                r.reminder?.schedule_config
+                                  ?.quantity_per_dose ||
+                                completedLocalRecord?.submission?.schedule
+                                  ?.quantity_per_dose ||
                                 "";
+                              const dose = doseRaw
+                                ? `${toPersianDigits(String(doseRaw))} ${dosageUnitWordFa(
+                                    resolveOccurrenceDosageForm(r) ||
+                                      completedLocalRecord?.draft
+                                        ?.medication?.dosageForm,
+                                  )}`
+                                : "";
 
                               return (
                                 <Pressable
@@ -1477,38 +1544,51 @@ export function TodayScreen() {
                                 >
                                   {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
-                                    {/* T-08 (decision 3): no icon substance
-                                        when the resolved icon is null. */}
-                                    {isMeasurement ||
-                                    isActivity ||
-                                    isSymptom ||
-                                    completedAppearance.icon ? (
-                                      <View style={styles.completedIconCircle}>
-                                        {isMeasurement ||
-                                        isActivity ||
-                                        isSymptom ? (
-                                          <AppIcon
-                                            name={entityIcon}
-                                            size={18}
-                                            color={theme.colors.text.tertiary}
-                                          />
-                                        ) : (
-                                          <MedicationAppearanceGlyph
-                                            icon={completedAppearance.icon}
-                                            dosageForm={resolveOccurrenceDosageForm(r)}
-                                            size={18}
-                                            color={
-                                              completedAppearance.color
-                                                ? medicationAppearanceInk(
-                                                    theme,
-                                                    completedAppearance.color,
-                                                  )
-                                                : theme.colors.text.tertiary
-                                            }
-                                          />
-                                        )}
-                                      </View>
-                                    ) : null}
+                                    {/* Icon always rendered (owner direction):
+                                        a medication with no chosen appearance
+                                        icon falls back to its dosage-form
+                                        glyph, exactly like pending rows. */}
+                                    <View style={styles.completedIconCircle}>
+                                      {isMeasurement ||
+                                      isActivity ||
+                                      isSymptom ? (
+                                        <AppIcon
+                                          name={entityIcon}
+                                          size={18}
+                                          color={theme.colors.text.tertiary}
+                                        />
+                                      ) : (
+                                        <MedicationAppearanceGlyph
+                                          icon={completedAppearance.icon}
+                                          dosageForm={resolveOccurrenceDosageForm(r)}
+                                          size={18}
+                                          color={
+                                            completedAppearance.color
+                                              ? medicationAppearanceInk(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : theme.colors.text.tertiary
+                                          }
+                                          fill={
+                                            completedAppearance.color
+                                              ? medicationAppearanceFill(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : undefined
+                                          }
+                                          fallbackColor={
+                                            completedAppearance.color
+                                              ? medicationAppearanceFallbackInk(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : theme.colors.text.tertiary
+                                          }
+                                        />
+                                      )}
+                                    </View>
                                     <View style={styles.completedTextContainer}>
                                       <AppText
                                         variant="bodyMd"
@@ -1524,7 +1604,7 @@ export function TodayScreen() {
                                           color="secondary"
                                           style={styles.completedDoseText}
                                         >
-                                          {toPersianDigits(dose)}
+                                          {dose}
                                         </AppText>
                                       ) : null}
                                     </View>
@@ -1734,7 +1814,9 @@ const createStyles = (theme: AppTheme) =>
     completedTitleText: {
       color: theme.colors.text.primary,
       textAlign: "right",
-      // T-08: the completed medication name is real text, never struck through.
+      // Owner direction: the completed task's NAME carries a strikethrough
+      // line — nothing else in this section changes.
+      textDecorationLine: "line-through",
     },
     completedDoseText: {
       textAlign: "right",
@@ -1814,6 +1896,18 @@ const createStyles = (theme: AppTheme) =>
       color: theme.colors.text.secondary,
       fontWeight: "bold",
     },
+    // Overdue only: the time label's background turns red (owner
+    // direction) — the text itself stays readable in white on red.
+    timeLabelPill: {
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+    },
+    timeLabelTextOnRed: {
+      fontSize: 13,
+      color: "#FFFFFF",
+      fontWeight: "bold",
+    },
     medicationRowContainer: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -1837,10 +1931,11 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
     },
-    // T-09: overdue pending rows get a slightly red-tinted circle.
+    // Overdue pending rows: the facing quick-action circle turns fully
+    // red (owner direction) — the card box itself is never painted red.
     quickCircleOverdue: {
       borderColor: theme.colors.status.error,
-      backgroundColor: theme.colors.status.errorSoft,
+      backgroundColor: theme.colors.status.error,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,

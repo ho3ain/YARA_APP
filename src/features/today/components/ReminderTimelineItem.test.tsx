@@ -406,7 +406,7 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
   });
 
-  it("T-08 (decision 3): null icon renders no glyph at all", () => {
+  it("owner direction: null appearance icon falls back to the dosage-form glyph", () => {
     render(
       <ReminderTimelineItem
         item={serverItem(
@@ -419,12 +419,50 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
               appearance_icon: null,
               appearance_color: null,
             },
+            entity: {
+              custom_name: "لوزارتان شبانه",
+              medication: { name: "لوزارتان", dosage_form: "TABLET" },
+            },
           },
         )}
         onPress={jest.fn()}
       />,
     );
-    expect(screen.queryAllByTestId(/medication-glyph-/)).toHaveLength(0);
+    // The icon slot is always rendered, and the glyph falls back to the
+    // tablet shape from the dosage form instead of disappearing.
+    expect(screen.getByTestId("medication-icon-circle-occ-feat002-1")).toBeTruthy();
+    expect(
+      screen.getByTestId("medication-glyph-tablet_capsule", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+  });
+
+  it("owner direction: dose quantity from the local record shows when the server carries none", () => {
+    const schedule = mockLocalRecords[0].submission.schedule as Record<string, unknown>;
+    schedule.quantity_per_dose = "2";
+    try {
+      const item = {
+        occurrence_id: "local:local-rec-1:2026-11-09T08:00:00.000Z",
+        reminder_id: "local-local-rec-1",
+        patient_id: "patient-1",
+        due_at: "2026-11-09T08:00:00.000Z",
+        status: "DUE",
+        reminder: {
+          entity_type: "medication_plan",
+          entity_id: "local-rec-1",
+          schedule_config: {},
+          metadata: {},
+        },
+      } as unknown as ReminderOccurrence;
+      render(<ReminderTimelineItem item={item} onPress={jest.fn()} />);
+      expect(screen.getByText("آموکسی‌سیلین ۵۰۰")).toBeTruthy();
+      // Local quantity (۲) + draft dosage form CAPSULE → کپسول.
+      expect(screen.getByText("۲ کپسول")).toBeTruthy();
+    } finally {
+      delete schedule.quantity_per_dose;
+    }
   });
 
   it("T-08: completed rows show the resolved name and dose, no generic label", () => {
@@ -439,13 +477,27 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.getByText(/۲/)).toBeTruthy();
   });
 
-  it("T-09: overdue prop paints the soft red background (text color untouched)", () => {
+  it("owner direction: a completed row's name — and only the name — is struck through", () => {
     render(
       <ReminderTimelineItem
-        item={serverItem()}
+        item={serverItem({ status: "COMPLETED" })}
         onPress={jest.fn()}
-        overdue
       />,
+    );
+    const flat = StyleSheet.flatten(
+      screen.getByText("لوزارتان شبانه").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    expect(flat.textDecorationLine).toBe("line-through");
+  });
+
+  it("overdue/due card is never painted red as a whole box (owner direction)", () => {
+    // serverItem() is due in the past relative to the test clock, so the
+    // row is due/overdue: the card background must stay the normal surface
+    // and the medication name must render in the normal primary text
+    // color — only the quick-action circle and the time-label background
+    // (screen-level, asserted in TodayScreen.test) turn red.
+    render(
+      <ReminderTimelineItem item={serverItem()} onPress={jest.fn()} />,
     );
     const card = screen.getByLabelText(/مشاهده جزئیات لوزارتان شبانه/);
     const rawStyle = card.props.style as
@@ -458,7 +510,13 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
           })
         : rawStyle) as never,
     ) as unknown as Record<string, unknown>;
-    expect(flat.backgroundColor).toBe(lightTheme.colors.status.errorSoft);
+    expect(flat.backgroundColor).toBe(
+      lightTheme.colors.background.surface,
+    );
+    const titleStyle = StyleSheet.flatten(
+      screen.getByText("لوزارتان شبانه").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    expect(titleStyle.color).toBe(lightTheme.colors.text.primary);
   });
 
   it("R-07: serverRemainingCount shows the inventory badge", () => {

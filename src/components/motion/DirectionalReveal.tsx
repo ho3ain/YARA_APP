@@ -9,11 +9,14 @@
  * Infrastructure (owns a shared value) → components/motion, per ui-audit.
  *
  * Contract:
- *  - Hosts remount it with a `key` per day, so "enter" is the whole animation;
- *    no exit choreography is needed and nothing animates after unmount.
+ *  - Hosts remount it with a `key` per day/month, so "enter" is the whole
+ *    animation; no exit choreography is needed and nothing animates after
+ *    unmount. A remount IS a fresh mount — the entrance runs on every mount
+ *    (the previous first-mount guard also swallowed every keyed remount,
+ *    which made month/day changes jump abruptly with no animation at all).
  *  - Reduced motion resolves to duration 0: the content is simply there.
  *  - Opacity is part of the motion (state clarity), and the travel is short
- *    (12pt) so long lists never feel like they are being thrown around.
+ *    (20pt) so long lists never feel like they are being thrown around.
  */
 import React, { useEffect } from "react";
 import Animated, {
@@ -27,7 +30,7 @@ import { easingFor } from "@/src/lib/motion/easing";
 import { useMotion } from "@/src/lib/motion/accessibility";
 
 /** Travel of the entrance, logical points. Short on purpose. */
-const TRAVEL = 12;
+const TRAVEL = 20;
 
 export type RevealDirection = "next" | "prev";
 
@@ -39,14 +42,11 @@ type Props = {
 
 export function DirectionalReveal({ direction, children, style }: Props) {
   const motion = useMotion();
-  const isFirstMount = React.useRef(true);
-  const progress = useSharedValue(1);
+  const progress = useSharedValue(0);
 
+  // Every mount is an entrance: hosts key this component per day/month, so
+  // a navigation remount must replay the slide+fade (see contract above).
   useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      return;
-    }
     progress.value = 0;
     progress.value = withTiming(1, {
       duration: motion.duration("normal"),

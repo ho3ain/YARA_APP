@@ -70,6 +70,9 @@ export function DailyHealthOverviewModal({
       testID="daily-health-overview-modal"
     >
       <View style={styles.screen}>
+        {/* Owner direction: this popup has no title and no × close icon.
+            Dismissal stays available via Android back / swipe (onRequestClose);
+            the share action remains. */}
         <View style={styles.header}>
           <Pressable
             onPress={handleShare}
@@ -80,20 +83,6 @@ export function DailyHealthOverviewModal({
             style={styles.circleBtn}
           >
             <AppIcon name="Share2" size={18} color={theme.colors.text.primary} />
-          </Pressable>
-
-          <AppText variant="headingSm" weight="bold" color="primary">
-            خلاصه وضعیت سلامت
-          </AppText>
-
-          <Pressable
-            onPress={onClose}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="بستن"
-            style={styles.circleBtn}
-          >
-            <AppIcon name="X" size={18} color={theme.colors.text.secondary} />
           </Pressable>
         </View>
 
@@ -123,10 +112,14 @@ export function DailyHealthOverviewModal({
 const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   StyleSheet.create({
     // T-11: full-screen, edge-to-edge green surface — no margin, no radius.
+    // Bottom padding is deliberately larger so the last (adherence) content
+    // clears the Android navigation buttons.
     screen: {
       flex: 1,
       backgroundColor: theme.colors.status.successSoft,
-      padding: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.lg,
+      paddingTop: theme.spacing.lg,
+      paddingBottom: theme.spacing["4xl"],
       gap: theme.spacing.md,
     },
     header: {

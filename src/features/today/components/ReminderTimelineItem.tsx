@@ -53,12 +53,6 @@ interface Props {
   item: ReminderOccurrence;
   onPress: () => void;
   /**
-   * T-09 (FEAT-002): the screen's time-group already decided this row is
-   * overdue past the due window. The card answers with a soft red
-   * BACKGROUND only — text colors never change for overdue.
-   */
-  overdue?: boolean;
-  /**
    * R-07 (FEAT-002): server inventory for this medication from
    * `GET /medication/my/inventory/{patientMedicationId}`.
    * `undefined` = not applicable/loading (local sources may still apply);
@@ -78,7 +72,6 @@ interface Props {
 export function ReminderTimelineItem({
   item,
   onPress,
-  overdue = false,
   serverRemainingCount,
   onComplete,
   onSkip,
@@ -178,12 +171,14 @@ export function ReminderTimelineItem({
     localRecord?.draft?.medication?.dosageForm;
 
   const dosageUnit = dosageUnitWordFa(dosageForm);
-  // T-08 (FEAT-002, decision 2): the amount is the dose override when the
-  // server carries one, else the plan's scheduled quantity. When neither
-  // exists, NO amount is shown — the old hardcoded "1" fabricated «۱ واحد».
+  // The amount is the dose override when the server carries one, else the
+  // plan's scheduled quantity, else the quantity recorded on the local
+  // medication record (local-first rows the server has not hydrated yet).
+  // When none exists, NO amount is shown — never fabricate a dose.
   const rawDose =
     item.override_dose ||
     item.reminder?.schedule_config?.quantity_per_dose ||
+    localRecord?.submission?.schedule?.quantity_per_dose ||
     "";
   const formattedDose = rawDose
     ? `${toPersianDigits(String(rawDose))} ${dosageUnit}`
@@ -229,12 +224,6 @@ export function ReminderTimelineItem({
   const isMissed = normStatus === "MISSED";
 
   const dueTimeMs = new Date(item.override_time ?? item.due_at).getTime();
-  const isDueOrPast =
-    !isRowDone &&
-    !isSkipped &&
-    !isMissed &&
-    !Number.isNaN(dueTimeMs) &&
-    dueTimeMs <= nowMs;
   const isAlarmActive =
     !isRowDone &&
     !isSkipped &&
@@ -266,11 +255,14 @@ export function ReminderTimelineItem({
       style={({ pressed }) => [
         styles.container,
         {
+          // Owner direction: an overdue/due card is NEVER painted red as a
+          // whole box. Only the quick-action circle beside the card and the
+          // time-group label above the cards carry the red; the card chrome
+          // and every text color stay exactly as normal so the medication
+          // icon, name and dose always remain readable.
           backgroundColor: isRowDone
             ? theme.colors.background.secondary
-            : overdue
-              ? theme.colors.status.errorSoft
-              : theme.colors.background.surface,
+            : theme.colors.background.surface,
           borderColor: theme.colors.border.secondary,
           borderWidth: 1,
           ...theme.shadows.xs,
@@ -280,14 +272,13 @@ export function ReminderTimelineItem({
     >
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
-          {/* Medication Icon — T-08 (decision 3): a medication row with no
-              resolved icon shows nothing at all (no fallback glyph, no empty
-              circle). Measurement/activity/symptom rows keep category icons. */}
-          {!isMeasurement &&
-          !isActivity &&
-          !isSymptom &&
-          !appearanceIcon ? null : (
-            <View
+          {/* Medication Icon — always rendered (owner direction): when the
+              user chose no appearance icon, the glyph falls back to the
+              medication's dosage form (tablet/capsule/…) instead of leaving
+              an empty slot. Measurement/activity/symptom rows keep their
+              category icons. */}
+          <View
+            testID={`medication-icon-circle-${item.occurrence_id}`}
               style={[
                 styles.iconCircle,
                 appearanceColor &&
@@ -331,8 +322,7 @@ export function ReminderTimelineItem({
                   }
                 />
               )}
-            </View>
-          )}
+          </View>
 
           {/* Medication Name & Dose/Unit underneath */}
           <View style={styles.textContainer}>
@@ -340,21 +330,12 @@ export function ReminderTimelineItem({
               <AppText
                 variant="bodyLg"
                 weight="bold"
-                color={
-                  isMissed || isDueOrPast
-                    ? "error"
-                    : isRowDone
-                      ? "secondary"
-                      : "primary"
-                }
+                color={isRowDone ? "secondary" : "primary"}
                 numberOfLines={1}
                 align="right"
                 style={[
                   styles.titleText,
                   isRowDone ? styles.titleTextDone : null,
-                  isDueOrPast && !isRowDone
-                    ? { color: theme.colors.status.error }
-                    : null,
                 ]}
               >
                 {title}
@@ -611,7 +592,7 @@ const createStyles = (theme: AppTheme) =>
       flexShrink: 1,
     },
     titleTextDone: {
-      textDecorationLine: "none",
+      textDecorationLine: "line-through",
       opacity: 0.85,
     },
     timeTag: {
