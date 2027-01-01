@@ -171,12 +171,14 @@ export function ReminderTimelineItem({
     localRecord?.draft?.medication?.dosageForm;
 
   const dosageUnit = dosageUnitWordFa(dosageForm);
-  // T-08 (FEAT-002, decision 2): the amount is the dose override when the
-  // server carries one, else the plan's scheduled quantity. When neither
-  // exists, NO amount is shown — the old hardcoded "1" fabricated «۱ واحد».
+  // The amount is the dose override when the server carries one, else the
+  // plan's scheduled quantity, else the quantity recorded on the local
+  // medication record (local-first rows the server has not hydrated yet).
+  // When none exists, NO amount is shown — never fabricate a dose.
   const rawDose =
     item.override_dose ||
     item.reminder?.schedule_config?.quantity_per_dose ||
+    localRecord?.submission?.schedule?.quantity_per_dose ||
     "";
   const formattedDose = rawDose
     ? `${toPersianDigits(String(rawDose))} ${dosageUnit}`
@@ -270,14 +272,13 @@ export function ReminderTimelineItem({
     >
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
-          {/* Medication Icon — T-08 (decision 3): a medication row with no
-              resolved icon shows nothing at all (no fallback glyph, no empty
-              circle). Measurement/activity/symptom rows keep category icons. */}
-          {!isMeasurement &&
-          !isActivity &&
-          !isSymptom &&
-          !appearanceIcon ? null : (
-            <View
+          {/* Medication Icon — always rendered (owner direction): when the
+              user chose no appearance icon, the glyph falls back to the
+              medication's dosage form (tablet/capsule/…) instead of leaving
+              an empty slot. Measurement/activity/symptom rows keep their
+              category icons. */}
+          <View
+            testID={`medication-icon-circle-${item.occurrence_id}`}
               style={[
                 styles.iconCircle,
                 appearanceColor &&
@@ -321,8 +322,7 @@ export function ReminderTimelineItem({
                   }
                 />
               )}
-            </View>
-          )}
+          </View>
 
           {/* Medication Name & Dose/Unit underneath */}
           <View style={styles.textContainer}>

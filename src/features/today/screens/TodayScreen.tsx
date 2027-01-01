@@ -57,7 +57,13 @@ import {
   type LocalMedicationByKey,
 } from "../medicationPresentation";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
-import { medicationAppearanceInk } from "@/src/features/treatment/utils/medicationAppearance";
+import {
+  medicationAppearanceFallbackInk,
+  medicationAppearanceFill,
+  medicationAppearanceInk,
+} from "@/src/features/treatment/utils/medicationAppearance";
+import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
+import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 import {
   activityCategoryIcon,
   measurementCategoryIcon,
@@ -1471,13 +1477,56 @@ export function TodayScreen() {
                                     ? "Smile"
                                     : "Pill";
 
-                              // T-08 (FEAT-002): same amount rule as pending
-                              // rows — override, else scheduled quantity,
-                              // else nothing (never a placeholder dose).
-                              const dose =
+                              // Same amount rule as pending rows — override,
+                              // else scheduled quantity, else the quantity
+                              // on the local medication record; else nothing
+                              // (never a placeholder dose). The unit word
+                              // comes from the dosage form, like pending rows.
+                              const completedLocalOccurrence =
+                                parseLocalOccurrenceId(r.occurrence_id);
+                              const completedLocalRecord = (
+                                localMedicationRecords ?? []
+                              ).find((record) => {
+                                if (
+                                  completedLocalOccurrence &&
+                                  record.localId ===
+                                    completedLocalOccurrence.localId
+                                ) {
+                                  return true;
+                                }
+                                const entityId = r.reminder?.entity_id;
+                                if (
+                                  entityId &&
+                                  (record.localId === entityId ||
+                                    record.server?.planId === entityId)
+                                ) {
+                                  return true;
+                                }
+                                const pmId =
+                                  r.reminder?.patient_medication_id ??
+                                  r.reminder?.entity
+                                    ?.patient_medication_id ??
+                                  r.reminder?.metadata
+                                    ?.patient_medication_id;
+                                return (
+                                  !!pmId &&
+                                  record.server?.patientMedicationId === pmId
+                                );
+                              });
+                              const doseRaw =
                                 r.override_dose ||
-                                r.reminder?.schedule_config?.quantity_per_dose ||
+                                r.reminder?.schedule_config
+                                  ?.quantity_per_dose ||
+                                completedLocalRecord?.submission?.schedule
+                                  ?.quantity_per_dose ||
                                 "";
+                              const dose = doseRaw
+                                ? `${toPersianDigits(String(doseRaw))} ${dosageUnitWordFa(
+                                    resolveOccurrenceDosageForm(r) ||
+                                      completedLocalRecord?.draft
+                                        ?.medication?.dosageForm,
+                                  )}`
+                                : "";
 
                               return (
                                 <Pressable
@@ -1495,38 +1544,51 @@ export function TodayScreen() {
                                 >
                                   {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
-                                    {/* T-08 (decision 3): no icon substance
-                                        when the resolved icon is null. */}
-                                    {isMeasurement ||
-                                    isActivity ||
-                                    isSymptom ||
-                                    completedAppearance.icon ? (
-                                      <View style={styles.completedIconCircle}>
-                                        {isMeasurement ||
-                                        isActivity ||
-                                        isSymptom ? (
-                                          <AppIcon
-                                            name={entityIcon}
-                                            size={18}
-                                            color={theme.colors.text.tertiary}
-                                          />
-                                        ) : (
-                                          <MedicationAppearanceGlyph
-                                            icon={completedAppearance.icon}
-                                            dosageForm={resolveOccurrenceDosageForm(r)}
-                                            size={18}
-                                            color={
-                                              completedAppearance.color
-                                                ? medicationAppearanceInk(
-                                                    theme,
-                                                    completedAppearance.color,
-                                                  )
-                                                : theme.colors.text.tertiary
-                                            }
-                                          />
-                                        )}
-                                      </View>
-                                    ) : null}
+                                    {/* Icon always rendered (owner direction):
+                                        a medication with no chosen appearance
+                                        icon falls back to its dosage-form
+                                        glyph, exactly like pending rows. */}
+                                    <View style={styles.completedIconCircle}>
+                                      {isMeasurement ||
+                                      isActivity ||
+                                      isSymptom ? (
+                                        <AppIcon
+                                          name={entityIcon}
+                                          size={18}
+                                          color={theme.colors.text.tertiary}
+                                        />
+                                      ) : (
+                                        <MedicationAppearanceGlyph
+                                          icon={completedAppearance.icon}
+                                          dosageForm={resolveOccurrenceDosageForm(r)}
+                                          size={18}
+                                          color={
+                                            completedAppearance.color
+                                              ? medicationAppearanceInk(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : theme.colors.text.tertiary
+                                          }
+                                          fill={
+                                            completedAppearance.color
+                                              ? medicationAppearanceFill(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : undefined
+                                          }
+                                          fallbackColor={
+                                            completedAppearance.color
+                                              ? medicationAppearanceFallbackInk(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : theme.colors.text.tertiary
+                                          }
+                                        />
+                                      )}
+                                    </View>
                                     <View style={styles.completedTextContainer}>
                                       <AppText
                                         variant="bodyMd"
@@ -1542,7 +1604,7 @@ export function TodayScreen() {
                                           color="secondary"
                                           style={styles.completedDoseText}
                                         >
-                                          {toPersianDigits(dose)}
+                                          {dose}
                                         </AppText>
                                       ) : null}
                                     </View>

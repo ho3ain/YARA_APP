@@ -406,7 +406,7 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
   });
 
-  it("T-08 (decision 3): null icon renders no glyph at all", () => {
+  it("owner direction: null appearance icon falls back to the dosage-form glyph", () => {
     render(
       <ReminderTimelineItem
         item={serverItem(
@@ -419,12 +419,50 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
               appearance_icon: null,
               appearance_color: null,
             },
+            entity: {
+              custom_name: "لوزارتان شبانه",
+              medication: { name: "لوزارتان", dosage_form: "TABLET" },
+            },
           },
         )}
         onPress={jest.fn()}
       />,
     );
-    expect(screen.queryAllByTestId(/medication-glyph-/)).toHaveLength(0);
+    // The icon slot is always rendered, and the glyph falls back to the
+    // tablet shape from the dosage form instead of disappearing.
+    expect(screen.getByTestId("medication-icon-circle-occ-feat002-1")).toBeTruthy();
+    expect(
+      screen.getByTestId("medication-glyph-tablet_capsule", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+  });
+
+  it("owner direction: dose quantity from the local record shows when the server carries none", () => {
+    const schedule = mockLocalRecords[0].submission.schedule as Record<string, unknown>;
+    schedule.quantity_per_dose = "2";
+    try {
+      const item = {
+        occurrence_id: "local:local-rec-1:2026-11-09T08:00:00.000Z",
+        reminder_id: "local-local-rec-1",
+        patient_id: "patient-1",
+        due_at: "2026-11-09T08:00:00.000Z",
+        status: "DUE",
+        reminder: {
+          entity_type: "medication_plan",
+          entity_id: "local-rec-1",
+          schedule_config: {},
+          metadata: {},
+        },
+      } as unknown as ReminderOccurrence;
+      render(<ReminderTimelineItem item={item} onPress={jest.fn()} />);
+      expect(screen.getByText("آموکسی‌سیلین ۵۰۰")).toBeTruthy();
+      // Local quantity (۲) + draft dosage form CAPSULE → کپسول.
+      expect(screen.getByText("۲ کپسول")).toBeTruthy();
+    } finally {
+      delete schedule.quantity_per_dose;
+    }
   });
 
   it("T-08: completed rows show the resolved name and dose, no generic label", () => {

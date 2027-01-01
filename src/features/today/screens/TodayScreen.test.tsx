@@ -1200,7 +1200,41 @@ describe("TodayScreen — FEAT-002 T-08/T-11/T-12, R-07", () => {
     fireEvent.press(screen.getByText("کارهای انجام‌شده"));
     expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
     expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
-    expect(screen.getAllByText("۲").length).toBeGreaterThan(0);
+    // Dose renders with its unit word, like pending rows (no dosage form
+    // on this fixture → the neutral «واحد»).
+    expect(screen.getByText("۲ واحد")).toBeTruthy();
+  });
+
+  it("owner direction: completed dose falls back to the local record quantity + unit", () => {
+    mockLocalRecords = [
+      {
+        localId: "mp-done",
+        submission: { schedule: { quantity_per_dose: "3" } },
+        draft: { medication: { dosageForm: "TABLET" } },
+      },
+    ];
+    mockReminders = {
+      data: [
+        {
+          ...occ("done-local", "COMPLETED"),
+          reminder: {
+            entity_type: "medication_plan",
+            entity_id: "mp-done",
+            entity: { custom_name: "متفورمین ۵۰۰" },
+            metadata: { medication_name: "متفورمین ۵۰۰" },
+            schedule_config: {},
+          },
+        },
+      ],
+    };
+    try {
+      renderToday();
+      fireEvent.press(screen.getByText("کارهای انجام‌شده"));
+      expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
+      expect(screen.getByText("۳ قرص")).toBeTruthy();
+    } finally {
+      mockLocalRecords = [];
+    }
   });
 
   it("T-12: tomorrow's day key format sanity (local helper)", () => {
