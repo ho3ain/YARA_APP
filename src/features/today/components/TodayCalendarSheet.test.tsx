@@ -1,4 +1,5 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { TodayCalendarSheet } from "./TodayCalendarSheet";
@@ -73,6 +74,17 @@ describe("TodayCalendarSheet (FEAT-002 T-12/T-13)", () => {
     expect(screen.getByTestId("today-calendar-month-label").props.children).toBe(
       "دی ۱۴۰۴",
     );
+  });
+
+  it("owner direction: no title and no × close icon; streak section keeps a large bottom margin", () => {
+    renderSheet();
+    expect(screen.queryByText("تقویم سلامت")).toBeNull();
+    expect(screen.queryByTestId("sheet-close")).toBeNull();
+    const flat = StyleSheet.flatten(
+      screen.getByTestId("today-calendar-streak-block").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    // spacing["4xl"] = 40 — clear of the Android navigation buttons.
+    expect(flat.marginBottom).toBe(40);
   });
 
   it("T-13: streak block shows the count and ? expands the explanation", () => {

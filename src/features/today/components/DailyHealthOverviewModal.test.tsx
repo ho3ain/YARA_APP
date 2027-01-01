@@ -1,5 +1,5 @@
 import React from "react";
-import { Share } from "react-native";
+import { Share, StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { DailyHealthOverviewModal } from "./DailyHealthOverviewModal";
@@ -80,12 +80,17 @@ describe("DailyHealthOverviewModal (FEAT-002 T-11)", () => {
     expect(message).toContain("۱ از ۴");
   });
 
-  it("close button calls onClose", () => {
-    const onClose = jest.fn();
+  it("owner direction: no title and no × close icon; adherence note keeps bottom clearance", () => {
     render(
-      <DailyHealthOverviewModal visible onClose={onClose} {...cardProps} />,
+      <DailyHealthOverviewModal visible onClose={jest.fn()} {...cardProps} />,
     );
-    fireEvent.press(screen.getByLabelText("بستن"));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("خلاصه وضعیت سلامت")).toBeNull();
+    expect(screen.queryByLabelText("بستن")).toBeNull();
+    const flat = StyleSheet.flatten(
+      screen.getByTestId("today-streak-definition-note").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    // spacing.xxl = 24 below the adherence note, inside the modal's own
+    // enlarged bottom padding — clear of Android navigation buttons.
+    expect(flat.marginBottom).toBe(24);
   });
 });

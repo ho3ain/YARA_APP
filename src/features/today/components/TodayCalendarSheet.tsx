@@ -141,8 +141,7 @@ export function TodayCalendarSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="تقویم سلامت"
-      titleAlign="center"
+      showGrabber
       maxHeight="expanded"
       scrollable
     >
@@ -403,6 +402,10 @@ const createStyles = (theme: AppTheme) =>
     },
     streakBlock: {
       marginTop: theme.spacing.lg,
+      // Owner direction: the adherence (پیوستگی) section is the last block
+      // of this bottom sheet — keep a generous bottom margin so it never
+      // slides under the Android navigation buttons.
+      marginBottom: theme.spacing["4xl"],
       borderTopWidth: 1,
       borderTopColor: theme.colors.border.secondary,
       paddingTop: theme.spacing.md,

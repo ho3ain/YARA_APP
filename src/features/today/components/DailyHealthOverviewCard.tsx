@@ -388,7 +388,14 @@ function createStyles(theme: AppTheme) {
       textAlign: "right",
       color: theme.colors.text.secondary,
     },
-    streakNote: { marginTop: theme.spacing.xs, textAlign: "right" },
+    streakNote: {
+      marginTop: theme.spacing.xs,
+      // Owner direction: the adherence section is the last content in this
+      // box — generous bottom margin keeps it clear of the Android
+      // navigation buttons.
+      marginBottom: theme.spacing.xxl,
+      textAlign: "right",
+    },
     // Skeletons
     skeletonTitle: {
       width: 120,
