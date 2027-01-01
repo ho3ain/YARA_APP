@@ -9,6 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
+import { progressApi } from "@/src/lib/api/endpoints/progress";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -43,18 +44,38 @@ export function MeasurementProgressDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
 
-  const { title } = route.params;
+  const { patientId, title } = route.params;
 
-  // Query 100% real measurement timeline records
+  // FEAT-002 R-06: every recorded date for this measurement, from the same
+  // server aggregate the dashboard cards are built from (this screen used
+  // to query a permanent empty list). Wide window + generous per-day limit
+  // so no recorded day is clipped away.
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ["measurement-logs-detail", title],
+    queryKey: ["measurement-logs-detail", patientId ?? "self", title],
     queryFn: async () => {
-      return [] as Array<{
-        id: string;
-        recordedAt: string;
-        valueLabel: string;
-        status: string;
-      }>;
+      const aggregate = await progressApi.aggregate({
+        patient_id: patientId,
+        tab: "measurements",
+        range: "last_12_months",
+        limit: 200,
+      });
+      const days = aggregate.tabs?.measurements?.days ?? [];
+      return days.flatMap((day) =>
+        day.events
+          .filter((event) => event.title.trim() === title.trim())
+          .map((event) => ({
+            id: event.id,
+            recordedAt: event.at,
+            valueLabel:
+              event.fields
+                .map((field) => `${field.value} ${field.label}`.trim())
+                .filter(Boolean)
+                .join(" · ") ||
+              event.primary_value ||
+              "",
+            status: event.status?.code ?? "",
+          })),
+      );
     },
     staleTime: 30_000,
   });
@@ -110,7 +131,7 @@ export function MeasurementProgressDetailScreen() {
               {/* Month Measurement Logs */}
               <View style={styles.itemsList}>
                 {group.items.map((item) => (
-                  <Card key={item.id} style={styles.entryCard}>
+                  <Card key={item.id} style={styles.entryCard} testID={`progress-detail-${item.id}`}>
                     <View style={styles.entryRow}>
                       {/* Right Side in RTL: Date and Value */}
                       <View style={styles.entryRight}>
@@ -154,7 +175,12 @@ function groupMeasurementItems(
 ): MeasurementLogGroup[] {
   const groupsMap = new Map<string, MeasurementLogGroup>();
 
-  for (const item of items) {
+  // FEAT-002 R-06: newest first.
+  const newestFirst = [...items].sort(
+    (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime(),
+  );
+
+  for (const item of newestFirst) {
     const d = new Date(item.recordedAt);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
@@ -181,7 +207,9 @@ function groupMeasurementItems(
     }
   }
 
-  return [...groupsMap.values()];
+  return [...groupsMap.values()].sort((a, b) =>
+    a.monthKey < b.monthKey ? 1 : a.monthKey > b.monthKey ? -1 : 0,
+  );
 }
 
 function formatPersianMonthYear(d: Date): string {

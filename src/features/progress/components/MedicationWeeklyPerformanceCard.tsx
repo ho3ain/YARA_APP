@@ -34,8 +34,6 @@ export interface MedicationWeeklyCardProps {
   days?: DayStatusPoint[];
   lastEntryDate?: string;
   lastEntryStatus?: "taken" | "missed" | "skipped" | "pending";
-  /** Explicit recorded outcome, e.g. «مصرف کردم» / «مصرف نکردم». */
-  lastEntryLabel?: string;
   onPress?: () => void;
   testID?: string;
 }
@@ -50,7 +48,6 @@ export function MedicationWeeklyPerformanceCard({
   days = [],
   lastEntryDate,
   lastEntryStatus = "taken",
-  lastEntryLabel,
   onPress,
   testID,
 }: MedicationWeeklyCardProps) {
@@ -153,7 +150,7 @@ export function MedicationWeeklyPerformanceCard({
                       weight={item.isToday ? "bold" : "medium"}
                       style={[styles.dayLabelText, item.isToday && styles.todayLabelText]}
                     >
-                      {item.isToday ? "امروز" : item.dayLabel}
+                      {item.dayLabel}
                     </AppText>
                   </View>
 
@@ -191,24 +188,6 @@ export function MedicationWeeklyPerformanceCard({
                   color="#FFFFFF"
                 />
               </View>
-              <AppText
-                variant="labelMd"
-                weight="bold"
-                style={[
-                  styles.pastEntryStatusLabel,
-                  {
-                    color:
-                      lastEntryStatus === "missed" || lastEntryStatus === "skipped"
-                        ? "#F87171"
-                        : theme.colors.status.success,
-                  },
-                ]}
-              >
-                {lastEntryLabel ??
-                  (lastEntryStatus === "missed" || lastEntryStatus === "skipped"
-                    ? "مصرف نکردم"
-                    : "مصرف کردم")}
-              </AppText>
             </View>
           </View>
         )}

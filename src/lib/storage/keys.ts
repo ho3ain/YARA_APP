@@ -63,6 +63,13 @@ export const STORAGE_KEYS = {
    * Persists in-progress selections across app restarts and enables resuming.
    */
   CARE_SERVICES_DRAFT: "salamat.care_services_draft.v1",
+
+  /**
+   * People created locally on this device («فرد تحت مراقبت» wizard drafts:
+   * nickname + avatar choice only). Device-only by design — like custom
+   * measurements, these are never uploaded to the server (FEAT-002 R-03).
+   */
+  LOCAL_CARE_RECIPIENTS: "salamat.local_care_recipients.v1",
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

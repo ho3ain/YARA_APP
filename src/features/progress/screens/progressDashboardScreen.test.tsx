@@ -26,6 +26,7 @@ import {
   VIEW_SNAPSHOT,
 } from "../testing/progressFixtures";
 import { useProgressStore } from "../state/progressStore";
+import { useLocalCareRecipientsStore } from "@/src/features/treatment/state/localCareRecipientsStore";
 import { ProgressScreen } from "./ProgressScreen";
 
 // The treatment/progress cards read the account's display units from the
@@ -185,10 +186,12 @@ beforeEach(() => {
 describe("header, tabs and chrome", () => {
   it("shows the dashboard title, the two export doors and one filter button", async () => {
     await renderLoaded();
-    expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy();
+    expect(screen.getByText("© YARA · گزارش درمان")).toBeTruthy();
     expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
     const funnel = screen.getByLabelText("فیلتر گزارش");
     expect(funnel).toBeTruthy();
+    // R-02: icon-only — the word «فیلتر» is not rendered as visible text.
+    expect(screen.queryByText("فیلتر")).toBeNull();
     // The funnel is an inline toolbar pill next to the mode switch — it must
     // never float over the content again.
     expect(StyleSheet.flatten(funnel.props.style)).not.toHaveProperty("position", "absolute");
@@ -204,7 +207,7 @@ describe("header, tabs and chrome", () => {
 
   it("offers no way out when the dashboard is a root of the app", async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("© YARA · گزارش درمان")).toBeTruthy());
     expect(screen.queryByLabelText("بازگشت")).toBeNull();
   });
 
@@ -213,7 +216,7 @@ describe("header, tabs and chrome", () => {
     mockParentIndex.current = 1;
     try {
       renderScreen();
-      await waitFor(() => expect(screen.getByText("گزارش پیشرفت و سلامت")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("© YARA · گزارش درمان")).toBeTruthy());
       fireEvent.press(screen.getByLabelText("بازگشت"));
       expect(mockParentGoBack).toHaveBeenCalledTimes(1);
     } finally {
@@ -313,7 +316,7 @@ describe("header, tabs and chrome", () => {
 
   it("follows the appearance of the app (light and dark) without changing any number", async () => {
     const light = await renderLoaded();
-    expect(screen.getByText("گزارش پیشرفت و سلامت").props.style).toBeDefined();
+    expect(screen.getByText("© YARA · گزارش درمان").props.style).toBeDefined();
     light.unmount();
 
     await renderLoaded(aggregateResponse(), { theme: darkTheme });
@@ -446,7 +449,7 @@ describe("charts mode", () => {
     // With every card hidden, the dashboard still offers the customize door
     // so hiding is never a dead end.
     expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy();
-    fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
+    fireEvent.press(screen.getByTestId("progress-customize-button"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 
@@ -496,7 +499,7 @@ describe("charts mode", () => {
           },
         },
       }),
-      { until: /مصرف کردم/ },
+      { until: /متفورمین/ },
     );
 
     // Sections for every category with recorded data, labelled once each.
@@ -580,7 +583,7 @@ describe("loading, error and offline", () => {
     mockAggregate.mockResolvedValue(aggregateResponse());
     mockPersons.mockRejectedValue(new Error("دریافت لیست افراد ناموفق بود."));
     renderScreen();
-    fireEvent.press(await screen.findByLabelText("انتخاب پرونده سلامت: حسین (من)"));
+    fireEvent.press(await screen.findByLabelText("انتخاب پرونده سلامت: پروندهٔ سلامت"));
     // The picker keeps the list open with a retry, rather than falling back to
     // an empty "no one is available" lie.
     await waitFor(() => expect(screen.getByText("دریافت لیست افراد ناموفق بود.")).toBeTruthy());
@@ -615,9 +618,11 @@ describe("export entry points", () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.OnlineView);
   });
 
-  it("opens customize from the bottom of the dashboard", async () => {
+  it("R-02: opens customize from the filter area below the tab row (no bottom button)", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
+    // Icon-only button in the filter area; no visible bottom button text.
+    expect(screen.queryByText("شخصی‌سازی نمایش کارت‌ها")).toBeNull();
+    fireEvent.press(screen.getByTestId("progress-customize-button"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 });
@@ -754,11 +759,15 @@ describe("report list requirements", () => {
           },
         },
       }),
-      { until: /مصرف کردم/ },
+      { until: /متفورمین/ },
     );
 
-    expect(screen.getByText("آخرین ثبت: یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
-    expect(screen.getByText("مصرف کردم")).toBeTruthy();
+    // R-05: single taken day shows just that day's date above the circle —
+    // no «آخرین ثبت:» prefix and no «مصرف کردم» label.
+    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.queryByText(/آخرین ثبت/)).toBeNull();
+    expect(screen.queryByText("مصرف کردم")).toBeNull();
+    expect(screen.queryByText("مصرف نکردم")).toBeNull();
     expect(screen.getByText("متفورمین")).toBeTruthy();
     // «لوزارتان» has no recorded action → no card at all.
     expect(screen.queryByText("لوزارتان")).toBeNull();
@@ -809,5 +818,75 @@ describe("report list requirements", () => {
     expect(screen.getByText("۱۰:۳۰")).toBeTruthy();
     expect(screen.getByLabelText("وضعیت: انجام شد")).toBeTruthy();
     expect(screen.getByText("۵ دقیقه")).toBeTruthy();
+  });
+});
+
+describe("FEAT-002 R-03 device-local recipients", () => {
+  const LOCAL_ID = "care-recipient-1700000000000";
+
+  beforeEach(() => {
+    useLocalCareRecipientsStore.setState({
+      recipients: [
+        {
+          id: LOCAL_ID,
+          name: "مادربزرگ",
+          subtitle: "فرد تحت مراقبت",
+          avatarPersona: "woman",
+          avatarColor: "mint",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      hydrated: true,
+    });
+  });
+
+  afterEach(() => {
+    useLocalCareRecipientsStore.setState({ recipients: [], hydrated: true });
+    useProgressStore.setState({ patientId: null });
+  });
+
+  it("recipient row is transparent (no white pill, no border)", async () => {
+    await renderLoaded();
+    const selector = screen.getByLabelText("انتخاب پرونده سلامت: سارا محمدی (من)");
+    const rawStyle = selector.props.style as
+      | ((state: { pressed: boolean }) => unknown)
+      | unknown;
+    const flat = StyleSheet.flatten(
+      (typeof rawStyle === "function"
+        ? (rawStyle as (state: { pressed: boolean }) => unknown)({ pressed: false })
+        : rawStyle) as never,
+    ) as Record<string, unknown>;
+    expect(flat.backgroundColor).toBe("transparent");
+    expect(flat.borderWidth).toBeUndefined();
+  });
+
+  it("lists the device-local person in the recipient sheet and selects them", async () => {
+    await renderLoaded();
+
+    fireEvent.press(screen.getByLabelText("انتخاب پرونده سلامت: سارا محمدی (من)"));
+    expect(screen.getByText("مادربزرگ")).toBeTruthy();
+    expect(screen.getByText("ثبت‌شده روی این دستگاه")).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("انتخاب مادربزرگ"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("انتخاب پرونده سلامت: مادربزرگ")).toBeTruthy(),
+    );
+  });
+
+  it("a local person's report is honestly empty and their id is never sent to the server", async () => {
+    useProgressStore.setState({ patientId: LOCAL_ID, mode: "charts" });
+    mockAggregate.mockResolvedValue(aggregateResponse());
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("انتخاب پرونده سلامت: مادربزرگ")).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy(),
+    );
+    for (const call of mockAggregate.mock.calls) {
+      const query = call[0] as { patient_id?: string };
+      expect(query.patient_id).not.toBe(LOCAL_ID);
+    }
   });
 });

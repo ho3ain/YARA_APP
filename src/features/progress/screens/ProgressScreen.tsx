@@ -1,14 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Toast from "react-native-toast-message";
 
 import { formatLocalDateKey } from "@/src/shared/calendar/localDate";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
-import { Button } from "@/src/components/ui/Button";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { StaleIndicator } from "@/src/components/feedback/StaleIndicator";
 import { ErrorState } from "@/src/components/feedback/ErrorState";
@@ -69,6 +68,10 @@ import {
   ActivityPerformanceCard,
 } from "../components/ActivityPerformanceCard";
 import { useProgressStore } from "../state/progressStore";
+import {
+  isLocalCareRecipientId,
+  useLocalCareRecipientsStore,
+} from "@/src/features/treatment/state/localCareRecipientsStore";
 
 type Nav = NativeStackNavigationProp<ProgressStackParamList, "Progress.Home">;
 
@@ -102,17 +105,38 @@ export function ProgressScreen() {
     patientId,
   );
 
+  // FEAT-002 R-03: people created locally on this device (wizard drafts with
+  // no server profile) join the recipient list next to the server-linked
+  // people. A local person has no server records: no dashboard/medication
+  // read is ever issued for their device-only id — the report simply shows
+  // its honest empty states under their name.
+  const localRecipients = useLocalCareRecipientsStore((s) => s.recipients);
+  const hydrateLocalRecipients = useLocalCareRecipientsStore((s) => s.hydrate);
+  React.useEffect(() => {
+    void hydrateLocalRecipients();
+  }, [hydrateLocalRecipients]);
+  const localPerson = isLocalCareRecipientId(patientId)
+    ? (localRecipients.find((r) => r.id === patientId) ?? null)
+    : null;
+  const isLocalSubject = Boolean(localPerson);
+
   const dashboard = useProgressDashboard({
     patientId: resolvedPatientId,
     tab,
-    enabled: Boolean(person),
+    enabled: Boolean(person) && !isLocalSubject,
   });
 
   const { data: patientMedications = [], isLoading: isLoadingMedications } =
-    usePatientMedications(resolvedPatientId ?? undefined);
+    usePatientMedications(resolvedPatientId ?? undefined, {
+      enabled: !isLocalSubject,
+    });
 
   // Live Today's occurrences for instant reactive adherence updates
-  const todayRemindersQuery = useTodayReminders(resolvedPatientId ?? undefined);
+  const todayRemindersQuery = useTodayReminders(
+    resolvedPatientId ?? undefined,
+    undefined,
+    { enabled: !isLocalSubject },
+  );
   const todayReminders = todayRemindersQuery.data ?? [];
 
   const patchSection = usePatchProgressSection(resolvedPatientId);
@@ -148,6 +172,8 @@ export function ProgressScreen() {
     (next: "list" | "charts") => {
       if (next === mode) return;
       setMode(next);
+      // A device-local subject has no server layout to save to (R-03).
+      if (isLocalSubject) return;
       saveMode.mutate(next, {
         onError: (error) => {
           setMode(mode);
@@ -159,7 +185,7 @@ export function ProgressScreen() {
         },
       });
     },
-    [mode, saveMode, setMode],
+    [isLocalSubject, mode, saveMode, setMode],
   );
 
   const handleHideCard = useCallback(
@@ -293,7 +319,6 @@ export function ProgressScreen() {
       days?: DayStatusPoint[];
       lastEntryDate?: string;
       lastEntryStatus?: "taken" | "missed";
-      lastEntryLabel?: string;
     };
     return patientMedications.flatMap((pm): MedicationCardItem[] => {
       const name = pm.custom_name || pm.medication?.name || "داروی فعال";
@@ -320,9 +345,10 @@ export function ProgressScreen() {
             ...base,
             displayMode: "past_entries" as const,
             days: undefined,
-            lastEntryDate: `آخرین ثبت: ${heading.relative ?? heading.fullLabel}`,
+            // FEAT-002 R-05: above the circle, a single taken day shows
+            // that day's own date — just the date, nothing else.
+            lastEntryDate: heading.fullLabel,
             lastEntryStatus: (taken ? "taken" : "missed") as "taken" | "missed",
-            lastEntryLabel: taken ? "مصرف کردم" : "مصرف نکردم",
           },
         ];
       }
@@ -468,7 +494,11 @@ export function ProgressScreen() {
       );
     }
 
-    let hiddenNoteShown = false;
+    // The hidden-cards note belongs to the first chart grid only.
+    const firstChartCategory = renderedCategories.find(
+      (category) =>
+        category !== "medications" && (cardsByTab[category]?.length ?? 0) > 0,
+    );
     return (
       <ScrollView
         style={styles.flex}
@@ -480,8 +510,8 @@ export function ProgressScreen() {
           // Medication adherence analytics stay hidden by product decision;
           // the per-drug 7-day strip is that category's trend view.
           const showCharts = category !== "medications" && categoryCards.length > 0;
-          const gridHiddenCount = showCharts && !hiddenNoteShown ? hiddenCount : 0;
-          if (showCharts) hiddenNoteShown = true;
+          const gridHiddenCount =
+            showCharts && category === firstChartCategory ? hiddenCount : 0;
           return (
             <View key={category} style={styles.chartSection}>
               {renderedCategories.length > 1 ? (
@@ -502,7 +532,6 @@ export function ProgressScreen() {
                       days={item.days}
                       lastEntryDate={item.lastEntryDate}
                       lastEntryStatus={item.lastEntryStatus}
-                      lastEntryLabel={item.lastEntryLabel}
                       onPress={() => handleOpenMedicationDetail(item)}
                     />
                   ))
@@ -605,14 +634,6 @@ export function ProgressScreen() {
             },
           ]}
         >
-          <Button
-            title="شخصی‌سازی نمایش کارت‌ها"
-            variant="outline"
-            size="md"
-            leftIcon="SlidersHorizontal"
-            fullWidth
-            onPress={() => navigation.navigate(Routes.Progress.Customize)}
-          />
           <AppText
             variant="captionSm"
             color="tertiary"
@@ -627,6 +648,7 @@ export function ProgressScreen() {
       {/* Standardized Transparent Header */}
       <ProgressScreenHeader
         person={person}
+        personDisplayName={localPerson?.name}
         range={dashboard.data?.range}
         onOpenPersons={() => setPickerOpen(true)}
         onExport={() => setExportSheetOpen(true)}
@@ -634,7 +656,7 @@ export function ProgressScreen() {
         onBack={canReturnToCaller ? handleBack : undefined}
       />
 
-      {/* Toolbar: Charts/List segmented tabs + inline category filter pill */}
+      {/* Tab row: Charts/List segmented tabs (full width) */}
       <View
         style={[
           styles.toolbar,
@@ -650,11 +672,44 @@ export function ProgressScreen() {
           saving={saveMode.isPending}
           chrome={false}
         />
+      </View>
+
+      {/* Filter area below the tabs (FEAT-002 R-02): icon-only filter +
+          the customize-cards action formerly pinned to the page bottom. */}
+      <View
+        style={[
+          styles.filterArea,
+          {
+            backgroundColor: theme.colors.background.surface,
+            borderColor: theme.colors.border.secondary,
+          },
+        ]}
+      >
         <ProgressFilterButton
           selected={selectedFilters}
           permitted={permittedTabs}
           onToggle={toggleFilter}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="شخصی‌سازی نمایش کارت‌ها"
+          testID="progress-customize-button"
+          onPress={() => navigation.navigate(Routes.Progress.Customize)}
+          style={({ pressed }) => [
+            styles.customizeButton,
+            {
+              borderColor: theme.colors.border.secondary,
+              backgroundColor: theme.colors.background.surface,
+            },
+            pressed && styles.customizePressed,
+          ]}
+        >
+          <AppIcon
+            name="SlidersHorizontal"
+            size={theme.icons.sm}
+            color={theme.colors.action.primary}
+          />
+        </Pressable>
       </View>
 
       {dashboard.isFetching && !dashboard.isLoading ? <StaleIndicator /> : null}
@@ -680,11 +735,25 @@ export function ProgressScreen() {
       <PersonPicker
         visible={pickerOpen}
         persons={
-          persons.data?.map((p) => ({
-            id: p.patient_id,
-            name: p.is_self ? `${p.display_name} (من)` : p.display_name,
-            subtitle: p.is_self ? "پرونده سلامت شما" : "زیرپوشش",
-          })) ?? null
+          persons.data || localRecipients.length
+            ? [
+                ...(persons.data?.map((p) => ({
+                  id: p.patient_id,
+                  name: p.is_self ? `${p.display_name} (من)` : p.display_name,
+                  subtitle: p.is_self ? "پرونده سلامت شما" : "زیرپوشش",
+                })) ?? []),
+                ...localRecipients
+                  .filter(
+                    (r) =>
+                      !persons.data?.some((p) => p.patient_id === r.id),
+                  )
+                  .map((r) => ({
+                    id: r.id,
+                    name: r.name,
+                    subtitle: "ثبت‌شده روی این دستگاه",
+                  })),
+              ]
+            : null
         }
         selectedId={resolvedPatientId}
         isLoading={persons.isPending}
@@ -743,6 +812,25 @@ const createStyles = (theme: AppTheme) =>
       gap: theme.spacing.sm,
       paddingHorizontal: theme.spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    filterArea: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    customizeButton: {
+      width: theme.accessibility.touchTarget,
+      height: theme.accessibility.touchTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: theme.radius.pill,
+      borderWidth: 1,
+    },
+    customizePressed: {
+      opacity: theme.motion.pressed.opacity,
     },
     chartSection: {
       gap: theme.spacing.md,

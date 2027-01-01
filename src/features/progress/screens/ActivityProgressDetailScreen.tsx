@@ -9,6 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 import { MedicationSelectionHeader } from "@/src/features/treatment/components/MedicationSelectionHeader";
+import { progressApi } from "@/src/lib/api/endpoints/progress";
 import { Screen } from "@/src/components/layout/Screen";
 import { AppIcon } from "@/src/components/ui/AppIcon";
 import { AppText } from "@/src/components/ui/AppText";
@@ -33,7 +34,7 @@ interface ActivityLogGroup {
     dateLabel: string;
     durationLabel: string;
     timeLabel: string;
-    status: "COMPLETED" | "PARTIAL" | "SKIPPED";
+    status: string;
   }>;
 }
 
@@ -43,18 +44,38 @@ export function ActivityProgressDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
 
-  const { title } = route.params;
+  const { patientId, title } = route.params;
 
-  // Query 100% real activity timeline records
+  // FEAT-002 R-06: every recorded date for this activity, from the same
+  // server aggregate the dashboard cards are built from (this screen used
+  // to query a permanent empty list).
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ["activity-logs-detail", title],
+    queryKey: ["activity-logs-detail", patientId ?? "self", title],
     queryFn: async () => {
-      return [] as Array<{
-        id: string;
-        recordedAt: string;
-        durationMinutes: number;
-        status: string;
-      }>;
+      const aggregate = await progressApi.aggregate({
+        patient_id: patientId,
+        tab: "activities",
+        range: "last_12_months",
+        limit: 200,
+      });
+      const days = aggregate.tabs?.activities?.days ?? [];
+      return days.flatMap((day) =>
+        day.events
+          .filter((event) => event.title.trim() === title.trim())
+          .map((event) => ({
+            id: event.id,
+            recordedAt: event.at,
+            durationLabel:
+              event.primary_value ||
+              event.fields
+                .map((field) => `${field.value} ${field.label}`.trim())
+                .filter(Boolean)
+                .join(" · ") ||
+              event.status?.label ||
+              "",
+            status: event.status?.code ?? "",
+          })),
+      );
     },
     staleTime: 30_000,
   });
@@ -110,7 +131,7 @@ export function ActivityProgressDetailScreen() {
               {/* Month Activity Logs */}
               <View style={styles.itemsList}>
                 {group.items.map((item) => (
-                  <Card key={item.id} style={styles.entryCard}>
+                  <Card key={item.id} style={styles.entryCard} testID={`progress-detail-${item.id}`}>
                     <View style={styles.entryRow}>
                       {/* Right Side in RTL: Day & Date + Duration */}
                       <View style={styles.entryRight}>
@@ -148,20 +169,25 @@ function groupActivityItems(
   items: Array<{
     id: string;
     recordedAt: string;
-    durationMinutes: number;
+    durationLabel: string;
     status: string;
   }>,
 ): ActivityLogGroup[] {
   const groupsMap = new Map<string, ActivityLogGroup>();
 
-  for (const item of items) {
+  // FEAT-002 R-06: newest first.
+  const newestFirst = [...items].sort(
+    (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime(),
+  );
+
+  for (const item of newestFirst) {
     const d = new Date(item.recordedAt);
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
     const monthTitle = formatPersianMonthYear(d);
     const dateLabel = formatPersianFullDate(d);
     const timeLabel = formatPersianTime(d);
-    const durationLabel = `${item.durationMinutes} دقیقه`;
+    const durationLabel = item.durationLabel;
 
     const entry = {
       id: item.id,
@@ -182,7 +208,9 @@ function groupActivityItems(
     }
   }
 
-  return [...groupsMap.values()];
+  return [...groupsMap.values()].sort((a, b) =>
+    a.monthKey < b.monthKey ? 1 : a.monthKey > b.monthKey ? -1 : 0,
+  );
 }
 
 function formatPersianMonthYear(d: Date): string {

@@ -26,10 +26,11 @@ type Props = {
 };
 
 /**
- * Inline filter pill sitting in the toolbar next to the mode switch,
- * opening a multi-select filter sheet. The sheet has a centered title, no
- * close (X) button and no subtitle; rows are borderless and carry no count
- * badges. The pill is tinted while a subset of categories is selected.
+ * Icon-only filter button in the filter area below the tab row (FEAT-002
+ * R-02: no visible «فیلتر» label), opening a multi-select filter sheet. The
+ * sheet has a centered title, no close (X) button and no subtitle; rows are
+ * borderless and carry no count badges. The button is tinted while a subset
+ * of categories is selected.
  */
 export function ProgressFilterButton({
   selected,
@@ -67,13 +68,6 @@ export function ProgressFilterButton({
           size={theme.icons.sm}
           color={theme.colors.action.primary}
         />
-        <AppText
-          variant="labelMd"
-          weight="bold"
-          style={{ color: theme.colors.action.primary }}
-        >
-          فیلتر
-        </AppText>
       </Pressable>
 
       <Sheet

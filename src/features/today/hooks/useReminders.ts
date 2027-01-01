@@ -330,7 +330,11 @@ async function applyLocalOccurrenceUndo(id: string): Promise<void> {
   }
 }
 
-export function useTodayReminders(patientId?: string, date?: string) {
+export function useTodayReminders(
+  patientId?: string,
+  date?: string,
+  options?: { enabled?: boolean },
+) {
   const localRecords = useVisibleLocalMedicationRecords(patientId);
   const hasPatientContext = useRequestedPatientContext(patientId);
   const treatmentPlans = useTreatmentPlanStore((s) => s.plans);
@@ -385,7 +389,7 @@ export function useTodayReminders(patientId?: string, date?: string) {
       }
       return data;
     },
-    enabled: hasPatientContext,
+    enabled: hasPatientContext && (options?.enabled ?? true),
     staleTime: 30_000,
   });
 

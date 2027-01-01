@@ -68,6 +68,17 @@ describe("PersonPicker", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("R-03: centered title, no close button, no default subtitle", () => {
+    render(
+      <PersonPicker visible onClose={jest.fn()} persons={persons} onSelect={jest.fn()} />,
+    );
+    expect(screen.queryByTestId("sheet-close")).toBeNull();
+    expect(
+      screen.queryByText("داده‌های سلامت همین فرد در همهٔ تب‌ها نمایش داده می‌شود."),
+    ).toBeNull();
+    expect(screen.getByText("انتخاب فرد")).toBeTruthy();
+  });
+
   it("shows the empty state", () => {
     const { getByText } = render(
       <PersonPicker visible onClose={jest.fn()} persons={[]} onSelect={jest.fn()} />,

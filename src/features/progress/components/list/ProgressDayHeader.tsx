@@ -45,6 +45,7 @@ export function ProgressDayHeader({ dayKey }: Props) {
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
     container: {
+      direction: "rtl",
       flexDirection: "row-reverse",
       alignItems: "center",
       marginTop: theme.spacing.md,

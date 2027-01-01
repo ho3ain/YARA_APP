@@ -16,7 +16,7 @@ import { toLatinDigits, toPersianDigits } from "@/src/utils/digits";
 export interface MeasurementCardData {
   id: string;
   title: string;
-  timeframe: string;
+  timeframe?: string;
   values: Array<{ label: string }>;
   dateLabel: string;
   unitCode?: string;
@@ -28,7 +28,7 @@ export interface MeasurementCardData {
 export interface ActivityCardData {
   id: string;
   title: string;
-  timeframe: string;
+  timeframe?: string;
   mainValue: string;
   subCaption?: string;
   isSyncedWithHealthApp?: boolean;
@@ -107,7 +107,6 @@ export function buildMeasurementCards(
       return {
         id: latest.event.id,
         title,
-        timeframe: "آخرین ثبت",
         values: values.length ? values : [{ label: title }],
         dateLabel:
           formatJalaliDayFa(latest.dayKey) ?? latest.dayKey,
@@ -133,7 +132,6 @@ export function buildActivityCards(
       return {
         id: latest.event.id,
         title,
-        timeframe: "آخرین ثبت",
         mainValue:
           latest.event.fields[0]?.value ||
           latest.event.status?.label ||

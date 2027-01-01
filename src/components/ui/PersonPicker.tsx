@@ -63,7 +63,9 @@ export function PersonPicker({
   errorMessage,
   onRetry,
   title = "انتخاب فرد",
-  description = "داده‌های سلامت همین فرد در همهٔ تب‌ها نمایش داده می‌شود.",
+  // FEAT-002 R-03: no subtitle under the recipient-sheet title by default;
+  // a caller may still pass one explicitly when its flow needs it.
+  description,
   loadingMessage = "در حال دریافت افراد…",
   emptyTitle = "فردی در دسترس نیست",
   emptyMessage = "حساب شما به پروندهٔ سلامت فعالی متصل نیست.",
@@ -75,7 +77,14 @@ export function PersonPicker({
   const list = persons ?? [];
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={title} description={description}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      description={description}
+      titleAlign="center"
+      showCloseButton={false}
+    >
       <View style={styles.body}>
         {isLoading ? (
           <LoadingState message={loadingMessage} />
@@ -114,9 +123,11 @@ export function PersonPicker({
                   )}
 
                   <View style={styles.rowText}>
-                    <AppText variant="bodyMd">{item.name}</AppText>
+                    <AppText variant="bodyMd" align="right">
+                      {item.name}
+                    </AppText>
                     {item.subtitle ? (
-                      <AppText variant="captionMd" color="tertiary">
+                      <AppText variant="captionMd" color="tertiary" align="right">
                         {item.subtitle}
                       </AppText>
                     ) : null}
@@ -151,6 +162,7 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexGrow: 0,
     },
     row: {
+      direction: "rtl",
       flexDirection: "row-reverse",
       alignItems: "center",
       gap: theme.spacing.md,
@@ -175,5 +187,5 @@ const makeStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    rowText: { flex: 1, gap: theme.spacing.xxs },
+    rowText: { flex: 1, gap: theme.spacing.xxs, textAlign: "right" },
   });
