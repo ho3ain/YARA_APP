@@ -357,6 +357,17 @@ describe("the page itself", () => {
     expect(screen.getByText("تنظیمات")).toBeTruthy();
   });
 
+  it("restores the «همراهان من» strip with its add shortcut and account-management link", async () => {
+    await renderReady();
+
+    expect(screen.getByTestId("profile-caregivers-section")).toBeTruthy();
+    expect(screen.getByText("همراهان من")).toBeTruthy();
+    expect(screen.getByTestId("profile-add-caregiver-btn")).toBeTruthy();
+    expect(screen.getByText("مدیریت حساب‌ها")).toBeTruthy();
+    expect(screen.getByText("نوبت‌های من")).toBeTruthy();
+    expect(screen.getByText("پرونده سلامت من")).toBeTruthy();
+  });
+
   it("sends «همراهان درمان» to the care network that already exists", async () => {
     await renderReady();
 

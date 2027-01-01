@@ -10,6 +10,11 @@ type Props = {
   mode: ProgressViewMode;
   onChange: (mode: ProgressViewMode) => void;
   saving?: boolean;
+  /**
+   * `false` drops the surface/border chrome when the switch is embedded in
+   * a toolbar that owns the background (the owning row draws the divider).
+   */
+  chrome?: boolean;
 };
 
 const TABS: { value: ProgressViewMode; label: string }[] = [
@@ -20,12 +25,12 @@ const TABS: { value: ProgressViewMode; label: string }[] = [
 /**
  * Top Segmented Tab Header: Charts vs List matching Yara Design System & RTL
  */
-export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
+export function ProgressModeSwitch({ mode, onChange, saving, chrome = true }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   return (
-    <View style={styles.container} accessibilityRole="tablist">
+    <View style={chrome ? styles.container : styles.bareContainer} accessibilityRole="tablist">
       <View style={styles.tabsRow}>
         {TABS.map((tab) => {
           const selected = tab.value === mode;
@@ -55,6 +60,9 @@ export function ProgressModeSwitch({ mode, onChange, saving }: Props) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    bareContainer: {
+      flex: 1,
+    },
     container: {
       backgroundColor: theme.colors.background.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,

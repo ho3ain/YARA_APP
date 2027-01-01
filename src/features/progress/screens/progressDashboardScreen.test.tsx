@@ -189,9 +189,9 @@ describe("header, tabs and chrome", () => {
     expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
     const funnel = screen.getByLabelText("فیلتر گزارش");
     expect(funnel).toBeTruthy();
-    expect(StyleSheet.flatten(funnel.props.style)).toEqual(
-      expect.objectContaining({ position: "absolute", left: expect.any(Number) }),
-    );
+    // The funnel is an inline toolbar pill next to the mode switch — it must
+    // never float over the content again.
+    expect(StyleSheet.flatten(funnel.props.style)).not.toHaveProperty("position", "absolute");
     // The four old category tabs are gone; only the two mode tabs remain.
     const roles = screen.UNSAFE_queryAllByProps({ accessibilityRole: "tab" });
     const labels = new Set(
@@ -448,6 +448,65 @@ describe("charts mode", () => {
     expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy();
     fireEvent.press(screen.getByText("شخصی‌سازی نمایش کارت‌ها"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
+  });
+
+  it("charts mode with «همه ثبت‌ها» shows one trend section per category with data and no box for empty ones", async () => {
+    useProgressStore.setState({ filters: ["all"], tab: "all", mode: "charts" });
+    mockPatientMedications.current = [
+      {
+        patient_medication_id: "pm-1",
+        custom_name: "متفورمین",
+        medication: { name: "متفورمین", dosage_form: "قرص" },
+        appearance_icon: null,
+        appearance_color: null,
+      },
+    ];
+    const base = aggregateResponse();
+    await renderLoaded(
+      aggregateResponse({
+        ...base,
+        view: { ...base.view, view_mode: "charts", section_settings: {} },
+        tabs: {
+          ...base.tabs,
+          medications: {
+            event_count: 1,
+            charts: [],
+            days: [
+              {
+                day_key: "2026-05-10",
+                event_count: 1,
+                events: [
+                  {
+                    id: "rec-once",
+                    tab: "medications",
+                    kind: "medication_dose",
+                    title: "متفورمین",
+                    at: "2026-05-10T05:37:00.000Z",
+                    day_key: "2026-05-10",
+                    time: "09:07",
+                    recorded_time: "09:07",
+                    patient_medication_id: "pm-1",
+                    primary_value: "2 قرص",
+                    status: { code: "taken", label: "مصرف شد", tone: "positive" },
+                    fields: [],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+      { until: /مصرف کردم/ },
+    );
+
+    // Sections for every category with recorded data, labelled once each.
+    expect(screen.getByText("داروها")).toBeTruthy();
+    expect(screen.getByText("اندازه‌گیری‌ها")).toBeTruthy();
+    expect(screen.getByText("علائم و حال")).toBeTruthy();
+    // Activities recorded nothing (its only backend chart is empty): no
+    // section header, and no empty-state box either.
+    expect(screen.queryByText("فعالیت‌ها")).toBeNull();
+    expect(screen.queryByText("هنوز فعالیتی ثبت نشده است")).toBeNull();
   });
 
   it("shows the summary instead of an empty frame for a metric that has no chart", async () => {

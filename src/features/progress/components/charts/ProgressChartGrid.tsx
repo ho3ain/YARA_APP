@@ -31,6 +31,11 @@ type Props = {
   ) => void;
   /** Granted (share-code) views must not offer layout edits. */
   readOnly?: boolean;
+  /**
+   * Render without the grid's own ScrollView (plain stacked cards), for
+   * screens that own a single outer scroll container with several sections.
+   */
+  bare?: boolean;
   openMenuSection: string | null;
   setOpenMenuSection: (sectionId: string | null) => void;
   onRetry: () => void;
@@ -53,6 +58,7 @@ export function ProgressChartGrid({
   onRequestHide,
   onRequestRangeChange,
   readOnly,
+  bare = false,
   openMenuSection,
   setOpenMenuSection,
   onRetry,
@@ -78,12 +84,8 @@ export function ProgressChartGrid({
     );
   }
 
-  return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
+  const inner = (
+    <>
       {hiddenCount ? (
         <View style={[styles.hiddenNote, { backgroundColor: theme.colors.background.secondary }]}>
           <AppText variant="captionMd" color="secondary" style={{ flex: 1 }}>
@@ -119,12 +121,28 @@ export function ProgressChartGrid({
           onMenuClosed={() => setOpenMenuSection(null)}
         />
       ))}
+    </>
+  );
+
+  if (bare) {
+    return <View style={styles.bareContent}>{inner}</View>;
+  }
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {inner}
     </ScrollView>
   );
 }
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    bareContent: {
+      gap: theme.spacing.md,
+    },
     content: {
       padding: theme.spacing.md,
       paddingBottom: theme.spacing["6xl"],

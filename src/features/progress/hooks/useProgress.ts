@@ -120,6 +120,8 @@ export type ProgressDashboardResult = {
   error: unknown;
   /** Cards of the active tab, each bound to its own persisted window. */
   cards: ProgressCardState[];
+  /** Cards grouped by category (all four when the active tab is «all»). */
+  cardsByTab: Partial<Record<ProgressTab, ProgressCardState[]>>;
   /** `event_count` is the truth; `events` may be clipped by `limit`. */
   totalEvents: number;
   refetch: () => Promise<unknown>;
@@ -129,6 +131,19 @@ type WindowOverride = { range: ProgressTimeRange; from?: string; to?: string };
 
 function windowKey(entry: WindowOverride): string {
   return `${entry.range}|${entry.from ?? ""}|${entry.to ?? ""}`;
+}
+
+/**
+ * A chart the backend computed over zero records carries `empty: true` with
+ * no summary value, values or series points. Such a card must never render a
+ * box — the Progress screen hides categories whose charts are all empty.
+ * Summary-only charts (`empty` with a real summary/value) still count.
+ */
+function chartHasData(chart: ProgressChart): boolean {
+  if (!chart.empty) return true;
+  if (chart.summary?.value != null) return true;
+  if ((chart.values?.length ?? 0) > 0) return true;
+  return (chart.series ?? []).some((series) => (series.points?.length ?? 0) > 0);
 }
 
 function rangesOfInterest(
@@ -313,6 +328,28 @@ export function useProgressDashboard(input: {
     });
   }, [base.data, extras, extraRanges, isAll, merged.charts, tab]);
 
+  const cardsByTab = useMemo(() => {
+    const grouped: Partial<Record<ProgressTab, ProgressCardState[]>> = {};
+    if (!base.data) return grouped;
+    if (!isAll && queryTab) {
+      grouped[queryTab] = cards.filter((card) => chartHasData(card.chart));
+      return grouped;
+    }
+    const screen = base.data.range.range as ProgressTimeRange;
+    for (const tabId of PROGRESS_TAB_ORDER) {
+      grouped[tabId] = (base.data.tabs?.[tabId]?.charts ?? [])
+        .filter(chartHasData)
+        .map((chart) => ({
+          chart,
+          sectionId: chart.section_id,
+          range: screen,
+          pending: false,
+          failed: false,
+        }));
+    }
+    return grouped;
+  }, [base.data, cards, isAll, queryTab]);
+
   const refetch = useCallback(async () => {
     const results = await Promise.all([
       base.refetch(),
@@ -324,6 +361,7 @@ export function useProgressDashboard(input: {
 
   return {
     data: base.data,
+    cardsByTab,
     // `isPending` also describes an intentionally disabled query. The
     // public dashboard field means "a first load is actually in flight";
     // using React Query's derived flag prevents an absent subject from

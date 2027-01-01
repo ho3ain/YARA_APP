@@ -31,6 +31,12 @@ import {
   measurementCategoryIcon,
 } from "@/src/features/treatment/utils/catalogSearchPresentation";
 import { isInjectableMedication } from "../types/injectionSite.types";
+import {
+  localMedicationPresentationOfRecord,
+  resolveOccurrenceAppearance,
+  resolveOccurrenceDosageForm,
+  resolveOccurrenceTitle,
+} from "../medicationPresentation";
 
 /**
  * Truthful sync-state for one row, derived from the offline queue by the
@@ -137,74 +143,17 @@ export function ReminderTimelineItem({
   const isActivity = item.reminder?.entity_type === "activity_plan";
   const isSymptom = item.reminder?.entity_type === "symptom_plan";
 
-  const getMedicationTitle = (): string => {
-    const candidates = [
-      item.reminder?.schedule_config?.metadata?.measurement_name,
-      item.reminder?.schedule_config?.metadata?.activity_name,
-      item.reminder?.schedule_config?.metadata?.symptom_name,
-      item.reminder?.metadata?.measurement_name,
-      item.reminder?.metadata?.activity_name,
-      item.reminder?.metadata?.symptom_name,
-      item.reminder?.schedule_config?.metadata?.displayName,
-      item.reminder?.metadata?.displayName,
-      localRecord?.medicationName,
-      localRecord?.draft?.medication?.medicationName,
-      localRecord?.submission?.patientMedication?.custom_name,
-      item.reminder?.entity?.custom_name,
-      item.reminder?.entity?.medication?.name,
-      item.reminder?.entity?.name,
-      item.reminder?.entity?.patient_medication?.custom_name,
-      item.reminder?.entity?.patient_medication?.medication?.name,
-      item.reminder?.patient_medication?.custom_name,
-      item.reminder?.patient_medication?.medication?.name,
-      item.reminder?.metadata?.medication_name,
-      item.reminder?.metadata?.custom_name,
-      item.reminder?.metadata?.title,
-      item.reminder?.schedule_config?.metadata?.medication_name,
-      item.reminder?.schedule_config?.metadata?.custom_name,
-      item.reminder?.schedule_config?.metadata?.title,
-      item.reminder?.medication?.name,
-      item.reminder?.medication_name,
-      item.reminder?.custom_name,
-      item.reminder?.title,
-      (item.reminder?.entity as { name?: string } | undefined)?.name,
-      (item as { title?: string }).title,
-    ];
-
-    for (const c of candidates) {
-      if (typeof c === "string" && c.trim().length > 0) {
-        return c.trim();
-      }
-    }
-    if (isMeasurement) return "اندازه‌گیری سلامت";
-    if (isActivity) return "فعالیت ورزشی";
-    if (isSymptom) return "بررسی علائم";
-    return "داروی نامشخص";
-  };
-
-  const title = getMedicationTitle();
-
-  const appearanceIcon =
-    management?.appearanceIcon ||
-    localRecord?.submission?.patientMedication?.appearance_icon ||
-    (item.reminder?.metadata?.appearance_icon as string | undefined) ||
-    item.reminder?.entity?.appearance_icon ||
-    item.reminder?.patient_medication?.appearance_icon ||
-    item.reminder?.entity?.patient_medication?.appearance_icon ||
-    item.reminder?.schedule_config?.metadata?.appearance_icon;
-
-  const appearanceColor =
-    management?.appearanceColor ||
-    localRecord?.submission?.patientMedication?.appearance_color ||
-    (item.reminder?.metadata?.appearance_color as string | undefined) ||
-    item.reminder?.entity?.appearance_color ||
-    item.reminder?.patient_medication?.appearance_color ||
-    item.reminder?.entity?.patient_medication?.appearance_color ||
-    item.reminder?.schedule_config?.metadata?.appearance_color;
-
+  // Title + appearance come from the shared Today resolver so pending
+  // rows, completed rows and unresolved rows all show the medication the
+  // user actually registered (local record first, server hydration next).
+  const localPresentation = localRecord
+    ? localMedicationPresentationOfRecord(localRecord)
+    : undefined;
+  const title = resolveOccurrenceTitle(item, localPresentation);
+  const { icon: appearanceIcon, color: appearanceColor } =
+    resolveOccurrenceAppearance(item, localPresentation);
   const dosageForm =
-    item.reminder?.entity?.medication?.dosage_form ||
-    (item.reminder?.metadata?.dosage_form as string | undefined) ||
+    resolveOccurrenceDosageForm(item) ||
     localRecord?.draft?.medication?.dosageForm;
 
   const dosageUnit = dosageUnitWordFa(dosageForm);

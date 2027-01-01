@@ -826,8 +826,9 @@ describe("Today technical gap fixes (ف۱–ف۱۴)", () => {
     expect(screen.getByTestId("today-unresolved-outcomes-section")).toBeTruthy();
     expect(screen.getByText("رد شد")).toBeTruthy();
     expect(screen.getByText("فراموش شد")).toBeTruthy();
-    // ف۱: inline skip control is wired to the skip modal
-    expect(screen.getByTestId("skip-action-done-a")).toBeTruthy();
+    // Today boxes deliberately carry no skip control; skipping a dose is
+    // done from its detail screen (product decision).
+    expect(screen.queryByTestId("skip-action-done-a")).toBeNull();
   });
 
   it("ف۵: today comparison uses the subject timezone day key, not the device day", () => {
@@ -855,19 +856,13 @@ describe("Today technical gap fixes (ف۱–ف۱۴)", () => {
 
 
 describe("مدیریت محصول — PM gaps م۱–م۹", () => {
-  it("م۱: inline skip opens the real 6-reason modal and forwards the chosen reason", () => {
+  it("م۱: Today boxes have no inline skip — skipping happens on the detail screen", () => {
     mockReminders = { data: [occ("a", "DUE")] };
     renderToday();
-    fireEvent.press(screen.getByTestId("skip-action-a"));
-    expect(screen.getByText("رد کردن نوبت دارو")).toBeTruthy();
-    expect(screen.getByText("فراموش کردم")).toBeTruthy();
-    expect(screen.getByText("سایر دلایل")).toBeTruthy();
-    fireEvent.press(screen.getByText("دارو را همراه نداشتم"));
-    fireEvent.press(screen.getByText("تأیید و رد کردن نوبت"));
-    expect(mockSkipMutate).toHaveBeenCalledWith({
-      id: "a",
-      reason: "دارو را همراه نداشتم",
-    });
+    expect(screen.queryByTestId("skip-action-a")).toBeNull();
+    expect(screen.queryByText("رد کردن نوبت دارو")).toBeNull();
+    // The quick-complete control that Today does offer stays available.
+    expect(screen.getByTestId("quick-action-circle-a")).toBeTruthy();
   });
 
   it("م۲: skipped/missed outcomes are summarized in their own counted section", () => {

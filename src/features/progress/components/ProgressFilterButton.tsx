@@ -22,25 +22,24 @@ type Props = {
   selected: ProgressFilter[];
   /** Filters the current person may read; others stay disabled. */
   permitted: ProgressTab[];
-  /** Vertical offset so the floating funnel never covers a back button. */
-  topOffset?: number;
   onToggle: (filter: ProgressFilter) => void;
 };
 
 /**
- * Floating icon-only funnel in the top-left corner, opening a multi-select
- * filter sheet. The sheet has a centered title, no close (X) button and no
- * subtitle; rows are borderless and carry no count badges.
+ * Inline filter pill sitting in the toolbar next to the mode switch,
+ * opening a multi-select filter sheet. The sheet has a centered title, no
+ * close (X) button and no subtitle; rows are borderless and carry no count
+ * badges. The pill is tinted while a subset of categories is selected.
  */
 export function ProgressFilterButton({
   selected,
   permitted,
-  topOffset = 8,
   onToggle,
 }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const [open, setOpen] = React.useState(false);
+  const subsetSelected = !selected.includes("all") && selected.length > 0;
 
   return (
     <>
@@ -51,12 +50,30 @@ export function ProgressFilterButton({
         testID="progress-filter-button"
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
-          styles.floating,
-          { top: topOffset, borderColor: theme.colors.border.secondary },
+          styles.pill,
+          {
+            borderColor: subsetSelected
+              ? theme.colors.action.primary
+              : theme.colors.border.secondary,
+            backgroundColor: subsetSelected
+              ? theme.colors.action.primarySoft
+              : theme.colors.background.surface,
+          },
           pressed && styles.pressed,
         ]}
       >
-        <AppIcon name="Filter" size={theme.icons.md} color={theme.colors.action.primary} />
+        <AppIcon
+          name="Filter"
+          size={theme.icons.sm}
+          color={theme.colors.action.primary}
+        />
+        <AppText
+          variant="labelMd"
+          weight="bold"
+          style={{ color: theme.colors.action.primary }}
+        >
+          فیلتر
+        </AppText>
       </Pressable>
 
       <Sheet
@@ -129,18 +146,14 @@ export function ProgressFilterButton({
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
-    floating: {
-      position: "absolute",
-      left: theme.spacing.lg,
-      zIndex: 20,
-      width: theme.accessibility.touchTarget,
-      height: theme.accessibility.touchTarget,
-      borderRadius: theme.radius.full,
+    pill: {
+      flexDirection: "row-reverse",
       alignItems: "center",
-      justifyContent: "center",
+      gap: theme.spacing.xs,
+      height: theme.accessibility.touchTarget,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radius.pill,
       borderWidth: 1,
-      backgroundColor: theme.colors.background.surface,
-      ...theme.shadows.sm,
     },
     pressed: { opacity: theme.motion.pressed.opacity },
     sheetList: { gap: theme.spacing.xs, maxHeight: 420 },

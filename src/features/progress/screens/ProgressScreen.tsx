@@ -16,6 +16,7 @@ import { Screen } from "@/src/components/layout/Screen";
 import { useNetInfo } from "@react-native-community/netinfo";
 import {
   progressErrorMessage,
+  type ProgressTab,
   type ProgressTimeRange,
 } from "@/src/lib/api/endpoints/progress";
 import { Routes } from "@/src/navigation";
@@ -41,7 +42,11 @@ import { ProgressListView } from "../components/list/ProgressListView";
 import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
 import { ProgressScreenHeader } from "../components/ProgressScreenHeader";
 import { ProgressFilterButton } from "../components/ProgressFilterButton";
-import { PROGRESS_FILTER_LABELS_FA } from "../components/progressTabLabels";
+import {
+  PROGRESS_FILTER_LABELS_FA,
+  PROGRESS_TAB_LABELS_FA,
+  PROGRESS_TAB_ORDER,
+} from "../components/progressTabLabels";
 import {
   MedicationWeeklyPerformanceCard,
   type DayStatusPoint,
@@ -345,33 +350,6 @@ export function ProgressScreen() {
     [dashboard.data?.tabs?.activities?.days],
   );
 
-  const chartCards = useMemo(() => (
-    <ProgressChartGrid
-      cards={dashboard.cards}
-      tab={tab}
-      direction={direction}
-      hiddenCount={hiddenCount}
-      patchPending={patchSection.isPending}
-      onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
-      onRequestHide={handleHideCard}
-      onRequestRangeChange={handleRangeChange}
-      openMenuSection={openMenuSection}
-      setOpenMenuSection={setOpenMenuSection}
-      onRetry={() => void dashboard.refetch()}
-    />
-  ), [
-    dashboard.cards,
-    dashboard.refetch,
-    direction,
-    handleHideCard,
-    handleRangeChange,
-    hiddenCount,
-    navigation,
-    openMenuSection,
-    patchSection.isPending,
-    tab,
-  ]);
-
   const content = useMemo(() => {
     if (
       (persons.isLoading || dashboard.isLoading || isLoadingMedications) &&
@@ -414,9 +392,38 @@ export function ProgressScreen() {
       return <ProgressListView days={listDays} totalEvents={dashboard.totalEvents} />;
     }
 
-    // Charts mode: per-category performance cards + analytic charts.
-    if (tab === "medications") {
-      if (realMedicationCards.length === 0) {
+    // Charts mode: one trend section per selected category that actually
+    // has recorded data — per-item trend cards first, then that category's
+    // analytic charts. A category with nothing recorded renders no box at
+    // all; the filter pill above decides which categories are shown.
+    const visibleCategories = PROGRESS_TAB_ORDER.filter(
+      (category) =>
+        (selectedFilters.includes("all") ||
+          selectedFilters.includes(category)) &&
+        (permittedTabs.length === 0 || permittedTabs.includes(category)),
+    );
+    const cardsByTab = dashboard.cardsByTab;
+    const sectionHasData = (category: ProgressTab): boolean => {
+      if (category === "medications") return realMedicationCards.length > 0;
+      if (category === "measurements") {
+        return (
+          realMeasurementCards.length > 0 ||
+          (cardsByTab.measurements?.length ?? 0) > 0
+        );
+      }
+      if (category === "activities") {
+        return (
+          realActivityCards.length > 0 ||
+          (cardsByTab.activities?.length ?? 0) > 0
+        );
+      }
+      return (cardsByTab.symptoms?.length ?? 0) > 0;
+    };
+    const renderedCategories = visibleCategories.filter(sectionHasData);
+
+    if (renderedCategories.length === 0) {
+      // A single selected category keeps its plain, specific empty state.
+      if (visibleCategories.length === 1 && visibleCategories[0] === "medications") {
         return (
           <EmptyState
             title="هنوز مصرف دارویی ثبت نشده است"
@@ -425,34 +432,7 @@ export function ProgressScreen() {
           />
         );
       }
-      return (
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.cardsListContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {realMedicationCards.map((item) => (
-            <MedicationWeeklyPerformanceCard
-              key={item.id}
-              id={item.id}
-              name={item.name}
-              dosageForm={item.dosageForm}
-              appearanceIcon={item.appearanceIcon}
-              appearanceColor={item.appearanceColor}
-              displayMode={item.displayMode}
-              days={item.days}
-              lastEntryDate={item.lastEntryDate}
-              lastEntryStatus={item.lastEntryStatus}
-              lastEntryLabel={item.lastEntryLabel}
-              onPress={() => handleOpenMedicationDetail(item)}
-            />
-          ))}
-        </ScrollView>
-      );
-    }
-
-    if (tab === "measurements") {
-      if (realMeasurementCards.length === 0 && dashboard.cards.length === 0) {
+      if (visibleCategories.length === 1 && visibleCategories[0] === "measurements") {
         return (
           <EmptyState
             title="هنوز اندازه‌گیری ثبت نشده است"
@@ -461,39 +441,7 @@ export function ProgressScreen() {
           />
         );
       }
-      return (
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.cardsListContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {realMeasurementCards.map((item) => (
-            <MeasurementPerformanceCard
-              key={item.id}
-              id={item.id}
-              title={item.title}
-              timeframe={item.timeframe}
-              values={item.values}
-              dateLabel={item.dateLabel}
-              isSyncedWithHealthApp={item.isSyncedWithHealthApp}
-              trendPoints={item.trendPoints}
-              onPress={() => handleOpenMeasurementDetail(item)}
-            />
-          ))}
-          {dashboard.cards.length > 0 ? (
-            <View style={styles.chartsSection}>
-              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                نمودارهای تحلیلی شاخص‌های بالینی
-              </AppText>
-              {chartCards}
-            </View>
-          ) : null}
-        </ScrollView>
-      );
-    }
-
-    if (tab === "activities") {
-      if (realActivityCards.length === 0 && dashboard.cards.length === 0) {
+      if (visibleCategories.length === 1 && visibleCategories[0] === "activities") {
         return (
           <EmptyState
             title="هنوز فعالیتی ثبت نشده است"
@@ -502,40 +450,115 @@ export function ProgressScreen() {
           />
         );
       }
+      if (visibleCategories.length === 1 && visibleCategories[0] === "symptoms") {
+        return (
+          <EmptyState
+            title="هنوز علائمی ثبت نشده است"
+            message="با ثبت علائم و حال در بخش امروز، روندها در اینجا نمایش داده می‌شوند."
+            illustration="noData"
+          />
+        );
+      }
       return (
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.cardsListContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {realActivityCards.map((item) => (
-            <ActivityPerformanceCard
-              key={item.id}
-              id={item.id}
-              title={item.title}
-              timeframe={item.timeframe}
-              mainValue={item.mainValue}
-              subCaption={item.subCaption}
-              isSyncedWithHealthApp={item.isSyncedWithHealthApp}
-              onPress={() => handleOpenActivityDetail(item)}
-            />
-          ))}
-          {dashboard.cards.length > 0 ? (
-            <View style={styles.chartsSection}>
-              <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
-                نمودارهای تحلیلی فعالیت‌های سلامت
-              </AppText>
-              {chartCards}
-            </View>
-          ) : null}
-        </ScrollView>
+        <EmptyState
+          title="هنوز داده‌ای برای نمایش وجود ندارد"
+          message="با ثبت دارو، اندازه‌گیری، فعالیت یا علائم در بخش «امروز»، روندها و نمودارها در اینجا نمایش داده می‌شوند."
+          illustration="noData"
+        />
       );
     }
 
-    return chartCards;
+    let hiddenNoteShown = false;
+    return (
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.cardsListContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderedCategories.map((category) => {
+          const categoryCards = cardsByTab[category] ?? [];
+          // Medication adherence analytics stay hidden by product decision;
+          // the per-drug 7-day strip is that category's trend view.
+          const showCharts = category !== "medications" && categoryCards.length > 0;
+          const gridHiddenCount = showCharts && !hiddenNoteShown ? hiddenCount : 0;
+          if (showCharts) hiddenNoteShown = true;
+          return (
+            <View key={category} style={styles.chartSection}>
+              {renderedCategories.length > 1 ? (
+                <AppText variant="labelLg" weight="bold" style={styles.sectionHeader}>
+                  {PROGRESS_TAB_LABELS_FA[category]}
+                </AppText>
+              ) : null}
+              {category === "medications"
+                ? realMedicationCards.map((item) => (
+                    <MedicationWeeklyPerformanceCard
+                      key={item.id}
+                      id={item.id}
+                      name={item.name}
+                      dosageForm={item.dosageForm}
+                      appearanceIcon={item.appearanceIcon}
+                      appearanceColor={item.appearanceColor}
+                      displayMode={item.displayMode}
+                      days={item.days}
+                      lastEntryDate={item.lastEntryDate}
+                      lastEntryStatus={item.lastEntryStatus}
+                      lastEntryLabel={item.lastEntryLabel}
+                      onPress={() => handleOpenMedicationDetail(item)}
+                    />
+                  ))
+                : null}
+              {category === "measurements"
+                ? realMeasurementCards.map((item) => (
+                    <MeasurementPerformanceCard
+                      key={item.id}
+                      id={item.id}
+                      title={item.title}
+                      timeframe={item.timeframe}
+                      values={item.values}
+                      dateLabel={item.dateLabel}
+                      isSyncedWithHealthApp={item.isSyncedWithHealthApp}
+                      trendPoints={item.trendPoints}
+                      onPress={() => handleOpenMeasurementDetail(item)}
+                    />
+                  ))
+                : null}
+              {category === "activities"
+                ? realActivityCards.map((item) => (
+                    <ActivityPerformanceCard
+                      key={item.id}
+                      id={item.id}
+                      title={item.title}
+                      timeframe={item.timeframe}
+                      mainValue={item.mainValue}
+                      subCaption={item.subCaption}
+                      isSyncedWithHealthApp={item.isSyncedWithHealthApp}
+                      onPress={() => handleOpenActivityDetail(item)}
+                    />
+                  ))
+                : null}
+              {showCharts ? (
+                <ProgressChartGrid
+                  bare
+                  cards={categoryCards}
+                  tab={category}
+                  direction={direction}
+                  hiddenCount={gridHiddenCount}
+                  patchPending={patchSection.isPending}
+                  onOpenCustomize={() => navigation.navigate(Routes.Progress.Customize)}
+                  onRequestHide={handleHideCard}
+                  onRequestRangeChange={handleRangeChange}
+                  openMenuSection={openMenuSection}
+                  setOpenMenuSection={setOpenMenuSection}
+                  onRetry={() => void dashboard.refetch()}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+      </ScrollView>
+    );
   }, [
-    chartCards,
-    dashboard.cards,
+    dashboard.cardsByTab,
     dashboard.data,
     dashboard.error,
     dashboard.isLoading,
@@ -546,17 +569,22 @@ export function ProgressScreen() {
     handleOpenMeasurementDetail,
     handleOpenMedicationDetail,
     handleRangeChange,
+    hiddenCount,
     isConnected,
     isLoadingMedications,
     listDays,
     mode,
+    openMenuSection,
+    patchSection.isPending,
+    permittedTabs,
+    selectedFilters,
     patientMedications.length,
     persons.isLoading,
     realActivityCards,
     realMeasurementCards,
     realMedicationCards,
     styles.cardsListContent,
-    styles.chartsSection,
+    styles.chartSection,
     styles.flex,
     styles.sectionHeader,
     tab,
@@ -606,16 +634,28 @@ export function ProgressScreen() {
         onBack={canReturnToCaller ? handleBack : undefined}
       />
 
-      {/* Top Segmented Tabs: Charts vs List */}
-      <ProgressModeSwitch mode={mode} onChange={handleModeChange} saving={saveMode.isPending} />
-
-      {/* Floating top-left funnel with multi-select categories */}
-      <ProgressFilterButton
-        selected={selectedFilters}
-        permitted={permittedTabs}
-        topOffset={canReturnToCaller ? theme.layout.header.height + theme.spacing.xs : theme.spacing.sm}
-        onToggle={toggleFilter}
-      />
+      {/* Toolbar: Charts/List segmented tabs + inline category filter pill */}
+      <View
+        style={[
+          styles.toolbar,
+          {
+            backgroundColor: theme.colors.background.surface,
+            borderColor: theme.colors.border.secondary,
+          },
+        ]}
+      >
+        <ProgressModeSwitch
+          mode={mode}
+          onChange={handleModeChange}
+          saving={saveMode.isPending}
+          chrome={false}
+        />
+        <ProgressFilterButton
+          selected={selectedFilters}
+          permitted={permittedTabs}
+          onToggle={toggleFilter}
+        />
+      </View>
 
       {dashboard.isFetching && !dashboard.isLoading ? <StaleIndicator /> : null}
 
@@ -695,10 +735,18 @@ const createStyles = (theme: AppTheme) =>
     cardsListContent: {
       padding: theme.spacing.lg,
       paddingBottom: theme.spacing["4xl"],
+      gap: theme.spacing.sm,
     },
-    chartsSection: {
-      marginTop: theme.spacing.xl,
+    toolbar: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    chartSection: {
       gap: theme.spacing.md,
+      marginBottom: theme.spacing.xl,
     },
     sectionHeader: {
       textAlign: "right",

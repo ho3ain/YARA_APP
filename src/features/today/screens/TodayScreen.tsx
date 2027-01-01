@@ -49,6 +49,16 @@ import { useTreatmentPlanStore } from "@/src/features/treatment/state/treatmentP
 import { useCustomMeasurementStore } from "@/src/features/treatment/state/customMeasurementStore";
 import { parseDoseQuantity } from "@/src/features/reminder/local/localMedicationManagement";
 import {
+  buildLocalMedicationPresentationMap,
+  localPresentationForOccurrence,
+  resolveOccurrenceAppearance,
+  resolveOccurrenceDosageForm,
+  resolveOccurrenceTitle,
+  type LocalMedicationByKey,
+} from "../medicationPresentation";
+import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
+import { medicationAppearanceInk } from "@/src/features/treatment/utils/medicationAppearance";
+import {
   activityCategoryIcon,
   measurementCategoryIcon,
 } from "@/src/features/treatment/utils/catalogSearchPresentation";
@@ -71,7 +81,6 @@ import {
   useSkipOccurrence,
   type OccurrenceActionFailure,
 } from "../hooks/useReminders";
-import { ReminderSkipModal } from "../components/ReminderSkipModal";
 import { Routes } from "@/src/navigation";
 import {
   deviceIs24Hour,
@@ -107,37 +116,14 @@ const DUE_WINDOW_MS = 30 * 60 * 1000;
 const COMPLETION_CELEBRATION_DURATION_MS =
   process.env.NODE_ENV === "test" ? 0 : 2000;
 
-function getOccurrenceTitle(r: ReminderOccurrence): string {
-  const candidates = [
-    r.reminder?.schedule_config?.metadata?.measurement_name,
-    r.reminder?.schedule_config?.metadata?.activity_name,
-    r.reminder?.schedule_config?.metadata?.symptom_name,
-    r.reminder?.metadata?.measurement_name,
-    r.reminder?.metadata?.activity_name,
-    r.reminder?.metadata?.symptom_name,
-    r.reminder?.schedule_config?.metadata?.displayName,
-    r.reminder?.metadata?.displayName,
-    r.reminder?.metadata?.medication_name,
-    r.reminder?.entity?.custom_name,
-    r.reminder?.patient_medication?.custom_name,
-    r.reminder?.entity?.patient_medication?.custom_name,
-    r.reminder?.metadata?.title,
-    r.reminder?.schedule_config?.metadata?.title,
-    r.reminder?.title,
-    r.reminder?.custom_name,
-    r.reminder?.entity?.name,
-    r.reminder?.entity?.medication?.name,
-    r.reminder?.entity?.medication?.generic_name,
-  ];
-  for (const c of candidates) {
-    if (typeof c === "string" && c.trim().length > 0) {
-      return c.trim();
-    }
-  }
-  if (r.reminder?.entity_type === "activity_plan" || r.reminder?.entity_type === "activity") return "فعالیت ورزشی";
-  if (r.reminder?.entity_type === "measurement_plan" || r.reminder?.entity_type === "measurement") return "اندازه‌گیری سلامت";
-  if (r.reminder?.entity_type === "symptom_plan" || r.reminder?.entity_type === "symptom") return "ثبت علائم";
-  return "داروی تجویزی";
+function getOccurrenceTitle(
+  r: ReminderOccurrence,
+  localByKey?: LocalMedicationByKey,
+): string {
+  return resolveOccurrenceTitle(
+    r,
+    localPresentationForOccurrence(r, localByKey),
+  );
 }
 
 export function TodayScreen() {
@@ -155,6 +141,16 @@ export function TodayScreen() {
   const queue = useMemo(
     () => selectOfflineOperationsForOwner(storedQueue, ownerUserId),
     [storedQueue, ownerUserId],
+  );
+
+  // User-registered medication names/appearances from local records, so
+  // completed and unresolved rows resolve exactly like pending rows.
+  const localMedicationRecords = useLocalMedicationReminderStore(
+    (state) => state.records,
+  );
+  const localMedicationByKey = useMemo(
+    () => buildLocalMedicationPresentationMap(localMedicationRecords ?? []),
+    [localMedicationRecords],
   );
 
   const selfPatient = useAccountStore((state) => state.selfPatient);
@@ -198,10 +194,6 @@ export function TodayScreen() {
     useState<OccurrenceActionFailure | null>(null);
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [overviewModalVisible, setOverviewModalVisible] = useState(false);
-  const [skipTarget, setSkipTarget] = useState<{
-    id: string;
-    name?: string;
-  } | null>(null);
 
   /**
    * Which way the day changed. The body enters from that side, so a swap reads
@@ -584,20 +576,6 @@ export function TodayScreen() {
     },
     [reminders, navigation, completeMutation, dateParam, isOccurrenceDone],
   );
-
-  const handleOpenSkipModal = (id: string) => {
-    setActionFailure(null);
-    const item = reminders.find((r) => r.occurrence_id === id);
-    const name = item ? getOccurrenceTitle(item) : "نوبت دارو";
-    setSkipTarget({ id, name });
-  };
-
-  const handleConfirmSkipModal = (reason?: string) => {
-    if (!skipTarget) return;
-    const { id } = skipTarget;
-    setSkipTarget(null);
-    skipMutation.mutate({ id, reason });
-  };
 
   // SKIPPED and MISSED are resolved outcomes, not actionable pending doses.
   // Leaving them in `pendingReminders` exposed an active quick-complete circle
@@ -1085,12 +1063,6 @@ export function TodayScreen() {
                             hideTime={true}
                             onPress={() => handleNavigateToOccurrenceDetail(r)}
                             syncState={syncStateFor(r.occurrence_id)}
-                            {...(isPast || isFuture
-                              ? {}
-                              : {
-                                  onSkip: () =>
-                                    handleOpenSkipModal(r.occurrence_id),
-                                })}
                             isCompleting={isCompleting}
                             isLoadingAction={
                               isCompleting ||
@@ -1175,7 +1147,7 @@ export function TodayScreen() {
                           key={`unresolved-${r.occurrence_id}`}
                           onPress={() => handleNavigateToOccurrenceDetail(r)}
                           accessibilityRole="button"
-                          accessibilityLabel={`مشاهده جزئیات ${getOccurrenceTitle(r)}، ${isMissed ? "فراموش شد" : "رد شد"}`}
+                          accessibilityLabel={`مشاهده جزئیات ${getOccurrenceTitle(r, localMedicationByKey)}، ${isMissed ? "فراموش شد" : "رد شد"}`}
                           style={styles.unresolvedRow}
                         >
                           <AppText
@@ -1184,7 +1156,7 @@ export function TodayScreen() {
                             numberOfLines={1}
                             style={styles.unresolvedRowText}
                           >
-                            {getOccurrenceTitle(r)}
+                            {getOccurrenceTitle(r, localMedicationByKey)}
                           </AppText>
                           <AppIcon
                             name={isMissed ? "TriangleAlert" : "CircleSlash"}
@@ -1274,7 +1246,15 @@ export function TodayScreen() {
 
                             {/* Completed items inside this time slot */}
                             {group.items.map((r, idx) => {
-                              const title = getOccurrenceTitle(r);
+                              const title = getOccurrenceTitle(r, localMedicationByKey);
+                              const completedAppearance =
+                                resolveOccurrenceAppearance(
+                                  r,
+                                  localPresentationForOccurrence(
+                                    r,
+                                    localMedicationByKey,
+                                  ),
+                                );
                               const category =
                                 (r.reminder?.metadata?.category as
                                   | string
@@ -1328,11 +1308,27 @@ export function TodayScreen() {
                                   {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
                                     <View style={styles.completedIconCircle}>
-                                      <AppIcon
-                                        name={entityIcon}
-                                        size={18}
-                                        color={theme.colors.text.tertiary}
-                                      />
+                                      {isMeasurement || isActivity || isSymptom ? (
+                                        <AppIcon
+                                          name={entityIcon}
+                                          size={18}
+                                          color={theme.colors.text.tertiary}
+                                        />
+                                      ) : (
+                                        <MedicationAppearanceGlyph
+                                          icon={completedAppearance.icon}
+                                          dosageForm={resolveOccurrenceDosageForm(r)}
+                                          size={18}
+                                          color={
+                                            completedAppearance.color
+                                              ? medicationAppearanceInk(
+                                                  theme,
+                                                  completedAppearance.color,
+                                                )
+                                              : theme.colors.text.tertiary
+                                          }
+                                        />
+                                      )}
                                     </View>
                                     <View style={styles.completedTextContainer}>
                                       <AppText
@@ -1417,13 +1413,6 @@ export function TodayScreen() {
         onSelectSection={openAddFlow}
       />
 
-      <ReminderSkipModal
-        visible={!!skipTarget}
-        onClose={() => setSkipTarget(null)}
-        onConfirmSkip={handleConfirmSkipModal}
-        medicationName={skipTarget?.name}
-        loading={skipMutation.isPending}
-      />
     </Screen>
   );
 }
