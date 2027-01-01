@@ -246,3 +246,94 @@ describe("BookingScreen pricing and slot identity", () => {
     expect(screen.queryByText(/2020/)).toBeNull();
   });
 });
+
+describe("BookingScreen PR-C service box and slot label removals", () => {
+  it("renders no service-type selector and falls back to the first backend service", async () => {
+    mockGetProviderServices.mockResolvedValue([
+      { service_type_key: "in_person_visit", title: "ویزیت حضوری" },
+      { service_type_key: "online_video_consultation", title: "مشاوره آزمون" },
+    ]);
+    mockListAvailability.mockResolvedValue([makeSlot()]);
+    renderBooking({
+      provider_user_id: "provider-1",
+      doctor_name: "Doctor",
+    });
+
+    await waitFor(() =>
+      expect(mockListAvailability).toHaveBeenCalledWith("provider-1", {
+        service_type_key: "in_person_visit",
+      }),
+    );
+    expect(screen.queryByText("نوع خدمت")).toBeNull();
+    expect(screen.queryByLabelText("انتخاب ویزیت حضوری")).toBeNull();
+    expect(screen.queryByLabelText("انتخاب مشاوره آزمون")).toBeNull();
+    expect(screen.queryByText("در حال دریافت خدمات مجاز…")).toBeNull();
+    expect(screen.queryByText("خدمت انتخاب نشده")).toBeNull();
+  });
+
+  it("keeps a slim error card when the backend returns no services", async () => {
+    mockGetProviderServices.mockResolvedValue([]);
+    mockListAvailability.mockResolvedValue([]);
+    renderBooking({
+      provider_user_id: "provider-1",
+      doctor_name: "Doctor",
+    });
+
+    expect(
+      await screen.findByText("خدمتی برای این پزشک در دسترس نیست."),
+    ).toBeTruthy();
+    expect(screen.queryByText("نوع خدمت")).toBeNull();
+  });
+
+  it("keeps a slim error card when provider services fail to load", async () => {
+    mockGetProviderServices.mockRejectedValue(new Error("network"));
+    renderBooking({
+      provider_user_id: "provider-1",
+      doctor_name: "Doctor",
+    });
+
+    expect(
+      await screen.findByText(
+        "دریافت خدمات مجاز ممکن نشد؛ بدون خدمت تأییدشده نمی‌توان نوبت ثبت کرد.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("نوع خدمت")).toBeNull();
+  });
+
+  it("does not render the slot location title on slot cards", async () => {
+    const slotWithLocation = makeSlot({
+      location_title: "مطب دکتر تست‌نام",
+      location_address: "تهران، خیابان تست",
+    });
+    mockListAvailability.mockResolvedValue([slotWithLocation]);
+    renderBooking({
+      provider_user_id: "provider-1",
+      service_type_key: "in_person_visit",
+      doctor_name: "Doctor",
+      slot: slotWithLocation,
+      initialSlotId: "slot-1",
+    });
+
+    await waitFor(() =>
+      expect(screen.getAllByText("۹٬۰۰۰ تومان").length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText(/مطب دکتر تست‌نام/)).toBeNull();
+  });
+
+  it("still shows the unknown-location hint for in-person slots without location data", async () => {
+    const slotWithoutLocation = makeSlot({
+      location_title: null,
+      location_address: null,
+    });
+    mockListAvailability.mockResolvedValue([slotWithoutLocation]);
+    renderBooking({
+      provider_user_id: "provider-1",
+      service_type_key: "in_person_visit",
+      doctor_name: "Doctor",
+      slot: slotWithoutLocation,
+      initialSlotId: "slot-1",
+    });
+
+    expect(await screen.findByText("محل مراجعه نامشخص")).toBeTruthy();
+  });
+});

@@ -77,6 +77,12 @@ jest.mock(
 
 jest.mock("react-native-toast-message", () => ({ show: jest.fn() }));
 
+const mockInsets = { top: 0, bottom: 34, left: 0, right: 0 };
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => mockInsets,
+  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const slot = {
   slot_id: "slot-1",
   provider_user_id: "server-provider",
@@ -260,5 +266,58 @@ describe("AppointmentCheckoutScreen server-state verification", () => {
       ),
     );
     expect(screen.queryByText("Server Address")).toBeNull();
+  });
+});
+
+describe("AppointmentCheckoutScreen PR-C payment methods and safe area", () => {
+  it("lifts the sticky bottom bar above the Android navigation inset", async () => {
+    mockGetBooking.mockResolvedValue(makeBooking("HELD"));
+    renderCheckout();
+
+    await screen.findByText("Server Doctor");
+    const bar = screen.getByTestId("checkout-bottom-bar");
+    expect(bar.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ paddingBottom: 34 }),
+      ]),
+    );
+  });
+
+  // Backend gap (PR-C item 3): POST /booking/:id/payment/initiate always
+  // throws BOOKING_PAYMENT_WALLET_ONLY and never creates an intent
+  // (YARA_BACKEND BookingPaymentService.initiatePayment), so no
+  // direct-payment method can be offered until the backend enables it.
+  // کیف پول یارا is the only real settlement path today.
+  it("offers no direct-payment method while the backend is wallet-only", async () => {
+    mockGetBooking.mockResolvedValue(makeBooking("HELD"));
+    renderCheckout();
+
+    expect(await screen.findByText("کیف پول یارا")).toBeTruthy();
+    expect(screen.queryByText("پرداخت مستقیم")).toBeNull();
+    expect(screen.queryByLabelText(/پرداخت مستقیم/)).toBeNull();
+  });
+
+  // Backend gap (PR-C item 4): an insufficient wallet cannot redirect to a
+  // gateway because booking payment/initiate always throws
+  // BOOKING_PAYMENT_WALLET_ONLY, and wallet top-up has no initiate leg
+  // (verify-callback only). Until the backend ships a PSP initiate leg,
+  // the wallet screen is the only real path.
+  it("routes insufficient wallet balance to the wallet screen (no gateway leg exists)", async () => {
+    mockGetBooking.mockResolvedValue(
+      makeBooking("HELD", { hold_expires_at: "2027-06-01T12:00:00.000Z" }),
+    );
+    mockApiGet.mockResolvedValue({ data: { cash_minor: 1000 } });
+    renderCheckout();
+
+    await screen.findByText("Server Doctor");
+    expect(await screen.findByText(/کسری/)).toBeTruthy();
+    fireEvent.press(await screen.findByText("پرداخت با کیف پول"));
+
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.Consultation.Wallet,
+      ),
+    );
+    expect(mockPayWithWallet).not.toHaveBeenCalled();
   });
 });

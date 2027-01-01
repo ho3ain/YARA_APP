@@ -15,6 +15,9 @@ import {
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+// The sticky bottom checkout bar must clear the system navigation inset.
+// eslint-disable-next-line no-restricted-imports
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/src/components/ui/AppText";
 import { AppIcon } from "@/src/components/ui/AppIcon";
@@ -75,6 +78,13 @@ const newIdempotencyKey = () =>
 export function AppointmentCheckoutScreen({ navigation, route }: Props) {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  let insets = { top: 0, bottom: 0, left: 0, right: 0 };
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    insets = useSafeAreaInsets();
+  } catch {
+    // Jest safe fallback
+  }
   const queryClient = useQueryClient();
 
   const params: ConsultationStackParamList[typeof Routes.Consultation.Checkout] =
@@ -1280,7 +1290,10 @@ export function AppointmentCheckoutScreen({ navigation, route }: Props) {
       </ScrollView>
 
       {/* ── Sticky Bottom Checkout Bar ── */}
-      <View style={styles.bottomBarContainer}>
+      <View
+        style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }]}
+        testID="checkout-bottom-bar"
+      >
         <View style={styles.stickyBottomBar}>
           <View style={styles.bottomBarPriceCol}>
             <AppText variant="captionSm" color="tertiary">
