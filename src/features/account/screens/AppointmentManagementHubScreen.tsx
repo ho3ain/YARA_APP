@@ -51,6 +51,10 @@ import { AppIcon } from "@/src/components/ui/AppIcon";
 import { Button } from "@/src/components/ui/Button";
 import { Card } from "@/src/components/ui/Card";
 import { RotatingChevron } from "@/src/components/motion/RotatingChevron";
+import {
+  DirectionalReveal,
+  type RevealDirection,
+} from "@/src/components/motion/DirectionalReveal";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 import { Routes } from "@/src/navigation/routes";
@@ -138,6 +142,8 @@ export function AppointmentManagementHubScreen() {
   const [calendarMonth, setCalendarMonth] = useState(todayJalali.month);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<CalendarDateValue>(todayJalali);
   const [isCalendarWeeklyMode, setIsCalendarWeeklyMode] = useState(false);
+  // Month travel direction for the smooth grid slide animation.
+  const [calendarRevealDirection, setCalendarRevealDirection] = useState<RevealDirection>("next");
 
   // Cancellation Modal State
   const [cancelTargetBooking, setCancelTargetBooking] = useState<EnrichedAppointment | null>(null);
@@ -486,9 +492,11 @@ export function AppointmentManagementHubScreen() {
     }
   }, []);
 
-  // Calendar Month Navigation
+  // Calendar Month Navigation — prev/next month slides smoothly in the
+  // direction of travel (DirectionalReveal keyed by the visible month).
   const handlePrevMonth = () => {
     haptics.selection();
+    setCalendarRevealDirection("prev");
     if (calendarMonth === 1) {
       setCalendarMonth(12);
       setCalendarYear((y) => y - 1);
@@ -499,6 +507,7 @@ export function AppointmentManagementHubScreen() {
 
   const handleNextMonth = () => {
     haptics.selection();
+    setCalendarRevealDirection("next");
     if (calendarMonth === 12) {
       setCalendarMonth(1);
       setCalendarYear((y) => y + 1);
@@ -509,6 +518,12 @@ export function AppointmentManagementHubScreen() {
 
   const handleJumpToToday = () => {
     haptics.selection();
+    setCalendarRevealDirection(
+      todayJalali.year > calendarYear ||
+        (todayJalali.year === calendarYear && todayJalali.month > calendarMonth)
+        ? "next"
+        : "prev",
+    );
     setCalendarYear(todayJalali.year);
     setCalendarMonth(todayJalali.month);
     setSelectedCalendarDate(todayJalali);
@@ -801,7 +816,11 @@ export function AppointmentManagementHubScreen() {
                   </View>
                 </View>
 
-                {/* Grid */}
+                {/* Grid — slides smoothly on month travel */}
+                <DirectionalReveal
+                  key={`${calendarYear}-${calendarMonth}-${isCalendarWeeklyMode ? "weekly" : "monthly"}`}
+                  direction={calendarRevealDirection}
+                >
                 <View style={styles.gridContainer}>
                   <View style={styles.grid}>
                     {visibleGridCells.map((cell) => {
@@ -862,6 +881,8 @@ export function AppointmentManagementHubScreen() {
                     })}
                   </View>
                 </View>
+
+                </DirectionalReveal>
 
                 {/* Expand / Minimize Toggle Bar */}
                 <Pressable
