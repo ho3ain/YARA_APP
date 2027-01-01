@@ -12,6 +12,11 @@ import { ConfettiBurst } from "./ConfettiBurst";
 interface Props {
   isCompleted: boolean;
   isCompleting: boolean;
+  /**
+   * The scheduled time has passed: soft red fill, with the stronger
+   * (darker) border signalling the passed time — never a stronger fill.
+   */
+  isOverdue?: boolean;
   onPress?: () => void;
   disabled?: boolean;
   testID?: string;
@@ -21,6 +26,7 @@ interface Props {
 export function QuickActionCircleButton({
   isCompleted,
   isCompleting,
+  isOverdue = false,
   onPress,
   disabled,
   testID,
@@ -101,10 +107,14 @@ export function QuickActionCircleButton({
             {
               backgroundColor: isDone
                 ? theme.colors.status.success
-                : theme.colors.background.surface,
+                : isOverdue
+                  ? theme.colors.status.errorSoft
+                  : theme.colors.background.surface,
               borderColor: isDone
                 ? theme.colors.status.success
-                : theme.colors.border.secondary,
+                : isOverdue
+                  ? theme.colors.status.error
+                  : theme.colors.border.secondary,
               transform: [{ scale: scaleAnim }],
             },
           ]}

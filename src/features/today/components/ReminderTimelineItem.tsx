@@ -26,6 +26,7 @@ import {
 } from "@/src/features/treatment/utils/medicationAppearance";
 import { MedicationAppearanceGlyph } from "@/src/features/treatment/components/MedicationAppearanceGlyph";
 import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
+import { formatPersianDoseFa } from "@/src/features/progress/utils/progressFormat";
 import {
   activityCategoryIcon,
   measurementCategoryIcon,
@@ -180,8 +181,11 @@ export function ReminderTimelineItem({
     item.reminder?.schedule_config?.quantity_per_dose ||
     localRecord?.submission?.schedule?.quantity_per_dose ||
     "";
+  // Shared dose formatter: an amount already carrying its form ("۲ قرص")
+  // shows as-is (never duplicated), a bare amount stays bare digits — no
+  // invented «واحد» when the form is unknown.
   const formattedDose = rawDose
-    ? `${toPersianDigits(String(rawDose))} ${dosageUnit}`
+    ? (formatPersianDoseFa(String(rawDose), dosageForm) ?? "")
     : "";
 
   const isInjectable =
@@ -272,19 +276,29 @@ export function ReminderTimelineItem({
     >
       <View style={styles.infoSection}>
         <View style={styles.medicationRow}>
-          {/* Medication Icon — always rendered (owner direction): when the
-              user chose no appearance icon, the glyph falls back to the
-              medication's dosage form (tablet/capsule/…) instead of leaving
-              an empty slot. Measurement/activity/symptom rows keep their
-              category icons. */}
-          <View
-            testID={`medication-icon-circle-${item.occurrence_id}`}
+          {/* Medication Icon — rendered only when the treatment record
+              actually carries an appearance: a chosen icon and/or color.
+              A null icon renders NO glyph (no dosage-form fallback) and a
+              null color renders no fill; when both are null the slot is
+              not rendered at all. Measurement/activity/symptom rows keep
+              their category icons. */}
+          {isMeasurement || isActivity || isSymptom ? (
+            <View
+              testID={`medication-icon-circle-${item.occurrence_id}`}
+              style={styles.iconCircle}
+            >
+              <AppIcon
+                name={entityIcon}
+                size={20}
+                color={theme.colors.action.primary}
+              />
+            </View>
+          ) : appearanceIcon || appearanceColor ? (
+            <View
+              testID={`medication-icon-circle-${item.occurrence_id}`}
               style={[
                 styles.iconCircle,
-                appearanceColor &&
-                !isMeasurement &&
-                !isActivity &&
-                !isSymptom
+                appearanceColor
                   ? {
                       backgroundColor: medicationAppearanceColor(
                         theme,
@@ -294,13 +308,7 @@ export function ReminderTimelineItem({
                   : null,
               ]}
             >
-              {isMeasurement || isActivity || isSymptom ? (
-                <AppIcon
-                  name={entityIcon}
-                  size={20}
-                  color={theme.colors.action.primary}
-                />
-              ) : (
+              {appearanceIcon ? (
                 <MedicationAppearanceGlyph
                   icon={appearanceIcon}
                   dosageForm={dosageForm}
@@ -321,8 +329,9 @@ export function ReminderTimelineItem({
                       : theme.colors.action.primary
                   }
                 />
-              )}
-          </View>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* Medication Name & Dose/Unit underneath */}
           <View style={styles.textContainer}>
@@ -391,7 +400,7 @@ export function ReminderTimelineItem({
                       color="tertiary"
                       weight="medium"
                     >
-                      {`موجودی: ${toPersianDigits(remainingCount)} ${dosageUnit}`}
+                      {`موجودی: ${toPersianDigits(remainingCount)}${dosageUnit ? ` ${dosageUnit}` : ""}`}
                     </AppText>
                   </View>
                 ) : null}

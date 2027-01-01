@@ -34,7 +34,6 @@ import type { AppTheme } from "@/src/theme/types";
 import {
   formatPersianClock,
   formatPersianDoseFa,
-  persianDosageFormWord,
 } from "../utils/progressFormat";
 
 type RouteProps = RouteProp<
@@ -306,11 +305,9 @@ function groupAdherenceItems(
         timeZone: "Asia/Tehran",
       }).format(d),
     );
-    const doseLabel =
-      formatPersianDoseFa(item.doseRaw, fallback.dosageForm) ??
-      (persianDosageFormWord(fallback.dosageForm)
-        ? `۱ ${persianDosageFormWord(fallback.dosageForm)}`
-        : null);
+    // No recorded dose → no dose label: a known form word alone never
+    // invents a «۱ …» amount.
+    const doseLabel = formatPersianDoseFa(item.doseRaw, fallback.dosageForm);
 
     const entry = {
       id: item.id || `${d.getTime()}`,

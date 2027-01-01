@@ -62,7 +62,7 @@ import {
   medicationAppearanceFill,
   medicationAppearanceInk,
 } from "@/src/features/treatment/utils/medicationAppearance";
-import { dosageUnitWordFa } from "@/src/features/treatment/utils/medicationScheduleLabel";
+import { formatPersianDoseFa } from "@/src/features/progress/utils/progressFormat";
 import { parseLocalOccurrenceId } from "@/src/features/reminder/local/localMedicationReminder.types";
 import {
   activityCategoryIcon,
@@ -1193,7 +1193,7 @@ export function TodayScreen() {
                               styles.timeLabelPill,
                               {
                                 backgroundColor:
-                                  theme.colors.status.error,
+                                  theme.colors.status.errorSoft,
                               },
                             ]}
                             testID={`time-label-${group.timeKey}`}
@@ -1201,7 +1201,7 @@ export function TodayScreen() {
                             <AppText
                               variant="labelMd"
                               weight="bold"
-                              style={styles.timeLabelTextOnRed}
+                              style={styles.timeLabelTextOnSoftError}
                             >
                               {group.timeLabel}
                             </AppText>
@@ -1480,8 +1480,8 @@ export function TodayScreen() {
                               // Same amount rule as pending rows — override,
                               // else scheduled quantity, else the quantity
                               // on the local medication record; else nothing
-                              // (never a placeholder dose). The unit word
-                              // comes from the dosage form, like pending rows.
+                              // (never a placeholder dose), formatted by the
+                              // shared dose formatter exactly like pending rows.
                               const completedLocalOccurrence =
                                 parseLocalOccurrenceId(r.occurrence_id);
                               const completedLocalRecord = (
@@ -1521,11 +1521,12 @@ export function TodayScreen() {
                                   ?.quantity_per_dose ||
                                 "";
                               const dose = doseRaw
-                                ? `${toPersianDigits(String(doseRaw))} ${dosageUnitWordFa(
+                                ? (formatPersianDoseFa(
+                                    String(doseRaw),
                                     resolveOccurrenceDosageForm(r) ||
                                       completedLocalRecord?.draft
                                         ?.medication?.dosageForm,
-                                  )}`
+                                  ) ?? "")
                                 : "";
 
                               return (
@@ -1544,20 +1545,23 @@ export function TodayScreen() {
                                 >
                                   {/* Right side: Icon + Title + Prescribed label + Dose */}
                                   <View style={styles.completedItemRight}>
-                                    {/* Icon always rendered (owner direction):
-                                        a medication with no chosen appearance
-                                        icon falls back to its dosage-form
-                                        glyph, exactly like pending rows. */}
-                                    <View style={styles.completedIconCircle}>
-                                      {isMeasurement ||
-                                      isActivity ||
-                                      isSymptom ? (
+                                    {/* Icon shown only when the treatment record carries a
+                                        chosen appearance (icon and/or color);
+                                        a null icon/color renders nothing —
+                                        no dosage-form fallback glyph. */}
+                                    {isMeasurement ||
+                                    isActivity ||
+                                    isSymptom ? (
+                                      <View style={styles.completedIconCircle}>
                                         <AppIcon
                                           name={entityIcon}
                                           size={18}
                                           color={theme.colors.text.tertiary}
                                         />
-                                      ) : (
+                                      </View>
+                                    ) : completedAppearance.icon ||
+                                      completedAppearance.color ? (
+                                      <View style={styles.completedIconCircle}>
                                         <MedicationAppearanceGlyph
                                           icon={completedAppearance.icon}
                                           dosageForm={resolveOccurrenceDosageForm(r)}
@@ -1587,8 +1591,8 @@ export function TodayScreen() {
                                               : theme.colors.text.tertiary
                                           }
                                         />
-                                      )}
-                                    </View>
+                                      </View>
+                                    ) : null}
                                     <View style={styles.completedTextContainer}>
                                       <AppText
                                         variant="bodyMd"
@@ -1903,9 +1907,9 @@ const createStyles = (theme: AppTheme) =>
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: 2,
     },
-    timeLabelTextOnRed: {
+    timeLabelTextOnSoftError: {
       fontSize: 13,
-      color: "#FFFFFF",
+      color: theme.colors.status.errorText,
       fontWeight: "bold",
     },
     medicationRowContainer: {
@@ -1931,11 +1935,12 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
     },
-    // Overdue pending rows: the facing quick-action circle turns fully
-    // red (owner direction) — the card box itself is never painted red.
+    // Overdue pending rows: soft red fill; the passed time is signalled
+    // by the stronger (darker) border, not a stronger fill. The card box
+    // itself is never painted red.
     quickCircleOverdue: {
       borderColor: theme.colors.status.error,
-      backgroundColor: theme.colors.status.error,
+      backgroundColor: theme.colors.status.errorSoft,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,

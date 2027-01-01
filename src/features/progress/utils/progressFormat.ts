@@ -158,8 +158,9 @@ export function persianDosageFormWord(form?: string | null): string | null {
 
 /**
  * Dose / injection amount in the same Persian wording as the treatment hub:
- * Persian digits, Persian unit names, and a unit word when the backend only
- * returned a bare amount. Never invents an amount when the value is missing.
+ * Persian digits and Persian unit names. A bare amount with no known form
+ * stays bare digits — a unit word is never invented. Never invents an
+ * amount when the value is missing.
  */
 export function formatPersianDoseFa(
   value?: string | null,
@@ -178,7 +179,9 @@ export function formatPersianDoseFa(
 
   const persian = toPersianDigits(withPersianUnits);
   if (/^[\d۰-۹]+(?:\.[\d۰-۹]+)?$/.test(persian)) {
-    return formWord ? `${persian} ${formWord}` : `${persian} واحد`;
+    // Bare amount with no known form: digits only — never invent a unit
+    // word («واحد») the backend never sent.
+    return formWord ? `${persian} ${formWord}` : persian;
   }
   return persian;
 }
