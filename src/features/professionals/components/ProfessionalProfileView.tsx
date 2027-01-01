@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
+// The floating nav bar must clear the system inset.
+// eslint-disable-next-line no-restricted-imports
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/src/components/ui/AppIcon";
