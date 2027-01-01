@@ -439,13 +439,14 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
     expect(screen.getByText(/۲/)).toBeTruthy();
   });
 
-  it("T-09: overdue prop paints the soft red background (text color untouched)", () => {
+  it("overdue/due card is never painted red as a whole box (owner direction)", () => {
+    // serverItem() is due in the past relative to the test clock, so the
+    // row is due/overdue: the card background must stay the normal surface
+    // and the medication name must render in the normal primary text
+    // color — only the quick-action circle and the time-label background
+    // (screen-level, asserted in TodayScreen.test) turn red.
     render(
-      <ReminderTimelineItem
-        item={serverItem()}
-        onPress={jest.fn()}
-        overdue
-      />,
+      <ReminderTimelineItem item={serverItem()} onPress={jest.fn()} />,
     );
     const card = screen.getByLabelText(/مشاهده جزئیات لوزارتان شبانه/);
     const rawStyle = card.props.style as
@@ -458,7 +459,13 @@ describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
           })
         : rawStyle) as never,
     ) as unknown as Record<string, unknown>;
-    expect(flat.backgroundColor).toBe(lightTheme.colors.status.errorSoft);
+    expect(flat.backgroundColor).toBe(
+      lightTheme.colors.background.surface,
+    );
+    const titleStyle = StyleSheet.flatten(
+      screen.getByText("لوزارتان شبانه").props.style as never,
+    ) as unknown as Record<string, unknown>;
+    expect(titleStyle.color).toBe(lightTheme.colors.text.primary);
   });
 
   it("R-07: serverRemainingCount shows the inventory badge", () => {

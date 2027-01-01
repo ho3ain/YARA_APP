@@ -53,12 +53,6 @@ interface Props {
   item: ReminderOccurrence;
   onPress: () => void;
   /**
-   * T-09 (FEAT-002): the screen's time-group already decided this row is
-   * overdue past the due window. The card answers with a soft red
-   * BACKGROUND only — text colors never change for overdue.
-   */
-  overdue?: boolean;
-  /**
    * R-07 (FEAT-002): server inventory for this medication from
    * `GET /medication/my/inventory/{patientMedicationId}`.
    * `undefined` = not applicable/loading (local sources may still apply);
@@ -78,7 +72,6 @@ interface Props {
 export function ReminderTimelineItem({
   item,
   onPress,
-  overdue = false,
   serverRemainingCount,
   onComplete,
   onSkip,
@@ -229,12 +222,6 @@ export function ReminderTimelineItem({
   const isMissed = normStatus === "MISSED";
 
   const dueTimeMs = new Date(item.override_time ?? item.due_at).getTime();
-  const isDueOrPast =
-    !isRowDone &&
-    !isSkipped &&
-    !isMissed &&
-    !Number.isNaN(dueTimeMs) &&
-    dueTimeMs <= nowMs;
   const isAlarmActive =
     !isRowDone &&
     !isSkipped &&
@@ -266,11 +253,14 @@ export function ReminderTimelineItem({
       style={({ pressed }) => [
         styles.container,
         {
+          // Owner direction: an overdue/due card is NEVER painted red as a
+          // whole box. Only the quick-action circle beside the card and the
+          // time-group label above the cards carry the red; the card chrome
+          // and every text color stay exactly as normal so the medication
+          // icon, name and dose always remain readable.
           backgroundColor: isRowDone
             ? theme.colors.background.secondary
-            : overdue
-              ? theme.colors.status.errorSoft
-              : theme.colors.background.surface,
+            : theme.colors.background.surface,
           borderColor: theme.colors.border.secondary,
           borderWidth: 1,
           ...theme.shadows.xs,
@@ -340,21 +330,12 @@ export function ReminderTimelineItem({
               <AppText
                 variant="bodyLg"
                 weight="bold"
-                color={
-                  isMissed || isDueOrPast
-                    ? "error"
-                    : isRowDone
-                      ? "secondary"
-                      : "primary"
-                }
+                color={isRowDone ? "secondary" : "primary"}
                 numberOfLines={1}
                 align="right"
                 style={[
                   styles.titleText,
                   isRowDone ? styles.titleTextDone : null,
-                  isDueOrPast && !isRowDone
-                    ? { color: theme.colors.status.error }
-                    : null,
                 ]}
               >
                 {title}

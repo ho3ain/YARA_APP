@@ -1157,9 +1157,9 @@ export function TodayScreen() {
                     : isJustDue
                       ? "due"
                       : "upcoming";
-                  // T-09 (FEAT-002): overdue groups carry NO "تأخیر" label —
-                  // the soft red card background and the red-tinted quick
-                  // circle below say it instead. Text color never changes.
+                  // Overdue groups carry NO "تأخیر" label and NO red text:
+                  // only the time label's BACKGROUND and the quick-action
+                  // circle beside each card turn red (owner direction).
                   const timeStatusLabel =
                     timeStatus === "due"
                       ? "سررسید"
@@ -1167,11 +1167,9 @@ export function TodayScreen() {
                         ? "پیش از سررسید"
                         : null;
                   const timeStatusColor =
-                    timeStatus === "overdue"
-                      ? theme.colors.status.error
-                      : timeStatus === "due"
-                        ? theme.colors.status.warningText
-                        : theme.colors.text.tertiary;
+                    timeStatus === "due"
+                      ? theme.colors.status.warningText
+                      : theme.colors.text.tertiary;
 
                   return (
                     <View
@@ -1183,18 +1181,39 @@ export function TodayScreen() {
                         style={styles.timeSectionHeader}
                         testID={`time-section-${group.timeKey}`}
                       >
-                        <AppText
-                          variant="labelMd"
-                          weight="bold"
-                          style={[
-                            styles.timeLabelText,
-                            isJustDue && {
-                              color: timeStatusColor,
-                            },
-                          ]}
-                        >
-                          {group.timeLabel}
-                        </AppText>
+                        {isOverdue ? (
+                          <View
+                            style={[
+                              styles.timeLabelPill,
+                              {
+                                backgroundColor:
+                                  theme.colors.status.error,
+                              },
+                            ]}
+                            testID={`time-label-${group.timeKey}`}
+                          >
+                            <AppText
+                              variant="labelMd"
+                              weight="bold"
+                              style={styles.timeLabelTextOnRed}
+                            >
+                              {group.timeLabel}
+                            </AppText>
+                          </View>
+                        ) : (
+                          <AppText
+                            variant="labelMd"
+                            weight="bold"
+                            style={[
+                              styles.timeLabelText,
+                              isJustDue && {
+                                color: timeStatusColor,
+                              },
+                            ]}
+                          >
+                            {group.timeLabel}
+                          </AppText>
+                        )}
                         {timeStatusLabel ? (
                           <AppText
                             variant="captionSm"
@@ -1218,7 +1237,6 @@ export function TodayScreen() {
                         const row = (
                           <ReminderTimelineItem
                             item={r}
-                            overdue={isOverdue}
                             serverRemainingCount={
                               rowPmId
                                 ? (serverInventoryByPmId.get(rowPmId) ?? undefined)
@@ -1814,6 +1832,18 @@ const createStyles = (theme: AppTheme) =>
       color: theme.colors.text.secondary,
       fontWeight: "bold",
     },
+    // Overdue only: the time label's background turns red (owner
+    // direction) — the text itself stays readable in white on red.
+    timeLabelPill: {
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+    },
+    timeLabelTextOnRed: {
+      fontSize: 13,
+      color: "#FFFFFF",
+      fontWeight: "bold",
+    },
     medicationRowContainer: {
       flexDirection: "row-reverse",
       alignItems: "center",
@@ -1837,10 +1867,11 @@ const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.border.strong,
       backgroundColor: theme.colors.background.surface,
     },
-    // T-09: overdue pending rows get a slightly red-tinted circle.
+    // Overdue pending rows: the facing quick-action circle turns fully
+    // red (owner direction) — the card box itself is never painted red.
     quickCircleOverdue: {
       borderColor: theme.colors.status.error,
-      backgroundColor: theme.colors.status.errorSoft,
+      backgroundColor: theme.colors.status.error,
     },
     quickCircleCompleted: {
       borderColor: theme.colors.status.success,
