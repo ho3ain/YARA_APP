@@ -22,7 +22,11 @@ import { AppText } from "@/src/components/ui/AppText";
 import { Card } from "@/src/components/ui/Card";
 import { EmptyState } from "@/src/components/feedback/EmptyState";
 import { Spinner } from "@/src/components/ui/Spinner";
-import { medicationApi } from "@/src/lib/api/endpoints/medication";
+import {
+  progressApi,
+  type ProgressEvent,
+} from "@/src/lib/api/endpoints/progress";
+import { matchesMedicationEvent } from "../utils/buildMedicationDays";
 import type { ProgressStackParamList } from "@/src/navigation/types";
 import { Routes } from "@/src/navigation/routes";
 import { useAppTheme } from "@/src/theme/useAppTheme";
@@ -38,9 +42,58 @@ type RouteProps = RouteProp<
   typeof Routes.Progress.MedicationDetail
 >;
 
-type TimelineItem = Awaited<
-  ReturnType<typeof medicationApi.getMedicationAdherenceTimeline>
->["items"][number];
+/**
+ * One recorded consumption, mapped from the Progress aggregate — the exact
+ * source the report page itself renders. The detail page used to read the
+ * adherence timeline instead, whose underlying rows can miss an action the
+ * aggregate shows (e.g. a dose recorded on ۱۱ دی visible in the report but
+ * absent here). Reading the same source guarantees both pages agree.
+ */
+interface DetailItem {
+  id: string;
+  instantISO: string;
+  status: AdherenceGroup["items"][number]["status"];
+  doseRaw: string | null;
+  note: string | null;
+  appearanceIcon: string | null;
+  appearanceColor: string | null;
+}
+
+function detailItemFromEvent(
+  event: ProgressEvent,
+  fallback: {
+    appearanceIcon?: string | null;
+    appearanceColor?: string | null;
+  },
+): DetailItem | null {
+  const instantISO = event.recorded_at || event.at;
+  if (!instantISO || Number.isNaN(new Date(instantISO).getTime())) return null;
+  const code = String(event.status?.code ?? "")
+    .trim()
+    .toLowerCase();
+  const status: DetailItem["status"] =
+    code === "taken" || code === "done" || code === "completed"
+      ? "TAKEN"
+      : code === "late"
+        ? "LATE"
+        : code === "skipped"
+          ? "SKIPPED"
+          : code === "pending"
+            ? "PENDING"
+            : "MISSED";
+  return {
+    id: event.id,
+    instantISO,
+    status,
+    doseRaw:
+      event.primary_value?.trim() ||
+      event.fields[0]?.value ||
+      null,
+    note: event.note?.trim() || null,
+    appearanceIcon: event.appearance_icon ?? fallback.appearanceIcon ?? null,
+    appearanceColor: event.appearance_color ?? fallback.appearanceColor ?? null,
+  };
+}
 
 interface AdherenceGroup {
   monthKey: string;
@@ -64,6 +117,7 @@ export function MedicationProgressDetailScreen() {
   const route = useRoute<RouteProps>();
 
   const {
+    patientId,
     patientMedicationId,
     medicationName,
     dosageForm,
@@ -71,48 +125,37 @@ export function MedicationProgressDetailScreen() {
     appearanceColor,
   } = route.params;
 
-  // Authoritative user-recorded intake logs (same source as the Progress
-  // report). FEAT-002 R-06: page through the whole timeline so the detail
-  // lists EVERY date the medication was taken, not just the first 100.
+  // Same server aggregate the report page renders (wide window, generous
+  // per-day limit), filtered to this medication — so every consumption the
+  // report shows appears here too, newest first.
   const { data, isLoading, isRefetching, refetch } = useQuery({
-    queryKey: ["medication-adherence-timeline", patientMedicationId],
-    queryFn: async () => {
-      try {
-        const items: TimelineItem[] = [];
-        let page = 1;
-        let hasNext = true;
-        while (hasNext) {
-          const result = await medicationApi.getMedicationAdherenceTimeline(
-            patientMedicationId,
-            { limit: 100, page },
-          );
-          items.push(...result.items);
-          hasNext = result.meta.has_next_page;
-          page += 1;
-        }
-        return {
-          items,
-          meta: { page: 1, limit: 100, total: items.length, total_pages: 1, has_next_page: false },
-        };
-      } catch {
-        return {
-          items: [],
-          meta: { page: 1, limit: 100, total: 0, total_pages: 0, has_next_page: false },
-        };
-      }
+    queryKey: ["medication-detail-history", patientId ?? "self", patientMedicationId],
+    queryFn: async (): Promise<DetailItem[]> => {
+      const aggregate = await progressApi.aggregate({
+        patient_id: patientId,
+        tab: "medications",
+        range: "last_12_months",
+        limit: 200,
+      });
+      const days = aggregate.tabs?.medications?.days ?? [];
+      return days.flatMap((day) =>
+        day.events
+          .filter((event) =>
+            matchesMedicationEvent(event, patientMedicationId, medicationName),
+          )
+          .map((event) =>
+            detailItemFromEvent(event, { appearanceIcon, appearanceColor }),
+          )
+          .filter((item): item is DetailItem => item !== null),
+      );
     },
     staleTime: 30_000,
   });
 
   const groupedData: AdherenceGroup[] = useMemo(() => {
-    const rawItems = data?.items ?? [];
-    if (rawItems.length === 0) return [];
-    return groupAdherenceItems(rawItems, {
-      dosageForm,
-      appearanceIcon,
-      appearanceColor,
-    });
-  }, [data?.items, dosageForm, appearanceIcon, appearanceColor]);
+    if (!data?.length) return [];
+    return groupAdherenceItems(data, { dosageForm });
+  }, [data, dosageForm]);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -237,26 +280,20 @@ export function MedicationProgressDetailScreen() {
 }
 
 function groupAdherenceItems(
-  items: TimelineItem[],
+  items: DetailItem[],
   fallback: {
     dosageForm?: string | null;
-    appearanceIcon?: string | null;
-    appearanceColor?: string | null;
   },
 ): AdherenceGroup[] {
   const groupsMap = new Map<string, AdherenceGroup>();
 
-  // FEAT-002 R-06: newest first, regardless of API page order.
-  const newestFirst = [...items].sort((a, b) => {
-    const aInstant = new Date(a.recorded_at || a.taken_at || a.created_at || a.expected_at).getTime();
-    const bInstant = new Date(b.recorded_at || b.taken_at || b.created_at || b.expected_at).getTime();
-    return bInstant - aInstant;
-  });
+  // Newest first, regardless of API day-group order.
+  const newestFirst = [...items].sort(
+    (a, b) => new Date(b.instantISO).getTime() - new Date(a.instantISO).getTime(),
+  );
 
   for (const item of newestFirst) {
-    const instant =
-      item.recorded_at || item.taken_at || item.created_at || item.expected_at;
-    const d = new Date(instant);
+    const d = new Date(item.instantISO);
     if (Number.isNaN(d.getTime())) continue;
     const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const monthTitle = formatPersianMonthYear(d);
@@ -270,28 +307,20 @@ function groupAdherenceItems(
       }).format(d),
     );
     const doseLabel =
-      formatPersianDoseFa(
-        item.dose_taken != null
-          ? String(item.dose_taken)
-          : item.dose_amount ?? null,
-        fallback.dosageForm,
-      ) ??
+      formatPersianDoseFa(item.doseRaw, fallback.dosageForm) ??
       (persianDosageFormWord(fallback.dosageForm)
         ? `۱ ${persianDosageFormWord(fallback.dosageForm)}`
         : null);
-    const status = String(item.status ?? "")
-      .trim()
-      .toUpperCase() as AdherenceGroup["items"][number]["status"];
 
     const entry = {
-      id: item.adherence_id || `${d.getTime()}`,
+      id: item.id || `${d.getTime()}`,
       dateLabel,
       doseLabel,
       timeLabel,
-      status,
-      note: item.note?.trim() || null,
-      appearanceIcon: item.appearance_icon ?? fallback.appearanceIcon ?? null,
-      appearanceColor: item.appearance_color ?? fallback.appearanceColor ?? null,
+      status: item.status,
+      note: item.note,
+      appearanceIcon: item.appearanceIcon,
+      appearanceColor: item.appearanceColor,
     };
 
     const group = groupsMap.get(monthKey);

@@ -40,7 +40,6 @@ import { ProgressExportOptionsSheet } from "../components/ProgressExportOptionsS
 import { ProgressListView } from "../components/list/ProgressListView";
 import { ProgressModeSwitch } from "../components/ProgressModeSwitch";
 import { ProgressScreenHeader } from "../components/ProgressScreenHeader";
-import { ProgressFilterButton } from "../components/ProgressFilterButton";
 import {
   PROGRESS_FILTER_LABELS_FA,
   PROGRESS_TAB_LABELS_FA,
@@ -56,7 +55,7 @@ import {
   matchesMedicationEvent,
   medicationDayKeys,
 } from "../utils/buildMedicationDays";
-import { buildDayHeading } from "../utils/progressFormat";
+import { buildShortDayLabelFa } from "../utils/progressFormat";
 import {
   buildActivityCards,
   buildMeasurementCards,
@@ -87,7 +86,6 @@ export function ProgressScreen() {
   const tab = useProgressStore((state) => state.tab);
   const localMode = useProgressStore((state) => state.mode);
   const setPatient = useProgressStore((state) => state.setPatient);
-  const toggleFilter = useProgressStore((state) => state.toggleFilter);
   const setMode = useProgressStore((state) => state.setMode);
 
   const canReturnToCaller = (navigation.getParent()?.getState()?.index ?? 0) > 0;
@@ -339,15 +337,14 @@ export function ProgressScreen() {
       if (matched.length === 1) {
         const recorded = matched[0];
         const taken = adherenceToDotStatus(recorded.status) === "taken";
-        const heading = buildDayHeading(recorded.day_key);
         return [
           {
             ...base,
             displayMode: "past_entries" as const,
             days: undefined,
-            // FEAT-002 R-05: above the circle, a single taken day shows
-            // that day's own date — just the date, nothing else.
-            lastEntryDate: heading.fullLabel,
+            // Above the circle, a single taken day shows just its short
+            // date («۱۴ آذر») — no weekday, year or relative words.
+            lastEntryDate: buildShortDayLabelFa(recorded.day_key),
             lastEntryStatus: (taken ? "taken" : "missed") as "taken" | "missed",
           },
         ];
@@ -674,8 +671,8 @@ export function ProgressScreen() {
         />
       </View>
 
-      {/* Filter area below the tabs (FEAT-002 R-02): icon-only filter +
-          the customize-cards action formerly pinned to the page bottom. */}
+      {/* Filter area below the tabs: one button opens the combined
+          filter + customize page. */}
       <View
         style={[
           styles.filterArea,
@@ -685,21 +682,27 @@ export function ProgressScreen() {
           },
         ]}
       >
-        <ProgressFilterButton
-          selected={selectedFilters}
-          permitted={permittedTabs}
-          onToggle={toggleFilter}
-        />
+        {/* One button for both: filter + display customization share the
+            same page (Progress.Customize), per owner feedback. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="شخصی‌سازی نمایش کارت‌ها"
-          testID="progress-customize-button"
+          accessibilityLabel="فیلتر و شخصی‌سازی نمایش"
+          accessibilityState={{
+            selected: selectedFilters.length > 0 && !selectedFilters.includes("all"),
+          }}
+          testID="progress-filter-customize-button"
           onPress={() => navigation.navigate(Routes.Progress.Customize)}
           style={({ pressed }) => [
             styles.customizeButton,
             {
-              borderColor: theme.colors.border.secondary,
-              backgroundColor: theme.colors.background.surface,
+              borderColor:
+                selectedFilters.length > 0 && !selectedFilters.includes("all")
+                  ? theme.colors.action.primary
+                  : theme.colors.border.secondary,
+              backgroundColor:
+                selectedFilters.length > 0 && !selectedFilters.includes("all")
+                  ? theme.colors.action.primarySoft
+                  : theme.colors.background.surface,
             },
             pressed && styles.customizePressed,
           ]}

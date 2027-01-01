@@ -95,6 +95,16 @@ export function buildDayHeading(dayKey: string): DayHeading {
   };
 }
 
+/**
+ * Short Jalali day label — «۱۲ آذر» (day + month name, Persian digits).
+ * Used above the single-record circle and as the records-list day header,
+ * where the full weekday/year row read as clutter (owner feedback).
+ */
+export function buildShortDayLabelFa(dayKey: string): string {
+  const parts = jalaliParts(dayKey);
+  return `${toPersianDigits(parts.day)} ${parts.monthName}`;
+}
+
 /** «۰۸:۳۰» from the backend's local "HH:mm". Invalid input renders as-is. */
 export function formatPersianClock(time: string): string {
   const match = /^(\d{1,2}):(\d{2})/.exec(time ?? "");

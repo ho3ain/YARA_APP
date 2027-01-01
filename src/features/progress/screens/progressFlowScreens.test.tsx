@@ -476,6 +476,41 @@ describe("customize the view", () => {
     expect(mockSetOptions).not.toHaveBeenCalled();
   });
 
+  it("hosts the category filter on the same page, applying immediately", async () => {
+    useProgressStore.setState({ filters: ["all"], tab: "all" });
+    await openCustomize();
+
+    expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
+    for (const label of ["همه ثبت‌ها", "مصرف دارو", "اندازه‌گیری", "فعالیت و ورزش", "علائم و حال"]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    fireEvent.press(screen.getByLabelText("مصرف دارو"));
+    fireEvent.press(screen.getByLabelText("اندازه‌گیری"));
+    expect(useProgressStore.getState().filters).toEqual(["medications", "measurements"]);
+    expect(screen.getByLabelText("مصرف دارو").props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true }),
+    );
+    // Filtering is not part of the layout draft: no save is offered for it.
+    expect(screen.getByText("تغییری برای ذخیره نیست")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("همه ثبت‌ها"));
+    expect(useProgressStore.getState().filters).toEqual(["all"]);
+  });
+
+  it("keeps a category the person may not read visible but disabled in the filter section", async () => {
+    useProgressStore.setState({
+      patientId: MOTHER.patient_id,
+      filters: ["medications"],
+      tab: "medications",
+    });
+    await openCustomize();
+
+    expect(screen.getByLabelText("علائم و حال").props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+    fireEvent.press(screen.getByLabelText("علائم و حال"));
+    expect(useProgressStore.getState().filters).toEqual(["medications"]);
+  });
+
   it("does not offer a save until something actually changed", async () => {
     await openCustomize();
     expect(screen.getByText("تغییری برای ذخیره نیست")).toBeTruthy();

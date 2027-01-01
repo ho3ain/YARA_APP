@@ -50,11 +50,11 @@ function statusIconFor(code: string | undefined): IconName {
 /**
  * One compact RTL row inside a day group.
  *
- * Shows only the user's recorded facts in a single line where possible:
- * user-selected medication glyph + background color, item name, recorded
- * clock time (no «ساعت ثبت» label or clock icon), Persian dose / injection
- * amount, and a status check/cross icon instead of a status text label.
- * Scheduled times are never shown; notes appear underneath only when written.
+ * Right side (RTL start): category/medication icon, then the item texts
+ * (name, Persian dose / injection amount). Left side: the consumed /
+ * not-consumed status check/cross icon and the recorded clock time (no
+ * «ساعت ثبت» label or clock icon). Scheduled times are never shown;
+ * notes appear underneath only when written.
  */
 export function ProgressEventCard({ event }: Props) {
   const theme = useAppTheme();
@@ -110,36 +110,45 @@ export function ProgressEventCard({ event }: Props) {
           )}
         </View>
 
+        {/* Right side (RTL start): item texts — icon above, name + dose here. */}
         <View style={styles.main}>
           <AppText variant="bodyMd" weight="bold" numberOfLines={1} style={styles.title}>
             {event.title}
           </AppText>
-          <View style={styles.metaRow}>
-            {doseValue ? (
+          {doseValue ? (
+            <View style={styles.metaRow}>
               <AppText variant="captionMd" weight="semibold" align="right" style={styles.doseText}>
                 {doseValue}
               </AppText>
-            ) : null}
-            {doseValue && recordedClock ? (
-              <AppText variant="captionSm" color="tertiary">
-                {"·"}
-              </AppText>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Left side: consumed/not-consumed status icon + recorded time. */}
+        {event.status || recordedClock ? (
+          <View
+            style={styles.leftGroup}
+            testID={`progress-event-side-${event.id}`}
+          >
+            {event.status ? (
+              <View
+                style={[styles.statusIcon, { backgroundColor: chipColor }]}
+                testID={`progress-event-status-${event.id}`}
+                accessibilityLabel={`وضعیت: ${event.status.label}`}
+                accessibilityRole="image"
+              >
+                <AppIcon name={statusIconFor(event.status.code)} size={14} color="#FFFFFF" />
+              </View>
             ) : null}
             {recordedClock ? (
-              <AppText variant="captionMd" color="secondary">
+              <AppText
+                variant="captionMd"
+                color="secondary"
+                testID={`progress-event-time-${event.id}`}
+              >
                 {formatPersianDigitsClock(recordedClock)}
               </AppText>
             ) : null}
-          </View>
-        </View>
-
-        {event.status ? (
-          <View
-            style={[styles.statusIcon, { backgroundColor: chipColor }]}
-            accessibilityLabel={`وضعیت: ${event.status.label}`}
-            accessibilityRole="image"
-          >
-            <AppIcon name={statusIconFor(event.status.code)} size={14} color="#FFFFFF" />
           </View>
         ) : null}
       </View>
@@ -189,6 +198,11 @@ function makeStyles(theme: AppTheme) {
       gap: theme.spacing.xs,
     },
     doseText: { color: theme.colors.text.primary },
+    leftGroup: {
+      flexDirection: "row-reverse",
+      alignItems: "center",
+      gap: theme.spacing.xs,
+    },
     statusIcon: {
       width: 24,
       height: 24,

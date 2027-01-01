@@ -1,7 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react-native";
 
-import { lightTheme } from "@/src/theme/light";
 import {
   MedicationWeeklyPerformanceCard,
   type DayStatusPoint,
@@ -47,12 +46,12 @@ describe("MedicationWeeklyPerformanceCard (FEAT-002 R-05)", () => {
         id="pm-1"
         name="متفورمین"
         displayMode="past_entries"
-        lastEntryDate="یکشنبه ۲۰/۲/۱۴۰۵"
+        lastEntryDate="۲۰ اردیبهشت"
         lastEntryStatus="taken"
       />,
     );
 
-    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByText("۲۰ اردیبهشت")).toBeTruthy();
     expect(screen.queryByText(/آخرین ثبت/)).toBeNull();
     expect(screen.queryByText("مصرف کردم")).toBeNull();
     expect(screen.queryByText("مصرف نکردم")).toBeNull();
