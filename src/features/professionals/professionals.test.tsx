@@ -394,6 +394,63 @@ describe("professional profile surface", () => {
     expect(screen.queryByTestId("professional-floating-book-cta")).toBeNull();
     expect(screen.queryByTestId("professional-service-in_person_visit")).toBeNull();
   });
+  it("D-6: no banned legacy chrome (fake license, insurance, direct message, presence, share, bookmark, rating, membership)", () => {
+    render(
+      <ProfessionalProfileView profile={PROFILE} onBrowseArea={mockPush} />,
+    );
+    // The license row shows the REAL profile license only — never the
+    // removed fake fallback number.
+    expect(screen.getByText(/شماره پروانه/)).toBeTruthy();
+    expect(screen.queryByText(/۷۷۸۸۹۹/)).toBeNull();
+    // No insurance claims are invented for this professional.
+    expect(screen.queryByText(/بیمه/)).toBeNull();
+    // No direct-messaging entry point to the individual (the pharmacist
+    // team-consultation box is a separate, team-scoped surface).
+    expect(screen.queryByLabelText(/مشاوره آنلاین|ارسال پیام|پیام مستقیم/)).toBeNull();
+    expect(screen.queryByText(/مشاوره آنلاین/)).toBeNull();
+    // No presence indicator.
+    expect(screen.queryByLabelText(/آنلاین|آفلاین|وضعیت حضور/)).toBeNull();
+    // No share or bookmark chrome in the header.
+    expect(screen.queryByLabelText(/اشتراک/)).toBeNull();
+    expect(screen.queryByText(/اشتراک‌گذاری/)).toBeNull();
+    expect(screen.queryByLabelText(/نشان کردن|بوکمارک/)).toBeNull();
+    expect(screen.queryByText(/نشان کردن/)).toBeNull();
+    // No rating row of any kind.
+    expect(screen.queryByText(/امتیاز/)).toBeNull();
+    // No community membership / follow affordance on the profile.
+    expect(screen.queryByText(/عضویت در انجمن|به انجمن بپیوندید|دنبال کردن/)).toBeNull();
+  });
+  it("B-01: hides the first-slot row when no returned slot is bookable (no hardcoded time)", () => {
+    mockServices = {
+      data: [BOOKABLE_SERVICE],
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    mockAvailability = {
+      data: [
+        availabilitySlot({
+          slot_id: "past",
+          starts_at: "2020-01-01T09:00:00.000+03:30",
+          display_starts_at: "2020-01-01T09:00:00.000+03:30",
+        }),
+        availabilitySlot({ slot_id: "full", remaining_capacity: 0 }),
+      ],
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    render(<PublicProfessionalScreen {...profileProps()} />);
+
+    // Booking entry points stay (service was returned)...
+    expect(screen.getByTestId("professional-service-in_person_visit")).toBeTruthy();
+    expect(screen.getByTestId("professional-floating-book-cta")).toBeTruthy();
+    // ...but with no bookable slot there is no first-slot row and no
+    // hardcoded legacy time.
+    expect(screen.queryByTestId("professional-first-free-slot")).toBeNull();
+    expect(screen.queryByText(/اولین نوبت آزاد/)).toBeNull();
+    expect(screen.queryByText(/۱۸:۳۰/)).toBeNull();
+  });
   it("hides revoked cached detail after a 404 instead of leaking stale content", () => {
     mockDetail = { ...mockDetail, isError: true, error: { status: 404 } };
     render(<PublicProfessionalScreen {...profileProps()} />);
