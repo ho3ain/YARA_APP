@@ -81,6 +81,7 @@ export function ProgressListView({ days, onEndReached }: Props) {
 
   return (
     <FlatList
+      testID="progress-list"
       ref={listRef}
       stickyHeaderIndices={stickyIndexes}
       data={rows}
@@ -97,7 +98,7 @@ export function ProgressListView({ days, onEndReached }: Props) {
         if (item.type === "clipped") {
           return (
             <View style={styles.clipped}>
-              <AppText variant="captionMd" color="tertiary">
+              <AppText variant="captionMd" color="tertiary" align="right">
                 {`${toPersianDigits(item.hiddenCount)} مورد دیگر در همین روز ثبت شده است`}
               </AppText>
             </View>
@@ -111,12 +112,16 @@ export function ProgressListView({ days, onEndReached }: Props) {
 
 function makeStyles(theme: AppTheme) {
   return StyleSheet.create({
+    // FEAT-002 R-04: the records list is fully RTL — Persian text reads
+    // right-aligned inside every box; the layout itself is unchanged.
     content: {
+      direction: "rtl",
       paddingHorizontal: theme.spacing.md,
       paddingBottom: theme.spacing["6xl"],
       gap: theme.spacing.sm,
     },
     clipped: {
+      direction: "rtl",
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
       borderRadius: theme.radius.md,

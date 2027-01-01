@@ -72,6 +72,10 @@ export function TodayCareTasks({ selectedDate }: { selectedDate: Date }) {
       {dayTasks.map((task) => (
         <CareTaskRow
           key={task.id}
+          // T-10 (FEAT-002): care cards take the Today medication cards'
+          // chrome — same radius, border token, padding and elevation — so
+          // the section reads as part of the same page (RTL row inside).
+          style={styles.careCard}
           task={task}
           viewerUserId={accountInfo?.userId}
           onPress={() =>
@@ -91,5 +95,13 @@ function makeStyles(theme: AppTheme) {
     section: { marginTop: theme.spacing[24] },
     title: { marginBottom: 2 },
     subtitle: { marginBottom: theme.spacing.sm },
+    // Mirrors ReminderTimelineItem's container chrome on this page.
+    careCard: {
+      borderRadius: theme.radius["2xl"],
+      borderColor: theme.colors.border.secondary,
+      padding: theme.spacing.md,
+      marginBottom: theme.spacing.sm,
+      ...theme.shadows.xs,
+    },
   });
 }

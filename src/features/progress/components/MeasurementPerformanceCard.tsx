@@ -34,7 +34,7 @@ export function MeasurementPerformanceCard({
   id,
   title,
   iconName = "Activity",
-  timeframe = "سالانه",
+  timeframe,
   values = [],
   dateLabel,
   isSyncedWithHealthApp = false,
@@ -97,10 +97,11 @@ export function MeasurementPerformanceCard({
           </View>
         </View>
 
-        {/* Subtitle / Timeframe in Persian */}
-        <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          بازه: {timeframe}
-        </AppText>
+        {timeframe ? (
+          <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
+            بازه: {timeframe}
+          </AppText>
+        ) : null}
 
         {/* Content Row: Left Trendline Chart & Right Value */}
         <View style={styles.contentRow}>

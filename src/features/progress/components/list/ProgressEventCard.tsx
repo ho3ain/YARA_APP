@@ -116,7 +116,7 @@ export function ProgressEventCard({ event }: Props) {
           </AppText>
           <View style={styles.metaRow}>
             {doseValue ? (
-              <AppText variant="captionMd" weight="semibold" style={styles.doseText}>
+              <AppText variant="captionMd" weight="semibold" align="right" style={styles.doseText}>
                 {doseValue}
               </AppText>
             ) : null}
@@ -146,7 +146,7 @@ export function ProgressEventCard({ event }: Props) {
 
       {event.note ? (
         <View style={styles.note}>
-          <AppText variant="captionMd" color="secondary">
+          <AppText variant="captionMd" color="secondary" align="right">
             {`یادداشت: ${event.note}`}
           </AppText>
         </View>
@@ -197,6 +197,7 @@ function makeStyles(theme: AppTheme) {
       justifyContent: "center",
     },
     note: {
+      direction: "rtl",
       marginTop: theme.spacing.xs,
       padding: theme.spacing.sm,
       borderRadius: theme.radius.md,

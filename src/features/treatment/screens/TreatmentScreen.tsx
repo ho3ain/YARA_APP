@@ -66,9 +66,9 @@ const initialExpandedSections: TreatmentExpandedSectionsState = {
 /**
  * How many medications ask the server for a stock count on this screen.
  *
- * Stock is one read per medication, so the fan-out is bounded; rows past the
- * cap simply say «موجودی نامشخص» and keep the card's third line honest instead
- * of turning the hub into a request storm.
+ * Stock is one read per medication, so the fan-out is bounded; rows past
+ * the cap simply show no stock line instead of turning the hub into a
+ * request storm (FEAT-002 R-07).
  */
 export const TREATMENT_INVENTORY_FANOUT_LIMIT = 12;
 

@@ -330,7 +330,11 @@ async function applyLocalOccurrenceUndo(id: string): Promise<void> {
   }
 }
 
-export function useTodayReminders(patientId?: string, date?: string) {
+export function useTodayReminders(
+  patientId?: string,
+  date?: string,
+  options?: { enabled?: boolean },
+) {
   const localRecords = useVisibleLocalMedicationRecords(patientId);
   const hasPatientContext = useRequestedPatientContext(patientId);
   const treatmentPlans = useTreatmentPlanStore((s) => s.plans);
@@ -385,7 +389,7 @@ export function useTodayReminders(patientId?: string, date?: string) {
       }
       return data;
     },
-    enabled: hasPatientContext,
+    enabled: hasPatientContext && (options?.enabled ?? true),
     staleTime: 30_000,
   });
 
@@ -452,7 +456,12 @@ export function useTodayPendingCount(patientId?: string): number {
   );
 }
 
-export function useReminderPerformance(patientId?: string, from?: string, to?: string) {
+export function useReminderPerformance(
+  patientId?: string,
+  from?: string,
+  to?: string,
+  options: { enabled?: boolean } = {},
+) {
   const hasPatientContext = useRequestedPatientContext(patientId);
   const query = useQuery({
     queryKey: reminderKeys.performance(patientId, from, to),
@@ -460,7 +469,7 @@ export function useReminderPerformance(patientId?: string, from?: string, to?: s
       withSelfPatientProfileLearning(patientId, () =>
         reminderApi.getPerformance(patientId, from, to),
       ),
-    enabled: hasPatientContext,
+    enabled: hasPatientContext && (options.enabled ?? true),
   });
   const refetch = useCallback<typeof query.refetch>(
     (refetchOptions) => {

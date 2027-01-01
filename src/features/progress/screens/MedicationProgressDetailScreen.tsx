@@ -71,15 +71,29 @@ export function MedicationProgressDetailScreen() {
     appearanceColor,
   } = route.params;
 
-  // Authoritative user-recorded intake logs (same source as the Progress report).
+  // Authoritative user-recorded intake logs (same source as the Progress
+  // report). FEAT-002 R-06: page through the whole timeline so the detail
+  // lists EVERY date the medication was taken, not just the first 100.
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["medication-adherence-timeline", patientMedicationId],
     queryFn: async () => {
       try {
-        return await medicationApi.getMedicationAdherenceTimeline(
-          patientMedicationId,
-          { limit: 100 },
-        );
+        const items: TimelineItem[] = [];
+        let page = 1;
+        let hasNext = true;
+        while (hasNext) {
+          const result = await medicationApi.getMedicationAdherenceTimeline(
+            patientMedicationId,
+            { limit: 100, page },
+          );
+          items.push(...result.items);
+          hasNext = result.meta.has_next_page;
+          page += 1;
+        }
+        return {
+          items,
+          meta: { page: 1, limit: 100, total: items.length, total_pages: 1, has_next_page: false },
+        };
       } catch {
         return {
           items: [],
@@ -232,7 +246,14 @@ function groupAdherenceItems(
 ): AdherenceGroup[] {
   const groupsMap = new Map<string, AdherenceGroup>();
 
-  for (const item of items) {
+  // FEAT-002 R-06: newest first, regardless of API page order.
+  const newestFirst = [...items].sort((a, b) => {
+    const aInstant = new Date(a.recorded_at || a.taken_at || a.created_at || a.expected_at).getTime();
+    const bInstant = new Date(b.recorded_at || b.taken_at || b.created_at || b.expected_at).getTime();
+    return bInstant - aInstant;
+  });
+
+  for (const item of newestFirst) {
     const instant =
       item.recorded_at || item.taken_at || item.created_at || item.expected_at;
     const d = new Date(instant);
@@ -278,7 +299,11 @@ function groupAdherenceItems(
     else groupsMap.set(monthKey, { monthKey, monthTitle, items: [entry] });
   }
 
-  return [...groupsMap.values()];
+  // Month groups newest-first as well (insertion order already follows the
+  // descending item sort, but never rely on it implicitly).
+  return [...groupsMap.values()].sort((a, b) =>
+    a.monthKey < b.monthKey ? 1 : a.monthKey > b.monthKey ? -1 : 0,
+  );
 }
 
 function formatPersianMonthYear(d: Date): string {

@@ -43,7 +43,7 @@ export function ActivityPerformanceCard({
   id,
   title,
   iconName = "Flag",
-  timeframe = "سالانه",
+  timeframe,
   mainValue,
   subCaption,
   isSyncedWithHealthApp = false,
@@ -106,10 +106,11 @@ export function ActivityPerformanceCard({
           </View>
         </View>
 
-        {/* Subtitle / Timeframe */}
-        <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
-          بازه: {timeframe}
-        </AppText>
+        {timeframe ? (
+          <AppText variant="captionMd" color="tertiary" style={styles.subtitle}>
+            بازه: {timeframe}
+          </AppText>
+        ) : null}
 
         {/* Content Row: Values Right & Bar Chart Left in RTL */}
         <View style={styles.contentRow}>

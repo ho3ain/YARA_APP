@@ -19,6 +19,8 @@ type RangeInfo = {
 
 type Props = {
   person: ProgressPerson | null;
+  /** Display name override for a device-local person (FEAT-002 R-03). */
+  personDisplayName?: string;
   range?: RangeInfo;
   onOpenPersons: () => void;
   onExport: () => void;
@@ -34,6 +36,7 @@ type Props = {
  */
 export function ProgressScreenHeader({
   person,
+  personDisplayName: personDisplayNameOverride,
   onOpenPersons,
   onExport,
   onBack,
@@ -42,18 +45,19 @@ export function ProgressScreenHeader({
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   const personDisplayName = useMemo(() => {
-    if (!person) return "حسین (من)";
+    if (personDisplayNameOverride) return personDisplayNameOverride;
+    if (!person) return "پروندهٔ سلامت";
     if (person.is_self) {
       return `${person.display_name} (من)`;
     }
     return person.display_name;
-  }, [person]);
+  }, [person, personDisplayNameOverride]);
 
   return (
     <View style={styles.container}>
       {/* 1:1 Yara Selection Header Component */}
       <MedicationSelectionHeader
-        title="گزارش پیشرفت و سلامت"
+        title="© YARA · گزارش درمان"
         showBack={Boolean(onBack)}
         onBack={onBack ?? (() => {})}
         rightAction={
@@ -139,9 +143,9 @@ function makeStyles(theme: AppTheme) {
       paddingVertical: 4,
       paddingHorizontal: theme.spacing.sm,
       borderRadius: theme.radius.md,
-      backgroundColor: theme.colors.background.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.border.secondary,
+      // FEAT-002 R-03: the health recipient row is transparent — no white
+      // pill surface and no border box around the selected person.
+      backgroundColor: "transparent",
     },
     profileValue: {
       color: theme.colors.action.primary,

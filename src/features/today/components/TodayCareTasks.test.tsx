@@ -9,6 +9,7 @@
 
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { lightTheme as mockTheme } from "@/src/theme/light";
@@ -109,4 +110,30 @@ it("renders nothing when the day has no open care tasks", async () => {
   renderSection();
   await waitFor(() => expect(mockList).toHaveBeenCalled());
   expect(screen.queryByText("وظایف مراقبتی")).toBeNull();
+});
+
+it("T-10: care cards carry the medication-card chrome (radius/border/padding) and RTL", async () => {
+  mockList.mockResolvedValue({
+    items: [task()],
+    page: 1, limit: 50, total: 1, total_pages: 0,
+  });
+  renderSection();
+
+  const row = await screen.findByLabelText(/وظیفه: نوار قلب همراه بیمار باشد/);
+  const rawStyle = row.props.style as
+    | ((state: { pressed: boolean }) => unknown)
+    | unknown;
+  const flat = StyleSheet.flatten(
+    (typeof rawStyle === "function"
+      ? (rawStyle as (state: { pressed: boolean }) => unknown)({
+          pressed: false,
+        })
+      : rawStyle) as never,
+  ) as Record<string, unknown>;
+
+  // Same chrome tokens as ReminderTimelineItem cards on Today.
+  expect(flat.borderRadius).toBe(mockTheme.radius["2xl"]);
+  expect(flat.borderColor).toBe(mockTheme.colors.border.secondary);
+  expect(flat.padding).toBe(mockTheme.spacing.md);
+  expect(flat.direction).toBe("rtl");
 });

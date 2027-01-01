@@ -154,7 +154,7 @@ describe("server hydration fallback", () => {
     });
   });
 
-  it("never calls a medication row unknown", () => {
-    expect(resolveOccurrenceTitle(occurrence())).toBe("داروی تجویزی");
+  it("T-08: shows NO placeholder name when nothing resolves", () => {
+    expect(resolveOccurrenceTitle(occurrence())).toBe("");
   });
 });

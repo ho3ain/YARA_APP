@@ -1,5 +1,7 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { lightTheme } from "@/src/theme/light";
 import { ReminderTimelineItem } from "./ReminderTimelineItem";
 import type { ReminderOccurrence } from "@/src/lib/api/endpoints/reminder";
 
@@ -329,5 +331,155 @@ describe("ReminderTimelineItem — PM feedback م۷/م۸", () => {
     );
     expect(screen.getByTestId("today-saving-indicator")).toBeTruthy();
     expect(screen.getByText("در حال ثبت...")).toBeTruthy();
+  });
+});
+
+describe("ReminderTimelineItem — FEAT-002 T-08/T-09, R-07", () => {
+  const serverItem = (
+    overrides: Partial<ReminderOccurrence> = {},
+    reminderOverrides: Record<string, unknown> = {},
+  ): ReminderOccurrence =>
+    ({
+      occurrence_id: "occ-feat002-1",
+      reminder_id: "rem-feat002-1",
+      patient_id: "patient-1",
+      due_at: "2026-11-09T08:00:00.000Z",
+      status: "DUE",
+      reminder: {
+        entity_type: "medication_plan",
+        entity_id: "plan-feat002-1",
+        metadata: { medication_name: "لوزارتان شبانه" },
+        patient_medication: {
+          patient_medication_id: "pm-feat002-1",
+          custom_name: "لوزارتان شبانه",
+          appearance_icon: "tablet_capsule",
+          appearance_color: "sky",
+        },
+        schedule_config: { quantity_per_dose: "2" },
+        ...reminderOverrides,
+      },
+      ...overrides,
+    }) as ReminderOccurrence;
+
+  it("T-08: shows the real server name, icon, color and amount", () => {
+    render(<ReminderTimelineItem item={serverItem()} onPress={jest.fn()} />);
+    expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+    expect(
+      screen.getByTestId("medication-glyph-tablet_capsule", {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+    // Amount from schedule_config.quantity_per_dose (۲), never a placeholder.
+    expect(screen.getByText(/۲/)).toBeTruthy();
+    expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
+  });
+
+  it("T-08: override_dose wins over the scheduled quantity", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem({ override_dose: "3" })}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.getByText(/۳/)).toBeTruthy();
+  });
+
+  it("T-08: no amount anywhere means NO dose text (never «۱ واحد»)", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem(
+          {},
+          {
+            schedule_config: {},
+            patient_medication: {
+              patient_medication_id: "pm-feat002-1",
+              custom_name: "لوزارتان شبانه",
+              appearance_icon: "pill",
+              appearance_color: "sky",
+            },
+          },
+        )}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.queryByText(/واحد/)).toBeNull();
+    expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
+  });
+
+  it("T-08 (decision 3): null icon renders no glyph at all", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem(
+          {},
+          {
+            metadata: { medication_name: "لوزارتان شبانه" },
+            patient_medication: {
+              patient_medication_id: "pm-feat002-1",
+              custom_name: "لوزارتان شبانه",
+              appearance_icon: null,
+              appearance_color: null,
+            },
+          },
+        )}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.queryAllByTestId(/medication-glyph-/)).toHaveLength(0);
+  });
+
+  it("T-08: completed rows show the resolved name and dose, no generic label", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem({ status: "COMPLETED" })}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.getByText("لوزارتان شبانه")).toBeTruthy();
+    expect(screen.queryByText(/داروی تجویزی/)).toBeNull();
+    expect(screen.getByText(/۲/)).toBeTruthy();
+  });
+
+  it("T-09: overdue prop paints the soft red background (text color untouched)", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem()}
+        onPress={jest.fn()}
+        overdue
+      />,
+    );
+    const card = screen.getByLabelText(/مشاهده جزئیات لوزارتان شبانه/);
+    const rawStyle = card.props.style as
+      | ((state: { pressed: boolean }) => unknown)
+      | unknown;
+    const flat = StyleSheet.flatten(
+      (typeof rawStyle === "function"
+        ? (rawStyle as (state: { pressed: boolean }) => unknown)({
+            pressed: false,
+          })
+        : rawStyle) as never,
+    ) as unknown as Record<string, unknown>;
+    expect(flat.backgroundColor).toBe(lightTheme.colors.status.errorSoft);
+  });
+
+  it("R-07: serverRemainingCount shows the inventory badge", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem()}
+        onPress={jest.fn()}
+        serverRemainingCount={12}
+      />,
+    );
+    expect(screen.getByText(/موجودی: ۱۲/)).toBeTruthy();
+  });
+
+  it("R-07: serverRemainingCount null (404) hides the inventory label", () => {
+    render(
+      <ReminderTimelineItem
+        item={serverItem()}
+        onPress={jest.fn()}
+        serverRemainingCount={null}
+      />,
+    );
+    expect(screen.queryByText(/موجودی:/)).toBeNull();
   });
 });

@@ -348,7 +348,8 @@ export function ReminderOccurrenceDetailScreen() {
     const found = candidates.find(
       (c) => typeof c === "string" && c.trim().length > 0 && c.trim() !== "دارو",
     );
-    return found ? found.trim() : "داروی تجویزی";
+    // T-08: no generic placeholder when no real name resolves.
+    return found ? found.trim() : "";
   }, [resolvedLocalRecord, matchedPatientMedication, occurrence, matchedTreatmentPlan]);
 
   const genericName = useMemo(() => {

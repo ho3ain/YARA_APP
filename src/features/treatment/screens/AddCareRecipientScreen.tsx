@@ -15,6 +15,7 @@ import type { CareAvatarId, CareColorId } from "../avatar/careAvatar";
 import { CareAvatarIllustration } from "../components/CareAvatarIllustration";
 import { CareAvatarPickerSheet } from "../components/CareAvatarPickerSheet";
 import { MedicationSelectionHeader } from "../components/MedicationSelectionHeader";
+import { useLocalCareRecipientsStore } from "../state/localCareRecipientsStore";
 
 type Nav = NativeStackNavigationProp<TreatmentStackParamList>;
 type Route = RouteProp<TreatmentStackParamList, typeof Routes.Treatment.AddCareRecipient>;
@@ -38,6 +39,16 @@ export function AddCareRecipientScreen() {
       name, subtitle: "فرد تحت مراقبت", avatarColor: theme.colors.avatar[color],
       avatarIconName: "User" as const, avatarPersona: persona, isMe: false,
     };
+    // FEAT-002 R-03: persist the device-local person so recipient lists
+    // outside this wizard (e.g. the Progress report) can offer them later.
+    // Display facts only — never uploaded; no server profile is created.
+    void useLocalCareRecipientsStore.getState().addRecipient({
+      id: newRecipient.id,
+      name: newRecipient.name,
+      subtitle: newRecipient.subtitle,
+      avatarPersona: newRecipient.avatarPersona,
+      avatarColor: color,
+    });
     if (route.params?.returnFlow === "measurement") {
       navigation.navigate(Routes.Treatment.MeasurementRecipient, { measurementDetails: route.params.measurementDetails, newRecipient });
       return;

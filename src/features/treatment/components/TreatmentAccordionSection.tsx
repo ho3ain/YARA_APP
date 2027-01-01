@@ -163,9 +163,10 @@ type MedicationSummaryCardProps = {
  *   ۱) name، ۲) schedule، ۳) remaining stock — with the reminder shortcut
  *   sitting on the right of the stock line.
  *
- * Missing data is stated, never filled: an unscheduled medication says «بدون
- * برنامهٔ مصرف» and an unread stock says «موجودی نامشخص», so the card can be
- * read as a fact rather than an estimate.
+ * Missing data is never filled with a placeholder: an unscheduled
+ * medication says «بدون برنامهٔ مصرف», and when no server inventory is
+ * known the stock line is simply not shown (FEAT-002 R-07 — «موجودی
+ * نامشخص» must never appear).
  */
 export function MedicationSummaryCard({
   name,
@@ -186,9 +187,9 @@ export function MedicationSummaryCard({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${name}، ${
-        scheduleLabel ?? "بدون برنامهٔ مصرف"
-      }، ${remainingLabel ?? "موجودی نامشخص"}`}
+      accessibilityLabel={`${name}، ${scheduleLabel ?? "بدون برنامهٔ مصرف"}${
+        remainingLabel ? `، ${remainingLabel}` : ""
+      }`}
       testID={testID}
       style={({ pressed }) => [
         styles.medicationCard,
@@ -278,13 +279,15 @@ export function MedicationSummaryCard({
           />
         </Pressable>
 
-        <AppText
-          variant="bodySm"
-          color={lowStock ? "warning" : "tertiary"}
-          align="left"
-        >
-          {remainingLabel ?? "موجودی نامشخص"}
-        </AppText>
+        {remainingLabel ? (
+          <AppText
+            variant="bodySm"
+            color={lowStock ? "warning" : "tertiary"}
+            align="left"
+          >
+            {remainingLabel}
+          </AppText>
+        ) : null}
       </View>
     </Pressable>
   );

@@ -296,11 +296,11 @@ describe("TreatmentHub — recorded medication card", () => {
     );
   });
 
-  it("says the stock is unknown instead of printing a fabricated zero", () => {
+  it("shows no stock line when the server has no inventory (R-07)", () => {
     mockInventories = [{ data: undefined, isError: true }];
     render(<TreatmentHomeScreen />);
 
-    expect(screen.getByText("موجودی نامشخص")).toBeTruthy();
+    expect(screen.queryByText("موجودی نامشخص")).toBeNull();
     expect(screen.queryByText("۰ قرص باقی‌مانده")).toBeNull();
   });
 
@@ -360,7 +360,7 @@ describe("TreatmentHub — recorded medication card", () => {
     render(<TreatmentHomeScreen />);
 
     expect(screen.getByText("بدون برنامهٔ مصرف")).toBeTruthy();
-    expect(screen.getByText("موجودی نامشخص")).toBeTruthy();
+    expect(screen.queryByText("موجودی نامشخص")).toBeNull();
   });
 
   it("renders custom appearance glyph on medication card", () => {
