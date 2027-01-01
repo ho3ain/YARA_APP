@@ -4,16 +4,21 @@ import { StyleSheet, View } from "react-native";
 import { AppText } from "@/src/components/ui/AppText";
 import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
-import { buildDayHeading } from "../../utils/progressFormat";
+import {
+  buildDayHeading,
+  buildShortDayLabelFa,
+} from "../../utils/progressFormat";
 
 type Props = {
   dayKey: string;
 };
 
 /**
- * RTL day separator: Jalali weekday + numeric date («شنبه ۸/۷/۰۵») pinned to
- * the right, with an «امروز»/«دیروز» marker. Derived from the backend
- * `day_key`, never from `Date.toISOString()` of an instant.
+ * RTL day separator: the short Jalali date («۱۲ آذر») pinned to the right.
+ * No relative «امروز»/«دیروز» pill — the date itself is the label (owner
+ * feedback). Derived from the backend `day_key`, never from
+ * `Date.toISOString()` of an instant. The full date stays available to
+ * screen readers via the header accessibility label.
  */
 export function ProgressDayHeader({ dayKey }: Props) {
   const theme = useAppTheme();
@@ -28,15 +33,8 @@ export function ProgressDayHeader({ dayKey }: Props) {
     >
       <View style={styles.textRow}>
         <AppText variant="labelLg" style={styles.dateLabel}>
-          {heading.fullLabel}
+          {buildShortDayLabelFa(dayKey)}
         </AppText>
-        {heading.relative ? (
-          <View style={styles.relative}>
-            <AppText variant="captionSm" color="inverse">
-              {heading.relative}
-            </AppText>
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -60,12 +58,6 @@ function makeStyles(theme: AppTheme) {
     dateLabel: {
       color: theme.colors.text.primary,
       textAlign: "right",
-    },
-    relative: {
-      backgroundColor: theme.colors.action.primary,
-      borderRadius: theme.radius.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 1,
     },
   });
 }

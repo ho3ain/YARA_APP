@@ -1,10 +1,10 @@
 /**
  * FEAT-002 R-06 — detail pages list EVERY recorded date, newest first.
  *
- * Medication: the adherence timeline is paged until exhausted (previously
- * only the first 100 rows). Measurement/Activity: the screens used to query
- * a permanent empty list; they now read the same server aggregate the
- * dashboard cards come from, filtered to the opened item.
+ * All three details now read the same server aggregate the dashboard
+ * cards come from, filtered to the opened item. (Medication previously
+ * read a different timeline whose rows could miss a consumption the
+ * report shows — e.g. دیکلوفناک taken on ۱۱ دی — so the pages disagreed.)
  */
 
 import React from "react";
@@ -31,16 +31,6 @@ const mockParams = { current: {} as Record<string, unknown> };
 jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: jest.fn() }),
   useRoute: () => ({ params: mockParams.current }),
-}));
-
-const mockTimeline = jest.fn();
-jest.mock("@/src/lib/api/endpoints/medication", () => ({
-  medicationApi: {
-    getMedicationAdherenceTimeline: (
-      id: string,
-      params?: { limit?: number; page?: number },
-    ) => mockTimeline(id, params),
-  },
 }));
 
 const mockAggregate = jest.fn();
@@ -75,70 +65,86 @@ beforeEach(() => {
 });
 
 describe("MedicationProgressDetailScreen (R-06)", () => {
-  const item = (id: string, at: string) => ({
-    adherence_id: id,
-    patient_medication_id: "pm-1",
-    expected_at: at,
-    taken_at: at,
-    recorded_at: at,
-    status: "TAKEN",
-    dose_amount: "2",
-    dose_taken: 2,
-    note: null,
-    appearance_icon: null,
-    appearance_color: null,
-    created_at: at,
-  });
-
-  it("pages through the whole timeline and lists dates newest first", async () => {
+  beforeEach(() => {
     mockParams.current = {
+      patientId: "patient-1",
       patientMedicationId: "pm-1",
-      medicationName: "متفورمین",
+      medicationName: "دیکلوفناک",
       dosageForm: "قرص",
       appearanceIcon: null,
       appearanceColor: null,
     };
-    mockTimeline
-      .mockResolvedValueOnce({
-        items: [item("old-1", "2026-03-02T08:00:00.000Z")],
-        meta: { page: 1, limit: 100, total: 3, total_pages: 2, has_next_page: true },
-      })
-      .mockResolvedValueOnce({
-        items: [
-          item("new-1", "2026-05-10T08:00:00.000Z"),
-          item("mid-1", "2026-04-15T08:00:00.000Z"),
-        ],
-        meta: { page: 2, limit: 100, total: 3, total_pages: 2, has_next_page: false },
-      });
+  });
+
+  const medEvent = (
+    id: string,
+    at: string,
+    dayKey: string,
+    pmId: string,
+    title = "دیکلوفناک",
+  ) => ({
+    id,
+    tab: "medications",
+    kind: "medication_dose",
+    title,
+    at,
+    day_key: dayKey,
+    time: "08:00",
+    recorded_time: "08:00",
+    recorded_at: at,
+    patient_medication_id: pmId,
+    primary_value: "۱ قرص",
+    status: { code: "taken", label: "مصرف شد", tone: "positive" },
+    fields: [],
+    note: null,
+    appearance_icon: null,
+    appearance_color: null,
+    dosage_form: "قرص",
+  });
+
+  it("shows every consumption the report shows, newest first (۱۱ دی regression)", async () => {
+    mockAggregate.mockResolvedValue({
+      tabs: {
+        medications: {
+          event_count: 3,
+          charts: [],
+          days: [
+            {
+              day_key: "2026-01-01", // ۱۱ دی ۱۴۰۴
+              event_count: 1,
+              events: [
+                medEvent("dic-11dey", "2026-01-01T08:00:00.000Z", "2026-01-01", "pm-1"),
+              ],
+            },
+            {
+              day_key: "2026-03-02",
+              event_count: 2,
+              events: [
+                medEvent("dic-new", "2026-03-02T08:00:00.000Z", "2026-03-02", "pm-1"),
+                medEvent("other-med", "2026-03-02T09:00:00.000Z", "2026-03-02", "pm-2", "متفورمین"),
+              ],
+            },
+          ],
+        },
+      },
+    });
 
     renderDetail(<MedicationProgressDetailScreen />);
 
     await waitFor(() =>
       expect(detailIdsInRenderOrder()).toEqual([
-        "progress-detail-new-1",
-        "progress-detail-mid-1",
-        "progress-detail-old-1",
+        "progress-detail-dic-new",
+        "progress-detail-dic-11dey",
       ]),
     );
-    // Both pages were fetched — the second page exists only on page 2.
-    expect(mockTimeline).toHaveBeenCalledTimes(2);
-    expect(mockTimeline).toHaveBeenLastCalledWith("pm-1", {
-      limit: 100,
-      page: 2,
-    });
+    expect(mockAggregate).toHaveBeenCalledWith(
+      expect.objectContaining({ tab: "medications", patient_id: "patient-1" }),
+    );
   });
 
   it("shows the clear empty state when nothing was ever taken", async () => {
-    mockParams.current = {
-      patientMedicationId: "pm-1",
-      medicationName: "متفورمین",
-      dosageForm: "قرص",
-      appearanceIcon: null,
-      appearanceColor: null,
-    };
-    mockTimeline.mockResolvedValue({
-      items: [],
-      meta: { page: 1, limit: 100, total: 0, total_pages: 0, has_next_page: false },
+    mockAggregate.mockResolvedValue({
+      tabs: { medications: { event_count: 0, charts: [], days: [] } },
     });
 
     renderDetail(<MedicationProgressDetailScreen />);

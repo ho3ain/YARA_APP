@@ -23,6 +23,7 @@ import { useAppTheme } from "@/src/theme/useAppTheme";
 import type { AppTheme } from "@/src/theme/types";
 
 import { RangePickerSheet } from "../components/RangePickerSheet";
+import { ProgressFilterOptions } from "../components/ProgressFilterButton";
 import { PROGRESS_TAB_LABELS_FA } from "../components/progressTabLabels";
 import {
   useProgressLayout,
@@ -78,6 +79,14 @@ export function ProgressCustomizeScreen() {
   const persons = useProgressPersons();
   const storedPatientId = useProgressStore((state) => state.patientId);
   const { person, patientId } = useProgressSubject(persons.data, storedPatientId);
+
+  // The category filter lives on this same page (one page, one entry
+  // button from the report). It applies immediately through the store —
+  // unlike the card layout below, it is not part of the save/discard draft.
+  const filters = useProgressStore((state) => state.filters);
+  const tab = useProgressStore((state) => state.tab);
+  const toggleFilter = useProgressStore((state) => state.toggleFilter);
+  const selectedFilters = useMemo(() => filters ?? [tab], [filters, tab]);
 
   // Do not turn one no-subject discovery answer into two more implicit-self
   // aggregate/config 404s.
@@ -285,6 +294,17 @@ export function ProgressCustomizeScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.group}>
+          <AppText variant="labelLg" style={styles.groupTitle}>
+            فیلتر گزارش
+          </AppText>
+          <ProgressFilterOptions
+            selected={selectedFilters}
+            permitted={person?.permitted_tabs ?? []}
+            onToggle={toggleFilter}
+          />
+        </View>
+
         {layout.error || config.error ? (
           <View style={styles.warning}>
             <AppIcon name="TriangleAlert" size={theme.icons.sm} color={theme.colors.status.warning} />

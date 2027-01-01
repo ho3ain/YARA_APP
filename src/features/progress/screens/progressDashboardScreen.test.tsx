@@ -188,9 +188,12 @@ describe("header, tabs and chrome", () => {
     await renderLoaded();
     expect(screen.getByText("© YARA · گزارش درمان")).toBeTruthy();
     expect(screen.getByLabelText("اشتراک‌گذاری گزارش")).toBeTruthy();
-    const funnel = screen.getByLabelText("فیلتر گزارش");
+    const funnel = screen.getByLabelText("فیلتر و شخصی‌سازی نمایش");
     expect(funnel).toBeTruthy();
-    // R-02: icon-only — the word «فیلتر» is not rendered as visible text.
+    // One combined button only: no separate filter/customize buttons, and
+    // no visible «فیلتر» word (icon-only).
+    expect(screen.getByTestId("progress-filter-customize-button")).toBeTruthy();
+    expect(screen.queryByTestId("progress-customize-button")).toBeNull();
     expect(screen.queryByText("فیلتر")).toBeNull();
     // The funnel is an inline toolbar pill next to the mode switch — it must
     // never float over the content again.
@@ -224,38 +227,16 @@ describe("header, tabs and chrome", () => {
     }
   });
 
-  it("opens the funnel sheet with a centered title, no close button, no subtitle, no borders or counts, and supports multi-select", async () => {
-    useProgressStore.setState({ filters: ["all"], tab: "all" });
+  it("opens the combined filter + customize page from the single button", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
-    fireEvent.press(screen.getByLabelText("فیلتر گزارش"));
-    expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("فیلتر و شخصی‌سازی نمایش"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
+    // No filter sheet is presented any more.
     expect(screen.queryByTestId("sheet-close")).toBeNull();
-    expect(screen.queryByText("دسته‌ای از ثبت‌ها را برای نمایش انتخاب کنید.")).toBeNull();
-    for (const label of ["همه ثبت‌ها", "مصرف دارو", "اندازه‌گیری", "فعالیت و ورزش", "علائم و حال"]) {
-      const option = screen.getByLabelText(label);
-      expect(option).toBeTruthy();
-      expect(StyleSheet.flatten(option.props.style)).not.toHaveProperty("borderWidth");
-      expect(screen.queryByText(/^\d+$/)).toBeNull();
-    }
-    fireEvent.press(screen.getByLabelText("مصرف دارو"));
-    fireEvent.press(screen.getByLabelText("اندازه‌گیری"));
-    // The sheet stays open for further selections.
-    expect(screen.getByText("فیلتر گزارش")).toBeTruthy();
-    expect(useProgressStore.getState().filters).toEqual(["medications", "measurements"]);
-    expect(screen.getByLabelText("مصرف دارو").props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: true }),
-    );
-    expect(screen.getByLabelText("اندازه‌گیری").props.accessibilityState).toEqual(
-      expect.objectContaining({ selected: true }),
-    );
-    await waitFor(() =>
-      expect(mockAggregate).toHaveBeenCalledWith(expect.not.objectContaining({ tab: expect.anything() })),
-    );
-    fireEvent.press(screen.getByLabelText("همه ثبت‌ها"));
-    expect(useProgressStore.getState().filters).toEqual(["all"]);
+    expect(screen.queryByLabelText("مصرف دارو")).toBeNull();
   });
 
-  it("keeps a category the actor may not read visible but disabled in the filter sheet", async () => {
+  it("routes to the same combined page regardless of permitted tabs", async () => {
     await renderLoaded(
       aggregateResponse({
         subject: {
@@ -264,12 +245,8 @@ describe("header, tabs and chrome", () => {
         },
       }),
     );
-    fireEvent.press(screen.getByLabelText("فیلتر گزارش"));
-    expect(screen.getByLabelText("علائم و حال").props.accessibilityState).toEqual(
-      expect.objectContaining({ disabled: true }),
-    );
-    fireEvent.press(screen.getByLabelText("علائم و حال"));
-    expect(useProgressStore.getState().filters).toEqual(["medications"]);
+    fireEvent.press(screen.getByLabelText("فیلتر و شخصی‌سازی نمایش"));
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 
   it("never prints an ISO instant or a UTC-shifted day as user-facing copy", async () => {
@@ -327,8 +304,9 @@ describe("header, tabs and chrome", () => {
 
 describe("list mode", () => {
   it("groups records under a Jalali day heading with the real count", async () => {
-    await renderLoaded(aggregateResponse(), { until: /یکشنبه/ });
-    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    await renderLoaded(aggregateResponse(), { until: /۲۰ اردیبهشت/ });
+    expect(screen.getByText("۲۰ اردیبهشت")).toBeTruthy();
+    expect(screen.queryByText("دیروز")).toBeNull();
     expect(screen.getByLabelText("یکشنبه ۲۰ اردیبهشت ۱۴۰۵")).toBeTruthy();
     expect(screen.queryByText(/رویداد در/)).toBeNull();
   });
@@ -449,7 +427,7 @@ describe("charts mode", () => {
     // With every card hidden, the dashboard still offers the customize door
     // so hiding is never a dead end.
     expect(screen.getByText("هنوز مصرف دارویی ثبت نشده است")).toBeTruthy();
-    fireEvent.press(screen.getByTestId("progress-customize-button"));
+    fireEvent.press(screen.getByTestId("progress-filter-customize-button"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 
@@ -618,11 +596,11 @@ describe("export entry points", () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.OnlineView);
   });
 
-  it("R-02: opens customize from the filter area below the tab row (no bottom button)", async () => {
+  it("R-02: one combined filter+customize button below the tab row (no bottom button)", async () => {
     await renderLoaded(aggregateResponse(), { until: /متفورمین/ });
     // Icon-only button in the filter area; no visible bottom button text.
     expect(screen.queryByText("شخصی‌سازی نمایش کارت‌ها")).toBeNull();
-    fireEvent.press(screen.getByTestId("progress-customize-button"));
+    fireEvent.press(screen.getByTestId("progress-filter-customize-button"));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.Progress.Customize);
   });
 });
@@ -649,8 +627,8 @@ describe("report list requirements", () => {
       expect.not.objectContaining({ tab: expect.anything() }),
     );
     expect(useProgressStore.getState().filters).toEqual(["all"]);
-    expect(screen.getByLabelText("فیلتر گزارش")).toBeTruthy();
-    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByLabelText("فیلتر و شخصی‌سازی نمایش")).toBeTruthy();
+    expect(screen.getByText("۲۰ اردیبهشت")).toBeTruthy();
     // Medication, measurement and activity records all appear in the day list.
     expect(screen.getByText("متفورمین ۵۰۰")).toBeTruthy();
     expect(screen.getByText("فشار خون")).toBeTruthy();
@@ -764,7 +742,7 @@ describe("report list requirements", () => {
 
     // R-05: single taken day shows just that day's date above the circle —
     // no «آخرین ثبت:» prefix and no «مصرف کردم» label.
-    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByText("۲۰ اردیبهشت")).toBeTruthy();
     expect(screen.queryByText(/آخرین ثبت/)).toBeNull();
     expect(screen.queryByText("مصرف کردم")).toBeNull();
     expect(screen.queryByText("مصرف نکردم")).toBeNull();
@@ -813,7 +791,7 @@ describe("report list requirements", () => {
       { until: /پیاده‌روی/ },
     );
 
-    expect(screen.getByText("یکشنبه ۲۰/۲/۱۴۰۵")).toBeTruthy();
+    expect(screen.getByText("۲۰ اردیبهشت")).toBeTruthy();
     expect(screen.queryByText("ساعت ثبت")).toBeNull();
     expect(screen.getByText("۱۰:۳۰")).toBeTruthy();
     expect(screen.getByLabelText("وضعیت: انجام شد")).toBeTruthy();
